@@ -9,7 +9,7 @@ import { display } from "../../../lib/displayValue.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { Readings } from "../../platform/components/Readings.tsx"
-import { recoveryReports } from "../model/backupReports.ts"
+import { backupOutcomeKinds, recoveryReports } from "../model/backupReports.ts"
 
 /**
  * The reports of one recovery summary, or a note before the first snapshot.
@@ -56,7 +56,7 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
               <div key={label} className="grid gap-1">
                 <dt className="text-xs text-fg-muted">{label}</dt>
                 <dd>
-                  <StatusValue name={outcome} />
+                  <StatusValue name={outcome} kind={backupOutcomeKinds[outcome]} />
                 </dd>
                 <dd className="text-xs text-fg-muted">
                   {at > 0 ? display("started", at) : ""}

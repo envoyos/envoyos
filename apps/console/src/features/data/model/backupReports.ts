@@ -3,6 +3,29 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { StatusKind } from "@envoyos/ui/status"
+
+/**
+ * How one backup check ended. "Database only" means the snapshot passed without its file inventory.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type BackupOutcome = "Passed" | "Database only" | "Stale" | "Failed" | "Missing"
+
+/**
+ * A backup check's kind. A partial, stale or missing check warns, because the next step is the owner's.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const backupOutcomeKinds: Readonly<Record<BackupOutcome, StatusKind>> = {
+  Passed: "success",
+  "Database only": "warning",
+  Stale: "warning",
+  Failed: "failed",
+  Missing: "warning"
+}
 
 /**
  * Group the backup service's flat readings into one report per repository, with each check's outcome and the next
@@ -56,7 +79,7 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
             ? "Choose Check archive to verify the latest backup."
             : "Choose Back up now and check the result."),
         passed: status === 1,
-        outcome: status === 1 && kind === "objects" && !listed ?
+        outcome: (status === 1 && kind === "objects" && !listed ?
           "Database only" :
           status === 1
           ? "Passed"
@@ -64,7 +87,7 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
           ? "Stale"
           : status === 0
           ? "Failed"
-          : "Missing",
+          : "Missing") satisfies BackupOutcome as BackupOutcome,
         earlier: kind === "restore" && status === 1 && values.get(prefix + "restore_latest") === 0
       }
     })

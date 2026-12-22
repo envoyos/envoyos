@@ -19,6 +19,7 @@ import { humanize } from "../../../lib/humanize.ts"
 import { journalAtom, resolveJournal } from "../atoms/runs.ts"
 import type { Run } from "../model/run.ts"
 import { journalActions } from "../model/runActions.ts"
+import { stepStateKinds } from "../model/statusKinds.ts"
 import { ActionConfirm } from "./ActionConfirm.tsx"
 
 type Journal = typeof runJournal.Type
@@ -117,7 +118,7 @@ function Steps({ run, journal, pending, updating = false }: {
                 {step.due !== null && <span>Due {display("due", step.due)}</span>}
               </div>
             </div>
-            <StatusValue name={step.state} />
+            <StatusValue name={step.state} kind={stepStateKinds[step.state]} />
           </li>
         ))}
       </ol>

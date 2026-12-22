@@ -4,11 +4,14 @@
  * @since 0.0.1
  */
 import { Status as StatusLabel, type StatusKind, statusKindOf } from "@envoyos/ui/status"
+import { backupOutcomeKinds } from "../features/data/model/backupReports.ts"
+import { runStatusKinds, stepStateKinds, workerStateKinds } from "../features/execution/model/statusKinds.ts"
 import { type DisplayRecord, state } from "../lib/displayRecord.ts"
 import { humanize } from "../lib/humanize.ts"
 
-// Console's own labels and the kinds they draw where the kit's table has no entry or draws another kind. Every other
-// state goes through `statusKindOf`, which matches exact literals only, so an unknown state stays neutral.
+// Console's own labels and the kinds they draw where the kit's table has no entry or draws another kind, then each
+// feature's exhaustive table, so a list cell and a typed screen draw a state the same way. Every other state goes
+// through `statusKindOf`, which matches exact literals only, so an unknown state stays neutral.
 const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
   ([
     [
@@ -30,7 +33,8 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "up",
         "success",
         "current",
-        "acknowledged"
+        "acknowledged",
+        "accepted"
       ]
     ],
     [
@@ -47,7 +51,9 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "needs_your_check",
         "overdue",
         "retry",
-        "reconnect"
+        "reconnect",
+        "needs_reconnecting",
+        "finishing_up"
       ]
     ],
     [
@@ -58,15 +64,11 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "urgent",
         "failure",
         "error",
-        "critical",
-        "unknown",
         "unhealthy",
         "unusable",
-        "unavailable",
         "down",
         "blocked",
-        "deleted",
-        "high"
+        "deleted"
       ]
     ],
     ["canceled", ["canceled", "cancelled"]],
@@ -75,7 +77,11 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
     ["planned", ["scheduled"]],
     ["backlog", ["queued"]],
     ["paused", ["archived", "inactive"]]
-  ] as const).flatMap(([kind, names]) => names.map((name) => [name, kind]))
+  ] as const).flatMap(([kind, names]) => names.map((name) => [name, kind])).concat(
+    [runStatusKinds, stepStateKinds, workerStateKinds, backupOutcomeKinds].flatMap((kinds) =>
+      Object.entries(kinds).map(([name, kind]) => [name.toLowerCase().replaceAll(" ", "_"), kind])
+    )
+  )
 )
 
 /** @internal */
@@ -101,7 +107,10 @@ const aliases = new Map([
   ["warn", "Warning"],
   ["info", "Info"],
   ["ok", "OK"],
-  ["timed_out", "Timed out"]
+  ["timed_out", "Timed out"],
+  ["draining", "Finishing up"],
+  ["reauthorize", "Needs reconnecting"],
+  ["consent", "Needs reconnecting"]
 ])
 
 /**
@@ -114,10 +123,17 @@ export function statusLabel(name: string): string {
   return humanize(aliases.get(name.toLowerCase()) ?? name)
 }
 
-export function StatusValue({ name, pill = false }: { name: string; pill?: boolean }) {
+/**
+ * A state's label and mark. Pass `kind` from the feature's exhaustive table when the state has a literal type; free
+ * text falls back to the shared table.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function StatusValue({ name, kind, pill = false }: { name: string; kind?: StatusKind; pill?: boolean }) {
   if (!name) return null
   const label = aliases.get(name.toLowerCase()) ?? name
   const text = humanize(label)
   if (/^(unread|read)$/i.test(label)) return <span className="text-xs">{text}</span>
-  return <StatusLabel pill={pill} kind={statusKind(label)}>{text}</StatusLabel>
+  return <StatusLabel pill={pill} kind={kind ?? statusKind(label)}>{text}</StatusLabel>
 }

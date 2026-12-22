@@ -119,7 +119,14 @@ const columns = [
     render: (row, caption) => {
       if (typeof row.progress !== "number") return
       const kind = statusKind(state(row))
-      const tone = kind === "failed" ? "danger" : kind === "canceled" ? "neutral" : undefined
+      // Only a running task fills with the accent; a finished one shows its outcome, and a held one stays grey.
+      const tone = kind === "failed"
+        ? "danger"
+        : kind === "success"
+        ? "valid"
+        : kind === "running" || kind === "progress"
+        ? "accent"
+        : "neutral"
       return (
         <span className="inline-flex items-center gap-2">
           <Progress className="w-16" aria-label="Progress" size="sm" value={row.progress} tone={tone} />

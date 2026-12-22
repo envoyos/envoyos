@@ -7,6 +7,7 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { CalendarIcon, MonitorIcon, PlayIcon, type SystemIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { statusColor } from "@envoyos/ui/status"
 import { type AsyncResult, Atom } from "effect/reactivity"
 import type { ComponentType, ReactNode } from "react"
 import { auditName } from "../features/access/model/auditName.ts"
@@ -20,7 +21,7 @@ import type { Page } from "../features/shell/model/pages.ts"
 import { type DisplayRecord, keyOf, state, title } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
 import type { View } from "../lib/routeView.ts"
-import { Status } from "./Status.tsx"
+import { Status, statusKind } from "./Status.tsx"
 
 interface Section {
   readonly label: string
@@ -143,11 +144,8 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
                     href={href(page, keyOf(row))}
                     title={nameOf(row) + " " + state(row)}
                     aria-label={nameOf(row) + " " + state(row)}
-                    className={"h-6 max-w-2 flex-1 rounded-sm hover:opacity-75 " + (state(row) === "failed"
-                      ? "bg-danger"
-                      : state(row) === "completed"
-                      ? "bg-teal-500"
-                      : "bg-icon-muted")}
+                    className="h-6 max-w-2 flex-1 rounded-sm hover:opacity-75"
+                    style={{ backgroundColor: statusColor(statusKind(state(row))) }}
                   />
                 ))}
                 <span className="ml-auto shrink-0 pl-2 text-xs text-fg-muted">

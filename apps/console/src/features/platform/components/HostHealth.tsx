@@ -14,6 +14,7 @@ import { Schema } from "effect"
 import { StatusValue } from "../../../components/Status.tsx"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { severityKind } from "../../observability/model/severity.ts"
 import { connectionLimitsForm, connectionLimitsValues } from "../model/connectionLimitsForm.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
 import { Readings } from "./Readings.tsx"
@@ -284,7 +285,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                     {logs.map((entry, index) => (
                       <li key={entry.at + ":" + index} className="flex flex-wrap items-center gap-3 py-1.5 text-xs">
                         <time className="tabular-nums text-fg-muted">{new Date(entry.at).toLocaleString()}</time>
-                        <StatusValue name={entry.level} />
+                        <StatusValue name={entry.level} kind={severityKind(entry.level)} />
                         <span>{humanize(entry.topic)}</span>
                       </li>
                     ))}

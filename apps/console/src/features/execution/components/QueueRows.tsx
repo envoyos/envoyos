@@ -11,6 +11,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { executionName } from "../model/recordName.ts"
 import type { Run } from "../model/run.ts"
+import { runStatusKinds } from "../model/statusKinds.ts"
 import { RunActions } from "./RunActions.tsx"
 
 /**
@@ -48,7 +49,7 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
                 <AppLink app={run.app} />
               </TableCell>
               <TableCell label="Status">
-                <StatusValue name={run.status} />
+                <StatusValue name={run.status} kind={runStatusKinds[run.status]} />
               </TableCell>
               <TableCell label="Updated" className="tabular-nums text-fg-muted">
                 {display("updated", run.updated)}

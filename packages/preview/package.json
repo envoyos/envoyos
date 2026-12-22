@@ -18,6 +18,7 @@
     "./Store": "./src/Store.ts",
     "./Testing": "./src/Testing.ts",
     "./Transport": "./src/Transport.ts",
+    "./Vite": "./src/Vite.ts",
     "./internal/*": null
   },
   "dependencies": {
@@ -33,6 +34,10 @@
   },
   "devDependencies": {
     "@envoyos/client": "workspace:*",
-    "@envoyos/react-host": "workspace:*"
+    "@envoyos/react-host": "workspace:*",
+    "vite": "catalog:"
+  },
+  "peerDependencies": {
+    "vite": "catalog:"
   }
 }

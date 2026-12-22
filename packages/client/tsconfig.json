@@ -13,6 +13,9 @@
       "path": "../../packages/api"
     },
     {
+      "path": "../../packages/protocol"
+    },
+    {
       "path": "../../packages/sdk"
     }
   ],

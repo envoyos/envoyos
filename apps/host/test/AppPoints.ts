@@ -195,6 +195,8 @@ Effect.gen(function*() {
     digest,
     hash: digest,
     grants: [],
+    links: [],
+    confirm: [],
     publisher
   })
   yield* writeText(root + "/pending", digest)

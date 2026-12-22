@@ -51,7 +51,7 @@ const bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
  */
 export const CapabilityControl = Schema.Struct({
   app: Schema.NonEmptyString,
-  capability: Schema.Literals(["storage", "mcp", "search"]),
+  capability: Schema.Literals(["storage", "mcp", "search", "apps"]),
   blocked: Schema.Boolean
 })
 const scheduleControl = Schema.Struct({

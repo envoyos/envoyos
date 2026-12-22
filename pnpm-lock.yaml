@@ -866,6 +866,9 @@ importers:
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -1466,6 +1469,9 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../api
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../sdk

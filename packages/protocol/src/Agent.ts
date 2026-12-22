@@ -19,6 +19,82 @@ const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 const settings = Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(4096)))
 const target = { id: InstallationId, slug: applicationId, revision: Schema.Int }
 const names = Schema.Array(Schema.String)
+const purpose = Schema.String.check(Schema.isMaxLength(256))
+const risk = Schema.Literals(["read", "write"])
+
+/**
+ * What a link grants from its provider: one operation version, one event version, searching one resource kind, or
+ * resolving the provider's references.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const LinkKind = Schema.Literals(["operation", "events", "search", "references"])
+
+/**
+ * Whether a granted write operation runs at once or waits for the owner on every call. A provider's
+ * `approval: "always"` asks whatever the mode says.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const LinkMode = Schema.Literals(["allow", "ask"])
+
+/**
+ * One use of another application the owner approves in an install or update review. `provider` is the provider's
+ * manifest id. `name` is the operation name, event topic or resource kind, and `*` for references. `version` is 0
+ * where it does not apply.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class Link extends Schema.Opaque<Link>()(Schema.Struct({
+  provider: applicationId,
+  kind: LinkKind,
+  name: Schema.String.check(Schema.isPattern(/^(?:\*|[a-z][a-z0-9_.-]{0,127})$/)),
+  version: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2147483647 })),
+  mode: LinkMode
+})) {}
+
+/**
+ * One use the release declares, as the review shows it. `selected` uses are part of the plan. `available` means the
+ * provider is installed and offers it, so applying grants it at once. Otherwise it waits as a pending request until
+ * the owner confirms it in the provider's review.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class ReviewedUse extends Schema.Opaque<ReviewedUse>()(Schema.Struct({
+  ...Link.fields,
+  providerName: Schema.String,
+  purpose,
+  required: Schema.Boolean,
+  selected: Schema.Boolean,
+  available: Schema.Boolean,
+  title: Schema.optionalKey(Schema.String),
+  risk: Schema.optionalKey(risk),
+  approval: Schema.optionalKey(Schema.Literal("always"))
+})) {}
+
+/**
+ * A pending link from an installed caller to the application under review. `confirmable` means this release offers
+ * it, so the owner may confirm it here.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class LinkRequest extends Schema.Opaque<LinkRequest>()(Schema.Struct({
+  id,
+  caller: applicationId,
+  callerName: Schema.String,
+  kind: LinkKind,
+  name: Link.fields.name,
+  version: Link.fields.version,
+  purpose,
+  confirmable: Schema.Boolean,
+  title: Schema.optionalKey(Schema.String),
+  risk: Schema.optionalKey(risk)
+})) {}
 
 /**
  * An owner decision on a deployment: review it, approve it or decline it.
@@ -32,7 +108,9 @@ export const DeploymentRequest = Schema.Union([
     action: Schema.Literal("review"),
     source: Schema.NonEmptyString.check(Schema.isMaxLength(150000)),
     grants: names,
-    label: Schema.String
+    label: Schema.String,
+    links: Schema.optionalKey(Schema.Array(Link).check(Schema.isMaxLength(512))),
+    confirm: Schema.optionalKey(Schema.Array(id).check(Schema.isMaxLength(512)))
   }),
   Schema.Struct({ action: Schema.Literal("apply"), approval: digest, publisher: digest, settings }),
   Schema.Struct({ action: Schema.Literal("configure"), ...target, settings }),
@@ -68,7 +146,9 @@ export const Request = Schema.Union([
 export const Ticket = Schema.Struct({ id, owner: OwnerId, at: Schema.Int, request: Request })
 
 /**
- * What the owner reviews before approving a deployment.
+ * What the owner reviews before approving a deployment. `uses` lists every use of another app the release declares,
+ * `requests` the pending links from installed callers to this app, `confirm` the requests this plan confirms, and
+ * `warnings` the granted links this release would stop serving.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -104,7 +184,11 @@ export const Review = Schema.Struct({
   description: Schema.String,
   name: Schema.String,
   expires: Schema.Int,
-  update: Schema.Boolean
+  update: Schema.Boolean,
+  uses: Schema.Array(ReviewedUse),
+  requests: Schema.Array(LinkRequest),
+  confirm: Schema.Array(id),
+  warnings: names
 })
 
 /**

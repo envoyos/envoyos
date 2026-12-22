@@ -16,7 +16,7 @@ const contract = Effect.gen(function*() {
     Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ DOMAIN: domain, FIXTURES: "true" })))
   )
 
-  return { api: apiContract(config).api, apps: config.apps.map(({ id }) => id) }
+  return { api: apiContract(config), apps: config.apps.map(({ id }) => id) }
 })
 
 type Part = "params" | "query" | "headers" | "payload" | "success"

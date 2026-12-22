@@ -26,6 +26,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "ai.profiles": ["SELECT", "INSERT", "UPDATE"],
   "ai.requests": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "ai.usage_days": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+  "core.app_links": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.app_sessions": ["SELECT", "INSERT", "UPDATE"],
   "core.authorization_codes": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.blocked_capabilities": ["SELECT", "INSERT", "DELETE"],

@@ -114,8 +114,10 @@ export const review = Effect.fnUntraced(
       file,
       plan: true,
       grant: request.grants.join(","),
+      ...request.links && { links: request.links },
+      ...request.confirm && { confirm: request.confirm },
       origin,
-      onPlan: (plan, approval) => {
+      onPlan: (plan, approval, links) => {
         result = {
           id: plan.deployment.id,
           schema: release.schema,
@@ -143,7 +145,11 @@ export const review = Effect.fnUntraced(
           image: release.image,
           ...capabilities,
           grants: plan.grants,
-          previous: []
+          previous: [],
+          uses: links.uses,
+          requests: links.requests,
+          confirm: links.confirm,
+          warnings: links.warnings
         }
       }
     })

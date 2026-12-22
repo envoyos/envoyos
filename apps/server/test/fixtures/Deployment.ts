@@ -12,7 +12,7 @@ import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { retireStorage } from "@envoyos/storage/Objects"
 import { pendingWork } from "@envoyos/workflows/Runs"
 import { Effect, Ref, Schema } from "effect"
-import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
+import { generateKeyPairSync, type KeyObject, randomUUID, sign } from "node:crypto"
 
 import { asMigrator } from "./Migrator.ts"
 import { freshOwner } from "./Owner.ts"
@@ -37,12 +37,53 @@ export const desktop = {
   ]
 } as const
 
+type Keys = { readonly privateKey: KeyObject; readonly publicKey: KeyObject }
+
+// Signs a release of `manifest`, served from the app's own subdomain. Only a static manifest is a web-only release.
+const signed = (
+  { privateKey, publicKey }: Keys,
+  manifest: { readonly id: string; readonly version: string; readonly profile: string }
+) => {
+  const utility = manifest.profile === "static"
+  const descriptor = JSON.stringify({
+    manifest,
+    manifestDigest: sha256Hex(JSON.stringify(manifest)),
+    image: "ghcr.io/demo/" + manifest.id + "@sha256:" + "a".repeat(64),
+    apiMajor: 1,
+    schema: { min: 1, max: 1 },
+    features: utility ? ["http"] : ["http", "postgres", "sessions"],
+    version: manifest.version
+  })
+
+  return {
+    signed: {
+      descriptor,
+      publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
+      signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
+    },
+    origin: "https://" + manifest.id + ".os.localhost"
+  }
+}
+
+/**
+ * A publisher with its own signing key that signs any manifest, granting `grants`, for releases the fixed manifests of
+ * {@link publisher} cannot describe.
+ */
+export function signer() {
+  const keys = generateKeyPairSync("ed25519")
+
+  return (
+    manifest: { readonly id: string; readonly version: string; readonly profile: string } & Record<string, unknown>,
+    grants: ReadonlyArray<string>
+  ) => ({ ...signed(keys, manifest), grants: [...grants] })
+}
+
 /**
  * A publisher with its own signing key. It signs releases of `slug`: a data app with sessions, or with `utility` a
  * static app with no grants. `background` adds `services.background` to the data app's grants.
  */
 export function publisher(slug: string, background = false) {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519")
+  const keys = generateKeyPairSync("ed25519")
   return (version: string, utility = false) => {
     const manifest = utility ?
       {
@@ -103,22 +144,8 @@ export function publisher(slug: string, background = false) {
         database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
         access: { actions: ["entries.read", "entries.write"], tester: true }
       }
-    const descriptor = JSON.stringify({
-      manifest,
-      manifestDigest: sha256Hex(JSON.stringify(manifest)),
-      image: "ghcr.io/demo/" + slug + "@sha256:" + "a".repeat(64),
-      apiMajor: 1,
-      schema: { min: 1, max: 1 },
-      features: utility ? ["http"] : ["http", "postgres", "sessions"],
-      version
-    })
     return {
-      signed: {
-        descriptor,
-        publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
-        signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
-      },
-      origin: "https://" + slug + ".os.localhost",
+      ...signed(keys, manifest),
       grants: utility ? [] : [
         "entries.read",
         "search.index",
@@ -139,7 +166,11 @@ const approval = Schema.decodeUnknownEffect(
 const operationId = Schema.decodeUnknownEffect(Schema.Struct({ operation: Schema.String }))
 const secret = Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))
 
-export type SignedRelease = ReturnType<ReturnType<typeof publisher>>
+/** A signed release with the grants to plan it under, and the links and confirmations it may add to the plan. */
+export type SignedRelease = ReturnType<ReturnType<typeof publisher>> & {
+  readonly links?: ReadonlyArray<unknown>
+  readonly confirm?: ReadonlyArray<string>
+}
 
 /**
  * Empties the catalog and makes a fresh owner, then returns deployment commands run as that owner. Cases read the

@@ -3,10 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, oneOf } from "@envoyos/database/Columns"
+import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import type { Link } from "@envoyos/protocol/Agent"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
-import { boolean, index, integer, jsonb, text, uuid } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+import { boolean, index, integer, jsonb, text, unique, uuid } from "drizzle-orm/pg-core"
 
 import type { Release } from "./Release.ts"
 
@@ -68,6 +70,9 @@ export const operations = core.table("installation_operations", {
   digest: text().notNull(),
   release: jsonb().$type<Release>().notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
+  // The reviewed links and the pending requests to this app the owner confirmed. Both apply at activation.
+  links: jsonb().$type<ReadonlyArray<Link>>().notNull().default([]),
+  confirmations: jsonb().$type<ReadonlyArray<string>>().notNull().default([]),
   token: text().notNull(),
   credential: text()
 })
@@ -98,4 +103,53 @@ export const history = core.table("installation_history", {
   index("installation_history_lookup").on(r.installation, r.at),
   index("installation_history_at").on(r.at),
   oneOf("installation_history_outcome", r.outcome, historyOutcomes)
+])
+
+/**
+ * What a link grants: an operation version, an event version, a searchable resource kind or reference resolution.
+ * @internal
+ */
+export const linkKinds = ["operation", "events", "search", "references"] as const
+
+/**
+ * How a granted write operation runs: at once, or after the owner approves each call.
+ * @internal
+ */
+export const linkModes = ["allow", "ask"] as const
+
+/**
+ * A link waits for its provider, is in force, or was revoked.
+ * @internal
+ */
+export const linkStates = ["pending", "granted", "revoked"] as const
+
+/**
+ * The owner's grants from one installed caller to one provider, keyed by the provider's manifest id. `publisher` and
+ * `contract` are pinned when the link is granted, so a provider from another publisher or with another contract for
+ * the same operation version matches no grant. `revision` grows on every change, so a check taken earlier fails.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const appLinks = core.table("app_links", {
+  id: generatedId(),
+  caller: uuid().notNull().references(() => installations.id, { onDelete: "cascade" }).$type<InstallationId>(),
+  // A manifest id, not an installation: the provider may not be installed yet.
+  provider: text().notNull(),
+  publisher: text(),
+  kind: text({ enum: linkKinds }).notNull(),
+  name: text().notNull(),
+  version: integer().notNull(),
+  contract: text(),
+  mode: text({ enum: linkModes }).notNull().default("allow"),
+  state: text({ enum: linkStates }).notNull(),
+  revision: integer().notNull().default(1),
+  grantedAt: epochMillis("granted_at"),
+  revokedAt: epochMillis("revoked_at")
+}, (r) => [
+  unique("app_links_use").on(r.caller, r.provider, r.kind, r.name, r.version),
+  index("app_links_granted").on(r.provider, r.kind, r.name, r.version).where(sql`${r.state} = 'granted'`),
+  oneOf("app_links_kind", r.kind, linkKinds),
+  oneOf("app_links_mode", r.mode, linkModes),
+  oneOf("app_links_state", r.state, linkStates)
 ])

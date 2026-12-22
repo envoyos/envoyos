@@ -7,19 +7,28 @@ import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import { Link } from "@envoyos/protocol/Agent"
 import { Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { applicationId, displayName, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { forget, grant } from "./Links.ts"
 import { change, Conflict, type Installation, record, validGrants, visible } from "./Registry.ts"
 import { fingerprint, reservedNames, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
+import { review, select } from "./Uses.ts"
 
 const id = InstallationId
 const secret = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_.-]{32,256}$/))
-const proposal = { signed: SignedRelease, origin: Schema.NonEmptyString, grants: Schema.Array(Schema.NonEmptyString) }
+const proposal = {
+  signed: SignedRelease,
+  origin: Schema.NonEmptyString,
+  grants: Schema.Array(Schema.NonEmptyString),
+  links: Schema.optionalKey(Schema.Array(Link).check(Schema.isMaxLength(512))),
+  confirm: Schema.optionalKey(Schema.Array(Uuid).check(Schema.isMaxLength(512)))
+}
 const command = Schema.Union([
   Schema.Struct({ action: Schema.Literal("plan"), ...proposal }),
   Schema.Struct({
@@ -105,6 +114,10 @@ const propose = Effect.fn("Deployment.plan")(
       if (taken) return yield* new Conflict()
     }
 
+    const links = yield* select(release.manifest, grants, input.links ?? [])
+    const confirm = [...input.confirm ?? []].sort()
+    const reviewed = yield* review({ installation, manifest: release.manifest, publisher, links, confirm })
+
     const revision = previous?.revision ?? 0
     const plan = {
       id: installation,
@@ -118,11 +131,13 @@ const propose = Effect.fn("Deployment.plan")(
       ...capabilities,
       grants,
       previousGrants: previous?.grants ?? [],
-      schema: release.schema
+      schema: release.schema,
+      links,
+      confirm
     }
 
     const hash = sha256Hex(JSON.stringify({ domain, plan }))
-    if (!applying) return { ...plan, hash }
+    if (!applying) return { ...plan, ...reviewed, hash }
     if (input.id !== installation || input.hash !== hash || input.publisher !== publisher) return yield* new Conflict()
 
     const token = sha256Base64Url(input.credential)
@@ -157,6 +172,8 @@ const propose = Effect.fn("Deployment.plan")(
       release,
       origin,
       grants,
+      links,
+      confirmations: confirm,
       digest,
       token,
       revision
@@ -273,9 +290,13 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
       return describe(row)
     }
 
-    return describe(
-      yield* change(row.id, input.action === "lock" ? input : { action: input.action, revision: row.revision })
+    const next = yield* change(
+      row.id,
+      input.action === "lock" ? input : { action: input.action, revision: row.revision }
     )
+    if (input.action === "remove") yield* forget(next)
+
+    return describe(next)
   }
 
   const [pending] = yield* tx.select().from(operations).where(
@@ -349,6 +370,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   ).where(eq(installations.id, row.id)).returning()
   if (!next) return yield* new Conflict()
 
+  yield* grant(next, pending.links, pending.confirmations)
   yield* record(
     next,
     input.action,

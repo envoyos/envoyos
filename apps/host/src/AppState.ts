@@ -4,6 +4,8 @@
  * @since 0.0.1
  */
 import { fingerprint } from "@envoyos/applications/Release"
+import { Link } from "@envoyos/protocol/Agent"
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, FileSystem, Schema } from "effect"
 
 import { Deployment } from "./AppCompose.ts"
@@ -79,6 +81,8 @@ export const plan = Schema.Struct({
   digest: fingerprint,
   hash: fingerprint,
   grants: Schema.Array(Schema.String),
+  links: Schema.Array(Link),
+  confirm: Schema.Array(Uuid),
   publisher: fingerprint
 })
 

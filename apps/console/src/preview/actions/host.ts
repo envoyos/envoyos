@@ -86,7 +86,11 @@ const reviewOf = (world: World, slug: string, label: string): typeof Review.Type
     description: entry.description,
     name: label || entry.name,
     expires: world.now + hour,
-    update: !!installed
+    update: !!installed,
+    uses: [],
+    requests: [],
+    confirm: [],
+    warnings: []
   }
 }
 

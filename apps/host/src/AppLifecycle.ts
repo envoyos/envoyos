@@ -6,6 +6,7 @@
 import { fingerprint } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
+import { Link, LinkRequest, ReviewedUse } from "@envoyos/protocol/Agent"
 import { Console, Effect, FileSystem, Schema } from "effect"
 
 import {
@@ -38,6 +39,15 @@ const stateFailure = (file: string) =>
 
 const unexpected = () => new HostStateInvalid({ message: "Unexpected application operator response." })
 
+// What Core's plan reports about uses of other apps. Only `links` and `confirm` are approved; the rest is shown.
+const linkPlan = Schema.Struct({
+  links: Schema.Array(Link),
+  confirm: Schema.Array(Deployment.fields.id),
+  uses: Schema.Array(ReviewedUse),
+  requests: Schema.Array(LinkRequest),
+  warnings: Schema.Array(Schema.String)
+})
+
 // Deployment files live in the installation directory, so every file failure is a state problem with its path.
 const stateFiles = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -58,12 +68,15 @@ const stateFiles = Effect.gen(function*() {
  * @internal
  */
 export const deployApplication = Effect.fn("Applications.deploy")(function*(host: OperatorHost, input: {
-  onPlan?: (value: typeof plan.Type, approval: string) => void
+  onPlan?: (value: typeof plan.Type, approval: string, links: typeof linkPlan.Type) => void
   environment?: string
   reinstall?: boolean
   file: string
   origin: string
   grant: string
+  /** The uses of other apps the owner chose and the pending requests to this app the owner confirms. */
+  links?: ReadonlyArray<Link>
+  confirm?: ReadonlyArray<string>
   manual: boolean
   /** Loopback port. Defaults to the previous deployment's port on update, otherwise 4201. */
   port: number | undefined
@@ -108,7 +121,14 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       }
     }
     const grants = [...release.manifest.capabilities.required, ...input.grant.split(",").filter(Boolean)]
-    const result = yield* host.request({ action: "plan", signed, origin, grants }).pipe(
+    const result = yield* host.request({
+      action: "plan",
+      signed,
+      origin,
+      grants,
+      ...input.links && { links: input.links },
+      ...input.confirm && { confirm: input.confirm }
+    }).pipe(
       Effect.mapError(() =>
         new ReleaseRejected({
           message: "Cannot reserve " + origin + ". Check duplicate hosts, publisher, schema and app status.",
@@ -116,8 +136,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
         })
       )
     )
-    const { hash, id, revision } = yield* Schema.decodeUnknownEffect(
-      Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int })
+    const { hash, id, revision, ...links } = yield* Schema.decodeUnknownEffect(
+      Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int, ...linkPlan.fields })
     )(result).pipe(Effect.mapError(unexpected))
     const previous = yield* active(root(host) + "/" + id)
     if (revision > 0 && !previous && !(yield* fs.exists(root(host) + "/" + id + "/postgres"))) {
@@ -171,12 +191,14 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       digest,
       hash,
       grants,
+      links: links.links,
+      confirm: links.confirm,
       publisher
     }).pipe(Effect.mapError(() => new HostUsage({ message: "Choose a loopback port from 1024 to 65535." })))
     const approval = sha256Hex(JSON.stringify(reviewed))
     yield* fs.makeDirectory(plans, { recursive: true, mode: 0o700 })
     yield* write(plans + "/" + approval, reviewed)
-    if (input.onPlan) return input.onPlan(reviewed, approval)
+    if (input.onPlan) return input.onPlan(reviewed, approval, links)
     return yield* Console.log(
       JSON.stringify(
         {
@@ -212,7 +234,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const approved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(plan))(
     yield* fs.readFileString(plans + "/" + input.apply)
   ).pipe(Effect.mapError(() => stateFailure(plans + "/" + input.apply)))
-  const { deployment: app, grants, hash } = approved
+  const { deployment: app, grants, links, confirm, hash } = approved
   if (
     sha256Hex(JSON.stringify(approved)) !== input.apply || approved.digest !== digest ||
     approved.publisher !== publisher ||
@@ -267,6 +289,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     origin,
     signed,
     grants,
+    links,
+    confirm,
     hash,
     publisher,
     credential: token

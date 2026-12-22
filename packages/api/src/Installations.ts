@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { HostStatus, Request } from "@envoyos/protocol/Agent"
+import { HostStatus, LinkKind, LinkMode, Request } from "@envoyos/protocol/Agent"
 import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProviders"
 import { capability } from "@envoyos/sdk/Capability"
 import { Requirement } from "@envoyos/sdk/Connections"
@@ -150,6 +150,54 @@ export const Invitation = Schema.Struct({
 })
 
 /**
+ * One grant between two installed apps, from either side. `status` is `unavailable` for a granted link whose provider
+ * is not running, comes from another publisher or changed the operation's contract. `title`, `risk` and `approval`
+ * describe an operation the provider offers now. Times are Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class AppLink extends Schema.Opaque<AppLink>()(Schema.Struct({
+  id: Uuid,
+  caller: Schema.Struct({ id: InstallationId, slug: applicationId, name: Schema.String }),
+  provider: Schema.Struct({ slug: applicationId, name: Schema.String, installed: Schema.Boolean }),
+  kind: LinkKind,
+  name: Schema.String,
+  version: revision,
+  mode: LinkMode,
+  status: Schema.Literals(["granted", "pending", "revoked", "unavailable"]),
+  revision,
+  purpose: Schema.String,
+  grantedAt: Schema.NullOr(Schema.Int),
+  revokedAt: Schema.NullOr(Schema.Int),
+  title: Schema.optionalKey(Schema.String),
+  risk: Schema.optionalKey(Schema.Literals(["read", "write"])),
+  approval: Schema.optionalKey(Schema.Literal("always"))
+})) {}
+
+/**
+ * An installation's connections to other apps: the links it holds as a caller and the links others hold to it.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class AppLinks extends Schema.Opaque<AppLinks>()(
+  Schema.Struct({ uses: Schema.Array(AppLink), provides: Schema.Array(AppLink) })
+) {}
+
+/**
+ * An owner change to one link at the revision shown. Revoking and switching to `ask` narrow access. Confirming a
+ * pending link and switching to `allow` widen it, so they need a fresh sign-in.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const LinkChange = Schema.Union([
+  Schema.Struct({ revision, action: Schema.Literals(["revoke", "confirm"]) }),
+  Schema.Struct({ revision, action: Schema.Literal("mode"), mode: LinkMode })
+])
+
+/**
  * Manage independent installations through an owner session.
  * @stability unstable
  * @category groups
@@ -200,6 +248,14 @@ export const installations = HttpApiGroup.make("installations").add(
   }).annotate(OpenApi.Summary, "Approve or change an installation revision"),
   HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params: installation, error, success: History })
     .annotate(OpenApi.Summary, "List an installation's audit history"),
+  HttpApiEndpoint.get("appLinks", "/system/installations/:id/links", { params: installation, error, success: AppLinks })
+    .annotate(OpenApi.Summary, "List an installation's connections to other apps"),
+  HttpApiEndpoint.post("changeAppLink", "/system/installations/:id/links/:link", {
+    params: { ...installation, link: Uuid },
+    error: freshErrors,
+    payload: LinkChange,
+    success: AppLink
+  }).annotate(OpenApi.Summary, "Revoke, confirm or change the mode of a connection between apps"),
   HttpApiEndpoint.post("simulate", "/system/installations/:id/simulate", {
     params: installation,
     error,

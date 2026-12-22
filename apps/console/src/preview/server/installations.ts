@@ -129,6 +129,8 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
 
       return auditFor(current, params.id)
     }),
+    appLinks: () => Effect.succeed({ uses: [], provides: [] }),
+    changeAppLink: () => Effect.fail(new Conflict({})),
     simulate: Effect.fnUntraced(function*({ params, payload }) {
       const app = (yield* world).platform.installed.find((item) => item.id === params.id)
       if (!app) return yield* new Missing({})

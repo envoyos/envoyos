@@ -23,12 +23,15 @@ import { history, type historyOutcomes, installations, operations } from "./Sche
 export type Installation = typeof installations.$inferSelect
 
 /**
- * The installation changed, is restoring or is in a state that does not allow the requested change.
+ * The installation changed, is restoring or is in a state that does not allow the requested change. `detail` says
+ * what to do instead, when that is more than reviewing again.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
-export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {}) {}
+export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {
+  detail: Schema.optionalKey(Schema.String)
+}) {}
 
 const canEnable = (row: Installation) =>
   row.status === "disabled" && row.healthy && (row.release.manifest.profile === "static" || !!row.credential)

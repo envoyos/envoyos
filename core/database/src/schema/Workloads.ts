@@ -16,7 +16,7 @@ import { core } from "./Core.ts"
  * @category constants
  * @since 0.0.1
  */
-export const blockableCapabilities = ["storage", "mcp", "search"] as const
+export const blockableCapabilities = ["storage", "mcp", "search", "apps"] as const
 
 /**
  * Installation-wide controls. Removal restores ordinary per-user authorization.

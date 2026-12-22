@@ -6,6 +6,7 @@
 import { installations as group } from "@envoyos/api/Installations"
 import { SessionActor } from "@envoyos/api/Security"
 import { decide } from "@envoyos/applications/Access"
+import { confirm, forCaller, forProvider, revoke, setMode } from "@envoyos/applications/Links"
 import { active, change, Conflict, inventory, record, visible } from "@envoyos/applications/Registry"
 import { history, installations } from "@envoyos/applications/Schema"
 import { CurrentTransaction } from "@envoyos/database/Database"
@@ -127,6 +128,28 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
 
           return { events, retentionDays: null }
         })
+      ).pipe(failure),
+    appLinks: ({ params }) =>
+      transact(
+        apps,
+        Effect.gen(function*() {
+          const tx = yield* CurrentTransaction
+          const [row] = yield* tx.select({ slug: installations.slug }).from(installations).where(
+            eq(installations.id, params.id)
+          )
+          if (!row) return yield* new Missing()
+
+          return { uses: yield* forCaller(params.id), provides: yield* forProvider(row.slug) }
+        })
+      ).pipe(failure),
+    changeAppLink: ({ params, payload }) =>
+      transact(
+        apps,
+        payload.action === "mode"
+          ? setMode(params.id, params.link, payload.mode, payload.revision)
+          : payload.action === "confirm"
+          ? confirm(params.id, params.link, payload.revision)
+          : revoke(params.id, params.link, payload.revision)
       ).pipe(failure),
     simulate: ({ params, payload }) =>
       transact(

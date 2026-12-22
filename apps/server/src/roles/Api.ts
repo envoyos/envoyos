@@ -7,7 +7,7 @@
 import { system } from "@envoyos/api/Api"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Layer } from "effect"
-import { HttpApi, HttpApiBuilder, HttpApiScalar, OpenApi } from "effect/http-api"
+import { HttpApi, HttpApiBuilder, type HttpApiGroup, HttpApiScalar, OpenApi } from "effect/http-api"
 
 import type { ServerConfig } from "../config/ServerConfig.ts"
 import { agentRoutes, applicationAgents } from "../modules/agents/Http.ts"
@@ -51,15 +51,20 @@ import {
 } from "../modules/workspace/http.ts"
 import * as Security from "../platform/http/Security.ts"
 
-/**
- * Builds the HTTP API contract and the route module behind each group from one registry, so the served routes, the
- * OpenAPI reference and the contract test read the same declaration.
- *
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const apiContract = (config: ServerConfig) => {
+const documented = <Id extends string, Groups extends HttpApiGroup.Constraint>(api: HttpApi.HttpApi<Id, Groups>) =>
+  api.annotateMerge(
+    OpenApi.annotations({
+      title: "workspace API",
+      version: platformVersion,
+      description:
+        "Use the application prefix on the central API host. Local fixture items persist in the development database."
+    })
+  )
+
+// Builds the HTTP API and the route module behind each group from one registry, so the served routes, the OpenAPI
+// reference and the contract test read the same declaration. Not exported: its inferred type is too long to write
+// into a declaration file, so exported callers see the routes or the erased contract.
+const registry = (config: ServerConfig) => {
   const { apps, revision } = config
   const ids = apps.map((a) => a.id)
   // Only FIXTURES registers static apps, so every registered app is a reference fixture.
@@ -112,16 +117,24 @@ export const apiContract = (config: ServerConfig) => {
     ...ids.map(library)
   ]
 
-  const api = HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group)).annotateMerge(
-    OpenApi.annotations({
-      title: "workspace API",
-      version: platformVersion,
-      description:
-        "Use the application prefix on the central API host. Local fixture items persist in the development database."
-    })
-  )
+  return { api: documented(HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group))), modules }
+}
 
-  return { api, modules }
+/**
+ * The HTTP API contract every served route belongs to, with its group types erased, for checks that walk the
+ * endpoints at runtime.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const apiContract = (config: ServerConfig): HttpApi.HttpApi<"workspace", HttpApiGroup.Constraint> => {
+  const groups: readonly [HttpApiGroup.Constraint, ...Array<HttpApiGroup.Constraint>] = [
+    system,
+    ...registry(config).modules.map(({ group }) => group)
+  ]
+
+  return documented(HttpApi.make("workspace").add(...groups))
 }
 
 /**
@@ -132,7 +145,7 @@ export const apiContract = (config: ServerConfig) => {
  * @since 0.0.1
  */
 export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof workerDispatch>) => {
-  const { api, modules } = apiContract(config)
+  const { api, modules } = registry(config)
   const ids = config.apps.map((a) => a.id)
 
   // The reference lists every route, including operator and recovery routes, so only developers get it.

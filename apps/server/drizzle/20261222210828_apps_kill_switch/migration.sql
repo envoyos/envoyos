@@ -1,0 +1,1 @@
+ALTER TABLE "core"."blocked_capabilities" DROP CONSTRAINT "blocked_capabilities_capability", ADD CONSTRAINT "blocked_capabilities_capability" CHECK ("capability" IN ('storage', 'mcp', 'search', 'apps'));

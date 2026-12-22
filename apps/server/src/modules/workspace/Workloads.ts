@@ -20,8 +20,8 @@ import { runs, terminal } from "@envoyos/workflows/Schema"
 import { and, desc, eq, exists, inArray } from "drizzle-orm"
 import { Effect } from "effect"
 
-// Every app can have its storage writes, MCP access and search visibility blocked.
-const capabilities = ["storage", "mcp", "search"] as const
+// Every app can have its storage writes, MCP access, search visibility and calls to or from other apps blocked.
+const capabilities = ["storage", "mcp", "search", "apps"] as const
 
 // A registered app is always present. An installation must be active, healthy and enrolled.
 const requireApp = Effect.fnUntraced(function*(app: string) {

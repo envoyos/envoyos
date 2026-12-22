@@ -45,7 +45,11 @@ describe("DropdownMenuTrigger", () => {
     )
     const trigger = page.getByRole("button", { name: "Sort" }).element() as HTMLElement
 
-    await userEvent.click(trigger)
+    // Opened from the keyboard, so no hover fill hides the open one.
+    await act(async () => trigger.focus())
+    await userEvent.keyboard("{Enter}")
+    // Read the open colours, not a frame of the fade into them.
+    for (const animation of trigger.getAnimations()) animation.finish()
     const style = getComputedStyle(trigger)
 
     assert.strictEqual(trigger.dataset.open, "")

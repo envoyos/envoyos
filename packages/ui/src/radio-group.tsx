@@ -79,6 +79,8 @@ export function RadioCard({
         "transition-[box-shadow,background-color] duration-200 ease-snappy not-data-checked:hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-ink)_16%,transparent)] focus-ring",
         "focus-visible:shadow-[inset_0_0_0_1px_var(--color-border),var(--shadow-focus)]",
         "data-checked:bg-accent-50 data-checked:shadow-[inset_0_0_0_1.5px_var(--color-accent)]",
+        // The checked ring would hide the focus ring, so a focused checked card draws both.
+        "data-checked:focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-accent),var(--shadow-focus)]",
         "data-disabled:pointer-events-none data-disabled:opacity-45",
         className
       )}

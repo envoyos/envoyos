@@ -46,18 +46,25 @@ export type Subject =
     readonly definition: Definition
   }
 
-/** @internal */
+/**
+ * Resolves whose setting `key` is for the current actor, and refuses an unknown key, an app outside the request or a
+ * guest outside the settings a guest may read.
+ *
+ * @internal
+ */
 export const subject = Effect.fnUntraced(function*(app: string, device: string, key: string, evaluation = false) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const { apps } = yield* RequestContext
 
   const personalHome = app === "system" && key === "ui.home"
+
   if (!actor) return yield* new Unauthorized()
   if (app !== "system" && !apps.includes(app)) return yield* new Missing()
   if (actor.kind === "guest" && !evaluation && !personalHome) return yield* new Forbidden()
 
   const definition = definitions.get(key) ?? preferenceDefinition(app, key)
+
   if (!definition || (definition.application !== "system" && definition.application !== app)) {
     return yield* new SettingsError({ reason: "Invalid" })
   }
@@ -66,17 +73,26 @@ export const subject = Effect.fnUntraced(function*(app: string, device: string, 
   if (actor.kind === "guest") {
     if (personalHome) {
       if (!(yield* guestActive(actor.id))) return yield* new Forbidden()
+
       return { id: actor.id, kind: "guest", app, device, definition } satisfies Subject
     }
+
     if (definition.kind !== "flag" || !(yield* demoAllowed(actor.id, app))) return yield* new Forbidden()
+
     const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return yield* new Missing()
+
     return { id: account.id, kind: "owner", app, device, definition } satisfies Subject
   }
+
   return { id: actor.id, kind: "owner", app, device, definition } satisfies Subject
 })
 
-/** @internal */
+/**
+ * The stored target of an override at `scope`: a digest of the app and device, the app, or empty for the owner.
+ *
+ * @internal
+ */
 export const target = ({ app, device }: Subject, scope: Scope) => {
   switch (scope) {
     case "device":
@@ -111,7 +127,11 @@ export const reference = Effect.fnUntraced(function*(subject: Subject, value: un
   if (!row) return yield* new Missing()
 })
 
-/** @internal */
+/**
+ * Matches the head revision row of the subject's setting.
+ *
+ * @internal
+ */
 export const head = ({ id, definition }: Subject) => and(eq(revisions.owner, id), eq(revisions.key, definition.key))
 
 type Override = typeof overrides.$inferSelect
@@ -129,6 +149,7 @@ export const effective = Effect.fnUntraced(
     for (const scope of priority) {
       if (!definition.scopes.includes(scope) || (scope !== "owner" && app === "system")) continue
       const record = records.find((row) => row.scope === scope && row.target === target(subject, scope))
+
       if (!record) continue
       if (record.version !== definition.version || record.revision > revision) {
         return yield* new SettingsError({ reason: "Corrupt" })
@@ -137,8 +158,10 @@ export const effective = Effect.fnUntraced(
       const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(
         Effect.catch(() => new SettingsError({ reason: "Corrupt" }))
       )
+
       return { key, revision, value, source: scope }
     }
+
     return { key, revision, value: fallback, source: "default" as const }
   }
 )
@@ -166,6 +189,7 @@ export const load = Effect.fnUntraced(function*(subject: Subject) {
 
   const records = rows.flatMap((row) => row.override ? [row.override] : [])
   const result = yield* effective(subject, rows[0]?.revision ?? 0, records)
+
   if (definition.kind === "credential" && result.source !== "default") yield* reference(subject, result.value)
 
   return result
@@ -184,7 +208,11 @@ export const readUncached = Effect.fn("Settings.readUncached")(
   }
 )
 
-/** @internal */
+/**
+ * The read cache key of the subject's setting at `revision`. Device-scoped settings add the device target.
+ *
+ * @internal
+ */
 export const cacheKey = (subject: Subject, revision: number) => {
   const { id, app, definition } = subject
   const device = definition.scopes.includes("device") ? target(subject, "device") : null
@@ -198,7 +226,11 @@ export const cacheKey = (subject: Subject, revision: number) => {
   } as const
 }
 
-/** @internal */
+/**
+ * The schema a cached read must match: this key, this revision and a value of the definition's schema.
+ *
+ * @internal
+ */
 export const cachedResult = (definition: Definition, revision: number) =>
   Schema.Struct({
     key: Schema.Literal(definition.key),
@@ -212,8 +244,8 @@ export const cachedResult = (definition: Definition, revision: number) =>
 // key: the lookup retries with the revision the load saw.
 const cached = Effect.fnUntraced(function*(subject: Subject) {
   const tx = yield* CurrentTransaction
-
   const { definition } = subject
+
   if (definition.kind === "credential") return Effect.succeed(yield* load(subject))
 
   const db = yield* Database

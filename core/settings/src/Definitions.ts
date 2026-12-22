@@ -65,15 +65,29 @@ export function register(definitions: ReadonlyArray<Definition>): ReadonlyMap<st
 
     registry.set(key, definition)
   }
+
   return registry
 }
 
-/** @internal */
+/**
+ * Largest encoded browser preference value, in bytes.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const preferenceBytes = 256 * 1024
 
-/** @internal */
+/**
+ * Whether `key` is the browser preference key of `app`. Console and Home store theirs under `system`.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export function isPreferenceKey(app: string, key: string) {
   if (app === "console" || app === "home") return false
+
   return app === "system" ? key === "ui.console" || key === "ui.home" : key === "ui." + app
 }
 

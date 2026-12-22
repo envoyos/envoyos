@@ -34,14 +34,16 @@ export interface Review {
 
 /**
  * The pairing panel's content. `onVerified` runs after the owner verifies here; the code they typed stays.
- * `initialReview` opens a request under review.
+ * `onReview` runs once a request opens for review, and the code field is cleared then. `initialReview` opens a
+ * request under review.
  *
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function PairingPanel({ onVerified, initialReview }: {
+export function PairingPanel({ onVerified, onReview, initialReview }: {
   readonly onVerified: () => void
+  readonly onReview: () => void
   readonly initialReview?: Review | undefined
 }) {
   const { busy, run, passkeys, setStatus } = useCeremonyContext()
@@ -61,6 +63,8 @@ export function PairingPanel({ onVerified, initialReview }: {
         "Check the pairing code and verify your identity before trying again.",
         (request) => {
           setReview({ code, request })
+          form.reset({ code: "" })
+          onReview()
           setStatus({ text: "Approve only if you requested this pairing." })
         }
       )

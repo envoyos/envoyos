@@ -76,6 +76,7 @@ export function SignInScreen({ mode, owner, host, start }: {
   const [signedIn, setSignedIn] = useState(start?.signedIn ?? false)
   const [codes, setCodes] = useState(start?.codes)
   const [guest, setGuest] = useState(false)
+  const [cleared, setCleared] = useState(0)
   const openHome = useRef(false)
   const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
   const logout = useAtomSet(logoutAtom, { mode: "promiseExit" })
@@ -119,6 +120,12 @@ export function SignInScreen({ mode, owner, host, start }: {
     host.renew(true)
     setSignedIn(true)
     setStatus({ text: "Identity verified. Review the pairing request." })
+  }
+
+  // A request under review needs no other code, so the invitation and recovery codes typed here are dropped.
+  function reviewing() {
+    setInvitation("")
+    setCleared((count) => count + 1)
   }
 
   function joined(id: string) {
@@ -202,7 +209,7 @@ export function SignInScreen({ mode, owner, host, start }: {
             title="Recover access"
             subtitle="Use a recovery code"
           >
-            <RecoverPanel onRecovered={(result) => signedInAs(result, "Signed in.", true)} />
+            <RecoverPanel key={cleared} onRecovered={(result) => signedInAs(result, "Signed in.", true)} />
           </AccessOption>
           <AccessOption
             page={page}
@@ -212,7 +219,7 @@ export function SignInScreen({ mode, owner, host, start }: {
             title="Join a workspace"
             subtitle="Use a guest invitation"
           >
-            <JoinPanel key={invitation} invitation={invitation} onJoined={joined} />
+            <JoinPanel key={cleared + ":" + invitation} invitation={invitation} onJoined={joined} />
           </AccessOption>
           <AccessOption
             page={page}
@@ -240,7 +247,7 @@ export function SignInScreen({ mode, owner, host, start }: {
             title="Pair a device"
             subtitle="Review device permissions"
           >
-            <PairingPanel onVerified={verifiedForPairing} initialReview={start?.review} />
+            <PairingPanel onVerified={verifiedForPairing} onReview={reviewing} initialReview={start?.review} />
           </AccessOption>
         </div>
         <RecoveryCodes codes={codes} signInAgain={false} onContinue={resume} />

@@ -53,6 +53,25 @@ export interface Contract {
 }
 ```
 
+## interface Fake (unstable)
+
+```ts
+export interface Fake<R = never> {
+    readonly contract: Contract;
+    readonly handlers: Handlers<Contract, R>;
+}
+```
+
+## type Handlers (unstable)
+
+```ts
+export type Handlers<C extends Contract, R = never> = {
+    readonly [Name in keyof C["operations"]]?: {
+        readonly [Version in keyof C["operations"][Name]]?: C["operations"][Name][Version] extends Operation ? (input: C["operations"][Name][Version]["input"]["Type"]) => Effect.Effect<C["operations"][Name][Version]["output"]["Type"], unknown, R> : never;
+    };
+};
+```
+
 ## interface Operation (unstable)
 
 ```ts
@@ -84,6 +103,12 @@ export interface Run<A = Schema.JsonObject> extends Target {
 }
 ```
 
+## type SimulationError (unstable)
+
+```ts
+export type SimulationError = ServiceError<"Invalid" | "Missing" | "Conflict" | "Malformed">;
+```
+
 ## interface Target (unstable)
 
 ```ts
@@ -98,4 +123,16 @@ export interface Target {
 
 ```ts
 export declare const client: <const C extends Contract, E, R>(contract: C, caller: Caller<E, R>) => Client<C, E, R>;
+```
+
+## const fake (unstable)
+
+```ts
+export declare const fake: <const C extends Contract, R = never>(contract: C, handlers: Handlers<C, R>) => Fake<R>;
+```
+
+## const simulate (unstable)
+
+```ts
+export declare const simulate: <E, R>(fakes: readonly Fake<R>[], unregistered: (provider: string) => E) => Effect.Effect<Caller<E | SimulationError, R>, never, never>;
 ```

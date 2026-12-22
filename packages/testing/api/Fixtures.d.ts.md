@@ -39,10 +39,10 @@ export declare const fixtures: (principal: {
 }, Schema.SchemaError, import("effect/Scope").Scope>;
 ```
 
-## const provider (unstable)
+## const limited (unstable)
 
 ```ts
-export declare const provider: (limit: number) => Effect.Effect<{
+export declare const limited: (limit: number) => Effect.Effect<{
     remaining: Effect.Effect<number, never, never>;
     outage: (active: boolean) => Effect.Effect<void, never, never>;
     call: <A, E, R>(operation: Effect.Effect<A, E, R>) => Effect.Effect<A, E | {
@@ -51,4 +51,10 @@ export declare const provider: (limit: number) => Effect.Effect<{
         readonly _tag: "Unavailable";
     }, R>;
 }, Schema.SchemaError, never>;
+```
+
+## const provider (unstable)
+
+```ts
+export declare const provider: <const C extends Contract, R = never>(contract: C, handlers: Handlers<C, R>) => Effect.Effect<import("@envoyos/sdk/Contracts").Caller<ServiceError<"Missing"> | import("@envoyos/sdk/Contracts").SimulationError, R>, never, never>;
 ```

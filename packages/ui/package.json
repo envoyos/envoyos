@@ -443,6 +443,11 @@
       "types": "./dist/tabs.d.ts",
       "default": "./dist/tabs.js"
     },
+    "./text-morph": {
+      "workspace-source": "./src/text-morph.tsx",
+      "types": "./dist/text-morph.d.ts",
+      "default": "./dist/text-morph.js"
+    },
     "./textarea": {
       "workspace-source": "./src/textarea.tsx",
       "types": "./dist/textarea.d.ts",

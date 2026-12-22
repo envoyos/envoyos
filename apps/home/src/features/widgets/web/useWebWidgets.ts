@@ -5,10 +5,14 @@
  */
 import type { Manifest } from "@envoyos/protocol/Wallpaper"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { Effect, Fiber } from "effect"
 import { useEffect, useMemo, useState } from "react"
 
 import { deviceStorage } from "../../wallpapers/model/storage.ts"
+
+// Byte sizes do not depend on the owner's clock, so the default settings suffice.
+const format = makeFormat(defaultFormatSettings)
 
 /** @internal */
 export interface LocalWidget {
@@ -28,7 +32,7 @@ const inspect = Effect.fnUntraced(function*(file: File) {
     catch: () => "Couldn’t open the widget reader. Reload and try again."
   })
 
-  if (file.size > widgetBytes) return yield* Effect.fail("Choose a ZIP under 4 MiB.")
+  if (file.size > widgetBytes) return yield* Effect.fail("Choose a ZIP under " + format.bytes(widgetBytes) + ".")
 
   const buffer = yield* Effect.tryPromise({
     try: () => file.arrayBuffer(),

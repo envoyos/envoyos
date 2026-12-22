@@ -4,8 +4,10 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { type Format, makeFormat } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { QuoteIcon, SunIcon } from "@envoyos/ui/icons"
-import { useId } from "react"
+import { useId, useMemo } from "react"
 
 import { coordinates } from "./Feed.tsx"
 import { type NativeProps, useClock } from "./types.ts"
@@ -23,13 +25,13 @@ const thoughts = [
   "Notice one thing that has changed since yesterday."
 ]
 
-function dial(now: Date) {
+function dial(now: Date, format: Format) {
   const seconds = now.getSeconds()
   const minutes = now.getMinutes() + seconds / 60
   const angles = [now.getHours() * 30 + minutes / 2, minutes * 6, seconds * 6]
 
   return (
-    <svg viewBox="-60 -60 120 120" role="img" aria-label={now.toLocaleTimeString()} className="size-full">
+    <svg viewBox="-60 -60 120 120" role="img" aria-label={format.time(now)} className="size-full">
       <circle r={59} className="fill-panel/70 stroke-current/10" />
       <circle r={57} className="fill-none stroke-current/10" strokeWidth=".5" />
       {Array.from({ length: 60 }, (_, i) => (
@@ -133,7 +135,7 @@ function moon(now: Date, id: string) {
   )
 }
 
-function sun(now: Date, lat: number, lon: number, id: string) {
+function sun(now: Date, lat: number, lon: number, id: string, format: Format) {
   const date = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   const ordinal = (date - Date.UTC(now.getFullYear(), 0, 1)) / 86400000 + 1
   const rad = Math.PI / 180
@@ -145,8 +147,7 @@ function sun(now: Date, lat: number, lon: number, id: string) {
     (Math.cos(lat * rad) * Math.cos(declination))
   const delta = Math.acos(cosine) * 4 / rad
   const fraction = ((now.getTime() - date) / 60000 - noon + delta) / (2 * delta)
-  const time = (minutes: number) =>
-    new Date(date + 60000 * minutes).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  const time = (minutes: number) => format.time(date + 60000 * minutes)
 
   return (
     <div className="flex min-h-full flex-col justify-center gap-1">
@@ -199,18 +200,27 @@ function sun(now: Date, lat: number, lon: number, id: string) {
   )
 }
 
+/**
+ * The digital clock's own choice, "24" or "12". Without one it follows the owner's clock.
+ * @internal
+ */
+export const clockOf = (choice: string | undefined) => choice === "24" ? "h23" : choice === "12" ? "h12" : undefined
+
 /** @internal */
 export function Almanac({ kind, settings, active, sample, onConfigure }: NativeProps) {
   const id = useId()
   const now = useClock(active && !sample, kind === "analog" ? 1000 : 60000)
+  const format = useFormat()
+  const hourCycle = clockOf(settings.format) ?? format.settings.hourCycle
+  const clock = useMemo(() => makeFormat({ ...format.settings, hourCycle }), [format.settings, hourCycle])
 
-  if (kind === "analog") return dial(now)
+  if (kind === "analog") return dial(now, format)
   if (kind === "moon") return moon(now, id)
   if (kind === "sun") {
     const location = coordinates(settings) ?? (sample ? { lat: 35.3, lon: 139.5 } : null)
 
     return location
-      ? sun(now, location.lat, location.lon, id)
+      ? sun(now, location.lat, location.lon, id, format)
       : (
         <div className="flex min-h-full flex-col items-center justify-center gap-2 text-center text-xs">
           <SunIcon className="text-amber-500" size={22} />
@@ -233,7 +243,7 @@ export function Almanac({ kind, settings, active, sample, onConfigure }: NativeP
     )
   }
 
-  const today = now.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
+  const today = format.date(now, { weekday: true, width: "long" })
   const start = new Date(now).setHours(0, 0, 0, 0)
   const end = new Date(now).setHours(24, 0, 0, 0)
   const progress = Math.floor(100 * (now.getTime() - start) / (end - start))
@@ -269,20 +279,15 @@ export function Almanac({ kind, settings, active, sample, onConfigure }: NativeP
     )
   }
 
-  const parts = new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: settings.format !== "24"
-  }).formatToParts(now)
+  // The day period ("PM", "午後") is the only run of letters in a formatted time.
+  const parts = clock.time(now).split(/(\p{L}[\p{L}.]*)/u)
 
   return (
     <div className="flex min-h-full flex-col justify-center gap-1">
       <div className="text-xs font-medium opacity-80">{today}</div>
       <time className="text-[clamp(22px,21cqw,78px)] leading-none font-medium tracking-[-.055em] tabular-nums">
-        {parts.map(({ type, value }, index) =>
-          type === "dayPeriod"
-            ? <span key={index} className="text-[.36em] tracking-tight opacity-80">{value}</span>
-            : value
+        {parts.map((value, index) =>
+          index % 2 ? <span key={index} className="text-[.36em] tracking-tight opacity-80">{value}</span> : value
         )}
       </time>
     </div>

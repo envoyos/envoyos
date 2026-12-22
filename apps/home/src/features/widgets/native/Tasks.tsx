@@ -7,6 +7,8 @@ import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from "@envoyos/ui/date-picker"
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@envoyos/ui/dialog"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   CalendarIcon,
@@ -93,11 +95,11 @@ const records = Schema.Array(Schema.Struct({
 })).check(Schema.isMaxLength(8))
 const parse = Schema.decodeUnknownOption(Schema.fromJsonString(records))
 
-function day(now: Date, delta = 0) {
+function day(format: Format, now: Date, delta = 0) {
   const date = new Date(now)
   date.setDate(now.getDate() + delta)
 
-  return date.toLocaleDateString("sv-SE")
+  return format.dayKey(date)
 }
 
 const titles: Record<string, string> = {
@@ -123,7 +125,8 @@ const samples: Record<string, Array<string>> = {
 /** @internal */
 export function Organizer({ kind, settings, save, active, sample, size }: NativeProps) {
   const now = useClock(active && !sample && (kind === "habits" || kind === "agenda"))
-  const today = day(now)
+  const format = useFormat()
+  const today = day(format, now)
   const [date, setDate] = useState(today)
   const [time, setTime] = useState(540)
   const [text, write] = useState("")
@@ -132,7 +135,7 @@ export function Organizer({ kind, settings, save, active, sample, size }: Native
     ? samples[kind].map((name, i) => ({
       name,
       date: today + "T" + (i ? "14:30" : "10:00"),
-      days: [today, day(now, -2 - i), day(now, -1 - i)],
+      days: [today, day(format, now, -2 - i), day(format, now, -1 - i)],
       done: i === 0
     }))
     : parsed._tag === "Some"
@@ -142,7 +145,7 @@ export function Organizer({ kind, settings, save, active, sample, size }: Native
   const habits = kind === "habits"
   const agenda = kind === "agenda"
   const commit = (entries: typeof records.Type) => save({ ...settings, entries: JSON.stringify(entries) })
-  const dates = Array.from({ length: 7 }, (_, i) => day(now, i - 6))
+  const dates = Array.from({ length: 7 }, (_, i) => day(format, now, i - 6))
 
   function add() {
     if (!text.trim() || rows.length >= 8 || agenda && !date) return
@@ -241,12 +244,7 @@ export function Organizer({ kind, settings, save, active, sample, size }: Native
             <div className="min-w-0 flex-1">
               {agenda && (
                 <div className="mb-0.5 text-[11px] font-medium text-accent tabular-nums">
-                  {new Date(row.date).toLocaleString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit"
-                  })}
+                  {format.dateTime(Date.parse(row.date))}
                 </div>
               )}
               <p
@@ -273,7 +271,7 @@ export function Organizer({ kind, settings, save, active, sample, size }: Native
                       >
                         {checked
                           ? <CheckIcon size={12} />
-                          : new Date(key + "T12:00").toLocaleDateString(undefined, { weekday: "narrow" })}
+                          : format.weekday(new Date(key + "T12:00"), "narrow")}
                       </Button>
                     )
                   })}

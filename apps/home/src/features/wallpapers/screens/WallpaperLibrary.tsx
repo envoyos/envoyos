@@ -3,9 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   CheckIcon,
@@ -25,7 +28,7 @@ import { lazy, useLayoutEffect, useRef, useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { Details } from "../components/Details.tsx"
 import { Thumbnail } from "../components/Media.tsx"
-import { downloadSize, PackStatus } from "../components/PackControls.tsx"
+import { PackStatus } from "../components/PackControls.tsx"
 import { Rotation } from "../components/Rotation.tsx"
 import { type Card, catalog, needsDownload, type Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
@@ -36,7 +39,7 @@ const Editor = lazy(() => import("../scenes/SceneEditor.tsx").then((module) => (
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))
 const sections = ["All", "Official", "My wallpapers", "Favorites", "Recently used", "Collections"]
 
-function caption(card: Card, packs: Preferences["packs"], collection?: string) {
+function caption(format: Format, card: Card, packs: Preferences["packs"], collection?: string) {
   const id = card.original?.id
   if (!id || !card.original?.layers.length) return collection || card.type
   if (packs.transfer?.id === id) return "Downloading…"
@@ -44,7 +47,7 @@ function caption(card: Card, packs: Preferences["packs"], collection?: string) {
   const installed = packs.installed.get(id)
   const offer = packs.offers.find((entry) => entry.id === id && entry.quality === (installed?.quality ?? "standard"))
 
-  if (!installed) return offer ? downloadSize(offer.bytes) : "Download required"
+  if (!installed) return offer ? format.bytes(offer.bytes) : "Download required"
   if (offer && offer.version !== installed.version) return "Update available"
 
   return collection || (installed.quality === "ultra" ? "Ultra HD" : "Downloaded")
@@ -54,6 +57,7 @@ function caption(card: Card, packs: Preferences["packs"], collection?: string) {
 export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
   const { library, packs } = p
   const [editing, edit] = useState<Artwork | "new">()
+  const format = useFormat()
   const [section, view] = useState("All")
   const [query, search] = useState("")
   const [group, filter] = useState("")
@@ -309,7 +313,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                     <div className="mt-2.5 truncate font-medium">{card.name}</div>
                     <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-fg-muted">
                       {needsDownload(card.original) && <DownloadIcon size={13} className="shrink-0" />}
-                      <span className="truncate">{caption(card, packs, collections[card.id])}</span>
+                      <span className="truncate">{caption(format, card, packs, collections[card.id])}</span>
                     </div>
                   </Button>
                 ))}
@@ -325,7 +329,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                     <div>
                       <div className="font-medium">Drop files or browse</div>
                       <div className="mt-1 hidden max-w-48 text-xs @3xl:block text-fg-muted">
-                        Images, videos, ZIP and .envoywall files up to 64 MiB
+                        Images, videos, ZIP and .envoywall files up to {format.bytes(maxBytes)}
                       </div>
                     </div>
                   </Button>

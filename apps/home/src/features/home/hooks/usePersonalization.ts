@@ -87,18 +87,17 @@ export function usePersonalization(preview: boolean) {
       ...mode === "Schedule" ? rotation.schedule.map((slot) => slot.at) : [],
       ...library.items.flatMap((item) => item.manifest.schedule?.map((frame) => frame.at) ?? [])
     ],
-    daily: mode === "Daily",
-    timeZone: installation?.timeZone
+    daily: mode === "Daily"
   })
 
   const playlist = rotation.playlist.filter((id) => available.includes(id))
   const step = Math.max(0, Math.floor((now.getTime() - rotation.start) / (rotation.interval * 60000)))
   const requested = mode === "Schedule" ?
-    scheduled(rotation.schedule, now, installation?.timeZone) ?? wall
+    scheduled(rotation.schedule, now) ?? wall
     : mode === "Playlist" && playlist.length ?
     playlistEntry(playlist, step, rotation.random, rotation.start) ?? wall
     : mode === "Daily" ?
-    available[wallClock(now, installation?.timeZone).days % available.length]!
+    available[wallClock(now).days % available.length]!
     : mode === "Adaptive" && dark
     ? rotation.dark
     : wall

@@ -8,6 +8,7 @@ import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ChevronDownIcon, ImageIcon, PaletteIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
@@ -42,6 +43,7 @@ function artwork(layers: ReadonlyArray<Layer>, files: ReadonlyMap<string, Blob>)
 /** @internal */
 export function SceneEditor({ initial, save, cancel, busy }: Props) {
   const { resolved } = useTheme()
+  const format = useFormat()
   const input = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(initial?.name ?? "Afterglow")
   const [scene, setScene] = useState(initial?.scene ?? sunrise)
@@ -94,8 +96,10 @@ export function SceneEditor({ initial, save, cancel, busy }: Props) {
 
     const used = [...files.values()].reduce((bytes, image) => bytes + image.size, 0)
 
-    if (used + file.size > maxBytes - 1024 * 1024) {
-      setError("Keep scene artwork under 63 MiB to leave space for the poster.")
+    const artworkBytes = maxBytes - 1024 * 1024
+
+    if (used + file.size > artworkBytes) {
+      setError("Keep scene artwork under " + format.bytes(artworkBytes) + " to leave space for the poster.")
       return
     }
 

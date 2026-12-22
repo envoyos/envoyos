@@ -5,6 +5,7 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { Boxes, DownloadIcon, PlusIcon, Trash2Icon, UploadIcon } from "@envoyos/ui/icons"
 import { useRef, useState } from "react"
@@ -13,6 +14,9 @@ import type { LocalWidget, useWebWidgets } from "./useWebWidgets.ts"
 
 export { useWebWidgets } from "./useWebWidgets.ts"
 export { WebCard, WebSettings } from "./WebCard.tsx"
+
+// `widgetBytes` from `@envoyos/protocol/WidgetArchive`. Importing it would load the archive reader with the gallery.
+const widgetBytes = 4 * 1024 * 1024
 
 function download(item: LocalWidget) {
   const link = document.createElement("a")
@@ -29,6 +33,7 @@ export function WebLibrary({ library, add }: { library: ReturnType<typeof useWeb
   const [deleting, confirm] = useState("")
   const { items, busy, error, ready } = library
   const limit = items.length >= 16
+  const format = useFormat()
 
   return (
     <section className="space-y-4 text-[13px]">
@@ -36,7 +41,9 @@ export function WebLibrary({ library, add }: { library: ReturnType<typeof useWeb
         <div>
           <h3 className="font-medium">Web widgets</h3>
           <p className="mt-1 text-xs text-fg-muted">
-            {limit ? "Remove a package to install another." : "Import a ZIP up to 4 MiB. Packages stay on this device."}
+            {limit
+              ? "Remove a package to install another."
+              : "Import a ZIP up to " + format.bytes(widgetBytes) + ". Packages stay on this device."}
           </p>
         </div>
         <FileInput

@@ -19,8 +19,8 @@ export const decodeRotation = Schema.decodeUnknownOption(Schema.fromJsonString(S
 })))
 
 /**
- * The wall clock at `now` in `timeZone`, the installation's zone that the desktop clock also uses. Without a zone
- * the device's zone applies, as it does for the clock.
+ * The wall clock at `now` in `timeZone`. Home passes none, so the device's zone applies, as it does for the desktop
+ * clock.
  * @internal
  */
 export function wallClock(now: Date, timeZone?: string) {

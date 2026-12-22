@@ -1,12 +1,13 @@
 /**
- * Workspace menu and the installation clock.
+ * Workspace menu and the desktop clock, which reads the device's zone.
  * @stability unstable
  * @since 0.0.1
  */
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
-import { installation, origins } from "@envoyos/react/Branding"
+import { origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   FolderPlusIcon,
@@ -45,15 +46,12 @@ interface DesktopBarProps {
 
 function Clock() {
   const now = useNow(15000)
-  const timeZone = installation?.timeZone
-  const locale = installation?.locale
+  const format = useFormat()
 
   return (
     <time dateTime={now.toISOString()} className="flex gap-2 whitespace-nowrap text-[13px] font-medium tabular-nums">
-      <span className="hidden sm:inline">
-        {now.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", timeZone })}
-      </span>
-      {now.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", timeZone })}
+      <span className="hidden sm:inline">{format.date(now, { weekday: true })}</span>
+      {format.time(now)}
     </time>
   )
 }

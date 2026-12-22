@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { brandImageAt, installation } from "@envoyos/react/Branding"
+import { brandImageAt } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { type ReactNode, useId, useState } from "react"
 
 function Tile({ colors, children }: {
@@ -37,13 +38,14 @@ function Tile({ colors, children }: {
 
 function DatePage() {
   const now = useNow(30000)
-  const timeZone = installation?.timeZone
+  const format = useFormat()
+
   return (
     <Tile colors={["#fff", "#fff", "#ebeef6"]}>
       <path d="M3.2 21C3.5 7 8.2 3 22.5 3h19C55.8 3 60.5 7 60.8 21Z" fill="#f34c49" />
       <path d="M20 12h24" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
       <text x="32" y="51" textAnchor="middle" fontWeight="650" fontSize="31" letterSpacing="-1.6" fill="#242531">
-        {now.toLocaleDateString(installation?.locale, { day: "numeric", timeZone })}
+        {format.day(now)}
       </text>
     </Tile>
   )

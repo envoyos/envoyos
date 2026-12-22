@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { DownloadIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
@@ -16,14 +17,10 @@ type Packs = Preferences["packs"]
 const labels = { standard: "Standard", ultra: "Ultra HD" }
 
 /** @internal */
-export function downloadSize(bytes: number) {
-  return (bytes / (1024 * 1024)).toFixed(1) + " MiB"
-}
-
-/** @internal */
 export function PackStatus({ prefs: p }: { prefs: Preferences }) {
   const { error, retry, dismiss, transfer, cancel, checking, checkedAt, offers, installed } = p.packs
   const [seen, acknowledge] = useState(checkedAt)
+  const format = useFormat()
 
   if (error) {
     return (
@@ -65,7 +62,7 @@ export function PackStatus({ prefs: p }: { prefs: Preferences }) {
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
           <span className="font-medium">{progress === 100 ? "Verifying" : "Downloading"} {name}</span>
-          <span className="tabular-nums text-fg-muted">{downloadSize(received)} of {downloadSize(total)}</span>
+          <span className="tabular-nums text-fg-muted">{format.bytes(received)} of {format.bytes(total)}</span>
         </div>
         <Progress aria-label={"Downloading " + name} size="sm" value={progress} />
       </div>
@@ -80,6 +77,7 @@ export function PackControls({ id, packs }: { id: string; packs: Packs }) {
   const offers = packs.offers.filter((entry) => entry.id === id)
   const active = packs.transfer?.id === id
   const [selected, choose] = useState<keyof typeof labels>()
+  const format = useFormat()
   const [removing, confirm] = useState(false)
   const quality = active ? packs.transfer?.quality : selected ?? installed?.quality ?? "standard"
   const offer = offers.find((entry) => entry.quality === quality) ?? offers[0]
@@ -144,14 +142,14 @@ export function PackControls({ id, packs }: { id: string; packs: Packs }) {
             className="w-full"
             size="lg"
             aria-label={action}
-            aria-description={downloadSize(offer.bytes)}
+            aria-description={format.bytes(offer.bytes)}
             variant={installed ? "secondary" : "primary"}
             disabled={busy}
             onClick={() => packs.download(id, offer.quality)}
           >
             <DownloadIcon />
             {active ? "Downloading…" : action}
-            <span className="ml-1 tabular-nums font-normal">{downloadSize(offer.bytes)}</span>
+            <span className="ml-1 tabular-nums font-normal">{format.bytes(offer.bytes)}</span>
           </Button>
         )
         : !offer && !installed && <p className="text-fg-muted">No download available. Check for updates.</p>}

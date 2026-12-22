@@ -3,33 +3,41 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
 import { Calendar as Month } from "@envoyos/ui/calendar"
+import { makeFormat } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ActivityIcon, ArrowUpRight, CircleCheckIcon, InboxIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Sparkline } from "@envoyos/ui/sparkline"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import { templates } from "../model/templates.ts"
 import type { Contribution, Counter, PersonalWidget, Widget } from "../model/widgets.ts"
 
-const zone = { timeZone: installation?.timeZone }
+// Calendar days such as "2026-12-19" name no zone. Formatting their UTC noon in UTC shows the same day everywhere.
+function useDayFormat() {
+  const { settings } = useFormat()
+
+  return useMemo(() => makeFormat({ ...settings, timeZone: "UTC" }), [settings])
+}
+
+const noonOf = (key: string) => Date.parse(key + "T12:00:00Z")
 
 /** @internal */
 export function Calendar() {
   const now = useNow(15000)
-  const today = now.toLocaleDateString("sv-SE", zone)
+  const format = useFormat()
+  const days = useDayFormat()
+  const today = format.dayKey(now)
   const [value, select] = useState(today)
   const [month, browse] = useState(today.slice(0, 7))
 
   return (
     <div className="mx-auto flex w-full flex-col items-center gap-3 p-4">
       <time dateTime={now.toISOString()} className="flex w-full flex-col gap-1 px-1 text-[13px] text-fg-muted">
-        {now.toLocaleDateString(installation?.locale, { ...zone, weekday: "long", month: "long", day: "numeric" })}
-        <span className="text-2xl font-medium tracking-tight text-ink tabular-nums">
-          {now.toLocaleTimeString(installation?.locale, { ...zone, hour: "numeric", minute: "2-digit" })}
-        </span>
+        {format.date(now, { weekday: true, width: "long" })}
+        <span className="text-2xl font-medium tracking-tight text-ink tabular-nums">{format.time(now)}</span>
       </time>
       <Month
         bare
@@ -42,15 +50,11 @@ export function Calendar() {
         onValueChange={(next) => {
           if (typeof next === "string") select(next)
         }}
-        {...installation ? { locale: installation.locale, timeZone: installation.timeZone } : {}}
+        {...format.settings.locale ? { locale: format.settings.locale } : {}}
+        {...format.settings.timeZone ? { timeZone: format.settings.timeZone } : {}}
       />
       <div className="flex w-full items-center justify-between gap-3 border-t border-hairline pt-3 text-xs text-fg-muted">
-        <time dateTime={value}>
-          {new Date(value + "T12:00:00Z").toLocaleDateString(installation?.locale, {
-            dateStyle: "medium",
-            timeZone: "UTC"
-          })}
-        </time>
+        <time dateTime={value}>{days.date(noonOf(value), { year: "always" })}</time>
         <Button
           size="sm"
           variant="secondary"
@@ -68,11 +72,11 @@ export function Calendar() {
 
 function DateCard({ small }: { small: boolean }) {
   const now = useNow(30000)
-  const locale = installation?.locale ?? navigator.language
-  const [year, month, day] = now.toLocaleDateString("sv-SE", zone).split("-").map(Number)
+  const format = useFormat()
+  const days = useDayFormat()
+  const [year, month, day] = format.dayKey(now).split("-").map(Number)
   const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
   const count = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  const formatWeekday = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" })
 
   return (
     <>
@@ -82,10 +86,10 @@ function DateCard({ small }: { small: boolean }) {
         </span>
         <span className="min-w-0 text-xs">
           <span className="block truncate font-semibold text-accent-700">
-            {now.toLocaleDateString(locale, { ...zone, weekday: "long" })}
+            {format.weekday(now, "long")}
           </span>
           <span className="block truncate text-fg-muted">
-            {now.toLocaleDateString(locale, { ...zone, month: "long", year: "numeric" })}
+            {format.month(now, { year: true })}
           </span>
         </span>
       </span>
@@ -96,7 +100,7 @@ function DateCard({ small }: { small: boolean }) {
         >
           {Array.from({ length: 7 }, (_, index) => (
             <span key={index} className="mb-1 text-[10px] font-medium text-fg-subtle">
-              {formatWeekday.format(Date.UTC(2024, 0, 7 + index))}
+              {days.weekday(Date.UTC(2024, 0, 7 + index), "narrow")}
             </span>
           ))}
           {Array.from({ length: count }, (_, index) => (
@@ -313,11 +317,15 @@ function TimeValue(
   { widget, small }: { widget: Extract<PersonalWidget, { kind: "clock" | "countdown" }>; small: boolean }
 ) {
   const now = useNow(15000)
-  const locale = installation?.locale ?? navigator.language
-  const date = widget.kind === "clock" ? now : new Date(widget.date)
-  const days = Math.round((date.getTime() - Date.parse(now.toLocaleDateString("sv-SE", zone))) / 86400000)
+  const format = useFormat()
+  const calendarDays = useDayFormat()
+  const zone = widget.kind === "clock" ? widget.zone : undefined
+  const zoned = useMemo(() => zone ? makeFormat({ ...format.settings, timeZone: zone }) : format, [format, zone])
+  const days = widget.kind === "countdown"
+    ? Math.round((Date.parse(widget.date) - Date.parse(format.dayKey(now))) / 86400000)
+    : 0
   const value = widget.kind === "clock"
-    ? now.toLocaleTimeString(locale, { timeZone: widget.zone, hour: "numeric", minute: "2-digit" })
+    ? zoned.time(now)
     : days === 0
     ? "Today"
     : Math.abs(days) + (Math.abs(days) === 1 ? " day" : " days") + (days < 0 ? " ago" : " left")
@@ -329,13 +337,9 @@ function TimeValue(
       </span>
       {!small && (
         <span className="mt-1 text-xs text-fg-muted">
-          {date.toLocaleDateString(locale, {
-            timeZone: widget.kind === "clock" ? widget.zone : "UTC",
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            ...widget.kind === "countdown" ? { year: "numeric" } : {}
-          })}
+          {widget.kind === "clock"
+            ? zoned.date(now, { weekday: true })
+            : calendarDays.date(noonOf(widget.date), { weekday: true, year: "always" })}
         </span>
       )}
     </>

@@ -6,6 +6,7 @@
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ChevronLeftIcon,
@@ -46,6 +47,7 @@ export function Media(props: NativeProps) {
 
 function Playlist({ instance, settings, kind, active, sample, scope }: NativeProps & { scope: string }) {
   const photo = kind === "photos"
+  const format = useFormat()
   const input = useRef<HTMLInputElement>(null)
   const player = useRef<HTMLAudioElement>(null)
   const [files, set] = useState<Array<File>>([])
@@ -118,7 +120,7 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
   function replace(list: Array<File>) {
     if (sample) return
     if (list.length > 18 || list.reduce((total, f) => total + f.size, 0) > 64 * 1024 * 1024) {
-      return fail("Choose up to 18 files totaling 64 MiB.")
+      return fail("Choose up to 18 files totaling " + format.bytes(64 * 1024 * 1024) + ".")
     }
     if (!list.every((f) => photo ? /^image\/(?:webp|avif|png|jpeg)$/.test(f.type) : f.type.startsWith("audio/"))) {
       return fail(photo ? "Choose JPEG, PNG, AVIF or WebP." : "Choose audio files.")

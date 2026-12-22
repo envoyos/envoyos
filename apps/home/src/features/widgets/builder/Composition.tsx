@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Layout } from "@envoyos/sdk/Widgets"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Option, Schema } from "effect"
 import { useMemo } from "react"
 
@@ -25,10 +26,11 @@ export function Composition({ size, settings, save, active, items }: Props) {
   const source = settings.layout ?? ""
   const blocks = useMemo(() => readLayout(source), [source])
   const now = useClock(active && /\{(time|date)\}/.test(source), 10000)
+  const format = useFormat()
   const counters = items.find((w) => w.id === "activity")
   const tokens = new Map([
-    ["time", now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })],
-    ["date", now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })],
+    ["time", format.time(now)],
+    ["date", format.date(now, { weekday: true })],
     ...counters?.source === "system" ? counters.counters?.map((c) => [c.id, c.value] as const) ?? [] : []
   ])
 

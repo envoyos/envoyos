@@ -5,6 +5,7 @@
  */
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { useAtomValue } from "@envoyos/react/Runtime"
+import { useFormat } from "@envoyos/ui/format-provider"
 import {
   CpuIcon,
   HardDriveIcon,
@@ -30,6 +31,7 @@ type Browser = Navigator & {
 
 function Storage({ active, sample }: Pick<NativeProps, "active" | "sample">) {
   const [estimate, set] = useState<StorageEstimate>()
+  const format = useFormat()
 
   useEffect(() => {
     if (!active && !sample) return
@@ -55,7 +57,6 @@ function Storage({ active, sample }: Pick<NativeProps, "active" | "sample">) {
 
   const usage = estimate?.usage
   const quota = estimate?.quota
-  const mib = 1024 * 1024
 
   return (
     <>
@@ -67,9 +68,9 @@ function Storage({ active, sample }: Pick<NativeProps, "active" | "sample">) {
           <>
             <div className="text-xs tabular-nums">
               <span className="text-[clamp(16px,9cqw,30px)] font-medium leading-tight tracking-tight">
-                {(usage / mib).toFixed(1)} MiB
+                {format.bytes(usage)}
               </span>{" "}
-              of {(quota / (1024 * mib)).toFixed(1)} GiB
+              of {format.bytes(quota)}
             </div>
             <Progress size="sm" value={Math.min(100, 100 * usage / quota)} aria-label="Site storage used" />
           </>
@@ -120,6 +121,7 @@ function Network({ active }: { active: boolean }) {
 /** @internal */
 export function Device({ kind, active, sample }: NativeProps) {
   const ram = (navigator as Browser).deviceMemory
+  const format = useFormat()
 
   return (
     <div className="flex min-h-full flex-col justify-center gap-2">
@@ -140,7 +142,7 @@ export function Device({ kind, active, sample }: NativeProps) {
                 <span key={i} className="h-2.5 flex-1 rounded-sm bg-indigo-500/75" />
               ))}
             </div>
-            {ram && <p className="text-xs opacity-75">About {ram} GiB memory</p>}
+            {ram && <p className="text-xs opacity-75">About {format.bytes(ram * 1024 ** 3)} memory</p>}
           </>
         )}
     </div>

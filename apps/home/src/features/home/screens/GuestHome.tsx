@@ -7,6 +7,7 @@ import type { useLaunch } from "@envoyos/react-host/Launch"
 import { usePreference } from "@envoyos/react/Access"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { Exit } from "effect"
 import { useEffect, useState } from "react"
@@ -29,6 +30,7 @@ export function GuestHome({ launch }: { readonly launch: NonNullable<ReturnType<
   const [failed, fail] = useState(false)
   const personal = usePersonalization(false)
   const logout = useAtomSet(logoutAtom, { mode: "promiseExit" })
+  const format = useFormat()
   const [now, setNow] = useState(Date.now)
   const [connected, setConnected] = useState(navigator.onLine)
   const apps = (session.guestApps ?? []).filter((app) => app.expires === null || app.expires > now)
@@ -89,7 +91,7 @@ export function GuestHome({ launch }: { readonly launch: NonNullable<ReturnType<
                     <span className="block text-xs text-fg-muted">
                       {app.expires === null
                         ? "Ongoing access"
-                        : "Access ends " + new Date(app.expires).toLocaleString()}
+                        : "Access ends " + format.dateTime(app.expires)}
                     </span>
                   </a>
                   <Button

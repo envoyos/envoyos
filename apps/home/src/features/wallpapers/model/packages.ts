@@ -7,9 +7,13 @@ import { unpackAsync } from "@envoyos/protocol/AsyncArchive"
 import { entryFormats, type Manifest } from "@envoyos/protocol/Wallpaper"
 import { encodePackage, maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import { decodeScene } from "@envoyos/protocol/WallpaperScene"
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { Effect, Result } from "effect"
 
 import type { Artwork } from "./storage.ts"
+
+// Byte sizes do not depend on the owner's clock, so the default settings suffice.
+const format = makeFormat(defaultFormatSettings)
 
 const types: Record<string, string> = {
   webp: "image/webp",
@@ -45,7 +49,7 @@ const read = (blob: Blob) =>
 
 /** @internal */
 export const restore = Effect.fnUntraced(function*(blob: Blob, name: string, id: string) {
-  if (blob.size > maxBytes) return yield* Effect.fail("Choose a wallpaper under 64 MiB.")
+  if (blob.size > maxBytes) return yield* Effect.fail("Choose a wallpaper under " + format.bytes(maxBytes) + ".")
 
   const bytes = yield* read(blob)
   const unpacked = yield* unpackAsync(bytes, name).pipe(Effect.mapError((error) => error.message.slice(0, 180)))
@@ -80,7 +84,7 @@ export const archive = Effect.fnUntraced(function*(item: Artwork) {
   for (const [path, file] of item.files) {
     size += file.size
 
-    if (size > maxBytes) return yield* Effect.fail("Keep the package under 64 MiB.")
+    if (size > maxBytes) return yield* Effect.fail("Keep the package under " + format.bytes(maxBytes) + ".")
     entries[path] = yield* read(file)
   }
 
@@ -150,7 +154,7 @@ function videoPoster(file: Blob) {
 
 /** @internal */
 export const install = Effect.fnUntraced(function*(file: File) {
-  if (file.size > maxBytes) return yield* Effect.fail("Choose a file under 64 MiB.")
+  if (file.size > maxBytes) return yield* Effect.fail("Choose a file under " + format.bytes(maxBytes) + ".")
 
   const id = "wall-" + crypto.randomUUID()
   const name = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 96) || "Untitled"

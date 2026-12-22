@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import {
   CalendarIcon,
   CircleDotIcon,
@@ -31,7 +32,7 @@ import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
 
-import { Almanac } from "./Almanac.tsx"
+import { Almanac, clockOf } from "./Almanac.tsx"
 import { Feed, FeedSettings } from "./Feed.tsx"
 import { Media } from "./Media.tsx"
 import { Device, Workspace } from "./System.tsx"
@@ -303,6 +304,7 @@ export function NativeCard(props: NativeProps) {
 /** @internal */
 export function NativeSettings(props: NativeProps) {
   const { kind, settings, save } = props
+  const format = useFormat()
   const field = (id: string, title: string, min: number, max: number) => (
     <Label className="grid gap-1">
       {title}
@@ -322,7 +324,7 @@ export function NativeSettings(props: NativeProps) {
       return (
         <Label className="flex justify-between">
           24-hour time<Switch
-            checked={settings.format === "24"}
+            checked={(clockOf(settings.format) ?? format.settings.hourCycle) === "h23"}
             onCheckedChange={(value) => save({ ...settings, format: value ? "24" : "12" })}
           />
         </Label>

@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation } from "@envoyos/react/Branding"
 import { ImageIcon } from "@envoyos/ui/icons"
 import { lazy, useEffect, useRef, useState } from "react"
 
@@ -104,7 +103,7 @@ export function Player(
   const [fail] = useState(() => () => setFailed(true))
   const suspended = useSuspended()
   const { values } = useControls(item)
-  const path = frame(manifest, prefs.dark, prefs.now, installation?.timeZone)
+  const path = frame(manifest, prefs.dark, prefs.now)
   const source = useSource(files.get(path))
   const fallback = still(item)
   const poster = useSource(fallback?.type.startsWith("image/") ? fallback : undefined)

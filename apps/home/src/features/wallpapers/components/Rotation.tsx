@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { ClockIcon, XIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
@@ -21,7 +20,8 @@ const intervals = [1, 5, 15, 30, 60, 180, 360, 1440].map((minutes) => ({
 }))
 
 // The zone the desktop clock shows. Schedules and daily changes follow it.
-const timeZoneName = (installation?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone).replaceAll("_", " ")
+// Rotation follows the device's clock, as the desktop clock does.
+const timeZoneName = Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll("_", " ")
 
 /** @internal */
 export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: ReadonlyArray<Card> }) {

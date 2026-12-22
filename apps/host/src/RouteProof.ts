@@ -5,11 +5,13 @@
  */
 import { Release } from "@envoyos/applications/Release"
 import { secretHex } from "@envoyos/crypto/Random"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
+import { HttpClient } from "effect/http"
 
 import type { OperatorHost } from "./AppOperator.ts"
 import { docker } from "./Docker.ts"
 import { HostUsage, RemoteUnavailable } from "./HostError.ts"
+import { boundedBody } from "./RemoteBody.ts"
 
 // The temporary names resolve to the browser's loopback. Probe the TLS service on the
 // project network with the same Host, SNI and CA the browser will use.
@@ -47,6 +49,7 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
   host: OperatorHost,
   names: ReadonlyArray<string>
 ) {
+  const client = yield* HttpClient.HttpClient
   const edge = yield* host.edge
   const ca = host.domain === "workspace.localhost"
     ? yield* docker(["exec", yield* host.https, "cat", "/data/caddy/pki/authorities/local/root.crt"])
@@ -77,44 +80,28 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
         Effect.flatMap((body) => body === proof ? Effect.void : Effect.fail(failed))
       )
     }
-    return Effect.tryPromise({
-      try: async (signal) => {
-        const response = await fetch(url, {
-          redirect: "error",
-          cache: "no-store",
-          signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
-        })
-        const { status } = response
-        if (status !== 200 || response.headers.get("x-envoyos-host") !== name || !response.body) {
-          await response.body?.cancel()
-          return { status, verified: false }
-        }
-        let size = 0
-        for await (const bytes of response.body) {
-          if (
-            size + bytes.length > proof.length ||
-            Buffer.from(bytes).toString() !== proof.slice(size, size + bytes.length)
-          ) return { status, verified: false }
-          size += bytes.length
-        }
-        return { status, verified: size === proof.length }
-      },
-      catch: () =>
-        new RemoteUnavailable({
-          message: "Check DNS, HTTPS and redirects for " + name + ". Route it to this project's edge on port 8080.",
-          url
-        })
-    }).pipe(Effect.flatMap(({ status, verified }) =>
-      verified ?
-        Effect.void :
-        Effect.fail(
-          new RemoteUnavailable({
-            message: name + " did not reach this installation. Check the route and preserve the Host header.",
-            url,
-            status
-          })
-        )
-    ))
+    const unreachable = new RemoteUnavailable({
+      message: "Check DNS, HTTPS and redirects for " + name + ". Route it to this project's edge on port 8080.",
+      url
+    })
+    const misrouted = (status: number) =>
+      new RemoteUnavailable({
+        message: name + " did not reach this installation. Check the route and preserve the Host header.",
+        url,
+        status
+      })
+
+    return Effect.gen(function*() {
+      const response = yield* client.get(url)
+      const { status } = response
+      if (status !== 200 || response.headers["x-envoyos-host"] !== name) return yield* misrouted(status)
+
+      const body = yield* boundedBody(response, proof.length)
+      if (Option.isNone(body) || body.value.toString() !== proof) return yield* misrouted(status)
+    }).pipe(
+      Effect.catchTag("HttpClientError", () => Effect.fail(unreachable)),
+      Effect.timeoutOrElse({ duration: "10 seconds", orElse: () => Effect.fail(unreachable) })
+    )
   }, { concurrency: 3, discard: true }).pipe(
     Effect.ensuring(
       docker(["exec", edge, "rm", "-f", file]).pipe(

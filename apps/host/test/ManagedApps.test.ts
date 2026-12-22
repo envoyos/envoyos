@@ -1,7 +1,7 @@
 /**
  * Tests that managed app inspection reuses one usage sample and republishes routes only when needed.
  */
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -137,4 +137,4 @@ it.effect("refreshes an unchanged app with one usage sample and republishes its 
 
     yield* fs.writeFileString("edge", edge + " 2026-12-21T01:00:00Z\n")
     assert.isAbove((yield* refresh).routes, 0)
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp])))

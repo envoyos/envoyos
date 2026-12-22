@@ -1,15 +1,15 @@
 /**
  * The local recovery browser session and the requests it accepts.
  */
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 
 import { recoverySession } from "../src/ReplacementBrowser.ts"
 
-layer(NodeServices.layer)("ReplacementBrowser", (it) => {
+layer(Layer.merge(NodeServices.layer, NodeHttpClient.layerNodeHttp))("ReplacementBrowser", (it) => {
   it.effect("accepts only fresh local recovery requests and requires a kit preview", () =>
     Effect.gen(function*() {
       const host = "127.0.0.1:28443"

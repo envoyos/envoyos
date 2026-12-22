@@ -7,13 +7,15 @@ import { Release } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Managed } from "@envoyos/protocol/Agent"
 import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
-import { Config, Effect, FileSystem, Schema } from "effect"
+import { Config, Effect, FileSystem, Option, Schema } from "effect"
+import { HttpClient } from "effect/http"
 
 import { databaseName } from "./AppDatabase.ts"
 import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
 import { composeSettings } from "./Environment.ts"
 import { CapacityExceeded, HostBusy, HostStateInvalid, ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
+import { boundedBody } from "./RemoteBody.ts"
 import { write, writeText } from "./StateFile.ts"
 
 /**
@@ -324,42 +326,36 @@ export const detach = Effect.fn("Applications.detach")(function*(postgres: strin
  */
 export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: Deployment) {
   const url = app.origin + "/health"
-  const response = yield* Effect.tryPromise({
-    try: (signal) =>
-      fetch(url, {
-        redirect: "error",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
-      }),
-    catch: () =>
-      new RemoteUnavailable({ message: "The application did not answer. Check its DNS, TLS and reverse proxy.", url })
+  const unanswered = new RemoteUnavailable({
+    message: "The application did not answer. Check its DNS, TLS and reverse proxy.",
+    url
   })
-  if (!response.ok) {
-    return yield* new RemoteUnavailable({
-      message: "The application health check returned HTTP " + response.status + ".",
-      url,
-      status: response.status
-    })
-  }
-  const body = yield* Effect.tryPromise({
-    try: async () => {
-      if (!response.body) return null
-      const reader = response.body.getReader()
-      const chunks: Array<Uint8Array> = []
-      let size = 0
-      while (true) {
-        const chunk = await reader.read()
-        if (chunk.done) break
-        size += chunk.value.length
-        if (size > 4096) {
-          await reader.cancel()
-          return null
-        }
-        chunks.push(chunk.value)
-      }
-      return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown
-    },
-    catch: () => new RemoteUnavailable({ message: "The application returned an invalid health response.", url })
-  })
+
+  const body = yield* Effect.gen(function*() {
+    const response = yield* HttpClient.get(url)
+    const { status } = response
+    if (status < 200 || status >= 300) {
+      return yield* new RemoteUnavailable({
+        message: "The application health check returned HTTP " + status + ".",
+        url,
+        status
+      })
+    }
+
+    return yield* boundedBody(response, 4096)
+  }).pipe(
+    Effect.catchTag("HttpClientError", () => Effect.fail(unanswered)),
+    Effect.timeoutOrElse({ duration: "10 seconds", orElse: () => Effect.fail(unanswered) })
+  )
+
+  // A body over 4 KiB is not a health response, so it fails the identity check below.
+  const health = Option.isSome(body)
+    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(body.value.toString("utf8")).pipe(
+      Effect.mapError(() =>
+        new RemoteUnavailable({ message: "The application returned an invalid health response.", url })
+      )
+    )
+    : null
   if (
     !Schema.is(
       Schema.Struct({
@@ -368,7 +364,7 @@ export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: 
         ready: Schema.Literal(true),
         format: Schema.Literal(1)
       })
-    )(body)
+    )(health)
   ) {
     return yield* new ReleaseRejected({
       message: "Unexpected identity or version at the application origin.",

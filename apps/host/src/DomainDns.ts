@@ -4,11 +4,13 @@
  * @since 0.0.1
  */
 import { type Address, hostsFor, recordsFor } from "@envoyos/protocol/Domains"
-import { Effect, Redacted, Schema } from "effect"
+import { Effect, Option, Redacted, Schema } from "effect"
+import { HttpClient, HttpClientRequest } from "effect/http"
 import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
 
 import { RemoteUnavailable, ReviewChanged } from "./HostError.ts"
+import { boundedBody } from "./RemoteBody.ts"
 
 const record = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/)),
@@ -36,38 +38,49 @@ export const DnsEdit = Schema.Struct({
 type Edit = typeof DnsEdit.Type
 type RecordValue = typeof record.Type
 type Credentials = { zone: string; token: string }
-const envelope = Schema.Struct({ success: Schema.Boolean, result: Schema.Unknown })
+const envelope = Schema.fromJsonString(Schema.Struct({ success: Schema.Boolean, result: Schema.Unknown }))
 // The zone and record path stay out of the error, so it names only the API.
 const api = "https://api.cloudflare.com/client/v4"
 const denied = "Cloudflare refused the request. Check the zone ID and a token with DNS Edit limited to this zone."
+
+type Method = "GET" | "POST" | "PATCH" | "DELETE"
+
+// Reviews and rollbacks take any client with these two operations, so tests pass an in-memory zone.
+type Client = {
+  readonly read: (name: string) => Effect.Effect<ReadonlyArray<RecordValue>, RemoteUnavailable>
+  readonly send: (path: string, method?: Method, body?: object) => Effect.Effect<unknown, RemoteUnavailable>
+}
 
 /**
  * A DNS client for a Cloudflare zone.
  * @internal
  */
-export function cloudflare(credentials: Redacted.Redacted<Credentials>) {
-  const send = Effect.fnUntraced(function*(path: string, method = "GET", body?: object) {
+export const cloudflare = Effect.fnUntraced(function*(credentials: Redacted.Redacted<Credentials>) {
+  const client = yield* HttpClient.HttpClient
+
+  const send = Effect.fnUntraced(function*(path: string, method: Method = "GET", body?: object) {
     const { zone, token } = Redacted.value(credentials)
-    const response = yield* Effect.tryPromise({
-      try: (signal) =>
-        fetch(api + "/zones/" + zone + "/dns_records" + path, {
-          method,
-          signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-          redirect: "error",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-          ...(body ? { body: JSON.stringify(body) } : {})
-        }),
-      catch: () => new RemoteUnavailable({ message: denied, url: api })
+    const request = HttpClientRequest.make(method)(api + "/zones/" + zone + "/dns_records" + path, {
+      headers: { Authorization: "Bearer " + token }
     })
-    const { status } = response
-    const json = yield* Effect.tryPromise({
-      try: () => response.json() as Promise<unknown>,
-      catch: () => new RemoteUnavailable({ message: denied, url: api, status })
-    })
-    const output = yield* Schema.decodeUnknownEffect(envelope)(json).pipe(
-      Effect.mapError(() => new RemoteUnavailable({ message: denied, url: api, status }))
+    const failed = (status?: number) => new RemoteUnavailable({ message: denied, url: api, status })
+
+    const { status, text } = yield* Effect.gen(function*() {
+      const response = yield* client.execute(body ? HttpClientRequest.bodyJsonUnsafe(request, body) : request)
+      const text = yield* boundedBody(response, 1048576)
+
+      return { status: response.status, text }
+    }).pipe(
+      Effect.timeout("12 seconds"),
+      Effect.mapError(() => failed())
     )
-    if (!output.success) return yield* new RemoteUnavailable({ message: denied, url: api, status })
+    if (Option.isNone(text)) return yield* failed(status)
+
+    const output = yield* Schema.decodeUnknownEffect(envelope)(text.value.toString("utf8")).pipe(
+      Effect.mapError(() => failed(status))
+    )
+    if (!output.success) return yield* failed(status)
+
     return output.result
   })
 
@@ -95,10 +108,10 @@ export function cloudflare(credentials: Redacted.Redacted<Credentials>) {
       )
     )
   })
-  return { read, send }
-}
+  const zone: Client = { read, send }
+  return zone
+})
 
-type Client = ReturnType<typeof cloudflare>
 const matches = (row: RecordValue, edit: Omit<Edit, "before">) =>
   row.type === edit.type && row.name === edit.name && row.content === edit.content && row.proxied === edit.proxied
 

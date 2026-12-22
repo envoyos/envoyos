@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Agent, type Receipt, Ticket } from "@envoyos/protocol/Agent"
@@ -331,4 +331,7 @@ const program = Effect.gen(function*() {
 // The branches fail differently; one generator joins them into a single Effect type.
 Effect.gen(function*() {
   return yield* program
-}).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)
+}).pipe(
+  Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp, ConfigProvider.layer(ConfigProvider.fromEnv())]),
+  NodeRuntime.runMain
+)

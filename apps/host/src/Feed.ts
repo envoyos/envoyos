@@ -6,10 +6,12 @@
 import { type Release, SignedRelease, verify } from "@envoyos/applications/Release"
 import type { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
+import { HttpClient, type HttpClientResponse } from "effect/http"
 
 import { ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
 import { compareVersions, Version } from "./Manifest.ts"
+import { boundedBody } from "./RemoteBody.ts"
 
 type Mode = typeof UpdatePolicy.Type["mode"]
 
@@ -53,54 +55,46 @@ const listings = Schema.fromJsonString(Schema.Array(Schema.Struct({
   assets: Schema.Array(Schema.Struct({ name: Schema.String, id: Schema.Int }))
 })))
 
+// The response headers and the body each get 15 seconds. An asset redirect starts a second request with its own.
+const within = (url: string, message: string) => <A, E, R>(self: Effect.Effect<A, E, R>) =>
+  self.pipe(
+    Effect.timeout("15 seconds"),
+    Effect.mapError(() => new RemoteUnavailable({ message, url }))
+  )
+
+const body = Effect.fnUntraced(function*(url: string, response: HttpClientResponse.HttpClientResponse, limit: number) {
+  if (response.status < 200 || response.status >= 300) {
+    return yield* new RemoteUnavailable({ message: "Release service unavailable.", url, status: response.status })
+  }
+
+  const bytes = yield* boundedBody(response, limit).pipe(within(url, "The release download was interrupted."))
+  if (Option.isNone(bytes)) return yield* new RemoteUnavailable({ message: "Release response too large.", url })
+
+  return bytes.value.toString("utf8")
+})
+
+const read = Effect.fnUntraced(function*(url: string, limit: number) {
+  const response = yield* HttpClient.get(url).pipe(within(url, "Release service unavailable."))
+
+  return yield* body(url, response, limit)
+})
+
+// GitHub serves an asset by redirecting to its download host. The client never follows redirects, so the asset
+// request sees the redirect and checks its destination.
 const fetchAsset = Effect.fnUntraced(function*(url: string, limit: number, asset = false) {
-  const response = yield* Effect.tryPromise({
-    try: (signal) =>
-      fetch(url, {
-        headers: { Accept: asset ? "application/octet-stream" : "application/vnd.github+json" },
-        redirect: "manual",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])
-      }),
-    catch: () => new RemoteUnavailable({ message: "Release service unavailable.", url })
-  })
+  const response = yield* HttpClient.get(url, {
+    headers: { Accept: asset ? "application/octet-stream" : "application/vnd.github+json" }
+  }).pipe(within(url, "Release service unavailable."))
   if (asset && response.status === 302) {
-    const next = URL.parse(response.headers.get("location") ?? "")
+    const next = URL.parse(response.headers.location ?? "")
     if (next?.origin !== "https://release-assets.githubusercontent.com" || next.username || next.password) {
       return yield* new RemoteUnavailable({ message: "Unexpected asset destination.", url, status: response.status })
     }
+
     return yield* read(next.href, limit)
   }
+
   return yield* body(url, response, limit)
-})
-const read = Effect.fnUntraced(function*(url: string, limit: number) {
-  return yield* body(
-    url,
-    yield* Effect.tryPromise({
-      try: (signal) => fetch(url, { redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }),
-      catch: () => new RemoteUnavailable({ message: "Release service unavailable.", url })
-    }),
-    limit
-  )
-})
-const body = Effect.fnUntraced(function*(url: string, response: Response, limit: number) {
-  if (!response.ok || !response.body) {
-    return yield* new RemoteUnavailable({ message: "Release service unavailable.", url, status: response.status })
-  }
-  const reader = response.body.getReader()
-  const chunks = []
-  let size = 0
-  const interrupted = () => new RemoteUnavailable({ message: "The release download was interrupted.", url })
-  while (true) {
-    const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: interrupted })
-    if (chunk.done) break
-    size += chunk.value.length
-    if (size > limit) {
-      yield* Effect.tryPromise({ try: () => reader.cancel(), catch: interrupted })
-      return yield* new RemoteUnavailable({ message: "Release response too large.", url })
-    }
-    chunks.push(chunk.value)
-  }
-  return Buffer.concat(chunks).toString("utf8")
 })
 
 /**

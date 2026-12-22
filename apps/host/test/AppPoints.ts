@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Release } from "@envoyos/applications/Release"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
@@ -344,4 +344,4 @@ Effect.gen(function*() {
   yield* dropDatabase(pg, id)
   assert.equal(yield* query(peer, "SELECT count(*) FROM rehearsal;", peer), "2")
   yield* Console.log("App recovery, rollback, safety copy and peer isolation passed.")
-}).pipe(Effect.scoped, Effect.provide(NodeServices.layer), NodeRuntime.runMain)
+}).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp]), NodeRuntime.runMain)

@@ -1,7 +1,7 @@
 /**
  * Tests app release feeds, maintenance windows, grant review and maintenance tick failures.
  */
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -132,4 +132,4 @@ it.effect("fails a maintenance tick with HostStateInvalid for an unknown time zo
     yield* TestClock.adjust("3 minutes")
     assert.isAtLeast(ticks, 3)
     yield* Fiber.interrupt(loop)
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp])))

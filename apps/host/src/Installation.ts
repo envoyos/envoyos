@@ -6,7 +6,8 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Address, hostsFor } from "@envoyos/protocol/Domains"
-import { Effect, FileSystem, Path, Redacted, Schema } from "effect"
+import { Effect, FileSystem, Option, Path, Redacted, Schema } from "effect"
+import { HttpClient } from "effect/http"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
 
 import {
@@ -26,6 +27,7 @@ import {
   RemoteUnavailable
 } from "./HostError.ts"
 import { compareVersions, decodeRelease, type Release } from "./Manifest.ts"
+import { boundedBody } from "./RemoteBody.ts"
 import { write, writeText } from "./StateFile.ts"
 
 const installationState = Schema.Struct({
@@ -274,32 +276,32 @@ export function upgradeProblem(active: Release, next: Release) {
  * @internal
  */
 export const download = Effect.fnUntraced(function*(url: string, max: number) {
+  const client = HttpClient.followRedirects(yield* HttpClient.HttpClient)
   const unavailable = (status?: number) =>
     new RemoteUnavailable({ message: "The release download from " + url + " failed.", url, status })
-  const response = yield* Effect.tryPromise({
-    try: (signal) => fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) }),
-    catch: () => unavailable()
-  })
-  if (!response.ok || !response.body || (url.startsWith("https:") && !response.url.startsWith("https:"))) {
-    return yield* unavailable(response.status)
-  }
-  const reader = response.body.getReader()
-  const chunks: Array<Uint8Array> = []
-  let size = 0
-  while (true) {
-    const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: () => unavailable(response.status) })
-    if (chunk.done) break
-    size += chunk.value.length
-    if (size > max) {
-      yield* Effect.tryPromise({ try: () => reader.cancel(), catch: () => unavailable(response.status) })
-      return yield* new CapacityExceeded({
-        message: "The release download from " + url + " is larger than " + max + " bytes.",
-        available: max
-      })
+
+  const body = yield* Effect.gen(function*() {
+    const response = yield* client.get(url)
+    const { status } = response
+    // A release fetched over HTTPS never lands on a plain HTTP mirror.
+    if (status < 200 || status >= 300 || (url.startsWith("https:") && !response.request.url.startsWith("https:"))) {
+      return yield* unavailable(status)
     }
-    chunks.push(chunk.value)
+
+    return yield* boundedBody(response, max).pipe(Effect.mapError(() => unavailable(status)))
+  }).pipe(
+    Effect.catchTag("HttpClientError", () => Effect.fail(unavailable())),
+    Effect.timeoutOrElse({ duration: "1 minute", orElse: () => Effect.fail(unavailable()) })
+  )
+
+  if (Option.isNone(body)) {
+    return yield* new CapacityExceeded({
+      message: "The release download from " + url + " is larger than " + max + " bytes.",
+      available: max
+    })
   }
-  return Buffer.concat(chunks)
+
+  return body.value
 })
 
 /**

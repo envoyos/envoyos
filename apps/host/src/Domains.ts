@@ -151,7 +151,10 @@ const finish = Effect.fnUntraced(function*(host: OperatorHost, entry: Journal) {
     yield* retire(host, status, entry.keys)
   } else if (entry.credentials && status.approved) {
     const result = yield* Effect.result(
-      reconcileDns(cloudflare(Redacted.make(entry.credentials)), status.operation, entry.changes, true)
+      Effect.flatMap(
+        cloudflare(Redacted.make(entry.credentials)),
+        (client) => reconcileDns(client, status.operation, entry.changes, true)
+      )
     )
     if (result._tag === "Failure" || result.success.length) {
       message += " Review Cloudflare records manually. Cleanup was incomplete."
@@ -178,7 +181,7 @@ const check = Effect.fnUntraced(function*(host: OperatorHost, original: Journal,
   const { address, labels } = entry.status
   const result = yield* Effect.gen(function*() {
     if (entry.credentials && !entry.status.approved) {
-      const client = cloudflare(Redacted.make(entry.credentials))
+      const client = yield* cloudflare(Redacted.make(entry.credentials))
       if (!approve) {
         const changes = yield* reviewDns(client, address, labels)
         if (changes.length) {
@@ -202,7 +205,8 @@ const check = Effect.fnUntraced(function*(host: OperatorHost, original: Journal,
     }
     if (entry.connector) yield* startConnector(host, address, Redacted.make(entry.connector))
     if (entry.credentials && entry.changes.length) {
-      yield* reconcileDns(cloudflare(Redacted.make(entry.credentials)), entry.status.operation, entry.changes, false)
+      const client = yield* cloudflare(Redacted.make(entry.credentials))
+      yield* reconcileDns(client, entry.status.operation, entry.changes, false)
     }
     entry = yield* save(entry, { stage: "dns", message: "Checking DNS." })
     const names = yield* checkDns(address, labels, "check-" + secretHex().slice(0, 16))

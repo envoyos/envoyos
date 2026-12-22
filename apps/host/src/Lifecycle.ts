@@ -6,7 +6,7 @@
  */
 import { type ReleaseAction, ReleaseSchedule } from "@envoyos/protocol/Installation"
 import { Clock, Console, Effect, Redacted, Schema } from "effect"
-import { get } from "node:http"
+import { HttpClient } from "effect/http"
 
 import { stopApplications } from "./AppReconcile.ts"
 import { configure } from "./Configuration.ts"
@@ -268,25 +268,11 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       yield* stack.compose(["exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js"])
       // Exercise the real loopback mapping, including older releases with a different edge image.
       const url = "http://127.0.0.1:" + host.config.port + "/auth"
-      const status = yield* Effect.callback<number, RemoteUnavailable>((resume, signal) => {
-        const request = get({
-          hostname: "127.0.0.1",
-          port: host.config.port,
-          path: "/auth",
-          headers: { host: effectiveHome(host) },
-          signal
-        }, (response) => {
-          response.resume()
-          resume(Effect.succeed(response.statusCode ?? 0))
-        })
-
-        request.setTimeout(5000, () => request.destroy(new Error("Timeout")))
-        request.on(
-          "error",
-          () =>
-            resume(Effect.fail(new RemoteUnavailable({ message: "Cannot reach /auth through the local edge.", url })))
-        )
-      })
+      const unreachable = new RemoteUnavailable({ message: "Cannot reach /auth through the local edge.", url })
+      const { status } = yield* HttpClient.get(url, { headers: { host: effectiveHome(host) } }).pipe(
+        Effect.catchTag("HttpClientError", () => Effect.fail(unreachable)),
+        Effect.timeoutOrElse({ duration: "5 seconds", orElse: () => Effect.fail(unreachable) })
+      )
       if (status !== 200) {
         return yield* new RemoteUnavailable({ message: "Local edge returned " + status + " for /auth.", url, status })
       }

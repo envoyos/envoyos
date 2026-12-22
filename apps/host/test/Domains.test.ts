@@ -1,7 +1,7 @@
 /**
  * Tests domain changes: DNS review and rollback, the private domain journal and the listener containers.
  */
-import { NodeServices } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
@@ -136,6 +136,7 @@ it.effect("stores the domain journal as private JSON without a key beside it", (
     Effect.scoped,
     Effect.provide([
       NodeServices.layer,
+      NodeHttpClient.layerNodeHttp,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_DOMAIN: "workspace.localhost" }))
     ])
   ))
@@ -204,6 +205,7 @@ esac
     Effect.scoped,
     Effect.provide([
       NodeServices.layer,
+      NodeHttpClient.layerNodeHttp,
       ConfigProvider.layer(ConfigProvider.fromUnknown({
         OS_INSTALL_METHOD: "portable",
         CADDY_IMAGE: "caddy",

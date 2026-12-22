@@ -1,3 +1,8 @@
+/**
+ * The Agent runs page: agent runs, newest first.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { AgentRunsScreen } from "../../features/intelligence/screens/AgentRunsSc
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the agent runs and shows the open run beside the list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

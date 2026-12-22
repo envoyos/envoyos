@@ -1,3 +1,8 @@
+/**
+ * The Services page: the result of each service check, apart from a pending configuration change.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,6 +13,7 @@ import { ServicesScreen } from "../../features/settings/screens/ServicesScreen.t
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the infrastructure readings and the host status.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

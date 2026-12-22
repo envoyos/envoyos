@@ -1,3 +1,8 @@
+/**
+ * The Sessions page: when the owner verified each session and when its access ends.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"

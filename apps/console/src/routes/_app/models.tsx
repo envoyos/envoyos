@@ -1,3 +1,8 @@
+/**
+ * The Models page: model access and token limits.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { ModelsScreen } from "../../features/intelligence/screens/ModelsScreen.t
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the model profiles.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

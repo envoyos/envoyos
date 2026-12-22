@@ -1,3 +1,8 @@
+/**
+ * The Applications page: registered and installed apps, then the application host.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { ApplicationsScreen } from "../../../features/platform/screens/Applicati
 import { preload } from "../../../lib/preload.ts"
 
 /**
+ * Loads the apps.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

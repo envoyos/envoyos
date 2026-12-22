@@ -1,3 +1,8 @@
+/**
+ * The Errors page: error counters, internal reports and failed traces.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,6 +13,7 @@ import { preload } from "../../lib/preload.ts"
 import { parseRoute } from "../../lib/routeView.ts"
 
 /**
+ * Loads the errors for the time window and app filter in the URL.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

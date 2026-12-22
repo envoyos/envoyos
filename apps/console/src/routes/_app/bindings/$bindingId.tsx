@@ -1,3 +1,8 @@
+/**
+ * One app grant: edit or remove it, check a call through it, and read its recent requests.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"
@@ -7,7 +12,8 @@ import { BindingScreen } from "../../../features/connections/screens/BindingScre
 import { preload } from "../../../lib/preload.ts"
 
 /**
- * The parent route renders the pending state, so this one adds none.
+ * Loads the grants and the tool calls made through them. The parent route renders the pending state, so this one adds
+ * none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

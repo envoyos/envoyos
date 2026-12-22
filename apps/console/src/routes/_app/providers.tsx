@@ -1,3 +1,8 @@
+/**
+ * The Providers page: named AI connections.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,6 +13,7 @@ import { ProvidersScreen } from "../../features/intelligence/screens/ProvidersSc
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the providers and the model profiles that use them.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

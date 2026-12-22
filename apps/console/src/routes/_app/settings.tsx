@@ -1,3 +1,8 @@
+/**
+ * The Settings page: workspace settings, addresses and delivery rules.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,6 +13,7 @@ import { SettingsScreen } from "../../features/settings/screens/SettingsScreen.t
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the host status and delivery preferences.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

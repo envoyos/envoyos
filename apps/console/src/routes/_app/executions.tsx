@@ -1,3 +1,8 @@
+/**
+ * The Executions page: tool call history, the review of a pending call and the run of an approved one.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { ExecutionsScreen } from "../../features/connections/screens/ExecutionsS
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the tool call history.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

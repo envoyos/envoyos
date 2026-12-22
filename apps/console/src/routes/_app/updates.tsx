@@ -1,3 +1,8 @@
+/**
+ * The Updates page: the host release and independent app versions.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { UpdatesScreen } from "../../features/settings/screens/UpdatesScreen.tsx
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the installation and its installed apps.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

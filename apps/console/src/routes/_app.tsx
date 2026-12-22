@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { createFileRoute } from "@tanstack/react-router"
+
 import { WorkspaceRoute } from "../features/shell/screens/WorkspaceRoute.tsx"
 
 /**

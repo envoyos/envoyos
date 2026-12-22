@@ -1,3 +1,8 @@
+/**
+ * The Usage page: AI usage over a date range.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { UsageScreen } from "../../features/intelligence/screens/UsageScreen.tsx
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the last 30 days of costs and usage, and the recent requests.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

@@ -1,3 +1,8 @@
+/**
+ * The Overview page, the Console's landing route at `/`.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"

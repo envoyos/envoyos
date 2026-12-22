@@ -1,3 +1,8 @@
+/**
+ * The Integrations page: the operations connected accounts offer, signed tool releases and a check of one call.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,6 +13,7 @@ import { IntegrationsScreen } from "../../features/connections/screens/Integrati
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the operations and the app grants that can call them.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

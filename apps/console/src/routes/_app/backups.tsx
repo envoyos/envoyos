@@ -1,3 +1,8 @@
+/**
+ * The Backups page: host backups, the recovery kit, credentials a restore suspended and backup reports.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,7 +12,7 @@ import { BackupsScreen } from "../../features/data/screens/BackupsScreen.tsx"
 import { preload } from "../../lib/preload.ts"
 
 /**
- * The Backups page reads its own data and owns its loading and failure states.
+ * Loads the recovery status and the credentials a restore suspended.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

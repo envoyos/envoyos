@@ -1,3 +1,8 @@
+/**
+ * The Search page: semantic search state, embedding model builds and the document projection.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,7 +12,7 @@ import { SearchScreen } from "../../features/data/screens/SearchScreen.tsx"
 import { preload } from "../../lib/preload.ts"
 
 /**
- * The Search page reads its own data and owns its loading and failure states.
+ * Loads the search status.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

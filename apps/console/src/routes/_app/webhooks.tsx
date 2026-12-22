@@ -1,3 +1,8 @@
+/**
+ * The Webhooks page: signed webhook endpoints.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { WebhooksScreen } from "../../features/connections/screens/WebhooksScree
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the webhooks and shows the open webhook beside the list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

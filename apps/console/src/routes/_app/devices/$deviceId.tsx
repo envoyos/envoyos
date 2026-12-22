@@ -1,3 +1,8 @@
+/**
+ * One paired device: its granted access and recent activity.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"

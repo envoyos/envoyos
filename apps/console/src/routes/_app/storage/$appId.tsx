@@ -1,3 +1,8 @@
+/**
+ * One app's storage: its transfers and file activity.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"
@@ -8,7 +13,8 @@ import { preload } from "../../../lib/preload.ts"
 import { parseRoute } from "../../../lib/routeView.ts"
 
 /**
- * One application's storage. The parent route renders the pending state, so this one adds none.
+ * Loads the storage page and the recent uploads the app's activity reads. The parent route renders the pending state,
+ * so this one adds none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

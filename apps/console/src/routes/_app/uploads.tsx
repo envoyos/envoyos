@@ -1,3 +1,8 @@
+/**
+ * The Uploads page: in-flight reservations and recent processing attempts, without file contents.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,7 +13,7 @@ import { preload } from "../../lib/preload.ts"
 import { parseRoute } from "../../lib/routeView.ts"
 
 /**
- * The Uploads page reads its own data and owns its loading and failure states.
+ * Shows one page of uploads. `?before=` holds the server cursor of the page.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

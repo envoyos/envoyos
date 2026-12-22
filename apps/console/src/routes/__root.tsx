@@ -5,6 +5,7 @@
  */
 import { createRootRouteWithContext, Link } from "@tanstack/react-router"
 import type { AtomRegistry } from "effect/reactivity"
+
 import type { bind } from "../lib/atomRegistry.ts"
 
 /**

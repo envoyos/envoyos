@@ -1,3 +1,8 @@
+/**
+ * The Accounts page: connected accounts grouped by health.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { AccountsScreen } from "../../features/connections/screens/AccountsScree
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the connected accounts and shows the open account beside the list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

@@ -1,3 +1,8 @@
+/**
+ * The Devices page: paired devices grouped by kind, with their access state.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"

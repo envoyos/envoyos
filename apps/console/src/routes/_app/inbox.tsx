@@ -1,3 +1,8 @@
+/**
+ * The Inbox page: the owner's messages, one folder and server page at a time.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 import { Option, Schema } from "effect"
 
@@ -12,6 +17,7 @@ import { listSearch } from "../../lib/routeSearch.ts"
 const folder = Schema.decodeUnknownOption(Folder)
 
 /**
+ * Shows one page of the open folder and the unread counts. `?folder=` defaults to every message.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

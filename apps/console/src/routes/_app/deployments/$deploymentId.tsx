@@ -1,3 +1,8 @@
+/**
+ * One release, as the running server reports it.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"
@@ -6,7 +11,7 @@ import { DeploymentScreen } from "../../../features/platform/screens/DeploymentS
 import { preload } from "../../../lib/preload.ts"
 
 /**
- * The parent route renders the pending state, so this one adds none.
+ * Reads the release from the list. The parent route renders the pending state, so this one adds none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

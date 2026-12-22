@@ -1,3 +1,8 @@
+/**
+ * The AI access page: which model revisions each app task may use.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -9,6 +14,7 @@ import { RoleAccessScreen } from "../../features/intelligence/screens/RoleAccess
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the model profiles, app roles and budgets the mapping is checked against.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

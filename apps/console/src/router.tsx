@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { createRouter } from "@tanstack/react-router"
+
 import type { Page } from "./features/shell/model/pages.ts"
 import type { ConsoleContext } from "./routes/__root.tsx"
 import { routeTree } from "./routeTree.gen.ts"

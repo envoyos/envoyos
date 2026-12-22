@@ -1,3 +1,8 @@
+/**
+ * The Budgets page: each budget with its balance in the current window.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { BudgetsScreen } from "../../features/intelligence/screens/BudgetsScreen
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the budgets.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

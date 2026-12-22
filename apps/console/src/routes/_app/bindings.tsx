@@ -1,3 +1,8 @@
+/**
+ * The Bindings page: app grants to connected accounts.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { BindingsScreen } from "../../features/connections/screens/BindingsScree
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the app grants and shows the open grant beside the list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

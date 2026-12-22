@@ -1,3 +1,8 @@
+/**
+ * The Cache page: request outcomes, cache occupancy and lifetime settings.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,7 +12,7 @@ import { CacheScreen } from "../../features/data/screens/CacheScreen.tsx"
 import { preload } from "../../lib/preload.ts"
 
 /**
- * The Cache page reads its own data and owns its loading and failure states.
+ * Loads the cache readings and settings.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

@@ -1,3 +1,8 @@
+/**
+ * The Notifications page: channels, delivery rules and test results.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -8,6 +13,7 @@ import { NotificationsScreen } from "../../features/settings/screens/Notificatio
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the channels and delivery preferences.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

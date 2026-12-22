@@ -1,3 +1,8 @@
+/**
+ * The old `/overview` address, kept as a redirect to `/`.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
 /**

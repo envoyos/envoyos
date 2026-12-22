@@ -1,3 +1,8 @@
+/**
+ * The Deployments page: releases, newest first.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { DeploymentsScreen } from "../../features/platform/screens/DeploymentsSc
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the releases and shows the open one beside the list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

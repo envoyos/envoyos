@@ -1,3 +1,8 @@
+/**
+ * The Schedules page: every schedule an app declares.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
@@ -7,6 +12,7 @@ import { SchedulesScreen } from "../../features/execution/screens/SchedulesScree
 import { preload } from "../../lib/preload.ts"
 
 /**
+ * Loads the schedules and shows the open one beside the list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

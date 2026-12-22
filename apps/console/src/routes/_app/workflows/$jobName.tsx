@@ -1,3 +1,8 @@
+/**
+ * One workflow: its job, runs and schedules.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"
@@ -8,7 +13,8 @@ import { WorkflowScreen } from "../../../features/execution/screens/WorkflowScre
 import { preload } from "../../../lib/preload.ts"
 
 /**
- * The parent route renders the pending state, so this one adds none.
+ * Loads the jobs, the newest runs and the schedules the detail reads. The parent route renders the pending state, so
+ * this one adds none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

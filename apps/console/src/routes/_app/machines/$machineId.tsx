@@ -1,3 +1,8 @@
+/**
+ * One worker machine: its limits and execution history.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../../components/RouteFailure.tsx"
@@ -6,7 +11,7 @@ import { MachineScreen } from "../../../features/platform/screens/MachineScreen.
 import { preload } from "../../../lib/preload.ts"
 
 /**
- * The parent route renders the pending state, so this one adds none.
+ * Loads the list and the open machine. The parent route renders the pending state, so this one adds none.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

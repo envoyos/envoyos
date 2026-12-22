@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, FileSystem, Schedule, Schema } from "effect"
+import { Effect, FileSystem, Path, Schedule, Schema } from "effect"
 import { randomBytes } from "node:crypto"
 
 import { type Deployment, resourceLimits } from "./AppCompose.ts"
@@ -117,10 +117,15 @@ PORT=4100
 }, Effect.scoped)
 
 /**
- * Check that a recovered application's database matches its snapshot.
+ * Check that a recovered application's database matches its snapshot. App state is read under `root`.
  * @internal
  */
-export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, snapshot: string, dokploy = false) {
+export const verifyRecoveredApp = Effect.fnUntraced(function*(
+  root: string,
+  project: string,
+  snapshot: string,
+  dokploy = false
+) {
   if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !/^[a-f0-9]{64}$/.test(snapshot)) {
     return yield* new RecoveryRefused({ message: "Invalid recovery project or snapshot.", reason: "Mismatch" })
   }
@@ -128,7 +133,8 @@ export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, s
   if ((yield* docker(["network", "inspect", network, "--format", "{{.Internal}}"])) !== "true") {
     return yield* new RecoveryRefused({ message: "Recovery requires a private database network.", reason: "Unfenced" })
   }
-  const directory = (dokploy ? "" : "state/managed/") + "state/applications/" + project
+  const path = yield* Path.Path
+  const directory = path.join(root, (dokploy ? "" : "state/managed/") + "state/applications/" + project)
   const postgres = yield* composeService(project, "postgres")
   if (!/^[a-f0-9]{64}$/.test(postgres)) {
     return yield* new HostStateInvalid({ message: "Expected one recovered database." })

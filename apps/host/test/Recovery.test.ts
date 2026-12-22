@@ -174,7 +174,7 @@ it.effect("checks the release of every active app, not only the first", () =>
     )
     const verify = Effect.fnUntraced(function*(rows: Array<{ id: string; digest: string; publisher: string }>) {
       yield* fs.writeFileString("query", recovered + "\n" + JSON.stringify(rows) + "\n")
-      yield* verifyRecoveredApp(project, recovered)
+      yield* verifyRecoveredApp(".", project, recovered)
     }, Effect.provide(fakeDocker(path.resolve("docker"))))
 
     yield* verify([first, second])

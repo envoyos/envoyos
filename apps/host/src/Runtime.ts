@@ -40,7 +40,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const { config } = host
   const release = yield* host.validate(target)
   const { installer } = release
-  const root = path.resolve(".")
+  const { root } = host
   const directory = path.join(root, "releases", installer.sha256)
   const unwritable = new HostStateInvalid({
     message: "Cannot store the installation archive in releases.",
@@ -51,7 +51,9 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     if (sha256Hex(bytes) !== installer.sha256) {
       return yield* new ReleaseRejected({ message: "Invalid installation archive digest.", reason: "Digest" })
     }
-    const temp = yield* fs.makeTempDirectoryScoped({ directory: "releases" }).pipe(Effect.mapError(() => unwritable))
+    const temp = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "releases") }).pipe(
+      Effect.mapError(() => unwritable)
+    )
     const archive = path.join(temp, "installer.tgz")
     yield* fs.writeFile(archive, bytes).pipe(Effect.mapError(() => unwritable))
     yield* unpack(archive, temp)
@@ -213,6 +215,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
 
   return {
     release,
+    root,
     project: config.project,
     kit,
     checkPlatform: (version: string, freeze = false) =>

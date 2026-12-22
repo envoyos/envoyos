@@ -192,15 +192,19 @@ export const initialize = Effect.fnUntraced(
 )
 
 /**
- * Load the installation's configuration, state and release verifier.
+ * Load the configuration, state and release verifier of the installation in `directory`. File names in errors stay
+ * relative to it.
  * @internal
  */
-export const installation = Effect.gen(function*() {
+export const installationIn = Effect.fnUntraced(function*(directory: string) {
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const root = path.resolve(directory)
   const unreadable = (file: string) =>
     new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
-  const readText = (file: string) => fs.readFileString(file).pipe(Effect.mapError(() => unreadable(file)))
-  const present = (file: string) => fs.exists(file).pipe(Effect.mapError(() => unreadable(file)))
+  const readText = (file: string) =>
+    fs.readFileString(path.join(root, file)).pipe(Effect.mapError(() => unreadable(file)))
+  const present = (file: string) => fs.exists(path.join(root, file)).pipe(Effect.mapError(() => unreadable(file)))
   const decode = <S extends Schema.Top>(schema: S, file: string) =>
     readText(file).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
@@ -223,7 +227,7 @@ export const installation = Effect.gen(function*() {
     })
   const read = (file: string) => decode(journal, file)
   const state = (yield* present("state.json")) ? yield* read("state.json") : null
-  const deployment = yield* resolveEnvironment(project, state ? Redacted.make(values) : yield* readEnvironment("."))
+  const deployment = yield* resolveEnvironment(project, state ? Redacted.make(values) : yield* readEnvironment(root))
   const validate = Effect.fnUntraced(function*(target: Slot) {
     const release = yield* verify(target.signed)
     if (!target.volume.startsWith(project + "-")) {
@@ -238,8 +242,14 @@ export const installation = Effect.gen(function*() {
   const address = state && (yield* present(domainRecord.host))
     ? yield* decode(Address, domainRecord.host)
     : undefined
-  return { ...deployment, verify, read, state, validate, active, ...(address ? { address } : {}) }
+  return { ...deployment, root, verify, read, state, validate, active, ...(address ? { address } : {}) }
 })
+
+/**
+ * Load the installation in the working directory, where every host command runs.
+ * @internal
+ */
+export const installation = installationIn(".")
 
 /**
  * The home host name of the installation.
@@ -253,7 +263,7 @@ export function effectiveHome(host: Host) {
  * The loaded installation.
  * @internal
  */
-export type Host = Effect.Success<typeof installation>
+export type Host = Effect.Success<ReturnType<typeof installationIn>>
 
 /**
  * The reason a release cannot replace the active one, if any.

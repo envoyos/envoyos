@@ -307,7 +307,7 @@ const program = Effect.gen(function*() {
   const [command, first, second] = process.argv.slice(2)
   switch (command) {
     case "test-recovery": {
-      yield* verifyRecoveredApp(yield* Config.NonEmptyString("PROJECT"), first, true)
+      yield* verifyRecoveredApp(".", yield* Config.NonEmptyString("PROJECT"), first, true)
       return yield* (yield* FileSystem.FileSystem).writeFileString("recovered", first)
     }
     case "invalidate-kit":

@@ -10,7 +10,7 @@ import { ChildProcess } from "effect/process"
 import { awaitDocker, docker } from "./Docker.ts"
 import { routingContainers } from "./DomainProxy.ts"
 import { DockerFailed, HostStateInvalid, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
-import { download, installation } from "./Installation.ts"
+import { download, installationIn } from "./Installation.ts"
 import { channelOf, decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
@@ -172,30 +172,25 @@ export const stageKit = Effect.fnUntraced(function*(
   )
   yield* decrypt(kit, work, release.images.maintenance)
 
-  const host = yield* Effect.scoped(Effect.gen(function*() {
-    yield* Effect.acquireRelease(Effect.sync(() => process.chdir(work)), () => Effect.sync(() => process.chdir(root)))
-    const kitPublisher = yield* fs.readFileString("publisher.pem").pipe(
-      Effect.mapError(() =>
-        new HostStateInvalid({ message: "The recovery kit has no publisher.pem.", file: "publisher.pem" })
-      )
+  const kitPublisher = yield* fs.readFileString(path.join(work, "publisher.pem")).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({ message: "The recovery kit has no publisher.pem.", file: "publisher.pem" })
     )
-    if (kitPublisher.trim() !== publisher.trim()) {
-      return yield* new ReleaseRejected({
-        message: "The kit names a different release publisher. Use the signed release matching this kit.",
-        reason: "Mismatch"
-      })
-    }
+  )
+  if (kitPublisher.trim() !== publisher.trim()) {
+    return yield* new ReleaseRejected({
+      message: "The kit names a different release publisher. Use the signed release matching this kit.",
+      reason: "Mismatch"
+    })
+  }
 
-    const host = yield* installation
-    if (!host.state || !host.active || JSON.stringify(host.active) !== JSON.stringify(release)) {
-      return yield* new ReleaseRejected({ message: "Use the signed release matching this kit.", reason: "Mismatch" })
-    }
-    yield* blank(host.config.project)
+  const host = yield* installationIn(work)
+  if (!host.state || !host.active || JSON.stringify(host.active) !== JSON.stringify(release)) {
+    return yield* new ReleaseRejected({ message: "Use the signed release matching this kit.", reason: "Mismatch" })
+  }
+  yield* blank(host.config.project)
 
-    return { ...host, state: host.state, active: host.active }
-  }))
-
-  return { work, host }
+  return { work, host: { ...host, state: host.state, active: host.active } }
 })
 
 /**
@@ -245,7 +240,6 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
   const signed = yield* recoveryRelease(input.manifest, input.key)
   const { work, host } = yield* stageKit(kit, signed)
   yield* Effect.scoped(Effect.gen(function*() {
-    yield* Effect.acquireRelease(Effect.sync(() => process.chdir(work)), () => Effect.sync(() => process.chdir(root)))
     if (typeof kit === "string" && !!Redacted.value(host.source).BACKUP_BUCKET === !!archive) {
       return yield* new HostUsage({
         message: archive
@@ -253,15 +247,19 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
           : "Supply --archive with a copy of the local backup volume."
       })
     }
+
+    const at = (file: string) => path.join(work, file)
     yield* Effect.gen(function*() {
-      yield* fs.makeDirectory("backups", { mode: 0o700 })
-      yield* fs.makeDirectory("releases")
-      yield* fs.makeDirectory("control")
-      yield* fs.chmod("control", 0o1733)
+      yield* fs.makeDirectory(at("backups"), { mode: 0o700 })
+      yield* fs.makeDirectory(at("releases"))
+      yield* fs.makeDirectory(at("control"))
+      yield* fs.chmod(at("control"), 0o1733)
     }).pipe(Effect.mapError(() => unwritable(work)))
     // A new key only invalidates a request that was in flight on the lost host.
-    const keyed = yield* fs.exists("secrets/control_key").pipe(Effect.mapError(() => unwritable("secrets/control_key")))
-    if (!keyed) yield* writeText("secrets/control_key", secretHex(), 0o444)
+    const keyed = yield* fs.exists(at("secrets/control_key")).pipe(
+      Effect.mapError(() => unwritable("secrets/control_key"))
+    )
+    if (!keyed) yield* writeText(at("secrets/control_key"), secretHex(), 0o444)
     const current = { ...host.state.current, volume: freshVolume(host) }
     const stack = yield* runtime(host, current)
     yield* stack.compose(["config", "--quiet"])
@@ -284,7 +282,7 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       }
       yield* recoverArchive(stack, current.volume, input.snapshot, typeof kit !== "string" && !archive)
       if (input.owner) yield* enrollRecovery(stack, input.snapshot, input.owner.username, input.owner.password)
-      yield* write("state.json", { current, previous: null })
+      yield* write(at("state.json"), { current, previous: null })
     }).pipe(Effect.onExit((exit) =>
       // The blank-host check above excludes every pre-existing volume in this namespace, so a failed run removes
       // only what it created and the retry starts from a blank host again.

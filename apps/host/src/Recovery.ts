@@ -216,11 +216,13 @@ export const recoverArchive = Effect.fnUntraced(function*(stack: Runtime, volume
   yield* stack.up("postgres")
   yield* stack.compose(["run", "--rm", "-T", "provision"])
   const fs = yield* FileSystem.FileSystem
-  yield* fs.makeDirectory("state/managed", { recursive: true, mode: 0o700 }).pipe(
+  const path = yield* Path.Path
+  const at = (file: string) => path.join(stack.root, file)
+  yield* fs.makeDirectory(at("state/managed"), { recursive: true, mode: 0o700 }).pipe(
     Effect.mapError(() => unwritable("state/managed"))
   )
-  yield* writeText("state/managed/recovered", id)
-  yield* fs.remove("state/scheduled-update.json", { force: true }).pipe(
+  yield* writeText(at("state/managed/recovered"), id)
+  yield* fs.remove(at("state/scheduled-update.json"), { force: true }).pipe(
     Effect.mapError(() => unwritable("state/scheduled-update.json"))
   )
   yield* Console.log("Verified the cluster. Confirm the old host and workers are offline before starting services.")
@@ -237,14 +239,16 @@ export const enrollRecovery = Effect.fnUntraced(function*(
   password: Redacted.Redacted<string>
 ) {
   const fs = yield* FileSystem.FileSystem
-  const recovered = yield* fs.readFileString("state/managed/recovered").pipe(
+  const path = yield* Path.Path
+  const at = (file: string) => path.join(stack.root, file)
+  const recovered = yield* fs.readFileString(at("state/managed/recovered")).pipe(
     Effect.mapError(() => unreadable("state/managed/recovered"))
   )
   if (!/^[a-f0-9]{64}$/.test(snapshot) || recovered !== snapshot) {
     return yield* new RecoveryRefused({ message: "Select the newly restored workspace.", reason: "Mismatch" })
   }
 
-  yield* verifyRecoveredApp(stack.project, snapshot)
+  yield* verifyRecoveredApp(stack.root, stack.project, snapshot)
   const request = Redacted.make(JSON.stringify({ snapshot, username, password: Redacted.value(password) }))
   // The credentials arrive on stdin, so nothing waits on the owner and the job gets the migration deadline.
   yield* awaitDocker(
@@ -262,7 +266,7 @@ export const enrollRecovery = Effect.fnUntraced(function*(
   ))
 
   // Never replay a provider rollback, routing token or an outbound credential from the lost host.
-  for (const path of [
+  for (const file of [
     "providers/settings.json",
     "provider-origin/storage",
     "managed/configuration.applied",
@@ -272,19 +276,19 @@ export const enrollRecovery = Effect.fnUntraced(function*(
     "managed/evidence/saved",
     "managed/updates.json",
     "managed/agent-busy"
-  ]) yield* fs.remove("state/" + path, { force: true }).pipe(Effect.mapError(() => unwritable("state/" + path)))
+  ]) yield* fs.remove(at("state/" + file), { force: true }).pipe(Effect.mapError(() => unwritable("state/" + file)))
 
-  const source = yield* fs.readFileString(".env").pipe(Effect.mapError(() => unreadable(".env")))
+  const source = yield* fs.readFileString(at(".env")).pipe(Effect.mapError(() => unreadable(".env")))
   const env = source.split("\n").filter((line) =>
     /^OS_(DOMAIN|NAME|ICON|HOME_SUBDOMAIN|UPDATE_FEED|UPDATE_CHANNEL|PORT|HTTPS|HTTPS_APPS|ROUTING)=/.test(line)
   )
-  yield* writeText(".env", [...env, "OS_UPDATE_MODE=notify", "OS_VALKEY=false", ""].join("\n"))
-  yield* fs.remove("env/infrastructure.env", { force: true }).pipe(
+  yield* writeText(at(".env"), [...env, "OS_UPDATE_MODE=notify", "OS_VALKEY=false", ""].join("\n"))
+  yield* fs.remove(at("env/infrastructure.env"), { force: true }).pipe(
     Effect.mapError(() => unwritable("env/infrastructure.env"))
   )
-  const values = Redacted.value(yield* readEnvironment("."))
-  yield* write("state/installation.json", { project: stack.project, values })
-  yield* writeText("state/managed/evidence/generation", randomUUID(), 0o644)
+  const values = Redacted.value(yield* readEnvironment(stack.root))
+  yield* write(at("state/installation.json"), { project: stack.project, values })
+  yield* writeText(at("state/managed/evidence/generation"), randomUUID(), 0o644)
 
   yield* stack.compose([
     "exec",

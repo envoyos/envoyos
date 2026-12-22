@@ -5,13 +5,12 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
-import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { reject } from "@envoyos/integrations/Authority"
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { installedScopesCurrent } from "./Access.ts"
+import { currentScopes } from "./Access.ts"
 import { clients, refreshTokens, requests, sessions } from "./Schema.ts"
 
 /**
@@ -93,7 +92,7 @@ export function callback(row: typeof requests.$inferSelect, code?: string) {
 /**
  * Redeems an authorization code with its PKCE verifier, or rotates a refresh token, for this audience. Returns the
  * token response, or nothing when the request is malformed, the grant is revoked, expired or for another client, or
- * the installed scopes changed or are blocked. Reusing a spent code or refresh token revokes the whole grant.
+ * no approved scope can work again. Reusing a spent code or refresh token revokes the whole grant.
  * @internal
  */
 export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, params: URLSearchParams) {
@@ -143,8 +142,8 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
       ) return
     }
 
-    if (!(yield* installedScopesCurrent(tx, grant.scopes))) return
-    if (yield* blocked(tx, "mcp", grant.scopes.map((s) => s.app))) return
+    // A blocked or briefly unavailable app keeps the grant alive. Each request drops it until it is usable again.
+    if (!(yield* currentScopes(tx, grant.scopes)).approved) return
 
     if (previous) yield* tx.update(refreshTokens).set({ spent: true }).where(eq(refreshTokens.digest, digest))
 

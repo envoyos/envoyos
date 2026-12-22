@@ -4,14 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installations } from "@envoyos/applications/Schema"
+import { history, installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm"
+import { and, eq, gt, inArray, or } from "drizzle-orm"
 import { Clock, Context, Effect, Schema } from "effect"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -36,27 +36,65 @@ export class Current extends Context.Service<Current, {
 }>()("@envoyos/mcp/Current") {}
 
 /**
- * Whether every installed-application scope still names an active, healthy, credentialed installation at the
- * revision the client was approved for. Scopes without a revision always pass.
+ * The scopes a client may use now, and whether any of them can work again.
+ *
+ * An installed-app scope keeps its approval across later revisions that left the release digest unchanged and
+ * granted no new capability, such as a rename or a disable and enable. It then carries the current revision. An
+ * update, a wider grant, a removal or a revision with no history drops that app alone until the owner approves it
+ * again, so a new revision never gains tools the owner did not see. An approved scope still drops while its app is
+ * inactive, unhealthy, restoring, without a credential or blocked for MCP. Scopes without a revision pass unless
+ * blocked. `approved` is false once no scope can work again, which asks the client to authorize again.
+ *
  * @internal
  */
-export const installedScopesCurrent = Effect.fnUntraced(
+export const currentScopes = Effect.fnUntraced(
   function*(db: Transaction | Database["Service"], scopes: Current["Service"]["scopes"]) {
-    const installed = scopes.filter((scope) => scope.revision !== undefined)
+    const apps = scopes.map((scope) => scope.app)
+    const ids = apps.filter(Schema.is(InstallationId))
+    const rows = ids.length ? yield* db.select().from(installations).where(inArray(installations.id, ids)) : []
+    const moved = scopes.flatMap((scope) => {
+      const row = rows.find((item) => item.id === scope.app)
 
-    if (!installed.length) return true
+      return row && scope.revision !== undefined && row.revision !== scope.revision ? [{ row, scope }] : []
+    })
+    const snapshots = moved.length ?
+      yield* db.select().from(history).where(or(
+        ...moved.map(({ row, scope }) => and(eq(history.installation, row.id), eq(history.revision, scope.revision!)))
+      )) :
+      []
+    const blockedApps = yield* db.select({ app: blockedCapabilities.app }).from(blockedCapabilities).where(and(
+      eq(blockedCapabilities.capability, "mcp"),
+      inArray(blockedCapabilities.app, apps)
+    ))
 
-    const rows = yield* db.select({ id: installations.id, revision: installations.revision }).from(installations).where(
-      and(
-        inArray(installations.id, installed.map((scope) => scope.app).filter(Schema.is(InstallationId))),
-        eq(installations.status, "active"),
-        eq(installations.healthy, true),
-        isNull(installations.restoring),
-        isNotNull(installations.credential)
-      )
-    )
+    const approved: Array<Current["Service"]["scopes"][number]> = []
+    const live: typeof approved = []
 
-    return installed.every((scope) => rows.some((row) => row.id === scope.app && row.revision === scope.revision))
+    for (const scope of scopes) {
+      const row = rows.find((item) => item.id === scope.app)
+      const usable = !blockedApps.some((item) => item.app === scope.app) &&
+        (!row || row.status === "active" && row.healthy && row.restoring === null && row.credential !== null)
+
+      if (scope.revision !== undefined) {
+        if (!row || row.status === "removed") continue
+
+        const approvedAt = snapshots.filter((item) => item.installation === row.id && item.revision === scope.revision)
+        const unchanged = row.revision === scope.revision ||
+          approvedAt.length > 0 &&
+            approvedAt.every((item) =>
+              item.digest === row.digest && row.grants.every((grant) => item.grants.includes(grant))
+            )
+
+        if (!unchanged) continue
+      }
+
+      const current = row && scope.revision !== undefined ? { ...scope, revision: row.revision } : scope
+
+      approved.push(current)
+      if (usable) live.push(current)
+    }
+
+    return { scopes: live, approved: approved.length > 0 }
   }
 )
 
@@ -87,9 +125,12 @@ export const recheck = Effect.fnUntraced(function*(client: Current["Service"]) {
   ))
 
   if (!active) return yield* new Unauthorized()
+
+  // The request's scopes already carry current revisions, so any change since admission shows as a missing scope.
+  const { scopes } = yield* currentScopes(db, client.scopes)
+
   if (
-    !(yield* installedScopesCurrent(db, client.scopes)) ||
-    (yield* blocked(db, "mcp", client.scopes.map((scope) => scope.app)))
+    client.scopes.some((scope) => !scopes.some((item) => item.app === scope.app && item.revision === scope.revision))
   ) return yield* new Forbidden()
 
   if (client.session) {
@@ -188,8 +229,11 @@ export const authorization = <E>(
             return yield* reject(401)
           }
 
-          if (!(yield* installedScopesCurrent(tx, client.scopes))) return yield* reject(403)
-          if (yield* blocked(tx, "mcp", client.scopes.map((scope) => scope.app))) return yield* reject(403)
+          const { scopes, approved } = yield* currentScopes(tx, client.scopes)
+
+          // No scope can work again: a 401 makes the client refresh, fail and ask the owner to approve again.
+          if (!approved) return yield* reject(401)
+          if (!scopes.length) return yield* reject(403)
 
           const reset = now >= client.window + 60000
 
@@ -209,7 +253,7 @@ export const authorization = <E>(
             if (!owned) return yield* reject(404)
           }
 
-          return { client }
+          return { client, scopes }
         })).pipe(
           Effect.tapCause((cause) => Effect.logWarning("MCP admission failed", cause)),
           Effect.catch(() => Effect.succeed({ status: 503 }))
@@ -217,8 +261,8 @@ export const authorization = <E>(
 
         if ("status" in admission) return refuse(admission.status, trace)
 
-        const { client } = admission
-        const content = yield* prepare(client.scopes).pipe(
+        const { client, scopes } = admission
+        const content = yield* prepare(scopes).pipe(
           Effect.tapCause((cause) => Effect.logError("MCP content preparation failed", cause)),
           Effect.orElseSucceed(() => undefined)
         )
@@ -227,9 +271,9 @@ export const authorization = <E>(
           content,
           id: client.id,
           digest: sha256Base64Url(bearer),
-          scopes: client.scopes,
+          scopes,
           discovery: client.discovery,
-          principal: { owner: client.owner, apps: client.scopes.map((s) => s.app), fresh: false, trace },
+          principal: { owner: client.owner, apps: scopes.map((scope) => scope.app), fresh: false, trace },
           ...session ? { session } : {}
         })
 

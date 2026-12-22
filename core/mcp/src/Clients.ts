@@ -269,7 +269,8 @@ export const tools = Effect.fn("Mcp.tools")(function*(owner: OwnerId, apps: Read
  * @since 0.0.1
  */
 export const listTools = Effect.fn("Mcp.listTools")(function*(principal: Principal, id: string) {
-  const rows = yield* grants(principal.owner, id)
+  // An app the client's current scopes dropped keeps its stored grants, but none of them are listed.
+  const rows = (yield* grants(principal.owner, id)).filter((row) => principal.apps.includes(row.app))
   const results = yield* Effect.forEach(
     [...new Set(rows.map((row) => row.app))],
     Effect.fnUntraced(function*(app) {

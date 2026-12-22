@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { Conflict } from "@envoyos/sdk/Errors"
@@ -15,7 +14,7 @@ import { Clock, Effect, Option, Queue, Schema } from "effect"
 import { McpSchema } from "effect/ai"
 import { randomUUID } from "node:crypto"
 
-import { Current, recheck } from "./Access.ts"
+import { Current, currentScopes, recheck } from "./Access.ts"
 import { clients } from "./Schema.ts"
 
 /**
@@ -111,7 +110,7 @@ const permits = (
 
 /**
  * Whether an unrevoked, unexpired client of this owner may call the named installed tool with the stated write
- * access, and MCP is not blocked for the application. Locks the client row for share.
+ * access under its current scopes, which leave out a blocked application. Locks the client row for share.
  *
  * @stability unstable
  * @category operations
@@ -129,11 +128,13 @@ export const allowedTool = Effect.fnUntraced(
       )
     ).for("share")
 
-    if (!client || (yield* blocked(tx, "mcp", [app]))) return false
+    if (!client) return false
+
+    const { scopes } = yield* currentScopes(tx, client.scopes)
 
     return (yield* catalogue(tx)).some((entry) =>
       entry.app === app && entry.name === proof.tool &&
-      (entry.access === "write") === proof.write && permits(client.scopes, entry)
+      (entry.access === "write") === proof.write && permits(scopes, entry)
     )
   }
 )

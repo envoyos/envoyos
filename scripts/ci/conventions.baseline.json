@@ -1,7 +1,5 @@
 {
   "import-groups": {
-    "apps/console/src/atoms/context.ts": 1,
-    "apps/console/src/components/AiFilter.tsx": 1,
     "apps/console/src/components/Collection.tsx": 1,
     "apps/console/src/components/CollectionFilters.tsx": 1,
     "apps/console/src/components/CollectionSkeleton.tsx": 1,
@@ -23,10 +21,8 @@
     "apps/console/src/features/shell/components/Navigation.tsx": 1,
     "apps/console/src/features/shell/components/SectionHeading.tsx": 1,
     "apps/console/src/features/shell/components/SidebarPreferences.tsx": 1,
-    "apps/console/src/features/shell/screens/Workspace.tsx": 1,
     "apps/console/src/features/shell/screens/WorkspaceRoute.tsx": 1,
     "apps/console/src/hooks/useCollectionDisplay.ts": 1,
-    "apps/console/src/hooks/useSavedChange.ts": 1,
     "apps/console/src/hooks/useScreen.ts": 1,
     "apps/console/src/lib/collection.ts": 1,
     "apps/console/src/preview/install.ts": 1,
@@ -157,8 +153,6 @@
     "apps/console/src/features/shell/components/SidebarPreferences.tsx": 1,
     "apps/console/src/hooks/useScreen.ts": 1,
     "apps/console/src/lib/collection.ts": 14,
-    "apps/console/src/lib/recordActions.ts": 1,
-    "apps/console/src/lib/routeView.ts": 1,
     "apps/console/src/lib/timeline.ts": 3,
     "apps/console/src/preview/world/traceSpans.ts": 1,
     "apps/console/src/providers/ScreenContext.tsx": 2,
@@ -418,7 +412,6 @@
     "packages/ui/src/view-icon.tsx": 2
   },
   "tsdoc-module": {
-    "apps/console/src/atoms/samples.ts": 1,
     "apps/console/src/components/AiFilter.tsx": 1,
     "apps/console/src/components/ApplicationPanel.tsx": 1,
     "apps/console/src/components/CollectionFilters.tsx": 1,
@@ -427,7 +420,6 @@
     "apps/console/src/components/RecordLayouts.tsx": 1,
     "apps/console/src/components/RecordLinks.tsx": 1,
     "apps/console/src/components/RecordTimeline.tsx": 1,
-    "apps/console/src/components/ScreenSkeleton.tsx": 1,
     "apps/console/src/components/StatGrid.tsx": 1,
     "apps/console/src/components/ViewMenu.tsx": 1,
     "apps/console/src/features/access/components/GuestActions.tsx": 1,
@@ -450,7 +442,6 @@
     "apps/console/src/features/shell/components/ScreenState.tsx": 1,
     "apps/console/src/features/shell/model/descriptions.ts": 1,
     "apps/console/src/hooks/useCollectionDisplay.ts": 1,
-    "apps/console/src/hooks/useSavedChange.ts": 1,
     "apps/console/src/hooks/useScreen.ts": 1,
     "apps/console/src/lib/collection.ts": 1,
     "apps/console/src/lib/timeline.ts": 1,

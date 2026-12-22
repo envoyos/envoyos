@@ -32,7 +32,29 @@ jobs:
       - run: pnpm conventions
       - name: Check the generated stacks
         run: node --conditions=workspace-source scripts/bin.ts topology --check
+      # tsc and tsrs stamp their build info with different compiler versions, so each keeps its own cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &tsc-paths |
+            dist
+            scripts/dist
+            apps/*/dist
+            apps/*/*.tsbuildinfo
+            core/*/dist
+            core/*/*.tsbuildinfo
+            packages/*/dist
+            packages/*/*.tsbuildinfo
+            fixtures/*/dist
+            fixtures/*/*.tsbuildinfo
+            !apps/*/dist/web
+          key: tsc-typecheck-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-${{ github.sha }}
+          restore-keys: tsc-typecheck-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-
       - run: pnpm typecheck
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *tsc-paths
+          key: tsc-typecheck-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-${{ github.sha }}
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -42,8 +64,19 @@ jobs:
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
+      # Vitest keeps optimized dependencies and test durations here, which it uses to start long files first.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/vitest
+          key: vitest-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts') }}-${{ github.sha }}
+          restore-keys: vitest-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts') }}-
       - name: Run every Vitest project (${{ steps.setup.outputs.cache }})
         run: pnpm test
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/vitest
+          key: vitest-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts') }}-${{ github.sha }}
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -57,7 +90,18 @@ jobs:
         run: bash scripts/test/Distribution.sh
       - run: sh scripts/test/ReleaseTrain.sh
       - run: bash scripts/test/Npm.sh
+      # tsc and tsrs stamp their build info with different compiler versions, so each keeps its own cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *tsc-paths
+          key: tsc-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-${{ github.sha }}
+          restore-keys: tsc-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-
       - run: pnpm build
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *tsc-paths
+          key: tsc-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-${{ github.sha }}
       - name: Validate host and local service definitions
         run: |
           sh -n infrastructure/postgres/provision.sh

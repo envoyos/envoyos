@@ -80,7 +80,7 @@ export const overlay = Effect.fn("Dev.overlay")(
     }
 
     for (const site of system) {
-      services["vite-" + site] = yield* vite(project + "-vite", path.resolve("."), "/workspace", "apps/" + site, [
+      const service = yield* vite(project + "-vite", path.resolve("."), "/workspace", "apps/" + site, [
         ...(site === "home" ? ["apps/home/dist/wallpapers"] : []),
         "packages/ui/src",
         "packages/ui/styles",
@@ -89,6 +89,8 @@ export const overlay = Effect.fn("Dev.overlay")(
         "packages/sdk/src",
         "packages/client/src"
       ])
+      // The image leaves out every dist/, so the Vite config's workspace imports must load from source.
+      services["vite-" + site] = { ...service, environment: { NODE_OPTIONS: "--conditions=workspace-source" } }
     }
 
     for (const app of apps) {

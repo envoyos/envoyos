@@ -73,11 +73,10 @@ const pageMetadata: Plugin = {
   }
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   envDir: false,
   server: { host: "localhost", port: 4000, strictPort: true },
   build: { outDir: "dist/web", emptyOutDir: true },
-  base: mode === "artifact" ? "./" : "/",
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
   plugins: [pageMetadata, themeBoot(), tailwindcss(), viteReact()]
-}))
+})

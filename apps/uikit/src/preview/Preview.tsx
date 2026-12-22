@@ -54,7 +54,7 @@ export default function Preview({ page }: { page: DocPage }) {
             </div>
             <ThemeSwitch className="w-28" />
             <a
-              href={import.meta.env.MODE === "artifact" ? "#" + route.pathname : route.pathname}
+              href={route.pathname}
               className="rounded-md px-3 py-1.5 text-sm text-fg-muted hover:bg-hover focus-ring"
             >
               Exit

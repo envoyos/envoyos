@@ -54,9 +54,7 @@ export function Shell() {
               {page && (
                 <a
                   className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-xs text-fg-muted hover:bg-hover focus-ring"
-                  href={import.meta.env.MODE === "artifact"
-                    ? "#" + location.pathname + "?preview"
-                    : location.pathname + "?preview"}
+                  href={location.pathname + "?preview"}
                 >
                   Preview <ArrowUpRightIcon size={14} />
                 </a>

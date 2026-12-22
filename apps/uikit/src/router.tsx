@@ -1,4 +1,4 @@
-import { createHashHistory, createRootRoute, createRoute, createRouter, notFound } from "@tanstack/react-router"
+import { createRootRoute, createRoute, createRouter, notFound } from "@tanstack/react-router"
 
 import { PageFrame } from "./docs/page-frame.tsx"
 import { findPage } from "./registry.ts"
@@ -26,12 +26,8 @@ const pageRoute = createRoute({
   }
 })
 
-/** The artifact build is served from a sub-path with no rewrites, so it routes on the hash. */
-const history = import.meta.env.MODE === "artifact" ? createHashHistory() : undefined
-
 export const router = createRouter({
   routeTree: rootRoute.addChildren([homeRoute, pageRoute]),
-  ...(history ? { history } : {}),
   defaultPreload: "intent",
   scrollRestoration: true,
   scrollToTopSelectors: ["[data-slot=\"sidebar-inset\"]"]

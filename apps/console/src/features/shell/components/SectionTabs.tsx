@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { lazy, Suspense, useLayoutEffect, useRef } from "react"
+import { lazy, type RefObject, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import type { Screen } from "../../../providers/ScreenContext.tsx"
 import { type Page, pageDefinitions } from "../model/pages.ts"
@@ -15,6 +15,31 @@ const ModelSetup = lazy(() =>
 
 type Tab = readonly [label: string, href: string, active: boolean]
 
+// Which ends of the strip hide tabs, so a narrow screen fades that edge as a cue that the strip scrolls. The kit's
+// DataTable uses the same rule for its columns.
+function useHiddenEdges(strip: RefObject<HTMLElement | null>) {
+  const [edges, setEdges] = useState({ start: false, end: false })
+
+  useEffect(() => {
+    const element = strip.current
+    if (!element) return undefined
+    const measure = () => {
+      const start = element.scrollLeft > 1
+      const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+      setEdges((current) => current.start === start && current.end === end ? current : { start, end })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    element.addEventListener("scroll", measure, { passive: true })
+    return () => {
+      observer.disconnect()
+      element.removeEventListener("scroll", measure)
+    }
+  }, [strip])
+
+  return edges
+}
+
 function Links({ label, tabs, compact = false }: {
   label: string
   tabs: ReadonlyArray<Tab>
@@ -22,6 +47,7 @@ function Links({ label, tabs, compact = false }: {
 }) {
   const strip = useRef<HTMLElement>(null)
   const selected = tabs.find(([, , active]) => active)?.[0]
+  const edges = useHiddenEdges(strip)
   useLayoutEffect(() => {
     strip.current?.querySelector("[aria-current]")?.scrollIntoView({ inline: "nearest", block: "nearest" })
   }, [selected])
@@ -29,9 +55,11 @@ function Links({ label, tabs, compact = false }: {
     <nav
       ref={strip}
       aria-label={label}
+      data-overflow-start={edges.start || undefined}
+      data-overflow-end={edges.end || undefined}
       className={compact
         ? "flex w-fit gap-0.5 rounded-lg bg-field p-0.5 text-xs"
-        : "flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-hairline px-3 py-1.5 text-xs [scrollbar-width:thin]"}
+        : "flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-hairline px-3 py-1.5 text-xs [scrollbar-width:thin] data-overflow-start:[--fade-l:32px] data-overflow-end:[--fade-r:32px] [mask-image:linear-gradient(to_right,transparent,#000_var(--fade-l,0px),#000_calc(100%-var(--fade-r,0px)),transparent)]"}
     >
       {tabs.map(([name, href, active]) => (
         <a

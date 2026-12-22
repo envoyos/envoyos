@@ -15,7 +15,7 @@ import {
 } from "@envoyos/protocol/DiagnosticsHost"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
-import { checkOrigin, composeFile, poolProblem, resourceLimits } from "./AppCompose.ts"
+import { checkOrigin, composeFile, logLimits, poolProblem, resourceLimits } from "./AppCompose.ts"
 import { databaseName, updateConnections } from "./AppDatabase.ts"
 import { inspectApp } from "./AppDiagnostics.ts"
 import type { OperatorHost } from "./AppOperator.ts"
@@ -144,8 +144,9 @@ export const setResources = Effect.fn("Agent.setResources")(
     if (problem) return yield* new CapacityExceeded({ message: problem })
 
     // Commit the durable policy last. A restarted request re-applies the same staged container and role limits.
+    const logging = yield* logLimits
     const apply = Effect.fnUntraced(function*(limits: Limits) {
-      yield* write(dir + "/compose.json", composeFile(app, limits))
+      yield* write(dir + "/compose.json", composeFile(app, limits, logging))
       if (!stopped) {
         yield* start(host, dir, app, limits.connections)
         yield* checkOrigin(app)

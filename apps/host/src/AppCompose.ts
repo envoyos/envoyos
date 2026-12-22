@@ -7,10 +7,11 @@ import { Release } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Managed } from "@envoyos/protocol/Agent"
 import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
-import { Effect, FileSystem, Schema } from "effect"
+import { Config, Effect, FileSystem, Schema } from "effect"
 import { databaseName } from "./AppDatabase.ts"
 import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
+import { composeSettings } from "./Environment.ts"
 import { CapacityExceeded, HostBusy, HostStateInvalid, ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 
@@ -105,8 +106,30 @@ export const admitPool = Effect.fnUntraced(function*(path: string, profile: Depl
   return limits
 })
 
+/**
+ * Docker's json-file rotation for app containers, from the owner's `OS_LOG_MAX_SIZE_MB` and `OS_LOG_MAX_FILES`.
+ * @internal
+ */
+export interface LogLimits {
+  readonly maxSizeMegabytes: number
+  readonly maxFiles: number
+}
+
 /** @internal */
-export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type = presets.Standard) {
+export const logLimits = Config.all({
+  maxSizeMegabytes: composeSettings.OS_LOG_MAX_SIZE_MB,
+  maxFiles: composeSettings.OS_LOG_MAX_FILES
+}).pipe(
+  Effect.mapError(() =>
+    new HostStateInvalid({
+      message: "Set OS_LOG_MAX_SIZE_MB from 1 to 1024 and OS_LOG_MAX_FILES from 1 to 100.",
+      file: ".env"
+    })
+  )
+)
+
+/** @internal */
+export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type, logging: LogLimits) {
   const outbound = app.managed && app.outbound?.length === 0 ? {} : { outbound: {} }
   const probe =
     "file=/tmp/envoyos-health.ready; test -f \"$$file\" && test \"$$(cat \"$$file\")\" = 1 && test \"$$(($$(date +%s)-$$(stat -c %Y \"$$file\")))\" -le 25"
@@ -162,7 +185,9 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
           retries: 2,
           start_period: "30s"
         },
-        logging: { options: { "max-size": "10m", "max-file": "3" } }
+        logging: {
+          options: { "max-size": logging.maxSizeMegabytes + "m", "max-file": String(logging.maxFiles) }
+        }
       }
     },
     networks: app.manual
@@ -185,7 +210,7 @@ export const render = Effect.fn("Applications.render")(
     yield* write(path + "/deployment.json", app)
     yield* write(
       path + "/compose.json",
-      composeFile(app, yield* resourceLimits(path + "/..", app.database))
+      composeFile(app, yield* resourceLimits(path + "/..", app.database), yield* logLimits)
     )
     yield* writeText(path + "/app.env", "DATABASE_URL=" + url + "\nENVOYOS_CREDENTIAL=" + credential + "\n")
     yield* writeText(

@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { presets } from "@envoyos/protocol/DiagnosticsHost"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Path, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
@@ -795,10 +796,12 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       port: 4101,
       manual: false
     }
-    const restored = composeFile({ ...app, project: "restored", managed: true })
-    assert.notStrictEqual(restored.name, composeFile(app).name)
-    assert.notDeepEqual(restored.networks, composeFile(app).networks)
-    const isolated = composeFile({ ...app, managed: true, outbound: [] })
+    const logging = { maxSizeMegabytes: 25, maxFiles: 5 }
+    const restored = composeFile({ ...app, project: "restored", managed: true }, presets.Standard, logging)
+    assert.deepEqual(restored.services.app.logging, { options: { "max-size": "25m", "max-file": "5" } })
+    assert.notStrictEqual(restored.name, composeFile(app, presets.Standard, logging).name)
+    assert.notDeepEqual(restored.networks, composeFile(app, presets.Standard, logging).networks)
+    const isolated = composeFile({ ...app, managed: true, outbound: [] }, presets.Standard, logging)
     assert.isFalse("outbound" in isolated.networks)
     assert.isFalse("outbound" in isolated.services.app.networks)
     assert.isTrue("outbound" in restored.networks)
@@ -806,13 +809,16 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
     assert.equal(restored.services.app.environment.ENVOYOS_TRANSPORT, "private")
     assert.equal(restored.services.app.environment.ENVOYOS_ISSUER, app.issuer)
     assert.containsSubset(restored.networks, { front: { external: true, name: restored.name + "_front" } })
-    assert.equal(composeFile(app).services.app.environment.ENVOYOS_TRANSPORT, "public")
-    assert.equal(composeFile({ ...app, manual: true }).services.app.environment.ENVOYOS_TRANSPORT, "public")
-    assert.deepEqual(composeFile(app).services.app.env_file, [
+    assert.equal(composeFile(app, presets.Standard, logging).services.app.environment.ENVOYOS_TRANSPORT, "public")
+    assert.equal(
+      composeFile({ ...app, manual: true }, presets.Standard, logging).services.app.environment.ENVOYOS_TRANSPORT,
+      "public"
+    )
+    assert.deepEqual(composeFile(app, presets.Standard, logging).services.app.env_file, [
       { path: "../settings.env", required: false, format: "raw" },
       { path: "./app.env", format: "raw" }
     ])
-    assert.isUndefined(composeFile({ ...app, manual: true }).services.app.env_file)
+    assert.isUndefined(composeFile({ ...app, manual: true }, presets.Standard, logging).services.app.env_file)
   })
 
   it.effect("pins the Tide publisher and retains the signed extension and private salt on update", () =>

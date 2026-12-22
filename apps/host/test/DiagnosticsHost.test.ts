@@ -32,22 +32,27 @@ it("enforces approved limits and leaves managed restarts to the host", () => {
   for (const patch of [{ cpu: 0 }, { cpu: 0.37 }, { connections: 65 }, { memoryMiB: 127 }, { expected: undefined }]) {
     assert.isFalse(Schema.is(ResourceRequest)({ ...request, ...patch }))
   }
-  const { services: { app } } = composeFile({
-    id,
-    project: "example",
-    managed: true,
-    manual: false,
-    slug: "example",
-    version: "1.0.0",
-    origin: "https://app.example.org",
-    issuer: "https://api.example.org",
-    image: "ghcr.io/example/example@sha256:" + "a".repeat(64),
-    port: 4201
-  }, presets.Small)
+  const { services: { app } } = composeFile(
+    {
+      id,
+      project: "example",
+      managed: true,
+      manual: false,
+      slug: "example",
+      version: "1.0.0",
+      origin: "https://app.example.org",
+      issuer: "https://api.example.org",
+      image: "ghcr.io/example/example@sha256:" + "a".repeat(64),
+      port: 4201
+    },
+    presets.Small,
+    { maxSizeMegabytes: 25, maxFiles: 5 }
+  )
   assert.equal(app.healthcheck.test[0], "CMD-SHELL")
   assert.equal(app.healthcheck.start_interval, "2s")
   assert.equal(app.healthcheck.interval, "30s")
   assert.equal(app.restart, "no")
+  assert.deepEqual(app.logging, { options: { "max-size": "25m", "max-file": "5" } })
   assert.equal(app.cpus, 0.5)
   assert.equal(app.mem_limit, "256m")
   assert.equal(app.environment.DATABASE_POOL_MAX, "2")

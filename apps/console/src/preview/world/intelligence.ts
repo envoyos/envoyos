@@ -160,7 +160,22 @@ const researchProfile = (connection: string): typeof Profile.Type => ({
   pricing: { revision: 1, input: 750000, output: 4500000 }
 })
 
-const profilesOf = (cast: Cast): ReadonlyArray<typeof Profile.Type> => {
+// The server names an installed app in role grants and allowlists by its installation id, as `roles` declares it.
+// The builders above name apps by slug; `system` has no installation and keeps its name.
+const byInstallation = (cast: Cast) => {
+  const ids = new Map(cast.platform.apps.map((app) => [app.slug, app.id]))
+  const id = (app: string) => ids.get(app) ?? app
+
+  return (profile: typeof Profile.Type): typeof Profile.Type => ({
+    ...profile,
+    apps: profile.apps.map(id),
+    ...profile.roles && { roles: profile.roles.map((grant) => ({ ...grant, app: id(grant.app) })) }
+  })
+}
+
+const profilesOf = (cast: Cast): ReadonlyArray<typeof Profile.Type> => profilesBySlug(cast).map(byInstallation(cast))
+
+const profilesBySlug = (cast: Cast): ReadonlyArray<typeof Profile.Type> => {
   const anthropic = cast.intelligence.providers.find((item) => item.provider === "anthropic")
   const openai = cast.intelligence.providers.find((item) => item.provider === "openai")
   if (!anthropic) return []

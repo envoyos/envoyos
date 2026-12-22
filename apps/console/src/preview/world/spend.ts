@@ -237,13 +237,23 @@ const requestRows = (workloads: ReadonlyArray<Workload>, count: number, now: num
   })
 const policy = (id: string, config: typeof Budget.Type): BudgetPolicy => ({ id, key: budgetKey(config), config })
 
+/**
+ * How the server names the installed app `slug` in usage and budgets: by its installation id. An app the cast does
+ * not install, such as `system`, keeps its name.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const installationIdOf = (cast: Cast, slug: string) =>
+  cast.platform.apps.find((app) => app.slug === slug)?.id ?? slug
+
 const budgetsOf = (cast: Cast): ReadonlyArray<BudgetPolicy> => {
   if (cast.intelligence.providers.length === 0) return []
   if (cast.scenario === "setup") return [policy(previewId("budget", 1), { period: "month", limit: 10_000_000 })]
 
   const household = [
     policy(previewId("budget", 1), { period: "month", limit: 250_000_000, notifyAt: 80 }),
-    policy(previewId("budget", 2), { period: "day", app: "tide", limit: 20_000_000 }),
+    policy(previewId("budget", 2), { period: "day", app: installationIdOf(cast, "tide"), limit: 20_000_000 }),
     policy(previewId("budget", 3), {
       period: "week",
       agent: cast.intelligence.agents[0]?.id ?? "research",
@@ -257,7 +267,7 @@ const budgetsOf = (cast: Cast): ReadonlyArray<BudgetPolicy> => {
     ...Array.from({ length: 12 }, (_, index) =>
       policy(previewId("budget", 100 + index), {
         period: "month",
-        app: "app-" + (index * 2 + 2),
+        app: installationIdOf(cast, "app-" + (index * 2 + 2)),
         limit: 5_000_000,
         notifyOnly: index % 3 === 0
       }))
@@ -271,7 +281,7 @@ const budgetsOf = (cast: Cast): ReadonlyArray<BudgetPolicy> => {
  * @since 0.0.1
  */
 export const spend = (cast: Cast, now: number): Spend => {
-  const workloads = workloadsOf(cast)
+  const workloads = workloadsOf(cast).map((work) => ({ ...work, app: installationIdOf(cast, work.app) }))
 
   return {
     budgets: budgetsOf(cast),

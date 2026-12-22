@@ -11,7 +11,7 @@ import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import type { IntelligenceSlice } from "../world/intelligence.ts"
-import { budgetKey, budgetStatus } from "../world/spend.ts"
+import { budgetKey, budgetStatus, installationIdOf } from "../world/spend.ts"
 import type { World } from "../world/World.ts"
 
 type Outcome<E> = Result.Result<Store.Change<World>, E>
@@ -72,7 +72,7 @@ export const breachBudget = Store.defineAction("intelligence.breachBudget", (wor
   return Store.change(update(world, {
     costs: [...world.intelligence.costs, {
       day,
-      app: config.app ?? "tide",
+      app: config.app ?? installationIdOf(world.cast, "tide"),
       role: config.role ?? "drafting",
       agent: config.agent ?? null,
       provider: config.provider ?? "anthropic",

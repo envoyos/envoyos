@@ -70,20 +70,16 @@ export const configure = Effect.fn("Dev.configure")(function*(connected: boolean
     )
   )
 
-  const https = yield* Config.String("HTTPS_PORT").pipe(
-    Config.withDefault(String(Number(settings.PG_PORT) + 3))
+  const https = yield* Config.schema(port, "HTTPS_PORT").pipe(
+    Config.withDefault(String(Number(settings.PG_PORT) + 3)),
+    Effect.mapError(() => new DevSetupInvalid({ message: "HTTPS_PORT must be a port number from 1000 to 65535." }))
   )
-  if (!Schema.is(port)(https)) {
-    return yield* new DevSetupInvalid({ message: "HTTPS_PORT must be a port number from 1000 to 65535." })
-  }
-
   const api = yield* Config.schema(port, "DEV_API_PORT").pipe(
-    Config.withDefault(String(Number(settings.PG_PORT) + 4))
+    Config.withDefault(String(Number(settings.PG_PORT) + 4)),
+    Effect.mapError(() => new DevSetupInvalid({ message: "DEV_API_PORT must be a port number from 1000 to 65535." }))
   )
+
   const ports = [settings.PG_PORT, settings.S3_PORT, settings.VALKEY_PORT, https, api]
-  if (!Schema.is(port)(api)) {
-    return yield* new DevSetupInvalid({ message: "DEV_API_PORT must be a port number from 1000 to 65535." })
-  }
   if (new Set(ports).size !== ports.length) {
     return yield* new DevSetupInvalid({ message: `Development ports must be distinct. Change the ports in ${config}.` })
   }

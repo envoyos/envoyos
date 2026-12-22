@@ -59,7 +59,8 @@ const OPEN_LOOK: Partial<Record<NonNullable<ButtonLook["variant"]>, string>> = {
   soft: "data-open:bg-field-2",
   outline: "data-open:bg-bg-2 dark:data-open:bg-field-2",
   ghost: "data-open:bg-pressed",
-  accent: "data-open:bg-accent-solid-hover"
+  // The accent look's own hover fill: its accent-700 text stays readable on it, unlike the solid fill.
+  accent: "data-open:bg-accent-200"
 }
 
 export function DropdownMenuTrigger({
@@ -77,7 +78,8 @@ export function DropdownMenuTrigger({
       className={cn(
         bare
           ? "outline-none focus-ring"
-          : [buttonVariants({ variant, size, shape, block }), variant ? OPEN_LOOK[variant] : undefined],
+          : !props.render &&
+            [buttonVariants({ variant, size, shape, block }), variant ? OPEN_LOOK[variant] : undefined],
         className
       )}
     />

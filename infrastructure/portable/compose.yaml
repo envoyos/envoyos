@@ -86,6 +86,8 @@ services:
       OS_AGENT_DIR: /exchange
       OS_PROVIDER_DIR: /providers
       STORAGE_DIRECTORY: /files
+      RATE_LIMIT_CLIENT: forwarded
+      RATE_LIMIT_TRUSTED_HOPS: "2"
       RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
       VAULT_FILE: /run/secrets/vault

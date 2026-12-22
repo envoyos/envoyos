@@ -110,6 +110,8 @@ services:
       OS_AGENT_DIR: /exchange
       OS_PROVIDER_DIR: /providers
       STORAGE_DIRECTORY: /files
+      RATE_LIMIT_CLIENT: forwarded
+      RATE_LIMIT_TRUSTED_HOPS: "2"
       OWNER_SETUP_MODE: ${OWNER_SETUP_MODE:-protected}
       RUNTIME_PASSWORD_FILE: /keys/server/runtime_password
       ENGINE_PASSWORD_FILE: /keys/server/engine_password

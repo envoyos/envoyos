@@ -285,7 +285,11 @@ const server: LongService = {
       BACKUP_REPORTS: "core",
       OS_AGENT_DIR: "/exchange",
       OS_PROVIDER_DIR: "/providers",
-      STORAGE_DIRECTORY: "/files"
+      STORAGE_DIRECTORY: "/files",
+      // Every public request passes a front proxy (the HTTPS listener, the tunnel, a host proxy or Dokploy's) and then
+      // the edge. Each appends its peer to X-Forwarded-For, so the client is two entries from the end.
+      RATE_LIMIT_CLIENT: "forwarded",
+      RATE_LIMIT_TRUSTED_HOPS: "2"
     }
     const exchange = ["reports:/run/backup-reports/core:ro", "requests:/exchange/in", "receipts:/exchange/out:ro"]
 

@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto"
 import { management } from "../../src/modules/workflows/Http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { apps, echo, enrollment } from "../fixtures/DurableRuns.ts"
+import { seedInstallation } from "../fixtures/Installation.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) => {
@@ -129,6 +130,34 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) =>
           canCancel: true,
           steps: [{ name: "deliver", mode: "external", state: "uncertain", attempts: 1, updated: 12, due: null }]
         })
+      })))
+
+    it.effect("names the app that called a run, and keeps the caller after that app is removed", () =>
+      withServer(Effect.gen(function*() {
+        const { db, client, fresh, id, path } = yield* held
+        const { installation } = yield* seedInstallation({ slug: "planner", name: "Planner" })
+        const proof = (caller: string) => ({
+          _tag: "AppCallProof",
+          caller,
+          link: randomUUID(),
+          linkRevision: 1,
+          operation: "lookup@1",
+          write: false,
+          chain: [caller]
+        })
+        const read = Effect.flatMap(
+          client.execute(HttpClientRequest.get(path, { headers: fresh })),
+          (response) => response.json
+        )
+
+        yield* db.update(runs).set({ checkpoint: proof(installation.id) }).where(eq(runs.id, id))
+        assert.containsSubset(yield* read, {
+          caller: { installation: installation.id, app: installation.slug, name: "Planner" }
+        })
+
+        const removed = randomUUID()
+        yield* db.update(runs).set({ checkpoint: proof(removed) }).where(eq(runs.id, id))
+        assert.containsSubset(yield* read, { caller: { installation: removed, app: null, name: null } })
       })))
 
     it.effect("lists only the runs of the requested app", () =>

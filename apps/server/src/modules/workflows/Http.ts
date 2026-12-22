@@ -6,12 +6,17 @@
  */
 import { SessionActor } from "@envoyos/api/Security"
 import { applicationRuns, execution, submissions } from "@envoyos/api/Workflows"
+import { installations } from "@envoyos/applications/Schema"
+import { displayName } from "@envoyos/applications/Uses"
+import { Database } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
 import * as Approvals from "@envoyos/workflows/Approvals"
+import { AppCallProof } from "@envoyos/workflows/Installed"
 import { jobs } from "@envoyos/workflows/Jobs"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Policies from "@envoyos/workflows/WorkerPolicies"
+import { eq } from "drizzle-orm"
 import { Array, Effect, Option, Schema } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -26,6 +31,22 @@ const json = Schema.decodeUnknownEffect(Schema.NullOr(Schema.Json))
 // is not JSON dies as a defect.
 const run = <Row extends { readonly output: unknown }>(row: Row) =>
   Effect.map(json(row.output), (output) => ({ ...row, output }))
+
+// The owner's run detail names the app that called a provided operation, even after that app is removed.
+const called = Effect.fnUntraced(
+  function*<Row extends { readonly output: unknown; readonly checkpoint: unknown }>(row: Row) {
+    const view = yield* run(row)
+    if (!Schema.is(AppCallProof)(row.checkpoint)) return view
+
+    const installation = row.checkpoint.caller
+    const [caller] = yield* (yield* Database).select().from(installations).where(eq(installations.id, installation))
+
+    return {
+      ...view,
+      caller: { installation, app: caller?.slug ?? null, name: caller ? displayName(caller) : null }
+    }
+  }
+)
 
 const runs = <Row extends { readonly output: unknown }>(rows: ReadonlyArray<Row>) => Effect.forEach(rows, run)
 
@@ -96,7 +117,7 @@ export const management = () => {
         owner(() =>
           Effect.flatMap(Runs.page(query), (page) => Effect.map(runs(page.items), (items) => ({ ...page, items })))
         ),
-      inspect: ({ params }) => owner(() => Effect.flatMap(Runs.get(params.id), run)),
+      inspect: ({ params }) => owner(() => Effect.flatMap(Runs.get(params.id), called)),
       journal: ({ params }) => owner((id) => inspectJournal(id, params.id)),
       resolveJournal: ({ params, payload }) =>
         owner((id) => resolveJournal(id, params.id, payload.generation, payload.decision)),

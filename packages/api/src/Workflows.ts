@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { JobStatus, JournalResolution, RunJournal, workerPolicy, WorkerStatus } from "@envoyos/protocol/Workflows"
-import { RunId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -45,7 +45,15 @@ const run = Schema.Struct({
   output: Schema.NullOr(Schema.Json).annotate({
     description: "Open by design: each job defines its own output, checked against the job's output schema."
   }),
-  parent: Schema.NullOr(RunId)
+  parent: Schema.NullOr(RunId),
+  caller: Schema.optionalKey(
+    Schema.Struct({
+      installation: InstallationId,
+      app: Schema.NullOr(Schema.String),
+      name: Schema.NullOr(Schema.String)
+    })
+      .annotate({ description: "The app that called this run, when another app called it. Null once it is removed." })
+  )
 })
 const progress = Schema.Struct({
   run: RunId,

@@ -48,6 +48,13 @@ layer(NodeServices.layer)("Environment", (it) => {
         )
         assert.include(error.message, "private setup hostname")
       }
+      const monitored = { ...defaults, OS_HEARTBEAT_URL: "https://monitor.example/ping/1" }
+      yield* resolveEnvironment(project, Redacted.make(monitored))
+      assert.notInclude(Redacted.value(composeEnvironment(Redacted.make(monitored)).server), "OS_HEARTBEAT_URL")
+      yield* resolveEnvironment(project, Redacted.make({ ...monitored, OS_HEARTBEAT_URL: "http://monitor.example" }))
+        .pipe(
+          expectFailure({ _tag: "HostStateInvalid", message: "OS_HEARTBEAT_URL must be an HTTPS URL." })
+        )
       const managed = { ...defaults, OS_HTTPS: "managed", OS_HTTPS_APPS: "tide" }
       const secure = yield* resolveEnvironment(project, Redacted.make(managed))
       assert.deepStrictEqual(secure.httpsHosts, [...addresses(host.config.domain, false), "tide.test.example.org"])

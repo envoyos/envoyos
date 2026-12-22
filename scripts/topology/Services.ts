@@ -472,6 +472,7 @@ const agent: LongService = {
           OS_LOG_MAX_FILES: "${OS_LOG_MAX_FILES:-3}",
           OS_ROUTING: "${OS_ROUTING:-explicit}",
           OS_HOME_SUBDOMAIN: "${OS_HOME_SUBDOMAIN:-}",
+          OS_HEARTBEAT_URL: "${OS_HEARTBEAT_URL:-}",
           OS_DOMAIN: "${DOMAIN}",
           ...pins
         } :
@@ -482,6 +483,7 @@ const agent: LongService = {
           OS_LOG_MAX_FILES: "${OS_LOG_MAX_FILES:-3}",
           OS_ROUTING: "${OS_ROUTING:-explicit}",
           OS_HOME_SUBDOMAIN: "${OS_HOME_SUBDOMAIN:-}",
+          OS_HEARTBEAT_URL: "${OS_HEARTBEAT_URL:-}",
           OS_DOMAIN: "${OS_DOMAIN}",
           ...pins
         },

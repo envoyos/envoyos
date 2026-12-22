@@ -32,6 +32,7 @@ import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { docker } from "./Docker.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
+import { heartbeatUrl, sendHeartbeat } from "./Heartbeat.ts"
 import {
   DockerFailed,
   HostPrecondition,
@@ -59,6 +60,7 @@ const status = out + "status.json"
 const initial = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const project = yield* Config.NonEmptyString("PROJECT")
+  const heartbeat = yield* heartbeatUrl
   yield* recoverDomain(project)
   let domain = (yield* currentAddress).domain
   yield* fs.chmod("/exchange/in", 0o733)
@@ -116,6 +118,8 @@ const initial = Effect.gen(function*() {
         next = now + (state.providers?.runtime?.refreshSeconds ?? 60) * 1000
         yield* Effect.gen(function*() {
           yield* refresh
+          // Only a refresh that reached Core, PostgreSQL and the host diagnostics may tell the monitor all is well.
+          if (heartbeat) yield* sendHeartbeat(heartbeat, state.diagnostics?.incidents ?? [])
           if (pendingDomain(state.domainChange)) {
             next = now + 20000
             return

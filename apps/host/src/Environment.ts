@@ -54,6 +54,7 @@ const hostKeys = [
   "OS_HTTPS_APPS",
   "OS_ROUTING",
   "OS_VALKEY",
+  "OS_HEARTBEAT_URL",
   ...Object.keys(composeSettings)
 ]
 const reserved = ["DOMAIN", "DISABLED", "ROLE", "FIXTURES", "ENVIRONMENT", "OS_CONTROL_DIR", "OS_ASSET_REVISION"]
@@ -179,6 +180,9 @@ export const resolveEnvironment = Effect.fnUntraced(function*(project: string, s
   }
   if (values.OS_VALKEY !== undefined && !["true", "false"].includes(values.OS_VALKEY)) {
     return yield* new HostStateInvalid({ message: "OS_VALKEY must be true or false.", file: ".env" })
+  }
+  if (values.OS_HEARTBEAT_URL && URL.parse(values.OS_HEARTBEAT_URL)?.protocol !== "https:") {
+    return yield* new HostStateInvalid({ message: "OS_HEARTBEAT_URL must be an HTTPS URL.", file: ".env" })
   }
 
   const config = yield* Schema.decodeUnknownEffect(settings)({

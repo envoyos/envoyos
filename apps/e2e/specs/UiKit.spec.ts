@@ -1,8 +1,8 @@
 import { globSync } from "node:fs"
 
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 
-const kit = "http://localhost:4167"
+import { kit, test } from "../fixtures/KitServer.ts"
 
 test("a destructive hold requires uninterrupted primary input", async ({ page }) => {
   await page.goto(kit + "/components/alert-dialog")

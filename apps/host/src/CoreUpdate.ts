@@ -17,9 +17,10 @@ import {
   scheduleFile
 } from "./CoreRelease.ts"
 import { HostStateInvalid } from "./HostError.ts"
-import { candidate, type Host, installation, type Slot, write } from "./Installation.ts"
+import { candidate, type Host, installation, type Slot } from "./Installation.ts"
 import { capacity, freshVolume, restored, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
+import { write } from "./StateFile.ts"
 import { retire } from "./Volumes.ts"
 
 const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))

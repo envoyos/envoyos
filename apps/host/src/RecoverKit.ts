@@ -10,10 +10,11 @@ import { ChildProcess } from "effect/process"
 import { awaitDocker, docker } from "./Docker.ts"
 import { routingContainers } from "./DomainProxy.ts"
 import { DockerFailed, HostStateInvalid, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
-import { download, installation, write, writeText } from "./Installation.ts"
+import { download, installation } from "./Installation.ts"
 import { channelOf, decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
+import { write, writeText } from "./StateFile.ts"
 
 declare const __CLI_VERSION__: string
 declare const __PUBLISHER_PEM__: string

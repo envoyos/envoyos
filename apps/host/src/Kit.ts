@@ -7,7 +7,7 @@ import { Effect, FileSystem } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { HostStateInvalid } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
+import { writeText } from "./StateFile.ts"
 
 /**
  * Mark the recovery kit as out of date.

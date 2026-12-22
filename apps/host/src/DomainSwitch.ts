@@ -14,8 +14,9 @@ import { docker, psql } from "./Docker.ts"
 import { renderRoutes } from "./DomainProxy.ts"
 import { HostPrecondition, HostStateInvalid, RecoveryRefused } from "./HostError.ts"
 import { restart, write } from "./HostProviders.ts"
-import { domainRecord, write as save } from "./Installation.ts"
+import { domainRecord } from "./Installation.ts"
 import { managedLabel } from "./RouteProof.ts"
+import { write as save } from "./StateFile.ts"
 
 const sql = Effect.fnUntraced(function*(host: OperatorHost, query: string) {
   return yield* psql(yield* host.postgres, "workspace", query, { user: "postgres" })

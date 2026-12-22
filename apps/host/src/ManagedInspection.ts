@@ -22,9 +22,9 @@ import { budgetSql } from "./ConnectionBudget.ts"
 import type { Usage } from "./DiagnosticsHost.ts"
 import { docker, psql } from "./Docker.ts"
 import { ReleaseRejected } from "./HostError.ts"
-import { write, writeText } from "./Installation.ts"
 import { listed, stateFiles } from "./ManagedApps.ts"
 import { directory } from "./PointRecords.ts"
+import { write, writeText } from "./StateFile.ts"
 
 /**
  * Inspect every managed app and return the rows, issues and free connection slots.

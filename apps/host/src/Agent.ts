@@ -41,7 +41,6 @@ import {
   ReviewChanged
 } from "./HostError.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
-import { writeText } from "./Installation.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
 import { perform } from "./ManagedApps.ts"
 import { inspectManaged } from "./ManagedInspection.ts"
@@ -49,6 +48,7 @@ import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
 import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { blockRestore, restoreReceipts } from "./RestoreState.ts"
 import { currentAddress, setup, verifySetup } from "./Setup.ts"
+import { writeText } from "./StateFile.ts"
 import { keepTicking } from "./Ticks.ts"
 import { maintenance, readUpdates, update } from "./Updates.ts"
 

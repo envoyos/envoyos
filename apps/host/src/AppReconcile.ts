@@ -11,7 +11,7 @@ import { route } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active, recover, root, summary } from "./AppState.ts"
 import { HostStateInvalid } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
+import { writeText } from "./StateFile.ts"
 
 const unreadable = (file: string) =>
   new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })

@@ -15,8 +15,8 @@ import { start } from "./AppStartup.ts"
 import { active } from "./AppState.ts"
 import { docker } from "./Docker.ts"
 import { HostStateInvalid, ReviewChanged } from "./HostError.ts"
-import { write } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
+import { write } from "./StateFile.ts"
 
 const Attempts = Schema.Struct({ count: Schema.Int, next: Schema.Int })
 

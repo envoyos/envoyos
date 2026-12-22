@@ -22,10 +22,10 @@ import { environment } from "../src/AppSettings.ts"
 import { recover } from "../src/AppState.ts"
 import { docker, psql } from "../src/Docker.ts"
 import { HostPrecondition, HostStateInvalid, RecoveryRefused } from "../src/HostError.ts"
-import { write, writeText } from "../src/Installation.ts"
 import { replace, storedPoints } from "../src/PointDatabase.ts"
 import { readRestore } from "../src/RestoreState.ts"
 import { releaseWork, settleWork } from "../src/RestoreWork.ts"
+import { write, writeText } from "../src/StateFile.ts"
 import { postgresImage } from "./fixtures/Images.ts"
 
 Effect.gen(function*() {

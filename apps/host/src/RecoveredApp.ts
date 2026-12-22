@@ -12,7 +12,7 @@ import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
 import { composeService, docker, psql } from "./Docker.ts"
 import { HostStateInvalid, RecoveryRefused, ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
+import { writeText } from "./StateFile.ts"
 import { staticFiles } from "./StaticBundle.ts"
 
 const registrations = Schema.fromJsonString(Schema.Array(Schema.Struct({

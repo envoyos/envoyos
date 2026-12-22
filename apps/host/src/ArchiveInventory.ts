@@ -24,6 +24,7 @@ import {
   restoreFiles
 } from "./ArchiveFiles.ts"
 import { HostStateInvalid, HostUsage, isHostError, RecoveryRefused } from "./HostError.ts"
+import { writeText } from "./StateFile.ts"
 
 const source = Config.String("BACKUP_OBJECT_BUCKET").pipe(
   Config.withDefault(""),
@@ -68,7 +69,7 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
     complete: false,
     expected: 0
   }
-  yield* fs.writeFileString(manifestFile, JSON.stringify(record))
+  yield* writeText(manifestFile, JSON.stringify(record), 0o644)
 
   // Budget space only for content the cache lacks.
   const index = yield* readIndex
@@ -133,7 +134,7 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
   }
 
   const complete = objects.length === entries.size && matches
-  yield* fs.writeFileString(manifestFile, JSON.stringify({ ...record, objects, expected: entries.size, complete }))
+  yield* writeText(manifestFile, JSON.stringify({ ...record, objects, expected: entries.size, complete }), 0o644)
   const removed = yield* pruneCache(copies)
   const fetched = copies.filter((row) => row.fetched)
 

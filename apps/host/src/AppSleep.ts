@@ -12,8 +12,8 @@ import type { OperatorHost } from "./AppOperator.ts"
 import { start } from "./AppStartup.ts"
 import { active } from "./AppState.ts"
 import { HostStateInvalid } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
 import { withAgentSlot } from "./PlatformGuard.ts"
+import { writeText } from "./StateFile.ts"
 
 // Work due this soon keeps an app awake, so a sleep never lands just before a known run.
 const awakeBefore = 120000

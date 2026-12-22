@@ -15,8 +15,9 @@ import {
   validateEnvironment
 } from "./Environment.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage, ReviewChanged } from "./HostError.ts"
-import { type Host, write } from "./Installation.ts"
+import type { Host } from "./Installation.ts"
 import { runtime } from "./Runtime.ts"
+import { write } from "./StateFile.ts"
 
 /**
  * An example installation environment file.

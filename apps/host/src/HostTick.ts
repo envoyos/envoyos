@@ -20,8 +20,9 @@ import {
 import { automatic, check, install, removeSchedule, unreadable } from "./CoreUpdate.ts"
 import { inWindow } from "./Feed.ts"
 import { HostPrecondition, HostStateInvalid } from "./HostError.ts"
-import { candidate, installation, write } from "./Installation.ts"
+import { candidate, installation } from "./Installation.ts"
 import { operate } from "./Lifecycle.ts"
+import { write } from "./StateFile.ts"
 import { pruneAfterBackup } from "./Volumes.ts"
 
 /**

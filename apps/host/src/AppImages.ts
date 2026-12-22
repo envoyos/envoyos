@@ -9,7 +9,7 @@ import { type Deployment, workload } from "./AppCompose.ts"
 import { readSigned } from "./AppRelease.ts"
 import { docker } from "./Docker.ts"
 import { HostStateInvalid, HostUsage, RemoteUnavailable, ReviewChanged } from "./HostError.ts"
-import { write } from "./Installation.ts"
+import { write } from "./StateFile.ts"
 
 const inspect = (image: string) => docker(["image", "inspect", "--format", "{{.Size}}", image])
 

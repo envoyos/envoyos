@@ -10,9 +10,10 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { awaitDocker } from "./Docker.ts"
 import { readEnvironment } from "./Environment.ts"
 import { HostStateInvalid, HostUsage, RecoveryRefused } from "./HostError.ts"
-import { type Host, installation, type Slot, type State, write, writeText } from "./Installation.ts"
+import { type Host, installation, type Slot, type State } from "./Installation.ts"
 import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { type Runtime, runtime } from "./Runtime.ts"
+import { write, writeText } from "./StateFile.ts"
 
 const unreadable = (file: string) =>
   new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })

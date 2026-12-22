@@ -12,9 +12,10 @@ import { constants, open } from "node:fs/promises"
 import { operatorHost } from "./AppOperator.ts"
 import { reconcile } from "./AppReconcile.ts"
 import { HostStateInvalid } from "./HostError.ts"
-import { type Host, installation, type State, upgradeProblem, write } from "./Installation.ts"
+import { type Host, installation, type State, upgradeProblem } from "./Installation.ts"
 import { compareVersions, type Release } from "./Manifest.ts"
 import { runtime } from "./Runtime.ts"
+import { write } from "./StateFile.ts"
 import { retire } from "./Volumes.ts"
 
 const unreadable = (file: string) =>

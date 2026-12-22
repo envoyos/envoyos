@@ -15,10 +15,10 @@ import { capacityCheck } from "./DiagnosticsHost.ts"
 import { checkDns } from "./DomainDns.ts"
 import { latest } from "./Feed.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 import { proveApp } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
+import { writeText } from "./StateFile.ts"
 
 const copy = (from: string, to: string) =>
   Effect.gen(function*() {

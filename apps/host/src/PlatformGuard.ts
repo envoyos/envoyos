@@ -17,8 +17,8 @@ import {
   RecoveryRefused,
   ReleaseRejected
 } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
 import { Version } from "./Manifest.ts"
+import { writeText } from "./StateFile.ts"
 
 const hold = "platform-hold"
 const busy = "agent-busy"

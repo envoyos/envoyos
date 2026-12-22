@@ -23,9 +23,9 @@ import { checkDns, cloudflare, DnsEdit, reconcileDns, reviewDns } from "./Domain
 import { certificates, renderRoutes, startConnector, stopConnector } from "./DomainProxy.ts"
 import { AppRoute, discardTrial, inventory, oldKeys, projectDomain, retire, switchRoutes } from "./DomainSwitch.ts"
 import { HostStateInvalid, HostUsage, isHostError, RemoteUnavailable, ReviewChanged } from "./HostError.ts"
-import { write } from "./Installation.ts"
 import { proveRoutes } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
+import { write } from "./StateFile.ts"
 
 // The journal holds provider tokens. File mode is the protection; the recovery kit is encrypted.
 const pending = "domain.pending"

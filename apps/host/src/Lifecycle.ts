@@ -34,9 +34,10 @@ import {
   RemoteUnavailable,
   ReviewChanged
 } from "./HostError.ts"
-import { effectiveHome, type Host, installation, upgradeProblem, write } from "./Installation.ts"
+import { effectiveHome, type Host, installation, upgradeProblem } from "./Installation.ts"
 import { capacity, recoverArchive, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
+import { write } from "./StateFile.ts"
 
 type Request = typeof ReleaseAction.Type
 

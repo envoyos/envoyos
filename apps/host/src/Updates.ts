@@ -16,10 +16,10 @@ import { tidePublisher } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
 import { compatible, inWindow, latest, permits } from "./Feed.ts"
 import { HostBusy, HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
-import { write, writeText } from "./Installation.ts"
 import { invalidateKit } from "./Kit.ts"
 import { perform } from "./ManagedApps.ts"
 import { readRestore } from "./RestoreState.ts"
+import { write, writeText } from "./StateFile.ts"
 
 type State = typeof Agent.Type
 type Policy = typeof UpdatePolicy.Type

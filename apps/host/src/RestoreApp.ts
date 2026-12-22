@@ -16,11 +16,11 @@ import { environment } from "./AppSettings.ts"
 import { activate, verifyPool } from "./AppStartup.ts"
 import type { summary } from "./AppState.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
-import { write, writeText } from "./Installation.ts"
 import { previewSpace, replace } from "./PointDatabase.ts"
 import { capture, directory, load } from "./PointRecords.ts"
 import { readRestore, type State } from "./RestoreState.ts"
 import { releaseWork, reviewWork, settleWork } from "./RestoreWork.ts"
+import { write, writeText } from "./StateFile.ts"
 
 type Receipt = typeof RestoreReceipt.Type
 type Request = Exclude<typeof PointRequest.Type, { action: "snapshot" }>

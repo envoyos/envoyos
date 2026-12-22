@@ -14,7 +14,7 @@ import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
 import { composeSettings } from "./Environment.ts"
 import { CapacityExceeded, HostBusy, HostStateInvalid, ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
-import { write, writeText } from "./Installation.ts"
+import { write, writeText } from "./StateFile.ts"
 
 /**
  * The Caddy site block that proxies an app origin to its upstream container.

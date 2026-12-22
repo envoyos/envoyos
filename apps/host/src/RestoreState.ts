@@ -9,7 +9,7 @@ import { RestorePlan } from "@envoyos/protocol/AppRestore"
 import { Effect, FileSystem, Schema } from "effect"
 
 import { HostStateInvalid } from "./HostError.ts"
-import { write } from "./Installation.ts"
+import { write } from "./StateFile.ts"
 
 const uuid = Schema.String.check(Schema.isUUID())
 

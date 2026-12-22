@@ -8,7 +8,8 @@ import { Clock, Console, Effect, FileSystem, Schema } from "effect"
 
 import { composeService, docker } from "./Docker.ts"
 import { DockerFailed, HostPrecondition, HostStateInvalid } from "./HostError.ts"
-import { type Host, type State, volumeName, write } from "./Installation.ts"
+import { type Host, type State, volumeName } from "./Installation.ts"
+import { write } from "./StateFile.ts"
 
 const retiredVolume = Schema.Struct({
   volume: volumeName,

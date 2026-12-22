@@ -29,8 +29,8 @@ import { start } from "./AppStartup.ts"
 import { active, plan, recover, root, summary } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected, ReviewChanged } from "./HostError.ts"
-import { write, writeText } from "./Installation.ts"
 import { managedLabel, proveApp } from "./RouteProof.ts"
+import { write, writeText } from "./StateFile.ts"
 import { removeStatic } from "./StaticApp.ts"
 
 const stateFailure = (file: string) =>

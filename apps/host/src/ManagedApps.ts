@@ -30,8 +30,8 @@ import {
   ReleaseRejected,
   ReviewChanged
 } from "./HostError.ts"
-import { writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
+import { writeText } from "./StateFile.ts"
 
 type Command = typeof DeploymentRequest.Type
 

@@ -11,7 +11,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createCipheriv, randomBytes } from "node:crypto"
 
 import { CapacityExceeded, HostBusy, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
-import { write, writeText } from "./Installation.ts"
+import { write, writeText } from "./StateFile.ts"
 
 const pending = "kit-confirmation.json"
 const evidence = "evidence/generation"

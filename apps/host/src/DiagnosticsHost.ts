@@ -26,8 +26,8 @@ import { active, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
 import { CapacityExceeded, HostStateInvalid, RecoveryRefused, ReviewChanged } from "./HostError.ts"
-import { write } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
+import { write } from "./StateFile.ts"
 
 type Limits = typeof ResourceLimits.Type
 type Snapshot = typeof DiagnosticsHost.Type

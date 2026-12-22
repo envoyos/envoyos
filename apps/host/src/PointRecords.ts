@@ -13,8 +13,8 @@ import { readSigned } from "./AppRelease.ts"
 import { saved } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
 import { HostStateInvalid, ReleaseRejected } from "./HostError.ts"
-import { write } from "./Installation.ts"
 import { discard, ownsPoint, replace, snapshot, storedPoints } from "./PointDatabase.ts"
+import { write } from "./StateFile.ts"
 
 const record = Schema.Struct({
   point: Point,

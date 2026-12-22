@@ -10,6 +10,7 @@ import { Console, Effect, FileSystem, Option, Path, Schema, Sink, Stream } from 
 import { createHash, randomUUID } from "node:crypto"
 
 import { HostStateInvalid, RecoveryRefused } from "./HostError.ts"
+import { writeText } from "./StateFile.ts"
 
 const mime = (root: string, path: string) => root + "/mime-" + sha256Hex(path)
 
@@ -156,12 +157,11 @@ export const pruneCache = Effect.fnUntraced(function*(objects: ReadonlyArray<Cop
     key,
     { bytes, sha256, type, ...etag === undefined ? {} : { etag } }
   ]))
-  yield* Effect.gen(function*() {
-    yield* fs.makeDirectory(partial, { recursive: true })
-    yield* fs.writeFileString(partial + "/objects.json", JSON.stringify(index))
-    yield* fs.rename(partial + "/objects.json", indexFile)
-    yield* fs.remove(partial, { recursive: true })
-  }).pipe(failsAs("Cannot record the archive index.", indexFile))
+  yield* writeText(indexFile, JSON.stringify(index), 0o644).pipe(failsAs("Cannot record the archive index.", indexFile))
+  // A download that failed part way leaves its pending copy behind.
+  yield* fs.remove(partial, { recursive: true, force: true }).pipe(
+    failsAs("Cannot clear unfinished copies from the archive cache.", partial)
+  )
 
   return removed
 })

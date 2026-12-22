@@ -40,15 +40,25 @@ export const agentsFixtures = {
           tools: slots.length > 0,
           setup: slots.map((binding) => binding.slot),
           templates: app.slug === "tide"
-            ? [{
-              name: "research",
-              description: "Summarize what changed across the owner's accounts.",
-              instructions: "Summarize recent activity"
-            }]
+            ? [
+              {
+                name: "research",
+                description: "Summarize what changed across the owner's accounts.",
+                instructions: "Summarize recent activity"
+              },
+              // Calls a tool through Tide's Google binding, so the editor asks for the operation.
+              {
+                name: "inbox-digest",
+                description: "Summarize unread mail",
+                instructions: "Group unread messages by sender and flag deadlines.",
+                operations: ["google.gmail.messages.list"]
+              }
+            ]
             : []
         }
       }),
-    list: (world) => world.intelligence.agents.list,
+    // The server lists active definitions only; a revoked agent keeps its runs but leaves the list.
+    list: (world) => world.intelligence.agents.list.filter((agent) => agent.definition !== undefined),
     history: (world) => world.intelligence.agents.runs.map(({ steps: _, answer: __, ...run }) => run)
   }
 } satisfies Testing.Fixtures<typeof agents, World>

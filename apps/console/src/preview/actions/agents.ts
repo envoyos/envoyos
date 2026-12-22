@@ -50,7 +50,8 @@ export const configureAgent = Store.defineAction(
     const saved = {
       id: AgentId.make(current ? current.id : id),
       app: request.app,
-      name: current?.name ?? request.definition.name,
+      // The server names each revision from its definition, so an edit can rename the agent.
+      name: request.definition.name,
       revision: (current?.revision ?? 0) + 1,
       paused: false,
       globalPaused: world.intelligence.agents.paused,

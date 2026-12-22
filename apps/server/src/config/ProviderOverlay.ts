@@ -8,8 +8,9 @@ import { seal, unseal } from "@envoyos/applications/Envelope"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Address } from "@envoyos/protocol/Domains"
 import { HostProviders, ProviderFile, runtimeDefaults, serviceDefaults } from "@envoyos/protocol/HostProviders"
-import { installationKey } from "@envoyos/settings/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import { Buffer } from "node:buffer"
+import { createHmac } from "node:crypto"
 
 /** @internal */
 export const keys = {
@@ -68,8 +69,17 @@ const browserOrigin = ({ status, origin, bucket }: typeof snapshot.Type) =>
 
 const ring = Schema.fromJsonString(Schema.Struct({
   current: Schema.NonEmptyString,
-  keys: Schema.Record(Schema.String, Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)))
+  keys: Schema.Record(
+    Schema.String,
+    Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)), { disallowEncode: true })
+  )
 }))
+
+// Bind the sealing key to this purpose and overlay revision, so a sealed file cannot pass for another revision.
+const installationKey = (secret: Redacted.Redacted<string>, revision: number) =>
+  createHmac("sha256", Buffer.from(Redacted.value(secret), "hex"))
+    .update("envoyos:installation-settings:v1:" + revision)
+    .digest("hex")
 
 const vault = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem

@@ -138,8 +138,10 @@ export const turn = Effect.fn("Agents.turn")(function*(
   }
 
   const slot = setup[decisionValue.tool - tools.length]
+
   if (slot) {
     const ticket = yield* requestSetup(principal, row.app, { setup: slot })
+
     return {
       kind: "model" as const,
       meta: { ...meta, calls: row.calls + 1, status: "completed" as const },
@@ -147,10 +149,11 @@ export const turn = Effect.fn("Agents.turn")(function*(
       reference: result.id
     }
   }
+
   const selected = tools[decisionValue.tool]
   const operation = selected &&
     (registered.get(selected.operation) ??
-      (yield* imported(principal.owner)).find((o) => o.name === selected.operation))
+      (yield* imported(principal.owner)).find((entry) => entry.name === selected.operation))
 
   if (!operation || !selected || row.turn + 1 >= policy.maxTurns) return yield* reject("Denied")
 

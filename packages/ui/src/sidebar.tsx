@@ -91,8 +91,9 @@ export function SidebarProvider({
     else setOpen(!open)
   }, [isMobile, open, setOpen])
 
-  // Registering nothing (rather than a disabled binding) lets several providers share a page.
-  useHotkey(shortcut ? "Mod+B" : undefined, toggle)
+  // Registering nothing (rather than a disabled binding) lets several providers share a page. Fields and
+  // rich-text editors keep Mod+B, where it means bold.
+  useHotkey(shortcut ? "Mod+B" : undefined, toggle, { ignoreInputs: true })
 
   const value = useMemo<SidebarContextValue>(
     () => ({
@@ -131,17 +132,17 @@ export function SidebarProvider({
   )
 }
 
-export type SidebarProps = ComponentProps<"div"> & {
+export type SidebarProps = ComponentProps<"nav"> & {
   readonly side?: "left" | "right"
   /** `"icon"` collapses to a rail of icons; `"none"` keeps it expanded on desktop. */
   readonly collapsible?: "icon" | "none"
-  /** Names the off-canvas sheet for screen readers on phones. */
+  /** Names the navigation landmark, and the off-canvas sheet on phones, for screen readers. */
   readonly label?: string
 }
 
 /**
- * The panel itself. On desktop it sits beside the inset and collapses to an icon rail; below `md`
- * it becomes an off-canvas sheet that slides in from its side.
+ * The panel itself, a `nav` landmark. On desktop it sits beside the inset and collapses to an icon
+ * rail; below `md` it becomes an off-canvas sheet that slides in from its side.
  */
 export function Sidebar({
   side = "left",
@@ -162,7 +163,8 @@ export function Sidebar({
           className="data-[side=left]:w-[min(300px,86vw)] data-[side=right]:w-[min(300px,86vw)]"
         >
           <DrawerTitle className="sr-only">{label}</DrawerTitle>
-          <div
+          <nav
+            aria-label={label}
             {...props}
             data-slot="sidebar"
             data-state="expanded"
@@ -173,7 +175,7 @@ export function Sidebar({
             )}
           >
             {children}
-          </div>
+          </nav>
         </DrawerContent>
       </Drawer>
     )
@@ -201,13 +203,14 @@ export function Sidebar({
             "right-0"
         )}
       >
-        <div
+        <nav
+          aria-label={label}
           {...props}
           data-slot="sidebar"
           className={cn("flex min-h-0 w-full flex-col overflow-hidden", className)}
         >
           {children}
-        </div>
+        </nav>
         {collapsible === "icon" ?
           (
             <button

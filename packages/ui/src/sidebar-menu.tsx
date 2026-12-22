@@ -227,8 +227,8 @@ export type SidebarMenuButtonProps = Omit<ComponentProps<"button">, "children"> 
 }
 
 /**
- * The row's button or link: an icon, then the text in a `<span>`. Active items get
- * `aria-current="page"` when they render a link, and on phones pressing one closes the sheet.
+ * The row's button or link: an icon, then the text in a `<span>`. The active item gets
+ * `aria-current="page"`, and on phones pressing one closes the sheet.
  */
 export function SidebarMenuButton({
   render,
@@ -254,7 +254,7 @@ export function SidebarMenuButton({
       "data-slot": "sidebar-menu-button",
       "data-size": size,
       "data-active": isActive ? "" : undefined,
-      "aria-current": isActive && render ? "page" : undefined,
+      "aria-current": isActive ? "page" : undefined,
       className: cn(menuButton, MENU_SIZES[size], className),
       onClick: press
     }),

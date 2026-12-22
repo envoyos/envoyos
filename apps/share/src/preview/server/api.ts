@@ -7,7 +7,7 @@
 import { identityShare } from "@envoyos/api/IdentityShare"
 import { shareStorage } from "@envoyos/api/Storage"
 import * as Network from "@envoyos/preview/Network"
-import { HttpApi } from "effect/http-api"
+import * as HttpApi from "effect/http-api/HttpApi"
 
 /**
  * The share host's API.

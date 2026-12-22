@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Layer } from "effect"
-import { HttpApiBuilder } from "effect/http-api"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import * as Layer from "effect/Layer"
 
 import { ShareApi } from "./api.ts"
 import { links } from "./links.ts"

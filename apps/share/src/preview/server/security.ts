@@ -8,8 +8,12 @@
 import { CurrentGrant, IdentityGate, Public, ShareGrant } from "@envoyos/api/Security"
 import * as Store from "@envoyos/preview/Store"
 import { Unauthorized } from "@envoyos/sdk/Errors"
-import { Clock, Effect, Layer, Redacted, SubscriptionRef } from "effect"
-import { HttpServerRequest } from "effect/http"
+import * as Clock from "effect/Clock"
+import * as Effect from "effect/Effect"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as Layer from "effect/Layer"
+import * as Redacted from "effect/Redacted"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import { isOpen, type World } from "../world/share.ts"
 

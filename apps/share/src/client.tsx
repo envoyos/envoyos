@@ -6,7 +6,6 @@
 import "./styles.css"
 import { previewState } from "@envoyos/react-host/Preview"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
-import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 
 import { useShareState } from "./features/share/hooks/useShareState.ts"
@@ -15,7 +14,7 @@ import { type Scenario, scenarios } from "./preview/scenarios.ts"
 
 initializeTheme()
 
-const root = createRoot(document.getElementById("root")!)
+const container = document.getElementById("root")!
 const state = previewState("share", scenarios)
 
 function LiveShare({ fragment }: { fragment: string }) {
@@ -25,10 +24,11 @@ function LiveShare({ fragment }: { fragment: string }) {
 }
 
 if (state) {
-  // Recipients never need the preview, so it loads only when asked for.
-  void import("./preview/root.tsx").then(({ start }) => Effect.runFork(start(root, state as Scenario)))
+  // Recipients never need the preview, so it loads only when asked for. The build ships it as a bundle of its own,
+  // with its own React, so it renders into the page itself.
+  void import("./preview/root.tsx").then(({ start }) => start(container, state as Scenario))
 } else if (import.meta.env.DEV && location.hostname === "localhost") {
-  root.render(
+  createRoot(container).render(
     <main className="grid min-h-dvh place-items-center">
       <a href="?preview">Preview Share</a>
     </main>
@@ -39,5 +39,5 @@ if (state) {
 
   history.replaceState(null, "", "/")
   window.addEventListener("hashchange", () => location.reload())
-  root.render(<LiveShare fragment={fragment} />)
+  createRoot(container).render(<LiveShare fragment={fragment} />)
 }

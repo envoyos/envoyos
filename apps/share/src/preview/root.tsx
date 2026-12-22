@@ -6,10 +6,12 @@
  */
 import { RegistryContext } from "@effect/atom-react"
 import { Panel } from "@envoyos/preview/Panel"
-import { Effect, Layer, Scope } from "effect"
-import { KeyValueStore } from "effect/persistence"
-import { AtomRegistry } from "effect/reactivity"
-import type { Root } from "react-dom/client"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as Scope from "effect/Scope"
+import { createRoot } from "react-dom/client"
 
 import { useShareState } from "../features/share/hooks/useShareState.ts"
 import { ShareScreen } from "../features/share/screens/ShareScreen.tsx"
@@ -46,13 +48,7 @@ const serveFileLinks = (fetch: typeof globalThis.fetch) => (event: MouseEvent) =
   })
 }
 
-/**
- * Start the preview of `scenario` in `root`. The page runs it once.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export const start = Effect.fnUntraced(function*(root: Root, scenario: Scenario) {
+const program = Effect.fnUntraced(function*(container: HTMLElement, scenario: Scenario) {
   const registry = AtomRegistry.make()
   // The tab keeps its preview until it closes, so the scope is never closed.
   const scope = yield* Scope.make()
@@ -62,7 +58,7 @@ export const start = Effect.fnUntraced(function*(root: Root, scenario: Scenario)
   const panel = yield* connectPanel.pipe(Effect.provideContext(context))
 
   document.addEventListener("click", serveFileLinks(fetch))
-  root.render(
+  createRoot(container).render(
     <>
       <RegistryContext.Provider value={registry}>
         <PreviewShare fragment={fragment} />
@@ -71,3 +67,15 @@ export const start = Effect.fnUntraced(function*(root: Root, scenario: Scenario)
     </>
   )
 })
+
+/**
+ * Start the preview of `scenario` in `container`. The build bundles this module on its own, so it is an entry point
+ * with its own runtime.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export const start = (container: HTMLElement, scenario: Scenario) => {
+  // oxlint-disable-next-line eslint/no-restricted-properties -- the preview bundle's entry point launches its runtime
+  Effect.runFork(program(container, scenario))
+}

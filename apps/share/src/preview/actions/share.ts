@@ -6,7 +6,7 @@
  */
 import * as Store from "@envoyos/preview/Store"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
-import { Result } from "effect"
+import * as Result from "effect/Result"
 
 import { uuid } from "../cast.ts"
 import { currentRevision, type Link, linkOf, revisionOf, type Transfer, type World } from "../world/share.ts"

@@ -7,8 +7,9 @@
 import { CurrentGrant } from "@envoyos/api/Security"
 import * as Store from "@envoyos/preview/Store"
 import { Conflict, Forbidden, Invalid, Unavailable } from "@envoyos/sdk/Errors"
-import { Clock, Effect } from "effect"
-import { HttpApiBuilder } from "effect/http-api"
+import * as Clock from "effect/Clock"
+import * as Effect from "effect/Effect"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 
 import { comment, redeem, sendText } from "../actions/share.ts"
 import { isOpen, linkOf, type World } from "../world/share.ts"

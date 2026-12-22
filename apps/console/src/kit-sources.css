@@ -170,6 +170,7 @@
 @source "../../../packages/ui/src/logo.tsx";
 @source "../../../packages/ui/src/morph.tsx";
 @source "../../../packages/ui/src/native-select.tsx";
+@source "../../../packages/ui/src/otp-input.tsx";
 @source "../../../packages/ui/src/popover.tsx";
 @source "../../../packages/ui/src/progress.tsx";
 @source "../../../packages/ui/src/project-status.tsx";

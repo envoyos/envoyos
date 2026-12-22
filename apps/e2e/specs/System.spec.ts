@@ -504,7 +504,7 @@ previewTest("a failed workflow keeps its identifier readable and restores keyboa
 previewTest(
   "Console guides a fresh owner through the selected installation without contacting a host in preview",
   async ({ page }) => {
-    await page.goto(origins.api.replace("api.", "console.") + "/?preview=empty")
+    await page.goto(origins.api.replace("api.", "console.") + "/?preview=fresh")
     const checklist = page.getByRole("button", { name: "Setup checklist" })
     await expect(checklist).toBeVisible()
     if (await checklist.getAttribute("aria-expanded") === "false") await checklist.click()
@@ -556,7 +556,7 @@ previewTest(
 
 previewTest("Console shows a focus ring on its icon buttons", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(origins.api.replace("api.", "console.") + "/overview?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/overview?preview=household")
   const search = page.getByRole("button", { name: "Search Console" })
   await expect(search).toBeVisible()
 
@@ -575,7 +575,7 @@ previewTest("Console shows a focus ring on its icon buttons", async ({ page }) =
 })
 
 previewTest("Console shows a reconciling run as waiting for the owner", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/runs/run-8235?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/runs/run-8235?preview=household")
 
   const main = page.getByRole("main")
 
@@ -636,7 +636,7 @@ previewTest("Console reaches older audit records and events after local expansio
   const consoleOrigin = origins.api.replace("api.", "console.")
   const next = page.getByRole("link", { name: "Next page" })
 
-  await page.goto(consoleOrigin + "/audit?preview=large")
+  await page.goto(consoleOrigin + "/audit?preview=heavy")
   await next.click()
   await expect(page).toHaveURL(/before=00000000-0000-4000-8000-000000000049/)
   await next.click()
@@ -644,7 +644,7 @@ previewTest("Console reaches older audit records and events after local expansio
   await expect(page.locator("[data-record]")).toHaveCount(20)
   await expect(next).toBeHidden()
 
-  await page.goto(consoleOrigin + "/activity?preview=large")
+  await page.goto(consoleOrigin + "/activity?preview=heavy")
   await page.getByRole("button", { name: "Show more" }).click()
   await next.click()
   await expect(page).toHaveURL(/before=events-99/)
@@ -676,7 +676,7 @@ previewTest("reviewing event deliveries does not replay the event until confirme
 
 previewTest("Console keeps empty artwork bounded and filters inbox messages in place", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
-  await page.goto(consoleOrigin + "/inbox?preview=empty")
+  await page.goto(consoleOrigin + "/inbox?preview=fresh")
   await expect(page.getByRole("heading", { name: "Your inbox is empty" })).toBeInViewport()
   const illustration = page.locator("main section svg[viewBox=\"0 0 96 96\"]")
   await expect(illustration).toBeVisible()
@@ -815,7 +815,7 @@ previewTest("Console accepts decimal USD budgets and preserves precision", async
 
 previewTest("Console keeps the key rotation form readable in a narrow provider table", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
-  await page.goto(origins.api.replace("api.", "console.") + "/providers?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/providers?preview=household")
   await page.getByRole("button", { name: "Actions for Production" }).click()
   await page.getByRole("menuitem", { name: "Rotate key" }).click()
   const dialog = page.getByRole("dialog")
@@ -829,7 +829,7 @@ previewTest("Console keeps the key rotation form readable in a narrow provider t
 })
 
 previewTest("Console limits Google grants to the selected file's permissions", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/bindings?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/bindings?preview=household")
   await page.getByRole("button", { name: "Grant access" }).click()
   const dialog = page.getByRole("dialog")
   const select = async (label: string, name: string) => {
@@ -868,7 +868,7 @@ previewTest(
   "Console selects models from the connection catalog and saves without pricing fields",
   async ({ page, baseURL }) => {
     const origin = baseURL ?? origins.api.replace("api.", "console.")
-    await page.goto(origin + "/models?preview=workspace")
+    await page.goto(origin + "/models?preview=household")
     await expect(page.getByRole("columnheader")).toHaveText(["Name", "Status", "Provider", "Model", "Actions"])
 
     const search = page.getByRole("searchbox", { name: "Search profiles" })
@@ -903,7 +903,7 @@ previewTest(
 )
 
 previewTest("Console reassigns and revokes an application role independently", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/ai-access?preview=workspace&app=tide")
+  await page.goto(origins.api.replace("api.", "console.") + "/ai-access?preview=household&app=tide")
   const drafting = page.getByLabel("drafting profile")
   await expect(drafting).toContainText("tide-draft")
   await drafting.click()
@@ -934,7 +934,7 @@ previewTest("Console reassigns and revokes an application role independently", a
 
 previewTest("Console builds the assigned search model and switches to it", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
-  await page.goto(consoleOrigin + "/ai-access?preview=workspace&app=system")
+  await page.goto(consoleOrigin + "/ai-access?preview=household&app=system")
   await expect(page.getByRole("heading", { name: "Search embeddings" })).toBeVisible()
   await expect(page.getByLabel("search-embedding profile")).toContainText("search-embeddings")
   await page.getByRole("button", { name: "Test model" }).last().click()
@@ -992,7 +992,7 @@ previewTest("Console scopes the usage breakdown to the selected application", as
 
 previewTest("Uploads filters transfers and processing jobs and opens a retry", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/uploads?preview=workspace")
+  await page.goto(origin + "/uploads?preview=household")
   const activity = page.getByRole("region", { name: "Upload activity" })
   const file = activity.getByRole("link", { name: /Archive.zip/ })
   await expect(file).toContainText("412 MB")
@@ -1265,7 +1265,7 @@ previewTest("MCP preview requires explicit consent and allows revocation", async
 
 previewTest("Console applies reviewed permissions immediately and respects operator locks", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
-  await page.goto(consoleOrigin + "/applications/journal/settings?preview=workspace")
+  await page.goto(consoleOrigin + "/applications/journal/settings?preview=household")
   const dialog = page.getByRole("dialog")
   const check = page.getByRole("button", { name: "Check notifications.send" })
   await check.click()
@@ -1282,14 +1282,14 @@ previewTest("Console applies reviewed permissions immediately and respects opera
   await dialog.getByRole("button", { name: "Check access" }).click()
   await expect(dialog.getByRole("status")).toContainText(/allow/i)
 
-  await page.goto(consoleOrigin + "/applications/library/settings?preview=workspace")
+  await page.goto(consoleOrigin + "/applications/library/settings?preview=household")
   await expect(page.getByText("Locked by operator")).toBeVisible()
   await expect(page.getByRole("button", { name: "Edit name" })).toHaveCount(0)
   await expect(page.getByRole("link", { name: "library.example.com" })).toHaveCount(0)
 })
 
 previewTest("Console opens an app's settings tab directly and after a reload", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/applications/journal/settings?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/applications/journal/settings?preview=household")
   const tab = page.getByRole("navigation", { name: "Application views" }).getByRole("link", { name: "Settings" })
   await expect(tab).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("button", { name: "Invite guest" })).toBeVisible()
@@ -1301,7 +1301,7 @@ previewTest("Console opens an app's settings tab directly and after a reload", a
 })
 
 previewTest("Console reviews the recipient and revokes a share after its last opening", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/shares?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/shares?preview=household")
   await page.getByRole("link", { name: "Project notes" }).click()
 
   const review = page.getByRole("complementary", { name: "Properties" })
@@ -1324,7 +1324,7 @@ previewTest("Console reviews the recipient and revokes a share after its last op
 previewTest("Console reviews guest access, checks the recipient and reduces an active grant", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   const dialog = page.getByRole("dialog")
-  await page.goto(consoleOrigin + "/applications/journal/settings?preview=workspace")
+  await page.goto(consoleOrigin + "/applications/journal/settings?preview=household")
   await page.getByRole("button", { name: "Invite guest" }).click()
   await dialog.getByLabel("Guest name").fill("Sam")
   await dialog.getByLabel("Access preset").selectOption("tester")
@@ -1339,7 +1339,7 @@ previewTest("Console reviews guest access, checks the recipient and reduces an a
   await dialog.getByRole("button", { name: "Create invitation" }).click()
   await expect(dialog.getByLabel("Invitation link")).toHaveValue("preview-only")
 
-  await page.goto(consoleOrigin + "/guests?preview=workspace")
+  await page.goto(consoleOrigin + "/guests?preview=household")
   await page.getByRole("button", { name: "Actions for Demo reviewer" }).click()
   await page.getByRole("menuitem", { name: "Approve invitation" }).click()
   const approve = dialog.getByRole("button", { name: "Approve invitation" })
@@ -1366,7 +1366,7 @@ previewTest("Console reviews guest access, checks the recipient and reduces an a
 })
 
 previewTest("automations validate without executing and pause the saved revision", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/automations?preview=workspace")
+  await page.goto(origins.api.replace("api.", "console.") + "/automations?preview=household")
   await page.getByRole("button", { name: "New automation" }).click()
   const trigger = page.getByRole("combobox", { name: "Trigger" })
   await trigger.click()
@@ -1658,7 +1658,7 @@ previewTest(
   async ({ page, baseURL }) => {
     const origin = baseURL ?? origins.api.replace("api.", "console.")
 
-    await page.goto(origin + "/settings?preview=workspace")
+    await page.goto(origin + "/settings?preview=household")
     const refresh = page.getByRole("spinbutton", { name: /Host refresh interval/ })
     await refresh.fill("75")
     await page.getByRole("button", { name: "Review changes" }).press("Enter")

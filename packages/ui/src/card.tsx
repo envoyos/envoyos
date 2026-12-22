@@ -136,7 +136,7 @@ export function NameCard({
 }: NameCardProps) {
   const reduced = useReducedMotion()
   const animate = reveal && !reduced
-  const surface = useMemo(() => (color ? { backgroundColor: color, color: inkOn(color) } : undefined), [color])
+  const surface = useMemo(() => (color ? { backgroundColor: color, color: inkOn(color) } : {}), [color])
   return (
     <div className={cn("perspective-[1000px]", className)}>
       <motion.div

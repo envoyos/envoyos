@@ -1,9 +1,7 @@
-import type { ReactNode } from "react"
-
-import { SidebarProvider } from "@envoyos/ui/sidebar"
-
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
-import { DemoSidebar } from "../../docs/sidebar-demo.tsx"
+import AppSidebar, { source as appSidebarSource } from "../../examples/sidebar/AppSidebar.tsx?example"
+import IconRail, { source as iconRailSource } from "../../examples/sidebar/IconRail.tsx?example"
+import Loading, { source as loadingSource } from "../../examples/sidebar/Loading.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -12,10 +10,6 @@ export const meta: PageMeta = {
   order: 1,
   lead: "App navigation that collapses to an icon rail.",
   uses: ["@ui-sdk/react/collapsible", "@ui-sdk/react/drawer", "@tanstack/react-hotkeys", "motion"]
-}
-
-function Frame({ children }: { readonly children: ReactNode }) {
-  return <div className="h-[560px] w-full overflow-hidden rounded-xl bg-bg shadow-hairline">{children}</div>
 }
 
 const PROPS = [
@@ -31,7 +25,12 @@ const PROPS = [
     default: "null",
     description: "Optional local demo storage. Apps control open with their account preferences."
   },
-  { name: "SidebarProvider shortcut", type: "boolean", default: "true", description: "⌘B / Ctrl+B toggles." },
+  {
+    name: "SidebarProvider shortcut",
+    type: "boolean",
+    default: "true",
+    description: "Ctrl+B, or Command+B on a Mac, toggles it. Keep it on one sidebar per page."
+  },
   {
     name: "SidebarProvider width / railWidth",
     type: "string",
@@ -95,59 +94,21 @@ const PROPS = [
 export default function SidebarPage() {
   return (
     <>
-      <Section title="Sidebar">
-        <Preview
-          className="p-0! sm:p-0!"
-          code={`<SidebarProvider>
-  <Sidebar>
-    <SidebarHeader>…<SidebarSearch /></SidebarHeader>
-    <SidebarContent>
-      <SidebarGroup>
-        <SidebarGroupLabel><span>Workspace</span></SidebarGroupLabel>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton isActive tooltip="Dashboard" render={<Link to="/today" />}>
-              <LayoutDashboardIcon /><span>Dashboard</span>
-            </SidebarMenuButton>
-            <SidebarMenuBadge variant="accent">12</SidebarMenuBadge>
-          </SidebarMenuItem>
-          <SidebarMenuItem collapsible>
-            <SidebarMenuButton tooltip="Projects"><FolderIcon /><span>Projects</span></SidebarMenuButton>
-            <SidebarMenuSub>…</SidebarMenuSub>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroup>
-    </SidebarContent>
-    <SidebarFooter>…</SidebarFooter>
-  </Sidebar>
-  <SidebarInset><SidebarTrigger />…</SidebarInset>
-</SidebarProvider>`}
-        >
-          <Frame>
-            <SidebarProvider contained storageKey={null} shortcut={false}>
-              <DemoSidebar />
-            </SidebarProvider>
-          </Frame>
+      <Section title="Sidebar" lead="This one owns the toggle shortcut. Hover the toggle to see it.">
+        <Preview className="p-0! sm:p-0!" code={appSidebarSource}>
+          <AppSidebar />
         </Preview>
       </Section>
 
       <Section title="Icon rail">
-        <Preview className="p-0! sm:p-0!">
-          <Frame>
-            <SidebarProvider contained defaultOpen={false} storageKey={null} shortcut={false}>
-              <DemoSidebar />
-            </SidebarProvider>
-          </Frame>
+        <Preview className="p-0! sm:p-0!" code={iconRailSource}>
+          <IconRail />
         </Preview>
       </Section>
 
       <Section title="Loading">
-        <Preview className="p-0! sm:p-0!">
-          <Frame>
-            <SidebarProvider contained storageKey={null} shortcut={false}>
-              <DemoSidebar loading />
-            </SidebarProvider>
-          </Frame>
+        <Preview className="p-0! sm:p-0!" code={loadingSource}>
+          <Loading />
         </Preview>
       </Section>
 

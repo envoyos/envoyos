@@ -187,7 +187,13 @@ const PROPS = [
   },
   { name: "title", type: "ReactNode", description: "Bold first line." },
   { name: "icon", type: "ReactNode | false", description: "Replaces the tone icon, or hides it." },
-  { name: "action", type: "ReactNode", description: "A button on the right." }
+  { name: "action", type: "ReactNode", description: "A button on the right." },
+  {
+    name: "announce",
+    type: "boolean",
+    default: "false",
+    description: "Makes it a live region, for an alert that appears after load. Danger interrupts; other tones wait."
+  }
 ] as const
 
 export default function AlertPage() {

@@ -1,21 +1,29 @@
+import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { Wakeups } from "@envoyos/database/Wakeups"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Current } from "@envoyos/mcp/Access"
 import * as Installed from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
+import { server } from "@envoyos/mcp/Server"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Jobs from "@envoyos/sdk/Jobs"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Effect, Fiber, Layer, Schema, Tracer } from "effect"
+import { Effect, Fiber, FileSystem, Layer, Schedule, Schema, Tracer } from "effect"
+import { McpClient, McpProtocol } from "effect/ai"
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
+import { createServer } from "node:http"
 
+import { seedInstallation } from "../fixtures/Installation.ts"
+import { installedWorker } from "../fixtures/InstalledWorker.ts"
 import { audience } from "../fixtures/McpReports.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -136,5 +144,116 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
         assert.deepStrictEqual(yield* Fiber.join(call), { id: "note-1" })
         assert.isAtMost(spans.filter((name) => name === "Jobs.inspect").length, 5)
       }).pipe(Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
+    }))
+
+  it.effect("lists and calls an installed tool over HTTP while the app's worker runs the job", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const grants = ["jobs.run", "mcp.tools"]
+        const lookup = Jobs.make({
+          name: "notes.lookup",
+          version: 1,
+          timeout: 60000,
+          attempts: 1,
+          concurrency: 1,
+          capabilities: ["mcp.tools"],
+          input: Schema.Struct({ title: Schema.String }),
+          output: Schema.Struct({ id: Schema.String })
+        })
+        const seeded = yield* seedInstallation({
+          slug: "notes",
+          grants,
+          features: ["postgres"],
+          manifest: {
+            capabilities: { required: grants, optional: [] },
+            jobs: [lookup],
+            tools: [{ name: "lookup", job: lookup.name, description: "Look up a note", risk: "read" }]
+          }
+        })
+        const worker = yield* installedWorker(seeded.installation, seeded.token)
+        const name = seeded.installation.slug + ".lookup"
+        const bearer = opaqueToken()
+
+        yield* seeded.db.insert(clients).values({
+          owner: seeded.actor.id,
+          name: "Claude",
+          scopes: [{
+            app: seeded.installation.id,
+            native: "read",
+            tools: [name],
+            resources: false,
+            prompts: false,
+            revision: 1
+          }],
+          discovery: "direct",
+          audience,
+          clientId: "envoyos-desktop",
+          redirect: "http://127.0.0.1:9123/callback",
+          ongoing: false,
+          challenge: sha256Base64Url(opaqueToken()),
+          digest: sha256Base64Url(bearer),
+          accessExpires: Date.UTC(2100, 0, 1),
+          created: 0,
+          expires: Date.UTC(2100, 0, 1),
+          window: 0
+        })
+
+        const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
+
+        yield* Effect.gen(function*() {
+          const client = yield* McpClient.McpClient
+          const tools = yield* client.listTools()
+          const tool = tools.find((item) => item.name === name)
+
+          if (!tool) return yield* Effect.die("Missing tool " + name)
+
+          const call = yield* client.callTool({
+            tool,
+            arguments: { title: "Plan" },
+            schema: Schema.Struct({ id: Schema.String })
+          }).pipe(Effect.forkChild)
+
+          const lease = yield* worker.claim.pipe(
+            Effect.repeat({ until: (claimed) => claimed !== null, schedule: Schedule.spaced("50 millis") }),
+            Effect.timeout("10 seconds")
+          )
+
+          if (!lease || lease === true) return yield* Effect.die("The worker claimed no run")
+
+          assert.containsSubset(lease, { tool: { tool: name, write: false }, input: { title: "Plan" } })
+
+          const completed = yield* worker.post({
+            _tag: "Complete",
+            id: lease.id,
+            generation: lease.generation,
+            output: { id: "note-1" }
+          })
+
+          assert.strictEqual(completed.status, 200)
+          assert.deepEqual((yield* Fiber.join(call).pipe(Effect.timeout("15 seconds"))).id, "note-1")
+        }).pipe(Effect.provide(
+          McpClient.layerHttp({
+            protocol: McpProtocol.v2025_11_25,
+            name: "claude",
+            version: "1",
+            url,
+            headers: { authorization: "Bearer " + bearer }
+          }).pipe(Layer.provide(FetchHttpClient.layer))
+        ))
+      }).pipe(
+        Effect.provide(
+          HttpRouter.serve(server(audience, []), { disableListenLog: true, disableLogger: true }).pipe(
+            Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
+            Layer.provideMerge(
+              Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
+            ),
+            Layer.provideMerge(runtime)
+          )
+        ),
+        // The tool waits for the run with real sleeps, so this case runs on the live clock.
+        TestClock.withLive
+      )
     }))
 })

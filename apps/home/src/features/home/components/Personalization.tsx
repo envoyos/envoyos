@@ -85,6 +85,11 @@ export function Personalization(
               />
             )}
           </div>
+          {p.missingPack && (
+            <p role="status" className="mb-3 text-xs text-fg-muted">
+              {p.missingPack} isn’t downloaded on this device, so Home shows Dusk. Download it in the wallpaper library.
+            </p>
+          )}
           <WallpaperPicker prefs={p} openLibrary={openLibrary} />
           <div className="my-4 border-y border-hairline py-4">
             <Volume prefs={p} />

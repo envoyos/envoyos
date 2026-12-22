@@ -8,7 +8,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useTheme } from "@envoyos/ui/theme"
-import { useLayoutEffect, useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
@@ -126,6 +126,23 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
 
   const [poster] = useState(() => lastPoster(preview))
+  // A bundled scene without its pack on this device paints Dusk. Personalization says so.
+  const missingPack = !scenePending && !artwork && scene.id !== undefined && scene.id !== defaultScene.id &&
+      !scene.files
+    ? scene.name
+    : undefined
+  // A scene scenario installs the pack it shows from the local fixtures once, into the preview's own store.
+  const scenarioPack = preview && gallery.some((entry) => entry.id === previewId && entry.id !== defaultScene.id)
+    ? previewId
+    : undefined
+  const registered = useRef(false)
+
+  useEffect(() => {
+    if (!scenarioPack || registered.current || packs.loading || packs.installed.has(scenarioPack)) return
+
+    registered.current = true
+    packs.download(scenarioPack, "standard")
+  }, [scenarioPack, packs])
 
   useLayoutEffect(() => {
     if (scenePending) return
@@ -140,6 +157,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   return {
     scene,
     scenePending,
+    missingPack,
     poster,
     packs,
     sound,

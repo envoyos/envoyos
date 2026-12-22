@@ -82,22 +82,22 @@ services:
       ENVIRONMENT: production
       ROLE: all
       FIXTURES: "false"
+      BACKUP_REPORTS: core
+      OS_AGENT_DIR: /exchange
+      OS_PROVIDER_DIR: /providers
+      STORAGE_DIRECTORY: /files
       RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
       VAULT_FILE: /run/secrets/vault
       ARCHIVE_KEY_FILE: /run/secrets/archive_key
       CONTROL_KEY_FILE: /run/secrets/control_key
       OS_CONTROL_DIR: /run/control
-      BACKUP_REPORTS: core
-      OS_AGENT_DIR: /exchange
-      OS_PROVIDER_DIR: /providers
-      STORAGE_DIRECTORY: /files
     secrets: [runtime_password, engine_password, vault, archive_key, control_key]
     volumes:
       - reports:/run/backup-reports/core:ro
-      - ./state/managed/evidence:/run/backup-reports/core-kit:ro
       - requests:/exchange/in
       - receipts:/exchange/out:ro
+      - ./state/managed/evidence:/run/backup-reports/core-kit:ro
       - ./state/providers:/providers:ro
       - files:/files
       - type: bind

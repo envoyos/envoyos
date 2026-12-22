@@ -47,6 +47,33 @@ describe("topology", () => {
       assert.isAtLeast(checked, 7)
     }).pipe(Effect.provide(NodeServices.layer)))
 
+  it.effect("gives server, edge and postgres the same hardening in every target", () =>
+    Effect.gen(function*() {
+      const keys = [
+        "read_only",
+        "cap_drop",
+        "cap_add",
+        "security_opt",
+        "tmpfs",
+        "logging",
+        "mem_limit",
+        "pids_limit",
+        "restart",
+        "stop_grace_period",
+        "healthcheck"
+      ]
+      const all = yield* renderAll
+      const installer = all.find(({ stack }) => stack.file === "infrastructure/portable/compose.yaml")!
+      const dokploy = all.find(({ stack }) => stack.file === "infrastructure/dokploy/compose.yaml")!
+
+      for (const name of ["server", "edge", "postgres"]) {
+        const hardening = (service: ComposeService) =>
+          Object.fromEntries(keys.filter((key) => key in service).map((key) => [key, service[key]]))
+
+        assert.deepStrictEqual(hardening(dokploy.services[name]!), hardening(installer.services[name]!), name)
+      }
+    }).pipe(Effect.provide(NodeServices.layer)))
+
   it.effect("fails the check with a diff when a checked-in stack drifts", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
@@ -60,8 +87,9 @@ describe("topology", () => {
       }
       assert.deepStrictEqual(yield* generateStacks(root, true), [])
 
-      const drifted = stacks.at(-1)!.file
-      yield* fs.writeFileString(path.join(root, drifted), render(stacks.at(-1)!, pins) + " ")
+      const dokploy = stacks.find((stack) => stack.target === "dokploy")!
+      const drifted = dokploy.file
+      yield* fs.writeFileString(path.join(root, drifted), render(dokploy, pins) + " ")
       const error = yield* Effect.flip(generateStacks(root, true))
       if (error._tag !== "TopologyStale") return assert.fail("Expected TopologyStale, got " + error._tag)
 

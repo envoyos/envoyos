@@ -36,7 +36,6 @@
     "apps/host/src/AppCompose.ts": 1,
     "apps/host/src/AppLifecycle.ts": 1,
     "apps/host/src/AppManagement.ts": 1,
-    "apps/host/src/AppOperator.ts": 1,
     "apps/host/src/AppReconcile.ts": 1,
     "apps/host/src/AppRecovery.ts": 1,
     "apps/host/src/AppRelease.ts": 1,

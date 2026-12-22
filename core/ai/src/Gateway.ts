@@ -128,7 +128,8 @@ const attempt = Effect.fnUntraced(function*(
         const error = new AIError({
           reason,
           charge: uncharged(reason) ? "uncharged" : cost === null ? "unresolved" : "settled",
-          receipt: row.id
+          receipt: row.id,
+          ...(original.detail !== undefined && { detail: original.detail })
         })
 
         // Only failures the provider provably did not bill move on. Others could charge twice.
@@ -369,14 +370,15 @@ export const stream = (
       if (outcome._tag === "Success") {
         yield* emit({ type: "completed", result: outcome.success })
       } else {
-        const { reason, constraint, receipt } = outcome.failure
+        const { reason, constraint, receipt, detail } = outcome.failure
 
         yield* emit({
           type: "failed",
           reason,
           charge: chargeStatus(outcome.failure),
           ...(receipt && { receipt }),
-          ...(constraint && { constraint })
+          ...(constraint && { constraint }),
+          ...(detail && { detail })
         })
       }
 

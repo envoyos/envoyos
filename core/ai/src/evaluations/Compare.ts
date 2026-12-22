@@ -110,11 +110,9 @@ export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, inpu
       const row = { profile, name: example.name, duration }
 
       if (outcome._tag === "Failure") {
-        report.push({
-          ...row,
-          success: false,
-          reason: outcome.failure._tag === "AIError" ? outcome.failure.reason : "Unavailable"
-        })
+        const { reason, detail } = outcome.failure
+
+        report.push({ ...row, success: false, reason, ...(detail !== undefined && { detail }) })
         continue
       }
 

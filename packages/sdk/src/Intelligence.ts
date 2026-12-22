@@ -84,13 +84,15 @@ const serviceFields = {
   charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
   receipt: Schema.optionalKey(Schema.String),
   constraint: Schema.optionalKey(BudgetConstraint),
+  detail: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
   reason: ServiceReason
 }
 
 /**
  * Safe failure categories. An uncertain operation may already have incurred a charge. `charge` is `uncharged` when the
  * attempt cost nothing, `settled` when it was charged at reported usage and `unresolved` while the charge awaits
- * owner review. `Reason` is the subset a service declares, so a `catchTag` on its error narrows without a cast. The
+ * owner review. `detail` is the provider's short explanation of a refusal, such as an unknown model ID, with
+ * credentials and the prompt removed. `Reason` is the subset a service declares, so a `catchTag` on its error narrows without a cast. The
  * constructor infers it from the `reason` it is given.
  * @stability unstable
  * @category errors
@@ -140,7 +142,8 @@ export const Failure = Schema.Struct({
   failure: ServiceError.fields.reason,
   charge: ServiceError.fields.charge,
   receipt: ServiceError.fields.receipt,
-  constraint: ServiceError.fields.constraint
+  constraint: ServiceError.fields.constraint,
+  detail: ServiceError.fields.detail
 })
 
 const assignment = Schema.Struct({
@@ -224,7 +227,8 @@ export const Generation = Schema.Struct({
 
 /**
  * Text and proposals are provisional until a completed frame arrives. A stream ends with either `completed` or
- * `failed`. A `failed` frame carries the `ServiceError` reason, the charge and, for a budget, the constraint.
+ * `failed`. A `failed` frame carries the `ServiceError` reason, the charge, for a budget the constraint and, when the
+ * provider explained a refusal, its sanitized `detail`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -239,7 +243,8 @@ export const Chunk = Schema.Union([
     reason: ServiceError.fields.reason,
     charge: Schema.Literals(["uncharged", "settled", "unresolved"]),
     receipt: Schema.optionalKey(Uuid),
-    constraint: Schema.optionalKey(BudgetConstraint)
+    constraint: Schema.optionalKey(BudgetConstraint),
+    detail: ServiceError.fields.detail
   })
 ])
 

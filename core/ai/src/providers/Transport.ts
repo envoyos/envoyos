@@ -8,7 +8,7 @@ import { outside } from "@envoyos/database/Isolation"
 import { ResponseTimeout } from "@envoyos/integrations/OutboundHttp"
 import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import { Effect, Redacted, Ref, Schema, Stream } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest, type HttpClientResponse } from "effect/http"
 
 import { AIConfig } from "../AIConfig.ts"
 import type { Counts } from "../budgets/Price.ts"
@@ -19,6 +19,7 @@ import type { GatewayRequest, Profile } from "../Models.ts"
 import * as anthropic from "./anthropic/Request.ts"
 import * as cloudflare from "./cloudflare/Endpoint.ts"
 import * as compatible from "./compatible/Endpoint.ts"
+import { detail } from "./Detail.ts"
 import * as google from "./google/Endpoint.ts"
 import * as ollama from "./ollama/Endpoint.ts"
 import * as openai from "./openai/Request.ts"
@@ -98,9 +99,40 @@ function bounded<E>(stream: Stream.Stream<Uint8Array, E>) {
   }))
 }
 
+// The key as sent, so an error message that echoes it can be masked.
+const credentials = (request: HttpClientRequest.HttpClientRequest) =>
+  [request.headers["authorization"]?.replace(/^Bearer /i, ""), request.headers["x-api-key"]].filter((value) =>
+    value !== undefined
+  )
+
+/**
+ * Reads the provider's explanation for a refused request, without credentials or prompt text. The status already
+ * decides the failure, so an unreadable or oversized body only leaves the detail out.
+ */
+const explain = (response: HttpClientResponse.HttpClientResponse, secrets: ReadonlyArray<string>) => {
+  let size = 0
+
+  return response.stream.pipe(
+    Stream.takeWhile((chunk) => (size += chunk.byteLength) <= 65536),
+    Stream.runCollect,
+    Effect.map((chunks) => detail(Buffer.concat(chunks).toString(), secrets)),
+    Effect.orElseSucceed(() => undefined)
+  )
+}
+
+const refusal = (status: number): AIError["reason"] => {
+  if (status === 429) return "Limited"
+  // 503 and Anthropic's 529 refuse the request before work starts. 502 and 504 can hide a completed upstream call.
+  if (status === 503 || status === 529) return "Unavailable"
+  if (status === 401 || status === 403) return "Denied"
+
+  return status >= 500 ? "Unknown" : "Invalid"
+}
+
 /**
  * Consume one complete JSON response or one ordered stream of SSE records.
  * Fails with `Unavailable` only when the provider provably did no work, so a fallback cannot duplicate a charge.
+ * A refused request carries the provider's sanitized explanation as `detail`.
  * `usage` holds the billable counts reported so far, also when the response is then rejected or cut off.
  *
  * @stability unstable
@@ -118,12 +150,10 @@ export const dispatch = Effect.fnUntraced(
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
     const response = yield* client.execute(request)
 
-    if (response.status === 429) return yield* reject("Limited")
-    // 503 and Anthropic's 529 refuse the request before work starts. 502 and 504 can hide a completed upstream call.
-    if (response.status === 503 || response.status === 529) return yield* reject("Unavailable")
-    if (response.status === 401 || response.status === 403) return yield* reject("Denied")
     if (response.status < 200 || response.status >= 300) {
-      return yield* reject(response.status >= 500 ? "Unknown" : "Invalid")
+      const prompts = [input.prompt, ...input.batch?.inputs ?? []]
+
+      return yield* reject(refusal(response.status), yield* explain(response, [...credentials(request), ...prompts]))
     }
 
     const output = collector(input, checks, Boolean(onText))
@@ -185,8 +215,11 @@ export const discover = Effect.fn("AI.discover")(
           HttpClientRequest.bearerToken(request, key)
       )
 
-      if (result.status === 429) return yield* reject("Limited")
-      if (result.status < 200 || result.status >= 300) return yield* reject("Unavailable")
+      if (result.status < 200 || result.status >= 300) {
+        const explanation = yield* explain(result, key ? [Redacted.value(key)] : [])
+
+        return yield* reject(result.status === 429 ? "Limited" : "Unavailable", explanation)
+      }
 
       const chunks = yield* Stream.runCollect(bounded(result.stream))
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(Buffer.concat(chunks).toString())

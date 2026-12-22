@@ -116,13 +116,16 @@ it.each(cases)("maps %o to %s", (error, tag) => {
   assert.strictEqual(map(error)?._tag, tag)
 })
 
-it("keeps the retry delay and budget constraint the client shows", () => {
+it("keeps the retry delay, budget constraint and provider detail the client shows", () => {
   const constraint = { id: crypto.randomUUID(), kind: "spend", period: "day", resetsAt: 1 } as const
 
   assert.deepInclude(IntegrationsFailure.integration(new IntegrationError({ reason: "Limited", retryAfter: 86400 })), {
     retryAfter: 3600
   })
   assert.deepInclude(AIFailure.ai(new AIError({ reason: "Budget", constraint })), { constraint })
+  assert.deepInclude(AIFailure.ai(new AIError({ reason: "Invalid", detail: "model_not_found: No such model" })), {
+    detail: "model_not_found: No such model"
+  })
 })
 
 it.effect("turns an unrecognized failure into a defect", () =>

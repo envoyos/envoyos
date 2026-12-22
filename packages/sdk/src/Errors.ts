@@ -1,6 +1,8 @@
 /**
  * HTTP failures shared by every EnvoyOS endpoint. Each class carries its status, so servers and clients agree on one
  * mapping. `requestId` is optional everywhere: ingress fills it on responses it builds, and handlers leave it out.
+ * `detail`, where present, is a short explanation from an upstream provider, with credentials and request content
+ * removed, that clients may show as is.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,6 +11,8 @@ import * as Schema from "effect/Schema"
 import { Uuid } from "./Identifiers.ts"
 
 const requestId = { requestId: Schema.optionalKey(Schema.String) }
+
+const detail = { detail: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))) }
 
 /**
  * The request or its state input is invalid, reported as HTTP 400. `field` names the rejected input and never echoes
@@ -19,7 +23,7 @@ const requestId = { requestId: Schema.optionalKey(Schema.String) }
  */
 export class Invalid extends Schema.TaggedError<Invalid>()(
   "Invalid",
-  { ...requestId, field: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))) },
+  { ...requestId, ...detail, field: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))) },
   { httpApiStatus: 400 }
 ) {}
 
@@ -40,7 +44,9 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthoriz
  * @category errors
  * @since 0.0.1
  */
-export class Forbidden extends Schema.TaggedError<Forbidden>()("Forbidden", requestId, { httpApiStatus: 403 }) {}
+export class Forbidden
+  extends Schema.TaggedError<Forbidden>()("Forbidden", { ...requestId, ...detail }, { httpApiStatus: 403 })
+{}
 
 /**
  * The owner must verify again before this action, reported as HTTP 403. The session stays signed in.
@@ -166,7 +172,11 @@ export class Budget extends Schema.TaggedError<Budget>()(
  */
 export class RateLimited extends Schema.TaggedError<RateLimited>()(
   "RateLimited",
-  { ...requestId, retryAfter: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3600 }))) },
+  {
+    ...requestId,
+    ...detail,
+    retryAfter: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3600 })))
+  },
   { httpApiStatus: 429 }
 ) {}
 
@@ -184,6 +194,6 @@ export class Malformed extends Schema.TaggedError<Malformed>()("Malformed", requ
  * @category errors
  * @since 0.0.1
  */
-export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", requestId, {
-  httpApiStatus: 503
-}) {}
+export class Unavailable
+  extends Schema.TaggedError<Unavailable>()("Unavailable", { ...requestId, ...detail }, { httpApiStatus: 503 })
+{}

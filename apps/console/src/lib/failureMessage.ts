@@ -107,3 +107,18 @@ export function failureMessage(result: AsyncResult.AsyncResult<unknown, unknown>
 
   return tag && failureMessages[tag]
 }
+
+/**
+ * The provider's own explanation carried by a typed failure, such as an unknown model ID. The server removes
+ * credentials and request content before it sends one, so it can be shown as is.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function failureDetail(result: AsyncResult.AsyncResult<unknown, unknown>): string | undefined {
+  if (result._tag !== "Failure") return undefined
+
+  const error = Option.getOrUndefined(Cause.findErrorOption(result.cause))
+
+  return Predicate.hasProperty(error, "detail") && Predicate.isString(error.detail) ? error.detail : undefined
+}

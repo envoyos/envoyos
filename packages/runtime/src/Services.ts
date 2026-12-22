@@ -34,7 +34,7 @@ type Reasons = ReadonlyArray<typeof ServiceReason.Type>
 // A reason outside the service's declared subset breaks the contract, so it reads as the issuer's own fallback.
 const failure = <const L extends Reasons>(
   reasons: Schema.Literals<L>,
-  fields: Pick<typeof Failure.Type, "charge" | "receipt" | "constraint"> & {
+  fields: Pick<typeof Failure.Type, "charge" | "receipt" | "constraint" | "detail"> & {
     readonly reason: typeof ServiceReason.Type
   }
 ) =>
@@ -42,7 +42,8 @@ const failure = <const L extends Reasons>(
     reason: Schema.is(reasons)(fields.reason) ? fields.reason : "Unavailable",
     ...(fields.charge && { charge: fields.charge }),
     ...(fields.receipt && { receipt: fields.receipt }),
-    ...(fields.constraint && { constraint: fields.constraint })
+    ...(fields.constraint && { constraint: fields.constraint }),
+    ...(fields.detail && { detail: fields.detail })
   })
 
 const decode = <const L extends Reasons, A>(

@@ -57,6 +57,20 @@ it.effect("fails a call answered with a failure frame with its reason", () =>
     Effect.provideService(InstalledSession, session([], { failure: "Budget", charge: "uncharged", constraint }))
   ))
 
+it.effect("keeps the provider's explanation of a refused call", () =>
+  Effect.gen(function*() {
+    const intelligence = yield* Intelligence
+    const error = yield* intelligence.generate(prompt).pipe(expectFailure({ _tag: "ServiceError", reason: "Invalid" }))
+
+    assert.strictEqual(error.detail, "model_not_found: The model does not exist.")
+  }).pipe(
+    Effect.provide(services),
+    Effect.provideService(
+      InstalledSession,
+      session([], { failure: "Invalid", charge: "uncharged", detail: "model_not_found: The model does not exist." })
+    )
+  ))
+
 it.effect("reads a failure reason outside the service's subset as unavailable", () =>
   Effect.gen(function*() {
     const connections = yield* Connections

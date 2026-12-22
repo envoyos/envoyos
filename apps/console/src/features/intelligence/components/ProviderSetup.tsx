@@ -27,7 +27,7 @@ import { type ReactNode, useState } from "react"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
+import { failureDetail, failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 import { addConnection, testConnection, updateConnection } from "../atoms/providers.ts"
@@ -341,6 +341,7 @@ function TestDialog({ connection, close }: { connection: Connection; close: () =
   const test = useWrite(testConnection(connection.id))
 
   const models = test.result._tag === "Success" ? test.result.value : undefined
+  const detail = failureDetail(test.result)
 
   return (
     <ProviderDialog
@@ -366,6 +367,9 @@ function TestDialog({ connection, close }: { connection: Connection; close: () =
           ? (
             <p role="alert" className="mt-3">
               {failureMessage(test.result) ?? "Couldn’t list models. Check the key and model permissions."}
+              {detail && (
+                <span className="mt-1 block break-words text-xs text-fg-muted">Provider response: {detail}</span>
+              )}
             </p>
           )
           : null}

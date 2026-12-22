@@ -10,8 +10,8 @@ import { Budget, Conflict, Forbidden, Invalid, Malformed, RateLimited, Unavailab
 import { absurd } from "effect"
 
 /**
- * Maps AI gateway failures. A budget refusal keeps its constraint, and a profile without a price answers `Budget`
- * because the call cannot be priced. An unknown outcome dies.
+ * Maps AI gateway failures. A budget refusal keeps its constraint, a provider refusal keeps its sanitized `detail`,
+ * and a profile without a price answers `Budget` because the call cannot be priced. An unknown outcome dies.
  *
  * @stability unstable
  * @category mappers
@@ -20,11 +20,13 @@ import { absurd } from "effect"
 export const ai = (error: unknown) => {
   if (!(error instanceof AIError)) return undefined
 
+  const detail = error.detail === undefined ? {} : { detail: error.detail }
+
   switch (error.reason) {
     case "Invalid":
-      return new Invalid()
+      return new Invalid(detail)
     case "Denied":
-      return new Forbidden()
+      return new Forbidden(detail)
     case "Budget":
       return new Budget(error.constraint === undefined ? {} : { constraint: error.constraint })
     case "Unpriced":
@@ -32,12 +34,12 @@ export const ai = (error: unknown) => {
     case "Malformed":
       return new Malformed()
     case "Limited":
-      return new RateLimited()
+      return new RateLimited(detail)
     case "Conflict":
       return new Conflict()
     case "Unavailable":
     case "Interrupted":
-      return new Unavailable()
+      return new Unavailable(detail)
     case "Unknown":
       return undefined
     default:

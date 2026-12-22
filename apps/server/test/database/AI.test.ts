@@ -757,6 +757,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       }).pipe(Effect.provide([runtime, services]))
     }))
 
+  it.effect("passes the provider's explanation of an unknown model to the caller and to the stream", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const detail = "model_not_found: The model `missing` does not exist."
+
+        yield* Models.configure(actor, { ...profile, model: "missing" })
+
+        const refused = yield* generate(actor, "alpha", prompt()).pipe(
+          expectFailure({ _tag: "AIError", reason: "Invalid" })
+        )
+        const frames = yield* stream(actor, "alpha", prompt()).pipe(Stream.runCollect)
+
+        assert.deepInclude(refused, { detail, charge: "uncharged" })
+        assert.deepInclude(frames.at(-1), { type: "failed", reason: "Invalid", detail })
+      }).pipe(Effect.provide([runtime, services]))
+    }))
+
   it.effect("rechecks source authorization after ranking and switches only complete model indexes", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

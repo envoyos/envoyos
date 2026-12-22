@@ -46,7 +46,8 @@ export const fixtureVector = (text: string, size: number) => {
 }
 
 /**
- * A loopback provider. Model names choose failures: `busy` answers 429, `down` answers 503, `embed-short` returns one
+ * A loopback provider. Model names choose failures: `missing` answers 404 with an OpenAI error body, `busy` answers
+ * 429, `down` answers 503, `embed-short` returns one
  * vector fewer than its inputs and `embed-long` returns vectors one element longer than requested. `embeddings` lists
  * the inputs and requested size of every embedding call.
  *
@@ -73,6 +74,18 @@ export const receiver = Effect.gen(function*() {
 
       const { model, stream, response_format, input, dimensions } = JSON.parse(Buffer.concat(chunks).toString())
       calls.push(model)
+
+      if (model === "missing") {
+        response.writeHead(404, { "content-type": "application/json" })
+        response.end(JSON.stringify({
+          error: {
+            type: "invalid_request_error",
+            code: "model_not_found",
+            message: "The model `missing` does not exist."
+          }
+        }))
+        return
+      }
 
       if (model === "busy" || model === "down") {
         response.writeHead(model === "busy" ? 429 : 503)

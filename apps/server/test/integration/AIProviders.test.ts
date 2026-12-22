@@ -17,6 +17,33 @@ const token = randomUUID()
 
 const account = randomUUID().replaceAll("-", "")
 
+const prompt = "Summarize my private diary"
+
+// Each provider's own answer to an unknown model, as documented. The OpenAI-style one echoes the key and the prompt.
+const missing = (path: string) => {
+  const host = path.split("/")[1]
+  const reply = (status: number, body: unknown) => HttpServerResponse.jsonUnsafe(body, { status })
+
+  switch (host) {
+    case "api.anthropic.com":
+      return reply(404, { type: "error", error: { type: "not_found_error", message: "model: missing" } })
+    case "generativelanguage.googleapis.com":
+      return reply(400, [{ error: { code: 400, message: "Model missing is not found.", status: "NOT_FOUND" } }])
+    case "api.cloudflare.com":
+      return reply(400, { success: false, errors: [{ code: 5007, message: "No such model missing or task" }] })
+    case "127.0.0.1":
+      return reply(404, { error: "model \"missing\" not found, try pulling it first" })
+    default:
+      return reply(404, {
+        error: {
+          type: "invalid_request_error",
+          code: "model_not_found",
+          message: "The model `missing` does not exist.\nRequest \"" + prompt + "\" used key " + token + "."
+        }
+      })
+  }
+}
+
 const receiver = HttpRouter.serve(
   HttpRouter.add(
     "*",
@@ -36,8 +63,12 @@ const receiver = HttpRouter.serve(
         return reply({ data: [] })
       }
 
+      const text = yield* request.text.pipe(Effect.orDie)
+
+      if (text.includes("\"model\":\"missing\"")) return missing(path)
+
       if (path === "/api.anthropic.com/v1/messages" && request.headers["x-api-key"] === token) {
-        const body = yield* request.json.pipe(Effect.orDie)
+        const body: unknown = JSON.parse(text)
         const truncated = Schema.is(Schema.Struct({ max_tokens: Schema.Literal(1) }))(body)
 
         return reply({
@@ -54,9 +85,7 @@ const receiver = HttpRouter.serve(
       ) return HttpServerResponse.empty({ status: 403 })
 
       if (path === "/api.openai.com/v1/audio/transcriptions") {
-        const multipart = yield* request.text.pipe(Effect.orDie)
-
-        if (multipart.includes("name=\"file\"") && multipart.includes("filename=\"sample.wav\"")) {
+        if (text.includes("name=\"file\"") && text.includes("filename=\"sample.wav\"")) {
           return reply({ text: "heard" })
         }
       }
@@ -64,7 +93,7 @@ const receiver = HttpRouter.serve(
       if (path === "/api.openai.com/v1/images/generations") return reply({ data: [{ b64_json: "Ynl0ZXM=" }] })
 
       if (path === "/api.openai.com/v1/embeddings") {
-        const body = yield* request.json.pipe(Effect.orDie)
+        const body: unknown = JSON.parse(text)
 
         // An array of inputs answers one vector per input, out of order to prove the gateway sorts them by index.
         return Schema.is(Schema.Struct({ input: Schema.Tuple([Schema.String, Schema.String]) }))(body) ?
@@ -85,9 +114,7 @@ const receiver = HttpRouter.serve(
           "/private.example.org/custom/chat/completions"
         ].includes(path)
       ) {
-        const body = yield* request.text.pipe(Effect.orDie)
-
-        if (body.includes("\"tools\"")) {
+        if (text.includes("\"tools\"")) {
           const event = (args: string) =>
             "data: " + JSON.stringify({
               choices: [{
@@ -113,7 +140,11 @@ const receiver = HttpRouter.serve(
   { disableListenLog: true, disableLogger: true }
 ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
-const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: Partial<GatewayRequest> = {}) {
+const run = Effect.fnUntraced(function*(
+  provider: Profile["provider"],
+  options: Partial<GatewayRequest> = {},
+  model = "test"
+) {
   const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
   const forward: typeof fetch = (url, init) => {
     const original = new URL(String(url))
@@ -123,7 +154,7 @@ const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: 
   const profile: Profile = {
     name: "example",
     provider,
-    model: "test",
+    model,
     apps: ["alpha"],
     aliases: [],
     enabled: true,
@@ -187,6 +218,25 @@ layer(receiver)("Model adapters", (it) => {
 
         assert.strictEqual(result.payload.text, "ok")
         assert.strictEqual(result.counts?.input, 5)
+      }
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+  it.effect("explains an unknown model with the provider's code and message, without the key or the prompt", () =>
+    Effect.gen(function*() {
+      const expected = {
+        anthropic: "not_found_error: model: missing",
+        google: "NOT_FOUND: Model missing is not found.",
+        cloudflare: "5007: No such model missing or task",
+        ollama: "model \"missing\" not found, try pulling it first",
+        openai: "model_not_found: The model `missing` does not exist. Request \"[redacted]\" used key [redacted].",
+        openrouter: "model_not_found: The model `missing` does not exist. Request \"[redacted]\" used key [redacted].",
+        compatible: "model_not_found: The model `missing` does not exist. Request \"[redacted]\" used key [redacted]."
+      } as const
+
+      for (const provider of Object.keys(expected) as ReadonlyArray<keyof typeof expected>) {
+        const error = yield* Effect.flip(run(provider, { prompt }, "missing"))
+
+        assert.deepInclude(error, { reason: "Invalid", detail: expected[provider] })
       }
     }).pipe(Effect.provide(FetchHttpClient.layer)))
 

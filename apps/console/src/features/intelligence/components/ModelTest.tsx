@@ -25,7 +25,7 @@ import { useMemo, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { failureDetail, failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 import { testModel } from "../atoms/roles.ts"
@@ -40,6 +40,8 @@ function failure(reason: string | undefined, size: number | undefined, format: F
         ? "The model returned an answer the gateway couldn’t read. Check the model ID and capabilities."
         : "The model didn’t return " + format.number(size) +
           "-dimension vectors. Change the vector size to the one the model returns, or choose another model."
+    case "Invalid":
+      return "The provider refused the request. Check the model ID and capabilities."
     case "Budget":
       return "The request exceeds your ceiling or a spending limit. Review budgets before trying again."
     case "Unpriced":
@@ -112,6 +114,7 @@ function ModelTestDialog({ app, role, model, mode, close }: {
   })
   const outcome = test.result._tag === "Success" ? test.result.value.report[0] : undefined
   const failed = !test.pending && test.result._tag !== "Initial" && !outcome?.success
+  const detail = outcome && !outcome.success ? outcome.detail : failureDetail(test.result)
 
   return (
     <Dialog
@@ -206,6 +209,9 @@ function ModelTestDialog({ app, role, model, mode, close }: {
                   outcome && !outcome.success ? outcome.reason : failureTag(test.result),
                   mode === "embedding" ? model.dimension : undefined,
                   format
+                )}
+                {detail && (
+                  <span className="mt-1 block break-words text-xs text-fg-muted">Provider response: {detail}</span>
                 )}
               </p>
             )}

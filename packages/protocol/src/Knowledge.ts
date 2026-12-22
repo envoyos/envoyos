@@ -73,7 +73,8 @@ export const EvaluationRequest = Schema.Struct({
 export const GroundedRequest = Schema.Struct({ input: GenerationRequest, retrieve: Query })
 
 /**
- * The result of one evaluation case on one profile. A failed case keeps only the failure reason. `accuracy` and
+ * The result of one evaluation case on one profile. A failed case keeps only the failure reason and the provider's
+ * sanitized `detail`, when it gave one. `accuracy` and
  * `citations` are the share of expected markers found, or null when the case expected none. `cost` is microdollars
  * and `duration` milliseconds. An embedding case reports the vector size the model returned as `dimension`.
  *
@@ -87,7 +88,8 @@ export const EvaluationEntry = Schema.Union([
     name,
     duration: Schema.Number,
     success: Schema.Literal(false),
-    reason: Schema.String
+    reason: Schema.String,
+    detail: Schema.optionalKey(Schema.String)
   }),
   Schema.Struct({
     profile: name,

@@ -275,7 +275,8 @@ export const serve = Effect.fn("Installed.service")(function*(
     const charge = error instanceof AIError ? Gateway.chargeStatus(error) : undefined
     const details = {
       ...(error instanceof AIError && error.receipt && { receipt: error.receipt }),
-      ...(error instanceof AIError && error.constraint && { constraint: error.constraint })
+      ...(error instanceof AIError && error.constraint && { constraint: error.constraint }),
+      ...(error instanceof AIError && error.detail && { detail: error.detail })
     }
 
     if (streaming) {

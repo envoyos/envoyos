@@ -102,14 +102,23 @@ export function origins(config: ServerConfig) {
 
       if (origin !== addresses.home) return false
       if (path === "/system/live") return url === "/system/live?resource=widget"
+      // The intent page reads and dispatches one intent by id.
+      if (/^\/system\/intents\/[0-9a-f-]{36}(?:\/dispatch)?$/.test(path)) return true
 
       return [
         "/system/bootstrap/home",
         "/system/home",
         "/system/home/widget",
+        "/system/home/handlers",
         "/system/ai/widget",
         "/system/session",
-        "/system/settings/ui.home"
+        "/system/settings/ui.home",
+        "/system/intents/capture",
+        "/system/operations",
+        "/system/operations/run",
+        "/system/search",
+        "/system/activity",
+        "/system/references/resolve"
       ].includes(path)
     }
 

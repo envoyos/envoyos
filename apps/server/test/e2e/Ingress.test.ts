@@ -76,7 +76,20 @@ it.effect("limits Home access to its configured origin and selected system route
   assert.strictEqual(launch.status, 401)
   assert.strictEqual(launch.headers["cache-control"], "private, no-store")
 
-  for (const path of ["/system/home/widget", "/system/ai/widget", "/system/live?resource=widget"]) {
+  for (
+    const path of [
+      "/system/home/widget",
+      "/system/ai/widget",
+      "/system/live?resource=widget",
+      "/system/intents/0b9f2a63-3c1d-4f6e-9a57-2d8e4b1c7f30",
+      "/system/intents/0b9f2a63-3c1d-4f6e-9a57-2d8e4b1c7f30/dispatch",
+      "/system/intents/capture",
+      "/system/home/handlers",
+      "/system/operations/run",
+      "/system/search",
+      "/system/activity"
+    ]
+  ) {
     assert.strictEqual((yield* preflight(path, origin)).status, 204)
     assert.strictEqual((yield* preflight(path, "https://os.localhost:8443")).status, 403)
   }
@@ -85,7 +98,8 @@ it.effect("limits Home access to its configured origin and selected system route
       "/system/live",
       "/system/live?resource=widget&resource=job",
       "/system/ai/filters",
-      "/system/overview/summary"
+      "/system/overview/summary",
+      "/system/intents/0b9f2a63-3c1d-4f6e-9a57-2d8e4b1c7f30/cancel"
     ]
   ) {
     assert.strictEqual((yield* preflight(path, origin)).status, 403)

@@ -10,6 +10,7 @@ export declare const AppCall: Schema.Union<readonly [Schema.Struct<{
     readonly key: Schema.String;
     readonly input: Schema.$Record<Schema.String, Schema.Codec<Schema.Json, Schema.Json, never, never>>;
     readonly waitMs: Schema.optionalKey<Schema.Int>;
+    readonly contract: Schema.optionalKey<Schema.String>;
 }>, Schema.Struct<{
     readonly action: Schema.Literals<readonly ["inspect", "cancel"]>;
     readonly run: Schema.brand<Schema.String, "RunId">;

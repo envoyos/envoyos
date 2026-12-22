@@ -51,7 +51,8 @@ export interface Call<A = Schema.JsonObject> extends Target {
  * The options of one call. `key`, 1 to 119 of `A-Z a-z 0-9 . _ : -`, makes the call idempotent: the same key for the
  * same provider operation yields one run. `waitMs` is how long Core waits for the run to finish before it answers
  * `running`, 25 seconds by default and at most. `output` decodes the provider's output, which otherwise stays a JSON
- * object.
+ * object. `contract` is the operation's `contractDigest` the caller was built against: Core answers `Conflict` instead
+ * of calling a provider whose contract changed.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -60,6 +61,7 @@ export interface CallOptions<A> {
   readonly key: string
   readonly waitMs?: number | undefined
   readonly output?: Schema.Decoder<A> | undefined
+  readonly contract?: string | undefined
 }
 
 /**
@@ -157,7 +159,8 @@ export const client = (invoke: Invoke): Client => {
           action: "call",
           key: options.key,
           input,
-          ...(options.waitMs === undefined ? {} : { waitMs: Math.min(options.waitMs, maximumWaitMs) })
+          ...(options.waitMs === undefined ? {} : { waitMs: Math.min(options.waitMs, maximumWaitMs) }),
+          ...(options.contract === undefined ? {} : { contract: options.contract })
         },
         options.output
       ),

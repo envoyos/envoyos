@@ -10,6 +10,7 @@ import { Effect, Schema } from "effect"
 
 import type { RunId } from "./Identifiers.ts"
 import { ServiceError } from "./Intelligence.ts"
+import type { AppCallReply } from "./Operations.ts"
 
 /**
  * One generated operation version. `digest` is `contractDigest` of the provider's job schemas and risk. A deprecated
@@ -64,7 +65,7 @@ export interface Target {
  */
 export interface Run<A = Schema.JsonObject> extends Target {
   readonly run: RunId
-  readonly status: "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled"
+  readonly status: AppCallReply["status"]
   readonly output?: A
 }
 
@@ -84,6 +85,7 @@ export interface Caller<E = never, R = never> {
       readonly key: string
       readonly waitMs?: number | undefined
       readonly output?: Schema.Decoder<A> | undefined
+      readonly contract?: string | undefined
     }
   ) => Effect.Effect<Run<A>, E, R>
   readonly inspect: <A>(run: Target & Pick<Run, "run">, output?: Schema.Decoder<A>) => Effect.Effect<Run<A>, E, R>
@@ -122,14 +124,14 @@ export type Client<C extends Contract, E, R> = {
 }
 
 const bind = <E, R>(app: string, operation: Operation, caller: Caller<E, R>) => {
-  const { name, version, output } = operation
+  const { name, version, output, digest } = operation
   const target = { provider: app, name, version }
 
   return {
     call: (input, options) =>
       Schema.encodeEffect(operation.input)(input).pipe(
         Effect.mapError(() => new ServiceError({ reason: "Invalid" })),
-        Effect.flatMap((encoded) => caller.call(app, name, version, encoded, { ...options, output }))
+        Effect.flatMap((encoded) => caller.call(app, name, version, encoded, { ...options, output, contract: digest }))
       ),
     inspect: (run) => caller.inspect({ ...target, run: run.run }, output),
     cancel: (run) => caller.cancel({ ...target, run: run.run })

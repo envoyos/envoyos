@@ -23,6 +23,7 @@ export interface Caller<E = never, R = never> {
         readonly key: string;
         readonly waitMs?: number | undefined;
         readonly output?: Schema.Decoder<A> | undefined;
+        readonly contract?: string | undefined;
     }) => Effect.Effect<Run<A>, E, R>;
     readonly inspect: <A>(run: Target & Pick<Run, "run">, output?: Schema.Decoder<A>) => Effect.Effect<Run<A>, E, R>;
     readonly cancel: (run: Target & Pick<Run, "run">) => Effect.Effect<Run, E, R>;
@@ -78,7 +79,7 @@ export interface Operation {
 ```ts
 export interface Run<A = Schema.JsonObject> extends Target {
     readonly run: RunId;
-    readonly status: "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
+    readonly status: AppCallReply["status"];
     readonly output?: A;
 }
 ```

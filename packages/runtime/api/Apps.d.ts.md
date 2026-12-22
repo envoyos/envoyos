@@ -38,6 +38,7 @@ export interface CallOptions<A> {
     readonly key: string;
     readonly waitMs?: number | undefined;
     readonly output?: Schema.Decoder<A> | undefined;
+    readonly contract?: string | undefined;
 }
 ```
 

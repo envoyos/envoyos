@@ -213,7 +213,9 @@ export const callTarget = (provider: string, operation: typeof OperationVersion.
 /**
  * The payload of an `apps.call` request. `call` submits the provider's operation once per `key` and waits up to
  * `waitMs` milliseconds, 25 seconds at most and by default, for it to end. `inspect` reads a run this app started
- * and `cancel` stops it. Core prefixes the key with the calling installation, so two apps never share a run.
+ * and `cancel` stops it. Core prefixes the key with the calling installation, so two apps never share a run. `contract`
+ * is the `contractDigest` the caller was built against; Core answers `Conflict` without submitting when the provider's
+ * current contract for that version differs.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -223,7 +225,8 @@ export const AppCall = Schema.Union([
     action: Schema.Literal("call"),
     key: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,119}$/)),
     input: Schema.JsonObject,
-    waitMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 25000 })))
+    waitMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 25000 }))),
+    contract: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)))
   }),
   Schema.Struct({ action: Schema.Literals(["inspect", "cancel"]), run: RunId })
 ])

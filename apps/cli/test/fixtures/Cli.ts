@@ -41,7 +41,17 @@ export class Cli extends Context.Service<Cli, { readonly entry: string }>()("tes
         catch: (cause) => new CliBuildError({ cause })
       })
 
-      return { entry: path.join(directory, "envoyos.mjs") }
+      // Tests spawn the CLI dozens of times. Loading the bundle behind Node's compile cache parses it once, which
+      // takes about a quarter off each start.
+      const entry = path.join(directory, "cached.mjs")
+      yield* fs.writeFileString(
+        entry,
+        "import { enableCompileCache } from \"node:module\"\n" +
+          "enableCompileCache(" + JSON.stringify(path.join(directory, "cache")) + ")\n" +
+          "await import(\"./envoyos.mjs\")\n"
+      )
+
+      return { entry }
     })
   ).pipe(Layer.provide(NodeServices.layer))
 }

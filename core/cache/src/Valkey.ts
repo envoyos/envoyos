@@ -31,6 +31,7 @@ export class CacheUnavailable extends Schema.TaggedError<CacheUnavailable>()("Ca
  * Opens the connection in a background fiber and keeps retrying a failed attempt, from 1 second up to every
  * 30 seconds. Commands fail with `CacheUnavailable` until a connection is open and time out after 150 ms, so a
  * command never waits for a connection attempt. `ready` waits for the first open connection, for one-shot probes.
+ * After that, a `PING` every 5 seconds sets `platform_cache_remote_connected` to 1 or 0.
  *
  * @internal
  */
@@ -64,6 +65,21 @@ export const connectWith = Effect.fnUntraced(function*<E>(layer: Layer.Layer<Red
   const send = Effect.fnUntraced(function*(command: string, ...args: ReadonlyArray<string>) {
     return yield* (yield* current).send(command, ...args)
   }, Effect.timeout("150 millis"))
+
+  // Node Redis reconnects a dropped connection by itself and emits nothing through `Redis`, so a probe keeps the
+  // gauge honest. A reconnecting client rejects commands at once, because the offline queue is off.
+  yield* Deferred.await(ready).pipe(
+    Effect.andThen(
+      send("PING").pipe(
+        Effect.matchEffect({
+          onFailure: () => Metric.update(connected, 0),
+          onSuccess: () => Metric.update(connected, 1)
+        }),
+        Effect.repeat(Schedule.spaced("5 seconds"))
+      )
+    ),
+    Effect.forkScoped
+  )
 
   return {
     ready: Deferred.await(ready),

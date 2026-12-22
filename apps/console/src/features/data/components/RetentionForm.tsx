@@ -7,9 +7,11 @@ import type { RetentionStatus } from "@envoyos/api/Workspace"
 import { retentionCategories, type RetentionCategory, retentionLimits } from "@envoyos/protocol/Retention"
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
-import { Exit, Option } from "effect"
+import { useForm, useStore } from "@tanstack/react-form"
+import { Exit, Option, Schema } from "effect"
 import { useEffect, useState } from "react"
 
 import { useAtomRefresh } from "@envoyos/react/Runtime"
@@ -17,15 +19,16 @@ import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { changeRetention, retentionAtom } from "../atoms/retention.ts"
 import {
   categoryNames,
   changeOf,
-  dayError,
   draftOf,
   lastPass,
   rejectedCategory,
   type RetentionDraft,
+  RetentionFormValues,
   saveFailure,
   targetNames,
   targetSchedules
@@ -109,62 +112,58 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
   const refresh = useAtomRefresh(retentionAtom)
   const pending = sample
   const [basis, setBasis] = useState({ revision: status.revision, draft: draftOf(status.policy) })
-  const [draft, setDraft] = useState(basis.draft)
   const [refusal, setRefusal] = useState<Refusal>()
-  const clean = samePolicy(draft, basis.draft)
   const stale = refusal?.tag === "Conflict"
-  const change = changeOf(draft, basis.revision)
   const saving = save.pending
+  const form = useForm({
+    defaultValues: basis.draft,
+    validators: { onChange: Schema.toStandardSchemaV1(RetentionFormValues) },
+    onSubmit: ({ value }) => {
+      const change = changeOf(value, basis.revision)
+      if (!change || stale) return
+
+      setRefusal(undefined)
+      return save.submit(change).then((exit) => {
+        if (Exit.isSuccess(exit)) {
+          setBasis((current) => ({ ...current, draft: value }))
+          notify("Retention saved")
+          return
+        }
+
+        const failure = Option.getOrUndefined(Exit.findErrorOption(exit))
+
+        setRefusal({
+          tag: failure?._tag,
+          category: failure?._tag === "Invalid" ? rejectedCategory(failure.field) : undefined
+        })
+        if (failure?._tag === "Conflict") refresh()
+      })
+    }
+  })
+  const draft = useStore(form.store, (state) => state.values)
+  const valid = useStore(form.store, (state) => state.canSubmit)
+  const clean = samePolicy(draft, basis.draft)
+
+  function follow() {
+    const next = draftOf(status.policy)
+
+    setBasis({ revision: status.revision, draft: next })
+    form.reset(next)
+  }
 
   // Follow a newer saved policy unless the owner is editing or has a stale save to resolve.
   useEffect(() => {
     if (status.revision === basis.revision || !clean || stale || saving) return
 
-    const next = draftOf(status.policy)
-    setBasis({ revision: status.revision, draft: next })
-    setDraft(next)
-  }, [status, basis.revision, clean, stale, saving])
-
-  function reload() {
-    const next = draftOf(status.policy)
-
-    setBasis({ revision: status.revision, draft: next })
-    setDraft(next)
-    setRefusal(undefined)
-  }
-
-  function submit() {
-    if (!change || clean || stale) return
-
-    setRefusal(undefined)
-    void save.submit(change).then((exit) => {
-      if (Exit.isSuccess(exit)) {
-        setBasis((current) => ({ ...current, draft }))
-        notify("Retention saved")
-        return
-      }
-
-      const failure = Option.getOrUndefined(Exit.findErrorOption(exit))
-
-      setRefusal({
-        tag: failure?._tag,
-        category: failure?._tag === "Invalid" ? rejectedCategory(failure.field) : undefined
-      })
-      if (failure?._tag === "Conflict") refresh()
-    })
-  }
-
-  function edit(category: RetentionCategory, value: string) {
-    setDraft((current) => ({ ...current, days: { ...current.days, [category]: value } }))
-    if (refusal?.category === category) setRefusal(undefined)
-  }
+    follow()
+  }, [status.revision, basis.revision, clean, stale, saving])
 
   return (
     <form
       className="grid max-w-[840px] gap-5 px-3 py-4 @min-[720px]:px-[22px]"
       onSubmit={(event) => {
         event.preventDefault()
-        submit()
+        if (!clean) void form.handleSubmit()
       }}
     >
       <p className="text-fg-muted">Choose how long EnvoyOS keeps history. Older records are removed every hour.</p>
@@ -173,7 +172,6 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
           const { minimum, maximum } = retentionLimits[category]
           const forever = category === "audit" && draft.forever
           const refused = refusal?.category === category
-          const problem = forever ? undefined : dayError(category, draft.days[category])
           const id = "retention-" + category
           const range = minimum.toLocaleString() + " to " + maximum.toLocaleString() + " days"
           const standard = status.defaults[category]
@@ -191,39 +189,58 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
               </div>
               <div className="grid gap-1.5 @min-[640px]:w-48">
                 {category === "audit" && (
-                  <label className="flex items-center justify-between gap-2 text-[13px]">
-                    Keep forever
-                    <Switch
-                      checked={draft.forever}
-                      disabled={pending || saving}
-                      onCheckedChange={(checked) => setDraft((current) => ({ ...current, forever: checked === true }))}
-                    />
-                  </label>
+                  <form.Field name="forever">
+                    {(field) => (
+                      <label className="flex items-center justify-between gap-2 text-[13px]">
+                        Keep forever
+                        <Switch
+                          checked={field.state.value}
+                          disabled={pending || saving}
+                          onCheckedChange={(checked) => field.handleChange(checked === true)}
+                        />
+                      </label>
+                    )}
+                  </form.Field>
                 )}
                 {!forever && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id={id}
-                        type="number"
-                        inputMode="numeric"
-                        min={minimum}
-                        max={maximum}
-                        step={1}
-                        value={draft.days[category]}
-                        disabled={pending || saving}
-                        aria-invalid={!!problem || refused}
-                        aria-describedby={id + "-range"}
-                        onChange={(event) => edit(category, event.currentTarget.value)}
-                      />
-                      <span className="text-fg-muted">days</span>
-                    </div>
-                    <p id={id + "-range"} className={problem || refused ? "text-danger" : "text-fg-muted"}>
-                      {problem ?? (refused
-                        ? "The server refused this value. Use " + range + "."
-                        : range + (standard === null ? "." : ". Default " + standard.toLocaleString() + "."))}
-                    </p>
-                  </>
+                  <form.Field name={`days.${category}`}>
+                    {(field) => {
+                      const problem = fieldError(field.state.meta)
+
+                      return (
+                        <Field invalid={!!problem || refused}>
+                          <FieldLabel className="sr-only">{categoryNames[category]} in days</FieldLabel>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              id={id}
+                              type="number"
+                              inputMode="numeric"
+                              min={minimum}
+                              max={maximum}
+                              step={1}
+                              value={field.state.value}
+                              disabled={pending || saving}
+                              onBlur={field.handleBlur}
+                              onChange={(event) => {
+                                field.handleChange(event.currentTarget.value)
+                                if (refused) setRefusal(undefined)
+                              }}
+                            />
+                            <span className="text-fg-muted">days</span>
+                          </div>
+                          {problem
+                            ? <FieldError>{problem}</FieldError>
+                            : refused
+                            ? <FieldError>The server refused this value. Use {range}.</FieldError>
+                            : (
+                              <FieldDescription>
+                                {range + (standard === null ? "." : ". Default " + standard.toLocaleString() + ".")}
+                              </FieldDescription>
+                            )}
+                        </Field>
+                      )
+                    }}
+                  </form.Field>
                 )}
               </div>
             </div>
@@ -231,10 +248,21 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
         })}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" loading={saving} disabled={pending || saving || !change || clean || stale}>
+        <Button type="submit" loading={saving} disabled={pending || saving || !valid || clean || stale}>
           Save changes
         </Button>
-        {stale && <Button type="button" variant="secondary" onClick={reload}>Reload</Button>}
+        {stale && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              follow()
+              setRefusal(undefined)
+            }}
+          >
+            Reload
+          </Button>
+        )}
         {refusal && (
           <p role="alert" className="text-danger">
             {saveFailure(refusal.tag)}{" "}

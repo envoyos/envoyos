@@ -7,13 +7,18 @@ import type { Agent } from "@envoyos/protocol/Agent"
 import type { HostProviders, ProviderRequest } from "@envoyos/protocol/HostProviders"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
-import { useState } from "react"
+import { useForm } from "@tanstack/react-form"
+import { Schema } from "effect"
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import type { DisplayRecord } from "../../../lib/displayRecord.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { providerCredentialsForm } from "../model/providerCredentialsForm.ts"
 
 type Provider = typeof ProviderRequest.Type["provider"]
 type Props = {
@@ -68,6 +73,151 @@ const choices: ReadonlyArray<
   }
 ]
 const modes = { environment: "Deployment defaults", managed: "Managed in Console", disabled: "Off" }
+
+const consequences: Record<Provider, string> = {
+  r2:
+    "First move files to local storage and release rollback copies in Storage. Objects left in the bucket stay there.",
+  backup: "The backup destination and its retention setting will be removed. Existing archives stay in the bucket.",
+  axiom: "Direct export stops. Local diagnostics remain available.",
+  telegram: "Bot commands and alerts may stop. Inbox stays available."
+}
+
+type Bucket = NonNullable<typeof HostProviders.Type["files"]>
+
+function StaleRevision({ revision, refresh }: { revision: number; refresh: () => void }) {
+  return (
+    <p role="alert">
+      Settings changed. Check which credentials you want to keep.
+      <Button type="button" variant="secondary" onClick={refresh}>Use revision {revision}</Button>
+    </p>
+  )
+}
+
+function CredentialsForm({ choice, target, managed, amazon, setAmazon, disabled, stale, cancel, send }: {
+  choice: typeof choices[number]
+  target: Bucket | undefined
+  managed: boolean
+  amazon: boolean
+  setAmazon: (amazon: boolean) => void
+  disabled: boolean
+  stale: ReactNode
+  cancel: () => void
+  send: (mode: "apply" | "test", fields: Record<string, string>, keep: ReadonlyArray<string>) => void
+}) {
+  const schema = useMemo(() => providerCredentialsForm(choice.id, { managed, amazon }), [choice.id, managed, amazon])
+  const bucketTarget = choice.id === "r2" || choice.id === "backup"
+  const defaultValues: Record<string, string> = {
+    account: target?.endpoint.slice(8, 40) ?? "",
+    region: choice.id === "axiom" ? "eu-central-1.aws.edge.axiom.co" : target?.region ?? "",
+    retentionDays: String(target?.retentionDays ?? 30),
+    ...Object.fromEntries(choice.inputs.map(([name]) => [name, name === "bucket" ? target?.bucket ?? "" : ""]))
+  }
+  const form = useForm({
+    defaultValues,
+    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    // Enter only tests, as the server changes nothing until the owner reviews the change.
+    onSubmitMeta: { mode: "test" as "apply" | "test" },
+    onSubmit: ({ value, meta }) => {
+      const fields: Record<string, string> = {}
+      const keep: Array<string> = []
+      for (const name of Object.keys(schema.fields)) {
+        const secret = choice.inputs.some(([input, , hidden]) => input === name && hidden)
+        if (secret && managed && value[name] === "") keep.push(name)
+        else fields[name] = value[name] ?? ""
+      }
+      send(meta.mode, fields, keep)
+    }
+  })
+  const input = (name: string, label: string, props: ComponentProps<typeof Input>) => (
+    <form.Field key={name} name={name}>
+      {(field) => (
+        <Field invalid={!!fieldError(field.state.meta)}>
+          <FieldLabel>{label}</FieldLabel>
+          <Input
+            {...props}
+            name={name}
+            value={field.state.value}
+            onBlur={field.handleBlur}
+            onChange={(event) => field.handleChange(event.target.value)}
+          />
+          {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+        </Field>
+      )}
+    </form.Field>
+  )
+
+  return (
+    <form
+      autoComplete="off"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void form.handleSubmit()
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>{choice.name}</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <div className="grid gap-3">
+          <p>{choice.hint}</p>
+          {bucketTarget && (
+            <>
+              <label className="grid gap-1">
+                Service
+                <NativeSelect
+                  value={amazon ? "s3" : "r2"}
+                  disabled={!!target}
+                  onChange={(event) => setAmazon(event.target.value === "s3")}
+                >
+                  <option value="r2">Cloudflare R2</option>
+                  <option value="s3">Amazon S3</option>
+                </NativeSelect>
+              </label>
+              {amazon
+                ? input("region", "AWS region", { readOnly: !!target, placeholder: "us-east-1" })
+                : input("account", "Cloudflare account ID", { readOnly: !!target, placeholder: "32 characters" })}
+              {choice.id === "backup" &&
+                input("retentionDays", "Retention in days", { type: "number", min: 1, max: 3650 })}
+              <p className="text-xs text-fg-muted">
+                Testing lists the prefix, writes a temporary object, verifies its checksum and checks deletion.
+              </p>
+            </>
+          )}
+          {choice.id === "axiom" && (
+            <form.Field name="region">
+              {(field) => (
+                <Field>
+                  <FieldLabel>Region</FieldLabel>
+                  <NativeSelect value={field.state.value} onChange={(event) => field.handleChange(event.target.value)}>
+                    <option value="eu-central-1.aws.edge.axiom.co">EU</option>
+                    <option value="us-east-1.aws.edge.axiom.co">US</option>
+                  </NativeSelect>
+                </Field>
+              )}
+            </form.Field>
+          )}
+          {choice.inputs.map(([name, label, secret]) =>
+            input(name, label, {
+              placeholder: secret && managed ? "Leave blank to keep" : undefined,
+              readOnly: name === "bucket" && !!target,
+              maxLength: 4096,
+              type: secret ? "password" : "text",
+              autoComplete: "off"
+            })
+          )}
+        </div>
+        {stale}
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={cancel}>Cancel</Button>
+        <Button type="submit" variant="secondary" disabled={disabled}>Test only</Button>
+        <Button type="button" disabled={disabled} onClick={() => void form.handleSubmit({ mode: "apply" })}>
+          Review change
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
 
 /** @internal */
 export function ProviderSettings({ status, send, disabled, rows, history }: Props) {
@@ -181,109 +331,47 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
       >
         {edit && (
           <DialogContent>
-            <form
-              autoComplete="off"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const fields: Record<string, string> = {}
-                if (edit.mode === "apply") {
-                  for (const [key, value] of new FormData(event.currentTarget)) {
-                    if (typeof value === "string") fields[key] = value
-                  }
-                }
-                const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
-                const mode = edit.mode === "apply" && submitter?.getAttribute("value") !== "apply" ? "test" : edit.mode
-                const keep: Array<string> = []
-                for (const [name, , secret] of edit.choice.inputs) {
-                  if (secret && fields[name] === "" && status[edit.choice.id] === "managed") {
-                    delete fields[name]
-                    keep.push(name)
-                  }
-                }
-                send({ action: "provider", provider: edit.choice.id, mode, fields, keep, revision: edit.revision })
-                event.currentTarget.reset()
-                select(undefined)
-              }}
-            >
-              <DialogHeader>
-                <DialogTitle>{edit.choice.name}</DialogTitle>
-              </DialogHeader>
-              <DialogBody>
-                {edit.mode === "apply" ?
-                  (
-                    <div className="grid gap-3">
-                      <p>{edit.choice.hint}</p>
-                      {(selected === "r2" || selected === "backup") && (
-                        <>
-                          <label className="grid gap-1">
-                            Service
-                            <NativeSelect
-                              value={amazon ? "s3" : "r2"}
-                              disabled={!!target}
-                              onChange={(event) => setAmazon(event.target.value === "s3")}
-                            >
-                              <option value="r2">Cloudflare R2</option>
-                              <option value="s3">Amazon S3</option>
-                            </NativeSelect>
-                          </label>
-                          <label className="grid gap-1" key={amazon ? "aws" : "cf"}>
-                            {amazon ? "AWS region" : "Cloudflare account ID"}
-                            <Input
-                              required
-                              name={amazon ? "region" : "account"}
-                              readOnly={!!target}
-                              placeholder={amazon ? "us-east-1" : "32 characters"}
-                              pattern={amazon ? "[a-z]{2}(?:-[a-z]+){1,3}-[1-9]" : "[a-f0-9]{32}"}
-                              defaultValue={(amazon ? target?.region : target?.endpoint.slice(8, 40)) ?? ""}
-                            />
-                          </label>
-                          {selected === "backup" && (
-                            <label className="grid gap-1">
-                              Retention in days
-                              <Input
-                                type="number"
-                                name="retentionDays"
-                                min={1}
-                                max={3650}
-                                required
-                                defaultValue={String(target?.retentionDays ?? 30)}
-                              />
-                            </label>
-                          )}
-                          <p className="text-xs text-fg-muted">
-                            Testing lists the prefix, writes a temporary object, verifies its checksum and checks
-                            deletion.
-                          </p>
-                        </>
-                      )}
-                      {edit.choice.id === "axiom" && (
-                        <label className="grid gap-1">
-                          Region<NativeSelect required name="region">
-                            <option value="eu-central-1.aws.edge.axiom.co">EU</option>
-                            <option value="us-east-1.aws.edge.axiom.co">US</option>
-                          </NativeSelect>
-                        </label>
-                      )}
-                      {edit.choice.inputs.map(([name, label, secret]) => (
-                        <label key={name} className="grid gap-1">
-                          {label}
-                          <Input
-                            required={!secret || status[edit.choice.id] !== "managed"}
-                            placeholder={secret && status[edit.choice.id] === "managed"
-                              ? "Leave blank to keep"
-                              : undefined}
-                            readOnly={name === "bucket" && !!target}
-                            defaultValue={name === "bucket" ? target?.bucket ?? "" : ""}
-                            maxLength={4096}
-                            type={secret ? "password" : "text"}
-                            autoComplete="off"
-                            name={name}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  ) :
-                  (
+            {edit.mode === "apply" ?
+              (
+                <CredentialsForm
+                  choice={edit.choice}
+                  target={target}
+                  managed={status[edit.choice.id] === "managed"}
+                  amazon={amazon}
+                  setAmazon={setAmazon}
+                  disabled={disabled || edit.revision !== status.revision}
+                  stale={edit.revision !== status.revision && (
+                    <StaleRevision
+                      revision={status.revision}
+                      refresh={() => select({ ...edit, revision: status.revision })}
+                    />
+                  )}
+                  cancel={() => select(undefined)}
+                  send={(mode, fields, keep) => {
+                    send({ action: "provider", provider: edit.choice.id, mode, fields, keep, revision: edit.revision })
+                    select(undefined)
+                  }}
+                />
+              ) :
+              (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    send({
+                      action: "provider",
+                      provider: edit.choice.id,
+                      mode: edit.mode,
+                      fields: {},
+                      keep: [],
+                      revision: edit.revision
+                    })
+                    select(undefined)
+                  }}
+                >
+                  <DialogHeader>
+                    <DialogTitle>{edit.choice.name}</DialogTitle>
+                  </DialogHeader>
+                  <DialogBody>
                     <div className="grid gap-2">
                       <p>
                         {edit.mode === "disable"
@@ -291,16 +379,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                           : "Remove the saved override and use the deployment settings?"}{" "}
                         The server will briefly restart.
                       </p>
-                      <p>
-                        {{
-                          r2:
-                            "First move files to local storage and release rollback copies in Storage. Objects left in the bucket stay there.",
-                          backup:
-                            "The backup destination and its retention setting will be removed. Existing archives stay in the bucket.",
-                          axiom: "Direct export stops. Local diagnostics remain available.",
-                          telegram: "Bot commands and alerts may stop. Inbox stays available."
-                        }[edit.choice.id]}
-                      </p>
+                      <p>{consequences[edit.choice.id]}</p>
                       {Array.isArray(apps) && apps.length > 0 && (
                         <p>
                           <span className="block font-medium">Affected apps</span>
@@ -308,37 +387,21 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                         </p>
                       )}
                     </div>
-                  )}
-                {edit.revision !== status.revision && (
-                  <p role="alert">
-                    Settings changed. Check which credentials you want to keep.
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => select({ ...edit, revision: status.revision })}
-                    >
-                      Use revision {status.revision}
+                    {edit.revision !== status.revision && (
+                      <StaleRevision
+                        revision={status.revision}
+                        refresh={() => select({ ...edit, revision: status.revision })}
+                      />
+                    )}
+                  </DialogBody>
+                  <DialogFooter>
+                    <Button type="button" variant="ghost" onClick={() => select(undefined)}>Cancel</Button>
+                    <Button type="submit" disabled={disabled || edit.revision !== status.revision}>
+                      Review change
                     </Button>
-                  </p>
-                )}
-              </DialogBody>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => select(undefined)}>Cancel</Button>
-                {edit.mode === "apply" && (
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    value="test"
-                    disabled={disabled || edit.revision !== status.revision}
-                  >
-                    Test only
-                  </Button>
-                )}
-                <Button type="submit" value="apply" disabled={disabled || edit.revision !== status.revision}>
-                  Review change
-                </Button>
-              </DialogFooter>
-            </form>
+                  </DialogFooter>
+                </form>
+              )}
           </DialogContent>
         )}
       </Dialog>

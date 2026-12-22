@@ -130,6 +130,31 @@ export function dayError(category: RetentionCategory, value: string) {
   return undefined
 }
 
+const days = (category: RetentionCategory) =>
+  Schema.String.check(Schema.makeFilter((value) => dayError(category, value) ?? true))
+
+/**
+ * The form's validator. Audit days are checked only while the audit log is not kept forever, and that issue sits on
+ * `days.audit`, so the form shows it on the field.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RetentionFormValues = Schema.Struct({
+  days: Schema.Struct({
+    activity: days("activity"),
+    runs: days("runs"),
+    usage: days("usage"),
+    files: days("files"),
+    audit: Schema.String
+  }),
+  forever: Schema.Boolean
+}).check(Schema.makeFilter((draft) => {
+  const problem = draft.forever ? undefined : dayError("audit", draft.days.audit)
+
+  return problem === undefined || { path: ["days", "audit"], issue: problem }
+}))
+
 /**
  * Build the whole policy from the form, or `undefined` while any field is invalid. Audit is skipped when kept forever.
  * @stability unstable

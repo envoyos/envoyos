@@ -63,14 +63,21 @@ describe("topology", () => {
         "healthcheck"
       ]
       const all = yield* renderAll
-      const installer = all.find(({ stack }) => stack.file === "infrastructure/portable/compose.yaml")!
-      const dokploy = all.find(({ stack }) => stack.file === "infrastructure/dokploy/compose.yaml")!
+      const installer = all.find(({ stack }) => stack.file === "infrastructure/portable/compose.yaml")
+      const dokploy = all.find(({ stack }) => stack.file === "infrastructure/dokploy/compose.yaml")
+      assert.isDefined(installer)
+      assert.isDefined(dokploy)
 
       for (const name of ["server", "edge", "postgres"]) {
         const hardening = (service: ComposeService) =>
           Object.fromEntries(keys.filter((key) => key in service).map((key) => [key, service[key]]))
 
-        assert.deepStrictEqual(hardening(dokploy.services[name]!), hardening(installer.services[name]!), name)
+        const managed: ComposeService | undefined = dokploy.services[name]
+        const portable: ComposeService | undefined = installer.services[name]
+        assert.isDefined(managed, name)
+        assert.isDefined(portable, name)
+
+        assert.deepStrictEqual(hardening(managed), hardening(portable), name)
       }
     }).pipe(Effect.provide(NodeServices.layer)))
 

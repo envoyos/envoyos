@@ -28,7 +28,7 @@ export class FixtureBuildFailed
  */
 export const buildFixtures = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const { dirname, join } = yield* Path.Path
+  const { basename, dirname, join } = yield* Path.Path
   const revision = yield* Config.schema(
     BrowserRevision,
     "REVISION"
@@ -49,7 +49,7 @@ export const buildFixtures = Effect.gen(function*() {
 
     for (const item of result.output) {
       const destination = item.fileName.endsWith(".map")
-        ? join(mapRoot, item.fileName.split("/").at(-1)!)
+        ? join(mapRoot, basename(item.fileName))
         : join(root, "dist", item.fileName)
 
       yield* fs.makeDirectory(dirname(destination), { recursive: true })

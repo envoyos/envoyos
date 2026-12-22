@@ -67,17 +67,18 @@ Effect.gen(function*() {
     }
   }
   yield* fs.writeFileString("/tmp/home-host", home)
-  const routes = [template]
   const rendered: Array<RenderedSite> = []
   for (const id of ["home", "share", "console"] as const) {
-    const app = config.apps[id]!
+    const app = config.apps[id]
+    if (!app) return yield* new EdgeConfigInvalid({ message: "The installation has no " + id + " app settings." })
+
     const dir = "sites/" + id
     const manifestPath = "/assets/" + (id === "share" ? id : "app") + ".webmanifest"
     const root = "/srv/" + dir
     const { release, files } = yield* verifiedAssets(root)
     const immutable = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
     const site = "import site " + dir
-    routes[0] = routes[0]!.replace(site, [site, release, ...immutable].join(" "))
+    template = template.replace(site, [site, release, ...immutable].join(" "))
     const manifest = yield* fs.readFileString(root + manifestPath)
     yield* fs.makeDirectory("/tmp/" + dir + "/assets", { recursive: true })
     // Every top-level document is one landing of the app, such as Home's `auth.html`. Frames stay as built.
@@ -91,10 +92,15 @@ Effect.gen(function*() {
     yield* fs.writeFileString("/tmp/" + dir + manifestPath, manifestFor(manifest, app))
     if (id === "home") {
       const auth = "/assets/auth.webmanifest"
-      const template = yield* fs.readFileString(root + auth)
-      yield* fs.writeFileString("/tmp/" + dir + auth, manifestFor(template, config.apps.auth!))
+      const signIn = config.apps.auth
+      if (!signIn) return yield* new EdgeConfigInvalid({ message: "The installation has no auth app settings." })
+
+      const authManifest = yield* fs.readFileString(root + auth)
+      yield* fs.writeFileString("/tmp/" + dir + auth, manifestFor(authManifest, signIn))
     }
   }
+
+  const routes = [template]
   if (config.developerTools) {
     rendered.push({ id: "uikit", html: yield* fs.readFileString("/srv/sites/uikit/index.html") })
     routes.push(kitSite(config.domain))

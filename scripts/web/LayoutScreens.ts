@@ -44,6 +44,6 @@ export function screensInLayout(
     if (chunk.moduleIds.some((id) => id.split("?")[0] === layout)) visit(chunk.fileName)
   }
 
-  return [...closure].flatMap((file) => chunks.get(file)!.moduleIds)
+  return [...closure].flatMap((file) => chunks.get(file)?.moduleIds ?? [])
     .filter((id) => folders.some((folder) => id.startsWith(folder)))
 }

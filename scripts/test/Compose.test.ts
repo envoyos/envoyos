@@ -54,7 +54,7 @@ it.effect("probes every compose service slowly once it is ready", () =>
         const startPeriod = keys.get("start_period")
 
         assert.isDefined(interval, where + " needs an interval")
-        assert.isAtLeast(seconds(interval!), 30, where + " probes more than twice a minute")
+        assert.isAtLeast(seconds(interval), 30, where + " probes more than twice a minute")
         // Without a start period, Docker never uses start_interval and the first probe waits a full interval.
         assert.isDefined(startInterval, where + " needs a start_interval")
         assert.isDefined(startPeriod, where + " needs a start_period")

@@ -25,7 +25,10 @@ export class WebBuildFailed extends Schema.TaggedError<WebBuildFailed>("@envoyos
   }
 ) {}
 
-/** @internal The live checkout serves Home, Console and Share through Vite. */
+/**
+ * Builds only the UI kit catalog, since the live checkout serves Home, Console and Share through Vite.
+ * @internal
+ */
 export const buildKit = Effect.tryPromise(() => build({
   root: "apps/uikit",
   configFile: "apps/uikit/vite.config.ts"
@@ -44,7 +47,7 @@ export const buildKit = Effect.tryPromise(() => build({
 // moved Home's API reads to endpoint callers, which left out the typed client and every API group: Home `/` fell by
 // 37 KiB and `/auth` by 4 KiB, which now loads two small protocol chunks of its own. Per-landing chunk groups and
 // inlined common chunks made every landing larger, so Home keeps the automatic chunks.
-const landings: Record<string, ReadonlyArray<Landing>> = {
+const landings = {
   home: [
     {
       route: "/",
@@ -73,7 +76,11 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
   ],
   share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 235520, files: 2 }],
   uikit: [{ route: "/", document: "index.html", modules: [], bytes: 290816 }]
-}
+} satisfies Record<string, ReadonlyArray<Landing>>
+
+type WebApp = keyof typeof landings
+
+const isWebApp = (name: string): name is WebApp => Object.hasOwn(landings, name)
 
 // Each document preloads the union of its landings' modules. Console's signed-out visitor fetches the signed-in shell it
 // needs right after sign-in.
@@ -85,12 +92,13 @@ const documents = (rows: ReadonlyArray<Landing>) => {
 
 // Builds one app and measures its landings. Returns the printed rows and the failures, so apps can build at once and
 // still report in a fixed order.
-const buildApp = Effect.fnUntraced(function*(name: string, releaseKey: string) {
+const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string) {
+  const appLandings: ReadonlyArray<Landing> = landings[name]
   const rows: Array<string> = []
   const failures: Array<string> = []
   const result = yield* Effect.tryPromise(() => build({
     define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
-    plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(landings[name]!) })],
+    plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(appLandings) })],
     root: "apps/" + name,
     configFile: "apps/" + name + "/vite.config.ts"
   }))
@@ -108,7 +116,7 @@ const buildApp = Effect.fnUntraced(function*(name: string, releaseKey: string) {
     if (leaks.length) failures.push("console _app loads page screens: " + leaks.join(", "))
   }
 
-  for (const landing of landings[name]!) {
+  for (const landing of appLandings) {
     const cost = landingCost(result.output, landing, resolve("apps/" + name))
     const waves = cost.late.length ? 2 : 1
     const label = name + " " + landing.route
@@ -143,7 +151,7 @@ export const buildSystem = Effect.gen(function*() {
   const chosen = yield* Config.String("WEB_APPS").pipe(Config.withDefault(""))
   const apps = Object.keys(landings)
   const names = chosen ? chosen.split(",").map((name) => name.trim()) : apps
-  const unknown = names.filter((name) => !apps.includes(name))
+  const unknown = names.filter((name) => !isWebApp(name))
   if (unknown.length) {
     return yield* new WebBuildFailed({
       message: "WEB_APPS names unknown apps: " + unknown.join(", ") + ". Choose from " + apps.join(", ") + ".",
@@ -151,7 +159,9 @@ export const buildSystem = Effect.gen(function*() {
     })
   }
 
-  const reports = yield* Effect.forEach(names, (name) => buildApp(name, releaseKey), { concurrency: "unbounded" })
+  const reports = yield* Effect.forEach(names.filter(isWebApp), (name) => buildApp(name, releaseKey), {
+    concurrency: "unbounded"
+  })
 
   for (const { rows } of reports) for (const row of rows) yield* Console.log(row)
 

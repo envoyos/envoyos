@@ -38,9 +38,10 @@ export function contextFor(target: Target, pins: ReadonlyMap<string, Pin>): Cont
   return {
     target,
     image: (name) => {
-      const ref = pins.get(name)!.ref
+      const pin = pins.get(name)
+      if (!pin) throw new Error("infrastructure/images.Dockerfile has no " + name + " pin.")
 
-      return released.includes(name) ? "${" + roleVariable(name) + ":-" + ref + "}" : ref
+      return released.includes(name) ? "${" + roleVariable(name) + ":-" + pin.ref + "}" : pin.ref
     }
   }
 }

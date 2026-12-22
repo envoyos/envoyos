@@ -111,6 +111,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "search.rebuilds": ["SELECT", "INSERT", "UPDATE"],
   "storage.blobs": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.collections": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+  "storage.handoffs": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.moves": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.native_objects": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "storage.objects": ["SELECT", "INSERT", "UPDATE", "DELETE"],

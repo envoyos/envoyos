@@ -12,7 +12,7 @@ import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { ObjectId, ShareId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
-import { Collection, FileQuery, Reservation } from "@envoyos/sdk/Storage"
+import { Adoption, Collection, FileQuery, Handoff, Reservation } from "@envoyos/sdk/Storage"
 import { shares } from "@envoyos/sharing/Schema"
 import { createShare, revokeShare } from "@envoyos/sharing/shares/Issue"
 import type { Transact } from "@envoyos/sharing/shares/Resolution"
@@ -33,11 +33,13 @@ import { ProcessingSettings } from "../../config/ProcessingSettings.ts"
 import { runJob } from "../processing/Jobs.ts"
 import { collect } from "../processing/Transport.ts"
 import { resourceVersion } from "./Access.ts"
+import { adopt, handOff } from "./Handoffs.ts"
 
 const usesProvider = (operation: string) =>
   operation === "storage.objects.read" || operation === "storage.objects.reserve" ||
   operation === "storage.objects.write" ||
-  operation === "storage.objects.publish" || operation === "storage.processing.run"
+  operation === "storage.objects.publish" || operation === "storage.objects.adopt" ||
+  operation === "storage.processing.run"
 
 const id = Uuid
 const target = Schema.Struct({ id })
@@ -226,6 +228,20 @@ export const storageOperation = Effect.fn("Installed.storage")(
       }))
 
       return { items, next: result.next }
+    }
+    if (operation === "storage.objects.handoff") {
+      // The issuer authorizes a handoff with the share grant, which other callers of this function may not have checked.
+      if (!installation.grants.includes("storage.objects.share")) return yield* new Forbidden()
+      if (!Schema.is(Handoff)(payload)) return yield* new Invalid()
+
+      const row = yield* file(payload.id)
+      return yield* handOff(installation, owner, row.id, payload.to, now)
+    }
+    if (operation === "storage.objects.adopt") {
+      if (!installation.grants.includes("storage.objects.write")) return yield* new Forbidden()
+      if (!Schema.is(Adoption)(payload)) return yield* new Invalid()
+
+      return yield* adopt(installation, current, collection, payload, now)
     }
     if (operation === "storage.objects.read") {
       if (Schema.is(Schema.Struct({ capacity: Schema.Literal(true) }))(payload)) {

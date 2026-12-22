@@ -255,3 +255,25 @@ export const processingJobs = storage.table("processing_jobs", {
   oneOf("processing_jobs_kind", row.kind, Job.fields.kind.literals),
   oneOf("processing_jobs_state", row.state, processingStates)
 ])
+
+/**
+ * One-use tokens that hand a file from one installation to another for the same owner. Only the SHA-256 of the token
+ * is kept. `app` is the sender and `recipient` the only installation that may adopt the file. Object versions are
+ * immutable, so `objectId` pins the exact bytes handed over.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const handoffs = storage.table("handoffs", {
+  digest: text().primaryKey(),
+  ...scope(),
+  objectId: uuid("object_id").notNull().$type<ObjectId>().references(() => objects.id, { onDelete: "cascade" }),
+  recipient: text().notNull(),
+  createdAt: epochMillis("created_at").notNull(),
+  expiresAt: epochMillis("expires_at").notNull(),
+  usedAt: epochMillis("used_at")
+}, (row) => [
+  // Serves `storage.handoffs`, the retention target that deletes expired tokens.
+  index("handoff_expiry").on(row.expiresAt),
+  index("handoff_object").on(row.objectId)
+])

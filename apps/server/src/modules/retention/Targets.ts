@@ -18,6 +18,7 @@ import * as Mcp from "@envoyos/mcp/Retention"
 import * as Notifications from "@envoyos/notifications/Retention"
 import type { RetentionCategory } from "@envoyos/protocol/Retention"
 import * as Sharing from "@envoyos/sharing/Retention"
+import { pruneHandoffs } from "@envoyos/storage/Handoffs"
 import * as Reclaim from "@envoyos/storage/maintenance/Reclaim"
 import * as Storage from "@envoyos/storage/maintenance/Retention"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -82,6 +83,7 @@ export const targets: ReadonlyArray<Target> = [
   { name: "integrations.setups", category: day, prune: Integrations.pruneSetups },
   { name: "mcp.expired", category: day, prune: Mcp.pruneExpired },
   { name: "notifications.expired", category: day, prune: Notifications.pruneExpired },
+  { name: "storage.handoffs", category: day, prune: pruneHandoffs },
   { name: "notifications.telegram_updates", category: 2 * day, prune: Notifications.pruneUpdates },
   { name: "storage.uploads", category: 30 * day, prune: Storage.pruneUploads },
   { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves },

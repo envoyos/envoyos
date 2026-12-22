@@ -8,6 +8,7 @@ import {
   type Collection,
   FilePage,
   type FileQuery,
+  HandoffToken,
   type Reservation,
   SignedDownload,
   StorageFailure,
@@ -232,6 +233,34 @@ export const list = Effect.fn("Storage.list")(
 export const preview = Effect.fn("Storage.preview")(function*(resource: string, id: string) {
   const value = yield* invoke(yield* InstalledSession, "storage.objects.read", resource, { id, preview: true })
   return yield* Schema.decodeUnknownEffect(Schema.OptionFromNullOr(SignedDownload))(value)
+})
+
+/**
+ * Hand one file version to the app with manifest id `to`, which must share a link with this app that the owner
+ * granted. Returns a one-use token for that app only, valid for ten minutes. Give it to the recipient, which calls
+ * `adopt`. Fails `AccessDenied` without a granted link.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const handoff = Effect.fn("Storage.handoff")(function*(resource: string, id: string, to: string) {
+  const value = yield* invoke(yield* InstalledSession, "storage.objects.handoff", resource, { id, to })
+  return yield* Schema.decodeUnknownEffect(HandoffToken)(value)
+})
+
+/**
+ * Adopt a file another app handed to this one into a collection, as the first version of a new file under `name` or
+ * the sender's name. The copy counts against this app's quota, and the sender cannot read it. Fails `AccessDenied` for a
+ * token that is used, expired or meant for another app, and `StorageFailure` `QuotaExceeded` when the file does not
+ * fit. A refused adoption leaves the token usable.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const adopt = Effect.fn("Storage.adopt")(function*(resource: string, token: string, name?: string) {
+  const payload = name === undefined ? { token } : { token, name }
+  const value = yield* invoke(yield* InstalledSession, "storage.objects.adopt", resource, payload)
+  return yield* Schema.decodeUnknownEffect(StoredFile)(value)
 })
 
 /**

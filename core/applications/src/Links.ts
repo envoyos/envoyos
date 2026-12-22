@@ -391,3 +391,36 @@ export const current = Effect.fn("Links.current")(function*(caller: Installation
 
   return { link, provider, operation: provided(provider.release.manifest, link) }
 })
+
+/**
+ * The other running installation when the owner granted a link between it and `installation` in either direction,
+ * of any kind. `undefined` when there is none, when the link no longer matches its provider's publisher or contract,
+ * or when the `apps` kill switch blocks either app. Locks the links `FOR SHARE`, as `current` does. File handoffs use
+ * it, since a file may follow a link either way.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const peer = Effect.fn("Links.peer")(function*(
+  installation: Installation,
+  other: { readonly id: InstallationId } | { readonly slug: string }
+) {
+  const tx = yield* CurrentTransaction
+
+  const [found] = yield* tx.select().from(installations).where(
+    "id" in other ? eq(installations.id, other.id) : eq(installations.slug, other.slug)
+  )
+  if (!found || found.id === installation.id || !running(found) || !running(installation)) return undefined
+
+  const rows = yield* tx.select().from(appLinks).where(and(
+    eq(appLinks.state, "granted"),
+    or(
+      and(eq(appLinks.caller, installation.id), eq(appLinks.provider, found.slug)),
+      and(eq(appLinks.caller, found.id), eq(appLinks.provider, installation.slug))
+    )
+  )).for("share")
+  if (!rows.some((row) => matches(row, row.caller === installation.id ? found : installation))) return undefined
+  if (yield* blocked(tx, "apps", [installation.id, found.id])) return undefined
+
+  return found
+})

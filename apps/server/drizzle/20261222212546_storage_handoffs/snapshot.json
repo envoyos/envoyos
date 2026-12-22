@@ -1,0 +1,311 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1ab95307-3032-4885-8b32-dda6917b5670",
+  "prevIds": [
+    "5ecd7b13-3bc1-40ba-b511-44c009d75a9a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "storage",
+        "handoffs"
+      ],
+      "writes": [
+        "s|tbl|storage.handoffs",
+        "n|tbl|storage.handoffs",
+        "e|tbl|storage.handoffs",
+        "n|rel|storage.handoffs",
+        "n|type|storage.handoffs",
+        "n|rel|storage.handoffs_pkey"
+      ],
+      "reads": [
+        "n|sch|storage"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "handoffs",
+        "handoff_expiry"
+      ],
+      "writes": [
+        "s|idx|storage.handoff_expiry",
+        "n|idx|storage.handoff_expiry",
+        "e|idx|storage.handoff_expiry",
+        "n|rel|storage.handoff_expiry"
+      ],
+      "reads": [
+        "n|tbl|storage.handoffs",
+        "n|sch|storage",
+        "n|col|storage.handoffs.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "storage",
+        "handoffs",
+        "handoff_object"
+      ],
+      "writes": [
+        "s|idx|storage.handoff_object",
+        "n|idx|storage.handoff_object",
+        "e|idx|storage.handoff_object",
+        "n|rel|storage.handoff_object"
+      ],
+      "reads": [
+        "n|tbl|storage.handoffs",
+        "n|sch|storage",
+        "n|col|storage.handoffs.object_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "storage",
+        "handoffs"
+      ],
+      "writes": [
+        "s|fk|storage.handoffs.handoffs_object_id_objects_id_fkey",
+        "n|fk|storage.handoffs.handoffs_object_id_objects_id_fkey",
+        "e|fk|storage.handoffs.handoffs_object_id_objects_id_fkey",
+        "n|con|storage.handoffs.handoffs_object_id_objects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|storage.handoffs",
+        "n|sch|storage",
+        "n|tbl|storage.objects",
+        "n|sch|storage",
+        "n|col|storage.handoffs.object_id",
+        "n|col|storage.objects.id",
+        "e|uniqueness|storage.objects.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "name": "handoffs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "object_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "recipient",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "expires_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "used_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "handoff_expiry",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "handoff_object",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "object_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "handoffs_object_id_objects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "object_id"
+        ],
+        "schemaTo": "storage",
+        "tableTo": "objects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "handoffs_pkey",
+        "columns": [
+          "digest"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

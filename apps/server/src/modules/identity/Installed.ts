@@ -171,6 +171,8 @@ const authorize = Effect.fnUntraced(
             "storage.objects.publish",
             "storage.objects.read",
             "storage.objects.list",
+            "storage.objects.handoff",
+            "storage.objects.adopt",
             "storage.objects.delete",
             "intelligence.use",
             "notifications.send",

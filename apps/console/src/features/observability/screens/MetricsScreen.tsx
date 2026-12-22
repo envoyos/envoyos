@@ -8,7 +8,7 @@ import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ArrowUpRightIcon } from "@envoyos/ui/icons"
+import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
@@ -108,7 +108,7 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
           <div className="ml-auto flex gap-4 text-xs text-fg-muted">
             {(["logs", "traces", "errors"] as const).map((page) => (
               <a key={page} className="inline-flex items-center gap-1 hover:text-fg" href={href(page)}>
-                {humanize(page)} <ArrowUpRightIcon size={13} />
+                {humanize(page)} <ChevronRightIcon size={13} />
               </a>
             ))}
           </div>

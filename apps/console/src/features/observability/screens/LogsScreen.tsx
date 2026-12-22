@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Button } from "@envoyos/ui/button"
-import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
+import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { IconButton } from "@envoyos/ui/icon-button"
+import { XIcon } from "@envoyos/ui/icons"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
@@ -17,6 +18,13 @@ import { SignalChart } from "../components/SignalChart.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
 import { logList } from "../model/listings.ts"
 import { type Signals, visibleRows } from "../model/signal.ts"
+
+const levels = [
+  { value: "all", label: "All levels" },
+  { value: "info", label: "Info" },
+  { value: "warning", label: "Warning" },
+  { value: "error", label: "Error" }
+]
 
 /**
  * The logs of the window, filtered by app, level and trace from the URL.
@@ -65,15 +73,18 @@ function LogList({ logs }: { logs: Signals }) {
         toolbar={
           <>
             {view.trace && (
-              <Button size="sm" variant="secondary" title={view.trace} onClick={() => update("trace", "")}>
-                Trace {view.trace.slice(0, 8)} ×
-              </Button>
+              <span className="inline-flex items-center gap-1 text-xs text-fg-muted" title={view.trace}>
+                Trace {view.trace.slice(0, 8)}
+                <IconButton aria-label="Remove trace filter" onClick={() => update("trace", "")}>
+                  <XIcon size={14} />
+                </IconButton>
+              </span>
             )}
             <ViewMenu
               label="Minimum severity"
-              value={view.level ?? "All levels"}
-              options={plainOptions(["All levels", "info", "warning", "error"])}
-              onValueChange={(value) => update("level", value === "All levels" ? "all" : value)}
+              value={view.level ?? "all"}
+              options={levels}
+              onValueChange={(value) => update("level", value)}
             />
           </>
         }

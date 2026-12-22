@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -69,9 +70,10 @@ export function TraceLogs({ current }: { current: Signal }) {
     >
       {(logs) => (
         <div className="grid gap-2 text-xs">
-          <a className="font-medium text-accent hover:underline" href={link()}>
+          <a className="inline-flex items-center gap-1 font-medium text-accent hover:underline" href={link()}>
             All logs in trace ({loaded?.truncated ? "newest " : ""}
-            {loaded?.rows.length ?? logs.length}) →
+            {loaded?.rows.length ?? logs.length})
+            <ChevronRightIcon size={13} />
           </a>
           {logs.length
             ? logs.map((row) => (

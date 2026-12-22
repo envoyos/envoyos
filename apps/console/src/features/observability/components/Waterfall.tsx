@@ -5,6 +5,8 @@
  */
 import { usePreference } from "@envoyos/react-host/Preferences"
 import { useFormat } from "@envoyos/ui/format-provider"
+import { IconButton } from "@envoyos/ui/icon-button"
+import { ChevronLeftIcon, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
 import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
@@ -185,9 +187,15 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
             <div
               className={columns + " sticky top-0 z-10 h-9 border-y border-hairline bg-panel text-[11px] text-fg-muted"}
             >
-              <button className="text-left hover:text-fg" aria-pressed={wide} onClick={() => setWide(!wide)}>
-                {wide ? "Compact names ←" : "Operation →"}
-              </button>
+              <span className="flex items-center gap-1">
+                Operation
+                <IconButton
+                  aria-label={wide ? "Narrow operation column" : "Widen operation column"}
+                  onClick={() => setWide(!wide)}
+                >
+                  {wide ? <ChevronLeftIcon size={14} /> : <ChevronRightIcon size={14} />}
+                </IconButton>
+              </span>
               <div className="relative h-full">
                 {ticks.map((tick) => (
                   <span
@@ -205,7 +213,9 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
               <span className="text-right">Duration</span>
             </div>
             {spans.map((row, index) => {
-              const branch = branches.get(row)?.slice(-6) ?? []
+              const branch = branches.get(row) ?? []
+              // Six levels fit at full width; deeper trees shrink the step so every level keeps its guide line.
+              const step = branch.length > 6 ? 78 / branch.length : 13
               const error = failed(row)
 
               const count = children.get(row.span)?.length ?? 0
@@ -222,7 +232,7 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                           ? "inset-y-0 border-l"
                           : ""
                       )}
-                      style={{ left: 20 + depth * 13 }}
+                      style={{ left: 20 + depth * step }}
                     >
                       {continues && depth === branch.length - 1 && (
                         <span className="absolute top-full h-full -left-px border-l border-icon/30" />
@@ -235,7 +245,7 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                       aria-label={(folds.has(row.span) ? "Expand " : "Collapse ") + title(row)}
                       aria-expanded={!folds.has(row.span)}
                       className="absolute z-[1] top-1/2 -translate-y-1/2 min-w-4 h-4 px-0.5 text-[10px] text-fg-muted rounded border border-hairline bg-panel hover:text-fg"
-                      style={{ left: 12 + branch.length * 13 }}
+                      style={{ left: 12 + branch.length * step }}
                       onClick={() => {
                         const next = new Set(folds)
                         if (next.has(row.span)) next.delete(row.span)
@@ -261,7 +271,7 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                   >
                     <span
                       className="truncate text-xs"
-                      style={{ paddingLeft: (sort ? 0 : branch.length * 13) + 18 }}
+                      style={{ paddingLeft: (sort ? 0 : branch.length * step) + 18 }}
                       title={[title(row), row.app, row.service].filter(Boolean).join(", ")}
                     >
                       <span

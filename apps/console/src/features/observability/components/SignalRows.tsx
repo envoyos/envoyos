@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ArrowUpRightIcon } from "@envoyos/ui/icons"
+import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
@@ -127,7 +127,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
                         title={row.trace ?? undefined}
                         className="relative inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline"
                       >
-                        Open trace <ArrowUpRightIcon size={13} />
+                        Open trace <ChevronRightIcon size={13} />
                       </a>
                     )
                     : <span>—</span>}

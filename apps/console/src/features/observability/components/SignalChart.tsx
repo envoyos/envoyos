@@ -26,11 +26,14 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
 }) {
   const format = useFormat()
   const [hover, setHover] = useState<number>()
+  // The bar that takes Tab focus: the last one focused, so leaving and returning keeps the reader's place.
+  const [stop, setStop] = useState<number>()
   const summary = distribution(rows)
   if (!summary) return null
 
   const clock = (time: number) => format.time(time, { seconds: true })
   const { warnings, samples, first, last, width, buckets, durations, peak, errors } = summary
+  const tabStop = stop !== undefined && buckets[stop]?.count ? stop : buckets.findIndex((item) => item.count > 0)
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
   const stats = [
     [
@@ -90,7 +93,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
                 )}
               </span>
             ) :
-            <span>Select a bar to filter by local time</span>}
+            <span>Select a bar to filter by time</span>}
           {range && (
             <button
               className="focus-ring rounded-md px-1.5 py-1 shrink-0 text-fg hover:bg-hover active:bg-pressed"
@@ -114,7 +117,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
                 aria-label={clock(start) + ", " + count + " records, " + errors + " errors, " + warnings +
                   " warnings"}
                 title={traces && slowest ? "Longest span " + display("durationMs", slowest) : clock(start)}
-                tabIndex={index === buckets.findIndex((item) => item.count > 0) ? 0 : -1}
+                tabIndex={index === tabStop ? 0 : -1}
                 onKeyDown={(event) => {
                   const keys = ["ArrowLeft", "ArrowRight", "Home", "End"]
                   if (!keys.includes(event.key)) return
@@ -130,7 +133,10 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
 
                   buttons[next]?.focus()
                 }}
-                onFocus={() => setHover(index)}
+                onFocus={() => {
+                  setHover(index)
+                  setStop(index)
+                }}
                 onBlur={() => setHover(undefined)}
                 onMouseEnter={() => setHover(index)}
                 onClick={() => select(selected ? undefined : [start, start + width])}

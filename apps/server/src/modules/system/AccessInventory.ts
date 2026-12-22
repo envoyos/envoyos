@@ -9,6 +9,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { devices, guests, invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
+import type { Scope } from "@envoyos/sdk/Devices"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
 import { and, desc, eq, gt, inArray, type SQL, sql, type SQLWrapper, type Table } from "drizzle-orm"
@@ -100,18 +101,26 @@ export const accessDevices = Effect.fn("Access.devices")(function*(before: strin
   const { tx, owner } = yield* ownerScope
   const { where, order, limit } = page(devices, devices.pairUntil, before, eq(devices.owner, owner))
 
-  return toPage(
-    yield* tx.select({
-      id: devices.id,
-      name: devices.label,
-      kind: devices.kind,
-      app: devices.app,
-      actions: devices.actions,
-      expires: devices.expires,
-      lastUse: devices.lastUse,
-      revoked: devices.revoked
-    }).from(devices).where(where).orderBy(...order).limit(limit)
-  )
+  const rows = yield* tx.select({
+    id: devices.id,
+    name: devices.label,
+    kind: devices.kind,
+    app: devices.app,
+    actions: devices.actions,
+    held: devices.scopes,
+    // The labels of the release the app runs now. A scope a later release dropped no longer counts.
+    declared: sql<ReadonlyArray<typeof Scope.Type> | null>`${installations.release}->'manifest'->'devices'->'scopes'`,
+    expires: devices.expires,
+    lastUse: devices.lastUse,
+    revoked: devices.revoked
+  }).from(devices).leftJoin(installations, eq(installations.id, devices.installation)).where(where).orderBy(
+    ...order
+  ).limit(limit)
+
+  return toPage(rows.map(({ held, declared, ...row }) => ({
+    ...row,
+    scopes: (declared ?? []).filter((scope) => held.includes(scope.name))
+  })))
 })
 
 /**

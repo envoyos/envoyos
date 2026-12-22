@@ -40,7 +40,14 @@ const day = 86_400_000
 const deviceKinds = [
   ["MacBook", "terminal", ["inspect"]],
   ["Phone", "browser", ["notifications.receive"]],
-  ["Living room tablet", "browser", ["home.read"]]
+  ["Living room tablet", "browser", ["home.read"]],
+  ["Browser extension", "app", []]
+] as const
+
+// The scopes an installed app's browser extension holds, as its manifest labels them.
+const extensionScopes = [
+  { name: "clips.write", label: "Save pages you clip", risk: "write" },
+  { name: "library.read", label: "Read your saved pages", risk: "read" }
 ] as const
 
 const shareKinds = [
@@ -129,6 +136,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
         kind,
         app: kind === "terminal" ? "system" : appAt(index),
         actions,
+        scopes: kind === "app" ? extensionScopes : [],
         expires: index === 2 ? null : now + (7 + index) * day,
         lastUse: index === 2 ? null : now - (index * 25 + 1) * minute,
         revoked: false

@@ -7,6 +7,7 @@
  */
 import { AccountKind } from "@envoyos/protocol/Identity"
 import { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
+import { Scope } from "@envoyos/sdk/Devices"
 import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
@@ -44,7 +45,9 @@ export const AccessPage = <Row extends Schema.Top>(row: Row) =>
 export const AccessSession = Schema.Struct({ id: Uuid, kind: AccountKind, verified: time, expires: time })
 
 /**
- * A paired client. `expires` is `null` until the owner approves it, and `lastUse` until it first signs a request.
+ * A paired client. `expires` is `null` until the owner approves it, and `lastUse` until it first signs a request. An
+ * installed app's client, of kind `app`, holds `scopes` the app declares, with their labels. Every other kind holds
+ * `actions` and no scopes.
  *
  * @stability unstable
  * @category schemas
@@ -56,6 +59,7 @@ export const AccessDevice = Schema.Struct({
   kind: Schema.String,
   app: Schema.String,
   actions: Schema.Array(Schema.String),
+  scopes: Schema.Array(Scope),
   expires: Schema.NullOr(time),
   lastUse: Schema.NullOr(time),
   revoked: Schema.Boolean

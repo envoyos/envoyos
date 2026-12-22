@@ -213,7 +213,7 @@ const execution: Record<Scenario, Cast["execution"]> = {
 const access: Record<Scenario, Cast["access"]> = {
   fresh: { guests: [], devices: 0, shares: 0, audit: 0 },
   setup: { guests: [], devices: 1, shares: 0, audit: 2 },
-  household: { guests, devices: 3, shares: 3, audit: 12 },
+  household: { guests, devices: 4, shares: 3, audit: 12 },
   heavy: {
     guests: [
       ...guests,

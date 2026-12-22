@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { BotIcon, LaptopIcon, PlugIcon, ServerIcon, TerminalIcon } from "@envoyos/ui/icons"
+import { BotIcon, LaptopIcon, PlugIcon, PuzzleIcon, ServerIcon, TerminalIcon } from "@envoyos/ui/icons"
 
 /**
  * The icon for a device kind. Unknown kinds show a laptop.
@@ -18,6 +18,8 @@ export function DeviceMark({ kind }: { kind: unknown }) {
     ? PlugIcon
     : kind === "agent"
     ? BotIcon
+    : kind === "app"
+    ? PuzzleIcon
     : LaptopIcon
 
   return (

@@ -92,7 +92,7 @@ export function DeviceScreen() {
           </div>
           <div>
             <dt>Device type</dt>
-            <dd>{humanize(row.kind)}</dd>
+            <dd>{row.kind === "app" ? "App client" : humanize(row.kind)}</dd>
           </div>
           <div>
             <dt>Last used</dt>
@@ -112,6 +112,12 @@ export function DeviceScreen() {
           {row.actions.map((action) => (
             <span key={action} className="rounded-md bg-field px-2 py-1" title={action}>
               {humanize(action)}
+            </span>
+          ))}
+          {row.scopes.map((scope) => (
+            <span key={scope.name} className="rounded-md bg-field px-2 py-1" title={scope.name}>
+              {scope.label}
+              {scope.risk === "write" ? <span className="text-fg-muted">, can change data</span> : null}
             </span>
           ))}
           <span className="ml-auto">

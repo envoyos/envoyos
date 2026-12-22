@@ -1,12 +1,13 @@
 /**
- * Group paired devices by kind and keep the access state visible.
+ * Group paired devices by kind, and installed apps' clients by app, and keep the access state visible.
  * @stability unstable
  * @since 0.0.1
  */
-import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { AppIdentities, AppLabel, appName } from "@envoyos/react-host/AppLabel"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useParams } from "@tanstack/react-router"
+import { use } from "react"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
@@ -30,6 +31,7 @@ export function DevicesScreen() {
   const format = useFormat()
   const { view, href } = useScreen()
   const { deviceId } = useParams({ strict: false })
+  const identities = use(AppIdentities)
 
   return (
     <QueryState atom={devicesAtom(view.before)} name="devices" pending={<AccessSkeleton />}>
@@ -41,7 +43,10 @@ export function DevicesScreen() {
           next={page.next}
           selected={page.items.find(({ id }) => id === deviceId)}
           label="Paired devices"
-          group={(row) => humanize(row.kind)}
+          group={(row) =>
+            row.kind === "app"
+              ? "Clients of " + (identities.get(row.app)?.name ?? appName(row.app))
+              : humanize(row.kind)}
           toolbar={
             <a className="focus-ring inline-flex items-center gap-1 hover:text-ink" href={href("machines")}>
               Machines <ArrowUpRightIcon size={14} />
@@ -58,7 +63,9 @@ export function DevicesScreen() {
               <span className="grid min-w-0 flex-1 items-center gap-3 @min-[640px]:grid-cols-[minmax(0,1fr)_8rem_11rem]">
                 <span className="grid gap-1">
                   <span className="font-medium text-ink">{row.name}</span>
-                  <span className="text-xs text-fg-muted">{humanize(row.kind)}</span>
+                  <span className="text-xs text-fg-muted">
+                    {row.kind === "app" ? "App client" : humanize(row.kind)}
+                  </span>
                 </span>
                 <span className="text-xs">
                   <AppLabel app={row.app} />

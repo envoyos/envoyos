@@ -1,3 +1,8 @@
+/**
+ * The catch-all page inside the signed-in layout.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createFileRoute } from "@tanstack/react-router"
 
 import { UnknownPage } from "../../features/shell/screens/UnknownPage.tsx"

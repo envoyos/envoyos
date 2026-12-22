@@ -107,6 +107,9 @@ export const web = (
         ...sidecar ? { "content-encoding": sidecar.encoding } : {},
         ...partial ? { "content-range": "bytes " + start + "-" + (end - 1) + "/" + file.bytes } : {}
       })),
+      Effect.tapCause((cause) =>
+        Effect.logError("Asset delivery failed", cause).pipe(Effect.annotateLogs({ reason: "AssetRead", path: target }))
+      ),
       Effect.catch(() =>
         Effect.succeed(HttpServerResponse.empty({ status: 503, headers: { "cache-control": "no-store" } }))
       )

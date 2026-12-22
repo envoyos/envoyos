@@ -39,6 +39,10 @@ const reach = (client: HttpClient.HttpClient, issuer: string) =>
     Effect.scoped,
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
     Effect.timeout("1500 millis"),
+    // Readiness reports the issuer as unreachable. The log keeps the reason.
+    Effect.tapCause((cause) =>
+      Effect.logWarning("Issuer health check failed", cause).pipe(Effect.annotateLogs({ reason: "IssuerUnreachable" }))
+    ),
     Effect.orElseSucceed(() => false)
   )
 

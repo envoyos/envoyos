@@ -77,7 +77,9 @@ export const documentResolver = <E, R>(
         })
       }).pipe(
         // A failing resolver is an outage, not a missing document.
-        Effect.tapCause((cause) => Effect.logError("Document resolution failed", cause)),
+        Effect.tapCause((cause) =>
+          Effect.logError("Document resolution failed", cause).pipe(Effect.annotateLogs({ reason: "Resolver" }))
+        ),
         Effect.catch(() => Effect.succeed(unavailable))
       )
     )

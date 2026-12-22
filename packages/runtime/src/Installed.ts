@@ -360,6 +360,12 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
         request({ ...binding, _tag: "Discover", operation, token, ...(resource !== undefined ? { resource } : {}) })
           .pipe(
             Effect.map((reply) => reply._tag === "Discover" ? reply.availability : { _tag: "Unavailable" } as const),
+            // The app sees only an availability. The log keeps the refusal or the outage behind it.
+            Effect.tapCause((cause) =>
+              Effect.logWarning("Capability discovery failed", cause).pipe(
+                Effect.annotateLogs({ reason: "Discovery", operation })
+              )
+            ),
             Effect.catch((error) =>
               Effect.succeed(
                 error instanceof IssuerUnavailable ? { _tag: "Unavailable" } as const : { _tag: "Denied" } as const

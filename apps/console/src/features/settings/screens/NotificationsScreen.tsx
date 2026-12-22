@@ -109,7 +109,7 @@ function DeliveryCheck() {
                   </>
                 ) :
                 test.result._tag === "Failure" ?
-                "Couldn’t create the test. Refresh your session and retry." :
+                failureMessage(test.result) ?? "Couldn’t create the test. Try again." :
                 "Send a sample alert using your delivery rules. Muted channels stay silent."}
             </p>
           </Skeleton>

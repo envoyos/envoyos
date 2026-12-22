@@ -7,10 +7,11 @@ import { type DomainRequest, hostsFor, pendingDomain } from "@envoyos/protocol/D
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { GlobeIcon } from "@envoyos/ui/icons"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { domainLink, submitDomainStep } from "../atoms/host.ts"
@@ -57,7 +58,9 @@ export function DomainSettings(
       send(false)
       refresh()
       if (exit._tag !== "Success") {
-        report("Couldn’t start this step. Refresh the plan and check that your owner password is set.")
+        report(
+          failureMessage(AsyncResult.fromExit(exit)) ?? "Couldn’t start this step. Refresh the plan and try again."
+        )
         return false
       }
       queue({ id: exit.value.id, checkedAt: host.checkedAt ?? 0 })
@@ -71,9 +74,17 @@ export function DomainSettings(
 
     report("")
     void link.submit({ operation: pending.operation }).then((exit) => {
-      if (exit._tag !== "Success") return report("The link expired. Check the addresses again.")
+      if (exit._tag !== "Success") {
+        return report(
+          failureMessage(AsyncResult.fromExit(exit)) ??
+            "Couldn’t open the new Home. Check your connection and try again."
+        )
+      }
       const { host, proof } = exit.value
-      if (host === hostsFor(pending.address)[0]) location.assign("https://" + host + "/_envoyos/move#" + proof)
+      if (host !== hostsFor(pending.address)[0]) {
+        return report("The new address doesn’t match this move. Refresh the plan and try again.")
+      }
+      location.assign("https://" + host + "/_envoyos/move#" + proof)
     })
   }
 

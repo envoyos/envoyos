@@ -22,7 +22,7 @@ export function RunsScreen() {
   const { before = "" } = useSearch({ from: "/_app/runs/" })
 
   return (
-    <QueryState atom={runsAtom(before)} name="runs" pending={<ExecutionSkeleton />}>
+    <QueryState atom={runsAtom(before)} name="your runs" pending={<ExecutionSkeleton />}>
       {({ items, next }) => (
         <Collection
           listing={runList}

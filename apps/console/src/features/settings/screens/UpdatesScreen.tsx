@@ -32,7 +32,7 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
 import { installationAtom, requestRelease } from "../atoms/installation.ts"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"
@@ -83,7 +83,8 @@ function Release({ status }: { status: typeof installation.Type }) {
     ) :
     failed && (
       <p role="alert" className="text-xs text-danger">
-        Couldn’t queue this change. Refresh to check for another request or a newer release.
+        {failureMessage(result) ??
+          "Couldn’t queue this change. Refresh to check for another request or a newer release."}
       </p>
     )
 

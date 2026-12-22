@@ -9,8 +9,8 @@
   --color-control-hover: lch(14.16% 1.48 272);
   --color-control-active: lch(16.706% .979 272);
   --color-text-secondary: lch(90.451% 1.2 272);
-  --color-text-primary: lch(100% 0 272);
-  --color-icon-muted: lch(60.621% 1.2 272);
+  --color-text-primary: var(--color-ink);
+  --color-icon-muted: var(--color-icon);
   --color-focus: var(--color-accent-solid);
 
   --color-ink: lch(100% 0 272);

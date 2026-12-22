@@ -10,7 +10,7 @@ import { Spinner } from "./spinner.tsx"
 export const buttonVariants = cva(
   [
     "group/button relative inline-flex max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none",
-    "font-medium outline-none focus-ring press data-loading:active:scale-100!",
+    "font-medium outline-none focus-ring press",
     // Pending sets aria-disabled to block presses, but a busy button keeps its full colour.
     "disabled:opacity-45 aria-disabled:not-data-pending:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
     // Small buttons keep a 44px hit area on touch screens without changing their layout.
@@ -35,7 +35,7 @@ export const buttonVariants = cva(
         "danger-soft":
           "bg-danger-tint text-danger-fg not-data-disabled:hover:bg-[color-mix(in_srgb,var(--color-danger-tint),var(--color-danger)_10%)]",
         link:
-          "h-auto! rounded-xs! px-0! text-accent underline-offset-4 decoration-accent/40 not-data-disabled:hover:underline active:scale-100!"
+          "h-auto! rounded-xs! px-0! text-accent underline-offset-4 decoration-accent/40 not-data-disabled:hover:underline"
       },
       size: {
         custom: "",

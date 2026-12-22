@@ -2,24 +2,20 @@ import type { Transition } from "motion/react"
 
 type Bezier = readonly [number, number, number, number]
 
-/** Same curves as the `--ease-*` tokens, for motion and torph. */
+/** The `--ease-*` token curves for motion and torph, plus `sheet`, which only scripted drawers use. */
 export const ease = {
   swift: [0.2, 0, 0, 1],
   snappy: [0.19, 1, 0.22, 1],
-  overshoot: [0.175, 0.885, 0.32, 1.275],
-  anticipate: [1, -0.4, 0.35, 0.95],
   inOut: [0.42, 0, 0.58, 1],
-  outQuint: [0.23, 1, 0.32, 1],
   sheet: [0.32, 0.72, 0, 1],
   quickOut: [0, 0, 0.2, 1]
 } as const satisfies Record<string, Bezier>
 
 export const duration = {
   instant: 0.1,
-  fast: 0.15,
+  fast: 0.12,
   base: 0.15,
   slow: 0.25,
-  morph: 0.2,
   reveal: 0.2
 } as const
 
@@ -31,7 +27,7 @@ export const spring = {
 } as const satisfies Record<string, Transition>
 
 export const transition = {
-  morph: { duration: duration.morph, ease: ease.snappy },
+  morph: { duration: duration.reveal, ease: ease.snappy },
   swift: { duration: duration.base, ease: ease.swift },
   fade: { duration: duration.fast, ease: "easeOut" }
 } as const satisfies Record<string, Transition>

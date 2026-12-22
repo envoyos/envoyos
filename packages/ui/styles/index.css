@@ -16,8 +16,8 @@
   --color-control-hover: lch(96% .5 282);
   --color-control-active: lch(93.483% .5 282);
   --color-text-secondary: lch(18.888% 1.25 282);
-  --color-text-primary: lch(9.794% 0 282);
-  --color-icon-muted: lch(39.176% 1.25 282);
+  --color-text-primary: var(--color-ink);
+  --color-icon-muted: var(--color-icon);
   --color-focus: var(--color-accent-solid);
 
   --color-ink: lch(9.794% 0 282);
@@ -32,7 +32,7 @@
   --color-fg-muted: lch(37.776% 1.25 282);
   --color-fg-subtle: lch(39.176% 1.25 282);
   --color-fg-faint: lch(64.64% 1.25 282);
-  --color-icon: lch(39.176% 1.25 282);
+  --color-icon: var(--color-fg-subtle);
   --color-icon-strong: lch(19.588% 1.25 282);
 
   --color-sidebar: lch(94.44% .5 282);
@@ -153,42 +153,11 @@
 
   --ease-swift: cubic-bezier(0.2, 0, 0, 1);
   --ease-snappy: cubic-bezier(0.19, 1, 0.22, 1);
-  --ease-overshoot: cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  --ease-anticipate: cubic-bezier(1, -0.4, 0.35, 0.95);
   --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
-  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-quick-out: cubic-bezier(0, 0, 0.2, 1);
 
   --animate-spin: spin 0.8s linear infinite;
-  --animate-shimmer: shimmer 1.6s var(--ease-in-out) infinite;
-  --animate-shake: shake 0.32s var(--ease-in-out);
   --animate-pop-in: pop-in 100ms var(--ease-swift) both;
-
-  @keyframes shimmer {
-    from {
-      background-position: 150% 0;
-    }
-    to {
-      background-position: -50% 0;
-    }
-  }
-
-  @keyframes shake {
-    0%,
-    100% {
-      translate: 0;
-    }
-    25% {
-      translate: 4px;
-    }
-    50% {
-      translate: -4px;
-    }
-    75% {
-      translate: 2px;
-    }
-  }
 
   @keyframes pop-in {
     from {

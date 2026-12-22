@@ -1039,15 +1039,7 @@ export const MonitorIcon = /* @__PURE__ */ glyph(
  * @stability unstable
  * @since 0.0.1
  */
-export const Moon = /* @__PURE__ */ glyph("M16.8 12a7.4 7.4 0 0 1-9-9 7.5 7.5 0 1 0 9 9Z")
-
-/**
- * Moon glyph.
- * @category icons
- * @stability unstable
- * @since 0.0.1
- */
-export const MoonIcon = Moon
+export const MoonIcon = /* @__PURE__ */ glyph("M16.8 12a7.4 7.4 0 0 1-9-9 7.5 7.5 0 1 0 9 9Z")
 
 /**
  * MoreHorizontal glyph.
@@ -1153,15 +1145,7 @@ export const PinIcon = /* @__PURE__ */ glyph("M9 2l9 9-4 1-3 4-7-7 4-3zM7 13l-5 
  * @stability unstable
  * @since 0.0.1
  */
-export const Play = /* @__PURE__ */ glyph("M5 3l12 7-12 7z")
-
-/**
- * Play glyph.
- * @category icons
- * @stability unstable
- * @since 0.0.1
- */
-export const PlayIcon = Play
+export const PlayIcon = /* @__PURE__ */ glyph("M5 3l12 7-12 7z")
 
 /**
  * Plug glyph.
@@ -1414,17 +1398,9 @@ export const StoreIcon = /* @__PURE__ */ glyph("M4 10v7h12v-7M2 8l2-5h12l2 5q-2 
  * @stability unstable
  * @since 0.0.1
  */
-export const Sun = /* @__PURE__ */ glyph(
+export const SunIcon = /* @__PURE__ */ glyph(
   "M14 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0M10 1.5V3m0 14v1.5M1.5 10H3m14 0h1.5M4 4l1 1m10 10 1 1M4 16l1-1M15 5l1-1"
 )
-
-/**
- * Sun glyph.
- * @category icons
- * @stability unstable
- * @since 0.0.1
- */
-export const SunIcon = Sun
 
 /**
  * SunMoon glyph.

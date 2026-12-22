@@ -30,7 +30,7 @@ const TIMINGS = [
   },
   {
     name: "Layout",
-    duration: duration.morph * 1000 + " ms",
+    duration: duration.reveal * 1000 + " ms",
     curve: "snappy",
     behavior: "Resize a panel to fit its content."
   }

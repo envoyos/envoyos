@@ -192,11 +192,6 @@ export function DrawerHeader({ className, ...props }: ComponentProps<"div">) {
   return <div {...props} className={cn("flex shrink-0 flex-col gap-1.5 px-6 pt-5 pb-4", className)} />
 }
 
-/**
- * A scroll container clips whatever paints outside its box, so the body keeps 4px of room on top
- * (taken back from the header with a negative margin) for a first row's ring or a focus ring.
- */
-
 export function DrawerTitle({
   className,
   ...props
@@ -225,6 +220,10 @@ export function DrawerDescription({
   )
 }
 
+/**
+ * A scroll container clips whatever paints outside its box, so the body keeps 4px of room on top
+ * (taken back from the header with a negative margin) for a first row's ring or a focus ring.
+ */
 export function DrawerBody({ className, ...props }: ComponentProps<"div">) {
   return (
     <div

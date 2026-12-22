@@ -14,7 +14,10 @@ const surface = "panel-surface bg-panel shadow-card [--surface:var(--color-panel
 /** An outer focus ring would be clipped by the rounded card, so rows draw theirs inside. */
 const insetFocus = "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]"
 
-/** An inset grouped list: a heading, then one card of 56px rows. */
+/**
+ * An inset grouped list: a heading, then one card of 56px rows with a title, a value and a chevron, as in a settings
+ * screen. Use `ItemGroup` instead when rows carry their own actions or descriptions.
+ */
 export function GroupedList({
   title,
   level = 3,

@@ -17,7 +17,7 @@ export const meta: PageMeta = {
 const CURVES = [
   { name: "Controls", curve: ease.swift, duration: duration.fast, use: "Switches and selection changes" },
   { name: "Overlays", curve: ease.quickOut, duration: duration.instant, use: "Menus and popovers" },
-  { name: "Layout", curve: ease.snappy, duration: duration.morph, use: "Panels changing height" },
+  { name: "Layout", curve: ease.snappy, duration: duration.reveal, use: "Panels changing height" },
   { name: "Sheets", curve: ease.sheet, duration: duration.slow, use: "Drawers settling into place" }
 ] as const
 

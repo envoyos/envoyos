@@ -21,7 +21,7 @@ describe("useMediaQuery", () => {
     const before = host.textContent
 
     await page.viewport(500, 768)
-    await act(async () => new Promise((resolve) => requestAnimationFrame(resolve)))
+    await act(async () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
 
     assert.deepStrictEqual([before, host.textContent], ["wide", "narrow"])
   })

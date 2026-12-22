@@ -1,0 +1,38 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 1
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Compose files are generated from the topology and the image pins, so only Dockerfiles are watched.
+  - package-ecosystem: docker
+    directories:
+      - /infrastructure
+      - /infrastructure/portable
+      - /infrastructure/maintenance
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 1
+    groups:
+      images:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Matches minimumReleaseAge and its exclusions in pnpm-workspace.yaml.
+    cooldown:
+      default-days: 1
+      exclude: ["effect", "@effect/*", "@effect-kit/*"]
+    groups:
+      npm:
+        patterns: ["*"]

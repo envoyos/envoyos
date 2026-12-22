@@ -1,3 +1,6 @@
+/**
+ * How saved notification rules choose the delivery channels for a notification.
+ */
 import { assert, it } from "@effect/vitest"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 

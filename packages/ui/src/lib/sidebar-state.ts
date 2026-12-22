@@ -1,4 +1,8 @@
-// State shared by the sidebar's parts: open/closed (persisted), phone vs desktop, and the context.
+/**
+ * State shared by the sidebar's parts: open or closed (persisted), phone or desktop, and the context that carries them.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createContext, use, useCallback, useState } from "react"
 
 import { useMediaQuery } from "./media-query.ts"
@@ -6,9 +10,20 @@ import { useMediaQuery } from "./media-query.ts"
 // Matches Tailwind's `md`: below it the sidebar is an off-canvas sheet.
 const MOBILE_QUERY = "(max-width: 767px)"
 
-/** Whether the viewport is below `md`, where the sidebar becomes a sheet. */
+/**
+ * Whether the viewport is below `md`, where the sidebar becomes a sheet.
+ * @category hooks
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const useMobile = () => useMediaQuery(MOBILE_QUERY)
 
+/**
+ * Reads the persisted open state from `localStorage` under `key`. It returns `fallback` for a null key, a missing entry or blocked storage.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function readStored(key: string | null, fallback: boolean): boolean {
   if (key === null) return fallback
   try {
@@ -20,6 +35,12 @@ export function readStored(key: string | null, fallback: boolean): boolean {
   }
 }
 
+/**
+ * Persists the open state to `localStorage` under `key`. It does nothing for a null key or blocked storage.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function writeStored(key: string | null, open: boolean): void {
   if (key === null) return
   try {
@@ -29,7 +50,12 @@ export function writeStored(key: string | null, open: boolean): void {
   }
 }
 
-/** Open state for a group or item: controlled when `open` is passed, otherwise its own. */
+/**
+ * Open state for a group or item: controlled when `open` is passed, otherwise its own.
+ * @category hooks
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function useOpenState(
   open: boolean | undefined,
   defaultOpen: boolean,
@@ -46,6 +72,12 @@ export function useOpenState(
   return [open ?? own, set] as const
 }
 
+/**
+ * What `useSidebar` returns: desktop and phone open state, whether the rail is collapsed, and a toggle.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export interface SidebarContextValue {
   /** Desktop: expanded (`true`) or the icon rail (`false`). */
   readonly open: boolean
@@ -62,8 +94,20 @@ export interface SidebarContextValue {
   readonly pillId: string
 }
 
+/**
+ * Carries `SidebarContextValue` from the sidebar provider to its parts. It is `null` outside one.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const SidebarContext = createContext<SidebarContextValue | null>(null)
 
+/**
+ * Reads the sidebar's state. It throws outside a `SidebarProvider`.
+ * @category hooks
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function useSidebar(): SidebarContextValue {
   const context = use(SidebarContext)
   if (!context) throw new Error("useSidebar must be used inside a SidebarProvider")

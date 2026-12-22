@@ -1,3 +1,8 @@
+/**
+ * Context menu parts. They reuse the dropdown menu parts and add a trigger that opens at the pointer.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { Menu, MenuContextTrigger } from "@ui-sdk/react/menu"
@@ -32,6 +37,12 @@ export {
   Menu as ContextMenu
 }
 
+/**
+ * Props for `ContextMenuTrigger`. Every other prop passes through to the trigger area.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ContextMenuTriggerProps =
   & Omit<
     ComponentProps<typeof MenuContextTrigger>,
@@ -41,7 +52,12 @@ export type ContextMenuTriggerProps =
     readonly className?: string
   }
 
-/** The area that opens the menu on right-click or long press. Focusable, so Shift+F10 opens it too. */
+/**
+ * The area that opens the menu on right-click or long press. Focusable, so Shift+F10 opens it too.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ContextMenuTrigger({ className, tabIndex = 0, ...props }: ContextMenuTriggerProps) {
   return (
     <MenuContextTrigger
@@ -55,7 +71,12 @@ export function ContextMenuTrigger({ className, tabIndex = 0, ...props }: Contex
   )
 }
 
-/** Opens at the pointer, so no offset from a trigger. */
+/**
+ * Opens at the pointer, so no offset from a trigger.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ContextMenuContent({
   sideOffset = 2,
   align = "start",

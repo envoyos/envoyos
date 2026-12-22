@@ -1,3 +1,8 @@
+/**
+ * Resizable panels separated by draggable handles.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import {
@@ -8,6 +13,12 @@ import {
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * Root that lays its panels out side by side, or stacked when its orientation is vertical. It fills its parent.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Resizable({
   className,
   ...props
@@ -23,6 +34,12 @@ export function Resizable({
   )
 }
 
+/**
+ * One panel in a `Resizable` group. It clips its content.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ResizablePanel({
   className,
   ...props
@@ -30,7 +47,12 @@ export function ResizablePanel({
   return <ResizablePanelPrimitive {...props} className={cn("min-w-0 overflow-hidden", className)} />
 }
 
-/** A hairline with a grip that appears on hover and turns accent while dragging. */
+/**
+ * A hairline with a grip that appears on hover and turns accent while dragging.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ResizableHandle({
   className,
   ...props

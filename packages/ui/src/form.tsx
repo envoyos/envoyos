@@ -1,3 +1,8 @@
+/**
+ * A form that combines the browser's constraints with your own validation, shows errors on each field and in a summary, and tracks pending submits.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -21,13 +26,28 @@ import { Field, FieldError, type FieldProps } from "./field.tsx"
 import { cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 
-/** The form's values by field name. A name submitted more than once, like a checkbox group, is a list. */
+/**
+ * The form's values by field name. A name submitted more than once, like a checkbox group, is a list.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type FormValues = Readonly<Record<string, FormDataEntryValue | ReadonlyArray<FormDataEntryValue>>>
 
-/** A message per field name; `undefined` means the field is fine. */
+/**
+ * A message per field name; `undefined` means the field is fine.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type FormFieldErrors = Readonly<Record<string, string | undefined>>
 
-/** What a submit handler can return when the server says no. */
+/**
+ * What a submit handler can return when the server says no.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export interface FormIssues {
   readonly fields?: FormFieldErrors
   /** A problem with the whole form, like "Couldn't reach the server". */
@@ -43,7 +63,12 @@ interface FormState {
 
 const FormContext = createContext<FormState | null>(null)
 
-/** The form's errors and pending state, for parts of your own. */
+/**
+ * The form's errors and pending state, for parts of your own.
+ * @category hooks
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function useForm(): FormState {
   const state = use(FormContext)
   if (!state) throw new Error("useForm must be used inside a Form")
@@ -96,6 +121,12 @@ function controlOf(form: HTMLFormElement, name: string): HTMLElement | null {
   return named instanceof HTMLElement ? named : null
 }
 
+/**
+ * Props for `Form`. Every `form` prop passes through except `onSubmit`, which receives the values.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type FormProps = Omit<ComponentProps<"form">, "onSubmit"> & {
   /**
    * Checks the values before submitting and returns a message per invalid field. It runs after the
@@ -113,6 +144,9 @@ export type FormProps = Omit<ComponentProps<"form">, "onSubmit"> & {
 /**
  * A form without a form library: native constraints plus your `validate`, errors on each
  * `FormField`, a summary, and focus moved to the first invalid field. Editing a field clears its error.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Form({ validate, onSubmit, onInput, onChange, onReset, className, children, ...props }: FormProps) {
   const [errors, setErrors] = useState<FormFieldErrors>({})
@@ -246,11 +280,20 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
 
 const FieldNameContext = createContext<string>("")
 
+/**
+ * Props for `FormField`. `name` is required and ties the field to its error.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type FormFieldProps = Omit<FieldProps, "name" | "invalid"> & { readonly name: string }
 
 /**
  * A `Field` wired to the form: its control gets `aria-invalid` and is described by the error, and
  * the field shakes once when an error arrives. Put a `FormFieldError` inside.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function FormField({ name, ...props }: FormFieldProps) {
   const { errors } = useForm()
@@ -266,7 +309,12 @@ export function FormField({ name, ...props }: FormFieldProps) {
   )
 }
 
-/** The field's message from the form, under its control. */
+/**
+ * The field's message from the form, under its control.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function FormFieldError({ className }: { readonly className?: string }) {
   const name = use(FieldNameContext)
   const { errors } = useForm()
@@ -277,9 +325,20 @@ export function FormFieldError({ className }: { readonly className?: string }) {
   )
 }
 
+/**
+ * Props for `FormSubmit`. Every `Button` prop passes through except `type` and `loading`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type FormSubmitProps = Omit<ButtonProps, "type" | "loading">
 
-/** The submit button. It shows the spinner while `onSubmit` is pending, keeping its width. */
+/**
+ * The submit button. It shows the spinner while `onSubmit` is pending, keeping its width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function FormSubmit(props: FormSubmitProps) {
   const { pending } = useForm()
   return <Button {...props} type="submit" loading={pending} />
@@ -295,6 +354,12 @@ const SUMMARY_IN = {
 } as const
 const SUMMARY_STILL = { initial: false, transition: { duration: 0 } } as const
 
+/**
+ * Props for `FormSummary`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type FormSummaryProps = {
   readonly className?: string
   /** List field errors only when there are at least this many; form errors always show. */
@@ -310,6 +375,9 @@ function defaultTitle(count: number): ReactNode {
 /**
  * Every problem in one place, announced as it appears: the form's own error, then each field's
  * message as a button that takes you to the field.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function FormSummary({ className, minErrors = 2, title = defaultTitle }: FormSummaryProps) {
   const { errors, formError, focusField } = useForm()

@@ -1,3 +1,8 @@
+/**
+ * Wrappers that animate size and content changes between steps of a flow.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react"
@@ -5,7 +10,12 @@ import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion
 import { cn } from "./lib/cn.ts"
 import { INSTANT, transition } from "./lib/motion.ts"
 
-/** Animates its own height to whatever its children measure, so a tray grows and shrinks between steps. */
+/**
+ * Animates its own height to whatever its children measure, so a tray grows and shrinks between steps.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function MorphHeight({
   children,
   className
@@ -57,7 +67,12 @@ const swap: Variants = {
   exit: { opacity: 0, transition: transition.fade }
 }
 
-/** Use a negative direction for back navigation. */
+/**
+ * Use a negative direction for back navigation.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function MorphSwap({
   id,
   direction = 1,

@@ -1,14 +1,32 @@
+/**
+ * Divider line, with optional centered text.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { Separator as SeparatorPrimitive } from "@ui-sdk/react/separator"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * Props for `Separator`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SeparatorProps = ClassNameProp<ComponentProps<typeof SeparatorPrimitive>> & {
   /** Text in the middle of a horizontal rule, like "or". */
   readonly label?: ReactNode
 }
 
+/**
+ * A hairline rule. With `label` on a horizontal separator it draws a rule on each side of the text. A vertical
+ * separator ignores `label`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Separator({ className, label, orientation, ...props }: SeparatorProps) {
   const line = cn(
     "shrink-0 bg-hairline data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",

@@ -1,3 +1,8 @@
+/**
+ * A confirmation dialog for actions that can't be undone, built on the alert dialog primitive, with a danger-toned trigger and answer buttons.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, type ReactNode, useCallback } from "react"
 
 import {
@@ -21,8 +26,20 @@ export { AlertDialogHoldAction } from "./alert-dialog-hold.tsx"
 
 type ButtonLook = VariantProps<typeof buttonVariants>
 
+/**
+ * Groups the trigger and content of a dialog that asks the user to confirm or cancel. It holds the open state.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const AlertDialog = AlertDialogRoot
 
+/**
+ * Props for `AlertDialogTrigger`. The `Button` look props apply only when `render` is not set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AlertDialogTriggerProps =
   & Omit<
     ComponentProps<typeof AlertDialogTriggerPrimitive>,
@@ -35,6 +52,9 @@ export type AlertDialogTriggerProps =
  * Opens the alert dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it. Unlike the other triggers, which default to `secondary`, it defaults to
  * `danger-soft`, because an alert dialog asks about something that can't be undone.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function AlertDialogTrigger({
   className,
@@ -52,6 +72,12 @@ export function AlertDialogTrigger({
   )
 }
 
+/**
+ * Props for `AlertDialogContent`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AlertDialogContentProps =
   & Omit<
     ComponentProps<typeof AlertDialogContentPrimitive>,
@@ -59,6 +85,12 @@ export type AlertDialogContentProps =
   >
   & { readonly className?: string; readonly children?: ReactNode }
 
+/**
+ * The dialog surface. It renders its own backdrop and a panel at most 480px wide that scrolls when the content is taller than the viewport.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AlertDialogContent({ className, children, ...props }: AlertDialogContentProps) {
   return (
     <>
@@ -79,6 +111,12 @@ const MEDIA_TONE = {
   neutral: "bg-field text-icon-strong"
 } as const
 
+/**
+ * Top section of the dialog. `icon` is pinned at the start in a small tinted square colored by `tone` (`danger` by default), and the text indents to make room.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AlertDialogHeader({
   className,
   icon,
@@ -109,6 +147,12 @@ export function AlertDialogHeader({
   )
 }
 
+/**
+ * The dialog's accessible name. It is read when the dialog opens.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AlertDialogTitle({
   className,
   ...props
@@ -124,6 +168,12 @@ export function AlertDialogTitle({
   )
 }
 
+/**
+ * The dialog's accessible description, read after the title.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AlertDialogDescription({
   className,
   ...props
@@ -136,10 +186,22 @@ export function AlertDialogDescription({
   )
 }
 
+/**
+ * Row for the answer buttons, aligned to the end. It wraps on narrow screens.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
   return <div {...props} className={cn("flex shrink-0 flex-wrap items-center justify-end gap-2 p-5", className)} />
 }
 
+/**
+ * Props for `AlertDialogCancel` and `AlertDialogAction`. The `Button` look props apply only when `render` is not set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AlertDialogCloseProps =
   & Omit<
     ComponentProps<typeof AlertDialogClosePrimitive>,
@@ -151,6 +213,9 @@ export type AlertDialogCloseProps =
 /**
  * The declining answer. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function AlertDialogCancel({
   className,
@@ -171,6 +236,9 @@ export function AlertDialogCancel({
 /**
  * The agreeing answer. Its `value` is "confirm", which `createConfirm()` resolves `true` for. With `render`,
  * the rendered element keeps its own look; `variant`, `size`, `shape` and `block` apply only without it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function AlertDialogAction({
   className,

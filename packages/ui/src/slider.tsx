@@ -1,3 +1,8 @@
+/**
+ * A slider for choosing a number or a range, with a value bubble above each thumb.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, useCallback, useMemo } from "react"
 
 import { Slider as SliderRoot, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider"
@@ -15,6 +20,12 @@ const BUBBLE = [
   "group-data-dragging/thumb:translate-y-0 group-data-dragging/thumb:scale-100 group-data-dragging/thumb:opacity-100"
 ].join(" ")
 
+/**
+ * Props for `Slider`. Pass an array as `value` or `defaultValue` for a range, with one thumb per entry.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SliderProps = Omit<ComponentProps<typeof SliderRoot>, "className" | "children"> & {
   readonly className?: string
   /** How the bubble above each thumb writes its value. Screen readers announce the same text. */
@@ -27,7 +38,12 @@ const SINGLE_LABELS = ["Value"] as const
 const RANGE_LABELS = ["Start", "End"] as const
 const plain = (value: number) => String(value)
 
-/** The thumb grows while dragged and a bubble with the value rides above it. */
+/**
+ * The thumb grows while dragged and a bubble with the value rides above it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Slider({
   className,
   formatValue,

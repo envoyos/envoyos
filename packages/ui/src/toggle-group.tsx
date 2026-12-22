@@ -1,3 +1,8 @@
+/**
+ * A group of toggles that share one value, in a well or joined into one bar.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, createContext, use, useMemo } from "react"
 
 import { Toggle as TogglePrimitive, ToggleGroup as ToggleGroupPrimitive } from "@ui-sdk/react/toggle"
@@ -60,6 +65,13 @@ const joined = [
   "data-pressed:focus-visible:z-10 data-pressed:focus-visible:shadow-[inset_0_0_0_1px_var(--color-focus)]"
 ].join(" ")
 
+/**
+ * Props for `ToggleGroup`. `variant`, `size` and `tone` default to `ghost`, `md` and `accent`. Changing the value
+ * fires a selection haptic.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ToggleGroupProps = ClassNameProp<ComponentProps<typeof ToggleGroupPrimitive>> & {
   readonly variant?: Variant
   readonly size?: Size
@@ -70,6 +82,9 @@ export type ToggleGroupProps = ClassNameProp<ComponentProps<typeof ToggleGroupPr
 /**
  * Toggles that share one value: one pressed at a time, or several with `multiple`. One tab stop,
  * arrow keys between them. Variant, size and tone reach every `ToggleGroupItem` inside.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function ToggleGroup({
   variant = "ghost",
@@ -93,6 +108,12 @@ export function ToggleGroup({
   )
 }
 
+/**
+ * Props for `ToggleGroupItem`. `value` is required. `tone` overrides the group's tone for this item.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ToggleGroupItemProps =
   & Omit<ComponentProps<typeof TogglePrimitive>, "className" | "value">
   & {
@@ -101,7 +122,12 @@ export type ToggleGroupItemProps =
     readonly tone?: Tone
   }
 
-/** One toggle in the group. An icon-only item needs an `aria-label`. */
+/**
+ * One toggle in the group. An icon-only item needs an `aria-label`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToggleGroupItem({ className, tone, ...props }: ToggleGroupItemProps) {
   const look = use(GroupContext)
   return (

@@ -1,3 +1,8 @@
+/**
+ * A numeric field with decrement and increment buttons and an optional scrubbable unit.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, useCallback, useId } from "react"
 
 import {
@@ -26,6 +31,12 @@ const STEP = [
 // Each stepper fills the well's height less its 4px inset, so the corners nest at every size.
 const STEP_SIZE = { sm: "size-5", md: "size-6 pointer-coarse:size-9", lg: "size-8 pointer-coarse:size-9" } as const
 
+/**
+ * Props for `NumberInput`. `size` is `md` by default.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type NumberInputProps =
   & Omit<
     ComponentProps<typeof NumberInputRoot>,
@@ -46,6 +57,9 @@ export type NumberInputProps =
 /**
  * Steppers repeat while held, the wheel steps while focused, and the unit scrubs on drag. The unit also describes
  * the input, so "4" reads as "4, seats". Accessible-name and description props land on the input, not the wrapper.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function NumberInput({
   className,

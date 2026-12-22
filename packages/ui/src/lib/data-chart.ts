@@ -1,3 +1,9 @@
+/**
+ * Pure geometry and number helpers shared by the charts.
+ * @stability unstable
+ * @since 0.0.1
+ * @category charts
+ */
 export interface Point {
   readonly x: number
   readonly y: number
@@ -6,6 +12,9 @@ export interface Point {
 /**
  * Rounds a maximum up to 1, 2, 2.5 or 5 times a power of ten so gridlines land on even numbers. An empty,
  * zero or non-finite series gets `steps`, so the axis still draws one unit per gridline.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
  */
 export function niceMax(value: number, steps = 4): number {
   if (!(Number.isFinite(value) && value > 0)) {
@@ -17,13 +26,18 @@ export function niceMax(value: number, steps = 4): number {
   return unit * power * steps
 }
 
+/**
+ * Evenly spaced axis values from 0 to `max`, `steps + 1` of them.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ticks(max: number, steps = 4): ReadonlyArray<number> {
   return Array.from({ length: steps + 1 }, (_, index) => (max / steps) * index)
 }
 
 /**
  * Draws a smooth path through points ordered by x. Each segment stays between its endpoint values.
- *
  * @stability unstable
  * @category charts
  * @since 0.0.1
@@ -74,7 +88,6 @@ export function smoothPath(points: ReadonlyArray<Point>): string {
 /**
  * Whole percentages of the total for each value, rounded by largest remainder so they add up to exactly 100.
  * Every share is 0 when the total is not positive.
- *
  * @stability unstable
  * @category charts
  * @since 0.0.1
@@ -99,7 +112,12 @@ export function percentShares(values: ReadonlyArray<number>): ReadonlyArray<numb
   return shares
 }
 
-/** Every nth label, so an axis never shows more than `max`. */
+/**
+ * Every nth label, so an axis never shows more than `max`.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function sparseLabels(count: number, max: number): ReadonlySet<number> {
   if (count <= 0) {
     return new Set()
@@ -121,6 +139,12 @@ export function sparseLabels(count: number, max: number): ReadonlySet<number> {
 // Built once in the reader's locale; formatting every tick would otherwise build a formatter each time.
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
 
+/**
+ * Formats a number compactly in the reader's locale, like 1.2K, with at most one decimal.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function compactNumber(value: number): string {
   return compact.format(value)
 }

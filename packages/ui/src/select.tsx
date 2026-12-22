@@ -1,3 +1,8 @@
+/**
+ * A dropdown for choosing a value from a list, with optional search, groups and item icons.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -31,8 +36,20 @@ import {
   listSeparator
 } from "./lib/select-styles.ts"
 
+/**
+ * Root that holds the value and open state of a select.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const Select = SelectRoot
 
+/**
+ * The select's visible label.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectLabel({
   className,
   ...props
@@ -45,6 +62,12 @@ export function SelectLabel({
   )
 }
 
+/**
+ * Props for `SelectTrigger`. `size` picks the field height.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SelectTriggerProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children">
@@ -55,7 +78,12 @@ export type SelectTriggerProps =
     readonly children?: ReactNode
   }
 
-/** A field-styled button that shows the value and a chevron that turns as the list opens. */
+/**
+ * A field-styled button that shows the value and a chevron that turns as the list opens.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectTrigger({
   className,
   size,
@@ -79,8 +107,20 @@ export function SelectTrigger({
   )
 }
 
+/**
+ * The text of the chosen value inside a custom `SelectTrigger`. It shows a placeholder when nothing is chosen.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const SelectValue = SelectValuePrimitive
 
+/**
+ * Props for `SelectContent`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SelectContentProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof SelectContentPrimitive>, "children">
@@ -89,6 +129,12 @@ export type SelectContentProps =
     readonly children?: ReactNode
   }
 
+/**
+ * The popup list that holds the items. It is offset from the trigger by the kit's standard popup gap.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectContent({
   className,
   children,
@@ -102,6 +148,12 @@ export function SelectContent({
   )
 }
 
+/**
+ * Props for `SelectItem`. `icon` shows before the text.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SelectItemProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof SelectItemPrimitive>, "children">
@@ -111,6 +163,12 @@ export type SelectItemProps =
     readonly icon?: ReactNode
   }
 
+/**
+ * One choice. It plays a selection haptic when pressed and shows a check while chosen.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectItem({ className, children, icon, onClick, ...props }: SelectItemProps) {
   const press = useHapticHandler("selection", onClick)
   return (
@@ -126,6 +184,12 @@ export function SelectItem({ className, children, icon, onClick, ...props }: Sel
   )
 }
 
+/**
+ * Groups related items under a `SelectGroupLabel`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectGroup({
   className,
   ...props
@@ -133,6 +197,12 @@ export function SelectGroup({
   return <SelectGroupPrimitive {...props} className={cn("py-0.5", className)} />
 }
 
+/**
+ * The heading of a `SelectGroup`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectGroupLabel({
   className,
   ...props
@@ -140,6 +210,12 @@ export function SelectGroupLabel({
   return <SelectGroupLabelPrimitive {...props} className={cn(listGroupLabel, className)} />
 }
 
+/**
+ * A line between items or groups.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectSeparator({
   className,
   ...props
@@ -147,6 +223,12 @@ export function SelectSeparator({
   return <SelectSeparatorPrimitive {...props} className={cn(listSeparator, className)} />
 }
 
+/**
+ * A search input pinned to the top of the list that filters the items as you type. Its label defaults to "Search".
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectSearch({
   className,
   ...props
@@ -168,6 +250,12 @@ export function SelectSearch({
   )
 }
 
+/**
+ * The message shown when the search matches no item.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SelectEmpty({
   className,
   ...props

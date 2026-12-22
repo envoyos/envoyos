@@ -25,7 +25,14 @@ const BAR = {
   transition: { type: "spring", stiffness: 520, damping: 38 }
 } as const
 
-/** @internal */
+/**
+ * Floating bar at the bottom of the table that shows the selected count, the caller's bulk actions and a clear
+ * button. It animates in and out, and when it closes with focus inside it, focus returns to the table.
+ * @internal
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BulkBar<TData extends RowData>({
   selected,
   actions,

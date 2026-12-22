@@ -1,3 +1,8 @@
+/**
+ * Carousel parts: the root, viewport, slides, arrows, controls row and page dots.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -15,10 +20,22 @@ import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
+/**
+ * The carousel root. It lays out the viewport and the controls row in a column.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Carousel({ className, ...props }: ClassNameProp<ComponentProps<typeof CarouselRoot>>) {
   return <CarouselRoot {...props} className={cn("group/carousel relative flex w-full flex-col gap-4", className)} />
 }
 
+/**
+ * The scrolling window over the slides. It hides overflow and shows a grabbing cursor while dragging.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CarouselViewport({
   className,
   ...props
@@ -34,6 +51,12 @@ export function CarouselViewport({
   )
 }
 
+/**
+ * The track that holds the slides. It runs horizontally, or vertically when the carousel is vertical.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CarouselContent({
   className,
   ...props
@@ -53,6 +76,9 @@ export function CarouselContent({
  *
  * The depth is drawn on an inner frame, never the slide: a scaled slide shrinks the viewport's
  * scroll width, so the last page could never be reached and the slides would jitter against the end.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function CarouselItem({
   className,
@@ -76,6 +102,13 @@ export function CarouselItem({
 const ARROW =
   "relative grid size-8 shrink-0 place-items-center surface-control rounded-md text-fg-muted outline-none transition-[opacity,background-color] duration-180 ease-snappy hover:duration-0 hover:bg-control-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35  pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
 
+/**
+ * The arrow that goes to the previous page. It dims at the start instead of disappearing, and is named "Previous"
+ * unless `labels.previous` is set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CarouselPrevious({
   className,
   ...props
@@ -89,6 +122,13 @@ export function CarouselPrevious({
   )
 }
 
+/**
+ * The arrow that goes to the next page. It dims at the end instead of disappearing, and is named "Next" unless
+ * `labels.next` is set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CarouselNext({
   className,
   ...props
@@ -104,6 +144,9 @@ export function CarouselNext({
 
 /**
  * The row under the slides: Previous, the dots and Next, spread across the carousel's width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function CarouselControls(
   { className, children }: { readonly className?: string; readonly children?: ReactNode }
@@ -111,7 +154,12 @@ export function CarouselControls(
   return <div className={cn("flex items-center justify-between gap-3", className)}>{children}</div>
 }
 
-/** Dots that stretch into a pill for the current page. */
+/**
+ * Dots that stretch into a pill for the current page.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CarouselDots({
   count,
   className

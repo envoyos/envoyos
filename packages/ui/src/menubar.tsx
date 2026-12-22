@@ -1,3 +1,8 @@
+/**
+ * A horizontal bar of menus, such as File and Edit. The menu parts are the dropdown menu's.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { MenuTrigger } from "@ui-sdk/react/menu"
@@ -20,8 +25,20 @@ export {
   DropdownMenuSubTrigger as MenubarSubTrigger
 } from "./dropdown-menu.tsx"
 
+/**
+ * Props for `Menubar`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type MenubarProps = ClassNameProp<ComponentProps<typeof MenubarPrimitive>>
 
+/**
+ * The bar that holds the menus. Arrow keys move between its triggers. It lays out vertically when its orientation is vertical.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Menubar({ className, ...props }: MenubarProps) {
   return (
     <MenubarPrimitive
@@ -34,8 +51,20 @@ export function Menubar({ className, ...props }: MenubarProps) {
   )
 }
 
+/**
+ * Props for `MenubarTrigger`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type MenubarTriggerProps = ClassNameProp<ComponentProps<typeof MenuTrigger>>
 
+/**
+ * A button in the bar that opens one menu.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function MenubarTrigger({ className, ...props }: MenubarTriggerProps) {
   return (
     <MenuTrigger

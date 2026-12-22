@@ -1,3 +1,9 @@
+/**
+ * Combobox parts: a searchable field with a filtered popup list, single or multiple selection, and removable
+ * chips.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -36,7 +42,12 @@ import {
   listPopup
 } from "./lib/select-styles.ts"
 
-/** The popup anchors to the whole field, not the inner input, so it matches the field's width. */
+/**
+ * The popup anchors to the whole field, not the inner input, so it matches the field's width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const Combobox = ((props: ComponentProps<typeof ComboboxRoot>) => (
   <FieldAnchorProvider>
     <ComboboxRoot {...props} />
@@ -44,6 +55,12 @@ export const Combobox = ((props: ComponentProps<typeof ComboboxRoot>) => (
 )) as typeof ComboboxRoot
 export { ComboboxValue }
 
+/**
+ * The label above the field.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxLabel({
   className,
   ...props
@@ -56,7 +73,12 @@ export function ComboboxLabel({
   )
 }
 
-/** The field shell: wraps the input (or chips) and the trailing clear and chevron buttons. */
+/**
+ * The field shell: wraps the input (or chips) and the trailing clear and chevron buttons.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxField({
   className,
   children
@@ -80,6 +102,12 @@ export function ComboboxField({
   )
 }
 
+/**
+ * The text input that filters the list.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxInput({
   className,
   ...props
@@ -98,6 +126,13 @@ export function ComboboxInput({
 const iconButton =
   "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink focus-ring"
 
+/**
+ * A chevron button that opens the list. It is named "Show options" unless `labels.showOptions` is set, and the
+ * chevron flips while open.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxTrigger({
   className,
   ...props
@@ -118,6 +153,12 @@ export function ComboboxTrigger({
   )
 }
 
+/**
+ * A button that clears the value. It is named "Clear" unless `labels.clear` is set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxClear({
   className,
   ...props
@@ -135,6 +176,12 @@ export function ComboboxClear({
   )
 }
 
+/**
+ * The row that holds the chips of a `multiple` combobox, along with the input.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxChips({
   className,
   ...props
@@ -150,6 +197,13 @@ export function ComboboxChips({
   )
 }
 
+/**
+ * A removable chip for one selected value. Its remove button is named after the chip's text, which is `children`
+ * when that is a string and `aria-label` otherwise.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxChip({
   className,
   children,
@@ -198,11 +252,22 @@ function renderChips(state: ChipsState) {
   ))
 }
 
-/** Renders the selected values of a `multiple` combobox as removable chips. */
+/**
+ * Renders the selected values of a `multiple` combobox as removable chips.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxValueChips() {
   return <ComboboxValue>{renderChips}</ComboboxValue>
 }
 
+/**
+ * The popup that holds the list. It anchors to the whole field when inside a `Combobox`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxContent({
   className,
   children,
@@ -224,8 +289,20 @@ export function ComboboxContent({
   )
 }
 
+/**
+ * The list of options inside the popup. This is the primitive list, unchanged.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const ComboboxList = ComboboxListPrimitive
 
+/**
+ * Props for `ComboboxItem`. `icon` shows before the text.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ComboboxItemProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof ComboboxItemPrimitive>, "children">
@@ -235,6 +312,12 @@ export type ComboboxItemProps =
     readonly icon?: ReactNode
   }
 
+/**
+ * One option. It shows a check when selected, truncates long text, and fires a selection haptic on press.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxItem({ className, children, icon, onClick, ...props }: ComboboxItemProps) {
   const press = useHapticHandler("selection", onClick)
   return (
@@ -250,6 +333,12 @@ export function ComboboxItem({ className, children, icon, onClick, ...props }: C
   )
 }
 
+/**
+ * A group of related options.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxGroup({
   className,
   ...props
@@ -257,6 +346,12 @@ export function ComboboxGroup({
   return <ComboboxGroupPrimitive {...props} className={cn("py-0.5", className)} />
 }
 
+/**
+ * The heading for a `ComboboxGroup`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxGroupLabel({
   className,
   ...props
@@ -264,6 +359,12 @@ export function ComboboxGroupLabel({
   return <ComboboxGroupLabelPrimitive {...props} className={cn(listGroupLabel, className)} />
 }
 
+/**
+ * The message shown when no option matches the search.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ComboboxEmpty({
   className,
   ...props

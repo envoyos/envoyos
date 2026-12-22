@@ -1,3 +1,8 @@
+/**
+ * Dropdown menu and its parts. Wraps the UI SDK menu with the kit's surfaces, haptics and checkable items.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, createContext, type ReactNode, use, useCallback } from "react"
 
 import {
@@ -35,6 +40,9 @@ import {
 /**
  * `theme` follows the page (white in light, raised grey in dark). `dark` keeps the menu dark in both
  * themes by re-valuing the tokens inside it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export type MenuTone = "theme" | "dark"
 
@@ -42,15 +50,33 @@ const ToneContext = createContext<MenuTone>("theme")
 
 export { MenuGroup as DropdownMenuGroup, MenuRadioGroup as DropdownMenuRadioGroup, MenuSub as DropdownMenuSub }
 
+/**
+ * Props for `DropdownMenu`. `presentation` defaults to `auto`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DropdownMenuProps = ComponentProps<typeof Menu>
 
-/** Becomes a bottom sheet on small touch screens unless `presentation` says otherwise. */
+/**
+ * Becomes a bottom sheet on small touch screens unless `presentation` says otherwise.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenu({ presentation = "auto", ...props }: DropdownMenuProps) {
   return <Menu presentation={presentation} {...props} />
 }
 
 type ButtonLook = VariantProps<typeof buttonVariants>
 
+/**
+ * Props for `DropdownMenuTrigger`. Button look props apply only when `render` is not set. `bare` drops the button
+ * look and keeps only a focus ring.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DropdownMenuTriggerProps =
   & Omit<
     ComponentProps<typeof MenuTriggerPrimitive>,
@@ -70,6 +96,12 @@ const OPEN_LOOK: Partial<Record<NonNullable<ButtonLook["variant"]>, string>> = {
   accent: "data-open:bg-accent-200"
 }
 
+/**
+ * Opens the menu. It looks like a button and holds its hover color while the menu is open.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuTrigger({
   className,
   variant = "secondary",
@@ -106,6 +138,12 @@ function toneClass(tone: MenuTone) {
   return tone === "dark" ? "dark" : undefined
 }
 
+/**
+ * Props for `DropdownMenuContent`. `tone` defaults to `theme`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DropdownMenuContentProps =
   & Omit<
     ComponentProps<typeof MenuContentPrimitive>,
@@ -117,6 +155,13 @@ export type DropdownMenuContentProps =
     readonly tone?: MenuTone
   }
 
+/**
+ * The menu popup. It offsets from its trigger, keeps 8px from the viewport edge, scrolls when taller than the
+ * space available, and passes `tone` to submenus.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuContent({
   className,
   children,
@@ -139,6 +184,12 @@ export function DropdownMenuContent({
   )
 }
 
+/**
+ * Popup for a submenu. It uses the tone of the parent `DropdownMenuContent`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuSubContent({
   className,
   children,
@@ -170,6 +221,12 @@ const itemBase = cn(
   "[&_[data-slot=menu-shortcut]]:ms-auto [&_[data-slot=menu-shortcut]]:ps-5 [&_[data-slot=menu-shortcut]]:text-[13px] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:tracking-[0.02em] [&_[data-slot=menu-shortcut]]:text-fg-subtle [&_[data-slot=menu-shortcut]]:tabular"
 )
 
+/**
+ * Props for `DropdownMenuItem`. `icon` leads the label.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DropdownMenuItemProps =
   & Omit<
     ComponentProps<typeof MenuItemPrimitive>,
@@ -181,6 +238,12 @@ export type DropdownMenuItemProps =
     readonly icon?: ReactNode
   }
 
+/**
+ * A menu action. Selecting it plays a selection haptic, or a nudge when `destructive`, then calls `onSelect`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuItem({
   className,
   icon,
@@ -239,6 +302,13 @@ function CheckboxMark({ elevated = false }: { elevated?: boolean }) {
   )
 }
 
+/**
+ * A menu item with a checkbox mark. `indicator` puts the mark at the `start` or the `end` of the row and defaults
+ * to `end`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuCheckboxItem({
   indicator = "end",
   className,
@@ -260,6 +330,12 @@ export function DropdownMenuCheckboxItem({
   )
 }
 
+/**
+ * A menu item in a radio group, with a check mark at the end when selected.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuRadioItem({
   className,
   children,
@@ -280,6 +356,12 @@ export function DropdownMenuRadioItem({
   )
 }
 
+/**
+ * An item that opens a submenu. It shows a chevron at the end that flips in right-to-left layouts.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuSubTrigger({
   className,
   children,
@@ -317,7 +399,12 @@ function focusMenuSearch(input: HTMLInputElement | null) {
   return () => cancelAnimationFrame(frame)
 }
 
-/** Search a menu without sending text input to the menu typeahead. */
+/**
+ * Search a menu without sending text input to the menu typeahead.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuSearch({ value, onChange, placeholder, shortcut }: {
   value: string
   onChange: (value: string) => void
@@ -352,6 +439,12 @@ export function DropdownMenuSearch({ value, onChange, placeholder, shortcut }: {
   )
 }
 
+/**
+ * Heading for a group of menu items.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuLabel({
   className,
   ...props
@@ -359,6 +452,12 @@ export function DropdownMenuLabel({
   return <MenuGroupLabelPrimitive {...props} className={cn(menuLabel, className)} />
 }
 
+/**
+ * A divider between groups of menu items.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DropdownMenuSeparator({
   className,
   ...props

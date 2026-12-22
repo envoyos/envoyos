@@ -44,7 +44,6 @@ import { spring } from "../lib/motion.ts"
 
 /**
  * The TanStack Table features every DataTable uses: sorting, filtering, visibility, selection and pagination.
- *
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -70,7 +69,6 @@ export const dataTableFeatures = tableFeatures({
 
 /**
  * The type of `dataTableFeatures`.
- *
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -78,7 +76,6 @@ export const dataTableFeatures = tableFeatures({
 export type DataTableFeatures = typeof dataTableFeatures
 /**
  * A row of a DataTable, as `bulkActions` and cells receive it.
- *
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -86,7 +83,6 @@ export type DataTableFeatures = typeof dataTableFeatures
 export type DataTableRow<TData extends RowData> = Row<DataTableFeatures, TData>
 /**
  * What a column's `cell` renderer receives.
- *
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -100,7 +96,6 @@ export type DataTableCellContext<TData extends RowData, TValue = unknown> = Cell
 type AnyColumn<T extends RowData> = ColumnDef<DataTableFeatures, T, any>
 /**
  * The columns a DataTable takes, as built with `dataTableColumns`.
- *
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -109,7 +104,6 @@ export type DataTableColumns<TData extends RowData> = ReadonlyArray<AnyColumn<TD
 
 /**
  * A column helper typed for the DataTable's features. Build columns with its `accessor` and `display`.
- *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -120,14 +114,15 @@ export function dataTableColumns<TData extends RowData>(): ColumnHelper<DataTabl
 
 /**
  * The table's debounced search, for `Highlight`.
- *
  * @internal
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
  */
 export const QueryContext = createContext("")
 
 /**
  * Bolds the part of `text` that matches the table's search.
- *
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -152,7 +147,13 @@ export function Highlight({ text }: { readonly text: string }) {
   )
 }
 
-/** @internal */
+/**
+ * A header of any column in a DataTable, with `unknown` cell values.
+ * @internal
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AnyHeader<TData extends RowData> = Header<DataTableFeatures, TData, unknown>
 
 // Acts on the current page only, so the owner never selects rows they have not seen. A virtual table's
@@ -198,8 +199,14 @@ function SelectRow<TData extends RowData>({
   )
 }
 
-/** @internal */
 // Each checkbox is named after its row, so a screen reader hears "Select Alpha", not N times "Select row".
+/**
+ * Builds the checkbox column. The header selects every row on the current page, and each row checkbox is named from `rowLabel` for screen readers. The column can't be sorted, hidden or searched.
+ * @internal
+ * @category constructors
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function selectionColumn<TData extends RowData>(rowLabel: (row: TData) => string) {
   return dataTableColumns<TData>().display({
     id: "select",
@@ -215,7 +222,13 @@ const ARROW_UP = { rotate: 0, opacity: 1 } as const
 const ARROW_DOWN = { rotate: 180, opacity: 1 } as const
 const ARROW_IDLE = { rotate: 0, opacity: 0 } as const
 
-/** @internal */
+/**
+ * A button around a header's content that toggles its sort. The arrow rotates for descending and hides while unsorted.
+ * @internal
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SortableHeader<TData extends RowData>({
   header,
   children
@@ -247,8 +260,10 @@ export function SortableHeader<TData extends RowData>({
 
 /**
  * A column's name for menus and phone cards: its string header, or its id in words.
- *
  * @internal
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
  */
 export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["column"]): string {
   if (typeof column.columnDef.header === "string") return column.columnDef.header
@@ -260,8 +275,10 @@ export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["col
 
 /**
  * A column's header cell: its sort button when it sorts, and on phones a chip in the sort bar.
- *
  * @internal
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function HeaderCell<TData extends RowData>({ header }: { readonly header: AnyHeader<TData> }) {
   const sorted = header.column.getIsSorted()

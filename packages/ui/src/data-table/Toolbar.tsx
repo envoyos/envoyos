@@ -22,14 +22,27 @@ import { Kbd } from "../kbd.tsx"
 import { useUiLabels } from "../labels.tsx"
 import { Spinner } from "../spinner.tsx"
 
-/** @internal */
+/**
+ * A column the columns menu can show or hide.
+ * @internal
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export interface ToolbarColumn {
   readonly id: string
   readonly label: string
   readonly visible: boolean
 }
 
-/** @internal */
+/**
+ * Search field, row count, caller controls and the columns menu. The search field and count render only when
+ * `searchable` is set, and the columns menu only when `hideable` has entries.
+ * @internal
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Toolbar({
   search,
   searchable,

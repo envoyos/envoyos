@@ -1,3 +1,8 @@
+/**
+ * A password field with a show or hide toggle and a Caps Lock hint.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, useId } from "react"
 
 import {
@@ -22,6 +27,12 @@ const SIZES = {
   lg: { root: "ps-4 pe-1", toggle: "size-8 pointer-coarse:size-9 rounded-xs [&_svg]:size-[18px]" }
 } as const
 
+/**
+ * Props for `PasswordInput`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type PasswordInputProps = ClassNameProp<ComponentProps<typeof PasswordInputRoot>> & {
   readonly placeholder?: string
   readonly id?: string
@@ -35,6 +46,9 @@ export type PasswordInputProps = ClassNameProp<ComponentProps<typeof PasswordInp
 /**
  * The eye crossfades and the field flips type; Caps Lock shows a quiet badge while focused, which the input names in
  * its description so screen readers hear it too.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function PasswordInput({
   className,

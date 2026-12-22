@@ -1,3 +1,8 @@
+/**
+ * The button, with its variants, a pending state, and a haptic on press.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, type MouseEvent, type ReactNode, useCallback } from "react"
 
 import { Button as ButtonPrimitive, type ButtonActionDetails } from "@ui-sdk/react/button"
@@ -7,6 +12,13 @@ import { type HapticKind, useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 import { Spinner } from "./spinner.tsx"
 
+/**
+ * Class names for the button. `variant` defaults to `primary`, `size` to `md`, `shape` to `pill`, and `block` to
+ * `false`. Sizes below `lg` keep a 44px hit area on touch screens. The `unstyled` variant adds no visual styling.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const buttonVariants = cva(
   [
     "group/button relative inline-flex max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none",
@@ -63,6 +75,12 @@ export const buttonVariants = cva(
   }
 )
 
+/**
+ * Props for `Button`. Every other prop passes through to the underlying button.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ButtonProps =
   & Omit<ComponentProps<typeof ButtonPrimitive>, "className" | "children">
   & VariantProps<typeof buttonVariants>
@@ -81,6 +99,9 @@ export type ButtonProps =
  *
  * A press returning a Promise keeps the button pending: the label fades out under a spinner, so the
  * width never jumps.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Button({
   className,

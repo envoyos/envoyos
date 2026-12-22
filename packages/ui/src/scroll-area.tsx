@@ -1,3 +1,8 @@
+/**
+ * A scroll container with thin overlay scrollbars and optional edge fades.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -10,6 +15,14 @@ import {
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * Props for `ScrollArea`. `children` is required. `orientation` is `vertical`, `horizontal` or `both` and defaults
+ * to `vertical`. `fade` defaults to `true`. `viewportClassName` styles the scrolling viewport. `type` defaults to
+ * `hover`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ScrollAreaProps = ClassNameProp<Omit<ComponentProps<typeof ScrollAreaRoot>, "children">> & {
   readonly children: ReactNode
   readonly orientation?: "vertical" | "horizontal" | "both"
@@ -23,7 +36,12 @@ const SCROLLBAR =
 
 const THUMB = "relative flex-1 rounded-full bg-ink/22 transition-colors hover:bg-ink/36 data-dragging:bg-ink/45"
 
-/** Thin overlay scrollbars that appear while you scroll or hover, then fade. */
+/**
+ * Thin overlay scrollbars that appear while you scroll or hover, then fade.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ScrollArea({
   children,
   orientation = "vertical",

@@ -1,9 +1,21 @@
+/**
+ * A meter for a reading within a known range, such as storage used.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { Meter as MeterRoot, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * Props for `Meter`. `value` is required and `min` and `max` default to 0 and 100. `warnAt` and `dangerAt` are
+ * fractions of the range, and they default to 0.75 and 0.9. `showValue` defaults to `true`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type MeterProps = ClassNameProp<Omit<ComponentProps<typeof MeterRoot>, "children">> & {
   readonly label?: ReactNode
   readonly showValue?: boolean
@@ -12,7 +24,12 @@ export type MeterProps = ClassNameProp<Omit<ComponentProps<typeof MeterRoot>, "c
   readonly dangerAt?: number
 }
 
-/** A reading, not a task: storage used, quota left, backup age. Colour follows the thresholds. */
+/**
+ * A reading, not a task: storage used, quota left, backup age. Colour follows the thresholds.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Meter({
   label,
   showValue = true,

@@ -1,3 +1,8 @@
+/**
+ * Modal dialog and its parts. Wraps the UI SDK dialog with the kit's surface, backdrop and close button.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -20,13 +25,30 @@ import { MorphHeight } from "./morph.tsx"
 
 type ButtonLook = VariantProps<typeof buttonVariants>
 
+/**
+ * Props for `Dialog`. `presentation` defaults to `auto`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DialogProps = ComponentProps<typeof DialogRoot>
 
-/** Centered on desktop, a swipeable sheet on small touch screens unless `presentation` says otherwise. */
+/**
+ * Centered on desktop, a swipeable sheet on small touch screens unless `presentation` says otherwise.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Dialog({ presentation = "auto", ...props }: DialogProps) {
   return <DialogRoot presentation={presentation} {...props} />
 }
 
+/**
+ * Props for `DialogTrigger`. Button look props apply only when `render` is not set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DialogTriggerProps =
   & Omit<ComponentProps<typeof DialogTriggerPrimitive>, "className">
   & ButtonLook
@@ -35,6 +57,9 @@ export type DialogTriggerProps =
 /**
  * Opens the dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function DialogTrigger({
   className,
@@ -52,6 +77,12 @@ export function DialogTrigger({
   )
 }
 
+/**
+ * Props for `DialogContent`. `showClose`, `dimBackground` and `morph` all default to `true`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DialogContentProps =
   & Omit<
     ComponentProps<typeof DialogContentPrimitive>,
@@ -67,6 +98,13 @@ export type DialogContentProps =
     readonly morph?: boolean
   }
 
+/**
+ * The dialog surface with its backdrop and an optional close button labeled from the `close` UI label. By default
+ * the height animates as content changes, and a long `DialogBody` scrolls inside the viewport cap.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DialogContent({
   className,
   children,
@@ -114,6 +152,12 @@ export function DialogContent({
   )
 }
 
+/**
+ * Top section of a dialog. Leaves room at the end for the corner close button.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -126,6 +170,12 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
+/**
+ * Accessible name of the dialog.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DialogTitle({
   className,
   ...props
@@ -141,6 +191,12 @@ export function DialogTitle({
   )
 }
 
+/**
+ * Accessible description of the dialog.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DialogDescription({
   className,
   ...props
@@ -153,6 +209,12 @@ export function DialogDescription({
   )
 }
 
+/**
+ * Scrollable main region of a dialog. It takes the space left between the header and the footer.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DialogBody({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -162,6 +224,13 @@ export function DialogBody({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
+/**
+ * Action row at the bottom of a dialog. Stacks with the primary action last on small screens and aligns to the end
+ * on wider ones.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -174,6 +243,12 @@ export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
+/**
+ * Props for `DialogClose`. Button look props apply only when `render` is not set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DialogCloseProps =
   & Omit<ComponentProps<typeof DialogClosePrimitive>, "className">
   & ButtonLook
@@ -182,6 +257,9 @@ export type DialogCloseProps =
 /**
  * Closes the dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function DialogClose({
   className,

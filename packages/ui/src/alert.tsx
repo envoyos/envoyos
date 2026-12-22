@@ -1,3 +1,8 @@
+/**
+ * A tinted inline message with an icon, a title, body text and an optional action.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { cva, type VariantProps } from "class-variance-authority"
@@ -5,6 +10,12 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from ".
 
 import { cn } from "./lib/cn.ts"
 
+/**
+ * Class names for `Alert`. `tone` picks the tint and icon color, and defaults to `neutral`.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const alertVariants = cva(
   "relative flex w-full flex-wrap items-start gap-x-2.5 gap-y-2 rounded-md px-3 py-2.5 text-[13px] leading-5",
   {
@@ -35,6 +46,12 @@ const ICONS: Record<Tone, typeof InfoIcon> = {
   danger: CircleAlertIcon
 }
 
+/**
+ * Props for `Alert`. Every `div` prop passes through except `title`, which takes a node.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AlertProps =
   & Omit<ComponentProps<"div">, "title">
   & VariantProps<typeof alertVariants>
@@ -54,6 +71,9 @@ export type AlertProps =
 /**
  * A message about the page. Text already on the page when it loads is read in order, so the alert is
  * only a live region when `announce` says it arrives later.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Alert({ tone, title, icon, action, announce = false, className, children, ...props }: AlertProps) {
   const key = tone ?? "neutral"

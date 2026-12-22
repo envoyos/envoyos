@@ -130,6 +130,9 @@ export function SidebarGroupAction({ className, type = "button", ...props }: Com
  * The open and close motion of a group's content and an item's sub-list.
  *
  * @internal
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
  */
 export const panel =
   "h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"

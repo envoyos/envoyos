@@ -1,3 +1,8 @@
+/**
+ * Radio buttons and radio cards. Wraps the UI SDK radio.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { Radio as RadioPrimitive, RadioGroup as RadioGroupPrimitive, RadioIndicator } from "@ui-sdk/react/radio"
@@ -5,8 +10,20 @@ import { Radio as RadioPrimitive, RadioGroup as RadioGroupPrimitive, RadioIndica
 import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * Props for `RadioGroup`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type RadioGroupProps = ClassNameProp<ComponentProps<typeof RadioGroupPrimitive>>
 
+/**
+ * Stacks radios in a column. Changing the value plays a selection haptic before `onValueChange`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function RadioGroup({ className, onValueChange, ...props }: RadioGroupProps) {
   const change = useHapticHandler("selection", onValueChange)
   return (
@@ -21,11 +38,22 @@ export function RadioGroup({ className, onValueChange, ...props }: RadioGroupPro
 const DOT =
   "block size-1.5 rounded-full bg-white transition-[scale,opacity] duration-100 ease-swift starting:scale-95 starting:opacity-0 ending:scale-95 ending:opacity-0 ending:duration-150 ending:ease-out"
 
+/**
+ * Props for `Radio`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type RadioProps = Omit<ComponentProps<typeof RadioPrimitive>, "className" | "children"> & {
   readonly className?: string
 }
 
-/** The dot overshoots in from nothing. Wrap it in a `Label` with its text. */
+/**
+ * The dot overshoots in from nothing. Wrap it in a `Label` with its text.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Radio({ className, ...props }: RadioProps) {
   return (
     <RadioPrimitive
@@ -44,6 +72,12 @@ export function Radio({ className, ...props }: RadioProps) {
   )
 }
 
+/**
+ * Props for `RadioCard`. `icon` leads the row and `trailing` ends it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type RadioCardProps = RadioProps & {
   readonly title: ReactNode
   readonly description?: ReactNode
@@ -52,7 +86,12 @@ export type RadioCardProps = RadioProps & {
   readonly icon?: ReactNode
 }
 
-/** A whole row that picks, like a network list. The ring settles on the checked card. */
+/**
+ * A whole row that picks, like a network list. The ring settles on the checked card.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function RadioCard({
   className,
   title,

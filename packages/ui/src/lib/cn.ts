@@ -1,3 +1,8 @@
+/**
+ * Class name merging and prop types for parts that take a `className`.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ReactNode } from "react"
 
 import { type ClassValue, clsx } from "clsx"

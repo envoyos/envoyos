@@ -1,3 +1,8 @@
+/**
+ * Site navigation parts: top-level triggers and links, with panels that share one morphing viewport.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -15,7 +20,12 @@ import { ChevronDownIcon } from "./icons.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 
-/** One viewport holds every panel and morphs its size between them, like ConnectKit's modal. */
+/**
+ * One viewport holds every panel and morphs its size between them, like ConnectKit's modal.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function NavigationMenu({
   className,
   children,
@@ -42,6 +52,13 @@ export function NavigationMenu({
   )
 }
 
+/**
+ * The row of top-level items. It wraps onto more lines when it runs out of width, and holds the indicator that
+ * follows the active item.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function NavigationMenuList({
   className,
   children,
@@ -65,11 +82,23 @@ export function NavigationMenuList({
   )
 }
 
+/**
+ * One top-level entry, holding a trigger with its panel or a plain link.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const NavigationMenuItem = NavigationMenuItemPrimitive
 
 const topLevel =
   "group/nav inline-flex h-8 pointer-coarse:h-10 items-center gap-1.5 rounded-md px-2.5 max-sm:px-2 text-[13px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-colors duration-150 hover:text-fg focus-ring data-open:text-ink data-current:text-ink data-disabled:pointer-events-none data-disabled:opacity-40"
 
+/**
+ * A top-level button that opens a panel. Its chevron flips while the panel is open.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function NavigationMenuTrigger({
   className,
   children,
@@ -88,7 +117,12 @@ export function NavigationMenuTrigger({
   )
 }
 
-/** A plain link at the top level, beside the triggers. */
+/**
+ * A plain link at the top level, beside the triggers.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function NavigationMenuTopLink({
   className,
   ...props
@@ -96,6 +130,12 @@ export function NavigationMenuTopLink({
   return <NavigationMenuLinkPrimitive {...props} className={cn(topLevel, className)} />
 }
 
+/**
+ * The panel that opens under a trigger. It renders inside the shared viewport.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function NavigationMenuContent({
   className,
   ...props
@@ -115,6 +155,12 @@ export function NavigationMenuContent({
   )
 }
 
+/**
+ * Props for `NavigationMenuLink`. `title` is required. `description` and `icon` are optional.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type NavigationMenuLinkProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof NavigationMenuLinkPrimitive>, "children">
@@ -125,7 +171,12 @@ export type NavigationMenuLinkProps =
     readonly icon?: ReactNode
   }
 
-/** A rich link inside a panel: icon tile, title and one line under it. */
+/**
+ * A rich link inside a panel: icon tile, title and one line under it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function NavigationMenuLink({
   className,
   title,

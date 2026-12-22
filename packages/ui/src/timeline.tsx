@@ -1,3 +1,8 @@
+/**
+ * A vertical timeline of events, each with a marker, a title, a time and a description.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -13,6 +18,12 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
+/**
+ * The list of events. It stacks `TimelineItem`s in a column.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Timeline({
   className,
   children,
@@ -25,7 +36,12 @@ export function Timeline({
   )
 }
 
-/** Each event rises in a beat after the one above it, using the item's own index. */
+/**
+ * Each event rises in a beat after the one above it, using the item's own index.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TimelineItem({
   className,
   ...props
@@ -60,15 +76,33 @@ const markerVariants = cva(
   }
 )
 
+/**
+ * Props for `TimelineMarker`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type TimelineMarkerProps =
   & ClassNameProp<ComponentProps<typeof TimelineMarkerPrimitive>>
   & VariantProps<typeof markerVariants>
   & { readonly children?: ReactNode }
 
+/**
+ * The round marker at the start of an event. `tone` colors it, and `dot` draws a small dot that highlights when the item is current.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TimelineMarker({ className, tone, ...props }: TimelineMarkerProps) {
   return <TimelineMarkerPrimitive {...props} className={cn(markerVariants({ tone }), className)} />
 }
 
+/**
+ * The line from one marker to the next. It is hidden on the last item and turns green when the step is complete.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TimelineConnector({
   className,
   ...props
@@ -84,6 +118,12 @@ export function TimelineConnector({
   )
 }
 
+/**
+ * The event's title.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TimelineTitle({
   className,
   ...props
@@ -99,6 +139,12 @@ export function TimelineTitle({
   )
 }
 
+/**
+ * The event's time, at the trailing edge of the first row.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TimelineTime({
   className,
   ...props
@@ -114,6 +160,12 @@ export function TimelineTime({
   )
 }
 
+/**
+ * Longer text under the title.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TimelineDescription({
   className,
   ...props

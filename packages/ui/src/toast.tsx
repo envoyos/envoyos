@@ -1,3 +1,8 @@
+/**
+ * The toast region, with the toast view and status icons it renders.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react"
 
 import {
@@ -155,11 +160,22 @@ function renderToast(data: ToastData<ReactNode>) {
   return <ToastView data={data} />
 }
 
+/**
+ * Props for `Toaster`. `side` defaults to `bottom`, `align` to `end`, `maxVisible` to 3 and `expanded` to `true`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ToasterProps = Omit<ComponentProps<typeof ToastRegion>, "children" | "className"> & {
   readonly className?: string
 }
 
-/** Mount once. Keep stacked messages apart so wider ones remain readable. */
+/**
+ * Mount once. Keep stacked messages apart so wider ones remain readable.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Toaster({
   className,
   side = "bottom",

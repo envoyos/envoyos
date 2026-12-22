@@ -1,14 +1,31 @@
+/**
+ * A rotating ring that shows something is busy.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { cn } from "./lib/cn.ts"
 
+/**
+ * Props for `Spinner`. `size` is the width and height in pixels and defaults to 16. `label` names it for assistive
+ * technology. Without a `label` the spinner is hidden from assistive technology.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SpinnerProps = Omit<ComponentProps<"svg">, "children"> & {
   readonly size?: number
   /** Accessible name. Leave unset when the spinner sits inside a control that already says it is busy. */
   readonly label?: string
 }
 
-/** ConnectKit's ring: a faint track and a quarter arc, rotating at a constant speed. */
+/**
+ * ConnectKit's ring: a faint track and a quarter arc, rotating at a constant speed.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Spinner({ size = 16, label, className, ...props }: SpinnerProps) {
   return (
     <svg

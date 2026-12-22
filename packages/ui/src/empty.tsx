@@ -1,8 +1,18 @@
+/**
+ * Empty state: a title with optional icon or illustration, description and actions.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "./lib/cn.ts"
 
-/** An icon in a soft circle: what an empty state is about, at a glance. */
+/**
+ * An icon in a soft circle: what an empty state is about, at a glance.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function EmptyIcon({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   return (
     <span

@@ -1,3 +1,8 @@
+/**
+ * Side panel built on `Drawer`, with panel-friendly defaults.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import {
@@ -19,11 +24,20 @@ import { cn } from "./lib/cn.ts"
  * Sheet is shadcn's name for a side panel. The kit's Drawer already is one (any edge, drag to dismiss,
  * stacking, focus trap), so Sheet only changes the defaults to suit panels: it opens from the right,
  * has a close button and no grabber, and its sides come in widths.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Sheet({ side = "right", ...props }: ComponentProps<typeof Drawer>) {
   return <Drawer side={side} {...props} />
 }
 
+/**
+ * Opens the sheet. Same as `DrawerTrigger`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const SheetTrigger = DrawerTrigger
 
 const WIDTHS = {
@@ -32,11 +46,24 @@ const WIDTHS = {
   lg: "data-[side=left]:w-[min(540px,94vw)] data-[side=right]:w-[min(540px,94vw)]"
 } as const
 
+/**
+ * Props for `SheetContent`. `size` defaults to `md`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SheetContentProps = DrawerContentProps & {
   /** Width of a left or right sheet. Top and bottom sheets size to their content. */
   readonly size?: keyof typeof WIDTHS
 }
 
+/**
+ * The sheet surface. Unlike `DrawerContent` it shows a close button and no grabber by default, and left and right
+ * sheets take a width from `size`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SheetContent({
   size = "md",
   showClose = true,
@@ -54,16 +81,44 @@ export function SheetContent({
   )
 }
 
-/** Leaves room on the right for the close button. */
+/**
+ * Leaves room on the right for the close button.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SheetHeader({ className, ...props }: ComponentProps<"div">) {
   return <DrawerHeader {...props} className={cn("pe-14", className)} />
 }
 
+/**
+ * Accessible name of the sheet. Same as `DrawerTitle`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const SheetTitle = DrawerTitle
+/**
+ * Accessible description of the sheet. Same as `DrawerDescription`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const SheetDescription = DrawerDescription
+/**
+ * Scrollable main region of a sheet. Same as `DrawerBody`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const SheetBody = DrawerBody
 
-/** Side sheets put their buttons in a row at the end; top and bottom sheets stack them full width. */
+/**
+ * Side sheets put their buttons in a row at the end; top and bottom sheets stack them full width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SheetFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <DrawerFooter
@@ -77,7 +132,12 @@ export function SheetFooter({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
-/** A close button for the footer. Full width only when you ask, unlike Drawer's. */
+/**
+ * A close button for the footer. Full width only when you ask, unlike Drawer's.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SheetClose({ block = false, size = "md", ...props }: DrawerCloseProps) {
   return <DrawerClose {...props} block={block} size={size} />
 }

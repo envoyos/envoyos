@@ -1,3 +1,8 @@
+/**
+ * The sidebar's menu: items, actions, badges, loading rows and nested sub-menus.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, type MouseEvent, type ReactNode, use, useCallback, useMemo } from "react"
 
 import { Collapsible as CollapsibleRoot, CollapsiblePanel } from "@ui-sdk/react/collapsible"
@@ -17,6 +22,12 @@ export {
 } from "./sidebar-group.tsx"
 export { SidebarMenuButton, type SidebarMenuButtonProps } from "./sidebar-menu-button.tsx"
 
+/**
+ * The list that holds the sidebar's items.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
   return (
     <ul
@@ -27,6 +38,12 @@ export function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
   )
 }
 
+/**
+ * Props for `SidebarMenuItem`. Set `collapsible` to let the item show and hide a `SidebarMenuSub`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarMenuItemProps = ComponentProps<"li"> & {
   /** The item's button shows and hides its `SidebarMenuSub`, with a chevron. */
   readonly collapsible?: boolean
@@ -38,6 +55,9 @@ export type SidebarMenuItemProps = ComponentProps<"li"> & {
 /**
  * One row of the menu. A collapsible item hides its sub-items in the rail; pressing it there
  * expands the sidebar with the item open.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function SidebarMenuItem({
   collapsible = false,
@@ -74,12 +94,23 @@ export function SidebarMenuItem({
   )
 }
 
+/**
+ * Props for `SidebarMenuAction`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarMenuActionProps = ComponentProps<"button"> & {
   /** Only show it while the row is hovered or focused. Touch screens always show it. */
   readonly showOnHover?: boolean
 }
 
-/** An icon button at the end of a row, like a "⋯" menu. Give it an `aria-label`. */
+/**
+ * An icon button at the end of a row, like a "⋯" menu. Give it an `aria-label`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenuAction({
   showOnHover = false,
   className,
@@ -103,11 +134,23 @@ export function SidebarMenuAction({
   )
 }
 
+/**
+ * Props for `SidebarMenuBadge`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarMenuBadgeProps = ComponentProps<"span"> & {
   /** `"count"` is quiet; `"accent"` draws the eye, for unread items. */
   readonly variant?: "count" | "accent"
 }
 
+/**
+ * A small count at the end of a row. It ignores pointer events and is hidden in the icon rail.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenuBadge({ variant = "count", className, ...props }: SidebarMenuBadgeProps) {
   return (
     <span
@@ -123,7 +166,12 @@ export function SidebarMenuBadge({ variant = "count", className, ...props }: Sid
   )
 }
 
-/** A loading row: an icon square and a bar of varying width. */
+/**
+ * A loading row: an icon square and a bar of varying width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenuSkeleton({
   showIcon = true,
   width = "62%",
@@ -150,17 +198,34 @@ export function SidebarMenuSkeleton({
 const subList =
   "ms-[19.5px] flex min-w-0 flex-col gap-0.5 py-1 ps-2.5 shadow-[inset_1px_0_0_var(--color-border)] rtl:shadow-[inset_-1px_0_0_var(--color-border)] group-data-[collapsible=icon]/sidebar:hidden"
 
-/** The nested list under an item. Inside a collapsible item it opens and closes with it. */
+/**
+ * The nested list under an item. Inside a collapsible item it opens and closes with it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
   const item = use(ItemContext)
   const list = <ul {...props} data-slot="sidebar-menu-sub" className={cn(subList, className)} />
   return item.collapsible ? <CollapsiblePanel className={panel}>{list}</CollapsiblePanel> : list
 }
 
+/**
+ * One entry in a `SidebarMenuSub`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenuSubItem({ className, ...props }: ComponentProps<"li">) {
   return <li {...props} data-slot="sidebar-menu-sub-item" className={cn("relative", className)} />
 }
 
+/**
+ * Props for `SidebarMenuSubButton`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarMenuSubButtonProps = Omit<ComponentProps<"a">, "children"> & {
   readonly children?: ReactNode
   /** Render your router's link, like `<Link to="/settings/billing" />`. */
@@ -169,7 +234,12 @@ export type SidebarMenuSubButtonProps = Omit<ComponentProps<"a">, "children"> & 
   readonly size?: "sm" | "md"
 }
 
-/** A sub-item's link. Shares the active pill with the menu buttons, so it glides across levels. */
+/**
+ * A sub-item's link. Shares the active pill with the menu buttons, so it glides across levels.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarMenuSubButton({
   render,
   isActive = false,

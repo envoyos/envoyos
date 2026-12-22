@@ -1,3 +1,8 @@
+/**
+ * Skeleton loading placeholders, themed for the kit. Built on Skullet.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ReactNode } from "react"
 
 import { type SkulletConfig, SkulletProvider } from "skullet/react"
@@ -27,7 +32,12 @@ const REVEAL = {
   hold: 0
 } as const satisfies SkulletConfig["reveal"]
 
-/** Skullet measures the real component rendered with sample data and draws bars in its shape. */
+/**
+ * Skullet measures the real component rendered with sample data and draws bars in its shape.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SkeletonProvider({
   children,
   reveal = REVEAL

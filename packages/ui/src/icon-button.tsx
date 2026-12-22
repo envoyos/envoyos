@@ -1,3 +1,8 @@
+/**
+ * A button that shows only an icon, with a tooltip that repeats its name.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { MouseEvent } from "react"
 
 import type { ButtonActionDetails } from "@ui-sdk/react/button"

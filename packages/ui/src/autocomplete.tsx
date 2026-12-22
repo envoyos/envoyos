@@ -1,3 +1,8 @@
+/**
+ * Autocomplete field and suggestion list. Wraps the UI SDK autocomplete in the kit's field and list styling.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -29,14 +34,31 @@ import {
   listPopup
 } from "./lib/select-styles.ts"
 
-/** The suggestions anchor to the whole field shell, not the inner input, so they match its width. */
+/**
+ * The suggestions anchor to the whole field shell, not the inner input, so they match its width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const Autocomplete = ((props: ComponentProps<typeof AutocompleteRoot>) => (
   <FieldAnchorProvider>
     <AutocompleteRoot {...props} />
   </FieldAnchorProvider>
 )) as typeof AutocompleteRoot
+/**
+ * Scrollable list that holds the items. Re-exported from the UI SDK without extra styling.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const AutocompleteList = AutocompleteListPrimitive
 
+/**
+ * Visible label for the input.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteLabel({
   className,
   ...props
@@ -49,6 +71,12 @@ export function AutocompleteLabel({
   )
 }
 
+/**
+ * Props for `AutocompleteInput`. `search` and `clearable` both default to `true`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AutocompleteInputProps = ClassNameProp<ComponentProps<typeof AutocompleteInputPrimitive>> & {
   /** A leading search glass. */
   readonly search?: boolean
@@ -58,6 +86,13 @@ export type AutocompleteInputProps = ClassNameProp<ComponentProps<typeof Autocom
   readonly inputClassName?: string
 }
 
+/**
+ * Text field shell with an optional leading search icon and a clear button. The clear button is labeled "Clear"
+ * and shows only when there is text. The popup anchors to this shell.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteInput({
   className,
   inputClassName,
@@ -98,6 +133,12 @@ export function AutocompleteInput({
   )
 }
 
+/**
+ * Popup that holds the suggestions. It anchors to the field shell when one exists, so it matches the field width.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteContent({
   className,
   children,
@@ -119,6 +160,12 @@ export function AutocompleteContent({
   )
 }
 
+/**
+ * Props for `AutocompleteItem`. `icon` leads the row and `hint` trails it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AutocompleteItemProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof AutocompleteItemPrimitive>, "children">
@@ -130,6 +177,13 @@ export type AutocompleteItemProps =
     readonly hint?: ReactNode
   }
 
+/**
+ * One suggestion row. Matched text from the filter is shown in bold, long text truncates, and a press plays the
+ * selection haptic.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteItem({
   className,
   children,
@@ -156,6 +210,12 @@ export function AutocompleteItem({
   )
 }
 
+/**
+ * Groups related suggestions under one label.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteGroup({
   className,
   ...props
@@ -163,6 +223,12 @@ export function AutocompleteGroup({
   return <AutocompleteGroupPrimitive {...props} className={cn("py-0.5", className)} />
 }
 
+/**
+ * Heading for an `AutocompleteGroup`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteGroupLabel({
   className,
   ...props
@@ -170,6 +236,12 @@ export function AutocompleteGroupLabel({
   return <AutocompleteGroupLabelPrimitive {...props} className={cn(listGroupLabel, className)} />
 }
 
+/**
+ * Message shown when no suggestion matches.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function AutocompleteEmpty({
   className,
   ...props

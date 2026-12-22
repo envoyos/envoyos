@@ -1,3 +1,8 @@
+/**
+ * Toggle button that holds a pressed state. Wraps the UI SDK toggle.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { Toggle as TogglePrimitive, ToggleIcon as ToggleIconPrimitive } from "@ui-sdk/react/toggle"
@@ -6,6 +11,13 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * Class names for `Toggle`. `variant` defaults to `ghost`, `size` to `md` and `tone` to `accent`. `tone` colors
+ * the icon of a `fill` toggle only.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const toggleVariants = cva(
   [
     "inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap text-fg-muted select-none",
@@ -52,11 +64,23 @@ export const toggleVariants = cva(
   }
 )
 
+/**
+ * Props for `Toggle`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ToggleProps =
   & Omit<ComponentProps<typeof TogglePrimitive>, "className">
   & VariantProps<typeof toggleVariants>
   & { readonly className?: string }
 
+/**
+ * A button that stays pressed until pressed again. Changing it plays a selection haptic before `onPressedChange`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Toggle({ className, variant, size, tone, onPressedChange, ...props }: ToggleProps) {
   const change = useHapticHandler("selection", onPressedChange)
   return (
@@ -68,6 +92,12 @@ export function Toggle({ className, variant, size, tone, onPressedChange, ...pro
   )
 }
 
+/**
+ * Wrapper for the icon inside a `Toggle`, for swapping icons by pressed state.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToggleIcon({
   className,
   ...props

@@ -1,3 +1,9 @@
+/**
+ * Collapsible sidebar layout: provider, panel, inset, trigger and parts. Collapses to an icon rail on desktop and
+ * becomes a sheet on phones.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   type ComponentProps,
   type CSSProperties,
@@ -32,6 +38,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
 export { type SidebarContextValue, useSidebar } from "./lib/sidebar-state.ts"
 export * from "./sidebar-menu.tsx"
 
+/**
+ * Props for `SidebarProvider`. `defaultOpen` and `shortcut` default to `true`, `width` to 244px and `railWidth` to
+ * 64px. `storageKey` defaults to `null`, so the state is not stored.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarProviderProps = ComponentProps<"div"> & {
   /** Desktop expanded state, controlled. */
   readonly open?: boolean
@@ -55,6 +68,9 @@ export type SidebarProviderProps = ComponentProps<"div"> & {
 /**
  * Holds the sidebar's state and lays the page out as sidebar + inset. Wrap the whole app in it so
  * `SidebarTrigger` and `useSidebar` work anywhere.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function SidebarProvider({
   open: openProp,
@@ -130,6 +146,12 @@ export function SidebarProvider({
   )
 }
 
+/**
+ * Props for `Sidebar`. `side` defaults to `left` and `collapsible` to `icon`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarProps = ComponentProps<"nav"> & {
   readonly side?: "left" | "right"
   /** `"icon"` collapses to a rail of icons; `"none"` keeps it expanded on desktop. */
@@ -141,6 +163,9 @@ export type SidebarProps = ComponentProps<"nav"> & {
 /**
  * The panel itself, a `nav` landmark. On desktop it sits beside the inset and collapses to an icon
  * rail; below `md` it becomes an off-canvas sheet that slides in from its side.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Sidebar({
   side = "left",
@@ -232,7 +257,12 @@ export function Sidebar({
   )
 }
 
-/** The page beside the sidebar. */
+/**
+ * The page beside the sidebar.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarInset({ className, ...props }: ComponentProps<"main">) {
   return (
     <main
@@ -243,9 +273,20 @@ export function SidebarInset({ className, ...props }: ComponentProps<"main">) {
   )
 }
 
+/**
+ * Props for `SidebarTrigger`. The default icon is a panel glyph.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarTriggerProps = Omit<ButtonProps, "children"> & { readonly children?: ReactNode }
 
-/** Toggles the rail on desktop and opens the sheet on phones. Shows ⌘B in its tooltip. */
+/**
+ * Toggles the rail on desktop and opens the sheet on phones. Shows ⌘B in its tooltip.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarTrigger({
   variant = "ghost",
   size = "icon-sm",
@@ -285,6 +326,12 @@ export function SidebarTrigger({
   )
 }
 
+/**
+ * Top section of a sidebar. It does not scroll.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -295,6 +342,12 @@ export function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
+/**
+ * Bottom section of a sidebar, pinned below the content and set off by a hairline.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -308,7 +361,12 @@ export function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
-/** The scrolling middle. It tells motion it scrolls, so the active pill measures correctly. */
+/**
+ * The scrolling middle. It tells motion it scrolls, so the active pill measures correctly.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarContent({
   className,
   children,
@@ -329,6 +387,12 @@ export function SidebarContent({
   )
 }
 
+/**
+ * A divider between groups in a sidebar.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SidebarSeparator({ className, ...props }: ComponentProps<"hr">) {
   return (
     <hr
@@ -339,6 +403,12 @@ export function SidebarSeparator({ className, ...props }: ComponentProps<"hr">) 
   )
 }
 
+/**
+ * Props for `SidebarSearch`. `end` shows a hint such as a shortcut and hides in the rail.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SidebarSearchProps = Omit<ComponentProps<"input">, "size"> & {
   /** A hint at the end of the field, like a `Kbd`. Hidden in the rail. */
   readonly end?: ReactNode
@@ -347,6 +417,9 @@ export type SidebarSearchProps = Omit<ComponentProps<"input">, "size"> & {
 /**
  * A search field for filtering the sidebar. In the icon rail it shrinks to its icon; focusing it
  * there expands the sidebar first, so you can type straight away.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function SidebarSearch({
   className,

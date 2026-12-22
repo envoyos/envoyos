@@ -1,3 +1,8 @@
+/**
+ * Text styles on the kit's type scale, as class strings, as components, and as a prose wrapper.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { cn } from "./lib/cn.ts"
@@ -6,6 +11,9 @@ import { cn } from "./lib/cn.ts"
  * Text styles on the kit's type scale. Headings use Inter with tighter tracking as they grow; body text
  * is Inter at 16/26. Each style is a class string too, so markup you don't render yourself,
  * like Markdown, can wear it through `Prose`.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
  */
 export const typography = {
   h1:
@@ -26,6 +34,12 @@ export const typography = {
     "font-medium text-accent underline decoration-accent/35 underline-offset-[3px] transition-[text-decoration-color] hover:decoration-accent focus-ring rounded-[3px]"
 } as const
 
+/**
+ * A `h1` in the `h1` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyH1({ className, children, ...props }: ComponentProps<"h1">) {
   return (
     <h1 {...props} className={cn(typography.h1, className)}>
@@ -34,6 +48,12 @@ export function TypographyH1({ className, children, ...props }: ComponentProps<"
   )
 }
 
+/**
+ * A `h2` in the `h2` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyH2({ className, children, ...props }: ComponentProps<"h2">) {
   return (
     <h2 {...props} className={cn(typography.h2, className)}>
@@ -42,6 +62,12 @@ export function TypographyH2({ className, children, ...props }: ComponentProps<"
   )
 }
 
+/**
+ * A `h3` in the `h3` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyH3({ className, children, ...props }: ComponentProps<"h3">) {
   return (
     <h3 {...props} className={cn(typography.h3, className)}>
@@ -50,6 +76,12 @@ export function TypographyH3({ className, children, ...props }: ComponentProps<"
   )
 }
 
+/**
+ * A `h4` in the `h4` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyH4({ className, children, ...props }: ComponentProps<"h4">) {
   return (
     <h4 {...props} className={cn(typography.h4, className)}>
@@ -58,42 +90,102 @@ export function TypographyH4({ className, children, ...props }: ComponentProps<"
   )
 }
 
+/**
+ * An intro `p`, larger and muted. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyLead({ className, ...props }: ComponentProps<"p">) {
   return <p {...props} className={cn(typography.lead, className)} />
 }
 
+/**
+ * A `p` in the `p` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyP({ className, ...props }: ComponentProps<"p">) {
   return <p {...props} className={cn(typography.p, className)} />
 }
 
+/**
+ * A `div` in the `large` text style, for a short emphasized line. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyLarge({ className, ...props }: ComponentProps<"div">) {
   return <div {...props} className={cn(typography.large, className)} />
 }
 
+/**
+ * A `small` in the `small` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographySmall({ className, ...props }: ComponentProps<"small">) {
   return <small {...props} className={cn(typography.small, className)} />
 }
 
+/**
+ * A `p` in the `muted` text style, for secondary text. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyMuted({ className, ...props }: ComponentProps<"p">) {
   return <p {...props} className={cn(typography.muted, className)} />
 }
 
+/**
+ * A `blockquote` in the `blockquote` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyBlockquote({ className, ...props }: ComponentProps<"blockquote">) {
   return <blockquote {...props} className={cn(typography.blockquote, className)} />
 }
 
+/**
+ * A bulleted `ul` in the `list` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyList({ className, ...props }: ComponentProps<"ul">) {
   return <ul {...props} className={cn(typography.list, "list-disc", className)} />
 }
 
+/**
+ * A numbered `ol` in the `list` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyOrderedList({ className, ...props }: ComponentProps<"ol">) {
   return <ol {...props} className={cn(typography.list, "list-decimal", className)} />
 }
 
+/**
+ * A `code` in the `code` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyInlineCode({ className, ...props }: ComponentProps<"code">) {
   return <code {...props} className={cn(typography.code, className)} />
 }
 
+/**
+ * An `a` in the `link` text style. Every other prop passes through.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TypographyLink({ className, children, ...props }: ComponentProps<"a">) {
   return (
     <a {...props} className={cn(typography.link, className)}>
@@ -106,6 +198,9 @@ export function TypographyLink({ className, children, ...props }: ComponentProps
  * Styles plain HTML inside it, like rendered Markdown: headings, paragraphs, lists, quotes, code,
  * rules and tables, with rhythm between blocks. Tables scroll sideways inside a `<div>` wrapper
  * when they're wider than the column.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Prose({ className, ...props }: ComponentProps<"div">) {
   return (

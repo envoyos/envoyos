@@ -1,3 +1,8 @@
+/**
+ * Toolbar whose controls share arrow-key navigation. Wraps the UI SDK toolbar.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { Toggle } from "@ui-sdk/react/toggle"
@@ -12,6 +17,12 @@ import {
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * A row of controls that share arrow-key navigation.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Toolbar({ className, ...props }: ClassNameProp<ComponentProps<typeof ToolbarRoot>>) {
   return (
     <ToolbarRoot
@@ -27,6 +38,12 @@ export function Toolbar({ className, ...props }: ClassNameProp<ComponentProps<ty
 const item =
   "inline-flex h-7 min-w-7 pointer-coarse:min-h-9 pointer-coarse:min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0"
 
+/**
+ * A button that joins the toolbar's arrow-key navigation.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToolbarButton({
   className,
   ...props
@@ -34,6 +51,12 @@ export function ToolbarButton({
   return <ToolbarButtonPrimitive {...props} className={cn(item, className)} />
 }
 
+/**
+ * A link that joins the toolbar's arrow-key navigation.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToolbarLink({
   className,
   ...props
@@ -41,7 +64,12 @@ export function ToolbarLink({
   return <ToolbarLinkPrimitive {...props} className={cn(item, className)} />
 }
 
-/** A toggle that joins the toolbar's arrow-key navigation; pressed, it holds the selected layer. */
+/**
+ * A toggle that joins the toolbar's arrow-key navigation; pressed, it holds the selected layer.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToolbarToggle({ className, ...props }: ClassNameProp<ComponentProps<typeof Toggle>>) {
   return (
     <Toggle
@@ -55,6 +83,12 @@ export function ToolbarToggle({ className, ...props }: ClassNameProp<ComponentPr
   )
 }
 
+/**
+ * Groups related toolbar controls. Lays them out in a row, or a column when vertical.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToolbarGroup({
   className,
   ...props
@@ -67,6 +101,12 @@ export function ToolbarGroup({
   )
 }
 
+/**
+ * A divider between toolbar controls.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToolbarSeparator({
   className,
   ...props
@@ -82,6 +122,12 @@ export function ToolbarSeparator({
   )
 }
 
+/**
+ * A text input that joins the toolbar's arrow-key navigation.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ToolbarInput({
   className,
   ...props

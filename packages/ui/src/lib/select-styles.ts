@@ -1,3 +1,8 @@
+/**
+ * Class names shared by the list popups and field shells of Select, Combobox, Autocomplete and Date Picker.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { cva } from "class-variance-authority"
 
 import { menuLabel, menuSeparator, menuSurface, sheetPresentation } from "./overlays-styles.ts"
@@ -6,6 +11,9 @@ import { menuLabel, menuSeparator, menuSurface, sheetPresentation } from "./over
  * Shared by Select, Combobox, Autocomplete and Date Picker so every list popup reads like a menu: the
  * same in-theme surface and 100ms pop. It is exactly as wide as its field (long options truncate),
  * never wider than the room beside it; pass a `w-*` class for a wider list.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
  */
 export const listPopup = [
   menuSurface,
@@ -16,22 +24,57 @@ export const listPopup = [
   sheetPresentation
 ].join(" ")
 
+/**
+ * One selectable row in a list popup.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const listItem = [
   "relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-5 font-[450] tracking-normal outline-none select-none pointer-coarse:min-h-11",
   "data-selected:bg-hover data-highlighted:bg-hover",
   "data-disabled:opacity-40 [&_svg]:shrink-0"
 ].join(" ")
 
-/** The check on a selected row: a plain check, like a menu's radio item. */
+/**
+ * The check on a selected row: a plain check, like a menu's radio item.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const listCheck =
   "grid size-4 shrink-0 scale-75 place-items-center text-fg opacity-0 transition-[opacity,scale] duration-200 ease-swift data-selected:scale-100 data-selected:opacity-100 motion-reduce:transition-none"
 
+/**
+ * The icon slot before an item's text.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const listItemIcon = "grid size-5 shrink-0 place-items-center text-icon-strong [&_svg]:size-4"
 
+/**
+ * The heading over a group of list items.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const listGroupLabel = menuLabel
 
+/**
+ * A hairline between groups of list items.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const listSeparator = menuSeparator
 
+/**
+ * The message shown when a list has no options. It hides itself when empty.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const listEmpty = "px-2.5 py-6 text-center text-sm text-fg-subtle empty:hidden"
 
 /*
@@ -40,9 +83,20 @@ export const listEmpty = "px-2.5 py-6 text-center text-sm text-fg-subtle empty:h
  * read as a hole), and invalid tints it red. Hover skips a focused field, so a resting pointer doesn't
  * keep it tinted.
  */
+/**
+ * The hover tint for a field. It skips a field that has focus, so a resting pointer does not keep it tinted.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const fieldHover = "hover:not-focus-within:bg-[color-mix(in_srgb,var(--color-field),var(--color-ink)_3%)]"
 
-/** For a shell wrapping an input. */
+/**
+ * For a shell wrapping an input.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const fieldFocusWithin = [
   "field-surface",
   "focus-within:bg-bg dark:focus-within:bg-field",
@@ -53,6 +107,12 @@ export const fieldFocusWithin = [
   "has-disabled:pointer-events-none has-disabled:opacity-50"
 ].join(" ")
 
+/**
+ * Class names for a field-like trigger button. `size` is `sm`, `md` or `lg` and defaults to `md`.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const fieldTrigger = cva(
   [
     "group/trigger relative inline-flex w-full min-w-0 items-center gap-2 surface-control font-[450] text-start text-fg outline-none",

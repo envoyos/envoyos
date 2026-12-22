@@ -1,3 +1,8 @@
+/**
+ * A progress bar for a task and a step checklist for a multi-stage task.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -39,6 +44,13 @@ const indicatorVariants = cva(
   }
 )
 
+/**
+ * Props for `Progress`. `size` is `sm`, `md` or `lg` and defaults to `md`. `tone` defaults to `accent`. `label`
+ * names the bar, and `showValue` adds the formatted value beside it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ProgressProps =
   & ClassNameProp<Omit<ComponentProps<typeof ProgressRoot>, "children">>
   & VariantProps<typeof trackVariants>
@@ -53,6 +65,9 @@ export type ProgressProps =
  * `value={null}` is indeterminate: a short bar sweeps the track until a number arrives. `tone` sets the fill:
  * `accent` (default) and `ink` for a running task, which turn green when complete; `valid` for done;
  * `danger` for a failed task and `neutral` for a canceled one, which keep their colour at 100%.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Progress({
   label,
@@ -84,8 +99,20 @@ export function Progress({
   )
 }
 
+/**
+ * Where a step is: waiting to start, running, finished, or failed.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type StepStatus = "pending" | "active" | "done" | "error"
 
+/**
+ * One row of `ProgressSteps`. `id` keys the row, and `status` picks its icon and its screen reader text.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export interface Step {
   readonly id: string
   readonly label: ReactNode
@@ -155,7 +182,12 @@ const STATUS_TEXT = {
   error: ["failed", "Failed"]
 } as const satisfies Record<StepStatus, readonly [keyof UiLabels, string]>
 
-/** The "Going live" checklist: each row moves from ring to spinner to a check that pops in. */
+/**
+ * The "Going live" checklist: each row moves from ring to spinner to a check that pops in.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ProgressSteps({
   steps,
   className,

@@ -1,3 +1,8 @@
+/**
+ * A date field with a calendar popup, built from an input, a trigger, a clear button and optional presets.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, createContext, type ReactNode, use } from "react"
 
 import {
@@ -21,11 +26,22 @@ type RootProps = ComponentProps<typeof DatePickerRoot>
 // Whether the picker selects a range, for the calendar grid's range styling.
 const RangeContext = createContext(false)
 
+/**
+ * Props for `DatePicker`. `mode="range"` selects a range.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DatePickerProps = ClassNameProp<Omit<RootProps, "children">> & {
   readonly children?: ReactNode
 }
 
-/** The field shell: inputs, then the clear and calendar buttons. The calendar anchors to the whole shell. */
+/**
+ * The field shell: inputs, then the clear and calendar buttons. The calendar anchors to the whole shell.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePicker(props: DatePickerProps) {
   return (
     <FieldAnchorProvider>
@@ -57,6 +73,12 @@ function DatePickerField({ className, onValueChange, children, ...props }: DateP
   )
 }
 
+/**
+ * A text input for typing a date. Use two inside a range picker, with `DatePickerSeparator` between.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePickerInput({
   className,
   ...props
@@ -72,6 +94,12 @@ export function DatePickerInput({
   )
 }
 
+/**
+ * A dash between the start and end inputs of a range. It is hidden from screen readers.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePickerSeparator() {
   return (
     <span aria-hidden="true" className="px-1 text-fg-subtle">
@@ -83,6 +111,12 @@ export function DatePickerSeparator() {
 const iconButton =
   "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink focus-ring"
 
+/**
+ * An icon button that opens the calendar. Its label defaults to "Choose date".
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePickerTrigger({
   className,
   ...props
@@ -102,6 +136,12 @@ export function DatePickerTrigger({
   )
 }
 
+/**
+ * An icon button that clears the value. It stays invisible while the field is empty, and its label defaults to "Clear date".
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePickerClear({
   className,
   ...props
@@ -121,6 +161,12 @@ export function DatePickerClear({
   )
 }
 
+/**
+ * Props for `DatePickerContent`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type DatePickerContentProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof DatePickerContentPrimitive>, "children">
@@ -130,6 +176,12 @@ export type DatePickerContentProps =
     readonly presets?: ReactNode
   }
 
+/**
+ * The popup with the calendar, anchored to the whole field and aligned to its start. In a range picker the calendar selects a range. `presets` sits beside it, or above it on narrow screens.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePickerContent({
   className,
   presets,
@@ -165,6 +217,12 @@ export function DatePickerContent({
   )
 }
 
+/**
+ * A button in the presets column that sets a ready-made date or range. It shows a selected style while its value is chosen.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function DatePickerPreset({
   className,
   ...props

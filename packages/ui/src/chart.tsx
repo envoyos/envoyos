@@ -1,3 +1,8 @@
+/**
+ * Area, line and bar charts, and a card that frames a chart with a title, a headline figure and a delta.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ReactNode, useCallback, useMemo } from "react"
 
 import {
@@ -25,8 +30,20 @@ import { cn } from "./lib/cn.ts"
 import { compactNumber, type Point, smoothPath } from "./lib/data-chart.ts"
 import { cssBezier, ease } from "./lib/motion.ts"
 
+/**
+ * A named series color. Each name maps to a theme color through `CHART_COLORS`.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ChartColor = "accent" | "sky" | "leaf" | "sun" | "ember" | "ink"
 
+/**
+ * The CSS color value for each `ChartColor`, as theme variables, so a chart follows the active theme.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const CHART_COLORS: Record<ChartColor, string> = {
   accent: "var(--color-accent)",
   sky: "var(--color-sky)",
@@ -45,6 +62,13 @@ const DOT_CLASS: Record<ChartColor, string> = {
   ink: "bg-ink"
 }
 
+/**
+ * One data series. `values` lines up with the chart's `labels` by index, and a missing value is drawn as 0.
+ * `color` defaults to `accent`.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export interface ChartSeries {
   readonly key: string
   readonly label: string
@@ -117,6 +141,14 @@ const fillOf = (row: Row) => `url(#${gradientId(row.key)})`
 const SURFACE =
   "relative w-full [&_.ts-chart-host]:outline-none [&_.ts-chart-host:focus-visible]:rounded-md [&_.ts-chart-host:focus-visible]:shadow-focus"
 
+/**
+ * Props for `Chart`. `label` is required and names the chart for screen readers. `height` is in pixels and
+ * defaults to 240. `format` formats tooltip values and `axisFormat` formats axis ticks. Both default to compact
+ * numbers.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ChartProps = {
   readonly type?: "area" | "line" | "bar"
   readonly labels: ReadonlyArray<string>
@@ -133,6 +165,9 @@ export type ChartProps = {
 
 /**
  * Area, line and bar charts on TanStack Charts, on a hairline grid. A tooltip in the page theme follows focus.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Chart({
   type = "area",
@@ -333,8 +368,21 @@ function ColorDot({ color }: { readonly color: string }) {
   )
 }
 
+/**
+ * The direction of a change. `ChartCard` shows its delta badge in the live tone for `up`, danger for `down` and
+ * neutral for `flat`.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type Trend = "up" | "down" | "flat"
 
+/**
+ * Props for `ChartCard`. `trend` defaults to `up`. `delta` is optional; the badge shows only when it is set.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ChartCardProps = {
   readonly title: string
   readonly value: string
@@ -346,7 +394,12 @@ export type ChartCardProps = {
   readonly className?: string
 }
 
-/** Title, a big figure that morphs when the range changes, a delta badge and the chart. */
+/**
+ * Title, a big figure that morphs when the range changes, a delta badge and the chart.
+ * @category charts
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ChartCard({
   title,
   value,

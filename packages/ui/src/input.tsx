@@ -1,3 +1,8 @@
+/**
+ * The text field and its building blocks: the shared field surface, input groups with addons, a clear button and a search field.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import {
@@ -16,6 +21,9 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
  * since the page colour would read as a hole). The ring follows the text control's
  * `:focus-visible`, so a focused clear or reveal button inside a group keeps its own ring instead.
  * `aria-invalid` on the control, or on a control inside the group, tints it red.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
  */
 export const fieldSurface = cva(
   [
@@ -54,11 +62,23 @@ const PADDING = { sm: "px-3", md: "px-3", lg: "px-[18px]" } as const
 
 type Size = NonNullable<VariantProps<typeof fieldSurface>["size"]>
 
+/**
+ * Props for `Input`. Every primitive prop passes through except `className` and `size`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type InputProps = Omit<ComponentProps<typeof InputPrimitive>, "className" | "size"> & {
   readonly className?: string
   readonly size?: Size
 }
 
+/**
+ * A single-line text field in the shared field surface. `size` is `md` by default.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Input({ className, size = "md", ...props }: InputProps) {
   return (
     <InputPrimitive
@@ -73,11 +93,22 @@ export function Input({ className, size = "md", ...props }: InputProps) {
   )
 }
 
+/**
+ * Props for `InputGroup`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type InputGroupProps = ClassNameProp<ComponentProps<typeof InputGroupPrimitive>> & {
   readonly size?: Size
 }
 
-/** Text, icons or buttons beside an input. Put a bare `InputGroupInput` inside. */
+/**
+ * Text, icons or buttons beside an input. Put a bare `InputGroupInput` inside.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function InputGroup({ className, size = "md", ...props }: InputGroupProps) {
   return (
     <InputGroupPrimitive
@@ -93,6 +124,12 @@ export function InputGroup({ className, size = "md", ...props }: InputGroupProps
   )
 }
 
+/**
+ * The bare input inside an `InputGroup`. It fills the space the addons leave.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function InputGroupInput({
   className,
   ...props
@@ -108,7 +145,12 @@ export function InputGroupInput({
   )
 }
 
-/** Quiet text beside the value, like the `@` before a handle. */
+/**
+ * Quiet text beside the value, like the `@` before a handle.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function InputAddon({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
@@ -122,6 +164,12 @@ export function InputAddon({ className, ...props }: ComponentProps<"span">) {
   )
 }
 
+/**
+ * A leading icon for an `InputGroup`. It is hidden from screen readers and darkens when the group has focus.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function InputIcon({
   className,
   children
@@ -142,6 +190,12 @@ export function InputIcon({
   )
 }
 
+/**
+ * A round button that clears the input. Its label defaults to "Clear".
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function InputClear({
   className,
   ...props
@@ -166,7 +220,12 @@ export function InputClear({
   )
 }
 
-/** Keep the clear affordance and leading icon inside the field's focus ring. */
+/**
+ * Keep the clear affordance and leading icon inside the field's focus ring.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function SearchField({ className, leading, trailing, ...props }: ComponentProps<typeof InputGroupInput> & {
   leading?: ReactNode
   trailing?: ReactNode

@@ -1,3 +1,8 @@
+/**
+ * A compact trend line for a small series of numbers.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useId } from "react"
 
 import type { ChartColor } from "./chart.tsx"

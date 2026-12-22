@@ -1,3 +1,8 @@
+/**
+ * Avatar and avatar group. An avatar shows a person's image, or their initial on a color picked from their name.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Children, type ComponentProps, type ReactNode, useMemo } from "react"
 
 import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar"
@@ -7,6 +12,13 @@ import { cn } from "./lib/cn.ts"
 import { initialsOf } from "./lib/initials.ts"
 import { colorFor, inkOn } from "./lib/ink.ts"
 
+/**
+ * Class names for the avatar surface. `size` runs from `xs` to `xl` and defaults to `md`. `shape` is `circle`
+ * (default) or `square`.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const avatarVariants = cva(
   "relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold text-white select-none",
   {
@@ -27,6 +39,12 @@ export const avatarVariants = cva(
   }
 )
 
+/**
+ * Props for `Avatar`. Every other prop passes through to the root element.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AvatarProps =
   & Omit<ComponentProps<typeof AvatarRoot>, "className" | "children">
   & VariantProps<typeof avatarVariants>
@@ -44,6 +62,9 @@ export type AvatarProps =
 /**
  * Shows the image once it loads; until then, or if it fails, the initial on a colour picked from the name. Either
  * one is an image named after the person, unless `decorative`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Avatar({
   name,
@@ -86,6 +107,12 @@ export function Avatar({
   )
 }
 
+/**
+ * Props for `AvatarGroup`. Every other prop passes through to the wrapping `div`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type AvatarGroupProps = ComponentProps<"div"> & {
   /** How many to show before collapsing the rest into a `+N` chip. */
   readonly max?: number
@@ -95,6 +122,9 @@ export type AvatarGroupProps = ComponentProps<"div"> & {
 /**
  * Overlapping avatars, each ringed in the surface colour so the overlap reads as layers. The ring reads
  * `--surface`, which cards and lists set to their own colour, and falls back to the page.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function AvatarGroup({
   max = 4,

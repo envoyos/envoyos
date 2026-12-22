@@ -12,17 +12,31 @@ import { SkeletonBox } from "../skeleton.tsx"
 /**
  * How a cell sits in a phone card: the selection checkbox pinned top left, the first column as the
  * card's title, every other column as a label and value line.
- *
  * @internal
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
  */
 export type CellRole = "select" | "title" | "field"
 
-/** @internal */
+/**
+ * Picks the `CellRole` for a column: `select` for the selection column, `title` for the title column, else `field`.
+ * @internal
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function cellRole(columnId: string, titleId: string | undefined): CellRole {
   return columnId === "select" ? "select" : columnId === titleId ? "title" : "field"
 }
 
-/** @internal */
+/**
+ * Class names for each `CellRole`, covering both the desktop cell and the phone card line.
+ * @internal
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const CELL_ROLE: Record<CellRole, string> = {
   select:
     "w-12 pr-0 @max-[640px]/grid:absolute @max-[640px]/grid:top-3 @max-[640px]/grid:left-4 @max-[640px]/grid:flex @max-[640px]/grid:h-7 @max-[640px]/grid:w-auto @max-[640px]/grid:items-center @max-[640px]/grid:p-0",
@@ -34,8 +48,14 @@ export const CELL_ROLE: Record<CellRole, string> = {
     "@max-[640px]/grid:flex @max-[640px]/grid:min-h-7 @max-[640px]/grid:items-center @max-[640px]/grid:justify-between @max-[640px]/grid:gap-4 @max-[640px]/grid:before:shrink-0 @max-[640px]/grid:before:text-[13px] @max-[640px]/grid:before:text-fg-muted @max-[640px]/grid:before:content-[attr(data-label)]"
 }
 
-/** @internal */
 // A component rather than an inline `<td>`, which jsx-a11y mistakes for an unlabelled control.
+/**
+ * A body `td` that carries the column label in `data-label`, which a phone card shows before the value.
+ * @internal
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BodyCell({
   label,
   className,
@@ -52,17 +72,31 @@ export function BodyCell({
   )
 }
 
-/** @internal */
+/**
+ * Class names that turn a body row into a card below 640px.
+ * @internal
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const ROW =
   "@max-[640px]/grid:relative @max-[640px]/grid:flex @max-[640px]/grid:flex-col @max-[640px]/grid:gap-0.5 @max-[640px]/grid:px-4 @max-[640px]/grid:py-3 @max-[640px]/grid:[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]"
 /**
  * Room on the left of a phone card for the pinned checkbox.
- *
  * @internal
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
  */
 export const SELECTABLE_ROW = "@max-[640px]/grid:pl-13"
 
-/** @internal */
+/**
+ * Class names shared by every body cell: row height, padding and the divider between rows.
+ * @internal
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const CELL =
   "h-11 px-3 whitespace-nowrap @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 text-fg [tr+tr>&]:shadow-[inset_0_1px_0_var(--color-hairline)] @max-[640px]/grid:h-auto @max-[640px]/grid:px-0 @max-[640px]/grid:[tr+tr>&]:shadow-none"
 
@@ -70,8 +104,10 @@ const SKELETON_WIDTHS = ["62%", "48%", "70%", "40%", "56%", "66%"] as const
 
 /**
  * Six placeholder rows shaped like the real ones, while the first page loads.
- *
  * @internal
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function SkeletonRows({
   columns,

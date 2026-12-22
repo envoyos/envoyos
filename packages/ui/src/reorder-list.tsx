@@ -1,3 +1,8 @@
+/**
+ * A list the user reorders by dragging or with the keyboard.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Reorder, useDragControls, useReducedMotion } from "motion/react"
 import { type ReactNode, useId, useState } from "react"
 
@@ -59,7 +64,12 @@ function Row({ value, label, hint, move, children }: {
   )
 }
 
-/** Limit dragging to the handle so controls inside a row stay interactive. */
+/**
+ * Limit dragging to the handle so controls inside a row stay interactive.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ReorderList({ label, values, change, name, children }: ListProps) {
   const labels = useUiLabels()
   const [announcement, announce] = useState("")

@@ -1,3 +1,8 @@
+/**
+ * Page navigation with a current-page pill that slides between pages. Wraps the UI SDK pagination.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, useCallback, useId } from "react"
 
 import {
@@ -19,6 +24,13 @@ import { spring } from "./lib/motion.ts"
 
 type RootProps = ComponentProps<typeof PaginationRoot>
 
+/**
+ * Props for `Pagination`. `labels` shows the words "Previous" and "Next" beside the arrows, and defaults to
+ * `false`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type PaginationProps = Omit<RootProps, "className" | "children"> & {
   readonly className?: string
   /** Show "Previous" and "Next" beside the arrows. */
@@ -49,7 +61,12 @@ function renderLinkContent(state: { readonly page: number; readonly current: boo
   )
 }
 
-/** The current page's pill slides to the page you pick. */
+/**
+ * The current page's pill slides to the page you pick.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Pagination({ className, labels = false, onPageChange, ...props }: PaginationProps) {
   const id = useId()
   const text = useUiLabels()

@@ -1,3 +1,8 @@
+/**
+ * On and off switch. Wraps the UI SDK switch.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { Switch as SwitchPrimitive, SwitchThumb } from "@ui-sdk/react/switch"
@@ -41,11 +46,24 @@ const thumb = cva(
   }
 )
 
+/**
+ * Props for `Switch`. `size` defaults to `md`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type SwitchProps =
   & Omit<ComponentProps<typeof SwitchPrimitive>, "className" | "children">
   & VariantProps<typeof track>
   & { readonly className?: string }
 
+/**
+ * A toggle track with a sliding thumb. Changing it plays a selection haptic before `onCheckedChange`. It mirrors
+ * in right-to-left text.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Switch({ className, size, onCheckedChange, ...props }: SwitchProps) {
   const change = useHapticHandler("selection", onCheckedChange)
   return (

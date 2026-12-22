@@ -1,3 +1,8 @@
+/**
+ * Tabs: a list of tabs with a sliding indicator, and the panels they switch between.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, createContext, type ReactNode, use } from "react"
 
 import {
@@ -10,14 +15,33 @@ import {
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
+/**
+ * How the tab list looks: `underline` draws a bar under the selected tab, and `pill` draws a rounded pill behind
+ * it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type TabsVariant = "underline" | "pill"
 
 const VariantContext = createContext<TabsVariant>("underline")
 
+/**
+ * The tabs root. It stacks the list above the panels.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Tabs({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsRoot>>) {
   return <TabsRoot {...props} className={cn("flex min-w-0 max-w-full flex-col gap-5", className)} />
 }
 
+/**
+ * Props for `TabsList`. `variant` defaults to `underline` and applies to every `TabsTab` inside.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type TabsListProps = ClassNameProp<Omit<ComponentProps<typeof TabsListPrimitive>, "children">> & {
   readonly variant?: TabsVariant
   readonly children?: ReactNode
@@ -26,6 +50,9 @@ export type TabsListProps = ClassNameProp<Omit<ComponentProps<typeof TabsListPri
 /**
  * The indicator reads the selected tab's box from ui-sdk's `--active-tab-*` variables, so it glides on
  * the swift curve instead of jumping.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function TabsList({ className, variant = "underline", children, ...props }: TabsListProps) {
   return (
@@ -54,6 +81,13 @@ export function TabsList({ className, variant = "underline", children, ...props 
   )
 }
 
+/**
+ * One tab in a `TabsList`. It takes its look from the list's `variant`. Give each a unique `value` that matches
+ * its `TabsPanel`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsTabPrimitive>>) {
   const variant = use(VariantContext)
   return (
@@ -73,6 +107,13 @@ export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<ty
   )
 }
 
+/**
+ * A wrapper that stacks every panel in one grid cell, so the container keeps the size of the tallest panel when
+ * you switch tabs.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TabsPanels({
   className,
   children
@@ -83,6 +124,12 @@ export function TabsPanels({
   return <div className={cn("grid *:col-start-1 *:row-start-1", className)}>{children}</div>
 }
 
+/**
+ * The content for one tab. Its `value` matches a `TabsTab`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function TabsPanel({
   className,
   ...props

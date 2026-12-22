@@ -1,8 +1,18 @@
+/**
+ * Haptic feedback for touch devices, shared through one provider.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef } from "react"
 
 import { WebHaptics } from "web-haptics"
 
-/** Light and selection are single taps; the rest are web-haptics presets. */
+/**
+ * Light and selection are single taps; the rest are web-haptics presets.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type HapticKind = "light" | "selection" | "success" | "nudge" | "error"
 
 const PATTERNS: Record<HapticKind, Parameters<WebHaptics["trigger"]>[0]> = {
@@ -19,7 +29,12 @@ const NOOP: Trigger = () => undefined
 
 const HapticsContext = createContext<Trigger>(NOOP)
 
-/** One shared WebHaptics instance; components call `useHaptics()` and stay silent without it. */
+/**
+ * One shared WebHaptics instance; components call `useHaptics()` and stay silent without it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function HapticsProvider({
   children,
   enabled = true
@@ -51,6 +66,13 @@ export function HapticsProvider({
   return <HapticsContext value={trigger}>{children}</HapticsContext>
 }
 
+/**
+ * Returns a function that plays a haptic of the given kind, `light` by default. It does nothing outside a
+ * `HapticsProvider`, when the provider is disabled, or on devices without haptics.
+ * @category hooks
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function useHaptics(): Trigger {
   return use(HapticsContext)
 }

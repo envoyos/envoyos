@@ -1,9 +1,20 @@
+/**
+ * Breadcrumb trail parts: the navigation landmark, list, items, links, current page, separator and ellipsis.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { ChevronRightIcon, MoreHorizontalIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 
+/**
+ * The `nav` landmark that wraps a breadcrumb trail. It is labeled "Breadcrumb" unless you pass `aria-label`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Breadcrumb({
   "aria-label": label = "Breadcrumb",
   ...props
@@ -11,6 +22,12 @@ export function Breadcrumb({
   return <nav aria-label={label} {...props} />
 }
 
+/**
+ * The ordered list of trail items. It wraps onto more lines when the trail is wider than its container.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
   return (
     <ol
@@ -23,10 +40,22 @@ export function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
   )
 }
 
+/**
+ * One level of the trail, holding a link or the current page. Pair each with a `BreadcrumbSeparator`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BreadcrumbItem({ className, ...props }: ComponentProps<"li">) {
   return <li {...props} className={cn("inline-flex min-w-0 items-center gap-1", className)} />
 }
 
+/**
+ * A link to an ancestor level. Long text truncates with an ellipsis at 15rem.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BreadcrumbLink({ className, children, ...props }: ComponentProps<"a">) {
   return (
     <a
@@ -41,10 +70,22 @@ export function BreadcrumbLink({ className, children, ...props }: ComponentProps
   )
 }
 
+/**
+ * The current page, marked `aria-current="page"`. Long text truncates with an ellipsis at 15rem.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BreadcrumbPage({ className, ...props }: ComponentProps<"span">) {
   return <span aria-current="page" {...props} className={cn("max-w-60 truncate font-medium text-fg", className)} />
 }
 
+/**
+ * A list item between levels, hidden from assistive technology. It shows a chevron unless you pass `children`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BreadcrumbSeparator({
   className,
   children
@@ -63,7 +104,12 @@ export function BreadcrumbSeparator({
   )
 }
 
-/** Stands in for collapsed middle levels. Wrap it in a menu trigger to reveal them. */
+/**
+ * Stands in for collapsed middle levels. Wrap it in a menu trigger to reveal them.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BreadcrumbEllipsis({ className, ...props }: ComponentProps<"span">) {
   return (
     <span

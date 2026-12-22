@@ -1,3 +1,8 @@
+/**
+ * A command palette: a searchable list of actions, plus a dialog that opens it from a shortcut.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -34,6 +39,9 @@ type Modality = "keyboard" | "pointer"
 /**
  * Tracks whether the keyboard or the pointer moves the highlight, so items ring the keyboard highlight only. Palettes
  * open from a shortcut, so the keyboard comes first.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Command({
   className,
@@ -61,6 +69,12 @@ export function Command({
   )
 }
 
+/**
+ * The search input at the top of the palette.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandInput({
   className,
   ...props
@@ -78,6 +92,12 @@ export function CommandInput({
   )
 }
 
+/**
+ * The scrolling list of groups and items.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandList({
   className,
   ...props
@@ -93,6 +113,12 @@ export function CommandList({
   )
 }
 
+/**
+ * The message shown when no item matches the search.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandEmpty({
   className,
   ...props
@@ -108,6 +134,12 @@ export function CommandEmpty({
   )
 }
 
+/**
+ * A group of related items. Consecutive groups are spaced apart.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandGroup({
   className,
   ...props
@@ -115,6 +147,12 @@ export function CommandGroup({
   return <CommandGroupPrimitive {...props} className={cn("[&+&]:mt-1", className)} />
 }
 
+/**
+ * The heading for a `CommandGroup`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandGroupLabel({
   className,
   ...props
@@ -130,6 +168,12 @@ export function CommandGroupLabel({
   )
 }
 
+/**
+ * A hairline between groups.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandSeparator({
   className,
   ...props
@@ -142,6 +186,12 @@ export function CommandSeparator({
   )
 }
 
+/**
+ * Props for `CommandItem`. `icon` shows before the text, and `shortcut` is a key hint shown at the end.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type CommandItemProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof CommandItemPrimitive>, "children">
@@ -151,6 +201,12 @@ export type CommandItemProps =
     readonly icon?: ReactNode
   }
 
+/**
+ * One action in the palette. The `shortcut` is shown at the end of the row when set.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandItem({ className, icon, children, shortcut, ...props }: CommandItemProps) {
   return (
     <CommandItemPrimitive
@@ -180,7 +236,12 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
   )
 }
 
-/** Keyboard hints along the bottom of a palette. */
+/**
+ * Keyboard hints along the bottom of a palette.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandFooter({ className }: { readonly className?: string }) {
   const labels = useUiLabels()
 
@@ -208,6 +269,13 @@ export function CommandFooter({ className }: { readonly className?: string }) {
   )
 }
 
+/**
+ * Props for `CommandDialog`, which extend `DialogProps`. `label` names the dialog for screen readers and defaults
+ * to the search label. `trigger` replaces the trigger text. `shortcut` defaults to `mod+k`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type CommandDialogProps = DialogProps & {
   readonly label?: string
   readonly trigger?: ReactNode
@@ -215,7 +283,12 @@ export type CommandDialogProps = DialogProps & {
   readonly children: ReactNode
 }
 
-/** A ⌘K palette: a trigger that shows its shortcut and a dialog that sits high on the page. */
+/**
+ * A ⌘K palette: a trigger that shows its shortcut and a dialog that sits high on the page.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CommandDialog({
   label,
   trigger,

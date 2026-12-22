@@ -1,3 +1,8 @@
+/**
+ * A checkbox with an animated tick and a group wrapper.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import {
@@ -51,6 +56,12 @@ function renderMark(state: { readonly checked: boolean; readonly indeterminate: 
   return <Mark checked={state.checked} indeterminate={state.indeterminate} />
 }
 
+/**
+ * Props for `Checkbox`. Every primitive prop passes through except `children`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type CheckboxProps =
   & Omit<
     ComponentProps<typeof CheckboxPrimitive>,
@@ -63,6 +74,9 @@ export type CheckboxProps =
 /**
  * The tick draws itself in; the box pops from 90% while pressed. Wrap it in a `Label` with its text.
  * Inside a label it doesn't dim itself when disabled, since the label already dims the whole row.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps) {
   const change = useHapticHandler("selection", onCheckedChange)
@@ -88,6 +102,12 @@ export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps
   )
 }
 
+/**
+ * Stacks related checkboxes in a column and shares one value list between them.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function CheckboxGroup({
   className,
   ...props

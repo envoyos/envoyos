@@ -1,9 +1,20 @@
+/**
+ * Small pill for status and counts.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps } from "react"
 
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "./lib/cn.ts"
 
+/**
+ * Class names for `Badge`. `tone` defaults to `neutral` and `size` to `md`.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const badgeVariants = cva(
   "inline-flex shrink-0 items-center gap-1 rounded-full font-medium whitespace-nowrap tabular [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
@@ -29,6 +40,12 @@ export const badgeVariants = cva(
   }
 )
 
+/**
+ * Props for `Badge`. Set `dot` for a leading status dot, or `"pulse"` for one with a slow ping ring.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type BadgeProps =
   & ComponentProps<"span">
   & VariantProps<typeof badgeVariants>
@@ -37,6 +54,13 @@ export type BadgeProps =
     readonly dot?: boolean | "pulse"
   }
 
+/**
+ * Inline pill that labels a status or attribute. The dot is hidden from assistive technology, and the pulse stops
+ * under reduced motion.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Badge({ className, tone, size, dot = false, children, ...props }: BadgeProps) {
   return (
     <span {...props} data-slot="badge" className={cn(badgeVariants({ tone, size }), className)}>
@@ -57,13 +81,24 @@ export function Badge({ className, tone, size, dot = false, children, ...props }
   )
 }
 
+/**
+ * Props for `BadgeCount`. `max` defaults to 99.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type BadgeCountProps = ComponentProps<"span"> & {
   readonly count: number
   /** Above this, shows `max+`. */
   readonly max?: number
 }
 
-/** A count bubble for tabs, nav items and avatars. */
+/**
+ * A count bubble for tabs, nav items and avatars.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function BadgeCount({ count, max = 99, className, ...props }: BadgeCountProps) {
   return (
     <span

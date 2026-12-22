@@ -1,3 +1,8 @@
+/**
+ * A month calendar for picking a date or a range, with the shared body that date pickers reuse.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from "react"
 
 import {
@@ -20,6 +25,12 @@ import { ease } from "./lib/motion.ts"
 
 type RootProps = ComponentProps<typeof CalendarRoot>
 
+/**
+ * Props for `Calendar`. Every other prop passes through to the calendar root.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type CalendarProps = Omit<RootProps, "className" | "children"> & {
   readonly className?: string
   /** Drop the card surface, for use inside a popup. */
@@ -114,7 +125,12 @@ export function CalendarBody({ range, size = "sm", wrapGrid }: {
 const STILL = { opacity: 1, x: 0 } as const
 const ENTER = { duration: 0.15, ease: ease.snappy } as const
 
-/** Months slide in from the side you paged towards. */
+/**
+ * Months slide in from the side you paged towards.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Calendar({
   className,
   bare = false,

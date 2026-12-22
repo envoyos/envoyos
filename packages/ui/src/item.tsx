@@ -1,3 +1,8 @@
+/**
+ * Row layout for lists of accounts, people and posts.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { ComponentProps, ReactNode } from "react"
 
 import { cva, type VariantProps } from "class-variance-authority"
@@ -12,6 +17,13 @@ const hoverLayer =
   "hover:bg-[linear-gradient(var(--color-hover),var(--color-hover))] active:bg-[linear-gradient(var(--color-pressed),var(--color-pressed))]"
 
 // An ItemLink covers the row and draws no outline of its own, so the row rings it, interactive or not.
+/**
+ * Class names for `Item`. `variant` defaults to `plain`, `size` to `md`, and `interactive` to `false`. Interactive
+ * rows get a hover and pressed layer and a focus ring.
+ * @category styling
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const itemVariants = cva(
   "group/item relative flex w-full items-center gap-3 text-left has-[[data-slot=item-link]:focus-visible]:shadow-focus",
   {
@@ -37,6 +49,12 @@ export const itemVariants = cva(
   }
 )
 
+/**
+ * Props for `Item`. `media` leads the row and `actions` trails it.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export type ItemProps =
   & Omit<ComponentProps<"div">, "title">
   & VariantProps<typeof itemVariants>
@@ -48,7 +66,12 @@ export type ItemProps =
     readonly actions?: ReactNode
   }
 
-/** A row with media, a title, a line under it and actions: accounts, people, posts. */
+/**
+ * A row with media, a title, a line under it and actions: accounts, people, posts.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function Item({
   media,
   title,
@@ -76,6 +99,12 @@ export function Item({
   )
 }
 
+/**
+ * Joins `Item` rows into one card with hairline dividers between them.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function ItemGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -93,6 +122,9 @@ export function ItemGroup({ className, ...props }: ComponentProps<"div">) {
 /**
  * The item's title as a real link that covers the whole row, so the row is one tab stop that opens
  * with Enter. Actions stay above it and keep their own clicks.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function ItemLink({ className, children, ...props }: ComponentProps<"a">) {
   return (

@@ -125,7 +125,7 @@ export function ColorPicker(
                 <ColorPickerSliderThumb
                   channel={channel}
                   aria-label={name}
-                  className="top-1/2 size-4 -translate-1/2 rounded-full bg-white shadow-(--shadow-knob) outline-none focus-visible:shadow-[var(--shadow-knob),var(--shadow-focus)]"
+                  className="top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-(--shadow-knob) focus-ring"
                 />
               </ColorPickerSlider>
               <ColorPickerChannelInput

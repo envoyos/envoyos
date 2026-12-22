@@ -73,7 +73,6 @@ export function SettingsScreen() {
                 {links.map(([label, description, Icon, url]) => (
                   <a
                     className="focus-ring flex items-center gap-3 px-4 py-4 hover:bg-hover"
-                    aria-label={label}
                     key={url}
                     href={url}
                   >

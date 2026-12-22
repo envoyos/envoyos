@@ -36,7 +36,7 @@ function Member({ row }: { row: Guest }) {
           <span
             aria-hidden="true"
             className={"grid size-9 shrink-0 place-items-center rounded-full text-xs font-medium " +
-              (active ? "bg-accent-solid/15 text-accent" : "bg-field-2 text-fg-muted")}
+              (active ? "bg-accent-solid/10 text-accent" : "bg-field-2 text-fg-muted")}
           >
             {initials}
           </span>

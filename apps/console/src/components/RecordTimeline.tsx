@@ -153,7 +153,6 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
     return (
       <button
         type="button"
-        aria-label={item.name + ", " + describe(item.when)}
         aria-expanded={active}
         title={item.name + ", " + describe(item.when)}
         className={className}
@@ -170,8 +169,13 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
           {showApp && typeof item.row.app === "string"
             ? <AppMark app={item.row.app} />
             : <CalendarIcon className="shrink-0 text-icon" size={15} />}
-          <span className="flex-1 truncate text-[13px] font-medium">{item.name}</span>
+          <span className="flex-1 truncate text-[13px] font-medium">
+            {item.name}
+            {item.when && <span className="sr-only">{", " + describe(item.when)}</span>}
+          </span>
+          {/* The name above carries the full date, so the short form stays out of it. */}
           <span
+            aria-hidden="true"
             className={"shrink-0 text-[11px] tabular-nums text-fg-muted " +
               (compact ? "" : "hidden @min-[650px]:block")}
           >

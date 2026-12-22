@@ -135,7 +135,6 @@ export function SharesScreen() {
                 <div className="flex items-start gap-2 px-3 py-4 hover:bg-hover focus-within:bg-hover @min-[720px]:px-5">
                   <a
                     className="focus-ring grid min-w-0 flex-1 items-center gap-3 rounded-md @min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem_10rem]"
-                    aria-label={row.name}
                     data-record=""
                     href={href("shares", row.id)}
                   >

@@ -68,7 +68,7 @@ function TargetName({ target }: { target: string }) {
 
 function Unfinished({ runs }: { runs: ReadonlyArray<Run> }) {
   return runs.map((run) => (
-    <p key={run.target} className={run.failure ? "text-danger" : "text-fg-muted"}>
+    <p key={run.target} className={run.failure ? "text-danger-fg" : "text-fg-muted"}>
       {run.failure
         ? (
           <>

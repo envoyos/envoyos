@@ -215,26 +215,27 @@ export function MetricPlot({ chart, aligned, inspect }: {
           {clock(times[selected])}
         </time>
         {series.map(({ name }, i) => (
-          <button
-            key={name}
-            className="flex min-h-6 max-w-full items-center gap-1.5 text-fg-muted hover:text-fg focus-ring rounded-sm motion-safe:transition-colors aria-[pressed=false]:line-through"
-            title={name}
-            aria-label={name}
-            aria-disabled={!hidden.includes(name) && visible.length === 1}
-            aria-pressed={!hidden.includes(name)}
-            onClick={() => {
-              if (hidden.includes(name)) setHidden(hidden.filter((k) => k !== name))
-              else if (visible.length > 1) setHidden([...hidden, name])
-            }}
-          >
-            {name === "P99"
-              ? <span className="w-3 border-t-2 border-dashed" style={{ borderColor: color(name, i) }} />
-              : <span className="h-0.5 w-3" style={{ background: color(name, i) }} />}
-            <span className="truncate max-w-40">{label(name)}</span>
+          // The value sits beside the toggle, so the button's name is the series it shows or hides.
+          <span key={name} className="flex max-w-full items-center gap-1.5">
+            <button
+              className="flex min-h-6 max-w-full items-center gap-1.5 text-fg-muted hover:text-fg focus-ring rounded-sm motion-safe:transition-colors aria-[pressed=false]:line-through"
+              title={name}
+              aria-disabled={!hidden.includes(name) && visible.length === 1}
+              aria-pressed={!hidden.includes(name)}
+              onClick={() => {
+                if (hidden.includes(name)) setHidden(hidden.filter((k) => k !== name))
+                else if (visible.length > 1) setHidden([...hidden, name])
+              }}
+            >
+              {name === "P99"
+                ? <span className="w-3 border-t-2 border-dashed" style={{ borderColor: color(name, i) }} />
+                : <span className="h-0.5 w-3" style={{ background: color(name, i) }} />}
+              <span className="truncate max-w-40">{label(name)}</span>
+            </button>
             <span className="shrink-0 text-left font-mono text-fg" style={{ minWidth: legendWidth + "ch" }}>
               {valueLabel(series[i]!.values[selected])}
             </span>
-          </button>
+          </span>
         ))}
       </footer>
     </article>

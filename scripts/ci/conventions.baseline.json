@@ -36,9 +36,7 @@
     "fixtures/apps/alpha/main.ts": 1,
     "fixtures/apps/beta/main.ts": 1
   },
-  "local-formatter": {
-    "apps/home/src/features/wallpapers/model/rotation.ts": 1
-  },
+  "local-formatter": {},
   "tsdoc-export": {
     "apps/console/src/components/AiFilter.tsx": 1,
     "apps/console/src/components/CollectionFilters.tsx": 2,

@@ -7,11 +7,15 @@
  */
 import type { dashboard } from "@envoyos/api/Dashboard"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
+import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
 import { unsimulated } from "@envoyos/preview/Transport"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import type { World } from "../world/World.ts"
+
+const world = Store.read<World>()
 
 /**
  * What each simulated read of `dashboard` serves, built from the world.
@@ -20,7 +24,29 @@ import type { World } from "../world/World.ts"
  * @since 0.0.1
  */
 export const dashboardFixtures = {
-  dashboard: {}
+  dashboard: {
+    // Domain A: platform, settings and overview
+    // Inbox, runs and approvals belong to domain B's slices, which fill them in.
+    home: (world) => ({
+      apps: world.platform.installed.filter((app) => app.web && app.status === "active").map((app) => ({
+        id: app.slug,
+        name: app.name,
+        host: new URL(app.origin).host,
+        installation: app.id,
+        revision: app.revision,
+        origin: app.origin
+      })),
+      inbox: [],
+      runs: [],
+      approvals: [],
+      machines: world.platform.machines.filter((machine) => !machine.revoked).map((machine) => ({
+        id: machine.id,
+        name: machine.label,
+        heartbeat: machine.heartbeat,
+        draining: machine.draining
+      }))
+    })
+  }
 } satisfies Testing.Fixtures<typeof dashboard, World>
 
 /**
@@ -32,8 +58,9 @@ export const dashboardFixtures = {
 export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (handlers) =>
   handlers.handleAll({
     // Domain A: platform, settings and overview
-    widget: () => unsimulated("dashboard", "widget"),
-    home: () => unsimulated("dashboard", "home"),
+    // Console renders no Home widgets. Home's preview answers this with its own snapshots.
+    widget: () => Effect.succeed(null),
+    home: () => Effect.map(world, dashboardFixtures.dashboard.home),
 
     // Domain B: execution, activity, access and data
     runOrigin: () => unsimulated("dashboard", "runOrigin"),

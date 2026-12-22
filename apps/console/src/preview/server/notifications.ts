@@ -10,12 +10,20 @@ import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
 import { unsimulated } from "@envoyos/preview/Transport"
+import { Conflict, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { disableChannel, registerChannel, savePreference, verifyChannel } from "../actions/settings.ts"
+import { previewId } from "../ids.ts"
 import type { World } from "../world/World.ts"
 
 const world = Store.read<World>()
+
+// Changing a delivery target needs a recent sign-in, which the panel can withdraw.
+const freshSignIn = Effect.gen(function*() {
+  if ((yield* world).platform.faults.freshSignIn) return yield* new FreshSignInRequired({})
+})
 
 /**
  * What each simulated read of `notifications` serves, built from the world.
@@ -25,6 +33,11 @@ const world = Store.read<World>()
  */
 export const notificationsFixtures = {
   notifications: {
+    // Domain A: platform, settings and overview
+    preferences: (world) => world.settings.preferences,
+    channels: (world) => world.settings.channels,
+    telegramCheck: (world) => ({ state: world.settings.telegram, checkedAt: world.now }),
+
     // Domain B: execution, activity, access and data
     unread: (world) => ({ count: world.activity.notifications.filter((item) => item.read === null).length })
   }
@@ -39,15 +52,48 @@ export const notificationsFixtures = {
 export const notificationsGroup = HttpApiBuilder.group(EnvoyosApi, "notifications", (handlers) =>
   handlers.handleAll({
     // Domain A: platform, settings and overview
-    test: () => unsimulated("notifications", "test"),
-    preferences: () => unsimulated("notifications", "preferences"),
-    save: () => unsimulated("notifications", "save"),
-    channels: () => unsimulated("notifications", "channels"),
-    telegramCheck: () => unsimulated("notifications", "telegramCheck"),
-    telegramInvite: () => unsimulated("notifications", "telegramInvite"),
-    register: () => unsimulated("notifications", "register"),
-    verify: () => unsimulated("notifications", "verify"),
-    disable: () => unsimulated("notifications", "disable"),
+    // The inbox belongs to domain B's world, so a test message answers its id without adding a row.
+    test: Effect.fnUntraced(function*() {
+      const { settings } = yield* world
+      if (!settings.channels.some((channel) => channel.verified !== null && channel.disabled === null)) {
+        return yield* new Conflict({})
+      }
+
+      return { id: previewId("notification", 9000) }
+    }),
+    preferences: () => Effect.map(world, notificationsFixtures.notifications.preferences),
+    save: Effect.fnUntraced(function*({ payload }) {
+      yield* Store.act(savePreference, payload)
+
+      return payload
+    }),
+    channels: () => Effect.map(world, notificationsFixtures.notifications.channels),
+    telegramCheck: () => Effect.map(world, notificationsFixtures.notifications.telegramCheck),
+    telegramInvite: Effect.fnUntraced(function*() {
+      const { now, settings } = yield* world
+      if (settings.telegram === "unconfigured" || settings.telegram === "unavailable") return yield* new Conflict({})
+
+      return { url: "https://t.me/envoyos_preview_bot?start=preview", expires: now + 600_000 }
+    }),
+    register: Effect.fnUntraced(function*({ payload }) {
+      yield* freshSignIn
+      const id = previewId("channel", 100 + (yield* world).settings.channels.length)
+      yield* Store.act(registerChannel, id, payload)
+
+      return { id, verification: "Enter the 8-digit code we sent to " + payload.label + "." }
+    }),
+    verify: Effect.fnUntraced(function*({ params }) {
+      yield* freshSignIn
+      const next = yield* Store.act(verifyChannel, params.id)
+
+      return { verified: next.settings.channels.find((channel) => channel.id === params.id)?.verified !== null }
+    }),
+    disable: Effect.fnUntraced(function*({ params }) {
+      yield* freshSignIn
+      yield* Store.act(disableChannel, params.id)
+
+      return { id: params.id }
+    }),
 
     // Domain B: execution, activity, access and data
     list: () => unsimulated("notifications", "list"),

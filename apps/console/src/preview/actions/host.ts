@@ -1,0 +1,410 @@
+/**
+ * What the host does with each owner request, rehearsed in memory: deployment reviews and app controls, update scans,
+ * provider configuration and domain moves. The domain steps follow `nextDomainStage`, the same rules the host runs.
+ * A request the live host would refuse leaves a failed receipt, as it does there.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import * as Store from "@envoyos/preview/Store"
+import type { DeploymentRequest, Request, Review } from "@envoyos/protocol/Agent"
+import {
+  type Address,
+  type DomainRequest,
+  type DomainStage,
+  type DomainStatus,
+  hostsFor,
+  nextDomainStage,
+  pendingDomain,
+  problem,
+  recordsFor
+} from "@envoyos/protocol/Domains"
+import { configurationPlan, type ConfigurationRequest, type HostProviders } from "@envoyos/protocol/HostProviders"
+import type { UpdateRequest } from "@envoyos/protocol/Updates"
+import { Conflict, type Missing } from "@envoyos/sdk/Errors"
+import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { Result } from "effect"
+
+import { previewId } from "../ids.ts"
+import { catalogApps, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
+import { optionalGrants } from "../world/platform.ts"
+import type { World } from "../world/World.ts"
+import { install, uninstall, update, withHost, withManaged, withReceipt } from "./installations.ts"
+
+type Outcome = Result.Result<Store.Change<World>, Missing | Conflict>
+
+const hour = 3_600_000
+
+const done = (world: World, action: string, message: string, id?: string): Outcome =>
+  Store.change(withReceipt(world, action, message, "complete", id))
+
+const failed = (world: World, action: string, message: string, id?: string): Outcome =>
+  Store.change(withReceipt(world, action, message, "failed", id))
+
+const reviewOf = (world: World, slug: string, label: string): typeof Review.Type | undefined => {
+  const installed = world.platform.installed.find((app) => app.slug === slug)
+  const candidate = world.platform.host?.updates?.items.find((item) => item.slug === slug)
+  const index = catalogApps.findIndex((app) => app.slug === slug)
+  const entry = catalogApps[index]
+  if (!entry || (installed && !candidate)) return
+
+  const version = candidate?.version ?? "1.0.0"
+
+  return {
+    // A new app gets the id `install` gives it.
+    id: installed?.id ?? InstallationId.make(previewId("app", 200 + index)),
+    slug,
+    revision: installed?.revision ?? 0,
+    approval: digestOf("review:" + slug + "@" + version),
+    publisher: publisherDigest,
+    origin: "https://" + slug + "." + (world.platform.host?.domain ?? homeAddress.domain),
+    version,
+    image: "ghcr.io/studio-north/" + slug + ":" + version,
+    required: ["storage.objects.read"],
+    optional: optionalGrants,
+    grants: ["storage.objects.read", "search.documents.write"],
+    previous: installed?.grants ?? [],
+    digest: digestOf(slug + "@" + version),
+    cpu: 0.5,
+    memoryMiB: 256,
+    schema: { min: 1, max: 3 },
+    route: "managed",
+    requiredDiskMiB: 512,
+    freeDiskMiB: 48_000,
+    minimumPool: 2,
+    recommendedPool: 3,
+    resources: [],
+    reinstall: false,
+    fields: [],
+    official: true,
+    description: entry.description,
+    name: label || entry.name,
+    expires: world.now + hour,
+    update: !!installed
+  }
+}
+
+const deployment = (world: World, request: typeof DeploymentRequest.Type, id: string): Outcome => {
+  const { faults } = world.platform
+
+  switch (request.action) {
+    case "review": {
+      if (faults.install) {
+        return failed(world, "review", "The image failed its checks. Its signature does not match the publisher.", id)
+      }
+      const review = reviewOf(world, request.source, request.label)
+      if (!review) {
+        return failed(world, "review", "Preview installs the catalog's apps. Choose one from the catalog.", id)
+      }
+
+      return done(withHost(world, (host) => ({ ...host, review })), "review", "Review ready.", id)
+    }
+    case "decline":
+      return done(withHost(world, (host) => ({ ...host, review: null })), "decline", "Review declined.", id)
+    case "apply": {
+      const review = world.platform.host?.review
+      if (!review || review.approval !== request.approval) {
+        return failed(world, "apply", "This review has changed. Review the app again.", id)
+      }
+      if (faults.install) {
+        return failed(world, "apply", "Install of " + review.name + " failed. The app did not start.", id)
+      }
+      if (review.update) return update(withHost(world, (host) => ({ ...host, review: null })), review.id)
+
+      return install(world, review.slug)
+    }
+    case "remove":
+    case "purge":
+      return uninstall(world, request.id)
+    case "export":
+      return done(
+        withManaged(world, request.id, (app) => ({ ...app, exportUntil: world.now + hour })),
+        "export",
+        "Export ready for an hour.",
+        id
+      )
+    case "configure":
+      return done(
+        withManaged(world, request.id, (app) => ({ ...app, configured: Object.keys(request.settings) })),
+        "configure",
+        "Settings saved.",
+        id
+      )
+    case "stop":
+    case "disable":
+      return done(
+        withManaged(world, request.id, (app) => ({ ...app, running: false, paused: true, status: "stopped" })),
+        request.action,
+        "Stopped " + request.slug + ".",
+        id
+      )
+    case "start":
+    case "enable":
+    case "restart":
+    case "repair":
+      return done(
+        withManaged(world, request.id, (app) => ({
+          ...app,
+          running: true,
+          healthy: true,
+          paused: false,
+          sleeping: false,
+          status: "running"
+        })),
+        request.action,
+        (request.action === "repair" ? "Repaired " : "Started ") + request.slug + ".",
+        id
+      )
+  }
+}
+
+const updates = (world: World, request: typeof UpdateRequest.Type, id: string): Outcome => {
+  const current = world.platform.host?.updates
+  if (!current) return failed(world, request.action, "This host does not manage app updates.", id)
+
+  const set = (patch: Partial<typeof current>) =>
+    withHost(world, (host) => ({ ...host, updates: { ...current, ...patch } }))
+
+  switch (request.action) {
+    case "policy":
+      return done(set({ policy: request.policy }), "policy", "Update policy saved.", id)
+    case "scan":
+      return done(set({ at: world.now }), "scan", "Checked for app updates.", id)
+    case "unschedule":
+      return done(set({ scheduled: false }), "unschedule", "Scheduled updates cancelled.", id)
+    case "updates": {
+      if (request.approval !== current.approval) {
+        return failed(world, "updates", "The update set changed. Review it again.", id)
+      }
+      if (request.scheduled) return done(set({ scheduled: true }), "updates", "Updates scheduled.", id)
+
+      return current.items.reduce<Outcome>(
+        (outcome, item) =>
+          Result.flatMap(outcome, (step) =>
+            Result.map(update(step.world, item.id), (next) => ({
+              world: next.world,
+              events: [...step.events, ...next.events]
+            }))),
+        Store.change(world)
+      )
+    }
+  }
+}
+
+const providersAfter = (
+  providers: typeof HostProviders.Type,
+  request: typeof ConfigurationRequest.Type,
+  revision: number,
+  at: number
+): typeof HostProviders.Type => {
+  const { edit } = request
+  const changed = { configured: true, changedAt: at }
+  const next = { ...providers, revision, drift: false }
+
+  switch (edit.action) {
+    case "services":
+      return { ...next, services: edit.settings }
+    case "runtime":
+      return { ...next, runtime: edit.settings }
+    case "reconcile":
+    case "rollback":
+      return next
+    case "provider": {
+      if (edit.mode === "test") return providers
+      const mode = edit.mode === "apply" ? "managed" : edit.mode === "disable" ? "disabled" : "environment"
+      const credentials = providers.credentials ?? {
+        r2: { configured: false, changedAt: 0 },
+        telegram: { configured: false, changedAt: 0 },
+        axiom: { configured: false, changedAt: 0 }
+      }
+
+      return {
+        ...next,
+        [edit.provider]: mode,
+        credentials: {
+          ...credentials,
+          [edit.provider]: mode === "managed" ? changed : { ...changed, configured: false }
+        }
+      }
+    }
+  }
+}
+
+const configuration = (world: World, request: typeof ConfigurationRequest.Type): Outcome => {
+  const providers = world.platform.host?.providers
+  const plan = providers && configurationPlan(providers, request.edit)
+  if (!providers || !plan || (plan.restart && !request.approveRestart)) return Result.fail(new Conflict({}))
+
+  const next = withHost(world, (host) => ({
+    ...host,
+    providers: {
+      ...providersAfter(providers, request, plan.revision, world.now),
+      history: [{ ...plan, operation: request.operation, at: world.now }, ...providers.history ?? []]
+    }
+  }))
+
+  return done(next, "configuration", plan.changes.join(". ") + ".", request.operation)
+}
+
+const stageMessages: Record<DomainStage, string> = {
+  requested: "Preparing the requested addresses.",
+  dns: "Add the DNS records below, then check them.",
+  tls: "Waiting for trusted HTTPS on every address.",
+  ready: "All addresses reached this workspace over HTTPS.",
+  switching: "Switching addresses.",
+  verify: "Sign in again on the new Console and confirm within 15 minutes.",
+  confirmed: "New address confirmed. Save a new recovery kit and update external callbacks.",
+  rolledBack: "Original addresses restored."
+}
+
+/**
+ * The host report with its domain move at `stage`. A confirmed move becomes the workspace's address.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withDomainStage = (host: Host, status: DomainStatus, stage: DomainStage, now: number): Host => {
+  const next: DomainStatus = {
+    ...status,
+    stage,
+    message: stageMessages[stage],
+    revision: status.revision + 1,
+    checked: stage === "ready" || stage === "verify" ? now : status.checked,
+    ...stage === "dns" && status.automatic && !status.approved
+      ? { message: "Approve these DNS changes before continuing." }
+      : {},
+    ...stage === "ready" ? { approved: status.approved || status.changes.length > 0 } : {},
+    ...stage === "switching" ? { switched: now } : {},
+    ...stage === "verify" ? { switched: status.switched || now, expires: now + 900_000 } : {}
+  }
+  if (stage !== "confirmed") return { ...host, domainChange: next }
+
+  const labels = host.managed.map((app) => app.slug)
+  const domain = status.address.domain
+
+  return {
+    ...host,
+    domain,
+    domainChange: next,
+    ...host.setup && { setup: { ...host.setup, hosts: hostsFor(status.address, labels) } },
+    managed: host.managed.map((app) => ({ ...app, origin: "https://" + app.slug + "." + domain }))
+  }
+}
+
+/**
+ * The address the workspace serves now: the last confirmed move's, or the original.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const currentAddress = (host: Host): Address =>
+  host.domainChange?.stage === "confirmed" ? host.domainChange.address : homeAddress
+
+const domain = (world: World, request: DomainRequest): Outcome => {
+  const host = world.platform.host
+  if (!host) return Result.fail(new Conflict({}))
+
+  if (request.step === "stage") {
+    if (pendingDomain(host.domainChange) || host.domainChange?.operation === request.operation) {
+      return failed(world, "domain", "Refresh the domain plan first.", request.operation)
+    }
+    const before = currentAddress(host)
+    const labels = host.managed.map((app) => app.slug)
+    const issue = problem(before, request.address, labels)
+    if (issue) return failed(world, "domain", issue, request.operation)
+
+    const automatic = !!request.cloudflare
+    const status: DomainStatus = {
+      operation: request.operation,
+      revision: 0,
+      address: request.address,
+      before,
+      labels,
+      owner: OwnerId.make(world.cast.owner.id),
+      stage: "requested",
+      expires: world.now + 24 * hour,
+      message: stageMessages.requested,
+      changes: automatic
+        ? recordsFor(request.address, labels).map((record) =>
+          "Set " + record.type + " for " + record.name + " to " + record.content
+        )
+        : [],
+      checked: 0,
+      automatic,
+      approved: false,
+      switched: 0
+    }
+
+    // The first check runs at once. Manual DNS is not in place yet, so the move waits in `dns`.
+    return done(
+      withHost(world, (current) => withDomainStage(current, status, "dns", world.now)),
+      "domain",
+      "Domain move staged.",
+      request.operation
+    )
+  }
+
+  const status = pendingDomain(host.domainChange)
+  if (!status || status.operation !== request.operation || status.revision !== request.revision) {
+    return failed(world, "domain", "This domain review has changed. Refresh Settings.")
+  }
+  const stage = nextDomainStage(status, request.step, world.now)
+  if (!stage) return failed(world, "domain", "This step is unavailable. Refresh Settings.")
+
+  return done(
+    withHost(world, (current) => withDomainStage(current, status, stage, world.now)),
+    "domain",
+    stageMessages[stage]
+  )
+}
+
+/**
+ * Run one owner request on the host. `id` is the receipt id `installations.submit` answers. `Conflict` when the host
+ * is offline or the request is stale, as the live server answers.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const hostRequest = (world: World, id: string, request: typeof Request.Type): Outcome => {
+  const host = world.platform.host
+  if (!host || host.offline) return Result.fail(new Conflict({}))
+
+  switch (request.action) {
+    case "review":
+    case "decline":
+    case "apply":
+    case "configure":
+    case "purge":
+    case "start":
+    case "stop":
+    case "restart":
+    case "repair":
+    case "disable":
+    case "enable":
+    case "remove":
+    case "export":
+      return deployment(world, request, id)
+    case "policy":
+    case "scan":
+    case "updates":
+    case "unschedule":
+      return updates(world, request, id)
+    case "configuration":
+      return configuration(world, request)
+    case "domain":
+      return domain(world, request)
+    case "resources":
+      return done(
+        withManaged(world, request.id, (app) => ({
+          ...app,
+          cpu: request.cpu + " CPU",
+          memory: request.memoryMiB + "MiB"
+        })),
+        "resources",
+        "Resource limits saved.",
+        id
+      )
+    default:
+      // Recovery kits, archives and restore points belong to the data domain's world. The host records them.
+      return done(world, request.action, "Request complete.", id)
+  }
+}

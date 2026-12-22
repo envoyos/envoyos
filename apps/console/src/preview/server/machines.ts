@@ -1,17 +1,25 @@
 /**
- * The `machines` group: worker machines. Reads answer from the world through `machinesFixtures`, so the encode
- * test checks what is served. An endpoint the world does not cover yet dies with `unsimulated`; the route test
- * reports it. Endpoints are grouped by the domain that simulates them.
+ * The `machines` group: worker machines. Reads answer from the world through `machinesFixtures`, so the encode test
+ * checks what is served. Writes run the platform actions, so they replay after a reload. Endpoints are grouped by the
+ * domain that simulates them.
  * @stability unstable
  * @since 0.0.1
  */
 import type { machines } from "@envoyos/api/Machines"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
+import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { unsimulated } from "@envoyos/preview/Transport"
+import { Missing } from "@envoyos/sdk/Errors"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { configureMachine, drainMachine, revokeMachine } from "../actions/machines.ts"
+import type { Machine } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
+
+const world = Store.read<World>()
+
+const summary = ({ attempts: _attempts, ...machine }: Machine) => machine
 
 /**
  * What each simulated read of `machines` serves, built from the world.
@@ -20,7 +28,10 @@ import type { World } from "../world/World.ts"
  * @since 0.0.1
  */
 export const machinesFixtures = {
-  machines: {}
+  machines: {
+    // Domain A: platform, settings and overview
+    list: (world) => world.platform.machines.map(summary)
+  }
 } satisfies Testing.Fixtures<typeof machines, World>
 
 /**
@@ -32,9 +43,30 @@ export const machinesFixtures = {
 export const machinesGroup = HttpApiBuilder.group(EnvoyosApi, "machines", (handlers) =>
   handlers.handleAll({
     // Domain A: platform, settings and overview
-    list: () => unsimulated("machines", "list"),
-    inspect: () => unsimulated("machines", "inspect"),
-    configure: () => unsimulated("machines", "configure"),
-    drain: () => unsimulated("machines", "drain"),
-    revoke: () => unsimulated("machines", "revoke")
+    list: Effect.fnUntraced(function*({ query }) {
+      const listed = machinesFixtures.machines.list(yield* world)
+
+      return query.app ? listed.filter((machine) => machine.app === query.app) : listed
+    }),
+    inspect: Effect.fnUntraced(function*({ params }) {
+      const machine = (yield* world).platform.machines.find((candidate) => candidate.id === params.id)
+      if (!machine) return yield* new Missing({})
+
+      return machine
+    }),
+    configure: Effect.fnUntraced(function*({ params, payload }) {
+      yield* Store.act(configureMachine, params.id, payload.capabilities, payload.capacity)
+
+      return { id: params.id }
+    }),
+    drain: Effect.fnUntraced(function*({ params, payload }) {
+      yield* Store.act(drainMachine, params.id, payload.draining)
+
+      return { id: params.id }
+    }),
+    revoke: Effect.fnUntraced(function*({ params }) {
+      yield* Store.act(revokeMachine, params.id)
+
+      return { id: params.id }
+    })
   }))

@@ -21,14 +21,13 @@ import type { World } from "../../src/preview/world/World.ts"
 // Pages whose reads a domain has not simulated yet, by the page key their path starts with. Each domain removes its
 // own entries as it simulates them, and the route test then opens those pages too.
 const pendingA: ReadonlyArray<Page> = [
-  // Domain A: platform, settings and overview
+  // Domain A: platform, settings and overview. Each waits on another domain's reads.
+  // /applications/tide reads execution.runs, events.list and schedules.list (B) and intelligence.profiles (C).
   "applications",
-  "machines",
+  // telemetry.infrastructure (C).
   "infrastructure",
-  "settings",
-  "notifications",
-  "services",
-  "updates"
+  // integrations.registrations and telemetry.delivery (C).
+  "services"
 ]
 
 const pendingB: ReadonlyArray<Page> = [

@@ -1,0 +1,321 @@
+/**
+ * Pure transitions of installed apps: install, update, roll back, uninstall and owner changes. The platform actions
+ * and the host requests both run them, so an install from the panel and one through the host review end the same.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Change as InstallationChange, Installed } from "@envoyos/api/Installations"
+import type { HostReceipt, Managed } from "@envoyos/protocol/Agent"
+import { Conflict, Missing } from "@envoyos/sdk/Errors"
+import { Result } from "effect"
+
+import * as Store from "@envoyos/preview/Store"
+
+import { previewId } from "../ids.ts"
+import { candidateOf, catalogApps, catalogOf, digestOf, type Host, managedOf, receiptOf } from "../world/host.ts"
+import { auditOf, installedOf, type PlatformSlice } from "../world/platform.ts"
+import type { World } from "../world/World.ts"
+
+type App = typeof Installed.Type
+
+/**
+ * `world` with its platform slice patched.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withPlatform = (world: World, patch: Partial<PlatformSlice>): World => ({
+  ...world,
+  platform: { ...world.platform, ...patch }
+})
+
+/**
+ * `world` with its host report changed. A server without a host agent keeps `null`.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withHost = (world: World, update: (host: Host) => Host): World =>
+  world.platform.host ? withPlatform(world, { host: update(world.platform.host) }) : world
+
+/**
+ * The index of the next receipt the host writes. It counts every receipt the host ever wrote, so replay gives the
+ * same id.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const nextReceipt = (host: Host) => 10_000 + host.history.length
+
+/**
+ * Record a host receipt, newest first, under `id` when the request named one.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withReceipt = (
+  world: World,
+  action: string,
+  message: string,
+  phase: typeof HostReceipt.Type["phase"] = "complete",
+  id?: string
+): World =>
+  withHost(world, (host) => {
+    const receipt = receiptOf(world.cast, nextReceipt(host), world.now, action, message, phase)
+
+    return { ...host, history: [id ? { ...receipt, id } : receipt, ...host.history] }
+  })
+
+/**
+ * The live hint for a changed installation.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const appEvent = (id: string, name: string): Store.Event => ({ resource: "application", id, name })
+
+/**
+ * The installation `id`, or `Missing`.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const findApp = (world: World, id: string): Result.Result<App, Missing> => {
+  const app = world.platform.installed.find((candidate) => candidate.id === id)
+
+  return app ? Result.succeed(app) : Result.fail(new Missing({}))
+}
+
+const audited = (world: World, app: App, action: string, reason: string, previous: number) => {
+  const history = world.platform.audits[app.id] ?? { retentionDays: 90, events: [] }
+
+  return {
+    ...world.platform.audits,
+    [app.id]: {
+      ...history,
+      events: [
+        {
+          at: world.now,
+          actor: "Owner",
+          action,
+          target: app.slug,
+          reason,
+          outcome: "success",
+          requestId: previewId("operation", 3000 + history.events.length),
+          digest: digestOf(app.slug + "@" + app.version),
+          grants: app.grants,
+          previousRevision: previous,
+          revision: app.revision
+        },
+        ...history.events
+      ]
+    }
+  }
+}
+
+/**
+ * Replace the installation `next.id` and record `action` in its audit.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const replaceApp = (world: World, next: App, action: string, reason: string, previous: number): World =>
+  withPlatform(world, {
+    installed: world.platform.installed.map((app) => app.id === next.id ? next : app),
+    audits: audited(world, next, action, reason, previous)
+  })
+
+/**
+ * Change the host's view of the app `id`.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withManaged = (
+  world: World,
+  id: string,
+  update: (app: typeof Managed.Type) => typeof Managed.Type
+): World =>
+  withHost(world, (host) => ({ ...host, managed: host.managed.map((app) => app.id === id ? update(app) : app) }))
+
+/**
+ * Install the catalog app `slug` with its requested grants. `Missing` when the catalog has no such app, `Conflict`
+ * when it is installed already.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const install = (world: World, slug: string): Result.Result<Store.Change<World>, Missing | Conflict> => {
+  const index = catalogApps.findIndex((app) => app.slug === slug)
+  const entry = catalogApps[index]
+  if (!entry) return Result.fail(new Missing({}))
+  if (world.platform.installed.some((app) => app.slug === slug)) return Result.fail(new Conflict({}))
+
+  const cast = { id: previewId("app", 200 + index), ...entry, publisher: "Studio North", web: true }
+  const app = installedOf({ ...cast, status: "active", healthy: true }, null)
+  const installed = [...world.platform.installed, app]
+  const next = withPlatform(world, {
+    installed,
+    audits: { ...world.platform.audits, [app.id]: auditOf(app, world.now) },
+    workloads: [...world.platform.workloads, {
+      app: app.id,
+      capabilities: ["storage", "mcp", "search"],
+      blocked: [],
+      storage: { stored: 0, reserved: 0, limit: 10_000_000_000 },
+      runs: [],
+      schedules: []
+    }]
+  })
+  const hosted = withHost(next, (host) => ({
+    ...host,
+    review: null,
+    managed: [...host.managed, managedOf({ ...cast, status: "active", healthy: true }, "1.0.0", host.managed.length)],
+    catalog: catalogOf(installed.map((item) => item.slug))
+  }))
+
+  return Store.change(withReceipt(hosted, "apply", "Installed " + app.name + "."), appEvent(app.id, "installed"))
+}
+
+/**
+ * Remove the installation `id` and its host app, workloads and audit. The app returns to the catalog.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const uninstall = (world: World, id: string): Result.Result<Store.Change<World>, Missing> =>
+  Result.map(findApp(world, id), (app) => {
+    const installed = world.platform.installed.filter((item) => item.id !== id)
+    const { [id]: _removed, ...audits } = world.platform.audits
+    const next = withHost(
+      withPlatform(world, {
+        installed,
+        audits,
+        workloads: world.platform.workloads.filter((workload) => workload.app !== id)
+      }),
+      (host) => ({
+        ...host,
+        managed: host.managed.filter((item) => item.id !== id),
+        catalog: catalogOf(installed.map((item) => item.slug)),
+        ...host.updates && {
+          updates: { ...host.updates, items: host.updates.items.filter((item) => item.id !== id) }
+        }
+      })
+    )
+
+    return { world: withReceipt(next, "remove", "Removed " + app.name + "."), events: [appEvent(id, "removed")] }
+  })
+
+/**
+ * Apply the waiting update of the installation `id`. With the update fault armed the new image fails its health
+ * check: the host keeps the old version and records the failure.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const update = (world: World, id: string): Result.Result<Store.Change<World>, Missing> => {
+  const managed = world.platform.host?.managed.find((app) => app.id === id)
+  const app = world.platform.installed.find((item) => item.id === id)
+  if (!managed || !app) return Result.fail(new Missing({}))
+
+  const candidate = world.platform.host?.updates?.items.find((item) => item.id === id) ?? candidateOf(managed)
+  if (world.platform.faults.update) {
+    const failed = withHost(world, (host) => ({
+      ...host,
+      ...host.updates && {
+        updates: { ...host.updates, errors: [app.name + ": the new image failed its health check."] }
+      }
+    }))
+    const message = "Update of " + app.name + " failed its health check. " + app.version + " is still running."
+
+    return Store.change(withReceipt(failed, "update", message, "failed"), appEvent(id, "updateFailed"))
+  }
+
+  const next = { ...app, version: candidate.version, revision: app.revision + 1 }
+  const updated = withHost(
+    withManaged(replaceApp(world, next, "update", "Updated to " + candidate.version, app.revision), id, (item) => ({
+      ...item,
+      version: candidate.version,
+      revision: item.revision + 1,
+      rollback: { version: item.version, digest: digestOf(item.slug + "@" + item.version), grants: app.grants }
+    })),
+    (host) => ({
+      ...host,
+      ...host.updates && {
+        updates: { ...host.updates, errors: [], items: host.updates.items.filter((item) => item.id !== id) }
+      }
+    })
+  )
+
+  return Store.change(
+    withReceipt(updated, "update", "Updated " + app.name + " to " + candidate.version + "."),
+    appEvent(id, "updated")
+  )
+}
+
+/**
+ * Return the installation `id` to the version before its last update. `Conflict` when it has none.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const rollback = (world: World, id: string): Result.Result<Store.Change<World>, Missing | Conflict> => {
+  const managed = world.platform.host?.managed.find((app) => app.id === id)
+  const app = world.platform.installed.find((item) => item.id === id)
+  if (!managed || !app) return Result.fail(new Missing({}))
+  if (!managed.rollback) return Result.fail(new Conflict({}))
+
+  const version = managed.rollback.version
+  const next = { ...app, version, revision: app.revision + 1 }
+  const { rollback: _used, ...rest } = managed
+  const rolled = withManaged(
+    replaceApp(world, next, "rollback", "Rolled back to " + version, app.revision),
+    id,
+    () => ({ ...rest, version, revision: managed.revision + 1 })
+  )
+
+  return Store.change(
+    withReceipt(rolled, "rollback", "Rolled " + app.name + " back to " + version + "."),
+    appEvent(id, "rolledBack")
+  )
+}
+
+/**
+ * Apply an owner's revision-checked change to the installation `id`. A stale revision fails `Conflict`.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const change = (
+  world: World,
+  id: string,
+  request: typeof InstallationChange.Type
+): Result.Result<Store.Change<World>, Missing | Conflict> =>
+  Result.flatMap(findApp(world, id), (app) => {
+    if (request.revision !== app.revision) return Result.fail(new Conflict({}))
+
+    const next: App = {
+      ...app,
+      revision: app.revision + 1,
+      ...request.action === "rename"
+        ? { name: request.name, nameSource: "owner" as const }
+        : request.action === "reset"
+        ? { name: app.defaultName, nameSource: "publisher" as const }
+        : request.action === "grants"
+        ? { grants: request.grants }
+        : request.action === "disable"
+        ? { status: "disabled" as const, canEnable: true }
+        : { status: "active" as const, canEnable: false }
+    }
+    const paused = request.action === "disable" ? true : request.action === "enable" ? false : undefined
+    const changed = replaceApp(world, next, request.action, "Changed in Console", app.revision)
+    const hosted = paused === undefined
+      ? changed
+      : withManaged(changed, id, (item) => ({
+        ...item,
+        paused,
+        running: !paused,
+        status: paused ? "disabled" : "running"
+      }))
+
+    return Store.change(hosted, appEvent(id, request.action))
+  })

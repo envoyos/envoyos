@@ -16,7 +16,12 @@ export const idKinds = {
   guest: 2,
   provider: 3,
   run: 4,
-  notification: 5
+  notification: 5,
+  // Domain A: platform, settings and overview
+  machine: 16,
+  receipt: 17,
+  channel: 18,
+  operation: 19
 } as const
 
 /**

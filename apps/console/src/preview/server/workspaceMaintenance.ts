@@ -7,11 +7,18 @@
  */
 import type { workspaceMaintenance } from "@envoyos/api/Workspace"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
+import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
 import { unsimulated } from "@envoyos/preview/Transport"
+import { FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { blockCapability, pauseSchedule } from "../actions/platform.ts"
+import { changeRelease } from "../actions/release.ts"
 import type { World } from "../world/World.ts"
+
+const world = Store.read<World>()
 
 /**
  * What each simulated read of `workspaceMaintenance` serves, built from the world.
@@ -20,7 +27,12 @@ import type { World } from "../world/World.ts"
  * @since 0.0.1
  */
 export const workspaceMaintenanceFixtures = {
-  workspaceMaintenance: {}
+  workspaceMaintenance: {
+    // Domain A: platform, settings and overview
+    installation: (world) => world.platform.installation,
+    infrastructure: (world) => world.platform.services,
+    workloads: (world) => world.platform.workloads
+  }
 } satisfies Testing.Fixtures<typeof workspaceMaintenance, World>
 
 /**
@@ -35,12 +47,27 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
   (handlers) =>
     handlers.handleAll({
       // Domain A: platform, settings and overview
-      installation: () => unsimulated("workspaceMaintenance", "installation"),
-      requestChange: () => unsimulated("workspaceMaintenance", "requestChange"),
-      infrastructure: () => unsimulated("workspaceMaintenance", "infrastructure"),
-      workloads: () => unsimulated("workspaceMaintenance", "workloads"),
-      capability: () => unsimulated("workspaceMaintenance", "capability"),
-      schedule: () => unsimulated("workspaceMaintenance", "schedule"),
+      installation: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.installation),
+      requestChange: Effect.fnUntraced(function*({ payload }) {
+        if ((yield* world).platform.faults.freshSignIn) return yield* new FreshSignInRequired({})
+
+        return (yield* Store.act(changeRelease, payload)).platform.installation!
+      }),
+      infrastructure: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.infrastructure),
+      workloads: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.workloads),
+      capability: Effect.fnUntraced(function*({ payload }) {
+        yield* Store.act(blockCapability, payload.app, payload.capability, payload.blocked)
+
+        return payload
+      }),
+      schedule: Effect.fnUntraced(function*({ payload }) {
+        const next = yield* Store.act(pauseSchedule, payload.app, payload.id, payload.revision, payload.paused)
+        const schedule = next.platform.workloads.find((workload) => workload.app === payload.app)!.schedules.find(
+          (item) => item.id === payload.id
+        )!
+
+        return { app: payload.app, id: schedule.id, revision: schedule.revision, paused: schedule.paused }
+      }),
 
       // Domain B: execution, activity, access and data
       quota: () => unsimulated("workspaceMaintenance", "quota"),

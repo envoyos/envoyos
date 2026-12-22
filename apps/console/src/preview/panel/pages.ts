@@ -22,7 +22,9 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
         label: app.name + (tab ? ": " + tab.slice(1) : ""),
         path: "/applications/" + app.slug + tab
       }))
-    )
+    ),
+  machines: (world) =>
+    world.platform.machines.slice(0, 1).map((machine) => ({ label: machine.label, path: "/machines/" + machine.id }))
 
   // Domain B: execution, activity, access and data
 
@@ -33,7 +35,11 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
 const hints: Partial<Record<Page, string>> = {
   // Domain A: platform, settings and overview
   overview: "Fresh install shows the setup checklist. Typical household shows every card.",
-  applications: "Typical household lists Tide and four workers. Heavy lists 30."
+  applications: "Typical household lists Tide and four workers. Heavy lists 30.",
+  machines: "Typical household has one online and one offline machine. Platform pairs, drains and revokes them.",
+  settings: "Platform moves the domain through each stage and arms the fresh sign-in failure.",
+  notifications: "Settings sets the Telegram link and makes verification codes wrong.",
+  updates: "Platform sets the release and arms the update failure. Typical household has a Drive update waiting."
 
   // Domain B: execution, activity, access and data
 

@@ -406,7 +406,7 @@ export function SidebarTrigger({
     [children, expanded, labels, press, props, size, variant]
   )
   return (
-    <Tooltip shortcut={shortcut ? "mod+b" : undefined} disabled={isMobile}>
+    <Tooltip {...(shortcut ? { shortcut: "mod+b" } : {})} disabled={isMobile}>
       <TooltipTrigger render={renderButton} />
       <TooltipContent showShortcut={shortcut}>{labels.toggleSidebar ?? "Toggle sidebar"}</TooltipContent>
     </Tooltip>

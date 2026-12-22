@@ -16,6 +16,7 @@ const settings = Effect.all({
   aiFixtures: Config.Boolean("TEST_AI_FIXTURES").pipe(Config.withDefault(false)),
   toolFixtures: Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)),
   previewDev: Config.Boolean("TEST_PREVIEW_DEV").pipe(Config.withDefault(false)),
+  ci: Config.Boolean("CI").pipe(Config.withDefault(false)),
   accessibilityPaths: Config.String("TEST_A11Y_PATHS").pipe(Config.withDefault(""))
 })
 
@@ -26,6 +27,8 @@ interface Environment {
   readonly toolFixtures: boolean
   /** Point preview specs at the apps' Vite dev servers, so a fix shows without a rebuild. */
   readonly previewDev: boolean
+  /** Set by CI runners: focused tests fail the run and every server starts fresh. */
+  readonly ci: boolean
   /** Comma-separated Console paths for the accessibility scan to check alone; empty scans every page. */
   readonly accessibilityPaths: string
 }

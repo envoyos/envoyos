@@ -6,12 +6,9 @@
 import { expect } from "@playwright/test"
 
 import { previewTest } from "../fixtures/Isolation.ts"
-import { origins } from "../fixtures/Origins.ts"
 
-const consoleOrigin = origins.api.replace("api.", "console.")
-
-previewTest("metrics compare the same trace bucket and retain at least one series", async ({ page, baseURL }) => {
-  await page.goto((baseURL ?? consoleOrigin) + "/metrics?preview=household")
+previewTest("metrics compare the same trace bucket and retain at least one series", async ({ page }) => {
+  await page.goto("/metrics?preview=household")
 
   const latency = page.getByRole("slider", { name: "Trace latency" })
   const operations = page.getByRole("slider", { name: "Traces by operation" })
@@ -41,8 +38,8 @@ previewTest("metrics compare the same trace bucket and retain at least one serie
   await expect(page.getByText("Worker slots")).toBeVisible()
 })
 
-previewTest("the inspector counts overlapping children once and filters database fields", async ({ page, baseURL }) => {
-  await page.goto((baseURL ?? consoleOrigin) + "/traces?preview=household")
+previewTest("the inspector counts overlapping children once and filters database fields", async ({ page }) => {
+  await page.goto("/traces?preview=household")
   await page.locator("[data-record]").first().click()
 
   const waterfall = page.getByRole("region", { name: "Trace waterfall" })
@@ -61,9 +58,9 @@ previewTest("the inspector counts overlapping children once and filters database
   await expect(inspector.getByText("No matching fields")).toBeVisible()
 })
 
-previewTest("a keyboard-selected log interval opens its trace on a narrow screen", async ({ page, baseURL }) => {
+previewTest("a keyboard-selected log interval opens its trace on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 })
-  await page.goto((baseURL ?? consoleOrigin) + "/logs?preview=household")
+  await page.goto("/logs?preview=household")
   const histogram = page.getByRole("region", { name: "Signal distribution" })
   const results = page.getByRole("table", { name: "Log entries" })
   const buckets = histogram.getByRole("button", { name: /records/ })
@@ -80,8 +77,8 @@ previewTest("a keyboard-selected log interval opens its trace on a narrow screen
   await expect(page.getByRole("complementary", { name: "Span inspector" })).toBeVisible()
 })
 
-previewTest("a trace's logs include other apps and the trace renders after reload", async ({ page, baseURL }) => {
-  await page.goto((baseURL ?? consoleOrigin) + "/traces?preview=household&app=tide")
+previewTest("a trace's logs include other apps and the trace renders after reload", async ({ page }) => {
+  await page.goto("/traces?preview=household&app=tide")
   await page.locator("[data-record]").first().click()
 
   const waterfall = page.getByRole("region", { name: "Trace waterfall" })
@@ -97,13 +94,13 @@ previewTest("a trace's logs include other apps and the trace renders after reloa
   await expect(waterfall.getByRole("button", { name: /^Sync account/ }).first()).toBeVisible()
 })
 
-previewTest("shows trace and log times on the same clock", async ({ page, baseURL }) => {
+previewTest("shows trace and log times on the same clock", async ({ page }) => {
   const clock = /^\d{2}:\d{2}:\d{2}$/
 
-  await page.goto((baseURL ?? consoleOrigin) + "/logs?preview=household")
+  await page.goto("/logs?preview=household")
   await expect(page.getByRole("table", { name: "Log entries" }).locator("time").first()).toHaveText(clock)
 
-  await page.goto((baseURL ?? consoleOrigin) + "/traces?preview=household")
+  await page.goto("/traces?preview=household")
   await page.locator("[data-record]").first().click()
   await expect(page.getByRole("region", { name: "Trace waterfall" }).locator("time").first()).toHaveText(clock)
 })

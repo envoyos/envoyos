@@ -4,7 +4,7 @@ import { generateKeyPairSync, sign } from "node:crypto"
 import { openPanel, previewAct } from "../fixtures/ConsolePreview.ts"
 import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
-import { origins } from "../fixtures/Origins.ts"
+import { origins, previewOrigins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 
@@ -805,9 +805,8 @@ previewTest("Console keeps empty artwork bounded and filters inbox messages in p
   await expect(page).not.toHaveURL(/id=missing/)
 })
 
-previewTest("Console manages agents and MCP sessions from their rows", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/agents?preview=household")
+previewTest("Console manages agents and MCP sessions from their rows", async ({ page }) => {
+  await page.goto("/agents?preview=household")
   await page.getByRole("button", { name: "Actions for Research assistant" }).click()
   await page.getByRole("menuitem", { name: "Recent runs" }).click()
   await expect(page.getByRole("dialog").locator("a[href*=\"agent-runs/00000007-0000-4000-8000-000000000001\"]"))
@@ -838,7 +837,7 @@ previewTest("Console manages agents and MCP sessions from their rows", async ({ 
   await editor.getByRole("button", { name: "Revoke agent" }).click()
   await expect(updated).toHaveCount(0)
 
-  await page.goto(origin + "/mcp?preview=household")
+  await page.goto("/mcp?preview=household")
   await page.getByRole("button", { name: "Actions for Local editor session" }).click()
   await page.getByRole("menuitem", { name: "Close session" }).click()
   await page.getByRole("button", { name: "Close session", exact: true }).click()
@@ -936,9 +935,8 @@ previewTest("Console limits Google grants to the selected file's permissions", a
 
 previewTest(
   "Console selects models from the connection catalog and saves without pricing fields",
-  async ({ page, baseURL }) => {
-    const origin = baseURL ?? origins.api.replace("api.", "console.")
-    await page.goto(origin + "/models?preview=household")
+  async ({ page }) => {
+    await page.goto("/models?preview=household")
     await expect(page.getByRole("columnheader")).toHaveText(["Name", "Status", "Provider", "Model", "Actions"])
 
     const search = page.getByRole("searchbox", { name: "Search profiles" })
@@ -1070,9 +1068,8 @@ previewTest("Console scopes the usage breakdown to the selected application", as
   await expect(role).toHaveJSProperty("offsetTop", position)
 })
 
-previewTest("Uploads filters transfers and processing jobs and opens a retry", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/uploads?preview=household")
+previewTest("Uploads filters transfers and processing jobs and opens a retry", async ({ page }) => {
+  await page.goto("/uploads?preview=household")
   const activity = page.getByRole("region", { name: "Upload activity" })
   const file = activity.getByRole("link", { name: /Archive.zip/ })
   await expect(file).toContainText("392.9 MB")
@@ -1305,9 +1302,8 @@ previewTest("machine attempts link to the run and preserve preview on reload", a
   await expect(properties.getByText("Recent attempts")).toBeVisible()
 })
 
-previewTest("MCP preview requires explicit consent and allows revocation", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/mcp?preview=household")
+previewTest("MCP preview requires explicit consent and allows revocation", async ({ page }) => {
+  await page.goto("/mcp?preview=household")
   await expect(page.getByRole("button", { name: "Copy server URL" })).toBeVisible()
   await page.getByRole("button", { name: "App catalog" }).click()
   await expect(page.getByText("Tide memory list", { exact: true })).toBeVisible()
@@ -1782,8 +1778,8 @@ policyTest("Console resends a failed domain step with the same operation id", as
 
 previewTest(
   "host settings review and restore distinguish live changes and server restarts",
-  async ({ page, baseURL }) => {
-    const origin = baseURL ?? origins.api.replace("api.", "console.")
+  async ({ page }) => {
+    const origin = previewOrigins.console
 
     await page.goto(origin + "/settings?preview=household")
     const refresh = page.getByRole("spinbutton", { name: /Host refresh interval/ })
@@ -1835,9 +1831,8 @@ previewTest(
 
 previewTest(
   "Console saves reviewed tool calls and pauses a saved request without live requests",
-  async ({ page, baseURL }) => {
-    const origin = baseURL ?? origins.api.replace("api.", "console.")
-    await page.goto(origin + "/executions?preview=household")
+  async ({ page }) => {
+    await page.goto("/executions?preview=household")
     // The household's Google account waits for consent, and a workflow step through it would fail until it is given.
     await previewAct(page, "Connections", "Reauthorize")
     await page.getByRole("button", { name: "New request" }).click()
@@ -1863,7 +1858,7 @@ previewTest(
     await removal.getByRole("button", { name: "Delete request" }).click()
     await expect(page.getByText("Request deleted")).toBeVisible()
     await expect(page.getByText("Inbox review", { exact: true })).toHaveCount(0)
-    await page.goto(origin + "/integrations?preview=household")
+    await page.goto("/integrations?preview=household")
     await page.getByText("Tool releases", { exact: false }).first().click()
     const field = page.getByLabel("Signed release (JSON)")
     const host = "https://api.github.com"
@@ -1898,15 +1893,14 @@ previewTest(
   }
 )
 
-previewTest("Console reviews a signed account request against a saved account", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
+previewTest("Console reviews a signed account request against a saved account", async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem(
       "envoyos.setup.provider",
       Date.now() + 900000 + " /applications/journal#setup=00000101-0000-4000-8000-000000000001"
     )
   })
-  await page.goto(origin + "/accounts?preview=household&oauth=connected")
+  await page.goto("/accounts?preview=household&oauth=connected")
   // The household's only Google account waits for consent; the owner just signed in to it again.
   await previewAct(page, "Connections", "Reauthorize")
   await page.getByRole("link", { name: "Continue setup" }).click()
@@ -1925,9 +1919,8 @@ previewTest("Console reviews a signed account request against a saved account", 
   await expect(page.getByRole("button", { name: "Unlink" })).toBeVisible()
 })
 
-previewTest("Console clears a denied setup request from the address", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
-  await page.goto(origin + "/applications/journal?preview=household#setup=00000101-0000-4000-8000-000000000001")
+previewTest("Console clears a denied setup request from the address", async ({ page }) => {
+  await page.goto("/applications/journal?preview=household#setup=00000101-0000-4000-8000-000000000001")
   await page.getByRole("button", { name: "Deny request" }).click()
 
   await expect(page).not.toHaveURL(/#setup=/)
@@ -1938,12 +1931,12 @@ previewTest("Console clears a denied setup request from the address", async ({ p
   await expect(page.getByRole("button", { name: "Deny request" })).toHaveCount(0)
 })
 
-previewTest("Console connects imported OAuth accounts without contacting the provider", async ({ page, baseURL }) => {
-  await apiOAuthJourney(page, baseURL ?? origins.api.replace("api.", "console."), true)
+previewTest("Console connects imported OAuth accounts without contacting the provider", async ({ page }) => {
+  await apiOAuthJourney(page, previewOrigins.console, true)
 })
 
-previewTest("Console imports OpenAPI and rehearses scoped reads and writes locally", async ({ page, baseURL }) => {
-  const origin = baseURL ?? origins.api.replace("api.", "console.")
+previewTest("Console imports OpenAPI and rehearses scoped reads and writes locally", async ({ page }) => {
+  const origin = previewOrigins.console
   await toolsJourney(page, origin, true)
   const back = page.getByRole("button", { name: "Back", exact: true })
   await back.click()

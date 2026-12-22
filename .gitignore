@@ -18,3 +18,4 @@ coverage/
 .tanstack/
 .personal-os/
 apps/server/bundle/
+apps/e2e/test-results/

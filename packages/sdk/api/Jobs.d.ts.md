@@ -146,7 +146,7 @@ export declare const Command: Schema.Struct<{
     }>, Schema.TaggedStruct<"Service", {
         readonly id: Schema.brand<Schema.String, "RunId">;
         readonly generation: Schema.Int;
-        readonly capability: Schema.Literals<readonly ["jobs.run", "apps.call", "notifications.send", "events.publish", "telegram.commands", "intelligence.use", "storage.objects.read", "storage.objects.list", "storage.objects.write", "storage.objects.reserve", "storage.objects.publish", "storage.objects.delete"]>;
+        readonly capability: Schema.Literals<readonly ["jobs.run", "apps.call", "notifications.send", "events.publish", "telegram.commands", "intelligence.use", "storage.objects.read", "storage.objects.list", "storage.objects.handoff", "storage.objects.adopt", "storage.objects.write", "storage.objects.reserve", "storage.objects.publish", "storage.objects.delete"]>;
         readonly resource: Schema.String;
         readonly payload: Schema.Codec<Schema.Json, Schema.Json, never, never>;
     }>, Schema.TaggedStruct<"Complete", {

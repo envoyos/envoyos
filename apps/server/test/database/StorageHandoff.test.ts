@@ -5,15 +5,17 @@
 import { assert, describe, layer } from "@effect/vitest"
 import { revoke } from "@envoyos/applications/Links"
 import type { Installation } from "@envoyos/applications/Registry"
-import { appLinks } from "@envoyos/applications/Schema"
+import { appLinks, installations } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import type { Actor } from "@envoyos/identity/Contract"
 import { GuestId } from "@envoyos/sdk/Identifiers"
+import { make } from "@envoyos/sdk/Jobs"
 import { HandoffToken, StoredFile } from "@envoyos/sdk/Storage"
 import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
 import { quotas } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { submit } from "@envoyos/workflows/Installed"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -22,6 +24,7 @@ import { randomUUID } from "node:crypto"
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { identified, inStorage } from "../fixtures/InstalledStorage.ts"
+import { installedWorker } from "../fixtures/InstalledWorker.ts"
 import { asRequest, transactAs } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -81,7 +84,7 @@ const linked = Effect.gen(function*() {
   const adopt = (token: string, by: Installation = notes) =>
     call(by, actor, "adopt", { token }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(StoredFile)))
 
-  return { db, drive: drive.installation, notes, mail, owner, actor, file, link, handoff, adopt }
+  return { db, drive: drive.installation, token: drive.token, notes, mail, owner, actor, file, link, handoff, adopt }
 })
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Storage handoff", (it) => {
@@ -153,6 +156,45 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage handoff", (it) => {
         yield* TestClock.adjust("10 minutes")
 
         yield* adopt(token).pipe(expectFailure({ _tag: "Forbidden" }))
+      })))
+  })
+
+  describe("workers", () => {
+    it.effect("hand a file over from a job that declares the share capability", () =>
+      inStorage(Effect.gen(function*() {
+        const { db, drive, token, notes, owner, file, adopt } = yield* linked
+        const job = make({
+          name: "file.send",
+          version: 1,
+          timeout: 60000,
+          attempts: 1,
+          concurrency: 1,
+          capabilities: ["storage.objects.share"],
+          input: Schema.Struct({ id: Schema.String }),
+          output: Schema.Struct({ token: Schema.String })
+        })
+        yield* db.update(installations).set({
+          grants: [...drive.grants, "jobs.run"],
+          release: { ...drive.release, manifest: { ...drive.release.manifest, jobs: [job] } }
+        }).where(eq(installations.id, drive.id))
+
+        const run = yield* submit(drive.id, owner.id, { job: job.name, version: 1, key: "send", input: { id: file } })
+        const worker = yield* installedWorker(drive, token)
+        assert.containsSubset(yield* worker.claim, { id: run.id })
+        const response = yield* worker.post({
+          _tag: "Service",
+          capability: "storage.objects.handoff",
+          resource: "entry",
+          payload: { id: file, to: notes.slug },
+          id: run.id,
+          generation: 1
+        })
+        assert.strictEqual(response.status, 200)
+        const { value } = yield* Effect.promise(() => response.json()).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ value: HandoffToken })))
+        )
+
+        assert.containsSubset(yield* adopt(value.token), { name: "note.txt", bytes: 3 })
       })))
   })
 

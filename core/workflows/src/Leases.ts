@@ -11,6 +11,7 @@ import { CurrentTransaction, type Transaction } from "@envoyos/database/Database
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
+import * as Storage from "@envoyos/sdk/Storage"
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Metric, Schema } from "effect"
 
@@ -302,10 +303,11 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) {
       return yield* new JobError({ reason: "Denied" })
     }
+    // Listing, handing off and adopting files are authorized by the storage capability each one needs.
+    const capability = Storage.capabilityOf(operation.capability)
     if (
-      !installation.grants.includes(operation.capability) ||
-      !(definition.capabilities?.includes(operation.capability) ||
-        definition.optionalCapabilities?.includes(operation.capability))
+      !installation.grants.includes(capability) ||
+      !(definition.capabilities?.includes(capability) || definition.optionalCapabilities?.includes(capability))
     ) return yield* new JobError({ reason: "Denied" })
 
     return true

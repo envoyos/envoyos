@@ -303,6 +303,8 @@ export const Command = Schema.Struct({
         "intelligence.use",
         "storage.objects.read",
         "storage.objects.list",
+        "storage.objects.handoff",
+        "storage.objects.adopt",
         "storage.objects.write",
         "storage.objects.reserve",
         "storage.objects.publish",

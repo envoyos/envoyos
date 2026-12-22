@@ -15,6 +15,7 @@ import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sd
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
+import * as Storage from "@envoyos/sdk/Storage"
 import { AgentProof, AppCallProof, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
@@ -170,7 +171,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         const current = <A, E, R>(self: Effect.Effect<A, E, R>) =>
           inRequest(self.pipe(Effect.provideService(CurrentActor, { kind: "owner" as const, id: owner, fresh: false })))
         const authorization = yield* current(decide(installation, {
-          operation: op.capability,
+          operation: Storage.capabilityOf(op.capability),
           resource: op.resource
         }))
         if (authorization.decision !== "allow") return yield* new Forbidden()

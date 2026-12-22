@@ -242,9 +242,6 @@
       // Baseline: remove a path when its file is fixed. Never add one. Phase 17 empties this list.
       // Each path names the phase that rewrites it.
       "files": [
-        "apps/home/src/features/account/account.ts", // phase 13
-        "apps/home/src/features/account/components/OwnerProfile.tsx", // phase 13
-        "apps/home/src/features/account/components/RecoveryCodes.tsx", // phase 13
         "apps/home/src/features/wallpapers/scenes/ScenePlayer.tsx", // phase 13
         "apps/home/src/features/wallpapers/hooks/useLibrary.ts", // phase 13
         "apps/share/src/features/share/share.ts", // phase 13
@@ -253,7 +250,6 @@
         "apps/home/src/features/widgets/native/System.tsx", // phase 11
         "apps/home/src/features/widgets/native/Media.tsx", // phase 11
         "apps/home/src/features/widgets/web/useWebWidgets.ts", // phase 11
-        "apps/home/src/features/home/screens/GuestHome.tsx", // phase 11
         "apps/home/src/features/widgets/builder/Builder.tsx", // phase 14
         "apps/uikit/src/pages/components/*.tsx", // phase 14
         "apps/uikit/src/docs/clipboard.ts", // phase 14

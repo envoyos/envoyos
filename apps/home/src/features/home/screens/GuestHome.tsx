@@ -5,14 +5,15 @@
  */
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { usePreference } from "@envoyos/react/Access"
+import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ThemeSwitch } from "@envoyos/ui/theme"
-import { Effect } from "effect"
+import { Exit } from "effect"
 import { useEffect, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { renewOnReturn } from "../../../lib/homeGrant.ts"
-import { identity } from "../../account/identity.ts"
+import { logoutAtom } from "../../account/atoms/identity.ts"
 import { Wallpaper } from "../components/Wallpaper.tsx"
 import { usePersonalization } from "../hooks/usePersonalization.ts"
 
@@ -24,6 +25,7 @@ export function GuestHome() {
   const [favorite, pin] = usePreference("home.guest.pin", "")
   const [failed, fail] = useState(false)
   const personal = usePersonalization(false)
+  const logout = useAtomSet(logoutAtom, { mode: "promiseExit" })
   const [now, setNow] = useState(Date.now)
   const [connected, setConnected] = useState(navigator.onLine)
   const apps = (session.guestApps ?? []).filter((app) => app.expires === null || app.expires > now)
@@ -50,15 +52,12 @@ export function GuestHome() {
   }, [offline, refreshing, session])
 
   function signOut() {
-    Effect.runFork(
-      identity((client) => client.identityAccount.logout({ payload: {} })).pipe(Effect.match({
-        onSuccess: () => {
-          renewOnReturn(false)
-          location.replace("/auth")
-        },
-        onFailure: () => fail(true)
-      }))
-    )
+    void logout().then((exit) => {
+      if (Exit.isFailure(exit)) return fail(true)
+
+      renewOnReturn(false)
+      location.replace("/auth")
+    })
   }
 
   return (

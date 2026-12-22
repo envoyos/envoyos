@@ -3,6 +3,7 @@ import { Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { environment } from "../fixtures/Environment.ts"
+import { previewTest } from "../fixtures/Isolation.ts"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { type PolicyViolations, recordPolicyViolations } from "../fixtures/Policy.ts"
@@ -71,6 +72,7 @@ test("owner enrollment and application sessions", async ({ browser }) => {
   await page.getByRole("textbox", { name: "Workspace name", exact: true }).fill("Studio")
   await page.locator("#setup-options [name=username]").fill("Casey")
   await page.locator("#setup-options [name=password]").fill(password)
+  await page.locator("#setup-options [name=repeat]").fill(password)
   await page.getByLabel("Display name").fill("Casey")
   await page.getByLabel("Choose workspace logo").setInputFiles("../../packages/ui/brand/icon-180.png")
   await expect(page.locator("#owner-photo")).toHaveValue(/^[a-zA-Z0-9+/=]+$/)
@@ -562,4 +564,16 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
   await expect(replacement).toHaveURL(auth + "/")
   await expect(restored).toBeVisible()
   await replacement.close()
+})
+
+previewTest("an empty setup shows each field's error and stays on the form", async ({ page }) => {
+  await page.goto(auth + "/auth?preview=setup")
+  const submit = page.getByRole("button", { name: "Set up workspace", exact: true })
+  await submit.click()
+
+  const setup = page.locator("#setup-options")
+  await expect(setup.getByRole("alert").filter({ hasText: "Enter your username." })).toBeVisible()
+  await expect(setup.getByRole("alert").filter({ hasText: "Use at least 12 characters" })).toBeVisible()
+  await expect(submit).toBeVisible()
+  await expect(page.locator("#backup")).toBeHidden()
 })

@@ -402,6 +402,9 @@ importers:
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tanstack/react-form':
+        specifier: 1.33.6
+        version: 1.33.6(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-hotkeys':
         specifier: 0.35.0
         version: 0.35.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

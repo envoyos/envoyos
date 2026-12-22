@@ -1,42 +1,37 @@
 /**
- * The account ceremony reads all four panels, even when only one is visible.
+ * One option panel under "More options" on the sign-in screen.
+ *
  * @stability unstable
  * @since 0.0.1
  */
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@envoyos/ui/collapsible"
 import { ChevronRight } from "@envoyos/ui/icons"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 
-const options = ["recover", "invite", "passkeys", "pairing"] as const
+import type { AccessPage } from "../model/accountMode.ts"
 
-/** @internal */
-export type AccessPage = typeof options[number]
-
-/** @internal */
-export function useAccessOptions(scenario?: string) {
-  const [page, setPage] = useState(() => {
-    const parameters = new URLSearchParams(location.search)
-    return options.find((option) => scenario ? option === scenario : parameters.has(option))
-  })
-
-  return { page, setPage }
-}
-
-/** @internal */
-export function AccessOption({ children, icon, name, options, subtitle, title }: {
-  children: ReactNode
-  icon: ReactNode
-  name: AccessPage
-  options: ReturnType<typeof useAccessOptions>
-  subtitle: string
-  title: string
+/**
+ * A collapsible option. Its panel stays mounted while closed, so a draft survives switching panels.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function AccessOption({ children, icon, name, page, onPageChange, subtitle, title }: {
+  readonly children: ReactNode
+  readonly icon: ReactNode
+  readonly name: AccessPage
+  readonly page: AccessPage | undefined
+  readonly onPageChange: (page: AccessPage | undefined) => void
+  readonly subtitle: string
+  readonly title: string
 }) {
   return (
     <Collapsible
       className="access-option"
       id={name + "-options"}
-      open={options.page === name}
-      onOpenChange={(open) => options.setPage(open ? name : undefined)}
+      open={page === name}
+      onOpenChange={(open) => onPageChange(open ? name : undefined)}
     >
       <CollapsibleTrigger chevron={false} className="access-trigger text-left">
         {icon}

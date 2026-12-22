@@ -23,12 +23,14 @@ policyTest("Home tells a limited or busy sign-in apart from a refused one", asyn
   await page.getByRole("button", { name: "More options" }).click()
   await page.getByText("Recover access").click()
   const recovery = page.getByLabel("Recovery code", { exact: true })
-  await recovery.fill("test-recovery")
+  // A well-formed code: the form refuses a malformed one before it sends anything.
+  const code = "test-recovery-code-".padEnd(43, "0")
+  await recovery.fill(code)
   const status = page.locator("#status")
 
   await page.locator("[data-mode=recover]").click()
   await expect(status).toHaveText("Too many attempts. Wait a minute, then try again.")
-  await expect(recovery).toHaveValue("test-recovery")
+  await expect(recovery).toHaveValue(code)
 
   answer = { status: 503, json: { _tag: "Unavailable" }, headers: { "retry-after": "1" } }
   await page.locator("[data-mode=recover]").click()

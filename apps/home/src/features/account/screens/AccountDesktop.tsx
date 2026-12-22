@@ -6,7 +6,7 @@
 import { previewState } from "@envoyos/react-host/Preview"
 import { lazy, Suspense } from "react"
 
-import { scenarios } from "../../../preview/AccountPreview.tsx"
+import { scenarios } from "../../../preview/accountScenarios.ts"
 import { SignIn } from "./SignIn.tsx"
 
 // The wallpaper player is desktop code. Sign-in renders its form first and paints the wallpaper when it arrives.

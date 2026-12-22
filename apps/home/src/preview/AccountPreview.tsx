@@ -1,144 +1,75 @@
 /**
- * Local account scenarios without live credentials.
+ * Local account scenarios without live credentials. The screens are the live ones; their identity atoms answer from
+ * an in-memory transport on the preview's own registry.
  * @stability unstable
  * @since 0.0.1
  */
 import { PreviewPanel } from "@envoyos/react-host/Preview"
-import { useLayoutEffect, useRef } from "react"
+import { createRuntime } from "@envoyos/react/Runtime"
+import { Cause } from "effect"
+import { useEffect, useState } from "react"
 
-import { useAccessOptions } from "../features/account/components/AccessOption.tsx"
-import { renderPairingReview } from "../features/account/components/PairingReview.ts"
-import { renderRecoveryCodes } from "../features/account/components/RecoveryCodes.tsx"
-import { unavailableCopy } from "../features/account/identity.ts"
-import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
+import { credentialsAtom, identityTransportAtom } from "../features/account/atoms/identity.ts"
+import type { AccountHost } from "../features/account/hooks/useCeremony.ts"
+import { AccountMode } from "../features/account/model/accountMode.ts"
+import { failureCopy, verificationFailed } from "../features/account/model/failureCopy.ts"
+import { SetupScreen } from "../features/account/screens/SetupScreen.tsx"
+import { SignInScreen, type SignInStart } from "../features/account/screens/SignInScreen.tsx"
+import { scenarios } from "./accountScenarios.ts"
+import { previewCodes, previewCredentials, previewPairing, previewTransport } from "./identity.ts"
+
+// Leaving the page would reach the live API, so a finished ceremony opens the signed-in scenario instead.
+const host: AccountHost = { leave: () => location.assign("?preview=signed"), renew: () => {} }
+
+const failed = (tag: string) => ({ text: failureCopy(Cause.fail({ _tag: tag }), verificationFailed), error: true })
+
+const starts: Record<string, SignInStart> = {
+  pairing: {
+    status: { text: "Approve only if you requested this pairing." },
+    review: { code: "1A2B-3C4D-5E6F-7A8B", request: previewPairing }
+  },
+  codes: { codes: previewCodes, signedIn: true },
+  denied: { status: failed("Unauthorized") },
+  limited: { status: failed("RateLimited") },
+  unavailable: { status: failed("Unavailable") },
+  signed: { signedIn: true, status: { text: "Signed in." } }
+}
+
+function modeOf(scenario: string) {
+  if (scenario === "invitation") return AccountMode.Invitation({ link: "preview".padEnd(43, "x") })
+
+  const page = scenario === "recover" || scenario === "invite" || scenario === "passkeys" || scenario === "pairing"
+    ? scenario
+    : undefined
+
+  return AccountMode.SignIn({ page })
+}
 
 /**
- * Available states in the preview panel.
- * @stability unstable
- * @category fixtures
- * @since 0.0.1
- */
-export const scenarios = {
-  auth: "Sign in",
-  setup: "Set up workspace",
-  invite: "Join a workspace",
-  invitation: "Email verification",
-  recover: "Recover access",
-  passkeys: "Manage access",
-  pairing: "Pair device",
-  codes: "Recovery codes",
-  denied: "Verification failed",
-  limited: "Too many attempts",
-  unavailable: "Server busy",
-  signed: "Signed in"
-} as const
-
-/**
- * Render sample data without mounting the account or share client.
+ * Render a scenario with the live screens.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function Preview({ scenario }: { scenario: string }) {
-  const content = useRef<HTMLDivElement>(null)
-  const options = useAccessOptions(scenario)
+  const [runtime] = useState(() => {
+    const preview = createRuntime({ app: "auth", principal: "preview", grantRevision: "preview" })
+    preview.registry.set(identityTransportAtom, previewTransport)
+    preview.registry.set(credentialsAtom, previewCredentials)
 
-  useLayoutEffect(() => bindExample(content.current!, scenario), [scenario])
+    return preview
+  })
+
+  useEffect(() => runtime.revoke, [runtime])
 
   return (
     <>
-      <div ref={content}>
-        <AccountScreen
-          options={options}
-          setup={scenario === "setup" ? "browser" : undefined}
-          onSubmit={(_, form) => {
-            const action = form.dataset.password
-            openExample(!action || action === "recover" ? "codes" : "signed")
-          }}
-          onReplaceCodes={() => openExample("codes")}
-        />
-      </div>
+      <runtime.Boundary>
+        {scenario === "setup" ?
+          <SetupScreen mode={AccountMode.Setup({ protection: "browser", remaining: undefined })} host={host} /> :
+          <SignInScreen key={scenario} mode={modeOf(scenario)} host={host} start={starts[scenario]} />}
+      </runtime.Boundary>
       <PreviewPanel app="Account" scenarios={scenarios} state={scenario} />
     </>
   )
-}
-
-function openExample(next: string) {
-  location.assign("?preview=" + next)
-}
-
-function bindExample(root: HTMLElement, state: string) {
-  const target = (id: string) => root.querySelector<HTMLElement>("#" + id)!
-  const visible = (id: string) => {
-    target(id).hidden = false
-  }
-  const status = target("status")
-
-  for (const field of root.querySelectorAll<HTMLInputElement>("input:not([type=radio])")) {
-    if (field.type !== "file" && field.id !== "owner-name" && field.id !== "workspace-name") field.readOnly = true
-  }
-
-  if (state === "pairing") {
-    renderPairingReview(target("request"), "DEMO-ONLY", "Preview", {
-      label: "Studio laptop",
-      kind: "terminal",
-      app: "system",
-      actions: ["inspect"],
-      resource: null,
-      pairUntil: Date.UTC(2026, 11, 12, 12, 30)
-    })
-    status.textContent = "Approve only if you requested this pairing."
-    visible("approve")
-  }
-
-  if (state === "invitation") visible("invitation-proof")
-  if (state === "codes") {
-    visible("backup")
-    const examples = Array.from({ length: 8 }, (_, i) => `preview-0${i + 1}-abcdefghijklmnopqrstuvwxyz-ABCDEF`)
-    renderRecoveryCodes(target("codes"), examples)
-  }
-  if (state === "denied") {
-    status.dataset.error = "true"
-    status.textContent = "Unable to verify access. Check your credentials and try again."
-  }
-  if (state === "limited" || state === "unavailable") {
-    status.dataset.error = "true"
-    status.textContent = unavailableCopy({ _tag: state === "limited" ? "RateLimited" : "Unavailable" }) ?? ""
-  }
-  if (state === "signed") {
-    visible("account")
-    status.textContent = "Signed in."
-  }
-
-  const events = new AbortController()
-  const { signal } = events
-  const destinations: Record<string, string> = {
-    login: "signed",
-    logout: "auth",
-    recover: "codes",
-    bootstrap: "codes",
-    guest: "signed",
-    claim: "signed",
-    continue: "signed",
-    "verify-pairing": "pairing",
-    inspect: "pairing",
-    approve: "signed",
-    "cancel-review": "auth",
-    "check-proof": "invite",
-    add: "signed"
-  }
-
-  root.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest("button") : null
-    if (
-      !button || button.classList.contains("access-trigger") || button.type === "submit" ||
-      button.closest("[aria-label=\"Theme\"]")
-    ) return
-
-    const next = destinations[button.dataset.mode ?? button.id]
-    if (next) openExample(next)
-    else if (button.id) status.textContent = "Preview only. Nothing was sent."
-  }, { signal })
-
-  return () => events.abort()
 }

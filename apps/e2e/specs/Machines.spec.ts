@@ -50,17 +50,17 @@ policyTest("an unknown machine shows a not-found state and keeps the owner signe
   })
 
   await page.goto(consoleOrigin + "/machines/" + machine + "?preview=off")
-  await expect(page.getByRole("heading", { name: "Machine not found" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "We couldn’t find this machine" })).toBeVisible()
   await expect(page.getByRole("link", { name: "Back to machines" })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Machine not found" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "We couldn’t find this machine" })).toBeVisible()
   await expect(page.getByText("Sign in to Console")).toHaveCount(0)
 })
 
 previewTest("the machine preview shows the same not-found state for an unknown machine", async ({ page }) => {
   await page.goto(consoleOrigin + "/machines/" + randomUUID() + "?preview=household")
-  await expect(page.getByRole("heading", { name: "Machine not found" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "We couldn’t find this machine" })).toBeVisible()
 
   await page.getByRole("link", { name: "Back to machines" }).click()
   await expect(page.getByRole("link", { name: /vps-primary/ })).toBeVisible()

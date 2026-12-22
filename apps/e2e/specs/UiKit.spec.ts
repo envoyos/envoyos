@@ -270,3 +270,25 @@ test("an illustration on a card covers its own lines with the card colour, not t
   expect(fills).not.toContain(background)
   expect(new Set(fills)).toEqual(new Set([card]))
 })
+
+test("renders every catalog page without console errors", async ({ page }) => {
+  test.setTimeout(180_000)
+  const errors: Array<string> = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text())
+  })
+
+  await page.goto(kit + "/")
+  const hrefs = await page.locator("#foundations a, #components a").evaluateAll((links) =>
+    links.map((link) => link.getAttribute("href") ?? "")
+  )
+  const paths = [...new Set(hrefs)]
+  expect(paths.length).toBeGreaterThan(90)
+
+  for (const path of paths) {
+    await page.goto(kit + path)
+    await expect(page.locator("article h1"), path).toBeVisible()
+    expect(errors, path).toEqual([])
+  }
+})

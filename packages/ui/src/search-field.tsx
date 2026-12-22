@@ -7,8 +7,8 @@
 import type { ComponentProps, ReactNode } from "react"
 
 import { InputClear as InputClearPrimitive } from "@ui-sdk/react/input"
-import { SearchIcon, XIcon } from "./icons.tsx"
 
+import { SearchIcon, XIcon } from "./icons.tsx"
 import { InputGroup, InputGroupInput, InputIcon } from "./input.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

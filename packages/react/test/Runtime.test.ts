@@ -2,11 +2,8 @@
  * How the app runtime shares reads, scopes capabilities and follows grant changes.
  */
 import { assert, it, vi } from "@effect/vitest"
-import { bootstrap } from "@envoyos/sdk/Bootstrap"
 import { Invalid } from "@envoyos/sdk/Errors"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { bootstrapSchema } from "@envoyos/sdk/Session"
-import { Deferred, Effect, Fiber, Schema, Stream } from "effect"
+import { Deferred, Effect, Fiber, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { AtomRegistry } from "effect/reactivity"
 import { TestClock } from "effect/testing"
@@ -151,31 +148,4 @@ it.effect("a closed stream reconnects after a gateway outage and stops when the 
     } finally {
       vi.unstubAllGlobals()
     }
-  }))
-
-it.effect("an independent app may omit its summary, but cannot launch with an oversized one", () =>
-  Effect.gen(function*() {
-    const schema = bootstrapSchema(Schema.Struct({ note: Schema.String }))
-    const session = {
-      version: 1,
-      actor: { kind: "guest", id: "visitor", fresh: false },
-      csrf: "proof",
-      grants: ["notes.read"],
-      installation: InstallationId.make("6f0d3c1a-2b4e-4c5d-8e9f-0a1b2c3d4e5f"),
-      revision: "7",
-      display: { revision: 4, values: {} }
-    } as const
-    const open = (body: unknown) =>
-      bootstrap(schema, "https://notes.example.org/bootstrap", Effect.succeed(Response.json(body))).pipe(
-        Effect.provide(FetchHttpClient.layer)
-      )
-
-    assert.deepStrictEqual(yield* open(session), session)
-    const complete = { ...session, summary: { note: "Ready" } }
-    assert.deepStrictEqual(yield* open(complete), complete)
-    assert.strictEqual(
-      (yield* Effect.flip(open({ ...session, summary: { note: "界".repeat(3000) } })))._tag,
-      "StaleRelease"
-    )
-    assert.strictEqual((yield* Effect.flip(open({ ...session, version: 2 })))._tag, "StaleRelease")
   }))

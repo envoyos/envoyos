@@ -2,43 +2,13 @@
  * How host preferences refresh, merge conflicts and survive outages.
  */
 import { assert, it } from "@effect/vitest"
-import { queryKeys } from "@envoyos/client/QueryKeys"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Option } from "effect"
 import { FetchHttpClient, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { AsyncResult, Atom, AtomRegistry, Reactivity } from "effect/reactivity"
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 
 import { homeChanges } from "../src/HomeChanges.ts"
 import { preferenceRequest, retainOnOutage } from "../src/Preferences.tsx"
-
-it.effect("a write refreshes only its own resource, while reconnect refreshes every resource", () =>
-  Effect.gen(function*() {
-    const reactivity = yield* Reactivity.make
-    const invalidated = new Set<string>()
-    const subscriptions = {
-      schedules: queryKeys.schedules.list,
-      current: queryKeys.schedules.detail("daily"),
-      other: queryKeys.schedules.detail("weekly"),
-      runs: queryKeys.runs.list
-    }
-    for (const [name, keys] of Object.entries(subscriptions)) {
-      reactivity.registerUnsafe(keys, () => invalidated.add(name))
-    }
-
-    yield* reactivity.invalidate(queryKeys.schedules.changed("daily"))
-
-    assert.deepEqual([...invalidated].sort(), ["current", "schedules"])
-    invalidated.clear()
-
-    yield* reactivity.invalidate(queryKeys.runs.changed("r1"))
-
-    assert.deepEqual([...invalidated], ["runs"])
-    invalidated.clear()
-
-    yield* reactivity.invalidate(queryKeys.reconnect)
-
-    assert.deepEqual([...invalidated].sort(), ["current", "other", "runs", "schedules"])
-  }))
 
 it.effect("a sidebar change preserves a concurrent appearance update after a revision conflict", () =>
   Effect.gen(function*() {

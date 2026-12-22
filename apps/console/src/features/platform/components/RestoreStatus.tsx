@@ -35,7 +35,6 @@ export function RestoreStatus({ receipt, disabled, repair }: {
 }) {
   const format = useFormat()
   const { href } = useScreen()
-  const format = useFormat()
   const { slug, stage, scheduled, removed, suppressed, uncertain, quarantined } = receipt
   const active = restoreActive(stage)
   const blocked = stage === "blocked"

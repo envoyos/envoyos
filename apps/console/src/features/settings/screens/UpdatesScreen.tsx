@@ -51,7 +51,6 @@ interface Review {
 function Release({ status }: { status: typeof installation.Type }) {
   const format = useFormat()
   const { notify } = useScreen()
-  const format = useFormat()
   const loading = useAtomValue(installationAtom).waiting
   const { submit, result, reset } = useWrite(requestRelease)
   const [review, setReview] = useState<Review>()

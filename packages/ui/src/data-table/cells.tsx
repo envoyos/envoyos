@@ -12,13 +12,17 @@ import { SkeletonBox } from "../skeleton.tsx"
 /**
  * How a cell sits in a phone card: the selection checkbox pinned top left, the first column as the
  * card's title, every other column as a label and value line.
+ *
+ * @internal
  */
 export type CellRole = "select" | "title" | "field"
 
+/** @internal */
 export function cellRole(columnId: string, titleId: string | undefined): CellRole {
   return columnId === "select" ? "select" : columnId === titleId ? "title" : "field"
 }
 
+/** @internal */
 export const CELL_ROLE: Record<CellRole, string> = {
   select:
     "w-12 pr-0 @max-[640px]/grid:absolute @max-[640px]/grid:top-3 @max-[640px]/grid:left-4 @max-[640px]/grid:flex @max-[640px]/grid:h-7 @max-[640px]/grid:w-auto @max-[640px]/grid:items-center @max-[640px]/grid:p-0",
@@ -30,6 +34,7 @@ export const CELL_ROLE: Record<CellRole, string> = {
     "@max-[640px]/grid:flex @max-[640px]/grid:min-h-7 @max-[640px]/grid:items-center @max-[640px]/grid:justify-between @max-[640px]/grid:gap-4 @max-[640px]/grid:before:shrink-0 @max-[640px]/grid:before:text-[13px] @max-[640px]/grid:before:text-fg-muted @max-[640px]/grid:before:content-[attr(data-label)]"
 }
 
+/** @internal */
 // A component rather than an inline `<td>`, which jsx-a11y mistakes for an unlabelled control.
 export function BodyCell({
   label,
@@ -47,17 +52,27 @@ export function BodyCell({
   )
 }
 
+/** @internal */
 export const ROW =
   "@max-[640px]/grid:relative @max-[640px]/grid:flex @max-[640px]/grid:flex-col @max-[640px]/grid:gap-0.5 @max-[640px]/grid:px-4 @max-[640px]/grid:py-3 @max-[640px]/grid:[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]"
-/** Room on the left of a phone card for the pinned checkbox. */
+/**
+ * Room on the left of a phone card for the pinned checkbox.
+ *
+ * @internal
+ */
 export const SELECTABLE_ROW = "@max-[640px]/grid:pl-13"
 
+/** @internal */
 export const CELL =
   "h-11 px-3 whitespace-nowrap @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 text-fg [tr+tr>&]:shadow-[inset_0_1px_0_var(--color-hairline)] @max-[640px]/grid:h-auto @max-[640px]/grid:px-0 @max-[640px]/grid:[tr+tr>&]:shadow-none"
 
 const SKELETON_WIDTHS = ["62%", "48%", "70%", "40%", "56%", "66%"] as const
 
-/** Six placeholder rows shaped like the real ones, while the first page loads. */
+/**
+ * Six placeholder rows shaped like the real ones, while the first page loads.
+ *
+ * @internal
+ */
 export function SkeletonRows({
   columns,
   titleId,

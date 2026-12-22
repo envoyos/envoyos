@@ -8,8 +8,8 @@ import { type ComponentProps, createContext, use, useCallback } from "react"
 
 import { Collapsible as CollapsibleRoot, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps } from "@ui-sdk/react/primitive"
-import { CaretRightIcon } from "./icons.tsx"
 
+import { CaretRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
 import { useOpenState, useSidebar } from "./lib/sidebar-state.ts"
 
@@ -101,7 +101,11 @@ export function SidebarGroupAction({ className, type = "button", ...props }: Com
   )
 }
 
-/** The open and close motion of a group's content and an item's sub-list. */
+/**
+ * The open and close motion of a group's content and an item's sub-list.
+ *
+ * @internal
+ */
 export const panel =
   "h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
 

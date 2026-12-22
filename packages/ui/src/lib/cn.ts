@@ -19,10 +19,14 @@ export function cn(...inputs: Array<ClassValue>): string {
   return merge(clsx(inputs))
 }
 
-/** A ui-sdk part's props with `className` narrowed to a string, so it merges through `cn`. */
+/**
+ * A ui-sdk part's props with `className` narrowed to a string, so it merges through `cn`.
+ */
 export type WithClass<Props> = Omit<Props, "className"> & { readonly className?: string }
 
-/** As `WithClass`, with plain children for wrappers that place them inside their own markup. */
+/**
+ * As `WithClass`, with plain children for wrappers that place them inside their own markup.
+ */
 export type WithNode<Props> = Omit<Props, "className" | "children"> & {
   readonly className?: string
   readonly children?: ReactNode

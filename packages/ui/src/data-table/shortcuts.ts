@@ -46,6 +46,10 @@ function useShortcutOwner(root: RefObject<HTMLElement | null>): boolean {
 /**
  * / searches, J and K move between rows, X selects the focused row, and Escape clears the search from
  * the search field and the selection from the table. The root needs `data-shortcut-table`.
+ *
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
  */
 export function useTableShortcuts({
   root,

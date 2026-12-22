@@ -9,19 +9,24 @@ import { type ComponentProps, createContext, type MouseEvent, type ReactNode, us
 import { CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { motion, useReducedMotion } from "motion/react"
-import { CaretRightIcon } from "./icons.tsx"
 
+import { CaretRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
 import { spring } from "./lib/motion.ts"
 import { INSTANT, useSidebar } from "./lib/sidebar-state.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
 
-/** What a row's button needs from its item: whether it toggles a sub-list, and how to open the rail. */
+/**
+ * What a row's button needs from its item: whether it toggles a sub-list, and how to open the rail.
+ *
+ * @internal
+ */
 export interface ItemState {
   readonly collapsible: boolean
   readonly expand: () => void
 }
 
+/** @internal */
 export const ItemContext = createContext<ItemState>({ collapsible: false, expand: () => undefined })
 
 const menuButton = cn(
@@ -42,6 +47,7 @@ const MENU_SIZES = {
   lg: "h-12 rounded-md px-3 text-base [&>svg]:size-5"
 } as const
 
+/** @internal */
 export function ActivePill({ pillId }: { readonly pillId: string }) {
   const reduced = useReducedMotion()
   return (

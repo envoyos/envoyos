@@ -7,7 +7,6 @@
 import type { ReactNode, RefObject } from "react"
 
 import { TextMorph } from "torph/react"
-import { Columns3Icon } from "../icons.tsx"
 
 import {
   DropdownMenu,
@@ -17,16 +16,19 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from "../dropdown-menu.tsx"
+import { Columns3Icon } from "../icons.tsx"
 import { SearchField } from "../input.tsx"
 import { Kbd } from "../kbd.tsx"
 import { Spinner } from "../spinner.tsx"
 
+/** @internal */
 export interface ToolbarColumn {
   readonly id: string
   readonly label: string
   readonly visible: boolean
 }
 
+/** @internal */
 export function Toolbar({
   search,
   searchable,

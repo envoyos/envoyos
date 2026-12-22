@@ -35,9 +35,9 @@ import {
 } from "@tanstack/react-table"
 
 import { motion } from "motion/react"
-import { ArrowUpIcon } from "../icons.tsx"
 
 import { Checkbox } from "../checkbox.tsx"
+import { ArrowUpIcon } from "../icons.tsx"
 import { cn } from "../lib/cn.ts"
 import { spring } from "../lib/motion.ts"
 
@@ -75,7 +75,11 @@ export function dataTableColumns<TData extends RowData>(): ColumnHelper<DataTabl
   return createColumnHelper<DataTableFeatures, TData>()
 }
 
-/** The table's debounced search, for `Highlight`. */
+/**
+ * The table's debounced search, for `Highlight`.
+ *
+ * @internal
+ */
 export const QueryContext = createContext("")
 
 /** Bolds the part of `text` that matches the table's search. */
@@ -99,6 +103,7 @@ export function Highlight({ text }: { readonly text: string }) {
   )
 }
 
+/** @internal */
 export type AnyHeader<TData extends RowData> = Header<DataTableFeatures, TData, unknown>
 
 // Acts on the current page only, so the owner never selects rows they have not seen. A virtual table's
@@ -140,6 +145,7 @@ function SelectRow<TData extends RowData>({
   )
 }
 
+/** @internal */
 // Each checkbox is named after its row, so a screen reader hears "Select Alpha", not N times "Select row".
 export function selectionColumn<TData extends RowData>(rowLabel: (row: TData) => string) {
   return dataTableColumns<TData>().display({
@@ -156,6 +162,7 @@ const ARROW_UP = { rotate: 0, opacity: 1 } as const
 const ARROW_DOWN = { rotate: 180, opacity: 1 } as const
 const ARROW_IDLE = { rotate: 0, opacity: 0 } as const
 
+/** @internal */
 export function SortableHeader<TData extends RowData>({
   header,
   children
@@ -185,7 +192,11 @@ export function SortableHeader<TData extends RowData>({
   )
 }
 
-/** A column's name for menus and phone cards: its string header, or its id in words. */
+/**
+ * A column's name for menus and phone cards: its string header, or its id in words.
+ *
+ * @internal
+ */
 export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["column"]): string {
   if (typeof column.columnDef.header === "string") return column.columnDef.header
   return column.id.replaceAll("_", " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(
@@ -194,7 +205,11 @@ export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["col
   )
 }
 
-/** A column's header cell: its sort button when it sorts, and on phones a chip in the sort bar. */
+/**
+ * A column's header cell: its sort button when it sorts, and on phones a chip in the sort bar.
+ *
+ * @internal
+ */
 export function HeaderCell<TData extends RowData>({ header }: { readonly header: AnyHeader<TData> }) {
   const sorted = header.column.getIsSorted()
   return (

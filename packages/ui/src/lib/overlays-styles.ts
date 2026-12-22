@@ -42,8 +42,20 @@ export const sheetSurface =
 export const iconCloseButton =
   "absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-fg active:bg-pressed focus-ring"
 
-/** The gap between a trigger and the popup it opens, the same for every menu, list, popover and tooltip. */
+/**
+ * The gap in pixels between a trigger and the popup it opens, the same for every menu, list, popover and tooltip.
+ *
+ * @stability unstable
+ * @category overlays
+ * @since 0.0.1
+ */
 export const POPUP_OFFSET = 6
 
-/** Hover cards open a little further out, so the pointer crossing to them doesn't brush their edge. */
+/**
+ * The hover card's gap in pixels: a little further out, so the pointer crossing to it doesn't brush its edge.
+ *
+ * @stability unstable
+ * @category overlays
+ * @since 0.0.1
+ */
 export const HOVER_OFFSET = 10

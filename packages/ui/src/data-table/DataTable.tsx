@@ -71,7 +71,9 @@ export type DataTableProps<TData extends RowData> = {
   readonly className?: string
 } & DataTableSelection<TData>
 
-/** Selection adds a checkbox column and the bulk-action bar. Each checkbox is named "Select <rowLabel>". */
+/**
+ * Selection adds a checkbox column and the bulk-action bar. Each checkbox is named "Select <rowLabel>".
+ */
 export type DataTableSelection<TData extends RowData> =
   | { readonly selectable?: false; readonly rowLabel?: (row: TData) => string }
   | {

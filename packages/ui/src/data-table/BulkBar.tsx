@@ -9,8 +9,8 @@ import { type ReactNode, type RefObject, useEffect, useRef } from "react"
 import type { RowData } from "@tanstack/react-table"
 import { AnimatePresence, motion } from "motion/react"
 import { TextMorph } from "torph/react"
-import { XIcon } from "../icons.tsx"
 
+import { XIcon } from "../icons.tsx"
 import { cn } from "../lib/cn.ts"
 import { cssBezier, ease } from "../lib/motion.ts"
 import type { DataTableRow } from "./columns.tsx"
@@ -24,6 +24,7 @@ const BAR = {
   transition: { type: "spring", stiffness: 520, damping: 38 }
 } as const
 
+/** @internal */
 export function BulkBar<TData extends RowData>({
   selected,
   actions,

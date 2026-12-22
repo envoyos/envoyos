@@ -6,11 +6,25 @@
  */
 import { type RefObject, useEffect, useState } from "react"
 
+/**
+ * Which edges of a scroller hide content.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface OverflowEdges {
   readonly start: boolean
   readonly end: boolean
 }
 
+/**
+ * Tracks whether the scroller hides columns past its start or end edge, as it scrolls and resizes.
+ *
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
 export function useOverflowEdges(scroller: RefObject<HTMLElement | null>): OverflowEdges {
   const [edges, setEdges] = useState<OverflowEdges>({ start: false, end: false })
 

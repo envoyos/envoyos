@@ -134,7 +134,13 @@ export const COLUMNS: DataTableColumns<InvoiceRow> = invoiceColumns
 
 export const getRowId = (row: InvoiceRow) => row.id
 
-/** Names each row's checkbox after its invoice number. */
+/**
+ * Names each row's checkbox after its invoice number.
+ *
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
 export const rowLabel = (row: InvoiceRow) => row.id
 
 const INITIAL_SORT = [{ id: "issued", desc: true }] as const

@@ -464,6 +464,8 @@ const agent: LongService = {
           PROJECT: "${COMPOSE_PROJECT_NAME:?Provide a Compose project}",
           OS_INSTALL_METHOD: "portable",
           OS_PRIMARY_TLS: "${HTTPS_HOSTS:-}",
+          OS_LOG_MAX_SIZE_MB: "${OS_LOG_MAX_SIZE_MB:-10}",
+          OS_LOG_MAX_FILES: "${OS_LOG_MAX_FILES:-3}",
           OS_ROUTING: "${OS_ROUTING:-explicit}",
           OS_HOME_SUBDOMAIN: "${OS_HOME_SUBDOMAIN:-}",
           OS_DOMAIN: "${DOMAIN}",
@@ -472,6 +474,8 @@ const agent: LongService = {
         {
           PROJECT: "${COMPOSE_PROJECT_NAME:?Provide a Compose project}",
           OS_INSTALL_METHOD: "dokploy",
+          OS_LOG_MAX_SIZE_MB: "${OS_LOG_MAX_SIZE_MB:-10}",
+          OS_LOG_MAX_FILES: "${OS_LOG_MAX_FILES:-3}",
           OS_ROUTING: "${OS_ROUTING:-explicit}",
           OS_HOME_SUBDOMAIN: "${OS_HOME_SUBDOMAIN:-}",
           OS_DOMAIN: "${OS_DOMAIN}",

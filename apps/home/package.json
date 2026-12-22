@@ -10,6 +10,7 @@
   "dependencies": {
     "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
+    "@envoyos/preview": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/react-host": "workspace:*",

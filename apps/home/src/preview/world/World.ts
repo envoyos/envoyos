@@ -1,0 +1,36 @@
+/**
+ * The preview's world: one slice per domain, each built from the scenario's cast and the tab's fixed `now`. It is
+ * plain data, so a replayed world compares equal to the one it replays.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Cast } from "../cast.ts"
+import { type Account, makeAccount } from "./account.ts"
+import { type Activity, makeActivity } from "./activity.ts"
+import { type Desktop, makeDesktop } from "./desktop.ts"
+
+/**
+ * The whole world.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface World {
+  readonly now: number
+  readonly account: Account
+  readonly desktop: Desktop
+  readonly activity: Activity
+}
+
+/**
+ * The world of `cast` at `now`.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const makeWorld = (cast: Cast, now: number): World => ({
+  now,
+  account: makeAccount(cast, now),
+  desktop: makeDesktop(cast, now),
+  activity: makeActivity(cast, now)
+})

@@ -390,6 +390,9 @@ importers:
       '@envoyos/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@envoyos/preview':
+        specifier: workspace:*
+        version: link:../../packages/preview
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

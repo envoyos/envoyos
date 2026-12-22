@@ -20,6 +20,7 @@
   "references": [
     { "path": "../../packages/api" },
     { "path": "../../packages/client" },
+    { "path": "../../packages/preview" },
     { "path": "../../packages/protocol" },
     { "path": "../../packages/sdk" },
     { "path": "../../packages/telemetry-browser" },

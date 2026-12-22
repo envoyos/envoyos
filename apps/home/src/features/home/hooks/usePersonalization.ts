@@ -8,7 +8,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useTheme } from "@envoyos/ui/theme"
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
@@ -28,24 +28,15 @@ export const iconSizes = ["Small", "Medium", "Large"]
 const defaults = installation?.defaults
 
 /** @internal */
-export function usePersonalization(preview: boolean, scenario?: string | null) {
+export function usePersonalization(preview: boolean) {
   const scope = useHomeScope()
   const initial = gallery.find((entry) => entry.id === defaults?.wallpaper) ?? defaultScene
-  const [savedWall, choose] = usePreference("home.background", initial.name)
+  const [wall, choose] = usePreference("home.background", initial.name)
   const [photo, setPhoto] = useState(() => picture("background", preview, scope))
-  const [savedMode, saveMode] = usePreference(
+  const [mode, setMode] = usePreference(
     "home.wallpaperMode",
     wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
   )
-  const previewId = scenario === "gargantua" ? "horizon" : scenario === "kamakura" ? "garden" : scenario
-  const [sample, setSample] = useState(gallery.find((scene) => scene.id === previewId)?.name)
-  const wall = sample ?? savedWall
-  const mode = sample ? "Fixed" : savedMode
-
-  function setMode(next: string) {
-    setSample(undefined)
-    saveMode(next)
-  }
 
   const [fit, setFit] = usePreference("home.fit", "Fill")
   const [edge, setEdge] = usePreference("home.edge", defaults?.dockPosition ?? "bottom")
@@ -55,7 +46,6 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   )
   const [auto, setAuto] = usePreference("home.autoHide", defaults?.dockAutoHide ? "on" : "off")
   const [icons, setIcons] = usePreference("home.shortcuts", defaults?.shortcuts === false ? "off" : "on")
-  const [showSampleWidgets, toggleSampleWidgets] = useState(false)
   const [widgets, setWidgets] = usePreference("home.widgets", defaults?.widgets === false ? "off" : "on")
   const [dim, setDim] = usePreference("home.dim", "0")
   const [blur, setBlur] = usePreference("home.blur", "0")
@@ -64,10 +54,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   const library = useLibrary(scope)
   const packs = usePacks(preview, (id) => {
     const name = gallery.find((entry) => entry.id === id)?.name
-    if (wall === name) {
-      setSample(undefined)
-      choose(defaultScene.name)
-    }
+    if (wall === name) choose(defaultScene.name)
   })
   const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
   const saved = useMemo(() => {
@@ -131,18 +118,6 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
       !scene.files
     ? scene.name
     : undefined
-  // A scene scenario installs the pack it shows from the local fixtures once, into the preview's own store.
-  const scenarioPack = preview && gallery.some((entry) => entry.id === previewId && entry.id !== defaultScene.id)
-    ? previewId
-    : undefined
-  const registered = useRef(false)
-
-  useEffect(() => {
-    if (!scenarioPack || registered.current || packs.loading || packs.installed.has(scenarioPack)) return
-
-    registered.current = true
-    packs.download(scenarioPack, "standard")
-  }, [scenarioPack, packs])
 
   useLayoutEffect(() => {
     if (scenePending) return
@@ -190,8 +165,8 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     setAuto,
     icons: icons === "on",
     toggleIcons: () => setIcons(icons === "on" ? "off" : "on"),
-    widgets: sample ? showSampleWidgets : widgets === "on",
-    toggleWidgets: () => sample ? toggleSampleWidgets(!showSampleWidgets) : setWidgets(widgets === "on" ? "off" : "on"),
+    widgets: widgets === "on",
+    toggleWidgets: () => setWidgets(widgets === "on" ? "off" : "on"),
     dim: Number(dim) || 0,
     blur: Number(blur) || 0,
     setDim,

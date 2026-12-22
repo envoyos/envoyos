@@ -1,0 +1,189 @@
+/**
+ * The preview's two pages: the desktop at `/` and the account flow at `/auth`. Each builds the tab's preview once,
+ * hands its seams to a fresh Home registry and renders the real screens beside the panel. This is a runtime boundary:
+ * the routes load it lazily behind the preview gate.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { previewOrigin } from "@envoyos/client/Atoms"
+import * as Endpoint from "@envoyos/client/Endpoint"
+import * as Live from "@envoyos/preview/Live"
+import { Panel } from "@envoyos/preview/Panel"
+import * as Store from "@envoyos/preview/Store"
+import * as Transport from "@envoyos/preview/Transport"
+import { Preferences } from "@envoyos/react-host/Preferences"
+import { createRuntime, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { bindTheme } from "@envoyos/ui/theme"
+import { Cause, Effect, Layer, Option, Predicate, Scope, Stream } from "effect"
+import { HttpApiClient } from "effect/http-api"
+import { KeyValueStore } from "effect/persistence"
+import { AsyncResult, Atom } from "effect/reactivity"
+import { use, useEffect, useState } from "react"
+
+import { homeAtom } from "../atoms/home.ts"
+import type { AccountHost } from "../features/account/hooks/useCeremony.ts"
+import type { OwnerProfile } from "../features/account/model/accountMode.ts"
+import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
+import { GuestHome } from "../features/home/screens/GuestHome.tsx"
+import { Home } from "../features/home/screens/HomeScreen.tsx"
+import { HomeApi } from "./api.ts"
+import { install, preview } from "./install.ts"
+import { sections } from "./panel/sections.tsx"
+import { previewApp, type Scenario } from "./scenarios.ts"
+import type { Entry } from "./world/account.ts"
+import type { World } from "./world/World.ts"
+
+const bootstrapOf = (fetch: typeof globalThis.fetch) =>
+  Atom.make(
+    Effect.gen(function*() {
+      const client = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin })
+
+      return yield* client.dashboardBootstrap.bootstrap({ params: { surface: "home" } })
+    }).pipe(Effect.provide(Endpoint.layerFetch(fetch)))
+  )
+
+const start = (scenario: Scenario, app: "home" | "auth") => {
+  const runtime = createRuntime({ app, principal: "preview", grantRevision: "preview" })
+
+  // oxlint-disable-next-line no-restricted-properties -- The preview page is an entry point; React awaits it.
+  return Effect.runPromise(Effect.gen(function*() {
+    // The tab's preview lives as long as the page, so its scope is never closed.
+    const scope = yield* Scope.make()
+    const context = yield* Layer.buildWithScope(
+      preview(scenario, { origin: location.origin }).pipe(
+        Layer.provideMerge(KeyValueStore.layerStorage(() => sessionStorage))
+      ),
+      scope
+    )
+    const panel = yield* Effect.provideContext(install(runtime.registry), context)
+    const store = yield* Effect.provideContext(Store.Store, context)
+    const { fetch } = yield* Effect.provideContext(Transport.Transport, context)
+    const bootstrap = bootstrapOf(fetch)
+
+    // Home has no live client of its own, so the preview refreshes its reads on every announced change.
+    yield* Live.subscribe(store, { baseUrl: previewOrigin, app: previewApp }).pipe(
+      Stream.runForEach(() =>
+        Effect.sync(() => {
+          runtime.registry.refresh(homeAtom)
+          runtime.registry.refresh(bootstrap)
+        })
+      ),
+      Effect.forkIn(scope)
+    )
+
+    return { runtime, panel, bootstrap, state: Atom.subscriptionRef(store.state) }
+  }))
+}
+
+type Tab = Awaited<ReturnType<typeof start>>
+
+// One preview per page: React may render a root twice, and both renders must share it.
+const tabs = new Map<string, Promise<Tab>>()
+
+const tabOf = (scenario: Scenario, app: "home" | "auth") => {
+  const key = app + ":" + scenario
+  const existing = tabs.get(key)
+  if (existing) return existing
+
+  const started = start(scenario, app)
+  tabs.set(key, started)
+
+  return started
+}
+
+function Unreachable({ retry }: { readonly retry: () => void }) {
+  return (
+    <main className="grid min-h-dvh content-center justify-items-center gap-4 p-6 text-center">
+      <h1 role="alert" className="text-lg font-semibold tracking-tight">Couldn’t reach the workspace.</h1>
+      <button type="button" className="text-accent underline" onClick={retry}>Retry</button>
+    </main>
+  )
+}
+
+function Desktop({ bootstrap }: { readonly bootstrap: Tab["bootstrap"] }) {
+  const result = useAtomValue(bootstrap)
+  const refresh = useAtomRefresh(bootstrap)
+  const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
+  const signedOut = Predicate.isTagged(error, "Unauthorized")
+
+  // Signed out, Home sends the browser to sign in, as it does live.
+  useEffect(() => {
+    if (signedOut) location.replace("/auth")
+  }, [signedOut])
+
+  if (result._tag === "Initial" || signedOut) return null
+
+  const session = Option.getOrUndefined(AsyncResult.value(result))
+  if (!session) return <Unreachable retry={refresh} />
+
+  return session.actor.kind === "guest"
+    ? <GuestHome launch={{ session, refresh, refreshing: result.waiting, offline: result._tag === "Failure" }} />
+    : <Home preview />
+}
+
+/**
+ * The desktop of `scenario`, signed in as the panel's session, beside the panel.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function DesktopPreview({ scenario }: { readonly scenario: Scenario }) {
+  const tab = use(tabOf(scenario, "home"))
+
+  return (
+    <>
+      <tab.runtime.Boundary>
+        <Preferences surface="home" preview theme={bindTheme}>
+          <Desktop bootstrap={tab.bootstrap} />
+        </Preferences>
+      </tab.runtime.Boundary>
+      <Panel preview={tab.panel} sections={sections} />
+    </>
+  )
+}
+
+// A finished ceremony leaves for Home live. In preview it opens the desktop, which keeps the scenario for the tab.
+const host: AccountHost = { leave: () => location.assign("/"), renew: () => {} }
+
+const profileOf = ({ account }: World): OwnerProfile => ({
+  name: account.workspace,
+  image: null,
+  setup: account.setup,
+  ...(account.setup === "browser" || account.setup === "protected" || account.setup === "recovery") &&
+    { remaining: 30 * 60_000 }
+})
+
+// The address `/auth` would carry live for the panel's flow.
+const addressOf = (entry: Entry) => ({
+  search: entry.page ? "?" + entry.page : "",
+  hash: entry.link ? "#invite=" + entry.link : entry.claim ? "#claim=" + entry.claim : ""
+})
+
+function Account({ state }: { readonly state: Atom.Atom<Store.State<unknown>> }) {
+  const world = useAtomValue(state).world as World
+  const [view, setView] = useState(() => ({ opened: world.account.opened, profile: profileOf(world) }))
+
+  // The profile loads once per visit, as `/public/owner.json` does live. A new flow from the panel is a new visit.
+  if (view.opened !== world.account.opened) setView({ opened: world.account.opened, profile: profileOf(world) })
+
+  return <AccountScreen key={view.opened} profile={view.profile} host={host} opened={addressOf(world.account.entry)} />
+}
+
+/**
+ * The account flow of `scenario`, on the screen the panel's Account section picks, beside the panel.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function AccountPreview({ scenario }: { readonly scenario: Scenario }) {
+  const tab = use(tabOf(scenario, "auth"))
+
+  return (
+    <>
+      <tab.runtime.Boundary>
+        <Account state={tab.state} />
+      </tab.runtime.Boundary>
+      <Panel preview={tab.panel} sections={sections} />
+    </>
+  )
+}

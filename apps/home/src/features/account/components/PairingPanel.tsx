@@ -20,40 +20,31 @@ import { PairingReview } from "./PairingReview.tsx"
 import { PasswordForm } from "./PasswordForm.tsx"
 import { TextField } from "./TextField.tsx"
 
-/**
- * A pairing request under review.
- *
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface Review {
+interface Review {
   readonly code: string
   readonly request: typeof PairingRequest.Type
 }
 
 /**
  * The pairing panel's content. `onVerified` runs after the owner verifies here; the code they typed stays.
- * `onReview` runs once a request opens for review, and the code field is cleared then. `initialReview` opens a
- * request under review.
+ * `onReview` runs once a request opens for review, and the code field is cleared then.
  *
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function PairingPanel({ onVerified, onReview, initialReview }: {
+export function PairingPanel({ onVerified, onReview }: {
   readonly onVerified: () => void
   readonly onReview: () => void
-  readonly initialReview?: Review | undefined
 }) {
   const { busy, run, passkeys, setStatus } = useCeremonyContext()
   const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
   const inspect = useAtomSet(inspectAtom, { mode: "promiseExit" })
   const approve = useAtomSet(approveAtom, { mode: "promiseExit" })
-  const [review, setReview] = useState(initialReview)
+  const [review, setReview] = useState<Review>()
   const input = useRef<HTMLInputElement>(null)
   const form = useForm({
-    defaultValues: { code: initialReview?.code ?? "" },
+    defaultValues: { code: "" },
     validators: { onChange: Schema.toStandardSchemaV1(PairingForm) },
     onSubmit: ({ value }) => {
       const code = value.code.trim().toUpperCase()

@@ -12,13 +12,10 @@ const titles = new Map([
 ])
 
 /** @internal */
-export function usePanels(scenario: string | null, folders: ReadonlySet<string>) {
+export function usePanels(preview: boolean, folders: ReadonlySet<string>) {
   const scope = useHomeScope()
-  const key = scenario ? "home.preview.windows." + scenario : "home.windows." + scope
+  const key = preview ? "home.preview.windows" : "home.windows." + scope
   const [order, set] = useState<Array<string>>(() => {
-    if (scenario === "widgets") return ["gallery"]
-    if (scenario === "wallpapers") return ["wallpapers"]
-    if (scenario === "launcher") return ["launcher"]
     try {
       return [...new Set((sessionStorage.getItem(key) ?? "").split(",").filter((id) => titles.has(id)))]
     } catch {

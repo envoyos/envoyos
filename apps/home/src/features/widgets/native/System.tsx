@@ -20,7 +20,7 @@ import { Effect, Fiber, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
-import { exampleAtom, homeAtom, signedOut } from "../../../atoms/home.ts"
+import { homeAtom, sampleAtom, signedOut } from "../../../atoms/home.ts"
 import { type NativeProps, useClock } from "./types.ts"
 
 type Browser = Navigator & {
@@ -162,11 +162,9 @@ const names: Record<string, string> = {
 }
 
 /** @internal */
-export function Workspace({ active, preview, sample, kind, size }: NativeProps) {
+export function Workspace({ active, sample, kind, size }: NativeProps) {
   const scope = useHomeScope()
-  const query = sample ? exampleAtom("workspace") : preview
-    ? exampleAtom(new URLSearchParams(location.search).get("preview") ?? "")
-    : scope === "local"
+  const query = sample ? sampleAtom : scope === "local"
     ? signedOut
     : homeAtom
   const status = useAtomValue(query)

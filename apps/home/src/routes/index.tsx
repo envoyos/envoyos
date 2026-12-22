@@ -7,7 +7,7 @@ import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { Launch, useLaunch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { Preferences } from "@envoyos/react-host/Preferences"
-import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
+import { previewState } from "@envoyos/react-host/Preview"
 import { origins } from "@envoyos/react/Branding"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
@@ -18,6 +18,7 @@ import { LastWallpaper } from "../features/home/components/Wallpaper.tsx"
 import { lastPoster } from "../features/home/model/gallery.ts"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { homeRuntime } from "../lib/atomRegistry.ts"
+import { previewApp, type Scenario, scenarios } from "../preview/scenarios.ts"
 
 /**
  * @stability unstable
@@ -31,35 +32,25 @@ const GuestHome = lazy(() =>
   import("../features/home/screens/GuestHome.tsx").then((module) => ({ default: module.GuestHome }))
 )
 
-const scenarios = {
-  home: "Workspace",
-  widgets: "Widgets",
-  wallpapers: "Wallpapers",
-  orbit: "Orbital Dawn",
-  gargantua: "Gargantua",
-  kamakura: "Kamakura crossing",
-  launcher: "Launcher",
-  empty: "No installed apps",
-  offline: "Offline",
-  loading: "Loading"
-}
+// The preview and its made-up world load only behind `?preview`.
+const DesktopPreview = lazy(() => import("../preview/entry.tsx").then((module) => ({ default: module.DesktopPreview })))
 
-function Desktop({ scenario, onShown }: { scenario: string | null; onShown?: () => void }) {
+function Desktop({ onShown }: { onShown: () => void }) {
   const launch = useLaunch()
   const [runtime] = useState(() => homeRuntime(launch?.session))
   useEffect(() => runtime.revoke, [runtime])
-  useEffect(() => onShown?.(), [onShown])
+  useEffect(() => onShown(), [onShown])
 
   return (
     <runtime.Boundary>
-      <Preferences surface="home" preview={!!scenario} theme={bindTheme}>
+      <Preferences surface="home" preview={false} theme={bindTheme}>
         {launch?.session.actor.kind === "guest" ?
           (
             <Suspense fallback={null}>
-              <GuestHome />
+              <GuestHome launch={launch} />
             </Suspense>
           ) :
-          <Home scenario={scenario} />}
+          <Home preview={false} />}
       </Preferences>
     </runtime.Boundary>
   )
@@ -90,44 +81,45 @@ function HomeEntry({ fallback, onShown }: { fallback?: ReactNode; onShown: () =>
   }, [owner, setup, fallback])
 
   if (owner === undefined || setup) return null
-  return fallback ?? (owner ? <Desktop scenario={null} onShown={onShown} /> : null)
+  return fallback ?? (owner ? <Desktop onShown={onShown} /> : null)
 }
 
 function HomeRoute() {
-  const scenario = previewState("home", scenarios)
+  // The gate returns one of the names it was given.
+  const scenario = previewState(previewApp, scenarios) as Scenario | null
   const [shown, setShown] = useState(false)
   const show = useCallback(() => setShown(true), [])
 
+  if (scenario) {
+    return (
+      <Suspense fallback={null}>
+        <DesktopPreview scenario={scenario} />
+      </Suspense>
+    )
+  }
+  if (import.meta.env.DEV && location.hostname === "localhost") {
+    return (
+      <main className="grid min-h-dvh place-items-center">
+        <a href="?preview">Preview Home</a>
+      </main>
+    )
+  }
+
   return (
-    !scenario && import.meta.env.DEV && location.hostname === "localhost" ?
-      (
-        <main className="grid min-h-dvh place-items-center">
-          <a href="?preview">Preview Home</a>
-        </main>
-      ) :
-      (
-        <>
-          {scenario ?
-            <Desktop scenario={scenario} /> :
-            (
-              <>
-                {!shown && <Backdrop />}
-                <Launch
-                  surface="home"
-                  signedOut={<HomeEntry onShown={show} />}
-                  unavailable={(fallback) => <HomeEntry fallback={fallback} onShown={show} />}
-                >
-                  {(session) => (
-                    <>
-                      <Desktop scenario={null} onShown={show} />
-                      <BrowserTelemetry origin={origins("home").api} csrf={session.csrf} revision={session.revision} />
-                    </>
-                  )}
-                </Launch>
-              </>
-            )}
-          {scenario && <PreviewPanel app="Home" scenarios={scenarios} state={scenario} />}
-        </>
-      )
+    <>
+      {!shown && <Backdrop />}
+      <Launch
+        surface="home"
+        signedOut={<HomeEntry onShown={show} />}
+        unavailable={(fallback) => <HomeEntry fallback={fallback} onShown={show} />}
+      >
+        {(session) => (
+          <>
+            <Desktop onShown={show} />
+            <BrowserTelemetry origin={origins("home").api} csrf={session.csrf} revision={session.revision} />
+          </>
+        )}
+      </Launch>
+    </>
   )
 }

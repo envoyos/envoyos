@@ -10,11 +10,13 @@ import { installation } from "@envoyos/react/Branding"
 import { lazy, Suspense } from "react"
 
 import { useSignInHead } from "../../../lib/signInHead.ts"
+import type { Scenario } from "../../../preview/scenarios.ts"
 import { isSetupLink } from "../model/accountMode.ts"
 import { LiveAccount } from "./LiveAccount.tsx"
 
-const Preview = lazy(() =>
-  import("../../../preview/AccountPreview.tsx").then((module) => ({ default: module.Preview }))
+// The preview and its made-up world load only behind `?preview`.
+const AccountPreview = lazy(() =>
+  import("../../../preview/entry.tsx").then((module) => ({ default: module.AccountPreview }))
 )
 
 const opening = (
@@ -24,9 +26,9 @@ const opening = (
 )
 
 /** @internal */
-export function SignIn({ scenario, localPreview }: { scenario: string | null; localPreview: boolean }) {
+export function SignIn({ scenario, localPreview }: { scenario: Scenario | null; localPreview: boolean }) {
   const profile = useOwner(!!scenario || localPreview, "auth")
-  const setup = profile ? profile.setup !== "complete" : isSetupLink(location) || scenario === "setup"
+  const setup = profile ? profile.setup !== "complete" : isSetupLink(location)
 
   useSignInHead(
     profile?.setup === "recovery"
@@ -39,7 +41,7 @@ export function SignIn({ scenario, localPreview }: { scenario: string | null; lo
   if (scenario) {
     return (
       <Suspense fallback={null}>
-        <Preview scenario={scenario} />
+        <AccountPreview scenario={scenario} />
       </Suspense>
     )
   }

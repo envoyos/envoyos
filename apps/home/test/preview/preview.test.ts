@@ -1,0 +1,111 @@
+import { assert, it, vi } from "@effect/vitest"
+import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Atoms"
+import * as Endpoint from "@envoyos/client/Endpoint"
+import type { Page } from "@envoyos/preview/Pages"
+import * as Store from "@envoyos/preview/Store"
+import * as Testing from "@envoyos/preview/Testing"
+import * as Transport from "@envoyos/preview/Transport"
+import { Effect, Layer } from "effect"
+import { HttpApiClient } from "effect/http-api"
+import { KeyValueStore } from "effect/persistence"
+import { AtomRegistry } from "effect/reactivity"
+
+import { homeAtom } from "../../src/atoms/home.ts"
+import { passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
+import * as Account from "../../src/preview/actions/account.ts"
+import { notify, readAll, requestApproval, settleApproval } from "../../src/preview/actions/activity.ts"
+import { setAppState } from "../../src/preview/actions/desktop.ts"
+import { HomeApi } from "../../src/preview/api.ts"
+import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
+import { fixtures } from "../../src/preview/fixtures.ts"
+import { actions, install, preview, store } from "../../src/preview/install.ts"
+import { pages } from "../../src/preview/panel/pages.ts"
+import { type Scenario, scenarios } from "../../src/preview/scenarios.ts"
+import { pairing, recoveryCodes } from "../../src/preview/world/account.ts"
+import { makeWorld } from "../../src/preview/world/World.ts"
+
+const now = Date.UTC(2026, 11, 22, 9)
+const origin = "http://localhost:5173"
+const scenarioIds = Object.keys(scenarios) as ReadonlyArray<Scenario>
+
+it.effect("every fixture encodes through its endpoint in every scenario", () =>
+  Effect.forEach(scenarioIds, (scenario) => Testing.checkFixtures(HomeApi, fixtures, makeWorld(castOf(scenario), now))))
+
+// Each visit loads what the route loads: the desktop reads its startup state, then the owner's summary through the
+// real Home atom. The account page reads nothing until a ceremony runs.
+const visit = Effect.fnUntraced(function*(page: Page) {
+  if (page.path !== "/") return
+
+  const { fetch } = yield* Transport.Transport
+  const registry = AtomRegistry.make()
+  registry.set(apiConnectionAtom, { _tag: "Preview", fetch })
+
+  const session = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
+    Effect.flatMap((client) => client.dashboardBootstrap.bootstrap({ params: { surface: "home" } })),
+    Effect.provide(Endpoint.layerFetch(fetch))
+  )
+  if (session.actor.kind === "owner") yield* AtomRegistry.getResult(registry, homeAtom)
+})
+
+it.effect("opens every page of every scenario", () =>
+  Testing.checkRoutes({
+    scenarios: scenarioIds,
+    layer: (scenario) => preview(scenario, { origin, now, delay: 0 }),
+    pages,
+    visit
+  }))
+
+it.effect("replays every action to the same world", () =>
+  Testing.checkReplay({
+    layer: store("household", { now }),
+    actions,
+    entries: [
+      Account.enter("pairing"),
+      setAppState("journal", "failed"),
+      notify("journal", "Backup finished"),
+      readAll(),
+      requestApproval("journal"),
+      settleApproval("approval-1"),
+      Account.changeSignIn("alex", "a-new-password"),
+      Account.recoverWithPassword(recoveryCodes(1)[0]!, "alex", "another-password"),
+      Account.recoverWithPasskey(recoveryCodes(2)[0]!, "passkey-a", "public-key-a"),
+      Account.addPasskey("passkey-b", "public-key-b"),
+      Account.replaceCodes(),
+      Account.join("invite-1", "passkey-c", "public-key-c"),
+      Account.approveGuest(guestId(3)),
+      Account.claim("invite-2", guestId(1)),
+      Account.signInGuest(guestId(1)),
+      Account.approvePairing(pairing(1, now).code),
+      Account.requestPairing(),
+      Account.invite(),
+      Account.enter("setupBrowser"),
+      Account.setUp("sam", "a-setup-password", "Home", null),
+      Account.enter("restore"),
+      Account.restore("alex", "a-restored-password")
+    ]
+  }))
+
+it.effect("signs in through the real account atoms with the scenario's passkey and password", () =>
+  Effect.gen(function*() {
+    const registry = AtomRegistry.make()
+    yield* install(registry)
+    yield* Store.configure((current) => ({ ...current, session: "signedOut" }))
+
+    // The identity atoms send to the page's own origin.
+    vi.stubGlobal("location", { origin })
+    registry.mount(passkeyAtom)
+    registry.set(passkeyAtom, { mode: "login" })
+    const passkey = yield* AtomRegistry.getResult(registry, passkeyAtom, { suspendOnWaiting: true })
+
+    assert.deepStrictEqual(passkey, { id: ownerId, kind: "owner" })
+    assert.strictEqual((yield* Store.settings).session, "owner")
+
+    registry.mount(passwordAtom)
+    registry.set(passwordAtom, { mode: "login", username: "alex", password: "wrong-password" })
+    const refused = yield* Effect.flip(AtomRegistry.getResult(registry, passwordAtom, { suspendOnWaiting: true }))
+
+    assert.strictEqual(refused._tag, "Unauthorized")
+    vi.unstubAllGlobals()
+  }).pipe(
+    Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))

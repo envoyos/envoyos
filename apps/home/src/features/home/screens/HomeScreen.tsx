@@ -15,7 +15,7 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 
-import { exampleAtom, homeAtom, signedOut } from "../../../atoms/home.ts"
+import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
 import { Soundtrack, useTimeline } from "../../wallpapers/sound/Playback.tsx"
 import { DesktopGrid } from "../../widgets/components/DesktopGrid.tsx"
@@ -49,13 +49,13 @@ const EditShortcut = lazy(() =>
 )
 
 /**
- * The preview routes to local examples without requesting an operator session.
+ * The owner's desktop. In preview it reads the same atoms over the preview connection and keeps its device state in
+ * session storage.
  * @category components
  * @stability unstable
  * @since 0.0.1
  */
-export function Home({ scenario }: { readonly scenario: string | null }) {
-  const preview = scenario !== null
+export function Home({ preview }: { readonly preview: boolean }) {
   const scope = useHomeScope()
   useEffect(() => {
     if (!preview && scope !== "local") launchMark("navigation")
@@ -68,7 +68,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const developer = installation?.developerTools ?? /(^|\.)localhost$/.test(location.hostname)
   const consoleUrl = hosts.console + "/"
   const suffix = preview ? "?preview" : ""
-  const query = scenario ? exampleAtom(scenario) : scope === "local" ? signedOut : homeAtom
+  const query = scope === "local" ? signedOut : homeAtom
   const dashboard = useAtomValue(query)
   const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
   const identities = useMemo(() => new Map(summary?.apps.map((app) => [app.id, app])), [summary])
@@ -117,7 +117,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     ...installation?.support ? [{ name: "Support", icon: UserRound, href: installation.support }] : []
   ]
 
-  const personal = usePersonalization(preview, scenario)
+  const personal = usePersonalization(preview)
   const desktop = useDesktop(
     preview,
     apps.map(({ id, name, href }) => {
@@ -134,7 +134,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     })
   )
   const folders = new Set(desktop.apps.filter((app) => app.folder).map((app) => app.id))
-  const panels = usePanels(scenario, folders)
+  const panels = usePanels(preview, folders)
   const { visible, close, editing } = panels
   const [calendar, setCalendar] = useState(false)
 

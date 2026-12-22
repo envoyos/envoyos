@@ -19,29 +19,15 @@ import { AccessOption } from "../components/AccessOption.tsx"
 import { InvitationProof } from "../components/InvitationProof.tsx"
 import { JoinPanel } from "../components/JoinPanel.tsx"
 import { ManageAccessPanel } from "../components/ManageAccessPanel.tsx"
-import { PairingPanel, type Review } from "../components/PairingPanel.tsx"
+import { PairingPanel } from "../components/PairingPanel.tsx"
 import { PasswordForm } from "../components/PasswordForm.tsx"
 import { RecoverPanel } from "../components/RecoverPanel.tsx"
 import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
 import { StatusLine } from "../components/StatusLine.tsx"
-import { type AccountHost, CeremonyContext, type Status, useCeremony } from "../hooks/useCeremony.ts"
+import { type AccountHost, CeremonyContext, useCeremony } from "../hooks/useCeremony.ts"
 import type { AccessPage, AccountMode } from "../model/accountMode.ts"
 import { passwordRefused, verificationFailed } from "../model/failureCopy.ts"
 import { continuesAuthorization, resumeTarget } from "../model/resumeTarget.ts"
-
-/**
- * Where a sign-in screen starts. A preview opens a later state directly.
- *
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface SignInStart {
-  readonly status?: Status | undefined
-  readonly signedIn?: boolean | undefined
-  readonly codes?: ReadonlyArray<string> | undefined
-  readonly review?: Review | undefined
-}
 
 type SignInMode = Extract<AccountMode, { readonly _tag: "SignIn" | "Claim" | "Invitation" }>
 
@@ -58,23 +44,21 @@ function startPage(mode: SignInMode) {
  * @category screens
  * @since 0.0.1
  */
-export function SignInScreen({ mode, owner, host, start }: {
+export function SignInScreen({ mode, owner, host }: {
   readonly mode: SignInMode
   readonly owner?: { readonly name: string | null; readonly image: string | null } | undefined
   readonly host: AccountHost
-  readonly start?: SignInStart | undefined
 }) {
   const ceremony = useCeremony(
-    start?.status ??
-      (mode._tag === "Claim" ? { text: "Accept with a new passkey or verify your existing guest passkey." } : undefined)
+    mode._tag === "Claim" ? { text: "Accept with a new passkey or verify your existing guest passkey." } : undefined
   )
   const { busy, run, setStatus } = ceremony
   const [passkeys] = useState(passkeysSupported)
   const [page, setPage] = useState<AccessPage | undefined>(() => startPage(mode))
   const [link, setLink] = useState(mode._tag === "Invitation" ? mode.link : undefined)
   const [invitation, setInvitation] = useState(mode._tag === "Claim" ? mode.invitation : "")
-  const [signedIn, setSignedIn] = useState(start?.signedIn ?? false)
-  const [codes, setCodes] = useState(start?.codes)
+  const [signedIn, setSignedIn] = useState(false)
+  const [codes, setCodes] = useState<ReadonlyArray<string>>()
   const [guest, setGuest] = useState(false)
   const [cleared, setCleared] = useState(0)
   const openHome = useRef(false)
@@ -247,7 +231,7 @@ export function SignInScreen({ mode, owner, host, start }: {
             title="Pair a device"
             subtitle="Review device permissions"
           >
-            <PairingPanel onVerified={verifiedForPairing} onReview={reviewing} initialReview={start?.review} />
+            <PairingPanel onVerified={verifiedForPairing} onReview={reviewing} />
           </AccessOption>
         </div>
         <RecoveryCodes codes={codes} signInAgain={false} onContinue={resume} />

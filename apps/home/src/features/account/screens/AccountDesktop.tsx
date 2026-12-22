@@ -6,7 +6,7 @@
 import { previewState } from "@envoyos/react-host/Preview"
 import { lazy, Suspense } from "react"
 
-import { scenarios } from "../../../preview/accountScenarios.ts"
+import { previewApp, type Scenario, scenarios } from "../../../preview/scenarios.ts"
 import { SignIn } from "./SignIn.tsx"
 
 // The wallpaper player is desktop code. Sign-in renders its form first and paints the wallpaper when it arrives.
@@ -17,7 +17,8 @@ const SignInWallpaper = lazy(() =>
 /** @internal */
 export function AccountDesktop() {
   const previewOnly = [...new URLSearchParams(location.search).keys()].every((key) => key === "preview")
-  const scenario = previewState("auth", scenarios, previewOnly)
+  // The gate returns one of the names it was given.
+  const scenario = previewState(previewApp, scenarios, previewOnly) as Scenario | null
   const localPreview = import.meta.env.DEV && location.hostname === "localhost"
   const preview = !!scenario || localPreview
 

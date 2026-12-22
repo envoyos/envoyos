@@ -27,23 +27,22 @@ export const signedOut: typeof homeAtom = Atom.make(AsyncResult.fail(new Unautho
 
 type Dashboard = Atom.Type<typeof homeAtom>
 
-const examples = Atom.make(Effect.promise(() => import("../preview/home.ts")))
+const samples = Atom.make(Effect.promise(() => import("../preview/home.ts")))
 
 /**
- * Preview scenarios and gallery samples read local fixtures. The fixtures load on first use, so the signed-in desktop
- * never downloads them.
+ * The Home summary gallery samples show: the one the preview serves its owner. It loads on first use, so the signed-in
+ * desktop never downloads it.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const exampleAtom = Atom.family((scenario: string): Atom.Atom<Dashboard> =>
-  Atom.make((get) => {
-    const loaded = get(examples)
+export const sampleAtom: Atom.Atom<Dashboard> = Atom.make((get) => {
+  const loaded = get(samples)
 
-    if (AsyncResult.isSuccess(loaded)) return get(loaded.value.example(scenario))
-    if (AsyncResult.isFailure(loaded)) {
-      return AsyncResult.failure<AsyncResult.AsyncResult.Success<Dashboard>>(loaded.cause)
-    }
-    return AsyncResult.initial(true)
-  })
-)
+  if (AsyncResult.isSuccess(loaded)) return AsyncResult.success(loaded.value.sample(Date.now()))
+  if (AsyncResult.isFailure(loaded)) {
+    return AsyncResult.failure<AsyncResult.AsyncResult.Success<Dashboard>>(loaded.cause)
+  }
+
+  return AsyncResult.initial(true)
+})

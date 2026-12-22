@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useLaunch } from "@envoyos/react-host/Launch"
+import type { useLaunch } from "@envoyos/react-host/Launch"
 import { usePreference } from "@envoyos/react/Access"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -17,9 +17,12 @@ import { logoutAtom } from "../../account/atoms/identity.ts"
 import { Wallpaper } from "../components/Wallpaper.tsx"
 import { usePersonalization } from "../hooks/usePersonalization.ts"
 
-/** Guest sessions never mount the owner's dashboard or subscribe to its activity. @internal */
-export function GuestHome() {
-  const launch = useLaunch()!
+/**
+ * The guest's desktop for a verified launch. Guest sessions never mount the owner's dashboard or subscribe to its
+ * activity.
+ * @internal
+ */
+export function GuestHome({ launch }: { readonly launch: NonNullable<ReturnType<typeof useLaunch>> }) {
   const { session, refresh, refreshing, offline } = launch
   const [layout, chooseLayout] = usePreference("home.guest.layout", "Cards")
   const [favorite, pin] = usePreference("home.guest.pin", "")

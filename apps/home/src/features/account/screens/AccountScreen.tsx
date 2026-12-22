@@ -44,18 +44,19 @@ function SetupClosed() {
 }
 
 /**
- * Pick the screen from the URL the page opened with and the owner profile. Invitation fragments leave the address
+ * Pick the screen from the URL the page opened with, or `opened` in its place, and the owner profile. Invitation fragments leave the address
  * bar once read, and a setup link drops `?setup` once setup is complete.
  *
  * @stability unstable
  * @category screens
  * @since 0.0.1
  */
-export function AccountScreen({ profile, host }: {
+export function AccountScreen({ profile, host, opened }: {
   readonly profile: OwnerProfile | null | undefined
   readonly host: AccountHost
+  readonly opened?: { readonly search: string; readonly hash: string } | undefined
 }) {
-  const [url] = useState(() => ({ search: location.search, hash: location.hash }))
+  const [url] = useState(() => opened ?? { search: location.search, hash: location.hash })
   const mode = modeOf(url, profile)
 
   useLayoutEffect(() => {

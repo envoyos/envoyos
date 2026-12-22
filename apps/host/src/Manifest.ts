@@ -144,7 +144,11 @@ export function decodeRelease(raw: string, publicKey: string): Release {
   return readPayload(verifiedPayload(raw, publicKey))
 }
 
-/** @internal Historical release proofs need no current installer or image layout. */
+/**
+ * Verify a historical release proof for its version, channel and migrations. It needs no current installer or image
+ * layout.
+ * @internal
+ */
 export function releaseHistory(raw: string, publicKey: string) {
   return Schema.decodeSync(Schema.fromJsonString(Schema.Struct({
     version: Version,

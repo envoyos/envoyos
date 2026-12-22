@@ -64,7 +64,10 @@ export const restoreReceipts = Effect.fnUntraced(function*(project: string) {
   return results
 })
 
-/** @internal A restart can fail before the operator is reachable. Keep repair available. */
+/**
+ * Mark an active restore as blocked. A restart can fail before the operator is reachable, so repair stays available.
+ * @internal
+ */
 export const blockRestore = Effect.fnUntraced(function*(project: string, id: string, ticket: string, at: number) {
   const root = "state/applications/" + project + "/" + id
   const saved = yield* readRestore(root)

@@ -84,7 +84,10 @@ const reserve = Effect.fnUntraced(function*(postgres: string, required: number) 
   return required
 })
 
-/** @internal Check the safety copy and reserve room to restore either database, including WAL headroom. */
+/**
+ * Check the safety copy and reserve room to restore either database, including WAL headroom.
+ * @internal
+ */
 export const previewSpace = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
   const row = yield* selected(postgres, id, point)
   const current = yield* size(postgres, databaseName(id))
@@ -181,7 +184,11 @@ export const discard = Effect.fnUntraced(function*(postgres: string, id: string,
   yield* sql(postgres, `DROP DATABASE ${row.name};`)
 })
 
-/** @internal The operation and point make a replay distinct from a later restore of the same point. */
+/**
+ * Replace an app database with a recovery point. The operation and point make a replay distinct from a later restore
+ * of the same point.
+ * @internal
+ */
 export const replace = Effect.fnUntraced(function*(postgres: string, id: string, point: string, operation = point) {
   const row = yield* selected(postgres, id, point)
   const runtime = databaseName(id)

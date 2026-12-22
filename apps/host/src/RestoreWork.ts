@@ -86,7 +86,10 @@ export const releaseWork = Effect.fnUntraced(function*(postgres: string, id: str
   )
 })
 
-/** @internal Apply only validated UUIDs to matching restored rows while the application is stopped. */
+/**
+ * Settle restored work rows while the application is stopped, applying only validated UUIDs to matching rows.
+ * @internal
+ */
 export const settleWork = Effect.fnUntraced(
   function*(postgres: string, id: string, review: { plan: typeof RestorePlan.Type; ids: ReadonlyArray<string> }) {
     const { plan, ids } = review

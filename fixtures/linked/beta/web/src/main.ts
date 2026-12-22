@@ -110,3 +110,5 @@ share.addEventListener("submit", async (event) => {
 })
 
 await load()
+// The forms work from here on. Browser tests wait for it.
+document.documentElement.dataset["ready"] = "true"

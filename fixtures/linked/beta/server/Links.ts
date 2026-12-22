@@ -85,7 +85,8 @@ export const routes = HttpRouter.addAll([
       const id = randomUUID()
       const alpha = client(Alpha, yield* Apps.make)
 
-      const call = yield* alpha.create_note.v1.call(input, { key: "link:" + id })
+      // A page waits for the answer, so Core holds the call for 15 seconds at most, then answers that it is running.
+      const call = yield* alpha.create_note.v1.call(input, { key: "link:" + id, waitMs: 15000 })
       if (!call.output) return HttpServerResponse.jsonUnsafe({ status: call.status, run: call.run }, { status: 202 })
 
       const reference = format({ app: Alpha.app, kind: "note", id: call.output.id })

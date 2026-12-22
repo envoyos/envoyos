@@ -29,7 +29,7 @@ export function distribution(samples: ReadonlyArray<Signal>) {
   const durations: Array<number> = []
 
   for (const row of samples) {
-    const bucket = buckets[Math.floor((row.at - first) / width)]!
+    const bucket = buckets[Math.floor((row.at - first) / width)]
     const result = outcome(row.outcome)
 
     bucket.count++

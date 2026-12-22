@@ -27,7 +27,7 @@ function counts(buckets: ReadonlyArray<ReadonlyArray<Signal>>, field: "outcome" 
 
   for (const row of buckets.flat()) totals.set(label(row), (totals.get(label(row)) ?? 0) + 1)
 
-  const names = [...totals.keys()].sort((a, b) => totals.get(b)! - totals.get(a)!)
+  const names = [...totals.keys()].sort((left, right) => (totals.get(right) ?? 0) - (totals.get(left) ?? 0))
   const visible = names.length > 5 ? names.slice(0, 4) : names
   const series = visible.map((name) => ({
     name,
@@ -60,7 +60,7 @@ export function intervals(records: ReadonlyArray<Signal>) {
   const width = Math.ceil(span / Math.min(24, Math.ceil(samples.length / 3)))
   const buckets = Array.from({ length: Math.ceil(span / width) }, (): Array<Signal> => [])
 
-  for (const row of samples) buckets[Math.floor((row.at - first) / width)]!.push(row)
+  for (const row of samples) buckets[Math.floor((row.at - first) / width)].push(row)
 
   return { buckets, samples, times: buckets.map((_, index) => first + index * width) }
 }

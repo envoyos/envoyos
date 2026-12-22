@@ -1,7 +1,16 @@
+/**
+ * Loading placeholders for the signal charts and lists of the observability pages.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
+
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 
-/** @internal */
+/**
+ * The chart card shown while a signal page loads.
+ * @internal
+ */
 export function SignalCharts() {
   return (
     <div className="mx-3 mt-4 mb-2 grid gap-3 rounded-xl border border-hairline p-4 @min-[720px]:mx-[22px]">
@@ -12,7 +21,10 @@ export function SignalCharts() {
   )
 }
 
-/** @internal */
+/**
+ * The summary and metric cards shown while the metrics or errors page loads.
+ * @internal
+ */
 export function MetricCards({ metrics, name }: { metrics: boolean; name: string }) {
   return (
     <div role="status">

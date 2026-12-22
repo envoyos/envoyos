@@ -9,10 +9,9 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { ChevronLeftIcon, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
-import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
-
 import { title } from "../../../lib/displayRecord.ts"
 import { display } from "../../../lib/displayValue.ts"
+import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
 import { outcome } from "../model/outcome.ts"
 import type { Signal, Signals } from "../model/signal.ts"
 import { SpanInspector } from "./SpanInspector.tsx"
@@ -47,20 +46,24 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
   const [expanded, setExpanded] = useState(true)
   const [wide, setWide] = useState(false)
   const [folds, setFolds] = useState<ReadonlySet<unknown>>(new Set())
+
   const children = new Map<unknown, Array<Signal>>()
   const ordered = subset.toSorted((a, b) => Number(a.at) - Number(b.at))
   const ids = new Set(ordered.map((row) => row.span).filter(Boolean))
   for (const row of ordered) {
     if (!row.parent || !ids.has(row.parent)) continue
+
     const group = children.get(row.parent) ?? []
     group.push(row)
     children.set(row.parent, group)
   }
+
   const spans: Array<Signal> = []
   const visited = new Set<Signal>()
   const branches = new Map<Signal, ReadonlyArray<boolean>>()
   function visit(row: Signal, path: ReadonlyArray<boolean> = [], hidden = false) {
     if (visited.has(row)) return
+
     visited.add(row)
     if (!hidden) {
       branches.set(row, path)
@@ -72,14 +75,17 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
       visit(child, [...path, index < group.length - 1], hidden || folds.has(row.span))
     })
   }
+
   if (sort) spans.push(...ordered.toSorted((a, b) => elapsed(b) - elapsed(a)))
   else {
     for (const row of ordered) if (!row.parent || !ids.has(row.parent)) visit(row)
     for (const row of ordered) visit(row)
   }
+
   if (!spans.length) return <p className="p-4 text-fg-muted">No matching spans</p>
+
   const current = spans.find((row) => String(row.span ?? row.id) === selected) ??
-    spans.find(failed) ?? spans[0]!
+    spans.find(failed) ?? spans[0]
   const parents = new Map(rows.filter((row) => row.span).map((row) => [row.span, row]))
   const missing = rows.filter((row) => row.parent && !parents.has(row.parent)).length
   const skew = rows.some((row) => row.parent && Number(parents.get(row.parent)?.at) > Number(row.at))
@@ -170,12 +176,12 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                 className="relative h-7 rounded-sm border border-hairline bg-field overflow-hidden"
                 aria-label="Full trace overview"
               >
-                {rows.map((row, i) => (
+                {rows.map((row, position) => (
                   <span
-                    key={i}
+                    key={position}
                     className={row === current ? "absolute bg-amber-400 z-10" : "absolute bg-sky-500"}
                     style={{
-                      top: i / rows.length * 94 + "%",
+                      top: position / rows.length * 94 + "%",
                       height: Math.max(1, 24 / rows.length),
                       left: (Number(row.at) - start) / scale * 100 + "%",
                       width: elapsed(row) / scale * 100 + "%",

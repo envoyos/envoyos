@@ -71,12 +71,12 @@ export function MetricPlot({ chart, aligned, inspect }: {
   const cursor = inspect ? aligned : local
   const setCursor = inspect ?? setLocal
   const [hidden, setHidden] = useState<Array<string>>([])
-  const visible = series.filter((s) => !hidden.includes(s.name))
-  const max = Math.max(1, ...visible.flatMap((s) => s.values.map((n) => n ?? 0)))
+  const visible = series.filter((item) => !hidden.includes(item.name))
+  const max = Math.max(1, ...visible.flatMap((item) => item.values.map((value) => value ?? 0)))
   const precision = 10 ** Math.floor(Math.log10(max / 4))
   const step = Math.max(unit === "ms" ? 0.01 : 1, Math.ceil(max / 4 / precision) * precision)
-  const x = (index: number) => times.length === 1 ? 50 : index * 100 / (times.length - 1)
-  const y = (n: number) => 100 - n * 25 / step
+  const xOf = (index: number) => times.length === 1 ? 50 : index * 100 / (times.length - 1)
+  const yOf = (value: number) => 100 - value * 25 / step
   const index = cursor === undefined ? undefined : Math.min(times.length - 1, cursor)
   const selected = index ?? times.length - 1
   const clock = (at: number) => format.time(at, { seconds: true })
@@ -141,15 +141,15 @@ export function MetricPlot({ chart, aligned, inspect }: {
         onPointerLeave={(event) => {
           if (!event.currentTarget.matches(":focus-visible")) setCursor(undefined)
         }}
-        onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          setCursor(Math.max(0, Math.round((e.clientX - r.left) / r.width * (times.length - 1))))
+        onPointerMove={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect()
+          setCursor(Math.max(0, Math.round((event.clientX - bounds.left) / bounds.width * (times.length - 1))))
         }}
       >
-        {[0, 1, 2, 3, 4].map((n) => (
-          <div key={n} className="absolute w-full border-t border-hairline" style={{ top: n * 25 + "%" }}>
+        {[0, 1, 2, 3, 4].map((line) => (
+          <div key={line} className="absolute w-full border-t border-hairline" style={{ top: line * 25 + "%" }}>
             <span className="absolute right-full mr-2 -translate-y-1/2 text-[11px] whitespace-nowrap text-fg-muted">
-              {amount(step * (4 - n))}
+              {amount(step * (4 - line))}
             </span>
           </div>
         ))}
@@ -159,27 +159,29 @@ export function MetricPlot({ chart, aligned, inspect }: {
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          {series.map(({ name, values }, i) =>
+          {series.map(({ name, values }, order) =>
             hidden.includes(name) ? null : (
-              <g key={name} stroke={color(name, i)} fill="none">
+              <g key={name} stroke={color(name, order)} fill="none">
                 <path
                   vectorEffect="non-scaling-stroke"
                   strokeWidth="1.6"
                   strokeLinejoin="round"
                   // P99 often equals P95 in sparse buckets, so a dashed line keeps the P95 line visible beneath it.
                   strokeDasharray={name === "P99" ? "4 3" : undefined}
-                  d={values.map((n, j) => n == null ? "" : (values[j - 1] == null ? "M" : "L") + x(j) + " " + y(n))
+                  d={values.map((value, point) =>
+                    value == null ? "" : (values[point - 1] == null ? "M" : "L") + xOf(point) + " " + yOf(value)
+                  )
                     .join(" ")}
                 />
-                {values.map((n, j) =>
-                  n != null && (index === j || values[j - 1] == null && values[j + 1] == null)
+                {values.map((value, point) =>
+                  value != null && (index === point || values[point - 1] == null && values[point + 1] == null)
                     ? (
                       <path
-                        key={j}
+                        key={point}
                         vectorEffect="non-scaling-stroke"
-                        strokeWidth={index === j ? 6 : 3}
+                        strokeWidth={index === point ? 6 : 3}
                         strokeLinecap="round"
-                        d={"M" + x(j) + " " + y(n) + "h0.01"}
+                        d={"M" + xOf(point) + " " + yOf(value) + "h0.01"}
                       />
                     )
                     : null
@@ -189,20 +191,20 @@ export function MetricPlot({ chart, aligned, inspect }: {
           )}
         </svg>
         <div className="absolute inset-x-0 top-full mt-2 flex justify-between text-[11px] text-fg-muted [&_time:only-child]:mx-auto">
-          {[...new Set([0, Math.floor(times.length / 2), times.length - 1])].map((j) => (
+          {[...new Set([0, Math.floor(times.length / 2), times.length - 1])].map((point) => (
             <time
-              key={j}
-              dateTime={new Date(times[j]).toISOString()}
-              title={format.dateTime(times[j], { seconds: true })}
+              key={point}
+              dateTime={new Date(times[point]).toISOString()}
+              title={format.dateTime(times[point], { seconds: true })}
             >
-              {clock(times[j])}
+              {clock(times[point])}
             </time>
           ))}
         </div>
         {index !== undefined && (
           <div
             className="pointer-events-none absolute inset-y-0 border-l border-dashed border-icon"
-            style={{ left: x(index) + "%" }}
+            style={{ left: xOf(index) + "%" }}
           />
         )}
       </div>
@@ -214,7 +216,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
         >
           {clock(times[selected])}
         </time>
-        {series.map(({ name }, i) => (
+        {series.map(({ name, values }, order) => (
           // The value sits beside the toggle, so the button's name is the series it shows or hides.
           <span key={name} className="flex max-w-full items-center gap-1.5">
             <button
@@ -223,17 +225,17 @@ export function MetricPlot({ chart, aligned, inspect }: {
               aria-disabled={!hidden.includes(name) && visible.length === 1}
               aria-pressed={!hidden.includes(name)}
               onClick={() => {
-                if (hidden.includes(name)) setHidden(hidden.filter((k) => k !== name))
+                if (hidden.includes(name)) setHidden(hidden.filter((item) => item !== name))
                 else if (visible.length > 1) setHidden([...hidden, name])
               }}
             >
               {name === "P99"
-                ? <span className="w-3 border-t-2 border-dashed" style={{ borderColor: color(name, i) }} />
-                : <span className="h-0.5 w-3" style={{ background: color(name, i) }} />}
+                ? <span className="w-3 border-t-2 border-dashed" style={{ borderColor: color(name, order) }} />
+                : <span className="h-0.5 w-3" style={{ background: color(name, order) }} />}
               <span className="truncate max-w-40">{label(name)}</span>
             </button>
             <span className="shrink-0 text-left font-mono text-fg" style={{ minWidth: legendWidth + "ch" }}>
-              {valueLabel(series[i]!.values[selected])}
+              {valueLabel(values[selected])}
             </span>
           </span>
         ))}

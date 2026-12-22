@@ -1,5 +1,11 @@
+/**
+ * The selected span of a trace, kept in the URL, and keyboard movement through the visible spans.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import type { KeyboardEvent } from "react"
+
 import type { Signal } from "../model/signal.ts"
 
 /**
@@ -10,7 +16,7 @@ import type { Signal } from "../model/signal.ts"
  */
 export function useSpanSelection() {
   const router = useRouter()
-  const location = useRouterState({ select: (s) => s.location.href })
+  const location = useRouterState({ select: (state) => state.location.href })
   const url = new URL(location, window.location.origin)
   const selected = url.searchParams.get("span")
 
@@ -39,7 +45,9 @@ export function moveSpan(event: KeyboardEvent<HTMLButtonElement>, { spans, index
   const row = spans[index]
   const key = event.key
   if (!row || !["ArrowUp", "ArrowDown", "Home", "End", "ArrowLeft", "ArrowRight"].includes(key)) return
+
   event.preventDefault()
+
   if (key === "ArrowLeft" || key === "ArrowRight") {
     if (sort) return
     if (count > 0 && (key === "ArrowRight") === folds.has(row.span)) {
@@ -50,6 +58,7 @@ export function moveSpan(event: KeyboardEvent<HTMLButtonElement>, { spans, index
       return
     }
   }
+
   const target = {
     ArrowLeft: row.parent ? spans.findIndex((item) => item.span === row.parent) : -1,
     ArrowRight: count ? index + 1 : -1,
@@ -61,6 +70,7 @@ export function moveSpan(event: KeyboardEvent<HTMLButtonElement>, { spans, index
   const button = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>(
     "[data-span-index=\"" + target + "\"]"
   )
+
   button?.focus()
   button?.click()
 }

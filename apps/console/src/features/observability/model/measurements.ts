@@ -46,13 +46,24 @@ const names: Record<string, string> = {
   reports: "Reports"
 }
 
-/** @stability unstable */
+/**
+ * The readable name of a measurement key, from the known names or from the key without its unit suffix.
+ * @stability unstable
+ * @category presentation
+ * @since 0.0.1
+ */
 export function measurementName(key: string) {
   const label = key.replace(/_(bytes|seconds|percent)$/, "").replaceAll("_", " ")
+
   return names[key] ?? label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-/** @stability unstable */
+/**
+ * A measurement value formatted by the unit its key ends with.
+ * @stability unstable
+ * @category presentation
+ * @since 0.0.1
+ */
 export function measurementValue(key: string, value: unknown, format: Format) {
   if (typeof value !== "number") return display(key, value, format)
   if (key.endsWith("_bytes")) return format.bytes(value)

@@ -126,10 +126,10 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
                   if (!keys.includes(event.key)) return
 
                   event.preventDefault()
-                  const buttons = event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
-                    "button:enabled"
+                  const buttons = Array.from(
+                    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button:enabled") ?? []
                   )
-                  const position = Array.from(buttons).indexOf(event.currentTarget)
+                  const position = buttons.indexOf(event.currentTarget)
                   const next = event.key === "Home" ? 0 : event.key === "End" ?
                     buttons.length - 1 :
                     position + (event.key === "ArrowLeft" ? -1 : 1)

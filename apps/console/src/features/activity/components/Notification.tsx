@@ -11,7 +11,7 @@ import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { StatusMark } from "@envoyos/ui/status"
-import { useRouter } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { createContext, type ReactNode, use, useState } from "react"
 
 import { notificationTarget } from "../../../components/RecordLinks.tsx"
@@ -40,15 +40,11 @@ export function InboxMessages({ children, notices, initial }: {
   initial: Notice | undefined
 }) {
   const [message, open] = useState(initial)
-  const router = useRouter()
+  const navigate = useNavigate()
 
   function close() {
     open(undefined)
-    const url = new URL(location.href)
-    if (url.searchParams.has("id")) {
-      url.searchParams.delete("id")
-      router.history.replace(url.pathname + url.search)
-    }
+    void navigate({ to: "/inbox", search: (search) => ({ ...search, id: undefined }), replace: true })
   }
 
   return (

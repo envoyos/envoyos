@@ -17,10 +17,15 @@ const credential = Schema.fromJsonString(Schema.Struct({
     disallowEncode: true
   })
 }))
-/** @internal */
+
+/**
+ * The identity and worker endpoints of the configured server.
+ * @internal
+ */
 export const hosts = Effect.gen(function*() {
   const { domain, port, home } = yield* WorkerConfig
   const suffix = domain + (port === 443 ? "" : ":" + port)
+
   return {
     auth: "https://" + (home ? home + "." : "") + suffix + "/identity/",
     server: "https://api." + suffix + "/worker/"
@@ -60,6 +65,7 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
         })
       )
     )
+
   const request = yield* send(
     client.pair({ payload: { app, label, kind: "worker", actions: ["execute"] } })
   )
@@ -67,6 +73,7 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
 
   while ((yield* Clock.currentTimeMillis) < request.pairUntil) {
     yield* Effect.sleep("10 seconds")
+
     const left = request.pairUntil - (yield* Clock.currentTimeMillis)
     const result = yield* send(client.poll({ payload: { poll: request.poll } })).pipe(
       Effect.retry({
@@ -77,8 +84,10 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
     if (result.status === "pending") continue
 
     yield* fs.writeFileString(file, JSON.stringify({ server, token: result.token }), { mode: 0o600, flag: "wx" })
+
     return yield* Console.log("Paired machine", result.id)
   }
+
   return yield* new WorkerError({ reason: "PairExpired" })
 })
 
@@ -93,6 +102,7 @@ export const credentials = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { file } = yield* WorkerConfig
   const { server } = yield* hosts
+
   const content = yield* fs.readFileString(file)
   const settings = yield* Schema.decodeUnknownEffect(credential)(content).pipe(
     Effect.mapError(() => new WorkerError({ reason: "InvalidCredential" }))
@@ -102,6 +112,7 @@ export const credentials = Effect.gen(function*() {
   return <A extends Schema.Constraint & { DecodingServices: never }>(action: string, payload: unknown, schema: A) =>
     post(server + action, payload, schema, settings.token)
 })
+
 /**
  * A request bound to the enrolled worker host.
  *

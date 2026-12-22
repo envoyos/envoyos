@@ -2,7 +2,7 @@
  * Settings of a paired worker machine.
  *
  * @stability unstable
- * @since 0.1.0
+ * @since 0.0.1
  */
 import { Config, Context, Effect, Layer, Schema } from "effect"
 
@@ -29,7 +29,7 @@ const make = Effect.gen(function*() {
  *
  * @stability unstable
  * @category services
- * @since 0.1.0
+ * @since 0.0.1
  */
 export class WorkerConfig extends Context.Service<WorkerConfig, Effect.Success<typeof make>>()(
   "@envoyos/worker/WorkerConfig"

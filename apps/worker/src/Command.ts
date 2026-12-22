@@ -14,6 +14,7 @@ import { credentials, pair } from "./Pairing.ts"
 
 const run = Effect.gen(function*() {
   const send = yield* credentials
+
   return yield* start(send).pipe(Effect.retry({
     while: (error) => error._tag === "WorkerError" && error.reason === "Unavailable",
     schedule: Schedule.spaced("10 seconds")

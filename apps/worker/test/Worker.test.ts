@@ -1,3 +1,6 @@
+/**
+ * Tests the worker's attempt capacity and pairing retry.
+ */
 import { assert, it } from "@effect/vitest"
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"

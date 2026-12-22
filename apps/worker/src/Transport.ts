@@ -52,6 +52,7 @@ export const post = Effect.fnUntraced(
     if (response.status !== 200) {
       return yield* new WorkerError({ reason: response.status === 401 ? "Unauthorized" : "Unavailable" })
     }
+
     return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
       Effect.mapError(() => new WorkerError({ reason: "InvalidResponse" }))
     )

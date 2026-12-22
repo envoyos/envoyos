@@ -29,9 +29,9 @@ import { searchEmbedder } from "./modules/ai/SearchEmbedder.ts"
 import { fixtureSources } from "./modules/fixtures/Sources.ts"
 import { AccessRevocations } from "./modules/identity/AccessRevocations.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
-import { applicationStorage } from "./modules/processing/Uploads.ts"
 import { InstalledWindows } from "./modules/telemetry/Installed.ts"
 import { ProviderSuccesses } from "./modules/workspace/Infrastructure.ts"
+import { applicationStorage } from "./platform/ApplicationStorage.ts"
 import { runtime } from "./Runtime.ts"
 
 serverConfig.pipe(

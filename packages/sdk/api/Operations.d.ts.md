@@ -87,6 +87,42 @@ export declare const EventDelivery: Schema.Struct<{
 export type EventDelivery = typeof EventDelivery.Type;
 ```
 
+## const EventPage (unstable)
+
+```ts
+export declare const EventPage: Schema.Struct<{
+    readonly items: Schema.$Array<Schema.Struct<{
+        readonly event: Schema.String;
+        readonly app: Schema.String;
+        readonly topic: Schema.String;
+        readonly version: Schema.Int;
+        readonly resource: Schema.Struct<{
+            readonly kind: Schema.String;
+            readonly id: Schema.NonEmptyString;
+            readonly revision: Schema.Int;
+        }>;
+        readonly fields: Schema.$Record<Schema.String, Schema.String>;
+        readonly occurred: Schema.Int;
+    }>>;
+    readonly next: Schema.NullOr<Schema.String>;
+    readonly more: Schema.Boolean;
+}>;
+```
+
+## const EventQuery (unstable)
+
+```ts
+export declare const EventQuery: Schema.Struct<{
+    readonly topics: Schema.$Array<Schema.Struct<{
+        readonly app: Schema.String;
+        readonly topic: Schema.String;
+        readonly version: Schema.Int;
+    }>>;
+    readonly after: Schema.optionalKey<Schema.String>;
+    readonly limit: Schema.optionalKey<Schema.Int>;
+}>;
+```
+
 ## local type Job (unstable)
 
 ```ts

@@ -25,3 +25,9 @@ export declare const Topics: Schema.$Array<Schema.Struct<{
     readonly fields: Schema.$Array<Schema.String>;
 }>>;
 ```
+
+## const capabilityOf (unstable)
+
+```ts
+export declare const capabilityOf: (operation: string) => string;
+```

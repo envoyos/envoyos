@@ -16,3 +16,35 @@ export declare const publish: (record: {
     };
 }) => Effect.Effect<string, import("@envoyos/sdk/Access").AccessDenied | import("./ServiceResponse.ts").IssuerUnavailable | Schema.SchemaError | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
+
+## const read (unstable)
+
+```ts
+export declare const read: (query: {
+    readonly topics: readonly {
+        readonly app: string;
+        readonly topic: string;
+        readonly version: number;
+    }[];
+    readonly after?: string;
+    readonly limit?: number;
+}) => Effect.Effect<{
+    readonly items: readonly {
+        readonly event: string;
+        readonly app: string;
+        readonly topic: string;
+        readonly version: number;
+        readonly resource: {
+            readonly kind: string;
+            readonly id: string;
+            readonly revision: number;
+        };
+        readonly fields: {
+            readonly [x: string]: string;
+        };
+        readonly occurred: number;
+    }[];
+    readonly next: string | null;
+    readonly more: boolean;
+}, import("@envoyos/sdk/Access").AccessDenied | import("./ServiceResponse.ts").IssuerUnavailable | Schema.SchemaError | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```

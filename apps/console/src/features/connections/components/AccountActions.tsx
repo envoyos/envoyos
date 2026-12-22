@@ -18,7 +18,7 @@ import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { disconnectAccount, oauthConsent, testAccount } from "../atoms/accounts.ts"
-import type { Account } from "../model/account.ts"
+import { type Account, accountHealth } from "../model/account.ts"
 import { accountActions } from "../model/accountActions.ts"
 
 const ReconnectForm = Schema.Struct({
@@ -133,7 +133,16 @@ export function AccountActions({ account }: { account: Account }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
       {available.map((action) => (
-        <Button key={action} size="sm" variant="secondary" onClick={() => setOpen(action)}>
+        <Button
+          key={action}
+          size="sm"
+          variant={action === "disconnect"
+            ? "danger-soft"
+            : action === "reconnect" && accountHealth(account) === "Needs reconnecting"
+            ? "primary"
+            : "secondary"}
+          onClick={() => setOpen(action)}
+        >
           {accountActions[action].label}
         </Button>
       ))}

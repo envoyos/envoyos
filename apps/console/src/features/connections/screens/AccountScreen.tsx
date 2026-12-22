@@ -63,7 +63,7 @@ function Details({ account }: { account: Account }) {
           >
             Reconnect account
           </Button>
-          <p className="mt-2 text-xs text-fg-muted">
+          <p className="mt-3 text-xs text-fg-muted">
             Reconnecting the same account keeps its app access. If you grant fewer permissions, review app access again.
           </p>
           {failed && <p role="alert">Couldn’t reconnect. Check the client registration and your session.</p>}

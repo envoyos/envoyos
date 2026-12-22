@@ -39,7 +39,7 @@ export type Account = typeof Account.Type
  */
 export function accountHealth(account: Account): string {
   if (account.state === "disconnected") return "Disconnected"
-  if (account.state === "reauthorize" || account.health === "consent") return "Reconnect"
+  if (account.state === "reauthorize" || account.health === "consent") return "Needs reconnecting"
   if (account.health === "healthy") return "Healthy"
   if (account.health === "degraded") return "Degraded"
 

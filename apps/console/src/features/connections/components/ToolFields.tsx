@@ -8,7 +8,6 @@ import { Input } from "@envoyos/ui/input"
 import { Option, Schema } from "effect"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { toolSchemaAtom } from "../atoms/tools.ts"
 
@@ -25,8 +24,7 @@ const jsonObject = (value: unknown) => Option.getOrUndefined(readObject(value))
 export function ToolFields(
   { name, value, change }: { name: string; value: Schema.JsonObject; change: (value: Schema.JsonObject) => void }
 ) {
-  const { operator } = useScreen()
-  const result = useAtomValue(operator.toolPreview?.schema(name) ?? toolSchemaAtom(name))
+  const result = useAtomValue(toolSchemaAtom(name))
   if (result._tag !== "Success") {
     return (
       <p role="status">{result._tag === "Failure" ? "Use JSON while the schema is unavailable." : "Loading fields…"}</p>

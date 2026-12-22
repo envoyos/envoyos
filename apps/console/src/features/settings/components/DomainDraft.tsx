@@ -13,7 +13,6 @@ import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { type ReactNode, useState } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import type { DomainHost } from "../model/domain.ts"
 import { domainAddress, domainForm, domainRequest, domainValues, managesDns } from "../model/domainForm.ts"
@@ -72,11 +71,9 @@ export function DomainDraft(
     host: DomainHost
     busy: boolean
     /** Resolves `true` once the host accepted the step. */
-    submit: (request: DomainRequest, automatic: boolean) => Promise<boolean>
+    submit: (request: DomainRequest) => Promise<boolean>
   }
 ) {
-  const { operator } = useScreen()
-  const preview = operator.preview
   const home = host.setup!.hosts[0]!
   const current = {
     domain: host.domain,
@@ -87,7 +84,7 @@ export function DomainDraft(
   const initial = domainValues(host.setup?.method === "portable" ? "managed" : "proxy")
   // Made once when review starts and kept across retries, so the host records one move.
   const [operation, setOperation] = useState<string>()
-  const schema = domainForm(current, labels, preview)
+  const schema = domainForm(current, labels)
 
   const form = useForm({
     defaultValues: initial,
@@ -103,10 +100,9 @@ export function DomainDraft(
         operation: operation ?? crypto.randomUUID(),
         current,
         home,
-        labels,
-        preview
+        labels
       })
-      return submit(request, managesDns(value, current)).then((accepted) => {
+      return submit(request).then((accepted) => {
         // A failure keeps the draft, the secrets and the operation id for the retry.
         if (!accepted) return
         setOperation(undefined)
@@ -198,7 +194,7 @@ export function DomainDraft(
             (
               <>
                 <Records address={domainAddress(values)} labels={labels} />
-                {!preview && cloudflare && (
+                {cloudflare && (
                   <>
                     <p>
                       Use a token with DNS Edit for this zone only. You’ll review any changes before EnvoyOS writes
@@ -208,7 +204,7 @@ export function DomainDraft(
                     {text("token", "DNS token", { secret: true })}
                   </>
                 )}
-                {!preview && values.transport === "tunnel" &&
+                {values.transport === "tunnel" &&
                   text("connector", "Connector token for your remotely managed tunnel", { secret: true })}
                 <p>
                   You can return to Settings during verification. The move expires after 24 hours.

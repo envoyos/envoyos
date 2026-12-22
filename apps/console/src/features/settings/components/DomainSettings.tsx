@@ -14,7 +14,7 @@ import { failureTag } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { domainLink, submitDomainStep } from "../atoms/host.ts"
-import { type DomainHost, type DomainPreview, workspaceAddress } from "../model/domain.ts"
+import { type DomainHost, workspaceAddress } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
 import { DomainDraft, Records } from "./DomainDraft.tsx"
 
@@ -30,26 +30,8 @@ const stages = {
 }
 
 /** @internal */
-export function PreviewDomains({ simulation }: { simulation: DomainPreview }) {
-  const [host, setHost] = useState(simulation.host)
-
-  return (
-    <DomainSettings
-      host={host}
-      offline={false}
-      simulate={(request, automatic) => setHost(simulation.change(request, automatic))}
-    />
-  )
-}
-
-/** @internal */
 export function DomainSettings(
-  { host, refresh, offline, simulate }:
-    & { host: DomainHost; offline: boolean }
-    & ({ refresh: () => void; simulate?: never } | {
-      refresh?: never
-      simulate: (request: DomainRequest, automatic?: boolean) => void
-    })
+  { host, refresh, offline }: { host: DomainHost; refresh: () => void; offline: boolean }
 ) {
   const change = useWrite(submitDomainStep)
   const link = useWrite(domainLink)
@@ -68,13 +50,7 @@ export function DomainSettings(
   const verify = failureTag(change.result) === "FreshSignInRequired" ||
     failureTag(link.result) === "FreshSignInRequired"
 
-  function submit(payload: DomainRequest, automatic = false): Promise<boolean> {
-    if (simulate) {
-      simulate(payload, automatic)
-      edit(false)
-      return Promise.resolve(true)
-    }
-
+  function submit(payload: DomainRequest): Promise<boolean> {
     send(true)
     report("")
     return change.submit(payload).then((exit) => {
@@ -93,9 +69,6 @@ export function DomainSettings(
   function open() {
     if (!pending) return
 
-    if (simulate) {
-      return simulate({ action: "domain", step: "activate", operation: pending.operation, revision: pending.revision })
-    }
     report("")
     void link.submit({ operation: pending.operation }).then((exit) => {
       if (exit._tag !== "Success") return report("The link expired. Check the addresses again.")
@@ -114,7 +87,7 @@ export function DomainSettings(
 
   return (
     <section className="grid min-w-0 gap-5 wrap-anywhere">
-      {waiting && refresh && <HostRequestPolling />}
+      {waiting && <HostRequestPolling />}
       <div className="grid gap-4 rounded-xl border border-hairline bg-panel/40 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -136,9 +109,6 @@ export function DomainSettings(
         </div>
         {offline && (
           <p role="status" className="text-warning-fg">The host is offline. These are the last known addresses.</p>
-        )}
-        {simulate && (
-          <p className="text-xs text-fg-muted">Preview simulates DNS and HTTPS checks. Changes stay in this tab.</p>
         )}
         {pending ?
           (
@@ -181,7 +151,7 @@ export function DomainSettings(
           status && (
             <>
               <p>{status.message}</p>
-              {!simulate && status.stage === "confirmed" && (
+              {status.stage === "confirmed" && (
                 <a className="underline" href={origins("app").account + "?passkeys"}>Add a passkey for this Home</a>
               )}
             </>

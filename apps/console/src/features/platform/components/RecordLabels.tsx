@@ -41,13 +41,7 @@ export function MachineMark({ row }: { row: NamedMachine }) {
  * @since 0.0.1
  */
 export function MachineName({ row }: { row: NamedMachine }) {
-  const { operator } = useScreen()
-  return (
-    <MachineIdentity
-      machine={{ id: row.id, name: row.name, icon: machineIcon(row.icon) }}
-      preview={operator.preview}
-    />
-  )
+  return <MachineIdentity machine={{ id: row.id, name: row.name, icon: machineIcon(row.icon) }} />
 }
 
 /**

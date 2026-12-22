@@ -79,8 +79,7 @@ function formSchema(
  * @since 0.0.1
  */
 export function AccountDialog(props: Omit<ComponentProps<typeof ProviderDialog>, "configured">) {
-  const { operator } = useScreen()
-  const result = useAtomValue(operator.toolPreview?.registrations ?? registrationsAtom)
+  const result = useAtomValue(registrationsAtom)
   const configured = AsyncResult.isSuccess(result)
     ? result.value.filter((item) => !item.missing.length).map((item) => item.provider)
     : []
@@ -97,7 +96,7 @@ function ProviderDialog(
     close: () => void
   }
 ) {
-  const { operator, notify } = useScreen()
+  const { notify } = useScreen()
   const [provider, setProvider] = useState(requirement?.provider ?? current?.provider ?? "github")
   const [manual, setManual] = useState(false)
   const method = signInMethod(provider, configured, manual)
@@ -151,7 +150,7 @@ function ProviderDialog(
           )
         ).then((exit) => {
           if (Exit.isFailure(exit)) return
-          if (!exit.value || operator.preview) return saved()
+          if (!exit.value) return saved()
 
           rememberSetup("provider", requirement ? location.pathname + location.hash : "")
           location.assign(exit.value)

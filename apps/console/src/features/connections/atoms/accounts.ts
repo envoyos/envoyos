@@ -7,21 +7,13 @@ import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { type authorize, consentOrigins, type posthog, type tokenConnection } from "@envoyos/protocol/Integrations"
 import type { importApi } from "@envoyos/protocol/OpenApi"
-import { type apiSignIn, type discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
-import { Effect, Schema } from "effect"
+import type { apiSignIn, discovery } from "@envoyos/protocol/OpenApiOAuth"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { Account } from "../model/account.ts"
+import type { Account } from "../model/account.ts"
 import { consentUrl } from "../model/consentUrl.ts"
-import { previewChange, previewRows } from "./previewFixtures.ts"
-
-const decodeAccounts = previewRows(Account)
-
-const decodeImported = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
-
-const decodeSetup = Schema.decodeUnknownEffect(providerSetup)
 
 /**
  * Every connected account of the owner, active or not.
@@ -29,20 +21,16 @@ const decodeSetup = Schema.decodeUnknownEffect(providerSetup)
  * @category queries
  * @since 0.0.1
  */
-export const accountsAtom = previewQuery(
-  Atom.mapResult(
-    EnvoyosApiClient.query("integrations", "connections", {
-      reactivityKeys: queryKeys.connections.list,
-      timeToLive: "1 minute"
-    }),
-    (accounts): ReadonlyArray<Account> => accounts
-  ),
-  (preview, get) => preview.list(previewView("accounts"), get).pipe(Effect.flatMap(decodeAccounts))
+export const accountsAtom = Atom.mapResult(
+  EnvoyosApiClient.query("integrations", "connections", {
+    reactivityKeys: queryKeys.connections.list,
+    timeToLive: "1 minute"
+  }),
+  (accounts): ReadonlyArray<Account> => accounts
 )
 
 /**
- * OAuth client registrations per provider, with the settings each one still misses. Preview reads its own from
- * `operator.toolPreview`.
+ * OAuth client registrations per provider, with the settings each one still misses.
  * @stability unstable
  * @category queries
  * @since 0.0.1
@@ -54,30 +42,19 @@ export const registrationsAtom = EnvoyosApiClient.query("integrations", "registr
 
 /**
  * Start provider consent for a new or reconnected account. Succeeds with the provider's sign-in URL once it passed
- * `consentUrl` for the provider's trusted origin. Preview connects the account at once and succeeds with
- * `undefined`.
+ * `consentUrl` for the provider's trusted origin.
  * @stability unstable
  * @category writes
  * @since 0.0.1
  */
-export const oauthConsent = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof authorize.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
-      const { url } = yield* client.integrations.oauth({ payload }).pipe(endpointWrite([]))
-      const consent: string | undefined = yield* consentUrl(url, consentOrigins[payload.provider ?? "google"])
+export const oauthConsent = EnvoyosApiClient.runtime.fn<typeof authorize.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
+    const { url } = yield* client.integrations.oauth({ payload }).pipe(endpointWrite([]))
+    const consent: string | undefined = yield* consentUrl(url, consentOrigins[payload.provider ?? "google"])
 
-      return consent
-    })
-  ),
-  (payload, preview, get) =>
-    previewChange(
-      preview,
-      get,
-      payload.reconnect ? "reconnect" : "connectGoogle",
-      { ...payload, ...payload.reconnect && { id: payload.reconnect } },
-      [accountsAtom]
-    ).pipe(Effect.as(undefined))
+    return consent
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -86,21 +63,15 @@ export const oauthConsent = previewWrite(
  * @category writes
  * @since 0.0.1
  */
-export const saveToken = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof tokenConnection.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
+export const saveToken = EnvoyosApiClient.runtime.fn<typeof tokenConnection.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.integrations.token({ payload }).pipe(
-        endpointWrite(queryKeys.connections.list),
-        Effect.asVoid
-      )
-    })
-  ),
-  (payload, preview, get) =>
-    previewChange(preview, get, "saveToken", payload, [accountsAtom]).pipe(
+    return yield* client.integrations.token({ payload }).pipe(
+      endpointWrite(queryKeys.connections.list),
       Effect.asVoid
     )
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -109,21 +80,15 @@ export const saveToken = previewWrite(
  * @category writes
  * @since 0.0.1
  */
-export const connectPosthog = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof posthog.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
+export const connectPosthog = EnvoyosApiClient.runtime.fn<typeof posthog.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.integrations.posthog({ payload }).pipe(
-        endpointWrite(queryKeys.connections.list),
-        Effect.asVoid
-      )
-    })
-  ),
-  (payload, preview, get) =>
-    previewChange(preview, get, "connectPosthog", { ...payload, provider: "posthog" }, [accountsAtom]).pipe(
+    return yield* client.integrations.posthog({ payload }).pipe(
+      endpointWrite(queryKeys.connections.list),
       Effect.asVoid
     )
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -132,18 +97,12 @@ export const connectPosthog = previewWrite(
  * @category writes
  * @since 0.0.1
  */
-export const connectWorkspace = previewWrite(
-  EnvoyosApiClient.runtime.fn<void>()(
-    Effect.fnUntraced(function*() {
-      const client = yield* EnvoyosApiClient
+export const connectWorkspace = EnvoyosApiClient.runtime.fn<void>()(
+  Effect.fnUntraced(function*() {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.integrations.workspace().pipe(endpointWrite(queryKeys.connections.list), Effect.asVoid)
-    })
-  ),
-  (_, preview, get) =>
-    previewChange(preview, get, "connectWorkspace", { provider: "workspace", label: "Workspace" }, [accountsAtom]).pipe(
-      Effect.asVoid
-    )
+    return yield* client.integrations.workspace().pipe(endpointWrite(queryKeys.connections.list), Effect.asVoid)
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -153,21 +112,15 @@ export const connectWorkspace = previewWrite(
  * @since 0.0.1
  */
 export const testAccount = Atom.family((id: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<void>()(
-      Effect.fnUntraced(function*() {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<void>()(
+    Effect.fnUntraced(function*() {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.integrations.test({ params: { id } }).pipe(
-          endpointWrite(queryKeys.connections.changed(id)),
-          Effect.asVoid
-        )
-      })
-    ),
-    (_, preview, get) =>
-      previewChange(preview, get, "test", { id }, [accountsAtom]).pipe(
+      return yield* client.integrations.test({ params: { id } }).pipe(
+        endpointWrite(queryKeys.connections.changed(id)),
         Effect.asVoid
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -178,21 +131,15 @@ export const testAccount = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const disconnectAccount = Atom.family((id: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<void>()(
-      Effect.fnUntraced(function*() {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<void>()(
+    Effect.fnUntraced(function*() {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.integrations.disconnect({ params: { id } }).pipe(
-          endpointWrite([...queryKeys.connections.changed(id), ...queryKeys.bindings.invalidate]),
-          Effect.asVoid
-        )
-      })
-    ),
-    (_, preview, get) =>
-      previewChange(preview, get, "disconnect", { id }, [accountsAtom]).pipe(
+      return yield* client.integrations.disconnect({ params: { id } }).pipe(
+        endpointWrite([...queryKeys.connections.changed(id), ...queryKeys.bindings.invalidate]),
         Effect.asVoid
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -202,18 +149,14 @@ export const disconnectAccount = Atom.family((id: string) =>
  * @category writes
  * @since 0.0.1
  */
-export const importOpenApi = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof importApi.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
+export const importOpenApi = EnvoyosApiClient.runtime.fn<typeof importApi.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.integrations.importOpenApi({ payload }).pipe(
-        endpointWrite([...queryKeys.connections.list, ...queryKeys.tools.list])
-      )
-    })
-  ),
-  (payload, preview, get) =>
-    previewChange(preview, get, "importOpenApi", payload, [accountsAtom]).pipe(Effect.flatMap(decodeImported))
+    return yield* client.integrations.importOpenApi({ payload }).pipe(
+      endpointWrite([...queryKeys.connections.list, ...queryKeys.tools.list])
+    )
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -222,15 +165,12 @@ export const importOpenApi = previewWrite(
  * @category writes
  * @since 0.0.1
  */
-export const discoverApi = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof discovery.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
+export const discoverApi = EnvoyosApiClient.runtime.fn<typeof discovery.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.integrations.discoverApi({ payload }).pipe(endpointWrite([]))
-    })
-  ),
-  (payload, preview, get) => previewChange(preview, get, "discoverApi", payload).pipe(Effect.flatMap(decodeSetup))
+    return yield* client.integrations.discoverApi({ payload }).pipe(endpointWrite([]))
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -246,31 +186,26 @@ export interface ApiSignInRequest {
 }
 
 /**
- * Where {@link authorizeApi} leaves the owner: a provider sign-in URL, or an account preview connected at once.
+ * Where {@link authorizeApi} leaves the owner: the provider's sign-in URL.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type ApiSignInResult = { readonly url: string } | { readonly id: string }
+export type ApiSignInResult = { readonly url: string }
 
 /**
- * Start OAuth sign-in for an imported API. Live succeeds with the sign-in URL. Preview signs in at once and succeeds
- * with the account.
+ * Start OAuth sign-in for an imported API. Succeeds with the sign-in URL.
  * @stability unstable
  * @category writes
  * @since 0.0.1
  */
-export const authorizeApi = previewWrite(
-  EnvoyosApiClient.runtime.fn<ApiSignInRequest>()(
-    Effect.fnUntraced(function*({ signIn, reviewed }) {
-      const client = yield* EnvoyosApiClient
-      const { url } = yield* client.integrations.authorizeApi({ payload: signIn }).pipe(endpointWrite([]))
+export const authorizeApi = EnvoyosApiClient.runtime.fn<ApiSignInRequest>()(
+  Effect.fnUntraced(function*({ signIn, reviewed }) {
+    const client = yield* EnvoyosApiClient
+    const { url } = yield* client.integrations.authorizeApi({ payload: signIn }).pipe(endpointWrite([]))
 
-      return yield* consentUrl(url, "reconnect" in signIn ? undefined : reviewed ?? "").pipe(
-        Effect.map((consent): ApiSignInResult => ({ url: consent }))
-      )
-    })
-  ),
-  ({ signIn }, preview, get) =>
-    previewChange(preview, get, "authorizeApi", signIn, [accountsAtom]).pipe(Effect.flatMap(decodeImported))
+    return yield* consentUrl(url, "reconnect" in signIn ? undefined : reviewed ?? "").pipe(
+      Effect.map((consent): ApiSignInResult => ({ url: consent }))
+    )
+  })
 ).pipe(Atom.setIdleTTL(0))

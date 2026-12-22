@@ -9,9 +9,8 @@ import { level, traceId, window } from "@envoyos/protocol/Telemetry"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
-import { previewQuery, previewView } from "../../../atoms/preview.ts"
 import { logRows } from "../model/logRows.ts"
-import { SignalRow, type Signals } from "../model/signal.ts"
+import type { Signals } from "../model/signal.ts"
 import { fromSources } from "./sources.ts"
 
 /**
@@ -44,14 +43,13 @@ function logReads({ app, ...filter }: typeof LogFilter.Type) {
   return (app?.split(",") ?? [undefined]).map((scope) => readAtom(encode(scope ? { ...filter, app: scope } : filter)))
 }
 
-const decodeRows = Schema.decodeUnknownEffect(Schema.Array(SignalRow))
-
 const logsFamily = Atom.family((key: string) => {
   const filter = decode(key)
   const reads = logReads(filter)
 
-  return previewQuery(
-    fromSources(reads, (get) =>
+  return fromSources(
+    reads,
+    (get) =>
       Effect.forEach(reads, (read) => get.result(read), { concurrency: "unbounded" }).pipe(
         Effect.map((responses): Signals => {
           const items = responses.flatMap(({ rows, source }) => rows.map((row) => ({ ...row, source })))
@@ -60,11 +58,6 @@ const logsFamily = Atom.family((key: string) => {
 
           return { rows: logRows(items), truncated: responses.some(({ truncated }) => truncated) }
         })
-      )),
-    (preview, get) =>
-      preview.list({ ...previewView("logs"), ...filter }, get).pipe(
-        Effect.flatMap((rows) => decodeRows(rows.map((row) => ({ source: "local", ...row })))),
-        Effect.map((rows): Signals => ({ rows, truncated: false }))
       )
   )
 })

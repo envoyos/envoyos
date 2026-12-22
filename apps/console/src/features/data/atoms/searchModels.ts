@@ -16,7 +16,7 @@ import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
 type Models = ReadonlyArray<typeof SearchModel.Type>
 
 /**
- * The model reads and writes of the search screen. Preview supplies its own simulation with the same shape.
+ * The model reads and writes of the search screen.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -29,7 +29,7 @@ export interface SearchModelSource {
 
 /**
  * Poll every 2 seconds while a model has queued documents, so the screen follows a build until every document has
- * a vector or has failed. Live and preview sources both use it.
+ * a vector or has failed.
  * @stability unstable
  * @category combinators
  * @since 0.0.1

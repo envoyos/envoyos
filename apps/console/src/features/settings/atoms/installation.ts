@@ -3,18 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Installed } from "@envoyos/api/Installations"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { installation, type releaseAction } from "@envoyos/protocol/Installation"
-import { Effect, Option, Schema } from "effect"
+import type { releaseAction } from "@envoyos/protocol/Installation"
+import { Effect, Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
 import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
-
-const decodeInstallation = Schema.decodeUnknownEffect(Schema.NullOr(installation))
 
 const live = EnvoyosApiClient.query("workspaceMaintenance", "installation", {
   reactivityKeys: queryKeys.settings.detail("installation"),
@@ -28,11 +24,7 @@ const live = EnvoyosApiClient.query("workspaceMaintenance", "installation", {
  * @category queries
  * @since 0.0.1
  */
-export const installationAtom = previewQuery(
-  live,
-  (preview, get) =>
-    preview.list(previewView("updates"), get).pipe(Effect.flatMap((rows) => decodeInstallation(rows[0] ?? null)))
-).pipe(refreshWhileVisible((result) => {
+export const installationAtom = live.pipe(refreshWhileVisible((result) => {
   const status = Option.getOrUndefined(AsyncResult.value(result))
   if (status?.pending) return "5 seconds"
 
@@ -46,28 +38,15 @@ export const installationAtom = previewQuery(
  * @category mutations
  * @since 0.0.1
  */
-export const requestRelease = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof releaseAction.Type>()((payload) =>
-    Effect.gen(function*() {
-      const client = yield* EnvoyosApiClient
+export const requestRelease = EnvoyosApiClient.runtime.fn<typeof releaseAction.Type>()((payload) =>
+  Effect.gen(function*() {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.workspaceMaintenance.requestChange({ payload }).pipe(
-        endpointWrite(queryKeys.settings.changed("installation"))
-      )
-    })
-  ),
-  (payload, preview, get) =>
-    preview.write("installationChange")({ row: payload, params: { id: "" }, key: "", value: "" }, get).pipe(
-      Effect.andThen(() => {
-        get.refresh(installationAtom)
-
-        return get.result(installationAtom)
-      }),
-      Effect.flatMap(Schema.decodeUnknownEffect(installation))
+    return yield* client.workspaceMaintenance.requestChange({ payload }).pipe(
+      endpointWrite(queryKeys.settings.changed("installation"))
     )
+  })
 ).pipe(Atom.setIdleTTL(0))
-
-const decodeInstalled = Schema.decodeUnknownOption(Installed)
 
 /**
  * The installed apps with their versions and health.
@@ -75,10 +54,7 @@ const decodeInstalled = Schema.decodeUnknownOption(Installed)
  * @category queries
  * @since 0.0.1
  */
-export const installedAppsAtom = previewQuery(
-  EnvoyosApiClient.query("installations", "list", { reactivityKeys: queryKeys.platform.list, timeToLive: "1 minute" }),
-  (preview, get) =>
-    preview.list(previewView("applications"), get).pipe(
-      Effect.map((rows) => rows.flatMap((row) => Option.toArray(decodeInstalled(row.installation))))
-    )
-)
+export const installedAppsAtom = EnvoyosApiClient.query("installations", "list", {
+  reactivityKeys: queryKeys.platform.list,
+  timeToLive: "1 minute"
+})

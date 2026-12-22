@@ -35,6 +35,9 @@
     },
     {
       "path": "../../packages/react-host"
+    },
+    {
+      "path": "../../packages/preview"
     }
   ]
 }

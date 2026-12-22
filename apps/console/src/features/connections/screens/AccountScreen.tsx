@@ -47,8 +47,7 @@ function AppAccess({ account }: { account: string }) {
 
 function Details({ account }: { account: Account }) {
   const [open, setOpen] = useState(false)
-  const { notify } = useScreen()
-  const { signIn, waiting, failed } = useApiSignIn(() => notify("Account reconnected"))
+  const { signIn, waiting, failed } = useApiSignIn()
 
   return (
     <>

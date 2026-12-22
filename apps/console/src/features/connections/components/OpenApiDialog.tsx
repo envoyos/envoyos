@@ -28,12 +28,10 @@ import { useState } from "react"
 import { parse } from "yaml"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { importOpenApi } from "../atoms/accounts.ts"
-import { oauthExample, sample } from "../model/apiExamples.ts"
 import { openApiImportForm, OpenApiImportValues } from "../model/openApiImportForm.ts"
 import { ApiSignIn } from "./ApiSignIn.tsx"
 import { BindingDialog } from "./BindingDialog.tsx"
@@ -56,7 +54,6 @@ export function OpenApiDialog(
     requirement?: typeof Requirement.Type
   }
 ) {
-  const { operator } = useScreen()
   const write = useWrite(importOpenApi)
   const [source, setSource] = useState("")
   const [server, setServer] = useState("")
@@ -169,10 +166,6 @@ export function OpenApiDialog(
               routes={chosen}
               setup={!!requirement}
               back={() => setOauth(undefined)}
-              done={(id) => {
-                setOauth(undefined)
-                connected(id)
-              }}
             />
           ) :
           account ?
@@ -205,34 +198,7 @@ export function OpenApiDialog(
                     <div className="grid gap-3">
                       <div className="flex items-center justify-between">
                         <label htmlFor="api-source">JSON or YAML</label>
-                        {operator.preview && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              setSource(sample)
-                              setServer("")
-                              setError("")
-                            }}
-                          >
-                            Use example
-                          </Button>
-                        )}
                       </div>
-                      {operator.preview && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setSource(oauthExample)
-                            setServer("")
-                            setError("")
-                          }}
-                        >
-                          Use OAuth example
-                        </Button>
-                      )}
                       <Textarea
                         id="api-source"
                         autoResize={false}
@@ -378,9 +344,7 @@ export function OpenApiDialog(
                                 onChange={(event) => field.handleChange(event.currentTarget.value)}
                               />
                               <span className="text-xs text-fg-muted">
-                                {operator.preview
-                                  ? "Use a dummy value in preview."
-                                  : "Only enter a key intended for " + review.origin + "."}
+                                {"Only enter a key intended for " + review.origin + "."}
                               </span>
                               {fieldError(field.state.meta) && (
                                 <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>

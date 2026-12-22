@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { configurationPlan, runtimeDefaults } from "@envoyos/protocol/HostProviders"
+import { runtimeDefaults } from "@envoyos/protocol/HostProviders"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -17,14 +17,21 @@ import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { planConfiguration, submitConfiguration } from "../atoms/host.ts"
 import type { ServiceCheck } from "../atoms/services.ts"
-import { DomainSettings, PreviewDomains } from "./DomainSettings.tsx"
+import { DomainSettings } from "./DomainSettings.tsx"
 import { HostControls } from "./HostControls.tsx"
 import { ReadOnlySettings } from "./ReadOnlySettings.tsx"
 import { RuntimeFields } from "./RuntimeFields.tsx"
 
 type Props = { readonly services: boolean; readonly checks: ReadonlyArray<ServiceCheck> }
 
-function LiveSettings({ services, checks }: Props) {
+/**
+ * Host settings, or the service settings when `services` is set, or the domain card when the URL asks for
+ * `area=domains`. `checks` are the service checks the Services page lists, for the provider forms.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function HostSettings({ services = false, checks = [] }: Partial<Props>) {
   const { view } = useScreen()
   const planning = useWrite(planConfiguration)
   const applying = useWrite(submitConfiguration)
@@ -107,37 +114,5 @@ function LiveSettings({ services, checks }: Props) {
         }}
       />
     </>
-  )
-}
-
-/**
- * Host settings, or the service settings when `services` is set, or the domain card when the URL asks for
- * `area=domains`. `checks` are the service checks the Services page lists, for the provider forms.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export function HostSettings({ services = false, checks = [] }: Partial<Props>) {
-  const { operator, view } = useScreen()
-  const simulation = operator.settingsPreview
-  const [status, set] = useState(simulation?.current)
-
-  if (!operator.preview) return <LiveSettings services={services} checks={checks} />
-  if (!simulation || !status) return null
-  if (!simulation.connected) return <ReadOnlySettings services={services} />
-  if (view.area === "domains") return <PreviewDomains simulation={simulation.domain} />
-
-  return (
-    <HostControls
-      status={status}
-      services={services}
-      checks={checks}
-      plan={(edit, receive) => receive(configurationPlan(status, edit))}
-      submit={(request, complete) => {
-        const next = simulation.apply(request)
-        if (next) set(next)
-        complete(!!next)
-      }}
-    />
   )
 }

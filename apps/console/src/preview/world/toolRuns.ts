@@ -12,7 +12,6 @@ import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Result, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
 import type { DisplayRecord } from "../../lib/displayRecord.ts"
-import type { createWorld } from "./console.ts"
 import snapshot from "./operations.snap?raw"
 
 const catalog = Schema.fromJsonString(Schema.Struct({
@@ -40,10 +39,16 @@ export const operations = definitions.map(({ input: _input, output: _output, hos
 /** @internal */
 export const builtIn = (name: string) => definitions.find((item) => item.name === name)
 
+/**
+ * The record lists the tool rehearsal reads and changes in place.
+ * @internal
+ */
+export type ToolFixtures = Record<"accounts" | "bindings" | "executions" | "integrations", Array<DisplayRecord>>
+
 type Step = { app: string; target: string; account: string; request: typeof invocation.Type }
 
 /** @internal */
-export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
+export function toolRuns(fixtures: ToolFixtures) {
   const clients = new Set<string>()
   const revocable = new Set<string>()
   const targets = new Map<string, ReadonlyArray<Route>>()

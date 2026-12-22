@@ -60,12 +60,12 @@ function Activity({ atom, page }: {
 }
 
 function Machines({ app }: { app: string }) {
-  const { href, operator } = useScreen()
+  const { href } = useScreen()
   const atom = applicationMachinesAtom(app)
   const result = useAtomValue(atom)
   const retry = useAtomRefresh(atom)
   const machines: ReadonlyArray<Machine> = Option.getOrElse(AsyncResult.value(result), () => [])
-  const rows = useMachineRows(machines, operator.preview)
+  const rows = useMachineRows(machines)
 
   return (
     <ActivityPanel

@@ -6,23 +6,17 @@
 import type { CapabilityControl } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { StorageUsage, Workload } from "../model/workload.ts"
-
-const decodeWorkloads = Schema.decodeUnknownEffect(Schema.Array(Workload))
+import type { Workload } from "../model/workload.ts"
 
 // One request serves every app's workloads, so each app's family entry reads the same snapshot.
-const allWorkloadsAtom = previewQuery(
-  EnvoyosApiClient.query("workspaceMaintenance", "workloads", {
-    reactivityKeys: queryKeys.platform.list,
-    timeToLive: "1 minute"
-  }),
-  (preview, get) => preview.detail(previewView("applications"), get).pipe(Effect.flatMap(decodeWorkloads))
-)
+const allWorkloadsAtom = EnvoyosApiClient.query("workspaceMaintenance", "workloads", {
+  reactivityKeys: queryKeys.platform.list,
+  timeToLive: "1 minute"
+})
 
 /**
  * The workloads of one app, keyed by its policy ID. `undefined` means the server reports none for this app.
@@ -53,22 +47,14 @@ export interface QuotaChange {
  * @since 0.0.1
  */
 export const setQuota = Atom.family((app: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<QuotaChange>()(
-      Effect.fnUntraced(function*(change) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<QuotaChange>()(
+    Effect.fnUntraced(function*(change) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.workspaceMaintenance.quota({ payload: { app, ...change } }).pipe(
-          endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
-        )
-      })
-    ),
-    (change, preview, get) =>
-      preview.write("quota")({ row: { app, ...change }, params: { id: app }, key: "", value: "" }, get).pipe(
-        Effect.flatMap(() => get.result(workloadAtom(app))),
-        Effect.flatMap((workload) => Schema.decodeUnknownEffect(StorageUsage)({ ...workload?.storage, ...change })),
-        Effect.tap(() => Effect.sync(() => get.refresh(allWorkloadsAtom)))
+      return yield* client.workspaceMaintenance.quota({ payload: { app, ...change } }).pipe(
+        endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -92,21 +78,14 @@ export interface ScheduleChange {
  * @since 0.0.1
  */
 export const setSchedule = Atom.family((app: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<ScheduleChange>()(
-      Effect.fnUntraced(function*(change) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<ScheduleChange>()(
+    Effect.fnUntraced(function*(change) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.workspaceMaintenance.schedule({ payload: { app, ...change } }).pipe(
-          endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.schedules.changed(change.id)])
-        )
-      })
-    ),
-    (change, preview, get) =>
-      preview.write("setSchedule")({ row: { app, ...change }, params: { id: app }, key: "", value: "" }, get).pipe(
-        Effect.as({ app, ...change }),
-        Effect.tap(() => Effect.sync(() => get.refresh(allWorkloadsAtom)))
+      return yield* client.workspaceMaintenance.schedule({ payload: { app, ...change } }).pipe(
+        endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.schedules.changed(change.id)])
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -117,20 +96,13 @@ export const setSchedule = Atom.family((app: string) =>
  * @since 0.0.1
  */
 export const setCapability = Atom.family((app: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<Omit<typeof CapabilityControl.Type, "app">>()(
-      Effect.fnUntraced(function*(change) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<Omit<typeof CapabilityControl.Type, "app">>()(
+    Effect.fnUntraced(function*(change) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.workspaceMaintenance.capability({ payload: { app, ...change } }).pipe(
-          endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
-        )
-      })
-    ),
-    (change, preview, get) =>
-      preview.write("setCapability")({ row: { app, ...change }, params: { id: app }, key: "", value: "" }, get).pipe(
-        Effect.as({ app, ...change }),
-        Effect.tap(() => Effect.sync(() => get.refresh(allWorkloadsAtom)))
+      return yield* client.workspaceMaintenance.capability({ payload: { app, ...change } }).pipe(
+        endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )

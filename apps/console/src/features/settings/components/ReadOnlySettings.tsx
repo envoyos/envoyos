@@ -11,19 +11,18 @@ import { GlobeIcon, ServerIcon } from "@envoyos/ui/icons"
 import { use } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type WorkspaceAddress, workspaceAddress } from "../model/domain.ts"
+import type { WorkspaceAddress } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
 
 /** @internal */
 export function ReadOnlySettings(
   { services = false, refresh, failed = false }: { services?: boolean; refresh?: () => void; failed?: boolean }
 ) {
-  const { operator, view } = useScreen()
+  const { view } = useScreen()
   const installed = use(AppIdentities)
-  const preview = operator.settingsPreview?.domain.host
   const addresses = origins("app")
   const hostname = (url: string) => new URL(url).hostname
-  const workspace: ReadonlyArray<WorkspaceAddress> = preview?.setup?.hosts.map(workspaceAddress) ?? [
+  const workspace: ReadonlyArray<WorkspaceAddress> = [
     { label: "Home", host: hostname(addresses.home) },
     { label: "API", host: hostname(addresses.api) },
     { label: "Console", host: hostname(addresses.console) },
@@ -34,9 +33,9 @@ export function ReadOnlySettings(
       ] as const :
       []
   ]
-  const apps = preview
-    ? preview.managed.map((app) => new URL(app.origin).hostname)
-    : [...new Set([...installed.values()].flatMap(({ origin }) => origin ? [new URL(origin).hostname] : []))]
+  const apps = [
+    ...new Set([...installed.values()].flatMap(({ origin }) => origin ? [new URL(origin).hostname] : []))
+  ]
 
   const domains = view.area === "domains"
   const Icon = domains ? GlobeIcon : ServerIcon
@@ -50,7 +49,7 @@ export function ReadOnlySettings(
         <div className="grid flex-1 basis-48 gap-1">
           <h2 className="font-medium text-ink">
             {domains
-              ? preview?.domain ?? identity?.domain ?? workspace[0]?.host
+              ? identity?.domain ?? workspace[0]?.host
               : services
               ? "Service settings"
               : "Host settings"}

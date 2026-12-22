@@ -28,7 +28,13 @@ import { Atom, AtomHttpApi } from "effect/reactivity"
 import { authenticated, credentials } from "./Client.ts"
 import { layerFetch } from "./Endpoint.ts"
 
-const api = HttpApi.make("workspace").add(
+/**
+ * Every group the operator client calls, as one API. A preview serves the same definition in the page.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const EnvoyosApi = HttpApi.make("workspace").add(
   system,
   dashboard,
   execution,
@@ -131,7 +137,7 @@ export class ApiConnectionError extends Schema.TaggedError<ApiConnectionError>(
  * @since 0.0.1
  */
 export class EnvoyosApiClient extends AtomHttpApi.Service<EnvoyosApiClient>()("@envoyos/client/EnvoyosApiClient", {
-  api,
+  api: EnvoyosApi,
   httpClient: (get) => {
     const connection = get(apiConnectionAtom)
     if (!connection) {

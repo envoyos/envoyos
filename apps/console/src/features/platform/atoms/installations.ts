@@ -4,35 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import {
-  type Change,
-  Decision,
-  History,
-  Installed,
-  Invitation,
-  type Invite,
-  type Simulation
-} from "@envoyos/api/Installations"
+import type { Change, Invite, Simulation } from "@envoyos/api/Installations"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
-import { Effect, Predicate, Schema } from "effect"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, type PreviewSource, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { guestsAtom } from "../../access/atoms/access.ts"
-import { applicationsAtom } from "./applications.ts"
-
-// Preview keeps each app's audit history on its row in the applications fixture.
-const previewHistory = (id: InstallationId, preview: PreviewSource, get: Atom.AtomContext) =>
-  preview.list(previewView("applications"), get).pipe(
-    Effect.flatMap((rows) =>
-      Schema.decodeUnknownEffect(History)(
-        rows.find(({ installation }) => Predicate.hasProperty(installation, "id") && installation.id === id)?.audit
-      )
-    )
-  )
 
 /**
  * The audit history of one installation, newest first.
@@ -41,14 +20,11 @@ const previewHistory = (id: InstallationId, preview: PreviewSource, get: Atom.At
  * @since 0.0.1
  */
 export const installationHistoryAtom = Atom.family((id: InstallationId) =>
-  previewQuery(
-    EnvoyosApiClient.query("installations", "audit", {
-      params: { id },
-      reactivityKeys: queryKeys.platform.detail(id),
-      timeToLive: "1 minute"
-    }),
-    (preview, get) => previewHistory(id, preview, get)
-  )
+  EnvoyosApiClient.query("installations", "audit", {
+    params: { id },
+    reactivityKeys: queryKeys.platform.detail(id),
+    timeToLive: "1 minute"
+  })
 )
 
 /**
@@ -59,26 +35,14 @@ export const installationHistoryAtom = Atom.family((id: InstallationId) =>
  * @since 0.0.1
  */
 export const changeInstallation = Atom.family((id: InstallationId) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<typeof Change.Type>()(
-      Effect.fnUntraced(function*(payload) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<typeof Change.Type>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.installations.change({ params: { id }, payload }).pipe(
-          endpointWrite([...queryKeys.platform.changed(id), ...queryKeys.platform.list])
-        )
-      })
-    ),
-    (payload, preview, get) =>
-      preview.write("changeInstallation")({ row: { ...payload, id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Installed)),
-        Effect.tap(() =>
-          Effect.sync(() => {
-            get.refresh(applicationsAtom)
-            get.refresh(installationHistoryAtom(id))
-          })
-        )
+      return yield* client.installations.change({ params: { id }, payload }).pipe(
+        endpointWrite([...queryKeys.platform.changed(id), ...queryKeys.platform.list])
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -89,18 +53,12 @@ export const changeInstallation = Atom.family((id: InstallationId) =>
  * @since 0.0.1
  */
 export const simulateAccess = Atom.family((id: InstallationId) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<typeof Simulation.Type>()(
-      Effect.fnUntraced(function*(payload) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<typeof Simulation.Type>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.installations.simulate({ params: { id }, payload }).pipe(endpointWrite([]))
-      })
-    ),
-    (payload, preview, get) =>
-      preview.write("simulateAccess")({ row: { ...payload, id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Decision))
-      )
+      return yield* client.installations.simulate({ params: { id }, payload }).pipe(endpointWrite([]))
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -111,20 +69,13 @@ export const simulateAccess = Atom.family((id: InstallationId) =>
  * @since 0.0.1
  */
 export const inviteGuest = Atom.family((id: InstallationId) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<typeof Invite.Type>()(
-      Effect.fnUntraced(function*(payload) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<typeof Invite.Type>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.installations.invite({ params: { id }, payload }).pipe(
-          endpointWrite(queryKeys.access.list)
-        )
-      })
-    ),
-    (payload, preview, get) =>
-      preview.write("inviteGuest")({ row: { ...payload, id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Invitation)),
-        Effect.tap(() => Effect.sync(() => get.refresh(guestsAtom(""))))
+      return yield* client.installations.invite({ params: { id }, payload }).pipe(
+        endpointWrite(queryKeys.access.list)
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )

@@ -6,12 +6,10 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { HostStatus, Request } from "@envoyos/protocol/Agent"
-import { Unavailable } from "@envoyos/sdk/Errors"
 import { Effect, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewWrite } from "../../../atoms/preview.ts"
 import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
 
 const hostQuery = EnvoyosApiClient.query("installations", "agent", {
@@ -60,19 +58,15 @@ export const hostPickupMillis = 90000
 
 /**
  * Queue one request for the host agent, such as an install review, an app restart or a policy change. The result is
- * the request ID, which appears in the host report's `history` once the host picks it up. Preview has no host agent,
- * so a preview submit fails with `Unavailable`.
+ * the request ID, which appears in the host report's `history` once the host picks it up.
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
-export const manageHost = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof Request.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
+export const manageHost = EnvoyosApiClient.runtime.fn<typeof Request.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.installations.submit({ payload }).pipe(endpointWrite(queryKeys.host.invalidate))
-    })
-  ),
-  () => Effect.fail(new Unavailable({}))
+    return yield* client.installations.submit({ payload }).pipe(endpointWrite(queryKeys.host.invalidate))
+  })
 )

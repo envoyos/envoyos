@@ -19,7 +19,6 @@ import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useEffect } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { deliveryStatusAtom } from "../../observability/atoms/delivery.ts"
 import { ServiceLimitsForm } from "../model/hostSettingsForm.ts"
@@ -68,7 +67,6 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
   compare: () => void
   review: (edit: typeof ConfigurationEdit.Type) => void
 }) {
-  const { operator } = useScreen()
   const current = status.services ?? serviceDefaults
   const stale = draft !== undefined && draft !== status.revision
   const form = useForm({
@@ -159,7 +157,7 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
           Local history keeps the newest entries until restart. Each process shares its export limit across logs, spans
           and metric points. Excess records are dropped.
         </p>
-        {!operator.preview && <ExportStatus />}
+        <ExportStatus />
       </div>
       {stale && <StaleDraft revision={status.revision} compare={compare} />}
       <form.Subscribe selector={(state) => state.canSubmit}>

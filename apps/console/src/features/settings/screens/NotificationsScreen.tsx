@@ -53,7 +53,7 @@ const states = {
 }
 
 function DeliveryCheck() {
-  const { operator, href } = useScreen()
+  const { href } = useScreen()
   const check = useWrite(checkTelegram)
   const test = useWrite(testNotification)
 
@@ -110,9 +110,7 @@ function DeliveryCheck() {
                 ) :
                 test.result._tag === "Failure" ?
                 "Couldn’t create the test. Refresh your session and retry." :
-                operator.preview
-                ? "Add a sample alert to the preview inbox. No messages leave this tab."
-                : "Send a sample alert using your delivery rules. Muted channels stay silent."}
+                "Send a sample alert using your delivery rules. Muted channels stay silent."}
             </p>
           </Skeleton>
         </div>
@@ -197,7 +195,6 @@ function ChannelRow({ channel }: { channel: Channel }) {
 }
 
 function ConnectTelegram() {
-  const { operator } = useScreen()
   const { result, submit, reset } = useWrite(inviteTelegram)
   const invite = result._tag === "Success" ? result.value : undefined
 
@@ -219,9 +216,7 @@ function ConnectTelegram() {
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          {operator.preview ?
-            <p>Pairing requires a live Telegram bot. You can test delivery in the preview inbox.</p> :
-            invite ?
+          {invite ?
             (
               <div className="space-y-3">
                 <p>Press Start before {new Date(invite.expires).toLocaleTimeString()}. Keep this link private.</p>

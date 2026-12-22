@@ -16,9 +16,8 @@ import { Invalid } from "@envoyos/sdk/Errors"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import type { DisplayRecord } from "../../lib/displayRecord.ts"
-import type { createWorld } from "./console.ts"
 import { fingerprint, verifyPublisher } from "./publisher.ts"
-import { builtIn, toolRuns } from "./toolRuns.ts"
+import { builtIn, type ToolFixtures, toolRuns } from "./toolRuns.ts"
 
 type Release = typeof toolPackage.Type
 function example(version: number, state: Release["state"]): Release {
@@ -45,7 +44,7 @@ function example(version: number, state: Release["state"]): Release {
 }
 
 /** @internal */
-export function toolPreview(fixtures: ReturnType<typeof createWorld>["fixtures"], empty: boolean) {
+export function toolPreview(fixtures: ToolFixtures, empty: boolean) {
   const calls = toolRuns(fixtures)
   const history = Atom.make<typeof flowHistory.Type>([]).pipe(Atom.keepAlive)
   const steps = new Map<string, ReadonlyArray<string>>()

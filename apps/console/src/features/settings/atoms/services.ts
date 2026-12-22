@@ -5,9 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect, Schema } from "effect"
-
-import { previewQuery, previewView } from "../../../atoms/preview.ts"
+import { Schema } from "effect"
 
 const Check = Schema.Struct({
   name: Schema.String,
@@ -26,8 +24,6 @@ const Check = Schema.Struct({
  */
 export type ServiceCheck = typeof Check.Type
 
-const decodeChecks = Schema.decodeUnknownEffect(Schema.Array(Check))
-
 /**
  * One check per shared service: its provider, status and the apps that use it. A host configuration change
  * invalidates it, because applying settings reruns the checks.
@@ -35,13 +31,7 @@ const decodeChecks = Schema.decodeUnknownEffect(Schema.Array(Check))
  * @category queries
  * @since 0.0.1
  */
-export const infrastructureAtom = previewQuery(
-  EnvoyosApiClient.query("workspaceMaintenance", "infrastructure", {
-    reactivityKeys: queryKeys.settings.detail("services"),
-    timeToLive: "1 minute"
-  }),
-  (preview, get) =>
-    preview.list(previewView("services"), get).pipe(
-      Effect.flatMap((rows) => decodeChecks(rows.map((row) => ({ apps: [], lastSuccess: null, ...row }))))
-    )
-)
+export const infrastructureAtom = EnvoyosApiClient.query("workspaceMaintenance", "infrastructure", {
+  reactivityKeys: queryKeys.settings.detail("services"),
+  timeToLive: "1 minute"
+})

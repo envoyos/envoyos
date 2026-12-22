@@ -10,13 +10,11 @@ import { Button } from "@envoyos/ui/button"
 import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
-import { useRouteContext } from "@tanstack/react-router"
 import { Exit, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useMemo } from "react"
 
 import { useWrite } from "../../../hooks/useWrite.ts"
-import type { ConsoleContext } from "../../../routes/__root.tsx"
 import { agentBindingsAtom } from "../atoms/agents.ts"
 import { consentMcp, consentRequestAtom, mcpCatalogueAtom } from "../atoms/mcp.ts"
 import { consentSelection, mcpClientForm } from "../model/mcpClientForm.ts"
@@ -29,8 +27,7 @@ import { McpPermissions } from "./McpPermissions.tsx"
  * @category components
  * @since 0.0.1
  */
-export function McpClientSetup({ request, close }: { request: string; close: () => void }) {
-  const { operator }: ConsoleContext = useRouteContext({ from: "__root__" })
+export function McpClientSetup({ request }: { request: string }) {
   const pending = useAtomValue(consentRequestAtom(request))
   const catalogue = useAtomValue(mcpCatalogueAtom)
   const refreshTools = useAtomRefresh(mcpCatalogueAtom)
@@ -48,11 +45,8 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
   const schema = useMemo(() => mcpClientForm(context), [context])
   const consent = useWrite(consentMcp)
 
-  // Preview has no client to return to, so it goes back to the dashboard.
   const finish = (exit: Exit.Exit<{ readonly redirect: string }, unknown>) => {
-    if (Exit.isFailure(exit)) return
-    if (operator.preview) close()
-    else location.replace(exit.value.redirect)
+    if (Exit.isSuccess(exit)) location.replace(exit.value.redirect)
   }
 
   const form = useForm({

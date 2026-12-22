@@ -90,8 +90,8 @@ const importRefused = "Couldn’t import this release. Check its signature, host
  * @since 0.0.1
  */
 export function ToolReleases() {
-  const { operator, notify } = useScreen()
-  const list = useAtomValue(operator.toolPreview?.releases ?? toolPackagesAtom)
+  const { notify } = useScreen()
+  const list = useAtomValue(toolPackagesAtom)
   const stage = useWrite(proposeTools)
   const rows = AsyncResult.isSuccess(list) ? list.value : []
   const pending = rows.filter((row) => row.state === "draft").length
@@ -115,11 +115,6 @@ export function ToolReleases() {
         </span>
       </summary>
       <section className="grid min-w-0 gap-3 border-t border-hairline p-4">
-        {operator.preview && (
-          <p className="text-xs text-fg-muted">
-            Preview checks the signature locally. Activation only changes this tab.
-          </p>
-        )}
         <form
           className="grid gap-3"
           onSubmit={(event) => {

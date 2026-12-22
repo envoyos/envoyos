@@ -69,7 +69,7 @@ function Simple<E>({ account, action, write: atom, close }: {
 }
 
 function Reconnect({ account, close }: { account: Account; close: () => void }) {
-  const { operator, notify } = useScreen()
+  const { notify } = useScreen()
   const consent = useWrite(oauthConsent)
   const form = useForm({
     defaultValues: { operations: "" },
@@ -79,7 +79,7 @@ function Reconnect({ account, close }: { account: Account; close: () => void }) 
 
       return consent.submit({ label: account.label, reconnect: account.id, operations }).then((exit) => {
         if (Exit.isFailure(exit)) return
-        if (exit.value && !operator.preview) return location.assign(exit.value)
+        if (exit.value) return location.assign(exit.value)
 
         notify(accountActions.reconnect.receipt)
         close()

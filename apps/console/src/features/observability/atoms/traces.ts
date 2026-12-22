@@ -9,8 +9,7 @@ import { type records, search, window } from "@envoyos/protocol/Telemetry"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
-import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import { SignalRow, type Signals } from "../model/signal.ts"
+import type { Signals } from "../model/signal.ts"
 import { fromSources } from "./sources.ts"
 
 /**
@@ -31,7 +30,6 @@ const SearchQuery = Schema.Struct({ since: window, app: Schema.optionalKey(Schem
 // Family keys are strings, so equal filters share one atom.
 const filterKey = Schema.fromJsonString(TraceFilter)
 const searchKey = Schema.fromJsonString(SearchQuery)
-const decodeRows = Schema.decodeUnknownEffect(Schema.Array(SignalRow))
 
 const searchAtom = Atom.family((key: string) =>
   EnvoyosApiClient.query("telemetry", "traces", {
@@ -73,17 +71,10 @@ const tracesFamily = Atom.family((key: string) => {
   const filter = Schema.decodeSync(filterKey)(key)
   const reads = traceSearches(filter)
 
-  return previewQuery(
-    fromSources(
-      reads,
-      (get) =>
-        Effect.forEach(reads, (read) => get.result(read), { concurrency: "unbounded" }).pipe(Effect.map(mergeTraces))
-    ),
-    (preview, get) =>
-      preview.list({ ...previewView("traces"), ...filter }, get).pipe(
-        Effect.flatMap((rows) => decodeRows(rows.map((row) => ({ source: "local", ...row })))),
-        Effect.map((rows): Signals => ({ rows, truncated: false }))
-      )
+  return fromSources(
+    reads,
+    (get) =>
+      Effect.forEach(reads, (read) => get.result(read), { concurrency: "unbounded" }).pipe(Effect.map(mergeTraces))
   )
 })
 
@@ -109,24 +100,17 @@ export function tracesAtom({ since, app, mode }: {
  */
 export const traceAtom = Atom.family((id: string) =>
   Atom.family((since: typeof window.Type) =>
-    previewQuery(
-      Atom.mapResult(
-        EnvoyosApiClient.query("telemetry", "trace", {
-          params: { id },
-          query: { since },
-          reactivityKeys: queryKeys.telemetry.detail(id),
-          timeToLive: "1 minute"
-        }),
-        ({ rows, source, truncated }): Signals => ({
-          rows: rows.map((row, index) => ({ ...row, source, id: row.span ?? String(index) })),
-          truncated
-        })
-      ),
-      (preview, get) =>
-        preview.list({ ...previewView("traces", id), since }, get).pipe(
-          Effect.flatMap((rows) => decodeRows(rows.map((row) => ({ source: "local", ...row })))),
-          Effect.map((rows): Signals => ({ rows, truncated: false }))
-        )
+    Atom.mapResult(
+      EnvoyosApiClient.query("telemetry", "trace", {
+        params: { id },
+        query: { since },
+        reactivityKeys: queryKeys.telemetry.detail(id),
+        timeToLive: "1 minute"
+      }),
+      ({ rows, source, truncated }): Signals => ({
+        rows: rows.map((row, index) => ({ ...row, source, id: row.span ?? String(index) })),
+        truncated
+      })
     )
   )
 )

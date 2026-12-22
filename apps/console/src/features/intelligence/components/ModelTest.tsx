@@ -90,7 +90,6 @@ function ModelTestDialog({ app, role, model, mode, close }: {
   mode: TestMode
   close: () => void
 }) {
-  const { operator } = useScreen()
   const test = useWrite(testModel)
   const remote = model.provider !== "ollama"
   const schema = useMemo(() => modelTestForm({ app, role, model, mode }), [app, role, model, mode])
@@ -184,7 +183,7 @@ function ModelTestDialog({ app, role, model, mode, close }: {
             {!test.pending && outcome?.success && (
               <p role="status" className="flex flex-wrap justify-between gap-2">
                 <span>
-                  {operator.preview ? "Simulated test" : "Model responded"}
+                  Model responded
                   {outcome.dimension !== undefined &&
                     " with " + outcome.dimension.toLocaleString() + "-dimension vectors"}
                 </span>

@@ -3,14 +3,24 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type Address, type DomainStatus, hostsFor, pendingDomain, recordsFor } from "@envoyos/protocol/Domains"
+import {
+  type Address,
+  type DomainRequest,
+  type DomainStatus,
+  hostsFor,
+  pendingDomain,
+  recordsFor
+} from "@envoyos/protocol/Domains"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 
-import type { DomainPreview } from "../../features/settings/model/domain.ts"
+import type { DomainHost } from "../../features/settings/model/domain.ts"
 import type { DisplayRecord } from "../../lib/displayRecord.ts"
 
 /** @internal */
-export function domainPreview(apps: ReadonlyArray<DisplayRecord>): DomainPreview {
+export function domainPreview(apps: ReadonlyArray<DisplayRecord>): {
+  host: DomainHost
+  change: (request: DomainRequest, automatic?: boolean) => DomainHost
+} {
   let current: Address = {
     domain: "example.com",
     subdomain: true,

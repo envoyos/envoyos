@@ -3,46 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { delivery, panelSummary, records, type window } from "@envoyos/protocol/Telemetry"
-import { Dashboard } from "@envoyos/sdk/Manifest"
-import { Effect, Result, Schema } from "effect"
+import type { window } from "@envoyos/protocol/Telemetry"
+import { Effect, Result } from "effect"
 import { Atom } from "effect/reactivity"
 
-import { previewQuery, previewView } from "../../../atoms/preview.ts"
 import { installedAtom } from "../../platform/atoms/applications.ts"
-import { appMetricsPage, type MetricsPage, workspaceMetrics } from "../model/metricsPage.ts"
-import type { Signals } from "../model/signal.ts"
+import { appMetricsPage, workspaceMetrics } from "../model/metricsPage.ts"
 import { deliveryAtom } from "./delivery.ts"
 import { logsAtom } from "./logs.ts"
 import { sampleAtom } from "./samples.ts"
 import { fromSources } from "./sources.ts"
 import { tracesAtom } from "./traces.ts"
-
-/**
- * The responses a preview fixture serves for the Metrics page. A missing key stands for a failed read.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const MetricsFixture = Schema.Struct({
-  overview: Schema.optionalKey(panelSummary),
-  workflows: Schema.optionalKey(panelSummary),
-  totals: Schema.optionalKey(panelSummary),
-  traces: Schema.optionalKey(records),
-  logs: Schema.optionalKey(records),
-  delivery: Schema.optionalKey(delivery),
-  dashboard: Schema.optionalKey(Dashboard)
-})
-
-const decodeFixture = Schema.decodeUnknownEffect(MetricsFixture)
-
-const none = { source: "local", from: 0, to: 0, truncated: false, rows: [] }
-
-const signals = (response: typeof records.Type | undefined): Signals | undefined =>
-  response && {
-    rows: response.rows.map((row, index) => ({ ...row, source: response.source, id: String(index) })),
-    truncated: response.truncated
-  }
 
 function workspaceAtom(since: typeof window.Type) {
   const overview = sampleAtom("overview", since)
@@ -108,32 +79,7 @@ function appAtom(since: typeof window.Type, app: string) {
 }
 
 const metricsFamily = Atom.family((since: typeof window.Type) =>
-  Atom.family((app: string) =>
-    previewQuery(
-      app ? appAtom(since, app) : workspaceAtom(since),
-      (preview, get): Effect.Effect<MetricsPage, unknown> =>
-        preview.list({ ...previewView("metrics"), since, ...app ? { app } : {} }, get).pipe(
-          // The empty scenario serves no fixture: every source loaded and found nothing.
-          Effect.flatMap(([fixture]) => decodeFixture(fixture ?? { traces: none, logs: none })),
-          Effect.map((fixture) =>
-            app
-              ? appMetricsPage(app, {
-                traces: signals(fixture.traces),
-                logs: signals(fixture.logs),
-                totals: fixture.totals,
-                dashboard: fixture.dashboard
-              })
-              : workspaceMetrics({
-                overview: fixture.overview,
-                workflows: fixture.workflows,
-                traces: signals(fixture.traces),
-                logs: signals(fixture.logs),
-                delivery: fixture.delivery
-              })
-          )
-        )
-    )
-  )
+  Atom.family((app: string) => app ? appAtom(since, app) : workspaceAtom(since))
 )
 
 /**

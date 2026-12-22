@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react/Access"
+import { useRouteContext } from "@tanstack/react-router"
 import { Option, Schema } from "effect"
 import { useCallback, useMemo } from "react"
 
@@ -18,8 +19,9 @@ const decode = Schema.decodeOption(Schema.fromJsonString(MachineIdentities))
  * @category hooks
  * @since 0.0.1
  */
-export function useMachineIdentities(preview: boolean) {
-  const [saved, save] = usePreference(preview ? "console.demo.machines" : "console.machines", "{}", "json")
+export function useMachineIdentities() {
+  const { scenario } = useRouteContext({ from: "__root__" })
+  const [saved, save] = usePreference(scenario ? "console.demo.machines" : "console.machines", "{}", "json")
   const identities = useMemo(() => Option.getOrElse(decode(saved), (): typeof MachineIdentities.Type => ({})), [saved])
   const rename = useCallback(
     (id: string, identity: typeof MachineIdentities.Type[string]) =>
@@ -37,8 +39,8 @@ export function useMachineIdentities(preview: boolean) {
  * @category hooks
  * @since 0.0.1
  */
-export function useMachineRows(rows: ReadonlyArray<Machine>, preview: boolean): ReadonlyArray<NamedMachine> {
-  const { identities } = useMachineIdentities(preview)
+export function useMachineRows(rows: ReadonlyArray<Machine>): ReadonlyArray<NamedMachine> {
+  const { identities } = useMachineIdentities()
 
   return useMemo(
     () =>

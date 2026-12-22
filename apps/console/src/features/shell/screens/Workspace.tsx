@@ -45,7 +45,7 @@ function internalAnchor(target: EventTarget | null) {
 }
 
 /**
- * Only live mounts subscribe to the operator stream.
+ * The signed-in shell. It subscribes to the live stream in both modes.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -217,7 +217,7 @@ export function Workspace(
             router.history.push(anchor.pathname + anchor.search + anchor.hash)
           }}
         >
-          {!operator.preview && <LiveUpdates principal={operator.runtime.scope.principal} />}
+          <LiveUpdates principal={operator.runtime.scope.principal} />
           <Navigation
             sidebar={sidebar}
             collapsed={collapsed}

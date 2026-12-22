@@ -48,7 +48,7 @@ interface Review {
 }
 
 function Release({ status }: { status: typeof installation.Type }) {
-  const { operator, notify } = useScreen()
+  const { notify } = useScreen()
   const loading = useAtomValue(installationAtom).waiting
   const { submit, result, reset } = useWrite(requestRelease)
   const [review, setReview] = useState<Review>()
@@ -70,7 +70,7 @@ function Release({ status }: { status: typeof installation.Type }) {
     void submit(change).then((exit) => {
       if (exit._tag !== "Success") return
 
-      notify(operator.preview ? "Preview updated" : "Request queued")
+      notify("Request queued")
       close()
     })
 
@@ -313,12 +313,10 @@ function Release({ status }: { status: typeof installation.Type }) {
 
 /** @internal */
 export function UpdatesScreen() {
-  const { operator } = useScreen()
-
   return (
     <>
       <PlatformUpdates />
-      {!operator.preview && <ApplicationHost updatesOnly />}
+      <ApplicationHost updatesOnly />
     </>
   )
 }

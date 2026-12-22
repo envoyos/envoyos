@@ -121,12 +121,7 @@ function Panel({ name }: { name: PanelName }) {
  * @since 0.0.1
  */
 export function OverviewScreen() {
-  const { operator, view } = useScreen()
-  const readings = AsyncResult.value(useAtomValue(overviewAtom(view.since)))
-  const [expanded, show] = useState<boolean>()
-  // An empty preview world starts with the checklist open, as a new installation would.
-  const setup = expanded ??
-    (operator.preview && Option.isSome(readings) && Object.keys(readings.value).length === 0)
+  const [setup, show] = useState(false)
 
   return (
     <>

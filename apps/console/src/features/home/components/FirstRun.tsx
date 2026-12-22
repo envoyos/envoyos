@@ -29,7 +29,6 @@ type GuideProps = Backup & { close: () => void }
 
 /** @internal */
 export function FirstRun(props: Backup) {
-  const { operator } = useScreen()
   const [open, setOpen] = useState(false)
 
   if (!open) {
@@ -41,8 +40,7 @@ export function FirstRun(props: Backup) {
     )
   }
 
-  const Steps = operator.preview ? Guide : HostGuide
-  return <Steps {...props} close={() => setOpen(false)} />
+  return <HostGuide {...props} close={() => setOpen(false)} />
 }
 
 function HostGuide(props: GuideProps) {

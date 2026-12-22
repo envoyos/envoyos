@@ -5,14 +5,11 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { Approval } from "../model/approval.ts"
-
-const decodeApprovals = Schema.decodeUnknownEffect(Schema.Array(Approval))
+import type { Approval } from "../model/approval.ts"
 
 /**
  * Every approval request, with `Pending` as the status of an undecided one.
@@ -20,15 +17,12 @@ const decodeApprovals = Schema.decodeUnknownEffect(Schema.Array(Approval))
  * @category queries
  * @since 0.0.1
  */
-export const approvalsAtom = previewQuery(
-  Atom.mapResult(
-    EnvoyosApiClient.query("execution", "approvals", {
-      reactivityKeys: queryKeys.approvals.list,
-      timeToLive: "1 minute"
-    }),
-    (items): ReadonlyArray<Approval> => items.map((item) => ({ ...item, status: item.decision ?? "Pending" }))
-  ),
-  (preview, get) => preview.list(previewView("approvals"), get).pipe(Effect.flatMap(decodeApprovals))
+export const approvalsAtom = Atom.mapResult(
+  EnvoyosApiClient.query("execution", "approvals", {
+    reactivityKeys: queryKeys.approvals.list,
+    timeToLive: "1 minute"
+  }),
+  (items): ReadonlyArray<Approval> => items.map((item) => ({ ...item, status: item.decision ?? "Pending" }))
 )
 
 /**
@@ -43,21 +37,15 @@ export interface Decision {
 }
 
 const decide = (id: string, decision: "approve" | "reject") =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<Decision>()(
-      Effect.fnUntraced(function*({ digest, run }) {
-        const client = yield* EnvoyosApiClient
-        const keys = [...queryKeys.approvals.changed(id), ...(run ? queryKeys.runs.changed(run) : [])]
+  EnvoyosApiClient.runtime.fn<Decision>()(
+    Effect.fnUntraced(function*({ digest, run }) {
+      const client = yield* EnvoyosApiClient
+      const keys = [...queryKeys.approvals.changed(id), ...(run ? queryKeys.runs.changed(run) : [])]
 
-        yield* client.execution[decision]({ params: { id }, payload: { digest } }).pipe(
-          endpointWrite(keys)
-        )
-      })
-    ),
-    (_input, preview, get) =>
-      preview.write(decision)({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get).pipe(
-        Effect.andThen(Effect.sync(() => get.refresh(approvalsAtom)))
+      yield* client.execution[decision]({ params: { id }, payload: { digest } }).pipe(
+        endpointWrite(keys)
       )
+    })
   ).pipe(Atom.setIdleTTL(0))
 
 /**

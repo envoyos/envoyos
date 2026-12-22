@@ -3,32 +3,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { delivery, panelSummary, records, type window } from "@envoyos/protocol/Telemetry"
-import { Effect, Result, Schema } from "effect"
+import type { window } from "@envoyos/protocol/Telemetry"
+import { Effect, Result } from "effect"
 import { Atom } from "effect/reactivity"
 
-import { previewQuery, previewView } from "../../../atoms/preview.ts"
 import { type ErrorsPage, errorsPage } from "../model/errorsPage.ts"
 import { deliveryAtom } from "./delivery.ts"
 import { sampleAtom } from "./samples.ts"
 import { fromSources } from "./sources.ts"
 import { tracesAtom } from "./traces.ts"
-
-/**
- * The responses a preview fixture serves for the Errors page. A missing key stands for a failed read.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const ErrorsFixture = Schema.Struct({
-  summary: Schema.optionalKey(panelSummary),
-  delivery: Schema.optionalKey(delivery),
-  failures: Schema.optionalKey(records)
-})
-
-const decodeFixture = Schema.decodeUnknownEffect(ErrorsFixture)
-
-const none = { source: "local", from: 0, to: 0, truncated: false, rows: [] }
 
 function workspaceAtom(since: typeof window.Type) {
   const summary = sampleAtom("errors", since)
@@ -65,30 +48,7 @@ function appAtom(since: typeof window.Type, app: string) {
 }
 
 const errorsFamily = Atom.family((since: typeof window.Type) =>
-  Atom.family((app: string) =>
-    previewQuery(
-      app ? appAtom(since, app) : workspaceAtom(since),
-      (preview, get): Effect.Effect<ErrorsPage, unknown> =>
-        preview.list({ ...previewView("errors"), since, ...app ? { app } : {} }, get).pipe(
-          // The empty scenario serves no fixture: every source loaded and found nothing.
-          Effect.flatMap(([fixture]) => decodeFixture(fixture ?? { failures: none })),
-          Effect.map((fixture) => {
-            const failures = fixture.failures && {
-              rows: fixture.failures.rows.map((row, index) => ({
-                ...row,
-                source: fixture.failures!.source,
-                id: row.span ?? String(index)
-              })),
-              truncated: fixture.failures.truncated
-            }
-
-            return app
-              ? { summaries: [], reported: [], failures: failures ?? { rows: [], truncated: false }, unavailable: [] }
-              : errorsPage({ summary: fixture.summary, delivery: fixture.delivery, failures })
-          })
-        )
-    )
-  )
+  Atom.family((app: string) => app ? appAtom(since, app) : workspaceAtom(since))
 )
 
 /**

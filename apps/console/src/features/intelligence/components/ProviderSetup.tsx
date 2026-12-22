@@ -131,9 +131,8 @@ function KeyNotice() {
 }
 
 function KeyField(
-  { label, field, preview }: {
+  { label, field }: {
     label: string
-    preview: boolean
     field: {
       state: { value: string; meta: { isTouched: boolean; errors: ReadonlyArray<unknown> } }
       handleChange: (value: string) => void
@@ -148,12 +147,11 @@ function KeyField(
       <FieldLabel>{label}</FieldLabel>
       <Input
         type="password"
-        disabled={preview}
         autoComplete="off"
         spellCheck={false}
         maxLength={4096}
-        placeholder={preview ? "Preview uses a simulated key" : "Paste an API key"}
-        value={preview ? "" : field.state.value}
+        placeholder="Paste an API key"
+        value={field.state.value}
         onBlur={field.handleBlur}
         onChange={(event) => field.handleChange(event.currentTarget.value)}
       />
@@ -163,10 +161,10 @@ function KeyField(
 }
 
 function AddProviderDialog({ close }: { close: () => void }) {
-  const { operator, notify } = useScreen()
+  const { notify } = useScreen()
   const add = useWrite(addConnection)
   const form = useForm({
-    defaultValues: { provider: "anthropic", name: "", key: operator.preview ? "preview" : "" },
+    defaultValues: { provider: "anthropic", name: "", key: "" },
     validators: { onChange: Schema.toStandardSchemaV1(addProviderForm) },
     onSubmit: ({ value }) =>
       add.submit(Schema.decodeSync(addProviderForm)(value)).then((exit) => {
@@ -223,7 +221,7 @@ function AddProviderDialog({ close }: { close: () => void }) {
             )}
           </form.Field>
           <form.Field name="key">
-            {(field) => <KeyField label="API key" field={field} preview={operator.preview} />}
+            {(field) => <KeyField label="API key" field={field} />}
           </form.Field>
           <KeyNotice />
           {add.failure && (
@@ -242,10 +240,10 @@ function AddProviderDialog({ close }: { close: () => void }) {
 }
 
 function RotateDialog({ connection, close }: { connection: Connection; close: () => void }) {
-  const { operator, notify } = useScreen()
+  const { notify } = useScreen()
   const update = useWrite(updateConnection(connection.id))
   const form = useForm({
-    defaultValues: { provider: String(connection.provider), key: operator.preview ? "preview" : "" },
+    defaultValues: { provider: String(connection.provider), key: "" },
     validators: { onChange: Schema.toStandardSchemaV1(rotateProviderForm) },
     onSubmit: ({ value }) =>
       update.submit(Schema.decodeSync(rotateProviderForm)(value)).then((exit) => {
@@ -272,7 +270,7 @@ function RotateDialog({ connection, close }: { connection: Connection; close: ()
       >
         <DialogBody className="grid grid-cols-1 gap-4">
           <form.Field name="key">
-            {(field) => <KeyField label="New API key" field={field} preview={operator.preview} />}
+            {(field) => <KeyField label="New API key" field={field} />}
           </form.Field>
           <KeyNotice />
           <p>Linked profiles will use the new key on their next request.</p>
@@ -336,7 +334,6 @@ function ToggleDialog({ connection, enabled, close }: { connection: Connection; 
 }
 
 function TestDialog({ connection, close }: { connection: Connection; close: () => void }) {
-  const { operator } = useScreen()
   const test = useWrite(testConnection(connection.id))
   const models = test.result._tag === "Success" ? test.result.value : undefined
 
@@ -352,8 +349,7 @@ function TestDialog({ connection, close }: { connection: Connection; close: () =
           (
             <>
               <p role="status">
-                {operator.preview ? "Preview" : "Connection verified"}. Found {models.length}{" "}
-                {models.length === 1 ? "model" : "models"}.
+                Connection verified. Found {models.length} {models.length === 1 ? "model" : "models"}.
               </p>
               <ul className="mt-3 max-h-60 empty:hidden overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
                 {models.map((model) => <li key={model}>{model}</li>)}

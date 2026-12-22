@@ -98,20 +98,20 @@ const secret = (text: string) => /^\S+$/.test(text.trim())
 
 /**
  * Validate the form against the current address and the installed app labels. Secrets are checked only in the
- * review step, and never in preview, which collects none. Each issue sits on the field it names.
+ * review step. Each issue sits on the field it names.
  *
  * ```ts
  * import { Schema } from "effect"
  * import { domainForm, domainValues } from "./features/settings/model/domainForm.ts"
  *
- * const schema = domainForm({ domain: "example.com", subdomain: false, wildcard: false }, [], false)
+ * const schema = domainForm({ domain: "example.com", subdomain: false, wildcard: false }, [])
  * Schema.decodeSync(schema)({ ...domainValues("proxy"), domain: "example.org", target: "203.0.113.4" })
  * ```
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const domainForm = (current: CurrentAddress, labels: ReadonlyArray<string>, preview: boolean) =>
+export const domainForm = (current: CurrentAddress, labels: ReadonlyArray<string>) =>
   DomainValues.check(
     Schema.makeFilter((values) => values.domain.trim() !== "" || { path: ["domain"], issue: "Enter a domain." }),
     Schema.makeFilter((values) => values.target.trim() !== "" || { path: ["target"], issue: "Enter a DNS target." }),
@@ -125,16 +125,16 @@ export const domainForm = (current: CurrentAddress, labels: ReadonlyArray<string
       return !issue || { path: ["domain"], issue }
     }),
     Schema.makeFilter((values) =>
-      preview || values.step === "draft" || !managesDns(values, current) ||
+      values.step === "draft" || !managesDns(values, current) ||
       /^[a-f0-9]{32}$/.test(values.zone.trim()) ||
       { path: ["zone"], issue: "Enter the 32-character zone ID from Cloudflare." }
     ),
     Schema.makeFilter((values) =>
-      preview || values.step === "draft" || !managesDns(values, current) || secret(values.token) ||
+      values.step === "draft" || !managesDns(values, current) || secret(values.token) ||
       { path: ["token"], issue: "Enter the DNS token." }
     ),
     Schema.makeFilter((values) =>
-      preview || values.step === "draft" || values.transport !== "tunnel" || secret(values.connector) ||
+      values.step === "draft" || values.transport !== "tunnel" || secret(values.connector) ||
       { path: ["connector"], issue: "Enter the connector token." }
     )
   )
@@ -151,9 +151,8 @@ export function domainRequest(values: DomainValues, context: {
   readonly current: CurrentAddress
   readonly home: string
   readonly labels: ReadonlyArray<string>
-  readonly preview: boolean
 }): DomainRequest {
-  const { operation, current, home, labels, preview } = context
+  const { operation, current, home, labels } = context
 
   return {
     action: "domain",
@@ -162,9 +161,9 @@ export function domainRequest(values: DomainValues, context: {
     address: domainAddress(values),
     current: home,
     labels,
-    ...(!preview && managesDns(values, current) ?
+    ...(managesDns(values, current) ?
       { cloudflare: { zone: values.zone.trim(), token: values.token.trim() } } :
       {}),
-    ...(!preview && values.transport === "tunnel" ? { connector: values.connector.trim() } : {})
+    ...(values.transport === "tunnel" ? { connector: values.connector.trim() } : {})
   }
 }

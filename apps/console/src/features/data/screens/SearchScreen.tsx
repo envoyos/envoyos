@@ -105,11 +105,9 @@ function ModelsLayout({ models, source }: { models: ReadonlyArray<Model>; source
  * @since 0.0.1
  */
 export function SearchScreen() {
-  const { operator } = useScreen()
-
   return (
     <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
-      <Models source={operator.searchPreview ?? searchModels} />
+      <Models source={searchModels} />
       <QueryState atom={searchStatusAtom} name="search" pending={<SearchDocumentsSkeleton />}>
         {(status) => <SearchDocuments status={status} />}
       </QueryState>

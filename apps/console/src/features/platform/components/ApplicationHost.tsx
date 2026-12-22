@@ -11,6 +11,7 @@ import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { useRouteContext } from "@tanstack/react-router"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
@@ -145,7 +146,7 @@ function ActionDialog({ app, action, send, disabled, close }: {
 }
 
 function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boolean }) {
-  const { operator } = useScreen()
+  const { origin } = useRouteContext({ from: "__root__" })
   const [action, choose] = useState<HostAction>()
   const { id, slug, status } = app
 
@@ -184,7 +185,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
           </Button>
         ))}
         {app.exportUntil > Date.now() && (
-          <a className="self-center underline" href={operator.origin + "/system/installations/" + id + "/export"}>
+          <a className="self-center underline" href={origin + "/system/installations/" + id + "/export"}>
             Download database
           </a>
         )}
@@ -315,7 +316,7 @@ function Host(
     stale: boolean
   }
 ) {
-  const { operator, href } = useScreen()
+  const { href } = useScreen()
   const write = useWrite(manageHost)
   const refreshApplications = useAtomRefresh(applicationsAtom)
   const [pending, setPending] = useState("")
@@ -348,8 +349,7 @@ function Host(
     })
   }
   const plan = host.review
-  // Preview shows the host report only. Host operations need the live agent.
-  const disabled = busy || offline || stale || operator.preview
+  const disabled = busy || offline || stale
   if (installationId) {
     const app = host.managed.find((item) => item.id === installationId)
     if (!app) return null
@@ -358,7 +358,7 @@ function Host(
     return (
       <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
         <h3 className="font-medium">Runtime</h3>
-        {pending && !operator.preview && <HostRequestPolling />}
+        {pending && <HostRequestPolling />}
         {stale && <Button variant="ghost" onClick={refresh}>Refresh host status</Button>}
         {offline && <p role="status">The host stopped responding.</p>}
         <Controls
@@ -380,7 +380,7 @@ function Host(
 
   return (
     <section className="mx-3 my-4 grid min-w-0 gap-3 rounded-lg border border-hairline p-4 text-sm wrap-anywhere @min-[720px]:mx-[22px]">
-      {pending && !operator.preview && <HostRequestPolling />}
+      {pending && <HostRequestPolling />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
@@ -502,8 +502,6 @@ function Host(
   )
 }
 
-const unchanged = () => {}
-
 /**
  * The application host panel: installs, updates, health and per-app runtime controls. With `installationId`, only
  * that app's runtime controls.
@@ -515,24 +513,6 @@ export function ApplicationHost({ updatesOnly = false, installationId }: {
   updatesOnly?: boolean
   installationId?: string
 } = {}) {
-  const { operator } = useScreen()
-
-  if (operator.hostPreview) {
-    return (
-      <Host
-        installationId={installationId}
-        updatesOnly={updatesOnly}
-        host={operator.hostPreview()}
-        refresh={unchanged}
-        stale={false}
-      />
-    )
-  }
-
-  return <LiveHost updatesOnly={updatesOnly} installationId={installationId} />
-}
-
-function LiveHost({ updatesOnly, installationId }: { updatesOnly: boolean; installationId?: string | undefined }) {
   const result = useAtomValue(hostStatusAtom)
   const refresh = useAtomRefresh(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))

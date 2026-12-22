@@ -7,11 +7,11 @@ import { downloadWindow } from "@envoyos/protocol/RecoveryKit"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { useRouteContext } from "@tanstack/react-router"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
@@ -19,18 +19,13 @@ import { kitRequest } from "../atoms/kit.ts"
 import { KitDialog } from "./KitDialog.tsx"
 
 /**
- * Create a recovery kit, download it once, and verify a saved copy. Preview has no host, so it says so.
+ * Create a recovery kit, download it once, and verify a saved copy.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function RecoveryKit() {
-  const { operator } = useScreen()
-  return operator.preview ? <p>Recovery kits require a live host.</p> : <LiveKit />
-}
-
-function LiveKit() {
-  const { operator } = useScreen()
+  const { origin } = useRouteContext({ from: "__root__" })
   const result = useAtomValue(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
   const request = useWrite(kitRequest)
@@ -98,7 +93,7 @@ function LiveKit() {
         {ready && !disabled && (
           <a
             className="underline"
-            href={operator.origin + "/system/application-host/kit/" + latest.id}
+            href={origin + "/system/application-host/kit/" + latest.id}
             onClick={() => click(latest.id)}
           >
             Download once within 10 minutes

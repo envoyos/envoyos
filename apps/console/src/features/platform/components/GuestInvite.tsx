@@ -42,7 +42,7 @@ type App = typeof Installed.Type
  * @since 0.0.1
  */
 export function GuestInvite({ app, access }: { app: App; access: NonNullable<App["guestAccess"]> }) {
-  const { operator, href } = useScreen()
+  const { href } = useScreen()
   const write = useWrite(inviteGuest(app.id))
   const [visible, setVisible] = useState(false)
   const [review, setReview] = useState(false)
@@ -98,14 +98,10 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                 className="font-mono"
                 readOnly
                 onFocus={(event) => event.target.select()}
-                value={operator.preview
-                  ? "preview-only"
-                  : origins("app").account + "#claim=" + encodeURIComponent(invitation.invitation)}
+                value={origins("app").account + "#claim=" + encodeURIComponent(invitation.invitation)}
               />
               <p className="text-xs text-fg-muted">
-                {operator.preview
-                  ? "Preview only. No one can redeem this link."
-                  : "Redeem by " + new Date(invitation.redeemUntil).toLocaleString() + "."}
+                {"Redeem by " + new Date(invitation.redeemUntil).toLocaleString() + "."}
               </p>
               <a className="text-fg underline" href={href("guests")}>Manage guests</a>
             </DialogBody>

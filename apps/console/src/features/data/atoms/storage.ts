@@ -3,43 +3,31 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { StorageAllocation } from "@envoyos/api/Dashboard"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView } from "../../../atoms/preview.ts"
 import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
-
-const decodeAllocations = Schema.decodeUnknownEffect(Schema.Array(StorageAllocation))
 
 /**
  * One page of allocations, starting after the `before` cursor (`""` for the first page). `next` is the cursor of the
- * following page, or `null` on the last one. Preview reads its allocations as one page.
+ * following page, or `null` on the last one.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export const storageAtom = Atom.family((before: string) =>
-  previewQuery(
-    EnvoyosApiClient.query("dashboard", "storage", {
-      query: before ? { before } : {},
-      reactivityKeys: queryKeys.storage.list,
-      timeToLive: "1 minute"
-    }),
-    (preview, get) =>
-      preview.list(previewView("storage"), get).pipe(
-        Effect.flatMap((rows) => decodeAllocations(rows.map((row) => ({ principals: [], ...row })))),
-        Effect.map((items) => ({ items, next: null }))
-      )
-  )
+  EnvoyosApiClient.query("dashboard", "storage", {
+    query: before ? { before } : {},
+    reactivityKeys: queryKeys.storage.list,
+    timeToLive: "1 minute"
+  })
 )
 
 /**
- * Where app files live. It polls every 3 seconds while files move, and only while the page is visible. Preview has no
- * file location, so its screen hides the section.
+ * Where app files live. It polls every 3 seconds while files move, and only while the page is visible.
  * @stability unstable
  * @category queries
  * @since 0.0.1

@@ -285,10 +285,9 @@ function LiveInventory({ rows }: { rows: ReadonlyArray<ServiceCheck> }) {
 }
 
 function OAuthClients() {
-  const { operator, notify } = useScreen()
-  const query = operator.toolPreview?.registrations ?? registrationsAtom
-  const clients = useAtomValue(query)
-  const refresh = useAtomRefresh(query)
+  const { notify } = useScreen()
+  const clients = useAtomValue(registrationsAtom)
+  const refresh = useAtomRefresh(registrationsAtom)
 
   return (
     <section className="grid gap-3">
@@ -343,13 +342,11 @@ function OAuthClients() {
  * @since 0.0.1
  */
 export function ServicesScreen() {
-  const { operator } = useScreen()
-
   return (
     <QueryState atom={infrastructureAtom} name="services" pending={<ServicesSkeleton />}>
       {(rows) => (
         <section className="mx-auto grid max-w-5xl gap-7 px-3 pt-3 pb-16 @min-[720px]:px-[22px] @min-[720px]:pt-5">
-          {operator.preview ? <Inventory rows={rows} /> : <LiveInventory rows={rows} />}
+          <LiveInventory rows={rows} />
           <OAuthClients />
           <div id="service-settings" className="grid gap-3 scroll-mt-4">
             <HostSettings services checks={rows} />

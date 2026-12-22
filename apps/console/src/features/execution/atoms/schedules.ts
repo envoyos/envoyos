@@ -5,16 +5,10 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect, Option, Schema } from "effect"
-import { AsyncResult, Atom } from "effect/reactivity"
+import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { Occurrence, Schedule } from "../model/schedule.ts"
-import { runsAtom } from "./runs.ts"
-
-const decodeSchedules = Schema.decodeUnknownEffect(Schema.Array(Schedule))
-const decodeOccurrences = Schema.decodeUnknownEffect(Schema.Array(Occurrence))
 
 /**
  * Every schedule.
@@ -22,14 +16,11 @@ const decodeOccurrences = Schema.decodeUnknownEffect(Schema.Array(Occurrence))
  * @category queries
  * @since 0.0.1
  */
-export const schedulesAtom = previewQuery<ReadonlyArray<Schedule>, unknown>(
-  EnvoyosApiClient.query("schedules", "list", {
-    query: {},
-    reactivityKeys: queryKeys.schedules.list,
-    timeToLive: "1 minute"
-  }),
-  (preview, get) => preview.list(previewView("schedules"), get).pipe(Effect.flatMap(decodeSchedules))
-)
+export const schedulesAtom = EnvoyosApiClient.query("schedules", "list", {
+  query: {},
+  reactivityKeys: queryKeys.schedules.list,
+  timeToLive: "1 minute"
+})
 
 /**
  * The runs one schedule submitted, newest first.
@@ -38,14 +29,11 @@ export const schedulesAtom = previewQuery<ReadonlyArray<Schedule>, unknown>(
  * @since 0.0.1
  */
 export const scheduleHistoryAtom = Atom.family((id: string) =>
-  previewQuery<ReadonlyArray<Occurrence>, unknown>(
-    EnvoyosApiClient.query("schedules", "history", {
-      params: { id },
-      reactivityKeys: queryKeys.schedules.detail(id),
-      timeToLive: "1 minute"
-    }),
-    (preview, get) => preview.detail(previewView("schedules", id), get).pipe(Effect.flatMap(decodeOccurrences))
-  )
+  EnvoyosApiClient.query("schedules", "history", {
+    params: { id },
+    reactivityKeys: queryKeys.schedules.detail(id),
+    timeToLive: "1 minute"
+  })
 )
 
 /**
@@ -58,35 +46,15 @@ export interface Revision {
   readonly revision: number
 }
 
-const previewChange = (id: string, get: Atom.FnContext) => {
-  // Preview submits the run for the schedule's job, so it reads the job from the list the owner acted on.
-  const job = Option.match(AsyncResult.value(get(schedulesAtom)), {
-    onNone: () => undefined,
-    onSome: (schedules) => schedules.find((schedule) => schedule.id === id)?.job
-  })
-
-  return { row: { id, job }, params: { id }, key: crypto.randomUUID(), value: "" }
-}
-
-const refreshPreview = (get: Atom.FnContext) =>
-  Effect.sync(() => {
-    get.refresh(schedulesAtom)
-    get.refresh(runsAtom(""))
-  })
-
 const control = (id: string, action: "pause" | "resume") =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<Revision>()(
-      Effect.fnUntraced(function*(payload) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<Revision>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
 
-        yield* client.schedules[action]({ params: { id }, payload }).pipe(
-          endpointWrite(queryKeys.schedules.changed(id))
-        )
-      })
-    ),
-    (_input, preview, get) =>
-      preview.write(action)(previewChange(id, get), get).pipe(Effect.andThen(refreshPreview(get)))
+      yield* client.schedules[action]({ params: { id }, payload }).pipe(
+        endpointWrite(queryKeys.schedules.changed(id))
+      )
+    })
   ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -112,17 +80,13 @@ export const resumeSchedule = Atom.family((id: string) => control(id, "resume"))
  * @since 0.0.1
  */
 export const triggerSchedule = Atom.family((id: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<{ readonly key: string }>()(
-      Effect.fnUntraced(function*(payload) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<{ readonly key: string }>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
 
-        yield* client.schedules.trigger({ params: { id }, payload }).pipe(
-          endpointWrite([...queryKeys.schedules.changed(id), ...queryKeys.runs.list])
-        )
-      })
-    ),
-    (_input, preview, get) =>
-      preview.write("trigger")(previewChange(id, get), get).pipe(Effect.andThen(refreshPreview(get)))
+      yield* client.schedules.trigger({ params: { id }, payload }).pipe(
+        endpointWrite([...queryKeys.schedules.changed(id), ...queryKeys.runs.list])
+      )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )

@@ -14,21 +14,9 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
 import { suggestFilters } from "../atoms/filterSuggestion.ts"
-import { useScreen } from "../hooks/useScreen.ts"
 import { useWrite } from "../hooks/useWrite.ts"
 import { type Conditions, type Facts, periods } from "../lib/collection.ts"
 import { failureTag } from "../lib/failureMessage.ts"
-
-function previewRules(question: string, columns: ReadonlyArray<Facts>): Conditions {
-  const words = question.toLowerCase().split(/\W+/)
-  return {
-    any: words.includes("or"),
-    rules: columns.flatMap((c) => {
-      const values = (c.date ? periods : c.options).filter((v) => words.includes(v.toLowerCase()))
-      return values.length ? [{ field: c.id, values, exclude: false }] : []
-    })
-  }
-}
 
 function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions | undefined {
   const rules = []
@@ -63,11 +51,9 @@ function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions
 export function AiFilter(
   { columns, change, close }: { columns: ReadonlyArray<Facts>; change: (next: Conditions) => void; close: () => void }
 ) {
-  const { operator } = useScreen()
   const [question, edit] = useState("")
-  const [sample, setSample] = useState<Conditions>()
   const { result, submit, reset } = useWrite(suggestFilters)
-  const source = operator.preview ? sample : result._tag === "Success" ? result.value : undefined
+  const source = result._tag === "Success" ? result.value : undefined
   const next = source && normalize(source, columns)
   const error = failureTag(result)
 
@@ -86,10 +72,6 @@ export function AiFilter(
             if (next) {
               change(next)
               close()
-              return
-            }
-            if (operator.preview) {
-              setSample(previewRules(question, columns))
               return
             }
             void submit({
@@ -116,7 +98,6 @@ export function AiFilter(
               disabled={result.waiting}
               onChange={(e) => {
                 edit(e.target.value)
-                setSample(undefined)
                 reset()
               }}
             />
@@ -128,7 +109,7 @@ export function AiFilter(
                 </div>
               </Skeleton>
             )}
-            {!operator.preview && !result.waiting && result._tag === "Failure" && (
+            {!result.waiting && result._tag === "Failure" && (
               <p role="alert">
                 {error === "Malformed"
                   ? "The model returned unusable filters. Try a different description."

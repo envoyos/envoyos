@@ -5,7 +5,6 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { useRouter } from "@tanstack/react-router"
-import { Option } from "effect"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -66,7 +65,7 @@ export function RunActions({ run, size }: { run: Run; size?: "sm" }) {
           done={(started) => {
             close()
             notify(runActions.retry.receipt)
-            if (Option.isSome(started) && started.value !== run.id) router.history.push(href("runs", started.value))
+            if (started !== run.id) router.history.push(href("runs", started))
           }}
         >
           {body}

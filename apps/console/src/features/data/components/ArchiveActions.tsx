@@ -29,17 +29,12 @@ const actions = [
 ] as const
 
 /**
- * Back up, test recovery, check the archive or retry the off-site copy. Preview has no host, so it shows nothing.
+ * Back up, test recovery, check the archive or retry the off-site copy.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ArchiveActions() {
-  const { operator } = useScreen()
-  return operator.preview ? null : <LiveActions />
-}
-
-function LiveActions() {
   const { href } = useScreen()
   const result = useAtomValue(hostStatusAtom)
   const refreshReports = useAtomRefresh(recoveryStatusAtom)

@@ -10,7 +10,7 @@ import { installation } from "@envoyos/react/Branding"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { CopyIcon, PlugIcon } from "@envoyos/ui/icons"
-import { useRouteContext, useRouter, useRouterState } from "@tanstack/react-router"
+import { useRouterState } from "@tanstack/react-router"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
@@ -32,36 +32,14 @@ import { mcpList } from "../model/listings.ts"
  * @since 0.0.1
  */
 export function McpScreen() {
-  const { operator } = useRouteContext({ from: "__root__" })
-  const router = useRouter()
   const search = useRouterState({ select: (state) => state.location.searchStr })
-  const params = new URLSearchParams(search)
-  const request = params.get("authorize")
-  if (request === null) {
-    return (
-      <McpDashboard
-        open={() => {
-          params.set("authorize", "preview")
-          router.history.push("/mcp?" + params)
-        }}
-      />
-    )
-  }
+  const request = new URLSearchParams(search).get("authorize")
+  if (request === null) return <McpDashboard />
 
-  return (
-    <Review
-      key={request}
-      request={request}
-      valid={operator.preview ? request === "preview" : /^[\w-]{43}$/.test(request)}
-      close={() => {
-        params.delete("authorize")
-        router.history.replace("/mcp?" + params)
-      }}
-    />
-  )
+  return <Review key={request} request={request} valid={/^[\w-]{43}$/.test(request)} />
 }
 
-function Review({ request, valid, close }: { request: string; valid: boolean; close: () => void }) {
+function Review({ request, valid }: { request: string; valid: boolean }) {
   const { identities } = useInstalledApps()
 
   return (
@@ -70,7 +48,7 @@ function Review({ request, valid, close }: { request: string; valid: boolean; cl
       <div className="m-auto w-full max-w-3xl rounded-2xl border border-hairline bg-bg shadow-sm">
         <AppIdentities value={identities}>
           {valid
-            ? <McpClientSetup request={request} close={close} />
+            ? <McpClientSetup request={request} />
             : <p role="alert" className="p-5">Start a new connection from your MCP client.</p>}
         </AppIdentities>
       </div>
@@ -188,14 +166,12 @@ function Activity() {
 
 const sections = ["Connections", "App catalog", "Activity"] as const
 
-function McpDashboard({ open }: { open: () => void }) {
-  const { operator, notify } = useScreen()
+function McpDashboard() {
+  const { notify } = useScreen()
   const [section, setSection] = useState<typeof sections[number]>("Connections")
   const catalogue = AsyncResult.value(useAtomValue(mcpCatalogueAtom))
   const history = AsyncResult.value(useAtomValue(mcpHistoryAtom))
-  const url = operator.preview
-    ? "https://mcp.example.invalid/mcp"
-    : (installation?.origins.mcp ?? location.origin.replace("://console.", "://mcp.")) + "/mcp"
+  const url = (installation?.origins.mcp ?? location.origin.replace("://console.", "://mcp.")) + "/mcp"
   // A tab stays until its list loads empty.
   const empty = {
     "Connections": false,
@@ -214,7 +190,6 @@ function McpDashboard({ open }: { open: () => void }) {
           </h2>
           <code className="wrap-anywhere text-xs text-fg-muted">{url}</code>
         </div>
-        {operator.preview && <Button size="sm" variant="secondary" onClick={open}>Preview consent</Button>}
         <Button
           size="sm"
           onClick={() =>

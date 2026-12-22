@@ -10,13 +10,11 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewWrite } from "../../../atoms/preview.ts"
 import type { Execution } from "../model/toolOperation.ts"
 import { executionsAtom } from "./approvals.ts"
-import { previewChange } from "./previewFixtures.ts"
 
 /**
- * Saved workflows with their recent runs. Preview reads its own from `operator.toolPreview`.
+ * Saved workflows with their recent runs.
  * @stability unstable
  * @category queries
  * @since 0.0.1
@@ -27,8 +25,7 @@ export const flowsAtom = EnvoyosApiClient.query("integrations", "flows", {
 })
 
 /**
- * The stored input of one call a workflow step reuses. Read only while its step is on screen. Preview reads its own
- * from `operator.toolPreview`.
+ * The stored input of one call a workflow step reuses. Read only while its step is on screen.
  * @stability unstable
  * @category queries
  * @since 0.0.1
@@ -60,15 +57,12 @@ export const flowReceiptsAtom = Atom.family((app: string) =>
  * @category writes
  * @since 0.0.1
  */
-export const saveFlow = previewWrite(
-  EnvoyosApiClient.runtime.fn<typeof savePayload.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
+export const saveFlow = EnvoyosApiClient.runtime.fn<typeof savePayload.Type>()(
+  Effect.fnUntraced(function*(payload) {
+    const client = yield* EnvoyosApiClient
 
-      return yield* client.integrations.saveFlow({ payload }).pipe(endpointWrite(queryKeys.flows.list), Effect.asVoid)
-    })
-  ),
-  (payload, preview, get) => previewChange(preview, get, "saveFlow", payload).pipe(Effect.asVoid)
+    return yield* client.integrations.saveFlow({ payload }).pipe(endpointWrite(queryKeys.flows.list), Effect.asVoid)
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -78,18 +72,14 @@ export const saveFlow = previewWrite(
  * @since 0.0.1
  */
 export const controlFlow = Atom.family((id: string) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<Omit<typeof controlPayload.Type, "id">>()(
-      Effect.fnUntraced(function*(control) {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<Omit<typeof controlPayload.Type, "id">>()(
+    Effect.fnUntraced(function*(control) {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.integrations.controlFlow({ payload: { ...control, id } }).pipe(
-          endpointWrite([...queryKeys.flows.changed(id), ...queryKeys.executions.list]),
-          Effect.asVoid
-        )
-      })
-    ),
-    (control, preview, get) =>
-      previewChange(preview, get, "controlFlow", { ...control, id }, [executionsAtom]).pipe(Effect.asVoid)
+      return yield* client.integrations.controlFlow({ payload: { ...control, id } }).pipe(
+        endpointWrite([...queryKeys.flows.changed(id), ...queryKeys.executions.list]),
+        Effect.asVoid
+      )
+    })
   ).pipe(Atom.setIdleTTL(0))
 )

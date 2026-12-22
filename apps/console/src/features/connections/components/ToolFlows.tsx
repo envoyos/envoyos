@@ -34,8 +34,7 @@ import { controlFlow, flowInputAtom, flowReceiptsAtom, flowsAtom, saveFlow } fro
 import { flowForm, type FlowFormValues, type FlowSchedule } from "../model/flowForm.ts"
 
 function InputReview({ id }: { id: string }) {
-  const { operator } = useScreen()
-  const input = useAtomValue(operator.toolPreview?.input(id) ?? flowInputAtom(id))
+  const input = useAtomValue(flowInputAtom(id))
   if (input._tag !== "Success") {
     return (
       <p role="status">
@@ -316,8 +315,7 @@ function FlowCard({ flow }: { flow: Flow }) {
  * @since 0.0.1
  */
 export function ToolFlows() {
-  const { operator } = useScreen()
-  const list = useAtomValue(operator.toolPreview?.flows ?? flowsAtom)
+  const list = useAtomValue(flowsAtom)
   const [creating, create] = useState(false)
 
   return (

@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import type { budget } from "@envoyos/protocol/ai/Budgets"
-import type { BudgetUsage } from "@envoyos/protocol/AIBudgets"
 
 import { humanize } from "../../../lib/humanize.ts"
 import { providerName } from "./providerName.ts"
@@ -90,61 +89,6 @@ type Scope = { readonly [Key in typeof dimensions[number] | "period"]?: unknown 
  */
 export function samePolicy(a: Scope, b: Scope) {
   return a.period === b.period && dimensions.every((key) => a[key] === b[key])
-}
-
-/**
- * Estimate a budget's balance from preview usage fixtures: daily totals and recent requests. Preview budgets change
- * in memory and have no ledger, so this stands in for the server's balance there and nowhere else.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export function previewBalance(
-  policy: typeof budget.Type,
-  rows: ReadonlyArray<Readonly<Record<string, unknown>>>,
-  now: number
-): typeof BudgetUsage.Type {
-  const start = new Date(now)
-  start.setUTCHours(0, 0, 0, 0)
-  if (policy.period === "month") start.setUTCDate(1)
-  if (policy.period === "week") start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7)
-  const end = new Date(start)
-  if (policy.period === "month") end.setUTCMonth(start.getUTCMonth() + 1)
-  else end.setUTCDate(start.getUTCDate() + (policy.period === "day" ? 1 : 7))
-
-  let settled = 0, held = 0, unresolved = 0, requests = 0, tokens = 0
-  for (const item of rows) {
-    if (dimensions.some((key) => policy[key] && policy[key] !== item[key])) continue
-    if (
-      typeof item.started === "number" && item.started >= start.getTime() && item.cost === null &&
-      item.state !== "running"
-    ) unresolved++
-    if (typeof item.day !== "number" || item.day < start.getTime()) continue
-    settled += Number(item.cost ?? 0)
-    held += Number(item.outstanding ?? 0)
-    requests += Number(item.requests ?? 0)
-    tokens += Number(item.input ?? 0) + Number(item.output ?? 0)
-  }
-
-  const used = settled + held
-  const remaining = Math.max(0, policy.limit - used)
-
-  return {
-    limit: policy.limit,
-    settled,
-    held,
-    unresolved,
-    requested: 0,
-    projected: used,
-    remaining,
-    exceeded: used > policy.limit,
-    blocked: !policy.notifyOnly && remaining <= 0,
-    warning: !!policy.notifyAt && used * 100 >= policy.limit * policy.notifyAt,
-    start: start.getTime(),
-    resetsAt: end.getTime(),
-    requests,
-    tokens
-  }
 }
 
 /** @internal */

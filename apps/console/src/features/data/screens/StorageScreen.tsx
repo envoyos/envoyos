@@ -39,7 +39,7 @@ export function StorageScreen() {
 
         return (
           <>
-            {!screen.operator.preview && <FileLocation />}
+            <FileLocation />
             <StorageAllocations allocations={page.items} />
             <NextPage page="storage" next={page.next} />
           </>

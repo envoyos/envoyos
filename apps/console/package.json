@@ -10,6 +10,7 @@
   "dependencies": {
     "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
+    "@envoyos/preview": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/react-host": "workspace:*",
@@ -32,6 +33,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.170.1",
     "@vitejs/plugin-react": "6.3.1",
+    "happy-dom": "21.0.4",
     "tailwindcss": "4.3.5",
     "vite": "catalog:"
   }

@@ -1,307 +1,122 @@
 /**
- * Local operator rehearsal. No HTTP clients or event streams are mounted here.
+ * Console's preview for one tab: the scenario's store, the simulated server served through the kit's transport, the
+ * simulated live stream and the panel. The app gets a `Preview` connection and a live source; nothing else in it
+ * changes.
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect } from "effect"
-import { Atom } from "effect/reactivity"
-import { toolPreview } from "./world/toolPreview.ts"
+import { EnvoyosApi } from "@envoyos/client/Atoms"
+import * as Activation from "@envoyos/preview/Activation"
+import * as Live from "@envoyos/preview/Live"
+import * as Network from "@envoyos/preview/Network"
+import * as PanelAtoms from "@envoyos/preview/PanelAtoms"
+import * as Passkeys from "@envoyos/preview/Passkeys"
+import * as Store from "@envoyos/preview/Store"
+import * as Transport from "@envoyos/preview/Transport"
+import { liveSourceAtom } from "@envoyos/react/Live"
+import { Effect, Layer, Scope } from "effect"
+import { KeyValueStore } from "effect/persistence"
 
-import { previewPageSizes } from "../atoms/preview.ts"
 import { bind } from "../lib/atomRegistry.ts"
-import { previewActions, previewHostSettings } from "./actions.ts"
-import { createWorld } from "./world/console.ts"
-import { previewHost } from "./world/host.ts"
-import { dashboards } from "./world/installed.ts"
-import { searchPreview } from "./world/search.ts"
+import { actions } from "./actions/Actions.ts"
+import { castOf } from "./cast.ts"
+import { type Scenario, scenarios } from "./scenarios.ts"
+import { server } from "./server/PreviewApi.ts"
+import { sessions } from "./server/session.ts"
+import { makeWorld, type World } from "./world/World.ts"
+
+export { ConsolePanel } from "./panel/Panel.tsx"
 
 /**
- * Independent sample records for one preview tab.
+ * How the panel names each API area.
  * @stability unstable
- * @category fixtures
+ * @category configuration
  * @since 0.0.1
  */
-export function preview(scenario: string) {
-  const world = createWorld(scenario)
-  const { records, fixtures, now, minute, trace, runs } = world
+export const areaLabels = {
+  system: "Release and apps",
+  dashboard: "Home, storage and access",
+  execution: "Runs and jobs",
+  events: "Events and automations",
+  schedules: "Schedules",
+  machines: "Machines",
+  notifications: "Inbox and delivery",
+  agents: "Agents",
+  installations: "Installations and host",
+  integrations: "Connections and tools",
+  intelligence: "AI providers and spend",
+  mcp: "MCP",
+  workspaceMaintenance: "Workspace settings and search",
+  recovery: "Recovery",
+  webhooks: "Webhooks",
+  telemetry: "Telemetry"
+} as const
 
-  const delay = Effect.delay(300)
-  const actions = previewActions(world)
-  const pages = ["accounts", "bindings", "integrations", "executions"]
-  const empty = scenario === "empty"
-  if (empty) {
-    fixtures.accounts = []
-    fixtures.bindings = []
-    fixtures.executions = []
-  }
-  const tools = toolPreview(fixtures, empty)
-  const revision = Atom.make(0).pipe(Atom.keepAlive)
-
-  // "refresh" answers each read once and fails every later one, like a network blip after the first load.
-  const served = new Set<string>()
-  const failRefresh = (kind: string, view: object) => <A>(read: Effect.Effect<A, unknown>) => {
-    if (scenario !== "refresh") return read
-
-    const key = kind + JSON.stringify(view)
-
-    return Effect.suspend(() => {
-      if (served.has(key)) return Effect.fail("refresh")
-
-      served.add(key)
-      return read
-    })
-  }
-
-  return bind("preview", "local", {
-    list: (view, get) => {
-      if (pages.includes(view.page)) get(revision)
-      return (scenario === "loading"
-        ? Effect.never
-        : scenario === "error" || scenario === "offline"
-        ? Effect.fail(scenario)
-        : Effect.sync(() => {
-          if (empty && !pages.includes(view.page)) {
-            return view.page === "automations" ? [{ apps: [], definitions: [], recent: [] }] : []
-          }
-          if (view.page === "inbox" && view.inbox) {
-            const start = view.before ? fixtures.inbox.findIndex((row) => row.id === view.before) + 1 : 0
-            const unread = fixtures.inbox.slice(start).filter((row) => row.status === "Unread")
-            return view.inbox === "count" ? [{ count: unread.length }] : unread.slice(0, previewPageSizes.inbox)
-          }
-          const items = [...records(view)]
-          if (view.page === "accounts") return items.map((item) => ({ ...item, environment: "production" }))
-          const minutes = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since]
-          const window = { from: now - minutes * minute, to: now }
-          const signals = (rows: ReadonlyArray<object>) => ({ source: "local", ...window, truncated: false, rows })
-          const sample = (panel: string, values: Record<string, number>, freshness = "current") => ({
-            panel,
-            scope: "axiom",
-            ...window,
-            freshness: scenario === "stale" ? "stale" : freshness,
-            collectedAt: now,
-            values
-          })
-          const delivery = {
-            provider: "axiom",
-            errors: "internal",
-            since: now - 1380 * minute,
-            counts: {
-              redacted_messages: 12,
-              traces_exported: 8214,
-              logs_exported: 41206,
-              metrics_exported: 7210,
-              errors_reported: 3,
-              logs_dropped: scenario === "partial" ? 18 : 0
-            },
-            faults: fixtures.errors.filter((row) => "section" in row)
-          }
-          if (view.page === "errors") {
-            const failures = signals(records({ ...view, page: "traces", mode: "failures" }))
-            if (view.app) return [{ failures }]
-
-            const values = Object.fromEntries(
-              fixtures.errors.flatMap((row) => "name" in row ? [[row.name, row.value]] : [])
-            )
-
-            return [{ summary: sample("errors", values), delivery, failures }]
-          }
-          if (view.page !== "metrics") return items
-
-          const traces = signals(records({ ...view, page: "traces", mode: "all" }))
-          const logs = signals(records({ ...view, page: "logs" }))
-          const requests = Math.round(18324 * minutes / 60)
-          const errors = Math.ceil(3 * minutes / 60)
-          if (view.app) {
-            const values: Record<string, number> = {}
-            const traffic = [
-              ["system", .25, 0],
-              ["drive", .25, 1],
-              ["tide", .25, 2],
-              ["photos", .125, 0],
-              ["analytics", .125, 0]
-            ] as const
-            for (const [app, share, failed] of traffic) {
-              values[app + ".requests"] = Math.round(requests * share)
-              values[app + ".errors"] = Math.round(errors * failed / 3)
-            }
-            return [{
-              traces,
-              ...scenario === "partial" ? {} : { logs },
-              totals: sample("applications", values),
-              ...Object.hasOwn(dashboards, view.app) ? { dashboard: dashboards[view.app] } : {}
-            }]
-          }
-
-          return [{
-            overview: sample("overview", { requests, server_errors: errors, p95_seconds: 0.084 }),
-            ...scenario === "partial" ? {} : {
-              workflows: sample("workflows", {
-                workflows_queued: 1,
-                workflows_oldest_seconds: 12,
-                machines_stale: 0,
-                installed_jobs_running: 2,
-                installed_jobs_capacity: 6,
-                machines_slots: 8,
-                machines_utilization_percent: 62.5
-              })
-            },
-            traces,
-            logs,
-            delivery
-          }]
-        })).pipe(delay, failRefresh("list", view))
-    },
-    detail: (view) => {
-      return Effect.sync(() => {
-        const { page, id, journalGeneration } = view
-
-        if (page === "agents") {
-          return [
-            {
-              id: "tide",
-              name: "Tide",
-              installed: true,
-              tools: true,
-              templates: [{
-                name: "inbox-digest",
-                description: "Summarize unread mail",
-                instructions: "Group unread messages by sender and flag deadlines.",
-                operations: ["google.gmail.messages.list"]
-              }]
-            },
-            { id: "drive", name: "Drive", installed: true, tools: true, templates: [] }
-          ]
-        }
-        if (page === "inbox") {
-          return [
-            { label: "Telegram", state: "sent", reason: "Accepted", at: now - minute },
-            { label: "Email", state: "pending", reason: "Quiet hours", due: now + 42 * minute, at: now - minute }
-          ]
-        }
-        if (page === "applications") return world.workloads.map((item) => ({ ...item }))
-        if (page === "machines" && id === "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e6f7") {
-          return runs.filter((run) => run.job === "Verify checksums").slice(0, 30).map((run) => ({
-            job: run.job,
-            run: run.id,
-            started: run.updated - 12000,
-            finished: run.updated,
-            generation: run.generation,
-            outcome: run.status,
-            active: false
-          }))
-        }
-        if (page === "schedules") {
-          const schedule = fixtures.schedules.find((item) => item.id === id)
-
-          return runs.filter((run) => run.job === schedule?.job && run.app === schedule?.app).map((run) => ({
-            run: run.id,
-            scheduledAt: run.updated - minute - 850,
-            delayMs: 850,
-            status: run.status,
-            submittedAt: run.updated - minute,
-            revision: 1
-          }))
-        }
-        if (page === "ai-access") {
-          return [
-            {
-              app: "b394fa28-c785-448d-a928-2069b6251a00",
-              name: "Journal",
-              role: "summarization",
-              title: "Summarize entries",
-              modes: ["text"],
-              streaming: false,
-              tools: false
-            },
-            {
-              app: "b394fa28-c785-448d-a928-2069b6251a00",
-              name: "Journal",
-              role: "classification",
-              title: "Suggest tags",
-              modes: ["structured"],
-              streaming: false,
-              tools: false
-            }
-          ]
-        }
-        if (page === "agent-runs") {
-          return [
-            { kind: "Start", created: now - 2 * minute },
-            { kind: "Tool call", operation: "Search documents", created: now - minute },
-            { kind: "Generation", operation: "Summarize results", created: now - 20000 }
-          ]
-        }
-        if (page === "events") return [{ subscriber: "Search index", state: "Delivered" }]
-        if (page === "queues" && id === "policies") {
-          return scenario === "empty" ? [] : fixtures.queues.map((row) => ({ ...row }))
-        }
-        if (page === "runs" && journalGeneration !== undefined) {
-          const run = runs.find((item) => item.id === id)
-          if (!run?.journaled) return []
-
-          const uncertain = run.status === "reconciling"
-          const step = { mode: "safe", state: "completed", attempts: 1, due: null }
-          return [{
-            generation: run.generation,
-            status: run.status,
-            journaled: true,
-            nextRetry: null,
-            canResume: uncertain,
-            canCancel: uncertain,
-            steps: [
-              { ...step, name: "collect", updated: run.created },
-              { ...step, name: "render", updated: run.created + 1000 },
-              {
-                ...step,
-                mode: "external",
-                name: "deliver",
-                state: uncertain ? "uncertain" : run.status,
-                updated: run.updated
-              }
-            ]
-          }]
-        }
-        if (page === "runs" || page === "queues") {
-          const run = runs.find((item) => item.id === id)
-          if (!run) return []
-          return [
-            { name: "Submitted", at: run.created, trace },
-            ...(run.job === "Sync account" ? [{ name: "Read account", at: run.created + 1000 }] : []),
-            { status: run.status, at: run.updated }
-          ]
-        }
-        return []
-      }).pipe(delay, failRefresh("detail", view))
-    },
-    settingsPreview: {
-      ...previewHostSettings(empty ? [] : fixtures.applications),
-      connected: scenario !== "partial"
-    },
-    toolPreview: tools,
-    searchPreview: searchPreview(scenario, () => fixtures.models),
-    hostPreview: previewHost,
-    write: (action) => (input, get) =>
-      (tools.change(action, input.row, input.value, get) ?? actions(action)(input)).pipe(
-        delay,
-        Effect.tap(() => Effect.sync(() => {
-          if (
-            [
-              "assignBinding",
-              "importOpenApi",
-              "authorizeApi",
-              "saveToken",
-              "connectPosthog",
-              "connectGoogle",
-              "connectWorkspace",
-              "disconnect",
-              "unbind",
-              "runTool",
-              "resumeTool",
-              "decideOperation",
-              "controlFlow"
-            ].includes(action)
-          ) get.set(revision, get(revision) + 1)
-        }))
-      )
+/**
+ * The store of `scenario`, without storage. `now` fixes the time, for tests.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const storeLayer = (scenario: Scenario, now?: number) =>
+  Store.layer({
+    app: "console",
+    scenario,
+    world: (at) => makeWorld(castOf(scenario), at),
+    actions,
+    session: "owner",
+    liveApp: "system",
+    now
   })
-}
+
+/**
+ * The scenario's store and server, without storage: what the route test builds once per scenario.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const serverLayer = (scenario: Scenario, now?: number) =>
+  Transport.layer(EnvoyosApi, server).pipe(Layer.provideMerge(storeLayer(scenario, now)))
+
+/**
+ * A Console registry over the preview transport and live stream, signed in as the cast's owner.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const operator = Effect.gen(function*() {
+  const { fetch } = yield* Transport.Transport
+  const { cast } = yield* Store.read<World>()
+  const bound = bind(cast.owner.id, "preview", { _tag: "Preview", fetch })
+
+  bound.runtime.registry.set(liveSourceAtom, yield* Live.source)
+
+  return bound
+})
+
+/**
+ * Start the preview of `scenario` for this tab. The layer stays built for the tab's life, over session storage, so
+ * panel actions and settings replay after a reload. Returns the Console registry and the panel's view of the store.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const start = Effect.fnUntraced(function*(scenario: Scenario) {
+  const layer = Layer.mergeAll(
+    Transport.layer(EnvoyosApi, server),
+    Passkeys.layer({ origin: location.origin }),
+    Activation.layer({ app: "console", scenario, scenarios })
+  ).pipe(
+    Layer.provideMerge(storeLayer(scenario)),
+    Layer.provideMerge(KeyValueStore.layerStorage(() => sessionStorage))
+  )
+  // Never closed: the preview lives as long as the tab.
+  const context = yield* Layer.buildWithScope(layer, yield* Scope.make())
+
+  return yield* Effect.gen(function*() {
+    const console = yield* operator
+    const preview = yield* PanelAtoms.connect({ areas: Network.areas(EnvoyosApi, areaLabels), sessions })
+
+    return { operator: console, preview }
+  }).pipe(Effect.provideContext(context))
+})

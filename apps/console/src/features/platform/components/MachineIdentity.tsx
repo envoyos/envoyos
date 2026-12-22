@@ -63,11 +63,10 @@ export function MachineIcon({ row, size = 16 }: { row: { readonly icon?: unknown
  * @category components
  * @since 0.0.1
  */
-export function MachineIdentity({ machine, preview }: {
+export function MachineIdentity({ machine }: {
   machine: { readonly id: string; readonly name: string; readonly icon: typeof IconName.Type }
-  preview: boolean
 }) {
-  const { rename } = useMachineIdentities(preview)
+  const { rename } = useMachineIdentities()
   const [open, setOpen] = useState(false)
   const form = useForm({
     defaultValues: { name: machine.name, icon: machine.icon },

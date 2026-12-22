@@ -14,7 +14,6 @@ import { Exit, Option, Redacted, Schema } from "effect"
 import { type ComponentProps, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { authorizeApi, discoverApi } from "../atoms/accounts.ts"
 import { rememberSetup } from "../model/setupReturn.ts"
@@ -34,14 +33,12 @@ const methods = [
 ]
 
 /**
- * Start OAuth sign-in for an imported API and leave for the provider. `done` runs with the account when preview
- * signs in at once.
+ * Start OAuth sign-in for an imported API and leave for the provider.
  * @stability unstable
  * @category hooks
  * @since 0.0.1
  */
-export function useApiSignIn(done: (id: string) => void, setup = false) {
-  const { operator } = useScreen()
+export function useApiSignIn(setup = false) {
   const write = useWrite(authorizeApi)
   const [invalid, setInvalid] = useState(false)
 
@@ -57,10 +54,8 @@ export function useApiSignIn(done: (id: string) => void, setup = false) {
       void write.submit({ signIn: signIn.value, reviewed }).then((exit) => {
         if (Exit.isFailure(exit)) return
 
-        if ("url" in exit.value && !operator.preview) {
-          rememberSetup("provider", setup ? location.pathname + location.hash : "")
-          location.assign(exit.value.url)
-        } else if ("id" in exit.value) done(exit.value.id)
+        rememberSetup("provider", setup ? location.pathname + location.hash : "")
+        location.assign(exit.value.url)
       })
     }
   }
@@ -72,16 +67,14 @@ export function useApiSignIn(done: (id: string) => void, setup = false) {
  * @category components
  * @since 0.0.1
  */
-export function ApiSignIn({ source, routes, back, done, setup }: {
+export function ApiSignIn({ source, routes, back, setup }: {
   source: Source
   routes: ReadonlyArray<Route>
   back: () => void
-  done: (id: string) => void
   setup: boolean
 }) {
-  const { operator } = useScreen()
   const discover = useWrite(discoverApi)
-  const { signIn, waiting, failed } = useApiSignIn(done, setup)
+  const { signIn, waiting, failed } = useApiSignIn(setup)
   const [manual, setManual] = useState(false)
   const [review, setReview] = useState<Setup>()
   const [request, setRequest] = useState<typeof discovery.Type>()
@@ -179,9 +172,6 @@ export function ApiSignIn({ source, routes, back, done, setup }: {
             {origin} / {routes.length} {routes.length === 1 ? "operation" : "operations"}
           </p>
         </div>
-        {operator.preview && (
-          <p className="text-xs text-fg-muted">Preview simulates sign-in and renewal locally. Use dummy credentials.</p>
-        )}
         {!review ?
           (
             <div className="grid gap-3">

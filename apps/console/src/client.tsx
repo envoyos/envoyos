@@ -7,7 +7,7 @@ import "./styles.css"
 import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { Launch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
-import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
+import { previewState } from "@envoyos/react-host/Preview"
 import { origins } from "@envoyos/react/Branding"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
 import { Effect } from "effect"
@@ -16,26 +16,15 @@ import { createRoot } from "react-dom/client"
 
 import { rememberSetup, setupReturn } from "./features/connections/model/setupReturn.ts"
 import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
+import { type Scenario, scenarios } from "./preview/scenarios.ts"
 
 initializeTheme("account")
 const root = createRoot(document.getElementById("root")!)
-const scenarios = {
-  workspace: "Workspace",
-  empty: "Empty",
-  loading: "Loading",
-  error: "Error",
-  offline: "Offline",
-  denied: "Access denied",
-  partial: "Partial",
-  stale: "Stale",
-  refresh: "Refresh fails",
-  large: "Large list"
-}
 const setupLink = /^\/applications\/[a-z0-9-]+$/.test(location.pathname) &&
   /^#setup=[a-f0-9-]{36}$/.test(location.hash)
-const scenario = previewState("console", scenarios, true, setupLink)
+// The gate only returns one of the keys it was given.
+const scenario = previewState("console", scenarios, true, setupLink) as Scenario | null
 const origin = origins("app").api
-const controls = scenario && <PreviewPanel app="Console" scenarios={scenarios} state={scenario} />
 
 const opening = location.pathname === "/mcp" && new URLSearchParams(location.search).has("authorize")
   ? (
@@ -70,22 +59,23 @@ function Denied() {
 }
 
 const start = Effect.gen(function*() {
-  if (scenario === "denied" || (!scenario && location.hostname === "localhost")) {
-    root.render(
-      <>
-        <Denied />
-        {controls}
-      </>
-    )
+  if (!scenario && location.hostname === "localhost") {
+    root.render(<Denied />)
     return
   }
   if (scenario) {
     root.render(opening)
     const { Console, loadPreview } = yield* Effect.tryPromise(() => import("./App.tsx"))
-    const { preview } = yield* Effect.tryPromise(loadPreview)
-    const operator = preview(scenario)
+    const { ConsolePanel, start } = yield* Effect.tryPromise(loadPreview)
+    const { operator, preview } = yield* start(scenario)
     root.render(
-      <Console create={() => operator} scenario={scenario} origin={origin} denied={<Denied />} controls={controls} />
+      <Console
+        create={() => operator}
+        scenario={scenario}
+        origin={origin}
+        denied={<Denied />}
+        controls={<ConsolePanel preview={preview} />}
+      />
     )
     return
   }
@@ -129,7 +119,7 @@ const start = Effect.gen(function*() {
             scenario={scenario}
             origin={origin}
             denied={<Denied />}
-            controls={controls}
+            controls={null}
           />
           <BrowserTelemetry origin={origin} csrf={session.csrf} revision={session.revision} />
         </>

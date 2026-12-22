@@ -3,16 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CatalogueItem, ConsentRequest, McpGrant } from "@envoyos/api/Mcp"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { activity, client, type mcpRegistration, session } from "@envoyos/protocol/Mcp"
+import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import type { Uuid } from "@envoyos/sdk/Identifiers"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, type PreviewSource, previewView, previewWrite } from "../../../atoms/preview.ts"
 
 // Each list is a named part of the MCP resource, so a write refetches only the parts it changes.
 const keys = {
@@ -25,27 +23,16 @@ const keys = {
 
 const changed = (...parts: ReadonlyArray<keyof typeof keys>) => parts.flatMap((part) => queryKeys.mcp.changed(part))
 
-// Preview keeps every MCP record in one fixture list, tagged by section.
-const section = <S extends Schema.Top>(name: string, schema: S) => (preview: PreviewSource, get: Atom.AtomContext) =>
-  preview.list(previewView("mcp"), get).pipe(
-    Effect.map((rows) => rows.filter((row) => row.section === name)),
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(schema)))
-  )
-
 /**
  * The tools, prompts, resources, skills and setup steps installed apps expose.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const mcpCatalogueAtom = previewQuery(
-  EnvoyosApiClient.query("mcp", "catalogue", { reactivityKeys: keys.catalogue, timeToLive: "1 minute" }),
-  (preview, get) =>
-    preview.list(previewView("mcp"), get).pipe(
-      Effect.map((rows) => rows.filter((row) => typeof row.kind === "string")),
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(CatalogueItem)))
-    )
-)
+export const mcpCatalogueAtom = EnvoyosApiClient.query("mcp", "catalogue", {
+  reactivityKeys: keys.catalogue,
+  timeToLive: "1 minute"
+})
 
 /**
  * Every MCP client the owner approved, revoked ones included.
@@ -53,10 +40,10 @@ export const mcpCatalogueAtom = previewQuery(
  * @category queries
  * @since 0.0.1
  */
-export const mcpClientsAtom = previewQuery(
-  EnvoyosApiClient.query("mcp", "clients", { reactivityKeys: keys.clients, timeToLive: "1 minute" }),
-  section("Clients", client)
-)
+export const mcpClientsAtom = EnvoyosApiClient.query("mcp", "clients", {
+  reactivityKeys: keys.clients,
+  timeToLive: "1 minute"
+})
 
 /**
  * Integration operations granted to MCP clients.
@@ -64,10 +51,10 @@ export const mcpClientsAtom = previewQuery(
  * @category queries
  * @since 0.0.1
  */
-export const mcpGrantsAtom = previewQuery(
-  EnvoyosApiClient.query("mcp", "grants", { reactivityKeys: keys.grants, timeToLive: "1 minute" }),
-  section("Grants", McpGrant)
-)
+export const mcpGrantsAtom = EnvoyosApiClient.query("mcp", "grants", {
+  reactivityKeys: keys.grants,
+  timeToLive: "1 minute"
+})
 
 /**
  * Open and closed MCP sessions.
@@ -75,10 +62,10 @@ export const mcpGrantsAtom = previewQuery(
  * @category queries
  * @since 0.0.1
  */
-export const mcpSessionsAtom = previewQuery(
-  EnvoyosApiClient.query("mcp", "sessions", { reactivityKeys: keys.sessions, timeToLive: "1 minute" }),
-  section("Sessions", session)
-)
+export const mcpSessionsAtom = EnvoyosApiClient.query("mcp", "sessions", {
+  reactivityKeys: keys.sessions,
+  timeToLive: "1 minute"
+})
 
 /**
  * Recent MCP tool invocations.
@@ -86,10 +73,10 @@ export const mcpSessionsAtom = previewQuery(
  * @category queries
  * @since 0.0.1
  */
-export const mcpHistoryAtom = previewQuery(
-  EnvoyosApiClient.query("mcp", "history", { reactivityKeys: keys.history, timeToLive: "1 minute" }),
-  section("Invocations", activity)
-)
+export const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
+  reactivityKeys: keys.history,
+  timeToLive: "1 minute"
+})
 
 /**
  * One pending client authorization request. It is read once per consent screen and never cached.
@@ -98,16 +85,7 @@ export const mcpHistoryAtom = previewQuery(
  * @since 0.0.1
  */
 export const consentRequestAtom = Atom.family((request: typeof mcpRegistration.Type["request"]) =>
-  previewQuery(
-    EnvoyosApiClient.query("mcp", "request", { params: { request } }),
-    () =>
-      Schema.decodeUnknownEffect(ConsentRequest)({
-        fresh: true,
-        clientId: "envoyos-desktop",
-        name: "Weekly review",
-        redirect: "http://127.0.0.1:8123/callback"
-      })
-  ).pipe(Atom.setIdleTTL(0))
+  EnvoyosApiClient.query("mcp", "request", { params: { request } }).pipe(Atom.setIdleTTL(0))
 )
 
 /**
@@ -127,28 +105,16 @@ export type Consent =
  * @category mutations
  * @since 0.0.1
  */
-export const consentMcp = previewWrite(
-  EnvoyosApiClient.runtime.fn<Consent>()(
-    Effect.fnUntraced(function*(consent) {
-      const client = yield* EnvoyosApiClient
+export const consentMcp = EnvoyosApiClient.runtime.fn<Consent>()(
+  Effect.fnUntraced(function*(consent) {
+    const client = yield* EnvoyosApiClient
 
-      return consent.decision === "deny"
-        ? yield* client.mcp.deny({ payload: { request: consent.request } }).pipe(endpointWrite([]))
-        : yield* client.mcp.approve({ payload: consent.registration }).pipe(
-          endpointWrite(changed("clients", "grants"))
-        )
-    })
-  ),
-  (consent, preview, get) =>
-    preview.write("consentMcp")({
-      row: consent.decision === "deny" ? { deny: true, request: consent.request } : consent.registration,
-      params: { id: "" },
-      key: "",
-      value: ""
-    }, get).pipe(
-      Effect.tap(() => Effect.sync(() => get.refresh(mcpClientsAtom))),
-      Effect.as({ redirect: "" })
-    )
+    return consent.decision === "deny"
+      ? yield* client.mcp.deny({ payload: { request: consent.request } }).pipe(endpointWrite([]))
+      : yield* client.mcp.approve({ payload: consent.registration }).pipe(
+        endpointWrite(changed("clients", "grants"))
+      )
+  })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
@@ -158,19 +124,12 @@ export const consentMcp = previewWrite(
  * @since 0.0.1
  */
 export const revokeClient = Atom.family((id: typeof Uuid.Type) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<void>()(
-      Effect.fnUntraced(function*() {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<void>()(
+    Effect.fnUntraced(function*() {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.mcp.revoke({ params: { id } }).pipe(endpointWrite(changed("clients", "sessions")))
-      })
-    ),
-    (_, preview, get) =>
-      preview.write("revokeClient")({ row: { id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.tap(() => Effect.sync(() => get.refresh(mcpClientsAtom))),
-        Effect.as({ id })
-      )
+      return yield* client.mcp.revoke({ params: { id } }).pipe(endpointWrite(changed("clients", "sessions")))
+    })
   ).pipe(Atom.setIdleTTL(0))
 )
 
@@ -181,18 +140,11 @@ export const revokeClient = Atom.family((id: typeof Uuid.Type) =>
  * @since 0.0.1
  */
 export const closeSession = Atom.family((id: typeof Uuid.Type) =>
-  previewWrite(
-    EnvoyosApiClient.runtime.fn<void>()(
-      Effect.fnUntraced(function*() {
-        const client = yield* EnvoyosApiClient
+  EnvoyosApiClient.runtime.fn<void>()(
+    Effect.fnUntraced(function*() {
+      const client = yield* EnvoyosApiClient
 
-        return yield* client.mcp.close({ params: { id } }).pipe(endpointWrite(changed("sessions")))
-      })
-    ),
-    (_, preview, get) =>
-      preview.write("close")({ row: { id }, params: { id }, key: "", value: "" }, get).pipe(
-        Effect.tap(() => Effect.sync(() => get.refresh(mcpSessionsAtom))),
-        Effect.as({ id })
-      )
+      return yield* client.mcp.close({ params: { id } }).pipe(endpointWrite(changed("sessions")))
+    })
   ).pipe(Atom.setIdleTTL(0))
 )

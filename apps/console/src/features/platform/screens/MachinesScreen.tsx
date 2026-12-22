@@ -32,9 +32,9 @@ export function MachinesScreen() {
 }
 
 function Machines({ machines }: { machines: ReadonlyArray<Machine> }) {
-  const { operator, href } = useScreen()
+  const { href } = useScreen()
   const { machineId } = useParams({ strict: false })
-  const rows = useMachineRows(machines, operator.preview)
+  const rows = useMachineRows(machines)
   const selected = machineId === undefined ? undefined : rows.find(({ id }) => id === machineId)
 
   if (machineId !== undefined && !selected) {

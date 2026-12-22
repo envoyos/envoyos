@@ -6,7 +6,7 @@
 import { Schema } from "effect"
 
 /**
- * One registered job. Preview names the app that registered it; the server does not.
+ * One registered job. The server does not name the app that registered it, so `app` is optional.
  * @stability unstable
  * @category models
  * @since 0.0.1

@@ -31,7 +31,7 @@ import { channelLabel, time, weekdays } from "../model/schedule.ts"
  * @since 0.0.1
  */
 export function SettingsScreen() {
-  const { view, href, operator } = useScreen()
+  const { view, href } = useScreen()
 
   if (view.area === "delivery") {
     return (
@@ -41,8 +41,7 @@ export function SettingsScreen() {
     )
   }
 
-  const home = operator.settingsPreview?.domain.host.setup?.hosts[0] ??
-    new URL(identity?.origins.home ?? location.origin).hostname
+  const home = new URL(identity?.origins.home ?? location.origin).hostname
   const links = [
     ["Delivery rules", "Channels and quiet hours", BellIcon, href("settings") + "&area=delivery"],
     ["Connected services", "Providers and usage limits", PlugIcon, href("services")]

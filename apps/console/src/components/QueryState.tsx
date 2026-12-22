@@ -4,13 +4,20 @@
  * @since 0.0.1
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
-import { useRouteContext } from "@tanstack/react-router"
-import { Option } from "effect"
+import { Cause, Option } from "effect"
+import { HttpClientError } from "effect/http"
 import { AsyncResult, type Atom } from "effect/reactivity"
 import type { ReactNode } from "react"
 
 import { LoadFailure } from "./LoadFailure.tsx"
 import { RefreshFailed } from "./RefreshFailed.tsx"
+
+// A request that never reached the server fails with a transport error, as a dropped connection does.
+const unreachable = (cause: Cause.Cause<unknown>) =>
+  cause.reasons.some((reason) => {
+    const error = Cause.isFailReason(reason) ? reason.error : Cause.isDieReason(reason) ? reason.defect : undefined
+    return HttpClientError.isHttpClientError(error) && error.reason._tag === "TransportError"
+  })
 
 /**
  * Render `children` from the last success. Only a first-load failure replaces the content. A failed refresh keeps
@@ -37,13 +44,12 @@ export function QueryState<A, E>({ atom, name, pending, children }: {
 }) {
   const result = useAtomValue(atom)
   const refresh = useAtomRefresh(atom)
-  const { scenario } = useRouteContext({ from: "__root__" })
   const value = AsyncResult.value(result)
 
   if (Option.isNone(value)) {
     if (!AsyncResult.isFailure(result)) return pending
 
-    return <LoadFailure name={name} offline={scenario === "offline" || !navigator.onLine} retry={refresh} />
+    return <LoadFailure name={name} offline={!navigator.onLine || unreachable(result.cause)} retry={refresh} />
   }
 
   return (

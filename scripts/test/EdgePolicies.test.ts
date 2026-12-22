@@ -3,8 +3,16 @@ import { assert, it } from "@effect/vitest"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor } from "@envoyos/protocol/Metadata"
 import { ConfigProvider, Effect, FileSystem } from "effect"
+import type { NetworkInterfaceInfo } from "node:os"
 
-import { applyPolicies, edgePolicies, kitSite, type RenderedSite, scriptHashes } from "../web/EdgePolicies.ts"
+import {
+  applyPolicies,
+  edgePolicies,
+  frontProxies,
+  kitSite,
+  type RenderedSite,
+  scriptHashes
+} from "../web/EdgePolicies.ts"
 
 const render = Effect.fnUntraced(function*(domain: string) {
   const fs = yield* FileSystem.FileSystem
@@ -99,3 +107,29 @@ it.effect("sends no HSTS for a private localhost installation", () =>
     assert.strictEqual(policies["{$HSTS}"], "")
     assert.notInclude(edge, "Strict-Transport-Security")
   }).pipe(Effect.provide(NodeServices.layer)))
+
+it("trusts only the network that carries the default route as a front proxy", () => {
+  const routes = [
+    "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT",
+    "eth1\t0012A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0",
+    "eth0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0",
+    "eth0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0"
+  ].join("\n")
+  const ipv4 = (cidr: string): NetworkInterfaceInfo => ({
+    address: cidr.split("/")[0]!,
+    netmask: "",
+    family: "IPv4",
+    mac: "02:42:ac:11:00:03",
+    internal: false,
+    cidr
+  })
+  const ipv6 = (cidr: string, scopeid = 0): NetworkInterfaceInfo => ({ ...ipv4(cidr), family: "IPv6", scopeid })
+  const interfaces = {
+    eth0: [ipv4("172.17.0.3/16"), ipv6("fd00::3/64"), ipv6("fe80::1/64", 2)],
+    // An app's routing network is internal, so it has no default route.
+    eth1: [ipv4("192.168.18.2/24")]
+  }
+
+  assert.deepStrictEqual(frontProxies(routes, interfaces), ["172.17.0.3/16", "fd00::3/64"])
+  assert.deepStrictEqual(frontProxies(routes.split("\n").slice(0, 2).join("\n"), interfaces), [])
+})

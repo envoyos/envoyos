@@ -10,8 +10,9 @@ import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { verifiedAssets } from "@envoyos/runtime/Server"
 import { Config, ConfigProvider, Effect, FileSystem, Option, Schema } from "effect"
+import { networkInterfaces } from "node:os"
 
-import { applyPolicies, edgePolicies, kitSite, type RenderedSite } from "./EdgePolicies.ts"
+import { applyPolicies, edgePolicies, frontProxies, kitSite, type RenderedSite } from "./EdgePolicies.ts"
 
 class EdgeConfigInvalid extends Schema.TaggedError<EdgeConfigInvalid>("@envoyos/scripts/web/EdgeConfigInvalid")(
   "EdgeConfigInvalid",
@@ -106,6 +107,9 @@ Effect.gen(function*() {
     routes.push(kitSite(config.domain))
   }
 
-  const policies = edgePolicies(config, rendered, storage)
+  const policies = {
+    ...edgePolicies(config, rendered, storage),
+    "{$FRONT_PROXIES}": frontProxies(yield* fs.readFileString("/proc/net/route"), networkInterfaces()).join(" ")
+  }
   yield* fs.writeFileString("/tmp/edge.caddy", applyPolicies(routes.join("\n"), policies))
 }).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

@@ -2,6 +2,11 @@
 	admin unix//tmp/control.sock
 	persist_config off
 	auto_https off
+	# Core counts requests per client, so front proxies may extend X-Forwarded-For. Any other peer, such as an app on
+	# its routing network or the issuer listener on :8081, has the header replaced with its own address.
+	servers :8080 {
+		trusted_proxies static {$FRONT_PROXIES}
+	}
 }
 
 (compression) {

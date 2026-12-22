@@ -11,6 +11,7 @@ import {
   type PolicyInput,
   transportSecurity
 } from "@envoyos/protocol/SecurityPolicy"
+import type { NetworkInterfaceInfo } from "node:os"
 
 /**
  * One static document as the edge serves it, after rendering.
@@ -93,6 +94,29 @@ export const edgePolicies = (
   }
 
   return policies
+}
+
+/**
+ * The subnets of the interface that carries the default route, as `/proc/net/route` and `os.networkInterfaces()`
+ * describe them. Front proxies reach the edge on its only non-internal network, and Docker gives internal networks,
+ * such as each app's routing network, no default route. So an app that sends a forged `X-Forwarded-For` is never
+ * trusted. Without a default route the edge trusts no proxy and keys every request on its peer.
+ *
+ * @stability unstable
+ * @category policies
+ * @since 0.0.1
+ */
+export const frontProxies = (
+  routes: string,
+  interfaces: NodeJS.Dict<ReadonlyArray<NetworkInterfaceInfo>>
+): ReadonlyArray<string> => {
+  const route = routes.split("\n").slice(1).map((line) => line.trim().split(/\s+/))
+    .find(([, destination, , , , , , mask]) => destination === "00000000" && mask === "00000000")
+  const addresses = route?.[0] ? interfaces[route[0]] ?? [] : []
+
+  return addresses
+    .filter((address) => !address.internal && !(address.family === "IPv6" && address.scopeid !== 0))
+    .flatMap((address) => address.cidr ? [address.cidr] : [])
 }
 
 /**

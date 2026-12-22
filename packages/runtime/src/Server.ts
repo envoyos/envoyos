@@ -42,6 +42,11 @@ const acceptedEncodings = (header: string | undefined) =>
  * Serve a built Vite entry and its flat assets directory alongside same-origin API routes. Building the layer fails with
  * `AssetError` when `dist/web` does not match its asset manifest. A fingerprinted file is served from its brotli or gzip
  * sidecar when `Accept-Encoding` allows one and the request has no `Range`.
+ *
+ * Only three kinds of path are served: `/` and each `history` root (with its subpaths that have no dot) answer with
+ * `index.html`, the manifest `icon` answers with itself, and `/assets/<name>` answers with that flat asset. Every other
+ * file in `dist/web`, including other root files such as `robots.txt`, and every compressed sidecar answers 404 with
+ * `cache-control: no-store`. Put a file the browser must fetch under `assets/`.
  * @stability unstable
  * @category routes
  * @since 0.0.1

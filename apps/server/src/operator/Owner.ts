@@ -4,22 +4,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AIError } from "@envoyos/ai/Errors"
-import { Conflict } from "@envoyos/applications/Registry"
-import { ReleaseError } from "@envoyos/applications/Release"
 import { Database, withTransaction } from "@envoyos/database/Database"
-import { EventError } from "@envoyos/events/Events"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
-import * as Webhooks from "@envoyos/integrations/webhooks/Endpoints"
+import type { Principal } from "@envoyos/integrations/Authority"
 import { Missing } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { JobError } from "@envoyos/workflows/Jobs"
-import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { isNull } from "drizzle-orm"
-import { Clock, Console, Effect, Layer } from "effect"
+import { Clock, Console, Effect, Layer, Predicate } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { serverConfig } from "../config/ServerConfig.ts"
@@ -31,6 +24,27 @@ const owned = Layer.mergeAll(Database.layer, Credentials.optionalLayer)
 // Commands see only the database and credentials, so the command types need not name the SQL client services.
 const services: Layer.Layer<Database | Credentials, Layer.Error<typeof owned>, Layer.Services<typeof owned>> = owned
 
+// Domain refusals whose reason is the code an operator acts on.
+const reasoned: ReadonlySet<unknown> = new Set([
+  "AIError",
+  "EventError",
+  "IntegrationError",
+  "JobError",
+  "ReleaseError",
+  "ScheduleError",
+  "WebhookError"
+])
+
+const refusal = (error: unknown): string | undefined => {
+  if (Predicate.hasProperty(error, "_tag") && reasoned.has(error._tag)) {
+    return Predicate.hasProperty(error, "reason") && Predicate.isString(error.reason) ? error.reason : undefined
+  }
+
+  if (Predicate.isTagged(error, "Conflict")) return error._tag
+
+  return passthrough(error)?._tag
+}
+
 /**
  * Runs one command with the database and credentials and prints its value as JSON. A domain refusal prints its
  * reason code; any other failure prints `Failed`.
@@ -41,18 +55,11 @@ export const print = <A, E, R>(work: Effect.Effect<A, E, R>, format?: (value: A)
   work.pipe(
     Effect.provide(services),
     Effect.mapError((error) => {
-      if (
-        error instanceof JobError || error instanceof EventError || error instanceof ScheduleError ||
-        error instanceof AIError || error instanceof IntegrationError || error instanceof Webhooks.WebhookError ||
-        error instanceof ReleaseError
-      ) return new OperatorError({ reason: "Refused", code: error.reason })
+      const code = refusal(error)
 
-      if (error instanceof Conflict) return new OperatorError({ reason: "Refused", code: error._tag })
-
-      const declared = passthrough(error)
-      if (declared) return new OperatorError({ reason: "Refused", code: declared._tag })
-
-      return new OperatorError({ reason: "Failed" })
+      return code === undefined ?
+        new OperatorError({ reason: "Failed" }) :
+        new OperatorError({ reason: "Refused", code })
     }),
     Effect.flatMap((value) => Console.log(format ? format(value) : JSON.stringify(value)))
   )

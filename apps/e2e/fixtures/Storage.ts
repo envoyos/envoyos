@@ -159,7 +159,7 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   await visitor.goto("about:blank")
   await visitor.context().clearCookies()
   const redemption = visitor.waitForResponse(share + "/identity/share-redeem")
-  const drop = await open("drop", randomUUID())
+  await open("drop", randomUUID())
   const recipient = { headers: { "x-share": (await (await redemption).json()).session } }
   await expect(visitor.getByText("Download file")).toBeHidden()
   expect((await visitor.request.get(share + "/storage/collections/" + collection, recipient)).status()).toBe(404)
@@ -170,20 +170,32 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
     buffer: Buffer.from("Hello from a guest")
   }
   // A checkpoint the server no longer holds is dropped, and the upload starts again without asking.
-  const checkpoint = await visitor.evaluate((slot) => {
-    const key = "workspace:upload:" + location.origin + "/storage:" + slot
-    localStorage.setItem(key, crypto.randomUUID())
-    return key
-  }, drop)
+  const reservation = () =>
+    visitor.waitForResponse((response) =>
+      response.url() === share + "/storage/uploads" && response.request().method() === "POST"
+    )
   await visitor.getByLabel("File to send").setInputFiles(guestFile)
   await visitor.route("**/storage/uploads/*/sign", async (route) => {
     await visitor.getByRole("button", { name: "Pause upload" }).click()
     await route.abort()
   }, { times: 1 })
+  const firstReservation = reservation()
   await visitor.getByText("Send file").click()
-  await visitor.getByRole("button", { name: "Resume upload" }).click()
+  const { id: abandoned } = await (await firstReservation).json()
+  const resume = visitor.getByRole("button", { name: "Resume upload" })
+  await expect(resume).toBeVisible()
+
+  // Ending the paused upload on the server leaves this browser holding a checkpoint for an upload that is gone.
+  const abort = await visitor.request.post(share + "/storage/uploads/" + abandoned + "/abort", {
+    headers: { ...recipient.headers, origin: share },
+    data: {}
+  })
+  expect(abort.status()).toBe(200)
+
+  const secondReservation = reservation()
+  await resume.click()
+  expect((await (await secondReservation).json()).id).not.toBe(abandoned)
   await expect(visitor.locator("#message")).toHaveText("File sent.", { timeout: 10000 })
-  expect(await visitor.evaluate((key) => localStorage.getItem(key), checkpoint)).toBeNull()
   await visitor.getByLabel("File to send").setInputFiles({
     name: "extra.txt",
     mimeType: "text/plain",

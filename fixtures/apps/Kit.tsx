@@ -23,7 +23,9 @@ import { createRoot } from "react-dom/client"
 export const kit = Effect.fnUntraced(function*(app: string, base: URL) {
   const root = createRoot(document.body)
   const access = yield* session(base.href)
-  const runtime = createRuntime({ principal: access.actor.id, grantRevision: access.csrf, app })
+  // The app session carries no grant revision, and the page builds one runtime per load, so one fixed revision is
+  // exact. The CSRF proof is no revision: it rotates without a grant change and must not key the cache.
+  const runtime = createRuntime({ principal: access.actor.id, grantRevision: "page", app })
   const load = runtime.query("profile", () => Effect.succeed(access.actor))
   const profile = load("current")
   const echo = runtime.mutation((message: string) =>

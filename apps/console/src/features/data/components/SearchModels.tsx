@@ -26,7 +26,10 @@ const classes = [
   ["private", "Private"]
 ] as const
 
-/** @internal */
+/**
+ * How many of the indexed documents a model has embedded.
+ * @internal
+ */
 export function coverage(model: Model, format: Format) {
   return format.number(model.covered) + " of " + format.number(model.documents) + " documents embedded"
 }
@@ -62,7 +65,10 @@ function addFailure(tag: string | undefined, href: (page: "ai-access" | "budgets
   }
 }
 
-/** @internal */
+/**
+ * The form that builds a new embedding model for the chosen privacy class.
+ * @internal
+ */
 export function AddModel({ source, building }: { source: SearchModelSource; building: boolean }) {
   const { operator, href } = useScreen()
   const [privacy, setPrivacy] = useState<(typeof classes)[number][0]>("confidential")
@@ -185,7 +191,10 @@ function ModelRow({ model, source }: { model: Model; source: SearchModelSource }
   )
 }
 
-/** @internal */
+/**
+ * Every embedding model, with its build progress and actions.
+ * @internal
+ */
 export function ModelList({ models, source }: { models: ReadonlyArray<Model>; source: SearchModelSource }) {
   return (
     <section className="grid gap-2">

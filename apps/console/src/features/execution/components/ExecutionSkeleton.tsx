@@ -32,5 +32,6 @@ export function ExecutionSkeleton() {
   const { page } = useScreen().view
 
   if (runId ?? scheduleId ?? jobName) return <InspectorSkeleton fullPage />
+
   return layouts[page] ?? <ListSkeleton />
 }

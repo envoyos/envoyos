@@ -1,5 +1,5 @@
 /**
- * The host reports per-app sizes separately from the shared PostgreSQL readings.
+ * The database size of each app. The host reports these separately from the shared PostgreSQL readings.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,12 +8,15 @@ import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useRouterState } from "@tanstack/react-router"
-import { humanize } from "../../../lib/humanize.ts"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { hostStatusAtom } from "../../platform/atoms/host.ts"
 
-/** @internal */
+/**
+ * The database size of each installed app, or of the app the URL selects.
+ * @internal
+ */
 export function ApplicationDatabases() {
   const format = useFormat()
   const { href } = useScreen()
@@ -23,8 +26,8 @@ export function ApplicationDatabases() {
   const apps = result._tag === "Success"
     ? (result.value?.managed ?? []).filter((app) => !app.static && app.status !== "removed")
     : []
-
   const matches = apps.filter((app) => !selected || app.slug === selected)
+
   return (
     <section className="mx-3 my-4 grid gap-3 @min-[720px]:mx-[22px]">
       <div className="flex flex-wrap items-center justify-between gap-3">

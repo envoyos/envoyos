@@ -22,6 +22,7 @@ import { ExecutionRows } from "./ExecutionRows.tsx"
 export function RunHistory({ entries }: { entries: ReadonlyArray<DisplayRecord> }) {
   const { href } = useScreen()
   const history = recordedHistory(entries)
+
   if (!history.length) return null
 
   return (
@@ -30,6 +31,7 @@ export function RunHistory({ entries }: { entries: ReadonlyArray<DisplayRecord> 
         {history.map((item, index) => {
           const outcome = statusLabel(state(item))
           const name = item.detail ?? item.name ?? (item.machine ? "Attempt " + item.generation : outcome)
+
           return (
             <TimelineStep
               key={index}

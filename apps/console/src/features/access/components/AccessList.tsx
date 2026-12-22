@@ -11,7 +11,10 @@ import type { DisplayRecord } from "../../../lib/displayRecord.ts"
 import type { Listing, RecordView } from "../../../lib/listing.ts"
 import { groupCounts } from "../model/accessGroups.ts"
 
-/** @internal */
+/**
+ * A list of access records, optionally grouped, with an inspector for the selected record.
+ * @internal
+ */
 export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
   { listing, record, rows, next, selected, inspector, group, children, toolbar, label }: {
     listing: Listing<Row>

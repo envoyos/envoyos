@@ -127,7 +127,10 @@ function Sample({ name, children }: { name: string; children: ReactNode }) {
   return <Skeleton loading label={"Loading " + name}>{children}</Skeleton>
 }
 
-/** @internal */
+/**
+ * The database page while it loads.
+ * @internal
+ */
 export function DatabaseSkeleton() {
   return (
     <Sample name="database">
@@ -136,7 +139,10 @@ export function DatabaseSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The storage page while it loads.
+ * @internal
+ */
 export function StorageSkeleton() {
   return (
     <Sample name="storage">
@@ -145,7 +151,10 @@ export function StorageSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The backups page while it loads.
+ * @internal
+ */
 export function BackupsSkeleton() {
   return (
     <Sample name="backups">
@@ -154,7 +163,10 @@ export function BackupsSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The cache page while it loads.
+ * @internal
+ */
 export function CacheSkeleton() {
   return (
     <Sample name="cache">
@@ -163,7 +175,10 @@ export function CacheSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The search documents list while it loads.
+ * @internal
+ */
 export function SearchDocumentsSkeleton() {
   return (
     <Sample name="search">
@@ -172,7 +187,10 @@ export function SearchDocumentsSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The search page while it loads.
+ * @internal
+ */
 export function SearchSkeleton() {
   return (
     <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
@@ -181,7 +199,10 @@ export function SearchSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The uploads page while it loads.
+ * @internal
+ */
 export function UploadsSkeleton() {
   return (
     <Sample name="uploads">
@@ -190,7 +211,10 @@ export function UploadsSkeleton() {
   )
 }
 
-/** @internal */
+/**
+ * The retention page while it loads.
+ * @internal
+ */
 export function RetentionSkeleton() {
   return (
     <Sample name="retention">

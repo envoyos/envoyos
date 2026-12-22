@@ -1,10 +1,19 @@
+/**
+ * The automations page while it loads.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { HistoryIcon, PlusIcon, Workflow } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
+
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
 import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 
-/** @internal */
+/**
+ * The automations page header and panels while the inventory loads.
+ * @internal
+ */
 export function AutomationsSkeleton() {
   return (
     <PageColumn kind="panels" className="grid gap-4 pb-16">

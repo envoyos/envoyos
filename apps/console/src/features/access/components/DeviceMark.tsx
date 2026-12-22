@@ -5,7 +5,10 @@
  */
 import { BotIcon, LaptopIcon, PlugIcon, ServerIcon, TerminalIcon } from "@envoyos/ui/icons"
 
-/** @internal */
+/**
+ * The icon for a device kind. Unknown kinds show a laptop.
+ * @internal
+ */
 export function DeviceMark({ kind }: { kind: unknown }) {
   const Icon = kind === "worker"
     ? ServerIcon

@@ -35,6 +35,7 @@ export function FileLocation() {
   const [review, setReview] = useState<{ destination: Destination; revision: string }>()
   const report = Option.getOrUndefined(AsyncResult.value(result))
   const moving = report?.state === "moving"
+
   if (result._tag === "Initial") {
     return (
       <Skeleton loading label="Loading file location">
@@ -55,6 +56,7 @@ export function FileLocation() {
     return result._tag === "Failure" ? <Button variant="secondary" onClick={refresh}>Retry file location</Button> : null
   }
   if (!report.enabled) return null
+
   const local = report.destination === "local"
   const next = local ? "primary" : "local"
   const pending = report.files.filter((row) => row.location !== report.destination).reduce(
@@ -66,6 +68,7 @@ export function FileLocation() {
   const failed = report.state === "failed"
   const release = review?.destination === "release"
   const disabled = move.pending || result._tag === "Failure"
+
   return (
     <section className="mx-3 my-4 grid gap-3 rounded-lg border border-hairline p-4 @min-[720px]:mx-[22px]">
       <h2 className="font-medium">File location</h2>

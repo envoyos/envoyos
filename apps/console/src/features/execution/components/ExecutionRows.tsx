@@ -56,6 +56,7 @@ export function ExecutionRows({ rows, kind, app }: {
       {(expanded ? rows : rows.slice(0, 6)).map((row, index) => {
         const id = typeof row.run === "string" ? row.run : keyOf(row)
         const at = schedule ? row.nextAt : row.submittedAt ?? row.created ?? row.updated
+
         return (
           <li key={id || index} className="relative flex items-center gap-3 px-4 py-3 hover:bg-hover">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">

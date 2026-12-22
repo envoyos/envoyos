@@ -53,13 +53,15 @@ export function RunVolume({ runs, queue, conditions, change }: {
   const counts = new Map<string, number>()
   for (const run of runs) counts.set(run.status, (counts.get(run.status) ?? 0) + 1)
 
-  const rule = conditions.rules.find((r) => r.field === "status")
+  const rule = conditions.rules.find((item) => item.field === "status")
   const selected = rule && !rule.exclude ? rule.values : []
 
   function toggle(name: string) {
-    const values = selected.includes(name) ? selected.filter((v) => v !== name) : [...selected, name]
-    const rules = conditions.rules.filter((r) => r.field !== "status")
+    const values = selected.includes(name) ? selected.filter((value) => value !== name) : [...selected, name]
+    const rules = conditions.rules.filter((item) => item.field !== "status")
+
     if (values.length) rules.push({ field: "status", values, exclude: false })
+
     change({ ...conditions, rules })
   }
 

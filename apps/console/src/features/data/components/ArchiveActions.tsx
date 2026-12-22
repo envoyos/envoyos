@@ -76,8 +76,10 @@ export function ArchiveActions() {
     )
   }
   if (!host?.kit) return null
+
   const remote = host.providers?.archive
   const offline = result._tag === "Failure" || host.offline
+
   return (
     <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
       <h3 className="font-medium">Workspace recovery</h3>

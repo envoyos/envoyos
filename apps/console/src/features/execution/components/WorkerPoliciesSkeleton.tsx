@@ -1,9 +1,21 @@
+/**
+ * The application workers section while it loads.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Skeleton } from "@envoyos/ui/skeleton"
 
+/**
+ * The grid of one worker row, shared by the loaded and loading sections so they line up.
+ * @internal
+ */
 export const workerRow =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-hairline px-3 py-2.5 text-xs @min-[620px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
 
-/** @internal */
+/**
+ * The worker list while it loads, with the same rows as the loaded list.
+ * @internal
+ */
 export function WorkerPoliciesSkeleton() {
   return (
     <section className="mx-3 mt-4 rounded-lg border border-hairline @min-[720px]:mx-[22px]">

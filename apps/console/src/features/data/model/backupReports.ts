@@ -61,6 +61,7 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
     ].map(([kind, label]) => {
       const status = values.get(prefix + kind + "_status")
       const at = Number(values.get(prefix + kind + "_ms"))
+
       return {
         kind,
         label,
@@ -95,13 +96,16 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
     const databases = Array.from(values.keys()).flatMap((key) => {
       const field = String(key)
       if (!field.startsWith(prefix + "database_") || !field.endsWith("_bytes")) return []
+
       const database = field.slice((prefix + "database_").length, -6)
+
       return [{
         database,
         bytes: Number(values.get(key)),
         connections: Number(values.get(field.slice(0, -6) + "_connections"))
       }]
     })
+
     return [{
       name: name.charAt(0).toUpperCase() + name.slice(1),
       checks,

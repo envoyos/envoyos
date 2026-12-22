@@ -21,6 +21,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 export function StorageAllocations({ allocations }: { allocations: ReadonlyArray<typeof StorageAllocation.Type> }) {
   const format = useFormat()
   const { href } = useScreen()
+
   if (!allocations.length) {
     return (
       <EmptyState

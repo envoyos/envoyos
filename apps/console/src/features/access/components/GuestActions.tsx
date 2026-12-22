@@ -1,7 +1,16 @@
+/**
+ * The permission checkboxes of a guest invitation or approval.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Checkbox } from "@envoyos/ui/checkbox"
+
 import { humanize } from "../../../lib/humanize.ts"
 
-/** @internal */
+/**
+ * One checkbox per action a guest may be given. `update` receives the new selection.
+ * @internal
+ */
 export function GuestActions({ available, selected, update }: {
   available: ReadonlyArray<string>
   selected: ReadonlyArray<string>

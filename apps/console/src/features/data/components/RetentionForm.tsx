@@ -6,6 +6,7 @@
 import type { RetentionStatus } from "@envoyos/api/Workspace"
 import { retentionCategories, type RetentionCategory, retentionLimits } from "@envoyos/protocol/Retention"
 import { origins } from "@envoyos/react/Branding"
+import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError } from "@envoyos/ui/field"
 import type { Format } from "@envoyos/ui/format"
@@ -15,8 +16,6 @@ import { Switch } from "@envoyos/ui/switch"
 import { useForm, useStore } from "@tanstack/react-form"
 import { Exit, Option, Schema } from "effect"
 import { useEffect, useState } from "react"
-
-import { useAtomRefresh } from "@envoyos/react/Runtime"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
@@ -126,10 +125,12 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
       if (!change || stale) return
 
       setRefusal(undefined)
+
       return save.submit(change).then((exit) => {
         if (Exit.isSuccess(exit)) {
           setBasis((current) => ({ ...current, draft: value }))
           notify("Retention saved")
+
           return
         }
 

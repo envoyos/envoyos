@@ -22,5 +22,6 @@ const auditNames = new Map([
 export function auditName(row: DisplayRecord) {
   const value = title(row)
   if (row.title || row.label || value === row.app || value === row.id) return value
+
   return auditNames.get(value) ?? humanize(value)
 }

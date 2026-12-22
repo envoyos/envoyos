@@ -7,7 +7,10 @@ import { RadialGauge } from "@envoyos/ui/donut-chart"
 import { useFormat } from "@envoyos/ui/format-provider"
 import type { ReactNode } from "react"
 
-/** @internal */
+/**
+ * A titled panel with an optional gauge for a rate and the readings that explain it.
+ * @internal
+ */
 export function ReadingPanel({ heading, icon, rate, children, action }: {
   heading: string
   icon: ReactNode
@@ -38,7 +41,10 @@ export function ReadingPanel({ heading, icon, rate, children, action }: {
   )
 }
 
-/** @internal */
+/**
+ * One labelled reading, with its share of the total when one applies.
+ * @internal
+ */
 export function Reading({ label, value, share }: { label: string; value: ReactNode; share?: number | undefined }) {
   const format = useFormat()
   return (

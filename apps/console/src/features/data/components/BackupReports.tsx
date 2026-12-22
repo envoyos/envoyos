@@ -100,12 +100,12 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
                 </p>
               )}
               <p className="text-xs text-fg-muted">Database usage at {display("started", inventory, format)}</p>
-              {databases.map((db) => (
-                <div key={db.database} className="flex flex-wrap justify-between gap-2 tabular-nums">
-                  <span className="mr-auto wrap-anywhere">{db.database}</span>
-                  <span>{format.bytes(db.bytes)}</span>
+              {databases.map((database) => (
+                <div key={database.database} className="flex flex-wrap justify-between gap-2 tabular-nums">
+                  <span className="mr-auto wrap-anywhere">{database.database}</span>
+                  <span>{format.bytes(database.bytes)}</span>
                   <span className="min-w-24 text-right">
-                    {db.connections} {db.connections === 1 ? "connection" : "connections"}
+                    {database.connections} {database.connections === 1 ? "connection" : "connections"}
                   </span>
                 </div>
               ))}

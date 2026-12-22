@@ -23,6 +23,7 @@ type Catalog = typeof Inventory.Type
 function stepName(step: typeof Step.Type) {
   if (step._tag === "job") return humanize(step.job)
   if (step._tag === "connection") return humanize(step.operation)
+
   return {
     scan: "Scan file",
     ocr: "Extract text",
@@ -143,11 +144,11 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
       {open && (
         <div className="mt-3 grid gap-4 pl-[22px] text-xs">
           <ol>
-            {run.history.map((item, i) => {
+            {run.history.map((item, position) => {
               const step = steps?.[item.step]
               return (
                 <TimelineStep
-                  key={i}
+                  key={position}
                   name={step ? stepName(step) : "Step " + (item.step + 1)}
                   outcome={item.outcome === "approval" ? "Awaiting approval" : humanize(item.outcome)}
                   at={item.at}

@@ -52,6 +52,7 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
             ? "Check each step’s fields and app permissions, then try again."
             : "Couldn’t update this automation. Refresh the list and try again."
         )
+
         return exit
       }
       if (row._tag === "preview") {
@@ -69,6 +70,7 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
           ? row.paused ? "Automation paused" : "Automation resumed"
           : "Automation updated"
       )
+
       return exit
     })
   }
@@ -98,6 +100,7 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
   const { apps, definitions, recent } = inventory
   const hasEvents = apps.some((app) => app.events.length > 0)
   const runs = [...recent].sort((a, b) => Number(b.state === "approval") - Number(a.state === "approval"))
+
   return (
     <PageColumn kind="panels" className="grid gap-4 pb-16">
       <PageHeader

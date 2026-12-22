@@ -18,6 +18,7 @@ import { humanize } from "../../../lib/humanize.ts"
 export function executionName(row: DisplayRecord) {
   const value = title(row)
   if (row.title || row.label || value === row.app || value === row.id) return value
+
   return value.includes(" ") ? value : humanize(value)
 }
 
@@ -29,7 +30,9 @@ export function executionName(row: DisplayRecord) {
  */
 export function scheduleRule(row: DisplayRecord, format: Format) {
   if (typeof row.rule !== "object" || !row.rule) return typeof row.schedule === "string" ? row.schedule : ""
+
   const rule = row.rule as { expression?: string; timezone?: string; everyMs?: number; kind?: string }
+
   return [
     rule.expression ?? (rule.everyMs ? "Every " + display("everyMs", rule.everyMs, format) : rule.kind),
     rule.everyMs ? undefined : rule.timezone ?? row.timezone

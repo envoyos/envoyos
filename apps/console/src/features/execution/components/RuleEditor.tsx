@@ -1,3 +1,8 @@
+/**
+ * The automation rule editor: trigger, filter, steps and limits, checked by a dry run before saving.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type Change, type Inventory, Rule, type Step } from "@envoyos/protocol/Automation"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -37,8 +42,8 @@ function Choice(
       <span>{label}</span>
       <Select<string>
         value={value}
-        onValueChange={(v) => {
-          if (v !== null) select(v)
+        onValueChange={(next) => {
+          if (next !== null) select(next)
         }}
       >
         <SelectTrigger aria-label={label} className="h-8 w-full text-fg">
@@ -72,7 +77,7 @@ export function RuleEditor(
     busy: boolean
   }
 ) {
-  const triggers = apps.flatMap((a) => a.events.map((event) => ({ ...event, app: a })))
+  const triggers = apps.flatMap((app) => app.events.map((event) => ({ ...event, app })))
   const draft: typeof Rule.Type = initial?.definition ?? {
     name: "",
     source: triggers[0]?.app.id ?? "",
@@ -87,18 +92,22 @@ export function RuleEditor(
     validators: { onMount: RuleForm, onChange: RuleForm }
   })
   const rule = useStore(form.store, (state) => state.values.rule)
+  const { filter } = rule
   const format = useFormat()
   const ruleValid = useStore(form.store, (state) => state.isValid)
   const set = (next: typeof Rule.Type) => form.setFieldValue("rule", next)
   const usesModel = rule.steps.some((step) => step._tag === "generate")
-  const trigger = triggers.find((t) => t.app.id === rule.source && t.name === rule.topic && t.version === rule.version)
-  const fields = ["id", "revision", ...trigger?.fields.map((f) => "event." + f) ?? []]
-  const jobs = apps.flatMap((a) => a.jobs.map((job) => ({ ...job, app: a })))
+  const trigger = triggers.find((item) =>
+    item.app.id === rule.source && item.name === rule.topic && item.version === rule.version
+  )
+  const fields = ["id", "revision", ...trigger?.fields.map((field) => "event." + field) ?? []]
+  const jobs = apps.flatMap((app) => app.jobs.map((job) => ({ ...job, app })))
   const actions: Array<[string, string, Action]> = [
     ["notify", "Notify owner", { _tag: "notify", title: "" }],
     ["approval", "Request approval", { _tag: "approval", minutes: 30 }],
     ["wait", "Wait", { _tag: "wait", seconds: 60 }]
   ]
+
   if (trigger?.name === "storage.object.created" && trigger.app.grants.includes("storage.processing.run")) {
     for (const kind of ["scan", "ocr"] as const) {
       actions.push([kind, kind === "scan" ? "Scan file" : "Extract text", {
@@ -108,6 +117,7 @@ export function RuleEditor(
       }])
     }
   }
+
   for (const job of jobs) {
     const versions = jobs.filter((other) => other.app.id === job.app.id && other.name === job.name).length
 
@@ -123,6 +133,7 @@ export function RuleEditor(
       }
     ])
   }
+
   for (const role of trigger?.app.roles ?? []) {
     actions.push(["model." + role, "Generate with " + humanize(role), {
       _tag: "generate",
@@ -131,15 +142,21 @@ export function RuleEditor(
       field: ""
     }])
   }
-  for (const c of trigger?.app.connections ?? []) {
-    actions.push([c.binding + "." + c.operation, humanize(c.operation) + " (" + c.slot + ")", {
-      _tag: "connection",
-      binding: c.binding,
-      revision: c.revision,
-      operation: c.operation,
-      mapping: {}
-    }])
+
+  for (const connection of trigger?.app.connections ?? []) {
+    actions.push([
+      connection.binding + "." + connection.operation,
+      humanize(connection.operation) + " (" + connection.slot + ")",
+      {
+        _tag: "connection",
+        binding: connection.binding,
+        revision: connection.revision,
+        operation: connection.operation,
+        mapping: {}
+      }
+    ])
   }
+
   const patch = (value: Partial<typeof Rule.Type>) => set({ ...rule, ...value })
   const valid = trigger && ruleValid
   const guidance = () => {
@@ -149,10 +166,12 @@ export function RuleEditor(
     if (!trigger) return "Choose an available trigger."
     if (!rule.steps.length) return ""
     if (!rule.name) return "Enter a name."
-    if (rule.filter && !rule.filter.equals) return "Enter a value for the condition."
+    if (filter && !filter.equals) return "Enter a value for the condition."
     if (!valid) return "Check the fields and run limits."
+
     return "Select Dry run to check the rule."
   }
+
   return (
     <div className="grid min-w-0 gap-5">
       <label className="grid gap-1.5 text-xs text-fg-muted">
@@ -160,7 +179,7 @@ export function RuleEditor(
           value={rule.name}
           placeholder="Import scanned documents"
           maxLength={128}
-          onChange={(e) => patch({ name: e.target.value })}
+          onChange={(event) => patch({ name: event.target.value })}
         />
       </label>
       <div className="relative grid min-w-0 gap-4 pl-9 before:absolute before:inset-y-4 before:left-3 before:w-px before:bg-hairline">
@@ -171,16 +190,16 @@ export function RuleEditor(
           <Choice
             label="Trigger"
             value={catalogOptionId(rule.source, rule.topic, rule.version)}
-            options={triggers.map((t) => [
-              catalogOptionId(t.app.id, t.name, t.version),
+            options={triggers.map((item) => [
+              catalogOptionId(item.app.id, item.name, item.version),
               versionLabel(
-                triggerName(t.name, t.app.name),
-                triggers.filter((other) => other.app.id === t.app.id && other.name === t.name).length,
-                t.version
+                triggerName(item.name, item.app.name),
+                triggers.filter((other) => other.app.id === item.app.id && other.name === item.name).length,
+                item.version
               )
             ])}
             select={(id) => {
-              const next = triggers.find((t) => catalogOptionId(t.app.id, t.name, t.version) === id)
+              const next = triggers.find((item) => catalogOptionId(item.app.id, item.name, item.version) === id)
               if (!next || next === trigger) return
 
               // Another version of the same event keeps the steps and the condition the owner built.
@@ -200,7 +219,7 @@ export function RuleEditor(
               })
             }}
           />
-          {!rule.filter ?
+          {!filter ?
             (
               <Button
                 size="sm"
@@ -219,37 +238,46 @@ export function RuleEditor(
                     ["any", "All events"],
                     ...fields.map(fieldOption)
                   ]}
-                  value={rule.filter?.field ?? "any"}
+                  value={filter.field}
                   select={(field) => {
-                    const { filter, ...rest } = rule
-                    set(field === "any" ? rest : { ...rest, filter: { field, equals: filter?.equals ?? "" } })
+                    const { filter: previous, ...rest } = rule
+                    set(field === "any" ? rest : { ...rest, filter: { field, equals: previous?.equals ?? "" } })
                   }}
                 />
                 <label className="grid min-w-0 gap-1.5 text-xs text-fg-muted">
                   Equals<Input
-                    value={rule.filter.equals}
-                    onChange={(e) => patch({ filter: { field: rule.filter!.field, equals: e.target.value } })}
+                    value={filter.equals}
+                    onChange={(event) => patch({ filter: { field: filter.field, equals: event.target.value } })}
                   />
                 </label>
               </div>
             )}
         </section>
-        {rule.steps.map((step, i) => {
-          const change = (action: Action) => patch({ steps: rule.steps.map((s, n) => n === i ? action : s) })
+        {rule.steps.map((step, position) => {
+          const change = (action: Action) =>
+            patch({ steps: rule.steps.map((current, index) => index === position ? action : current) })
           const options = fields.map(fieldOption)
-          const job = step._tag === "job" ? jobs.find((j) => j.app.id === step.app && j.name === step.job) : undefined
+          const job = step._tag === "job"
+            ? jobs.find((item) => item.app.id === step.app && item.name === step.job)
+            : undefined
           const connection = step._tag === "connection"
-            ? trigger?.app.connections.find((c) => c.binding === step.binding && c.operation === step.operation)
+            ? trigger?.app.connections.find((item) =>
+              item.binding === step.binding && item.operation === step.operation
+            )
             : undefined
           const properties = job?.input.properties ?? connection?.input.properties
           const output = job?.output.properties
-          if (output && typeof output === "object") fields.push(...Object.keys(output).map((k) => i + "." + k))
-          if (step._tag === "ocr" || step._tag === "generate") fields.push(i + ".text")
+
+          if (output && typeof output === "object") {
+            fields.push(...Object.keys(output).map((key) => position + "." + key))
+          }
+          if (step._tag === "ocr" || step._tag === "generate") fields.push(position + ".text")
+
           return (
-            <div key={i} className="relative grid min-w-0 gap-3 rounded-xl border border-hairline p-4">
+            <div key={position} className="relative grid min-w-0 gap-3 rounded-xl border border-hairline p-4">
               <div className="flex items-center gap-2">
                 <span className="absolute top-4 -left-[37px] grid size-6 place-items-center rounded-full bg-field text-xs tabular-nums text-fg-muted ring-4 ring-bg">
-                  {i + 1}
+                  {position + 1}
                 </span>
                 <h3 className="mr-auto font-medium wrap-anywhere">
                   {job
@@ -258,13 +286,13 @@ export function RuleEditor(
                     ? "Generate with " + humanize(step.role)
                     : connection
                     ? humanize(connection.operation) + " (" + connection.slot + ")"
-                    : actions.find((a) => a[0] === step._tag)?.[1] ?? step._tag}
+                    : actions.find((action) => action[0] === step._tag)?.[1] ?? step._tag}
                 </h3>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={"Remove step " + (i + 1)}
-                  onClick={() => set(removeStep(rule, i))}
+                  aria-label={"Remove step " + (position + 1)}
+                  onClick={() => set(removeStep(rule, position))}
                 >
                   <Trash2Icon />
                 </Button>
@@ -275,7 +303,7 @@ export function RuleEditor(
                   placeholder="Notification title"
                   maxLength={128}
                   value={step.title}
-                  onChange={(e) => change({ ...step, title: e.target.value })}
+                  onChange={(event) => change({ ...step, title: event.target.value })}
                 />
               )}
               {step._tag === "approval" && (
@@ -283,7 +311,7 @@ export function RuleEditor(
                   Expires after (minutes)<Input
                     type="number"
                     value={String(step.minutes)}
-                    onChange={(e) => change({ ...step, minutes: Number(e.target.value) })}
+                    onChange={(event) => change({ ...step, minutes: Number(event.target.value) })}
                   />
                 </label>
               )}
@@ -292,7 +320,7 @@ export function RuleEditor(
                   Wait (seconds)<Input
                     type="number"
                     value={String(step.seconds)}
-                    onChange={(e) => change({ ...step, seconds: Number(e.target.value) })}
+                    onChange={(event) => change({ ...step, seconds: Number(event.target.value) })}
                   />
                 </label>
               )}
@@ -300,7 +328,7 @@ export function RuleEditor(
                 <>
                   <Choice
                     label="Collection"
-                    options={(trigger?.app.collections ?? []).map((c) => [c, c])}
+                    options={(trigger?.app.collections ?? []).map((collection) => [collection, collection])}
                     value={step.collection}
                     select={(collection) => change({ ...step, collection })}
                   />
@@ -326,7 +354,7 @@ export function RuleEditor(
                     label="Processing"
                     options={[["private", "Local only"], ["confidential", "Allow approved external model"]]}
                     value={step.privacy}
-                    select={(v) => change({ ...step, privacy: v === "private" ? "private" : "confidential" })}
+                    select={(value) => change({ ...step, privacy: value === "private" ? "private" : "confidential" })}
                   />
                 </>
               )}
@@ -350,7 +378,7 @@ export function RuleEditor(
           <Select<string>
             value=""
             onValueChange={(id) => {
-              const selected = actions.find((a) => a[0] === id)
+              const selected = actions.find((action) => action[0] === id)
               if (selected) patch({ steps: [...rule.steps, selected[2]] })
             }}
           >
@@ -377,7 +405,7 @@ export function RuleEditor(
               max="10000"
               type="number"
               value={String(rule.daily)}
-              onChange={(e) => patch({ daily: Number(e.target.value) })}
+              onChange={(event) => patch({ daily: Number(event.target.value) })}
             />
           </label>
           {usesModel && (
@@ -387,7 +415,7 @@ export function RuleEditor(
                 step="0.01"
                 min="0"
                 defaultValue={String(rule.maxCost / 1000000)}
-                onChange={(e) => patch({ maxCost: Math.round(Number(e.target.value) * 1000000) })}
+                onChange={(event) => patch({ maxCost: Math.round(Number(event.target.value) * 1000000) })}
               />
             </label>
           )}

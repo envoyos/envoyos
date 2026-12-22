@@ -22,7 +22,10 @@ function recipient(share: Share) {
   return share.passphraseRequired ? "Link with passphrase" : "Anyone with the link"
 }
 
-/** @internal */
+/**
+ * The scope, actions and recipient of a share, worded the same everywhere it shows.
+ * @internal
+ */
 export function shareTerms(share: Share, format: Format) {
   return { scope: scope(share), access: display("actions", share.actions, format), recipient: recipient(share) }
 }

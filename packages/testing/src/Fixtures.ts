@@ -1,10 +1,13 @@
 /**
- * Per-test app authority and provider availability. No global state or network access.
+ * Per-test app authority, provider availability, a metered provider and fake provider apps. No global state or
+ * network access.
  * @stability unstable
  * @since 0.0.1
  */
 import { AccessDenied, Authority, Grant } from "@envoyos/sdk/Access"
 import { type Availability, Discovery } from "@envoyos/sdk/Capability"
+import { type Contract, fake, type Handlers, simulate } from "@envoyos/sdk/Contracts"
+import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Clock, Effect, Layer, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 
@@ -62,7 +65,7 @@ export const fixtures = Effect.fnUntraced(function*(
  * @category fixtures
  * @since 0.0.1
  */
-export const provider = Effect.fnUntraced(function*(limit: number) {
+export const limited = Effect.fnUntraced(function*(limit: number) {
   const remaining = yield* Ref.make(
     yield* Schema.decodeUnknownEffect(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))(limit)
   )
@@ -78,3 +81,18 @@ export const provider = Effect.fnUntraced(function*(limit: number) {
     })
   }
 })
+
+/**
+ * Simulate another installed app from its generated contract, for the runtime's `Apps` service in unit tests. Each
+ * call runs its handler at once and answers like Core: a failing handler ends the run `failed`, and a provider other
+ * than `contract.app` answers `Missing`. To simulate several providers, use `simulate` from `@envoyos/sdk/Contracts`.
+ *
+ * ```ts
+ * const apps = Layer.effect(Apps, provider(Notes, { create: { v1: ({ title }) => Effect.succeed({ id: "n1" }) } }))
+ * ```
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const provider = <const C extends Contract, R = never>(contract: C, handlers: Handlers<C, R>) =>
+  simulate([fake(contract, handlers)], () => new ServiceError({ reason: "Missing" }))

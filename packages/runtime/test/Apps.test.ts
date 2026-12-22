@@ -1,10 +1,12 @@
 import { assert, it } from "@effect/vitest"
 import { AccessDenied } from "@envoyos/sdk/Access"
+import { client, type Contract } from "@envoyos/sdk/Contracts"
 import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { Command, make as job } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { ConfigProvider, Deferred, Effect, Fiber, Schema } from "effect"
+import { provider } from "@envoyos/testing/Fixtures"
+import { ConfigProvider, Deferred, Effect, Fiber, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -256,3 +258,33 @@ it.effect("refuses `apps.call` from a worker job that does not declare it, witho
     assert.deepStrictEqual(services, ["apps.call:declared"])
     assert.sameDeepMembers(outcomes, [{ id: "note-1" }, "Denied", "Denied"])
   }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("serves `Apps` from a fake provider in unit tests, typed by the provider's contract", () => {
+  const Notes = {
+    app: "notes",
+    operations: {
+      create_note: {
+        v1: {
+          name: "create_note",
+          version: 1,
+          risk: "write",
+          digest: "a".repeat(64),
+          input: Schema.Struct({ title: Schema.String }),
+          output: Schema.Struct({ id: Schema.String })
+        }
+      }
+    }
+  } as const satisfies Contract
+
+  return Effect.gen(function*() {
+    const notes = client(Notes, yield* Apps.Apps)
+    const created = yield* notes.create_note.v1.call({ title: "Plan" }, { key: "plan-1" })
+
+    assert.deepStrictEqual([created.status, created.output], ["succeeded", { id: "note-plan" }])
+  }).pipe(
+    Effect.provide(Layer.effect(
+      Apps.Apps,
+      provider(Notes, { create_note: { v1: ({ title }) => Effect.succeed({ id: "note-" + title.toLowerCase() }) } })
+    ))
+  )
+})

@@ -187,9 +187,10 @@
       }
     },
     {
-      // Entry points, roles and runtimes provide each layer once.
+      // Entry points, operator commands, roles and runtimes provide each layer once.
       "files": [
         "apps/server/src/*.ts",
+        "apps/server/src/operator/**",
         "apps/server/src/roles/**",
         "**/src/**/Runtime.ts",
         "**/src/**/Platform.ts",

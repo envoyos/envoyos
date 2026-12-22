@@ -16,7 +16,9 @@ previewTest("Console keeps a changed deleted-files window in the preview", async
 
   await files.fill("0")
   await expect(range).toHaveText("Keep at least 1 day.")
-  await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled()
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(files).toHaveAttribute("aria-invalid", "true")
+  await expect(page.getByText("Retention saved")).toHaveCount(0)
 
   await files.fill("21")
   await page.getByRole("button", { name: "Save changes" }).click()

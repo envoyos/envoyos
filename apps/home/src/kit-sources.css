@@ -126,6 +126,7 @@
 @source "../../../packages/telemetry-browser/src/Requests.ts";
 @source "../../../packages/ui/src/alert-dialog-hold.tsx";
 @source "../../../packages/ui/src/alert-dialog.tsx";
+@source "../../../packages/ui/src/alert.tsx";
 @source "../../../packages/ui/src/button.tsx";
 @source "../../../packages/ui/src/calendar.tsx";
 @source "../../../packages/ui/src/checkbox.tsx";

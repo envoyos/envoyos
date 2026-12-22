@@ -1,7 +1,7 @@
 /**
  * Home's desktop in preview and signed out: wallpapers, widgets, the dock, clocks and shortcuts.
  */
-import { expect } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { openPanel } from "../fixtures/ConsolePreview.ts"
 import { openOnLoad } from "../fixtures/HomePreview.ts"
@@ -354,4 +354,75 @@ previewTest("Home sends text an app shares to the app the owner picks, once", as
 
   await page.goto(previewOrigins.home + "/intent/00000000-0000-4000-8000-000000000402?preview=household")
   await expect(heading).toHaveText("This request expired")
+})
+
+previewTest.describe("Home's palette", () => {
+  const desktop = previewOrigins.home + "/?preview=household"
+  const search = (page: Page) => page.getByRole("combobox", { name: "Search apps, records and actions" })
+
+  // The palette loads on first use, so typing waits until its field has focus.
+  async function openPalette(page: Page) {
+    await page.goto(desktop)
+    await expect(page.getByRole("listbox", { name: "Desktop shortcuts" })).toBeVisible()
+    await page.keyboard.press("ControlOrMeta+k")
+    await expect(search(page)).toBeFocused()
+  }
+
+  previewTest("finds a record and opens it from the keyboard alone", async ({ page, liveRequests }) => {
+    liveRequests.allow("https://journal.example.com", "the fixture record's page, answered by a route")
+    await page.route("https://journal.example.com/**", (route) => route.fulfill({ body: "Journal" }))
+    await openPalette(page)
+    const palette = page.getByRole("dialog", { name: "Search Home" })
+    await page.keyboard.type("Lisbon")
+    await expect(palette.getByRole("option", { name: /Lisbon trip notes/ }).first()).toBeVisible()
+    await expect(palette.getByRole("group", { name: "Open with" }).getByRole("option")).not.toHaveCount(0)
+    await page.keyboard.press("Enter")
+
+    await expect(page).toHaveURL("https://journal.example.com/entries/lisbon")
+  })
+
+  previewTest("runs an action with no input and says when it finished", async ({ page }) => {
+    await openPalette(page)
+    await page.keyboard.type("Sync notebooks")
+    await page.keyboard.press("Enter")
+
+    await expect(page.getByText("Sync notebooks finished.")).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "Search Home" })).toHaveCount(0)
+  })
+
+  previewTest("captures text to the app chosen for quick capture", async ({ page }) => {
+    await openPalette(page)
+    await page.keyboard.type("Quick capture")
+    await page.keyboard.press("Enter")
+    const capture = page.getByRole("dialog", { name: "Quick capture" })
+    await capture.getByLabel("Capture").fill("Call the plumber")
+    await capture.getByRole("button", { name: "Send to Tide" }).click()
+
+    await expect(page.getByText("Sent to Tide.")).toBeVisible()
+  })
+
+  previewTest.describe("on a phone", () => {
+    previewTest.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+    previewTest("opens from the desktop menu", async ({ page }) => {
+      await page.goto(desktop)
+      await page.getByRole("menubar", { name: "Desktop menu" }).getByRole("menuitem").first().click()
+      await page.getByRole("menuitem", { name: "Search…" }).click()
+
+      await expect(page.getByRole("dialog", { name: "Search Home" })).toBeVisible()
+      await expect(search(page)).toBeFocused()
+    })
+  })
+})
+
+previewTest("Home lists what happened across apps, by the records' titles", async ({ page }) => {
+  await page.goto(previewOrigins.home + "/activity?preview=household")
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Activity")
+  const event = page.getByRole("listitem").filter({ hasText: "Entry created in Journal" }).first()
+  await expect(event).toBeVisible()
+  await expect(event.getByText("Lisbon trip notes")).toBeVisible()
+
+  await page.reload()
+  await expect(event).toBeVisible()
 })

@@ -8,10 +8,10 @@ import { ScheduleRule } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { operationErrors as error, Uuid } from "./Contract.ts"
 import { OwnerSession } from "./Security.ts"
 
-const params = { id: uuid }
+const params = { id: Uuid }
 const revision = Schema.Int.check(Schema.isGreaterThan(0))
 const target = {
   app: Schema.NonEmptyString,
@@ -30,7 +30,7 @@ const definition = {
 }
 const schedule = Schema.Struct({
   ...target,
-  id: uuid,
+  id: Uuid,
   revision,
   misfire,
   catchUpLimit,
@@ -45,7 +45,7 @@ const schedule = Schema.Struct({
   nextAt: Schema.NullOr(Schema.Int)
 })
 const occurrence = Schema.Struct({
-  run: uuid,
+  run: Uuid,
   status: Schema.NullOr(Schema.String),
   failure: Schema.NullOr(Schema.String),
   attemptedAt: Schema.NullOr(Schema.Int),
@@ -96,8 +96,8 @@ export const schedules = HttpApiGroup.make("schedules").add(
   HttpApiEndpoint.post("trigger", "/system/schedules/:id/trigger", {
     params,
     error,
-    payload: Schema.Struct({ key: uuid }),
-    success: Schema.Struct({ run: uuid })
+    payload: Schema.Struct({ key: Uuid }),
+    success: Schema.Struct({ run: Uuid })
   }).annotate(OpenApi.Summary, "Run now with a caller-generated UUID for safe retries")
 ).middleware(OwnerSession).annotate(
   OpenApi.Description,

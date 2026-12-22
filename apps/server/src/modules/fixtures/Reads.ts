@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
+import { Uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { CurrentActor } from "@envoyos/identity/Contract"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
@@ -20,7 +20,7 @@ import { authority } from "./Authority.ts"
 import { demoRecords } from "./Demo.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 
-const isUuid = Schema.is(uuid)
+const isUuid = Schema.is(Uuid)
 
 /**
  * Resolves a record or demo operation in the current application.

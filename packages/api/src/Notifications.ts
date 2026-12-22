@@ -16,10 +16,10 @@ import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { cursorPage, operationErrors as error, uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
 import { FreshSignIn, OwnerSession, Surface } from "./Security.ts"
 
-const params = { id: uuid }
+const params = { id: Uuid }
 
 // Changing a delivery target requires a recent sign-in, which the channel registry checks.
 const destinationErrors = [...error, FreshSignInRequired]
@@ -32,10 +32,10 @@ const optional = Schema.optionalKey(Schema.NonEmptyString)
 
 const time = Schema.NullOr(Schema.Int)
 
-const registered = Schema.Struct({ id: uuid, verification: Schema.String })
+const registered = Schema.Struct({ id: Uuid, verification: Schema.String })
 
 const item = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   content: Notification,
   updated: Schema.Int,
   count: Schema.Int,
@@ -43,27 +43,27 @@ const item = Schema.Struct({
 })
 
 const detail = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   action: Schema.NullOr(Schema.Struct({ label: Schema.String, path: Schema.String })),
   history: Schema.Array(Schema.Struct({
-    id: uuid,
+    id: Uuid,
     at: Schema.Int,
     content: Notification,
-    channel: Schema.NullOr(uuid),
+    channel: Schema.NullOr(Uuid),
     label: Schema.NullOr(Schema.String),
     reason: Schema.NullOr(Schema.String),
     state: Schema.NullOr(Schema.String),
     due: time,
     attempts: time,
     status: time,
-    batch: Schema.NullOr(uuid),
+    batch: Schema.NullOr(Uuid),
     started: time,
     finished: time
   }))
 })
 
 const channel = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   label: Schema.String,
   kind: ChannelKind,
   origin: Schema.NullOr(Schema.String),
@@ -85,7 +85,7 @@ export const notifications = HttpApiGroup.make("notifications").add(
     query: {
       app: optional,
       category: optional,
-      before: Schema.optionalKey(uuid),
+      before: Schema.optionalKey(Uuid),
       unread: Schema.optionalKey(Schema.Literals(["true", "false"]))
     },
     error,

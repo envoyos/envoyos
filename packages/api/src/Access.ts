@@ -10,7 +10,7 @@ import { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sha
 import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { uuid } from "./Contract.ts"
+import { Uuid } from "./Contract.ts"
 
 const time = Schema.Int
 
@@ -32,7 +32,7 @@ export const accessPageSize = 50
  * @since 0.0.1
  */
 export const AccessPage = <Row extends Schema.Top>(row: Row) =>
-  Schema.Struct({ items: Schema.Array(row), next: Schema.NullOr(uuid) })
+  Schema.Struct({ items: Schema.Array(row), next: Schema.NullOr(Uuid) })
 
 /**
  * A signed-in session family of the owner. Times use Unix milliseconds.
@@ -41,7 +41,7 @@ export const AccessPage = <Row extends Schema.Top>(row: Row) =>
  * @category schemas
  * @since 0.0.1
  */
-export const AccessSession = Schema.Struct({ id: uuid, kind: AccountKind, verified: time, expires: time })
+export const AccessSession = Schema.Struct({ id: Uuid, kind: AccountKind, verified: time, expires: time })
 
 /**
  * A paired client. `expires` is `null` until the owner approves it, and `lastUse` until it first signs a request.
@@ -51,7 +51,7 @@ export const AccessSession = Schema.Struct({ id: uuid, kind: AccountKind, verifi
  * @since 0.0.1
  */
 export const AccessDevice = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   name: Schema.String,
   kind: Schema.String,
   app: Schema.String,
@@ -70,7 +70,7 @@ export const AccessDevice = Schema.Struct({
  * @since 0.0.1
  */
 export const AccessGuest = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   name: Schema.String,
   app: Schema.String,
   demo: Schema.Boolean,
@@ -94,7 +94,7 @@ export const AccessGuest = Schema.Struct({
  * @since 0.0.1
  */
 export const AccessCredential = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   service: Schema.String,
   purpose: Schema.String,
   createdAt: Schema.NullOr(time),
@@ -110,7 +110,7 @@ const shareTerms = {
   guest: Schema.NullOr(GuestId),
   resource: ShareResource,
   resourceName: Schema.NullOr(Schema.String),
-  resourceId: uuid,
+  resourceId: Uuid,
   actions: Schema.Array(ShareAction),
   live: Schema.Boolean,
   publishedRevision: Schema.NullOr(Schema.String),
@@ -129,7 +129,7 @@ const shareTerms = {
  * @since 0.0.1
  */
 export const AccessShare = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   ...shareTerms,
   app: Schema.String,
   name: Schema.String,
@@ -149,7 +149,7 @@ export const AccessShare = Schema.Struct({
  * @since 0.0.1
  */
 export const AccessAudit = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   action: Schema.String,
   decision: Schema.String,
   at: time,
@@ -160,7 +160,7 @@ export const AccessAudit = Schema.Struct({
   guest: Schema.optionalKey(Schema.NullOr(GuestId)),
   resource: Schema.optionalKey(Schema.NullOr(ShareResource)),
   resourceName: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  resourceId: Schema.optionalKey(Schema.NullOr(uuid)),
+  resourceId: Schema.optionalKey(Schema.NullOr(Uuid)),
   actions: Schema.optionalKey(Schema.NullOr(Schema.Array(ShareAction))),
   live: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   publishedRevision: Schema.optionalKey(Schema.NullOr(Schema.String)),

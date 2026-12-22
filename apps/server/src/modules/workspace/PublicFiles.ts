@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
+import { Uuid } from "@envoyos/api/Contract"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { ShareId } from "@envoyos/sdk/Identifiers"
@@ -69,7 +69,7 @@ export function publicFiles(app: string): Provider {
     enumerate: rows,
     load: (id) => rows(undefined, 1, [id]),
     resolveMany: Effect.fnUntraced(function*(viewer, ids) {
-      const wanted = viewer.audience === "public" ? ids.filter(Schema.is(uuid)) : []
+      const wanted = viewer.audience === "public" ? ids.filter(Schema.is(Uuid)) : []
       if (!wanted.length) return new Map()
 
       return new Map((yield* rows(undefined, wanted.length, wanted)).map((row) => [row.id, row]))

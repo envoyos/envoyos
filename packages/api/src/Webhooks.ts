@@ -9,22 +9,22 @@ import { FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { operationErrors as error, Uuid } from "./Contract.ts"
 import { OwnerSession, SignedRelay } from "./Security.ts"
 
-const params = { id: uuid }
+const params = { id: Uuid }
 
-const receipt = Schema.Struct({ id: uuid, version: Schema.Int })
+const receipt = Schema.Struct({ id: Uuid, version: Schema.Int })
 
 const nullable = Schema.NullOr(Schema.String)
 
 const optionalTime = Schema.NullOr(Schema.Int)
 
 const endpoint = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   label: Schema.String,
   provider: nullable,
-  connection: Schema.NullOr(uuid),
+  connection: Schema.NullOr(Uuid),
   destination: nullable,
   app: nullable,
   events: Schema.Array(Schema.String),
@@ -36,11 +36,11 @@ const endpoint = Schema.Struct({
 })
 
 const history = Schema.Struct({
-  incoming: Schema.Array(Schema.Struct({ id: uuid, kind: Schema.String, received: Schema.Int })),
+  incoming: Schema.Array(Schema.Struct({ id: Uuid, kind: Schema.String, received: Schema.Int })),
   outgoing: Schema.Array(
     Schema.Struct({
-      id: uuid,
-      event: uuid,
+      id: Uuid,
+      event: Uuid,
       state: Schema.String,
       generation: Schema.Int,
       due: Schema.Int,
@@ -49,7 +49,7 @@ const history = Schema.Struct({
   ),
   attempts: Schema.Array(
     Schema.Struct({
-      delivery: uuid,
+      delivery: Uuid,
       generation: Schema.Int,
       version: Schema.Int,
       started: Schema.Int,
@@ -99,7 +99,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
     error: fresh,
     params,
     payload: Schema.Struct({ action: ReplayAction }),
-    success: Schema.Struct({ id: uuid, state: Schema.String })
+    success: Schema.Struct({ id: Uuid, state: Schema.String })
   }).annotate(OpenApi.Summary, "Retry or settle a webhook delivery")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
@@ -114,7 +114,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
 export const webhookRelay = HttpApiGroup.make("webhookRelay").add(
   HttpApiEndpoint.post("receive", "/webhooks/:provider/:id", {
     error: [...error, Unauthorized],
-    params: { id: uuid, provider: Schema.NonEmptyString },
+    params: { id: Uuid, provider: Schema.NonEmptyString },
     payload: RelayEvent,
     success: Schema.Struct({ accepted: Schema.Boolean })
   })

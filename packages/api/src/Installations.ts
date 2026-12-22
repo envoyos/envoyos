@@ -13,13 +13,13 @@ import { Dashboard } from "@envoyos/sdk/Manifest"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
-import { operationErrors as error, uuid } from "./Contract.ts"
+import { operationErrors as error, Uuid } from "./Contract.ts"
 import { FreshSignIn, OwnerSession } from "./Security.ts"
 
 // These endpoints check a fresh sign-in per action inside the handler, so they declare the error themselves.
 const freshErrors = [...error, FreshSignInRequired]
 const file = HttpApiSchema.StreamUint8Array({ contentType: "application/octet-stream" })
-const params = { id: uuid }
+const params = { id: Uuid }
 const installation = { id: InstallationId }
 const scope = Schema.Array(capability)
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -143,7 +143,7 @@ export const Invite = Schema.Struct({
  * @since 0.0.1
  */
 export const Invitation = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   invitation: Schema.NonEmptyString,
   redeemUntil: Schema.Int,
   expires: Schema.Int
@@ -169,7 +169,7 @@ export const installations = HttpApiGroup.make("installations").add(
   ),
   HttpApiEndpoint.post("domainLink", "/system/application-host/domain-link", {
     error,
-    payload: Schema.Struct({ operation: uuid }),
+    payload: Schema.Struct({ operation: Uuid }),
     success: Schema.Struct({ host: Schema.String, proof: Schema.String })
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Issue the domain proof for a host operation"),
   HttpApiEndpoint.post("planConfiguration", "/system/application-host/plan", {
@@ -180,7 +180,7 @@ export const installations = HttpApiGroup.make("installations").add(
   HttpApiEndpoint.post("submit", "/system/application-host", {
     error: freshErrors,
     payload: Request,
-    success: Schema.Struct({ id: uuid })
+    success: Schema.Struct({ id: Uuid })
   }).annotate(OpenApi.Summary, "Send a request to the host agent"),
   HttpApiEndpoint.post("invite", "/system/installations/:id/invite", {
     params: installation,

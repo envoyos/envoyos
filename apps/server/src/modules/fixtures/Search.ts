@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
+import { Uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
@@ -17,7 +17,7 @@ import { Clock, Effect, Schema } from "effect"
 import { currentGrant, note, ownerRecords, revisionFor } from "../workspace/Providers.ts"
 import { alphaItems, betaItems, demoItems } from "./Schema.ts"
 
-const isUuid = Schema.is(uuid)
+const isUuid = Schema.is(Uuid)
 const isGuest = Schema.is(GuestId)
 
 function items(app: string, table: typeof alphaItems | typeof betaItems): Provider {

@@ -19,7 +19,7 @@ import {
   AccessSession,
   AccessShare
 } from "./Access.ts"
-import { operationErrors, uuid } from "./Contract.ts"
+import { operationErrors, Uuid } from "./Contract.ts"
 import { FreshSignIn, OwnerSession } from "./Security.ts"
 
 /**
@@ -46,7 +46,7 @@ const link = Schema.Struct({
   origin: Schema.optionalKey(text)
 })
 const item = Schema.Struct({ id: text, app: text, title: text, updated: Schema.Int, status: text })
-const accessCursor = { before: Schema.optionalKey(uuid) }
+const accessCursor = { before: Schema.optionalKey(Uuid) }
 
 /**
  * One application's storage use for the owner. Bytes are byte counts: `bytes` is stored, `reserved` is held for
@@ -116,7 +116,7 @@ const page = <S extends Schema.Top>(item: S) => Schema.Struct({ items: Schema.Ar
  */
 export const dashboard = HttpApiGroup.make("dashboard").add(
   HttpApiEndpoint.post("widget", "/system/home/widget", {
-    payload: Schema.Struct({ installation: InstallationId, revision: Schema.Int, key: uuid, input: WidgetInput }),
+    payload: Schema.Struct({ installation: InstallationId, revision: Schema.Int, key: Uuid, input: WidgetInput }),
     success: Schema.NullOr(Snapshot),
     error: operationErrors
   }).annotate(OpenApi.Summary, "Render a Home widget snapshot"),
@@ -154,7 +154,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
       attached: Schema.Boolean,
       destination: text,
       state: Schema.Literals(["ready", "moving", "failed"]),
-      revision: uuid,
+      revision: Uuid,
       reason: Schema.NullOr(text),
       pending: Schema.Int,
       retained: Schema.Int,
@@ -166,15 +166,15 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     error: operationErrors,
     payload: Schema.Struct({
       destination: Schema.Literals(["local", "primary", "release"]),
-      revision: uuid
+      revision: Uuid
     }),
     success: Schema.Struct({ ok: Schema.Boolean })
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Move file storage to another destination"),
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {
-    params: { id: uuid },
+    params: { id: Uuid },
     error: operationErrors,
     payload: AccessChange,
-    success: Schema.Struct({ id: uuid })
+    success: Schema.Struct({ id: Uuid })
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change a share or guest access"),
   HttpApiEndpoint.get("accessSessions", "/system/access/sessions", {
     query: accessCursor,

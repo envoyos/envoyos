@@ -9,10 +9,10 @@ import { RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { cursorPage, operationErrors as error, uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
 import { FreshSignIn, MemberSession, OwnerSession, Surface } from "./Security.ts"
 
-const params = { id: uuid }
+const params = { id: Uuid }
 const runParams = { id: RunId }
 const key = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,160}$/))
 const job = Schema.Struct({
@@ -65,12 +65,12 @@ const attempt = Schema.Struct({
   outcome: Schema.NullOr(Schema.String)
 })
 const approval = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   run: RunId,
   app: Schema.String,
   job: Schema.String,
-  binding: Schema.NullOr(uuid),
-  target: Schema.NullOr(uuid),
+  binding: Schema.NullOr(Uuid),
+  target: Schema.NullOr(Uuid),
   digest: Schema.String,
   expires: Schema.Int,
   decision: Schema.NullOr(Schema.String)
@@ -141,13 +141,13 @@ export const applicationRuns = (app: string) =>
 export const execution = HttpApiGroup.make("execution").add(
   HttpApiEndpoint.get("policies", "/system/worker-policies", {
     error,
-    success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: WorkerStatus }))
+    success: Schema.Array(Schema.Struct({ ...workerPolicy, app: Uuid, name: Schema.String, dispatch: WorkerStatus }))
   }).annotate(OpenApi.Summary, "List worker policies for each job"),
   HttpApiEndpoint.post("policy", "/system/worker-policies/:id", {
     params,
     payload: Schema.Struct(workerPolicy),
     error,
-    success: Schema.Struct({ ...workerPolicy, app: uuid })
+    success: Schema.Struct({ ...workerPolicy, app: Uuid })
   }).annotate(OpenApi.Summary, "Update a job's worker policy"),
   HttpApiEndpoint.get("jobs", "/system/jobs", { error, success: Schema.Array(job) }).annotate(
     OpenApi.Summary,

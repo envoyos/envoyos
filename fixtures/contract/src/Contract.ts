@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ingressErrors, uuid } from "@envoyos/api/Contract"
+import { ingressErrors, Uuid } from "@envoyos/api/Contract"
 import { MemberSession, Public, Surface } from "@envoyos/api/Security"
 import * as Client from "@envoyos/sdk/Client"
 import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
@@ -44,7 +44,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
     }).middleware(Public).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters"),
     Client.sessionEndpoint.middleware(MemberSession),
     HttpApiEndpoint.get("readItem", "/items/:id", {
-      params: { id: uuid },
+      params: { id: Uuid },
       success: item,
       error: [...ingressErrors, Unauthorized, Forbidden, Missing]
     }).middleware(Public).annotate(OpenApi.Summary, "Read one authorized fixture item").annotate(
@@ -65,8 +65,8 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
         "x-csrf": Schema.optionalKey(Schema.String),
         "idempotency-key": Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/))
       }),
-      payload: Schema.Struct({ id: uuid, message }),
-      success: Schema.Struct({ id: uuid }),
+      payload: Schema.Struct({ id: Uuid, message }),
+      success: Schema.Struct({ id: Uuid }),
       error: [...ingressErrors, Invalid, Unauthorized, Forbidden, Missing, Conflict]
     }).middleware(Public).annotate(OpenApi.Summary, "Create a local fixture item once per idempotency key").annotate(
       OpenApi.Description,

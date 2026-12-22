@@ -8,7 +8,7 @@
  */
 import { operationErrors } from "@envoyos/api/Contract"
 import { shareStorage, storageGroup } from "@envoyos/api/Storage"
-import type { uploadAttempt } from "@envoyos/api/Transfers"
+import type { Transfer } from "@envoyos/api/Transfers"
 import { Forbidden, QuotaExceeded, RateLimited, Unauthorized, UploadRejected } from "@envoyos/sdk/Errors"
 import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import * as Effect from "effect/Effect"
@@ -236,7 +236,7 @@ const transfer = Effect.fnUntraced(function*(
   file: File,
   options: UploadOptions,
   digest: string,
-  reserve: () => Effect.Effect<typeof uploadAttempt.Type, UploadError, HttpClient.HttpClient>
+  reserve: () => Effect.Effect<typeof Transfer.Type, UploadError, HttpClient.HttpClient>
 ) {
   const saved = yield* pendingUpload(options)
   const resumed = saved

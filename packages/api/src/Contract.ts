@@ -5,17 +5,9 @@
  * @since 0.0.1
  */
 import { Conflict, Invalid, Missing, PayloadTooLarge, RateLimited, Unavailable } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-/**
- * Schema for UUIDs in paths and payloads. The SDK owns it as `Identifiers.Uuid`.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const uuid = Uuid
+export { Uuid } from "@envoyos/sdk/Identifiers"
 
 /**
  * Errors that ingress can answer on any endpoint before a handler runs.

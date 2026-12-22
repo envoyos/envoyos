@@ -9,30 +9,30 @@ import { Control, DeliveryState, Replay } from "@envoyos/protocol/Events"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { cursorPage, operationErrors as error, uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
 import { OwnerSession } from "./Security.ts"
 
-const params = { id: uuid }
+const params = { id: Uuid }
 const string = Schema.String
 const integer = Schema.Int
 const nullable = Schema.NullOr(string)
 const reference = Schema.Struct({ id: string })
 const event = Schema.Struct({
-  id: uuid,
+  id: Uuid,
   app: string,
   resource: string,
   resourceId: string,
   revision: integer,
   occurred: integer,
   trace: string,
-  correlation: uuid,
-  causation: Schema.NullOr(uuid),
+  correlation: Uuid,
+  causation: Schema.NullOr(Uuid),
   version: integer,
   name: string,
   payload: reference
 })
 const delivery = Schema.Struct({
-  event: uuid,
+  event: Uuid,
   subscriber: string,
   state: DeliveryState,
   generation: integer,
@@ -41,7 +41,7 @@ const delivery = Schema.Struct({
   error: nullable
 })
 const attempt = Schema.Struct({
-  event: uuid,
+  event: Uuid,
   subscriber: string,
   generation: integer,
   started: integer,
@@ -49,10 +49,10 @@ const attempt = Schema.Struct({
   error: nullable
 })
 const decision = Schema.Struct({
-  id: uuid,
-  event: Schema.NullOr(uuid),
+  id: Uuid,
+  event: Schema.NullOr(Uuid),
   subscriber: string,
-  actor: uuid,
+  actor: Uuid,
   action: string,
   reason: string,
   at: integer
@@ -85,7 +85,7 @@ export const events = HttpApiGroup.make("events").add(
     "Change an automation rule"
   ),
   HttpApiEndpoint.get("list", "/system/events", {
-    query: { app: optional, name: optional, before: Schema.optionalKey(uuid) },
+    query: { app: optional, name: optional, before: Schema.optionalKey(Uuid) },
     error,
     success: cursorPage(event)
   }).annotate(OpenApi.Summary, "List events by app or name"),
@@ -108,7 +108,7 @@ export const events = HttpApiGroup.make("events").add(
     success: Schema.Struct(policy)
   }).annotate(OpenApi.Summary, "Configure an event subscriber"),
   HttpApiEndpoint.get("audit", "/system/events/audit", {
-    query: { event: Schema.optionalKey(uuid) },
+    query: { event: Schema.optionalKey(Uuid) },
     error,
     success: Schema.Array(decision)
   }).annotate(OpenApi.Summary, "List owner decisions on event deliveries"),

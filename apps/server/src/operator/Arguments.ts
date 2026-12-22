@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
+import { Uuid } from "@envoyos/api/Contract"
 import { Argument, Flag } from "effect/cli"
 
 /**
@@ -12,11 +12,11 @@ import { Argument, Flag } from "effect/cli"
  *
  * @internal
  */
-export const id = Argument.String("id").pipe(Argument.withSchema(uuid))
+export const id = Argument.String("id").pipe(Argument.withSchema(Uuid))
 
 /**
  * The idempotency key of a retried or triggered run.
  *
  * @internal
  */
-export const key = Flag.String("key").pipe(Flag.withSchema(uuid))
+export const key = Flag.String("key").pipe(Flag.withSchema(Uuid))

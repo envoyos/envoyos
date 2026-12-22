@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
+import { Uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { invitations } from "@envoyos/identity/access/Schema"
@@ -18,7 +18,7 @@ import { Clock, Effect, Schema } from "effect"
 import { publicFiles } from "./PublicFiles.ts"
 import { SearchSources } from "./SearchSources.ts"
 
-const isUuid = Schema.is(uuid)
+const isUuid = Schema.is(Uuid)
 const isRunId = Schema.is(RunId)
 const isObjectId = Schema.is(ObjectId)
 

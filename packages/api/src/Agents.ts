@@ -102,7 +102,7 @@ const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Sch
  * @category schemas
  * @since 0.0.1
  */
-export const agentApplication = Schema.Struct({
+export const AgentApplication = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   installed: Schema.Boolean,
@@ -121,7 +121,7 @@ export const agentApplication = Schema.Struct({
 export const agents = HttpApiGroup.make("agents").add(
   HttpApiEndpoint.get("setup", "/system/agents/setup", {
     error,
-    success: Schema.Array(agentApplication)
+    success: Schema.Array(AgentApplication)
   }).annotate(OpenApi.Summary, "List apps and templates available to agents"),
   HttpApiEndpoint.get("list", "/system/agents", {
     error,

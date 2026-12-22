@@ -4,17 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Transfer } from "@envoyos/sdk/Storage"
 import { Schema } from "effect"
 
-/**
- * Schema for a resumable reservation with one-based part numbers and byte sizes. The SDK owns the shape.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const uploadAttempt = Transfer
+export { Transfer } from "@envoyos/sdk/Storage"
 
 /**
  * Schema for a short-lived object URL that must stay out of logs.
@@ -23,4 +15,4 @@ export const uploadAttempt = Transfer
  * @category schemas
  * @since 0.0.1
  */
-export const signedLink = Schema.Struct({ url: Schema.String })
+export const SignedLink = Schema.Struct({ url: Schema.String })

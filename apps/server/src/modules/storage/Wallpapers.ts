@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid } from "@envoyos/api/Contract"
+import { Uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { CurrentActor } from "@envoyos/identity/Contract"
 import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
@@ -20,7 +20,7 @@ import { session } from "../identity/BrowserSession.ts"
 
 const path = "/system/wallpapers"
 const contentType = "application/zip"
-const isUuid = Schema.is(uuid)
+const isUuid = Schema.is(Uuid)
 
 /**
  * Authenticate before buffering the archive. Only Home opens the ZIP and validates its manifest.

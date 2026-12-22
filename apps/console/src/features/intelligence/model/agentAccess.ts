@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { agentApplication } from "@envoyos/api/Agents"
+import type { AgentApplication } from "@envoyos/api/Agents"
 import { Grant } from "@envoyos/protocol/Agents"
 import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Option, Schema } from "effect"
@@ -12,7 +12,7 @@ import { Option, Schema } from "effect"
  * An app as the agent screens see it: its roles, tools and install state.
  * @internal
  */
-export type Application = typeof agentApplication.Type
+export type Application = typeof AgentApplication.Type
 
 /**
  * A tool grant pinned to one binding revision and operation.

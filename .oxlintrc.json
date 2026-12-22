@@ -131,6 +131,15 @@
       }
     },
     {
+      // The UI kit does not depend on Effect, and its public props take Promises, such as `Form`'s `onSubmit`.
+      "files": [
+        "packages/ui/src/**"
+      ],
+      "rules": {
+        "envoyos/no-async-function": "off"
+      }
+    },
+    {
       "files": [
         "apps/{console,home,share,uikit}/src/**",
         "packages/{ui,react,react-host}/src/**",
@@ -235,42 +244,6 @@
       ],
       "rules": {
         "node/no-process-env": "off"
-      }
-    },
-    {
-      // Baseline: remove a path when its file is fixed. Never add one. Phase 17 empties this list.
-      // Each path names the phase that rewrites it.
-      "files": [
-        "apps/home/src/features/wallpapers/scenes/ScenePlayer.tsx", // phase 13
-        "apps/home/src/features/wallpapers/hooks/useLibrary.ts", // phase 13
-        "apps/home/src/features/widgets/hooks/useBoard.ts", // phase 11
-        "apps/home/src/features/wallpapers/hooks/usePacks.ts", // phase 11
-        "apps/home/src/features/widgets/native/System.tsx", // phase 11
-        "apps/home/src/features/widgets/native/Media.tsx", // phase 11
-        "apps/home/src/features/widgets/web/useWebWidgets.ts", // phase 11
-        "apps/home/src/features/widgets/builder/Builder.tsx", // phase 14
-        "apps/uikit/src/pages/components/*.tsx", // phase 14
-        "apps/uikit/src/docs/clipboard.ts", // phase 14
-        "apps/console/src/features/data/components/RecoveryKit.tsx", // phase 12
-        "packages/react-host/src/Owner.tsx" // phase 16
-      ],
-      "rules": {
-        "eslint/no-restricted-properties": "off"
-      }
-    },
-    {
-      // Baseline: remove a path when its file is fixed. Never add one. Phase 17 empties this list.
-      // Each path names the phase that rewrites it.
-      "files": [
-        "apps/uikit/src/pages/components/*.tsx", // phase 14
-        "apps/uikit/src/docs/sidebar-demo.tsx", // phase 14
-        "packages/ui/src/form.tsx", // phase 14
-        "apps/host/src/AppCompose.ts", // phase 10
-        "apps/host/src/RouteProof.ts", // phase 16
-        "apps/cli/src/Remote.ts" // phase 16
-      ],
-      "rules": {
-        "envoyos/no-async-function": "off"
       }
     }
   ]

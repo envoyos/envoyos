@@ -1,12 +1,12 @@
 /**
  * Counts AGENTS.md conventions that lint cannot see: module and export TSDoc, import groups, self-contained
- * inline programs, display formatting outside `@envoyos/ui/format` and middle dots in interface copy. Current
- * offenders sit in a per-file baseline that may only shrink.
+ * inline programs, display formatting outside `@envoyos/ui/format` and middle dots in interface copy. Every rule
+ * applies to every scanned file.
  * @stability unstable
  * @since 0.0.1
  */
 import { Console, Effect, FileSystem, Schema } from "effect"
-import { Command, Flag } from "effect/cli"
+import { Command } from "effect/cli"
 import { parseSync } from "oxc-parser"
 
 class ConventionsFailed extends Schema.TaggedError<ConventionsFailed>("@envoyos/scripts/ci/ConventionsFailed")(
@@ -27,27 +27,6 @@ export interface Violation {
   readonly rule: "tsdoc-module" | "tsdoc-export" | "import-groups" | "inline-program" | "local-formatter" | "middle-dot"
   readonly file: string
   readonly line: number
-}
-
-/**
- * Allowed violation counts by rule, then by file.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export type Baseline = Readonly<Record<string, Readonly<Record<string, number>>>>
-
-/**
- * A baseline entry whose file now has fewer violations than allowed.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface Stale {
-  readonly rule: string
-  readonly file: string
-  readonly allowed: number
-  readonly found: number
 }
 
 interface Span {
@@ -201,70 +180,6 @@ export function inspectConventions(sources: ReadonlyMap<string, string>): Array<
   return [...sources].flatMap(([file, text]) => inspectFile(file, text))
 }
 
-const counts = (violations: ReadonlyArray<Violation>) => {
-  const result: Record<string, Record<string, number>> = {}
-  for (const { rule, file } of violations) {
-    result[rule] ??= {}
-    result[rule][file] = (result[rule][file] ?? 0) + 1
-  }
-  return result
-}
-
-/**
- * Compares violations with a baseline. A count above the baseline, or a file missing from it, is added. A count
- * below the baseline is stale.
- * @stability unstable
- * @category validation
- * @since 0.0.1
- */
-export function compareBaseline(
-  violations: ReadonlyArray<Violation>,
-  baseline: Baseline
-): { readonly added: Array<Violation>; readonly stale: Array<Stale> } {
-  const found = counts(violations)
-  const added = violations.filter(({ rule, file }) => found[rule][file] > (baseline[rule]?.[file] ?? 0))
-  const stale = Object.entries(baseline).flatMap(([rule, files]) =>
-    Object.entries(files).flatMap(([file, allowed]) => {
-      const current = found[rule]?.[file] ?? 0
-      return current < allowed ? [{ rule, file, allowed, found: current }] : []
-    })
-  )
-
-  return { added, stale }
-}
-
-/**
- * Lowers each baseline count to the current count and drops zero entries. It never raises a count or adds a file.
- * @stability unstable
- * @category validation
- * @since 0.0.1
- */
-export function shrinkBaseline(violations: ReadonlyArray<Violation>, baseline: Baseline): Baseline {
-  const found = counts(violations)
-  return sortBaseline(Object.fromEntries(
-    Object.entries(baseline).map(([rule, files]) => [
-      rule,
-      Object.fromEntries(
-        Object.entries(files)
-          .map(([file, allowed]) => [file, Math.min(allowed, found[rule]?.[file] ?? 0)] as const)
-          .filter(([, count]) => count > 0)
-      )
-    ])
-  ))
-}
-
-// Sorted keys keep baseline diffs to the lines that changed.
-const sortBaseline = (baseline: Baseline): Baseline =>
-  Object.fromEntries(
-    Object.keys(baseline).sort().map((rule) => [
-      rule,
-      Object.fromEntries(Object.keys(baseline[rule]).sort().map((file) => [file, baseline[rule][file]]))
-    ])
-  )
-
-const baselineFile = "scripts/ci/conventions.baseline.json"
-const BaselineJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Int)))
-
 const scan = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const files = yield* fs.glob([
@@ -287,50 +202,16 @@ const scan = Effect.gen(function*() {
   return inspectConventions(new Map(sources))
 })
 
-const write = Effect.fnUntraced(function*(baseline: Baseline) {
-  const fs = yield* FileSystem.FileSystem
-  yield* fs.writeFileString(baselineFile, JSON.stringify(sortBaseline(baseline), null, 2) + "\n")
-})
-
 /**
- * Fails when a file has more convention breaks than its baseline allows, or when the baseline is stale.
- * `--update` shrinks the baseline and `--init` writes the first one.
+ * Fails when any scanned file breaks a convention, listing each break by file and line.
  * @stability unstable
  * @category commands
  * @since 0.0.1
  */
-export const conventions = Command.make("conventions", {
-  update: Flag.Boolean("update").pipe(
-    Flag.withDescription("Lower baseline counts to the current counts"),
-    Flag.withDefault(false)
-  ),
-  init: Flag.Boolean("init").pipe(Flag.withDescription("Write the first baseline"), Flag.withDefault(false))
-}, ({ update, init }) =>
+export const conventions = Command.make("conventions", {}, () =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
     const violations = yield* scan
-
-    if (init) {
-      if (yield* fs.exists(baselineFile)) {
-        return yield* new ConventionsFailed({ message: baselineFile + " exists. Use --update.", problems: [] })
-      }
-
-      yield* write(counts(violations))
-      return yield* Console.log("Wrote " + violations.length + " violations to " + baselineFile)
-    }
-
-    const stored = yield* Schema.decodeUnknownEffect(BaselineJson)(yield* fs.readFileString(baselineFile))
-    const baseline = update ? shrinkBaseline(violations, stored) : stored
-    if (update) yield* write(baseline)
-
-    const { added, stale } = compareBaseline(violations, baseline)
-    const problems = [
-      ...added.map(({ rule, file, line }) => file + ":" + line + ": " + rule),
-      ...stale.map(({ rule, file, allowed, found }) =>
-        file + ": " + rule + " allows " + allowed + " but found " + found +
-        ". Baseline is stale. Run pnpm conventions --update."
-      )
-    ]
+    const problems = violations.map(({ rule, file, line }) => file + ":" + line + ": " + rule)
     if (problems.length > 0) {
       return yield* new ConventionsFailed({ message: "Convention checks failed:\n" + problems.join("\n"), problems })
     }

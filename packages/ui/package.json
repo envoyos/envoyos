@@ -183,6 +183,16 @@
       "types": "./dist/form.d.ts",
       "default": "./dist/form.js"
     },
+    "./format": {
+      "workspace-source": "./src/format.ts",
+      "types": "./dist/format.d.ts",
+      "default": "./dist/format.js"
+    },
+    "./format-provider": {
+      "workspace-source": "./src/format-provider.tsx",
+      "types": "./dist/format-provider.d.ts",
+      "default": "./dist/format-provider.js"
+    },
     "./haptics": {
       "workspace-source": "./src/haptics.tsx",
       "types": "./dist/haptics.d.ts",

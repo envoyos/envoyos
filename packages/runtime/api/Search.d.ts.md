@@ -44,3 +44,29 @@ export declare const project: (row: {
     }[];
 }) => Effect.Effect<boolean, import("./ServiceResponse.ts").IssuerUnavailable | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
+
+## const query (unstable)
+
+```ts
+export declare const query: (input: {
+    readonly query: string;
+    readonly kinds?: readonly {
+        readonly app: string;
+        readonly kind: string;
+    }[];
+    readonly limit?: number;
+    readonly offset?: number;
+}) => Effect.Effect<{
+    readonly items: readonly {
+        readonly reference: {
+            readonly app: string;
+            readonly kind: string;
+            readonly id: string;
+        };
+        readonly title: string;
+        readonly snippet: string;
+        readonly url: string;
+    }[];
+    readonly semantic?: "unavailable";
+}, import("@envoyos/sdk/Access").AccessDenied | import("./ServiceResponse.ts").IssuerUnavailable | Schema.SchemaError | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```

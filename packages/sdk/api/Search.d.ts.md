@@ -49,6 +49,39 @@ export declare const BacklinkQuery: Schema.Struct<{
 }>;
 ```
 
+## const Hit (unstable)
+
+```ts
+export declare const Hit: Schema.Struct<{
+    readonly reference: Schema.Struct<{
+        readonly app: Schema.String;
+        readonly kind: Schema.String;
+        readonly id: Schema.NonEmptyString;
+    }>;
+    readonly title: Schema.String;
+    readonly snippet: Schema.String;
+    readonly url: Schema.String;
+}>;
+```
+
+## const Hits (unstable)
+
+```ts
+export declare const Hits: Schema.Struct<{
+    readonly items: Schema.$Array<Schema.Struct<{
+        readonly reference: Schema.Struct<{
+            readonly app: Schema.String;
+            readonly kind: Schema.String;
+            readonly id: Schema.NonEmptyString;
+        }>;
+        readonly title: Schema.String;
+        readonly snippet: Schema.String;
+        readonly url: Schema.String;
+    }>>;
+    readonly semantic: Schema.optionalKey<Schema.Literal<"unavailable">>;
+}>;
+```
+
 ## const Link (unstable)
 
 ```ts
@@ -81,5 +114,28 @@ export declare const Projection: Schema.Struct<{
             readonly id: Schema.NonEmptyString;
         }>;
     }>>>;
+}>;
+```
+
+## const Query (unstable)
+
+```ts
+export declare const Query: Schema.Struct<{
+    readonly query: Schema.String;
+    readonly kinds: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly app: Schema.String;
+        readonly kind: Schema.String;
+    }>>>;
+    readonly limit: Schema.optionalKey<Schema.Int>;
+    readonly offset: Schema.optionalKey<Schema.Int>;
+}>;
+```
+
+## const Scope (unstable)
+
+```ts
+export declare const Scope: Schema.Struct<{
+    readonly app: Schema.String;
+    readonly kind: Schema.String;
 }>;
 ```

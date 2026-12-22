@@ -66,7 +66,7 @@ export function DeliveryHealth({ health }: { health: typeof delivery.Type }) {
                   (
                     <>
                       <span>{format.number(accepted)} accepted</span>
-                      <span className={lost ? "text-danger" : ""}>{format.number(lost)} lost</span>
+                      <span className={lost ? "text-danger-fg" : ""}>{format.number(lost)} lost</span>
                     </>
                   ) :
                   "No attempts"}

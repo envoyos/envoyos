@@ -67,7 +67,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
               <dt className="text-xs text-fg-muted">{label}</dt>
               <dd
                 className={value && (label === "Errors" || label === "Failed")
-                  ? "font-semibold text-danger"
+                  ? "font-semibold text-danger-fg"
                   : value && label === "Warnings"
                   ? "font-semibold text-warning-fg"
                   : "font-semibold text-fg"}
@@ -84,7 +84,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
                 <time>{clock(active.start)}</time>
                 <span>{active.count} {active.count === 1 ? "record" : "records"}</span>
                 {!!active.errors && (
-                  <span className="text-danger">{active.errors} {active.errors === 1 ? "error" : "errors"}</span>
+                  <span className="text-danger-fg">{active.errors} {active.errors === 1 ? "error" : "errors"}</span>
                 )}
                 {!!active.warnings && (
                   <span className="text-warning-fg">

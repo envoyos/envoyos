@@ -40,6 +40,11 @@
       "types": "./dist/Preferences.d.ts",
       "default": "./dist/Preferences.js"
     },
+    "./References": {
+      "workspace-source": "./src/References.ts",
+      "types": "./dist/References.d.ts",
+      "default": "./dist/References.js"
+    },
     "./Requests": {
       "workspace-source": "./src/Requests.tsx",
       "types": "./dist/Requests.d.ts",
@@ -72,6 +77,8 @@
     "dist/Live.d.ts",
     "dist/Preferences.js",
     "dist/Preferences.d.ts",
+    "dist/References.js",
+    "dist/References.d.ts",
     "dist/Requests.js",
     "dist/Requests.d.ts",
     "dist/Runtime.js",

@@ -363,6 +363,16 @@
       "types": "./dist/radio-group.d.ts",
       "default": "./dist/radio-group.js"
     },
+    "./reference-chip": {
+      "workspace-source": "./src/reference-chip.tsx",
+      "types": "./dist/reference-chip.d.ts",
+      "default": "./dist/reference-chip.js"
+    },
+    "./reference-picker": {
+      "workspace-source": "./src/reference-picker.tsx",
+      "types": "./dist/reference-picker.d.ts",
+      "default": "./dist/reference-picker.js"
+    },
     "./reorder-list": {
       "workspace-source": "./src/reorder-list.tsx",
       "types": "./dist/reorder-list.d.ts",

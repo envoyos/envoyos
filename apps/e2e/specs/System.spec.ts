@@ -1213,7 +1213,7 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
 
 previewTest("a webhook's write result stays with that webhook", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/webhooks?preview=household")
-  // Release events has a failed delivery; Repository events delivered all three of its own.
+  // Release events has a failed delivery; Repository events is an incoming relay that received three.
   await page.getByRole("link", { name: /Release events/ }).click()
   await expect(page).toHaveURL(/webhooks\/0000000a-0000-4000-8000-000000000002\?/)
   await page.getByRole("button", { name: "Retry delivery" }).click()
@@ -1222,7 +1222,7 @@ previewTest("a webhook's write result stays with that webhook", async ({ page })
   await page.goto(
     origins.api.replace("api.", "console.") + "/webhooks/0000000a-0000-4000-8000-000000000001?preview=household"
   )
-  await expect(page.getByText("0 failed out of 3")).toBeVisible()
+  await expect(page.getByText("3 received.")).toBeVisible()
   await expect(page.getByRole("button", { name: "Retry delivery" })).toHaveCount(0)
   await expect(page.locator("main [role=alert]")).toHaveCount(0)
 })

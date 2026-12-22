@@ -19,7 +19,7 @@ import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { configureWebhook, redeliver, webhookDeliveriesAtom, webhooksAtom } from "../atoms/webhooks.ts"
 import { WebhookDialog } from "../components/WebhookDialog.tsx"
-import type { Delivery, Webhook } from "../model/webhook.ts"
+import { type Delivery, deliverySummary, type Webhook } from "../model/webhook.ts"
 import { deliveryActions, webhookActions } from "../model/webhookActions.ts"
 
 function Admission({ webhook, close }: { webhook: Webhook; close: () => void }) {
@@ -85,7 +85,12 @@ function Deliveries({ webhook }: { webhook: string }) {
   const result = useAtomValue(webhookDeliveriesAtom(webhook))
   const refresh = useAtomRefresh(webhookDeliveriesAtom(webhook))
   const deliveries = AsyncResult.isSuccess(result) ? result.value : undefined
-  const failed = deliveries?.filter((delivery) => delivery.state === "failed").length
+  const summary = deliveries && deliverySummary(deliveries)
+  const counts = summary && [
+    summary.total > 0 &&
+    summary.failed + " failed out of " + summary.total + (summary.total === 1 ? " delivery." : " deliveries."),
+    summary.received > 0 && summary.received + " received."
+  ].filter(Boolean).join(" ")
   const retryable = deliveries?.filter(deliveryActions.redeliver.available).slice(0, 5) ?? []
 
   return (
@@ -111,7 +116,7 @@ function Deliveries({ webhook }: { webhook: string }) {
       {deliveries && (
         <>
           <p className="mt-1 text-xs text-fg-muted">
-            {deliveries.length ? failed + " failed out of " + deliveries.length : "No deliveries"}
+            {counts || "No deliveries yet"}
           </p>
           <div className="mt-3 flex gap-1 empty:hidden">
             {deliveries.slice(0, 48).map((delivery) => (

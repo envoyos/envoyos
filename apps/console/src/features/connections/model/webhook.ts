@@ -53,3 +53,27 @@ export const Delivery = Schema.Struct({
  * @since 0.0.1
  */
 export type Delivery = typeof Delivery.Type
+
+/**
+ * Counts for a delivery history. `failed` and `total` count outgoing deliveries only, since an incoming relay is
+ * received or rejected at the door and never fails later; `received` counts the incoming ones.
+ *
+ * ```ts
+ * import { deliverySummary } from "./features/connections/model/webhook.ts"
+ *
+ * deliverySummary([{ id: "1", state: "received", created: 1, direction: "incoming" }])
+ * // { failed: 0, total: 0, received: 1 }
+ * ```
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function deliverySummary(deliveries: ReadonlyArray<Delivery>) {
+  const outgoing = deliveries.filter((delivery) => delivery.direction === "outgoing")
+
+  return {
+    failed: outgoing.filter((delivery) => delivery.state === "failed").length,
+    total: outgoing.length,
+    received: deliveries.length - outgoing.length
+  }
+}

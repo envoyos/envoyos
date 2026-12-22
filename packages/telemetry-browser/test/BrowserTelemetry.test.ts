@@ -1,3 +1,6 @@
+/**
+ * How browser telemetry aggregates requests before a flush.
+ */
 import { assert, it } from "@effect/vitest"
 import { aggregate } from "@envoyos/telemetry-browser/Histogram"
 import * as Requests from "@envoyos/telemetry-browser/Requests"

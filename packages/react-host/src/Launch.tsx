@@ -92,10 +92,12 @@ function launch(surface: Surface) {
 }
 
 // The kit's secondary pill button, drawn without the kit component: these screens render from the entry chunk, and the
-// button primitive and class merging would add about 20 KB compressed to the Console entry.
+// button primitive and class merging would add about 20 KB compressed to the Console entry. Keep it at the kit's md
+// size: `--control-md`, and the touch height on coarse pointers.
 const buttonClass =
-  "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 " +
-  "text-xs font-medium select-none outline-none focus-ring press surface-control text-fg disabled:opacity-45"
+  "inline-flex h-(--control-md) pointer-coarse:h-(--control-touch) shrink-0 items-center justify-center gap-1.5 " +
+  "whitespace-nowrap rounded-full px-2.5 text-xs font-medium select-none outline-none focus-ring press " +
+  "surface-control text-fg disabled:opacity-45"
 
 function RetryAfter({ until, retry }: { until: number; retry: () => void }) {
   const seconds = Math.ceil((until - useNow(1000).getTime()) / 1000)

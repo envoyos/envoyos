@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { dashboardBootstrapRoutes, dashboardRoutes } from "../../src/modules/system/Dashboard.ts"
-import { freshSignIn, memberSession, ownerSession } from "../../src/platform/http/Security.ts"
+import { freshSignIn, memberSession, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { Postgres } from "../setup/Postgres.ts"
 

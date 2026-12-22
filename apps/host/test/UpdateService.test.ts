@@ -15,7 +15,9 @@ import { requestInstallationChange } from "../../server/src/modules/workspace/In
 import { encodeRelease } from "../src/Manifest.ts"
 import { signedRelease } from "./fixtures/Releases.ts"
 
-layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("UpdateService", (it) => {
+// Each test spawns the CLI and its Docker stand-in several times. Run together, they shared one worker's CPU and timed
+// out under a parallel `pnpm check`.
+layer(Layer.merge(Cli.layer, NodeServices.layer))("UpdateService", (it) => {
   // Every child CLI starts its clock at half past the current UTC hour, so a window opened for that hour stays open
   // however long the suite runs.
   const pinned = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 + 1_800_000)

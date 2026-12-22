@@ -25,6 +25,7 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
         path: "/applications/" + app.slug + tab
       }))
     ),
+  notifications: () => [{ label: "Add an email channel", path: "/notifications?add=email" }],
   machines: (world) =>
     world.platform.machines.slice(0, 1).map((machine) => ({ label: machine.label, path: "/machines/" + machine.id })),
 
@@ -101,7 +102,8 @@ const hints: Partial<Record<Page, string>> = {
   applications: "Typical household lists Tide and four workers. Heavy lists 30.",
   machines: "Typical household has one online and one offline machine. Platform pairs, drains and revokes them.",
   settings: "Platform moves the domain through each stage and arms the fresh sign-in failure.",
-  notifications: "Settings sets the Telegram link and makes verification codes wrong.",
+  notifications:
+    "Add email opens the address and code steps. Settings sets the Telegram link and makes verification codes wrong.",
   updates: "Platform sets the release and arms the update failure. Typical household has a Drive update waiting.",
 
   // Domain B: execution, activity, access and data

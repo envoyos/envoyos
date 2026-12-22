@@ -51,7 +51,8 @@ export const savePreference = Store.defineAction(
 )
 
 /**
- * Register a delivery channel under `id`. It waits for its verification code.
+ * Register a delivery channel under `id`. It waits for its verification code. Registering an existing `id` again
+ * restarts its verification, as the server does for the same destination.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -71,10 +72,12 @@ export const registerChannel = Store.defineAction(
       disabled: null
     }
 
-    return Store.change(
-      withSettings(world, { channels: [...world.settings.channels, channel] }),
-      event(id, "channel.registered")
-    )
+    const current = world.settings.channels
+    const channels = current.some((item) => item.id === id)
+      ? current.map((item) => item.id === id ? channel : item)
+      : [...current, channel]
+
+    return Store.change(withSettings(world, { channels }), event(id, "channel.registered"))
   }
 )
 

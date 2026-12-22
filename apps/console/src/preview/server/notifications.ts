@@ -80,10 +80,17 @@ export const notificationsGroup = HttpApiBuilder.group(EnvoyosApi, "notification
     }),
     register: Effect.fnUntraced(function*({ payload }) {
       yield* freshSignIn
-      const id = previewId("channel", 100 + (yield* world).settings.channels.length)
+      const { channels } = (yield* world).settings
+
+      // The server keys a channel by its destination. Preview keeps no addresses, so the kind and label stand in.
+      const previous = channels.find((channel) =>
+        channel.kind === payload.destination.kind && channel.label === payload.label
+      )
+      const id = previous?.id ?? previewId("channel", 100 + channels.length)
       yield* Store.act(registerChannel, id, payload)
 
-      return { id, verification: "Enter the 8-digit code we sent to " + payload.label + "." }
+      // The server answers the code send's outcome. Preview never sends, so the provider always accepts.
+      return { id, verification: "accepted" }
     }),
     verify: Effect.fnUntraced(function*({ params }) {
       yield* freshSignIn

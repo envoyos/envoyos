@@ -38,6 +38,7 @@ import { failureMessage } from "../../../lib/failureMessage.ts"
 import { channelsAtom, checkTelegram, disableChannel, inviteTelegram, testNotification } from "../atoms/channels.ts"
 import { preferencesAtom } from "../atoms/delivery.ts"
 import { DeliveryRule } from "../components/DeliveryRule.tsx"
+import { AddEmailChannel, VerifyChannel } from "../components/EmailChannel.tsx"
 import { NotificationsSkeleton } from "../components/SettingsSkeleton.tsx"
 import { type Channel, verifiedKinds } from "../model/channel.ts"
 import type { Preference } from "../model/deliveryRuleForm.ts"
@@ -168,6 +169,7 @@ function DisableChannel({ channel, close }: { channel: Channel; close: () => voi
 
 function ChannelRow({ channel }: { channel: Channel }) {
   const [confirming, confirm] = useState(false)
+  const [verifying, verify] = useState(false)
 
   return (
     <article className="flex flex-wrap items-center gap-3 p-4">
@@ -189,9 +191,13 @@ function ChannelRow({ channel }: { channel: Channel }) {
             : "Pending verification"
         }}
       />
+      {channelActions.verify.available(channel) && (
+        <Button variant="secondary" size="sm" onClick={() => verify(true)}>{channelActions.verify.label}</Button>
+      )}
       {channelActions.disable.available(channel) && (
         <Button variant="ghost" size="sm" onClick={() => confirm(true)}>{channelActions.disable.label}</Button>
       )}
+      {verifying && <VerifyChannel channel={channel} close={() => verify(false)} />}
       {confirming && <DisableChannel channel={channel} close={() => confirm(false)} />}
     </article>
   )
@@ -261,7 +267,15 @@ export function NotificationsScreen() {
       {(channels) => (
         <PageColumn kind="panels" className="grid gap-6 pb-16">
           <section className="grid gap-3">
-            <PageHeader title="Delivery channels" actions={<ConnectTelegram />} />
+            <PageHeader
+              title="Delivery channels"
+              actions={
+                <>
+                  <AddEmailChannel />
+                  <ConnectTelegram />
+                </>
+              }
+            />
             <div className="rounded-xl border border-hairline divide-y divide-hairline">
               <a href={href("inbox")} className="focus-ring flex items-center gap-3 rounded-t-xl p-4 hover:bg-hover">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-solid/10 text-accent">

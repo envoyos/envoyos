@@ -27,7 +27,7 @@ export const settingsPages = {
     label: "Notifications",
     icon: BellIcon,
     section: "Workspace",
-    description: "Connect a private Telegram chat and review your delivery channels.",
+    description: "Add an email address, connect a private Telegram chat and review your delivery channels.",
     records: false
   },
   services: {

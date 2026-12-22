@@ -24,6 +24,13 @@ export const ruleActions = {
  * @since 0.0.1
  */
 export const channelActions = {
+  verify: {
+    label: "Enter code",
+    receipt: "Channel verified",
+    danger: false,
+    available: (channel) =>
+      channel.verified === null && channel.disabled === null && (channel.kind === "email" || channel.kind === "sms")
+  },
   disable: {
     label: "Disable channel",
     receipt: "Channel disabled",

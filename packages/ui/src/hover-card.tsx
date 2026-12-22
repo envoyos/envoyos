@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/hover-card"
 
 import { cn } from "./lib/cn.ts"
-import { floatingSurface } from "./lib/overlays-styles.ts"
+import { floatingSurface, HOVER_OFFSET } from "./lib/overlays-styles.ts"
 
 export type HoverCardProps = ComponentProps<typeof HoverCardRoot>
 
@@ -51,7 +51,7 @@ export type HoverCardContentProps =
 export function HoverCardContent({
   className,
   children,
-  sideOffset = 10,
+  sideOffset = HOVER_OFFSET,
   collisionPadding = 12,
   arrow = false,
   ...props

@@ -14,7 +14,7 @@ import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { cn } from "./lib/cn.ts"
-import { floatingSurface, iconCloseButton, sheetPresentation } from "./lib/overlays-styles.ts"
+import { floatingSurface, iconCloseButton, POPUP_OFFSET, sheetPresentation } from "./lib/overlays-styles.ts"
 
 type ButtonLook = VariantProps<typeof buttonVariants>
 
@@ -76,7 +76,7 @@ export type PopoverContentProps =
 export function PopoverContent({
   className,
   children,
-  sideOffset = 8,
+  sideOffset = POPUP_OFFSET,
   collisionPadding = 12,
   arrow = false,
   showClose = false,

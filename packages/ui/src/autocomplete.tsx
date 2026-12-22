@@ -17,6 +17,7 @@ import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
+import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldFocusWithin,
   fieldHover,
@@ -65,10 +66,13 @@ export type AutocompleteInputProps = Classed<ComponentProps<typeof AutocompleteI
   readonly search?: boolean
   /** A clear button that appears once there is text. */
   readonly clearable?: boolean
+  /** Styles the text input inside the field; `className` styles the field itself. */
+  readonly inputClassName?: string
 }
 
 export function AutocompleteInput({
   className,
+  inputClassName,
   search = true,
   clearable = true,
   ...props
@@ -80,7 +84,8 @@ export function AutocompleteInput({
       className={cn(
         "flex h-8 pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-md bg-panel shadow-hairline px-3 text-fg transition-[background-color,box-shadow] duration-150",
         fieldHover,
-        fieldFocusWithin
+        fieldFocusWithin,
+        className
       )}
     >
       {search ? <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-icon" /> : null}
@@ -88,7 +93,7 @@ export function AutocompleteInput({
         {...props}
         className={cn(
           "min-w-0 flex-1 bg-transparent text-[13px] pointer-coarse:text-base text-fg outline-none placeholder:text-fg-subtle",
-          className
+          inputClassName
         )}
       />
       {clearable ?
@@ -108,7 +113,7 @@ export function AutocompleteInput({
 export function AutocompleteContent({
   className,
   children,
-  sideOffset = 6,
+  sideOffset = POPUP_OFFSET,
   ...props
 }: Classed<Omit<ComponentProps<typeof AutocompleteContentPrimitive>, "children">> & {
   readonly children?: ReactNode

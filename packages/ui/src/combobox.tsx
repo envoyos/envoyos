@@ -22,6 +22,7 @@ import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
+import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldFocusWithin,
   fieldHover,
@@ -213,7 +214,7 @@ export function ComboboxValueChips() {
 export function ComboboxContent({
   className,
   children,
-  sideOffset = 6,
+  sideOffset = POPUP_OFFSET,
   ...props
 }: Classed<Omit<ComponentProps<typeof ComboboxContentPrimitive>, "children">> & {
   readonly children?: ReactNode

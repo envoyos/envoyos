@@ -90,15 +90,20 @@ export function AccordionTrigger({ className, children, icon, ...props }: Accord
   )
 }
 
+/** `className` styles the animated panel; `panelClassName` styles the padded box inside it that holds the content. */
 export function AccordionPanel({
   className,
+  panelClassName,
   children,
   ...props
-}: WithNode<ComponentProps<typeof AccordionPanelPrimitive>>) {
+}: WithNode<ComponentProps<typeof AccordionPanelPrimitive>> & { readonly panelClassName?: string }) {
   return (
     <AccordionPanelPrimitive
       {...props}
-      className="h-(--accordion-panel-height) overflow-hidden opacity-100 transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
+      className={cn(
+        "h-(--accordion-panel-height) overflow-hidden opacity-100 transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none",
+        className
+      )}
     >
       <div
         className={cn(
@@ -106,7 +111,7 @@ export function AccordionPanel({
           "group-data-[variant=cards]/accordion:px-6 group-data-[variant=cards]/accordion:pb-6",
           "group-data-[variant=grouped]/accordion:px-4 group-data-[variant=grouped]/accordion:pb-4",
           "group-data-[variant=plain]/accordion:pb-4",
-          className
+          panelClassName
         )}
       >
         {children}

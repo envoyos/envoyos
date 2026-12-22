@@ -9,7 +9,7 @@ import {
 } from "@ui-sdk/react/tooltip"
 
 import { cn } from "./lib/cn.ts"
-import { tooltipSurface } from "./lib/overlays-styles.ts"
+import { POPUP_OFFSET, tooltipSurface } from "./lib/overlays-styles.ts"
 
 export type TooltipProps = ComponentProps<typeof TooltipRoot>
 
@@ -46,7 +46,7 @@ export type TooltipContentProps =
 export function TooltipContent({
   className,
   children,
-  sideOffset = 6,
+  sideOffset = POPUP_OFFSET,
   collisionPadding = 8,
   arrow = false,
   showShortcut = false,

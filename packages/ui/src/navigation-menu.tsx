@@ -13,6 +13,7 @@ import {
 import { ChevronDownIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
+import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 
 type Classed<T> = Omit<T, "className"> & { readonly className?: string }
 
@@ -20,7 +21,7 @@ type Classed<T> = Omit<T, "className"> & { readonly className?: string }
 export function NavigationMenu({
   className,
   children,
-  sideOffset = 8,
+  sideOffset = POPUP_OFFSET,
   ...props
 }: Classed<Omit<ComponentProps<typeof NavigationMenuRoot>, "children">> & {
   readonly children?: ReactNode

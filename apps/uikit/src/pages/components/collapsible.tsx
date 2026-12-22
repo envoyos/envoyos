@@ -135,7 +135,7 @@ export default function CollapsiblePage() {
             </div>
             <Collapsible className="mt-2">
               <CollapsibleTrigger>Advanced</CollapsibleTrigger>
-              <CollapsiblePanel className="pt-3">
+              <CollapsiblePanel panelClassName="pt-3">
                 <div className="flex flex-col gap-2 text-[15px]">
                   <SettingSwitch id="backups" title="Automatic backups every 15 minutes" defaultChecked />
                   <SettingSwitch id="summary" title="Daily summary at 08:00" defaultChecked={false} />

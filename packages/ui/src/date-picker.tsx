@@ -21,7 +21,7 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.
 import { calendarGridClass, dayClass, navButton, weekdayClass } from "./calendar.tsx"
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
-import { floatingSurface } from "./lib/overlays-styles.ts"
+import { floatingSurface, POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import { fieldFocusWithin, fieldHover } from "./lib/select-styles.ts"
 
 type RootProps = ComponentProps<typeof DatePickerRoot>
@@ -157,7 +157,7 @@ export type DatePickerContentProps =
 export function DatePickerContent({
   className,
   presets,
-  sideOffset = 8,
+  sideOffset = POPUP_OFFSET,
   align = "start",
   ...props
 }: DatePickerContentProps) {

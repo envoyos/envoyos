@@ -41,7 +41,7 @@ export function AccessOption({ children, icon, name, page, onPageChange, subtitl
         </span>
         <ChevronRight size={15} />
       </CollapsibleTrigger>
-      <CollapsiblePanel keepMounted className="grid min-w-0 gap-2.5">
+      <CollapsiblePanel keepMounted panelClassName="grid min-w-0 gap-2.5">
         {children}
       </CollapsiblePanel>
     </Collapsible>

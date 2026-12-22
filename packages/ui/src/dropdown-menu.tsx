@@ -23,13 +23,20 @@ import { CheckIcon } from "./icons.tsx"
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
-import { menuItem, menuLabel, menuSeparator, menuSurface, sheetPresentation } from "./lib/overlays-styles.ts"
+import {
+  menuItem,
+  menuLabel,
+  menuSeparator,
+  menuSurface,
+  POPUP_OFFSET,
+  sheetPresentation
+} from "./lib/overlays-styles.ts"
 
 /**
  * `theme` follows the page (white in light, raised grey in dark). `dark` keeps the menu dark in both
- * themes by re-valuing the tokens inside it. `light` is the old name for `theme`.
+ * themes by re-valuing the tokens inside it.
  */
-export type MenuTone = "theme" | "dark" | "light"
+export type MenuTone = "theme" | "dark"
 
 const ToneContext = createContext<MenuTone>("theme")
 
@@ -114,7 +121,7 @@ export function DropdownMenuContent({
   className,
   children,
   tone = "theme",
-  sideOffset = 4,
+  sideOffset = POPUP_OFFSET,
   collisionPadding = 8,
   ...props
 }: DropdownMenuContentProps) {

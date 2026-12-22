@@ -19,6 +19,7 @@ import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
+import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldTrigger,
   listCheck,
@@ -93,7 +94,7 @@ export type SelectContentProps =
 export function SelectContent({
   className,
   children,
-  sideOffset = 6,
+  sideOffset = POPUP_OFFSET,
   ...props
 }: SelectContentProps) {
   return (

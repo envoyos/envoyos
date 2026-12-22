@@ -37,7 +37,7 @@ export type DialogTriggerProps =
  */
 export function DialogTrigger({
   className,
-  variant,
+  variant = "secondary",
   size,
   shape,
   block,

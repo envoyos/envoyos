@@ -53,17 +53,22 @@ export function CollapsibleTrigger({
   )
 }
 
+/** `className` styles the animated panel; `panelClassName` styles the box inside it that holds the content. */
 export function CollapsiblePanel({
   className,
+  panelClassName,
   children,
   ...props
-}: WithNode<ComponentProps<typeof CollapsiblePanelPrimitive>>) {
+}: WithNode<ComponentProps<typeof CollapsiblePanelPrimitive>> & { readonly panelClassName?: string }) {
   return (
     <CollapsiblePanelPrimitive
       {...props}
-      className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity,filter] duration-300 ease-snappy starting:h-0 starting:opacity-0 starting:blur-[2px] ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
+      className={cn(
+        "h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity,filter] duration-300 ease-snappy starting:h-0 starting:opacity-0 starting:blur-[2px] ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none",
+        className
+      )}
     >
-      <div className={className}>{children}</div>
+      <div className={panelClassName}>{children}</div>
     </CollapsiblePanelPrimitive>
   )
 }

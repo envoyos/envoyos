@@ -42,7 +42,8 @@ export type AlertDialogTriggerProps =
 
 /**
  * Opens the alert dialog. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
- * and `block` apply only without it.
+ * and `block` apply only without it. Unlike the other triggers, which default to `secondary`, it defaults to
+ * `danger-soft`, because an alert dialog asks about something that can't be undone.
  */
 export function AlertDialogTrigger({
   className,

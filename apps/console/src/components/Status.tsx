@@ -77,9 +77,12 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
     ["planned", ["scheduled"]],
     ["backlog", ["queued"]],
     ["paused", ["archived", "inactive"]]
-  ] as const).flatMap(([kind, names]) => names.map((name) => [name, kind])).concat(
+  ] as const).flatMap(([kind, names]) => names.map((name): readonly [string, StatusKind] => [name, kind])).concat(
     [runStatusKinds, stepStateKinds, workerStateKinds, backupOutcomeKinds].flatMap((kinds) =>
-      Object.entries(kinds).map(([name, kind]) => [name.toLowerCase().replaceAll(" ", "_"), kind])
+      Object.entries(kinds).map(([name, kind]): readonly [string, StatusKind] => [
+        name.toLowerCase().replaceAll(" ", "_"),
+        kind
+      ])
     )
   )
 )

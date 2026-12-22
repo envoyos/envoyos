@@ -1,12 +1,14 @@
 {
-  "source": "Provisional, 2026-12-22, from pre-split CI step times (8 main runs, setup p50 21 s, p95 27 s) and local command times (Apple M3 Pro): p50 = setup + warm-cache work, p95 = setup + 2x cold-cache work; database, consumer and browser from their CI job times, browser plus 25 s for the accessibility scan. Each limit is 1.25x that estimate. Reset from five main runs after the split.",
-  "wall": { "p50": 305, "p95": 330 },
+  "source": "Provisional, 2026-12-23, from pre-split CI step times (8 main runs, setup p50 21 s, p95 27 s) and local command times (Apple M3 Pro): p50 = setup + warm-cache work, p95 = setup + 2x cold-cache work; database and consumer from their CI job times. The browser job split into browser-kit (no stack, about 40 s of kit tests) and two browser-system shards (stack start about 95 s, half the system tests each). Each limit is 1.25x that estimate. Reset from five main runs after the split.",
+  "wall": { "p50": 230, "p95": 260 },
   "jobs": {
     "static": { "p50": 40, "p95": 65 },
     "unit": { "p50": 90, "p95": 175 },
     "build": { "p50": 100, "p95": 230 },
     "database": { "p50": 120, "p95": 150 },
     "consumer": { "p50": 105, "p95": 115 },
-    "browser": { "p50": 300, "p95": 325 }
+    "browser-kit": { "p50": 120, "p95": 140 },
+    "browser-system (1/2)": { "p50": 225, "p95": 250 },
+    "browser-system (2/2)": { "p50": 225, "p95": 250 }
   }
 }

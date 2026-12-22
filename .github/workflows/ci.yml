@@ -31,7 +31,8 @@ jobs:
       - run: pnpm circular
       - run: pnpm conventions
       - run: pnpm topology:check
-      # tsc and tsrs stamp their build info with different compiler versions, so each keeps its own cache.
+      # tsc accepts the build info tsrs writes, so a shared cache would let the build job skip its own check.
+      # Each compiler keeps a separate cache, and CI runs both.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: &tsc-paths |
@@ -89,7 +90,7 @@ jobs:
         run: bash scripts/test/Distribution.sh
       - run: sh scripts/test/ReleaseTrain.sh
       - run: bash scripts/test/Npm.sh
-      # tsc and tsrs stamp their build info with different compiler versions, so each keeps its own cache.
+      # Only tsc writes this cache, so pnpm build type-checks every changed project itself.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: *tsc-paths
@@ -133,9 +134,32 @@ jobs:
         uses: ./.github/actions/setup
       - name: Install the packed packages in a consumer project (${{ steps.setup.outputs.cache }})
         run: pnpm test:consumer
-  browser:
+  browser-kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+      - name: Install Chromium (${{ steps.setup.outputs.cache }})
+        run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
+      # The kit project starts its own catalog server and needs no stack. The port only satisfies the settings.
+      - name: Check the UI kit catalog
+        env:
+          HTTPS_PORT: "22443"
+        run: pnpm test:browser --project kit
+  # Each shard starts its own disposable stack, because the stack accepts one owner enrollment. Shards split
+  # the system project's test groups, and the serial Identity journey stays whole in one of them.
+  browser-system:
+    name: browser-system (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +172,7 @@ jobs:
       - name: Exercise identity, storage and workspace services with a loopback model
         env:
           HTTPS_PORT: "22443"
+          SHARD: ${{ matrix.shard }}
         run: |
           node apps/e2e/fixtures/ModelReceiver.mjs &
           model=$!
@@ -164,4 +189,4 @@ jobs:
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP
-          TEST_AI_FIXTURES=true TEST_TOOL_FIXTURES=true pnpm test:browser
+          TEST_AI_FIXTURES=true TEST_TOOL_FIXTURES=true pnpm test:browser --project system --shard "$SHARD/2"

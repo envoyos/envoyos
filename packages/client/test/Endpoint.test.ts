@@ -1,3 +1,6 @@
+/**
+ * How endpoint calls map declared and undeclared error responses.
+ */
 import { assert, it } from "@effect/vitest"
 import { identityShare } from "@envoyos/api/IdentityShare"
 import { Effect } from "effect"

@@ -1,3 +1,6 @@
+/**
+ * How API connection atoms treat 401, 403 and preview transports.
+ */
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Layer } from "effect"

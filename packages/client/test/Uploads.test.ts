@@ -1,3 +1,6 @@
+/**
+ * How resumable uploads recover from a lost reservation.
+ */
 import { assert, it } from "@effect/vitest"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"

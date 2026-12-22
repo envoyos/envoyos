@@ -1,19 +1,20 @@
 import { Reorder, useDragControls, useReducedMotion } from "motion/react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useId, useState } from "react"
 
 interface ListProps {
-  label: string
-  values: Array<string>
-  change: (order: Array<string>) => void
-  name: (value: string) => string
-  children: (value: string, handle: ReactNode) => ReactNode
+  readonly label: string
+  readonly values: ReadonlyArray<string>
+  readonly change: (order: Array<string>) => void
+  readonly name: (value: string) => string
+  readonly children: (value: string, handle: ReactNode) => ReactNode
 }
 
-function Row({ value, label, move, children }: {
-  value: string
-  label: string
-  move: (delta: number) => void
-  children: ListProps["children"]
+function Row({ value, label, hint, move, children }: {
+  readonly value: string
+  readonly label: string
+  readonly hint: string
+  readonly move: (delta: number) => void
+  readonly children: ListProps["children"]
 }) {
   const controls = useDragControls()
   const reduced = useReducedMotion()
@@ -21,7 +22,7 @@ function Row({ value, label, move, children }: {
     <button
       type="button"
       aria-label={"Reorder " + label}
-      aria-description="Drag or use the up and down arrow keys."
+      aria-describedby={hint}
       className="focus-ring grid h-8 w-6 shrink-0 touch-none cursor-grab! place-items-center rounded-md text-icon-muted hover:bg-hover hover:text-fg active:cursor-grabbing!"
       onPointerDown={(event) => controls.start(event)}
       onKeyDown={(event) => {
@@ -58,14 +59,17 @@ function Row({ value, label, move, children }: {
 /** Limit dragging to the handle so controls inside a row stay interactive. */
 export function ReorderList({ label, values, change, name, children }: ListProps) {
   const [announcement, announce] = useState("")
+  const hint = useId()
   return (
     <>
-      <Reorder.Group axis="y" aria-label={label} values={values} onReorder={change}>
+      {/* Motion reads the order and never writes to it. */}
+      <Reorder.Group axis="y" aria-label={label} values={values as Array<string>} onReorder={change}>
         {values.map((value, index) => (
           <Row
             key={value}
             value={value}
             label={name(value)}
+            hint={hint}
             move={(delta) => {
               const target = index + delta
               if (target < 0 || target >= values.length) return
@@ -80,6 +84,8 @@ export function ReorderList({ label, values, change, name, children }: ListProps
           </Row>
         ))}
       </Reorder.Group>
+      {/* Hidden from reading order; aria-describedby still reads it on each handle. */}
+      <span id={hint} hidden>Drag or use the up and down arrow keys.</span>
       <span role="status" className="sr-only">{announcement}</span>
     </>
   )

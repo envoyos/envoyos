@@ -5,7 +5,8 @@
  */
 
 /**
- * Amounts must be integers in the indicated unit. Held amounts include uncertain charges.
+ * Amounts must be integers in the indicated unit. Held amounts include uncertain charges. `unresolved` reports
+ * those charges and does not change `assess`.
  * @stability unstable
  * @category models
  * @since 0.0.1

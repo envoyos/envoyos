@@ -1,6 +1,5 @@
 /**
  * Runs the workspace checks at once and reports every failure, not only the first.
- *
  * @stability unstable
  * @since 0.0.1
  */

@@ -3,7 +3,6 @@
  *
  * Run it from the repository root after changing a provider operation. It writes one JSON line per operation, with no
  * trailing newline, for the Console preview to decode at load time.
- *
  * @stability unstable
  * @since 0.0.1
  */

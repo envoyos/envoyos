@@ -1,6 +1,5 @@
 /**
  * Copy private maps for an explicit release to the operator's mounted symbol store.
- *
  * @stability unstable
  * @since 0.0.1
  */

@@ -35,7 +35,10 @@ const services = Config.all({
   VALKEY_PASSWORD: Config.schema(secret, "VALKEY_PASSWORD")
 })
 
-/** @internal */
+/**
+ * Reads or creates this checkout's development ports and credentials, and names its Compose project.
+ * @internal
+ */
 export const configure = Effect.fn("Dev.configure")(function*(connected: boolean) {
   const config = connected ? appsConfig : ".env.dev.local"
   const fs = yield* FileSystem.FileSystem
@@ -88,7 +91,10 @@ export const configure = Effect.fn("Dev.configure")(function*(connected: boolean
   return { project, config, settings: { ...settings, HTTPS_PORT: https, DEV_API_PORT: api } }
 })
 
-/** @internal */
+/**
+ * The environment for a local Docker context, refusing a remote context or `DOCKER_HOST`.
+ * @internal
+ */
 export const localDocker = Effect.gen(function*() {
   const socket = yield* docker(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"])
   const override = yield* Config.String("DOCKER_HOST").pipe(Config.withDefault(""))
@@ -104,5 +110,8 @@ export const localDocker = Effect.gen(function*() {
   }
 })
 
-/** @internal */
+/**
+ * A configured development checkout.
+ * @internal
+ */
 export type Checkout = Effect.Success<ReturnType<typeof configure>>

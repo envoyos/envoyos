@@ -1,6 +1,5 @@
 /**
  * Workspace dependency rules for browser bundles, server modules and SDK packages.
- *
  * @stability unstable
  * @since 0.0.1
  */

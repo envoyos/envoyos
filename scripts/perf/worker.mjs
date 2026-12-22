@@ -1,3 +1,6 @@
+/**
+ * The sample worker the benchmark apps run. It serves `sample.task` with `SAMPLE_CAPACITY` attempts at once.
+ */
 import { run } from "@envoyos/runtime/Worker"
 import { Config, Effect } from "effect"
 import { FetchHttpClient } from "effect/http"

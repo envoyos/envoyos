@@ -31,7 +31,10 @@ function extensionOrigin(key: string) {
   return "chrome-extension://" + id.replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)))
 }
 
-/** @internal */
+/**
+ * Builds a Docker image target, failing with the build's exit code.
+ * @internal
+ */
 export const buildImage = Effect.fn("Dev.buildImage")(function*(
   tag: string,
   directory: string,
@@ -58,7 +61,10 @@ export const buildImage = Effect.fn("Dev.buildImage")(function*(
   }
 })
 
-/** @internal */
+/**
+ * Builds a local SDK web app and reads its declaration from the image.
+ * @internal
+ */
 export const discover = Effect.fn("Dev.discover")(function*(
   directory: string,
   tag: string,
@@ -97,7 +103,10 @@ export const discover = Effect.fn("Dev.discover")(function*(
   return yield* localApplication({ root, tag, image, port, vault }, output.split("\n").at(-1))
 })
 
-/** @internal */
+/**
+ * Turns a local app's declaration into a release with stable per-checkout identity and credentials.
+ * @internal
+ */
 export const localApplication = Effect.fnUntraced(function*(
   { root, tag, image, port, vault }: {
     root: string
@@ -161,20 +170,29 @@ export const localApplication = Effect.fnUntraced(function*(
   }
 })
 
-/** @internal */
+/**
+ * A discovered local app.
+ * @internal
+ */
 export type LocalApp = Effect.Success<ReturnType<typeof discover>>
 
 const sql = (project: string, database: string, query: string) =>
   psql(project + "-postgres-1", database, query, { user: "workspace" })
 
-/** @internal */
+/**
+ * The database URL of a local app's runtime role, or of its migration role.
+ * @internal
+ */
 export function databaseUrl(app: LocalApp, migration = false) {
   const name = databaseName(app.id)
   const login = migration ? name + "_m:" + Redacted.value(app.migrator) : name + ":" + Redacted.value(app.password)
   return "postgresql://" + login + "@postgres/" + name
 }
 
-/** @internal */
+/**
+ * Provisions a local app's database and roles, then runs its migrations.
+ * @internal
+ */
 export const prepare = Effect.fn("Dev.prepare")(function*(project: string, app: LocalApp) {
   const { id, password, migrator, connections } = app
   yield* provision(
@@ -215,7 +233,10 @@ export const prepare = Effect.fn("Dev.prepare")(function*(project: string, app: 
   yield* sql(project, databaseName(id), "REVOKE INSERT, UPDATE, DELETE ON app_migrations FROM " + databaseName(id))
 })
 
-/** @internal */
+/**
+ * Registers the local apps as installations and marks other local installations unhealthy.
+ * @internal
+ */
 export const register = Effect.fn("Dev.register")(function*(project: string, apps: ReadonlyArray<LocalApp>) {
   const statements = apps.map(({ id, slug, origin, release, credential }) => {
     const descriptor = JSON.stringify(release)

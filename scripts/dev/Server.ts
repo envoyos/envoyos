@@ -30,7 +30,10 @@ const available = (host: string, port: string) =>
     })
   })
 
-/** @internal */
+/**
+ * Chooses the address the server binds and the upstream that containers use to reach it.
+ * @internal
+ */
 export const address = Effect.fn("Dev.address")(function*(port: string) {
   let bind = "127.0.0.1"
   if (process.platform === "linux") {
@@ -112,7 +115,10 @@ const node = (file: "main" | "Bootstrap" | "Migrate", env: Environment, args: Ar
     ...args
   ], { env, extendEnv: false, stdout: "inherit", stderr: "inherit", forceKillAfter: "12 seconds" })
 
-/** @internal */
+/**
+ * Runs the owner enrollment bootstrap against the development database.
+ * @internal
+ */
 export const enroll = Effect.fn("Dev.enroll")(function*(
   { config, settings }: Checkout,
   environment: Record<string, string>,
@@ -133,7 +139,10 @@ export const enroll = Effect.fn("Dev.enroll")(function*(
   }
 })
 
-/** @internal */
+/**
+ * Migrates the core database, then runs the server in watch mode.
+ * @internal
+ */
 export const startServer = Effect.fn("Dev.startServer")(function*(
   { project, config, settings }: Checkout,
   environment: Record<string, string>,

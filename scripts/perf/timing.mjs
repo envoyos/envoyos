@@ -1,7 +1,11 @@
+/**
+ * Per-request timing counters preloaded into the benchmark images with `--import`.
+ */
 // Loaded only in the disposable images. Never capture URL, SQL, arguments or response bodies.
 import { randomUUID } from "node:crypto"
 import { Server } from "node:http"
 import { registerHooks } from "node:module"
+
 // Keyed by the Node request so work is charged to the request whose fiber runs it, not to whichever request
 // scheduled a shared batch.
 const counters = new WeakMap()

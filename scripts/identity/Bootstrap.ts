@@ -1,6 +1,5 @@
 /**
  * Initial owner enrollment from a trusted terminal.
- *
  * @stability unstable
  * @since 0.0.1
  */

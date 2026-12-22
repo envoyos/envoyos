@@ -1,6 +1,5 @@
 /**
  * CI latency budgets for successful pushes to the main branch.
- *
  * @stability unstable
  * @since 0.0.1
  */
@@ -41,7 +40,7 @@ const Limit = Schema.Struct({ p50: Schema.Number, p95: Schema.Number })
  *
  * @stability unstable
  * @category models
- * @since 0.1.0
+ * @since 0.0.1
  */
 export const Budget = Schema.Struct({
   source: Schema.String,
@@ -54,7 +53,7 @@ export const Budget = Schema.Struct({
  *
  * @stability unstable
  * @category models
- * @since 0.1.0
+ * @since 0.0.1
  */
 export type Budget = typeof Budget.Type
 
@@ -117,7 +116,7 @@ const measure = (job: typeof Job.Type) => {
  *
  * @stability unstable
  * @category constructors
- * @since 0.1.0
+ * @since 0.0.1
  */
 export const summarize = (values: ReadonlyArray<number>) => {
   const sorted = [...values].sort((a, b) => a - b)
@@ -137,7 +136,7 @@ type Percentiles = { readonly p50: number; readonly p95: number }
  *
  * @stability unstable
  * @category constructors
- * @since 0.1.0
+ * @since 0.0.1
  */
 export const overBudget = (
   budget: Budget,

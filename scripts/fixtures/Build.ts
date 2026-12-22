@@ -1,6 +1,5 @@
 /**
  * Static fixture builds consumed by local development and release staging.
- *
  * @stability unstable
  * @since 0.0.1
  */

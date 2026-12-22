@@ -1,6 +1,5 @@
 /**
  * Start the checkout services and supervise the local API.
- *
  * @stability unstable
  * @since 0.0.1
  */

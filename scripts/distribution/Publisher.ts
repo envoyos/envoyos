@@ -93,7 +93,10 @@ export function fillImages(template: string, images: Readonly<Record<string, str
     : Effect.succeed(filled)
 }
 
-/** @internal */
+/**
+ * The release version, repository, public key and installer script that every signing step shares.
+ * @internal
+ */
 export const publisher = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const version = yield* Config.NonEmptyString("VERSION")

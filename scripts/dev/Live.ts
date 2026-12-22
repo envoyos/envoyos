@@ -55,7 +55,10 @@ const vite = Effect.fnUntraced(function*(
   }
 })
 
-/** @internal */
+/**
+ * Builds the Compose overlay that runs the local apps beside the development stack.
+ * @internal
+ */
 export const overlay = Effect.fn("Dev.overlay")(
   function*(project: string, apps: ReadonlyArray<LocalApp>, port: string, seed: boolean) {
     const path = yield* Path.Path
@@ -137,7 +140,10 @@ function frontend(service: string) {
     }`
 }
 
-/** @internal */
+/**
+ * Builds the Caddy routes that send each public development origin to its Vite process.
+ * @internal
+ */
 export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
   const routes = system.map((site) => {
     const paths = site === "home"

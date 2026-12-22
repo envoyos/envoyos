@@ -588,6 +588,9 @@ importers:
 
   apps/share:
     dependencies:
+      '@effect/atom-react':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
       '@envoyos/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -600,9 +603,15 @@ importers:
       '@envoyos/react-host':
         specifier: workspace:*
         version: link:../../packages/react-host
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tanstack/react-form':
+        specifier: 1.33.6
+        version: 1.33.6(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3

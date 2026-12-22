@@ -1,12 +1,14 @@
 /**
- * Local share scenarios without live credentials.
+ * Local share scenarios without live credentials. Each scenario hands a fixed screen state to the live screen.
  * @stability unstable
  * @since 0.0.1
  */
 import { PreviewPanel } from "@envoyos/react-host/Preview"
-import { useLayoutEffect, useRef } from "react"
+import { useState } from "react"
 
-import { scanLimit, showCollection, showFileInfo, uploadFailure } from "../features/share/presentation.ts"
+import type { ShareActions } from "../features/share/hooks/useShareState.ts"
+import { uploadFailure } from "../features/share/model/presentation.ts"
+import { type Grant, idleUpload, Item, type Progress, ShareState, Upload } from "../features/share/model/shareState.ts"
 import { ShareScreen } from "../features/share/screens/ShareScreen.tsx"
 
 /** @internal */
@@ -33,175 +35,134 @@ Review the release checklist before Friday.
 2. Confirm the support links in the welcome email.
 3. Send the final release notes to the team.`
 
-const sample = (name: string, text: string) => ({
-  name,
-  href: "data:text/plain;charset=utf-8," + encodeURIComponent(text)
+const sample = (text: string) => "data:text/plain;charset=utf-8," + encodeURIComponent(text)
+
+const grant = (actions: Grant["actions"], fields: Partial<Grant> = {}): Grant => ({
+  session: "preview",
+  actions,
+  ...fields
 })
 
+const file = {
+  id: "00000000-0000-4000-8000-000000000001",
+  name: "Project notes.txt",
+  bytes: new Blob([notes]).size,
+  mediaType: "text/plain"
+}
+
+const ready = (actions: Grant["actions"], item: Item, fields?: Partial<Grant>) =>
+  ShareState.Ready({ grant: grant(actions, fields), item, loading: false })
+
+const drop = grant(["upload"], { drop: true, dropId: "00000000-0000-4000-8000-000000000002" })
+
+const collection = (entries: ReadonlyArray<{ name: string; text: string }>) =>
+  ready(
+    ["preview", "download"],
+    Item.Collection({ entries: entries.map(({ name, text }) => ({ name, href: sample(text) })) }),
+    {
+      collectionId: "00000000-0000-4000-8000-000000000003"
+    }
+  )
+
+const uploading: Progress = { phase: "uploading", transferred: 64, total: 100 }
+
+const states: Record<keyof typeof scenarios, ShareState> = {
+  share: ShareState.NeedsPassphrase({ attempts: 0 }),
+  file: ready(["preview", "download"], Item.File({ file, text: notes }), { file }),
+  text: ready(["preview", "download"], Item.Text({ content: "Meet at the north entrance at 10." })),
+  document: ready(
+    ["preview", "comment"],
+    Item.Document({
+      view: {
+        revision: "a".repeat(64),
+        title: "Trip itinerary",
+        content:
+          "Meet at the station at 10. We’ll take the train to the coast.\n\nBring a light jacket for the walk back along the beach."
+      }
+    }),
+    { document: true }
+  ),
+  collection: collection([
+    { name: "Project notes.txt", text: notes },
+    { name: "Agenda.txt", text: "Review the release checklist." },
+    { name: "Contacts.txt", text: "Contact the project owner for an invitation." }
+  ]),
+  empty: collection([]),
+  drop: ShareState.Ready({ grant: drop, item: Item.Drop(), loading: false }),
+  uploading: ShareState.Uploading({ grant: drop, progress: uploading }),
+  unscannable: ShareState.Ready({ grant: drop, item: Item.Drop(), loading: false }),
+  upload: ready(["upload"], Item.Text({})),
+  expired: ShareState.Expired(),
+  retry: ShareState.Unverified({
+    grant: grant(["preview", "download"], { file }),
+    item: Item.File({ file, text: notes })
+  })
+}
+
+const open = (next: string) => location.assign("?preview=" + next)
+
 /**
- * Render sample data without mounting the account or share client.
+ * Render a scenario's state. Actions stay in the browser: nothing is sent.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function Preview({ scenario }: { scenario: string }) {
-  const content = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState(states[scenario as keyof typeof scenarios] ?? states.share)
+  const [notice, setNotice] = useState<string | undefined>(
+    scenario === "unscannable" ? uploadFailure("PayloadTooLarge") : undefined
+  )
+  const upload = state._tag === "Uploading"
+    ? Upload.Running({ progress: state.progress })
+    : state._tag === "UploadPaused"
+    ? Upload.Paused({ progress: state.progress })
+    : idleUpload
+  const sent = (content: string) => {
+    setNotice(content ? "Preview only. Nothing was sent." : undefined)
+    return Promise.resolve(!!content)
+  }
 
-  useLayoutEffect(() => bindExample(content.current!, scenario), [scenario])
+  const actions: ShareActions = {
+    open: () => open("file"),
+    retryPreview: () => open(scenario),
+    verify: () => open("file"),
+    download: () => {
+      const link = document.createElement("a")
+
+      link.href = sample("item" in state && state.item._tag === "Text" ? state.item.content ?? "" : "")
+      link.download = "shared.txt"
+      link.click()
+    },
+    sendText: sent,
+    comment: sent,
+    chooseFile: () => setNotice(undefined),
+    sendFile: () => setNotice("Preview complete. No file was sent."),
+    pause: () => {
+      if (state._tag === "Uploading") {
+        setState(ShareState.UploadPaused({ grant: state.grant, progress: state.progress }))
+      }
+    },
+    discard: () => open("drop")
+  }
 
   return (
     <>
-      <div key={scenario} ref={content}>
-        <ShareScreen example={scenario === "uploading" ? new File([notes], "Project notes.txt") : undefined} />
-      </div>
+      <ShareScreen
+        key={scenario}
+        state={state}
+        upload={upload}
+        notice={notice}
+        busy={false}
+        concealed={false}
+        actions={actions}
+        links={{
+          fileHref: () => sample(notes),
+          signIn: "?preview=share",
+          onSignIn: () => setNotice("You can open this sample without signing in."),
+          example: scenario === "uploading" ? new File([notes], "Project notes.txt") : undefined
+        }}
+      />
       <PreviewPanel app="Share" scenarios={scenarios} state={scenario} />
     </>
   )
-}
-
-function bindExample(root: HTMLElement, state: string) {
-  const open = (next: string) => location.assign("?preview=" + next)
-  const target = (id: string) => root.querySelector<HTMLElement>("#" + id)!
-  const controls = root.querySelector<HTMLFieldSetElement>("#controls")!
-  const transfer = root.querySelector<HTMLProgressElement>("#transfer")!
-  const message = target("message")
-  const events = new AbortController()
-  const { signal } = events
-
-  target("redeem").hidden = state !== "share"
-  const login = root.querySelector<HTMLAnchorElement>("#redeem a")
-  if (login) {
-    login.href = "?preview=share"
-    login.removeAttribute("target")
-    login.addEventListener("click", (event) => {
-      event.preventDefault()
-      message.textContent = "You can open this sample without signing in."
-    }, { signal })
-  }
-
-  if (["file", "document", "text"].includes(state)) {
-    target("reader").hidden = false
-    target("version").textContent = "Fixed version"
-  }
-
-  if (state === "file") {
-    const file = sample("Project notes.txt", notes)
-
-    showFileInfo({ name: file.name, bytes: new Blob([notes]).size }, file.href)
-    target("preview").textContent = notes
-  }
-
-  if (state === "document") {
-    target("name").textContent = "Trip itinerary"
-    target("preview").textContent =
-      "Meet at the station at 10. We’ll take the train to the coast.\n\nBring a light jacket for the walk back along the beach."
-    target("comment").hidden = false
-  }
-
-  if (state === "text") {
-    target("preview").textContent = "Meet at the north entrance at 10."
-    target("download").hidden = false
-  }
-
-  if (state === "collection" || state === "empty") {
-    showCollection(
-      state === "empty" ? [] : [
-        sample("Project notes.txt", notes),
-        sample("Agenda.txt", "Review the release checklist."),
-        sample("Contacts.txt", "Contact the project owner for an invitation.")
-      ],
-      true
-    )
-  }
-
-  if (state === "upload") target("upload").hidden = false
-  if (state === "expired") {
-    controls.hidden = true
-    message.textContent = "Access ended. Ask the owner for a new link."
-  }
-
-  if (state === "retry") {
-    controls.classList.add("hidden!")
-    target("verify").hidden = false
-    message.textContent = "Couldn’t verify access. Check your connection and try again."
-    target("verify").addEventListener("click", () => open("file"), { signal })
-  }
-
-  if (state === "unscannable") {
-    target("drop").hidden = false
-    message.textContent = uploadFailure("PayloadTooLarge")
-  }
-
-  if (state === "uploading" || state === "drop") {
-    target("drop").hidden = false
-    let timer: number | undefined
-    const stop = () => {
-      window.clearInterval(timer)
-      target("pause").hidden = true
-      controls.disabled = false
-    }
-    const progress = (percent: number) => {
-      controls.disabled = true
-      target("pause").hidden = false
-      transfer.hidden = false
-      transfer.value = percent / 100
-      message.textContent = "Uploading " + percent + "%"
-    }
-
-    if (state === "uploading") progress(64)
-    signal.addEventListener("abort", stop)
-    target("source").addEventListener("change", () => {
-      transfer.hidden = true
-      target("send-label").textContent = "Send file"
-      message.textContent = ""
-    }, { signal })
-    target("drop").addEventListener("submit", (event) => {
-      event.preventDefault()
-      const selected = root.querySelector<HTMLInputElement>("#source")!.files?.[0]
-      let percent = transfer.hidden ? 0 : Math.round(transfer.value * 100)
-
-      progress(percent)
-      timer = window.setInterval(() => {
-        percent += 4
-        if (percent < 100) return progress(percent)
-
-        stop()
-        transfer.hidden = true
-        target("discard").hidden = true
-        target("send-label").textContent = "Send file"
-        root.querySelector<HTMLFormElement>("#drop")!.reset()
-        // The preview scans every file, as an installation with a scanner configured does.
-        message.textContent = selected && selected.size > scanLimit
-          ? uploadFailure("PayloadTooLarge")
-          : "Preview complete. No file was sent."
-      }, 150)
-    }, { signal })
-    target("pause").addEventListener("click", () => {
-      stop()
-      target("send-label").textContent = "Resume upload"
-      target("discard").hidden = false
-      message.textContent = "Upload paused. Resume with the same file or discard it."
-    }, { signal })
-    target("discard").addEventListener("click", () => open("drop"), { signal })
-  }
-
-  root.addEventListener("submit", (event) => {
-    if (event.defaultPrevented) return
-    event.preventDefault()
-    if (event.target instanceof HTMLFormElement && event.target.id === "redeem") return open("file")
-
-    if (event.target instanceof HTMLFormElement) event.target.reset()
-
-    message.textContent = "Preview only. Nothing was sent."
-  }, { signal })
-
-  target("download").addEventListener("click", () => {
-    const link = document.createElement("a")
-
-    link.href = sample("shared.txt", target("preview").textContent).href
-    link.download = "shared.txt"
-    link.click()
-  }, { signal })
-
-  return () => events.abort()
 }

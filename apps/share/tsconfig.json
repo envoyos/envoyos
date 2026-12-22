@@ -13,6 +13,10 @@
       "DOM.Iterable"
     ],
     "skipLibCheck": true,
+    // Atom types carry the sdk error classes through @envoyos/api. Declaration emit can name them only by this path.
+    "paths": {
+      "@envoyos/sdk/*": ["../../packages/sdk/src/*.ts"]
+    },
     "types": [
       "vite/client"
     ]
@@ -32,6 +36,9 @@
     },
     {
       "path": "../../packages/react-host"
+    },
+    {
+      "path": "../../packages/sdk"
     }
   ]
 }

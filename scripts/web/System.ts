@@ -50,7 +50,7 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
       files: 16
     }
   ],
-  share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 200704, files: 3 }],
+  share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 200704, files: 3 }],
   uikit: [{ route: "/", document: "index.html", modules: [], bytes: 308224 }]
 }
 

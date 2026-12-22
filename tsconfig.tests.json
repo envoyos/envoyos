@@ -17,6 +17,9 @@
       "path": "apps/home"
     },
     {
+      "path": "apps/share"
+    },
+    {
       "path": "packages/react"
     },
     {

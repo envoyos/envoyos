@@ -6,23 +6,36 @@
 import "./styles.css"
 import { previewState } from "@envoyos/react-host/Preview"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
-import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 
+import { useShareState } from "./features/share/hooks/useShareState.ts"
+import { ShareScreen } from "./features/share/screens/ShareScreen.tsx"
 import { Preview, scenarios } from "./preview/Preview.tsx"
 
 initializeTheme()
 
+const root = createRoot(document.getElementById("root")!)
 const state = previewState("share", scenarios)
 
+function LiveShare({ fragment }: { fragment: string }) {
+  const view = useShareState(fragment)
+
+  return <ShareScreen {...view} />
+}
+
 if (state) {
-  createRoot(document.getElementById("root")!).render(<Preview scenario={state} />)
+  root.render(<Preview scenario={state} />)
 } else if (import.meta.env.DEV && location.hostname === "localhost") {
-  createRoot(document.getElementById("root")!).render(
+  root.render(
     <main className="grid min-h-dvh place-items-center">
       <a href="?preview">Preview Share</a>
     </main>
   )
 } else {
-  Effect.runFork(Effect.promise(() => import("./features/share/share.ts")))
+  // The fragment is the link's secret. Take it out of the address bar before anything renders.
+  const fragment = location.hash.slice(1)
+
+  history.replaceState(null, "", "/")
+  window.addEventListener("hashchange", () => location.reload())
+  root.render(<LiveShare fragment={fragment} />)
 }

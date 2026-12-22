@@ -1,3 +1,6 @@
+/**
+ * An open live stream emits only the refreshes the server sends.
+ */
 import { assert, it, vi } from "@effect/vitest"
 import { Effect, Fiber, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"

@@ -105,14 +105,14 @@ export function replica(scope: { application: string; installation: string; prin
       try: () =>
         connect().then((database) =>
           new Promise<A>((resolve, reject) => {
-            const tx = database.transaction(stores, "readwrite", { durability: "strict" })
+            const native = database.transaction(stores, "readwrite", { durability: "strict" })
             let failure: unknown
             const abort = (error: unknown) => {
               failure = error
-              tx.abort()
+              native.abort()
             }
             const transaction: Transaction = {
-              store: (name) => tx.objectStore(name),
+              store: (name) => native.objectStore(name),
               on: (request, next) => {
                 request.onsuccess = () => {
                   try {
@@ -125,8 +125,8 @@ export function replica(scope: { application: string; installation: string; prin
             }
 
             let result: (() => A) | undefined
-            tx.oncomplete = () => result && resolve(result())
-            tx.onabort = () => reject(failure ?? tx.error)
+            native.oncomplete = () => result && resolve(result())
+            native.onabort = () => reject(failure ?? native.error)
             try {
               result = body(transaction)
             } catch (error) {

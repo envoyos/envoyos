@@ -1,3 +1,6 @@
+/**
+ * How the local replica queues edits and applies resets.
+ */
 import { afterEach, assert, beforeEach, it, vi } from "@effect/vitest"
 import type { Changes, Mutation, Pull } from "@envoyos/sdk/Sync"
 import { Effect } from "effect"

@@ -1,3 +1,6 @@
+/**
+ * How the app runtime shares reads, scopes capabilities and follows grant changes.
+ */
 import { assert, it, vi } from "@effect/vitest"
 import { bootstrap } from "@envoyos/sdk/Bootstrap"
 import { Invalid } from "@envoyos/sdk/Errors"
@@ -10,6 +13,7 @@ import { TestClock } from "effect/testing"
 
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+
 import { subscribe } from "../src/Live.ts"
 import { createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
 

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomValue } from "@envoyos/react/Runtime"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
@@ -13,6 +13,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
+import { StillConnecting } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { measurementName, measurementValue } from "../../observability/model/measurements.ts"
@@ -124,9 +125,13 @@ function Panel({ name }: { name: PanelName }) {
  */
 export function OverviewScreen() {
   const [setup, show] = useState(false)
+  const { view } = useScreen()
+  const overview = overviewAtom(view.since)
+  const opening = useAtomValue(overview)._tag === "Initial"
+  const refresh = useAtomRefresh(overview)
 
   return (
-    <>
+    <StillConnecting loading={opening} retry={refresh}>
       <div className="flex justify-end px-3 py-3 @min-[720px]:px-[22px]">
         <Button size="sm" variant="secondary" aria-expanded={setup} onClick={() => show(!setup)}>
           Setup checklist
@@ -147,6 +152,6 @@ export function OverviewScreen() {
         {diagnostics.map((name) => <Panel key={name} name={name} />)}
       </section>
       <WorkspaceSummary />
-    </>
+    </StillConnecting>
   )
 }

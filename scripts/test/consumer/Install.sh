@@ -30,6 +30,8 @@ for profile in data background static; do
         cp ../Boundary.txt test/Boundary.ts
       fi
       if test "$app" = notes; then
+        # Starters no longer depend on the testing kit, so add it to check its published exports.
+        pnpm add --save-dev @envoyos/testing
         cp ../Exports.mjs .
         node Exports.mjs
         node --conditions=browser --input-type=module -e '

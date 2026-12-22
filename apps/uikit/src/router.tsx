@@ -3,9 +3,10 @@ import { createRootRoute, createRoute, createRouter, notFound } from "@tanstack/
 import { PageFrame } from "./docs/page-frame.tsx"
 import { findPage } from "./registry.ts"
 import { Home } from "./shell/home.tsx"
+import { PageError, PageNotFound } from "./shell/page-error.tsx"
 import { Shell } from "./shell/shell.tsx"
 
-const rootRoute = createRootRoute({ component: Shell })
+const rootRoute = createRootRoute({ component: Shell, notFoundComponent: PageNotFound })
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home })
 
@@ -17,12 +18,13 @@ const pageRoute = createRoute({
     if (!page) {
       throw notFound()
     }
-    return { section: page.section, slug: page.slug }
+    return { page }
   },
+  // One page that throws while rendering shows an error in place of that page; the sidebar keeps working.
+  errorComponent: PageError,
   component: function PageRoute() {
-    const { section, slug } = pageRoute.useLoaderData()
-    const page = findPage(section, slug)
-    return page ? <PageFrame page={page} /> : null
+    const { page } = pageRoute.useLoaderData()
+    return <PageFrame page={page} />
   }
 })
 

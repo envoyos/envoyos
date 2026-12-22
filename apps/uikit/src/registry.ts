@@ -53,13 +53,28 @@ const GROUP_ORDER = [
   "Data"
 ]
 
+// A folder under pages/ that is not a section would be counted on Home but missing from the sidebar.
+function sectionOf(name: string, path: string): Section {
+  const section = SECTIONS.find((entry) => entry.id === name)
+  if (!section) throw new Error(path + " is not under a catalog section folder")
+
+  return section.id
+}
+
+function metaOf(path: string): PageMeta {
+  const meta = metadata[path]
+  if (!meta) throw new Error("Missing catalog metadata in " + path)
+
+  return meta
+}
+
 export const PAGES: ReadonlyArray<DocPage> = Object.entries(modules)
   .map(([path, module]) => {
     const [, section = "", file = ""] = /\.\/pages\/([^/]+)\/([^/]+)\.tsx$/.exec(path) ?? []
     return {
-      section: section as Section,
+      section: sectionOf(section, path),
       slug: file,
-      meta: metadata[path]!,
+      meta: metaOf(path),
       Component: lazy(module)
     }
   })

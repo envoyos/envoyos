@@ -1,4 +1,4 @@
-import { Link, Outlet, useRouterState } from "@tanstack/react-router"
+import { Link, Outlet, useMatch, useRouterState } from "@tanstack/react-router"
 import { lazy, Suspense, useEffect } from "react"
 
 import { HapticsProvider } from "@envoyos/ui/haptics"
@@ -7,15 +7,14 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@envoyos/ui/sideb
 import { Toaster } from "@envoyos/ui/toast"
 import { MotionConfig } from "motion/react"
 
-import { findPage } from "../registry.ts"
 import { KitSidebar } from "./sidebar.tsx"
 
 const Preview = lazy(() => import("../preview/Preview.tsx"))
 
 export function Shell() {
   const location = useRouterState({ select: (state) => state.location })
-  const [, section, slug] = location.pathname.split("/")
-  const page = findPage(section ?? "", slug ?? "")
+  // The page route's loader resolved the page; the shell reads it instead of parsing the path again.
+  const page = useMatch({ from: "/$section/$slug", shouldThrow: false })?.loaderData?.page
   const preview = new URLSearchParams(location.searchStr).get("preview")
 
   useEffect(() => {

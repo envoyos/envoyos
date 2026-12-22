@@ -3,10 +3,8 @@ import { type ChangeEvent, type ComponentType, useCallback, useDeferredValue, us
 import { Link, useRouterState } from "@tanstack/react-router"
 
 import {
-  BookOpenIcon,
   CircleDotIcon,
   CompassIcon,
-  GaugeIcon,
   type IconProps,
   LayersIcon,
   LayoutGridIcon,
@@ -57,21 +55,23 @@ const GROUP_ICONS: Readonly<Record<string, ComponentType<IconProps>>> = {
   Display: LayoutGridIcon,
   Feedback: MessageCircleIcon,
   Layout: LayoutPanelLeftIcon,
-  Data: TableIcon,
-  Reference: BookOpenIcon,
-  Meters: GaugeIcon
+  Data: TableIcon
 }
 
 function hrefOf(page: DocPage): string {
   return `/${page.section}/${page.slug}`
 }
 
-function PageItem({ page, active }: { readonly page: DocPage; readonly active: boolean }) {
+function usePageLink(page: DocPage) {
   const params = useMemo(() => ({ section: page.section, slug: page.slug }), [page.section, page.slug])
-  const renderLink = useCallback(
+  return useCallback(
     (props: Record<string, unknown>) => <Link {...props} to="/$section/$slug" params={params} />,
     [params]
   )
+}
+
+function PageItem({ page, active }: { readonly page: DocPage; readonly active: boolean }) {
+  const renderLink = usePageLink(page)
   return (
     <SidebarMenuSubItem>
       <SidebarMenuSubButton render={renderLink} isActive={active}>
@@ -82,14 +82,10 @@ function PageItem({ page, active }: { readonly page: DocPage; readonly active: b
 }
 
 /** A group of one page is that page: a link, with nothing to open. */
-function PageLink(
+function SinglePageGroup(
   { group, page, active }: { readonly group: string; readonly page: DocPage; readonly active: boolean }
 ) {
-  const params = useMemo(() => ({ section: page.section, slug: page.slug }), [page.section, page.slug])
-  const renderLink = useCallback(
-    (props: Record<string, unknown>) => <Link {...props} to="/$section/$slug" params={params} />,
-    [params]
-  )
+  const renderLink = usePageLink(page)
   const Icon = GROUP_ICONS[group] ?? CircleDotIcon
   return (
     <SidebarMenuItem>
@@ -197,7 +193,7 @@ export function KitSidebar() {
         >
           <Logo wordmarkClassName="transition-opacity duration-150 group-data-[collapsible=icon]/sidebar:opacity-0" />
         </Link>
-        {/* In the rail the trigger takes the mark's place on hover or focus, like Aave Pro. */}
+        {/* In the rail the trigger takes the mark's place on hover or focus, so the rail stays one icon wide. */}
         <SidebarTrigger className="ms-auto group-data-[collapsible=icon]/sidebar:absolute group-data-[collapsible=icon]/sidebar:start-4 group-data-[collapsible=icon]/sidebar:opacity-0 group-data-[collapsible=icon]/sidebar:group-hover/header:opacity-100 group-data-[collapsible=icon]/sidebar:focus-visible:opacity-100" />
       </SidebarHeader>
 
@@ -216,7 +212,7 @@ export function KitSidebar() {
                 {section.groups.map(({ group, pages, single }) =>
                   single && pages[0] !== undefined ?
                     (
-                      <PageLink
+                      <SinglePageGroup
                         key={group}
                         group={group}
                         page={pages[0]}

@@ -375,7 +375,6 @@
     "apps/console/src/features/intelligence/components/BudgetCardsSkeleton.tsx": 1,
     "apps/console/src/features/intelligence/components/BudgetDialog.tsx": 1,
     "apps/console/src/features/intelligence/components/RoleAccessSkeleton.tsx": 1,
-    "apps/console/src/features/intelligence/components/RoleSetup.tsx": 1,
     "apps/console/src/features/intelligence/components/UsageFilters.tsx": 1,
     "apps/console/src/features/intelligence/components/UsageSkeleton.tsx": 1,
     "apps/console/src/features/intelligence/screens/BudgetsScreen.tsx": 1,

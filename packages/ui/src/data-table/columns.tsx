@@ -137,6 +137,7 @@ export function Highlight({ text }: { readonly text: string }) {
   if (at === -1) {
     return text
   }
+
   return (
     <>
       {text.slice(0, at)}
@@ -170,6 +171,7 @@ function SelectAll<TData extends RowData>({
     (checked: boolean | "indeterminate") => table.toggleAllPageRowsSelected(checked === true),
     [table]
   )
+
   return (
     <Checkbox
       aria-label={paginated
@@ -190,6 +192,7 @@ function SelectRow<TData extends RowData>({
     (checked: boolean | "indeterminate") => row.toggleSelected(checked === true),
     [row]
   )
+
   return (
     <Checkbox
       aria-label={labels.selectRow?.(label) ?? "Select " + label}
@@ -239,6 +242,7 @@ export function SortableHeader<TData extends RowData>({
 }) {
   const sorted = header.column.getIsSorted()
   const toggle = header.column.getToggleSortingHandler()
+
   return (
     <button
       type="button"
@@ -268,6 +272,7 @@ export function SortableHeader<TData extends RowData>({
  */
 export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["column"]): string {
   if (typeof column.columnDef.header === "string") return column.columnDef.header
+
   return column.id.replaceAll("_", " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(
     /^./,
     (letter) => letter.toUpperCase()
@@ -283,6 +288,7 @@ export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["col
  */
 export function HeaderCell<TData extends RowData>({ header }: { readonly header: AnyHeader<TData> }) {
   const sorted = header.column.getIsSorted()
+
   return (
     <th
       role="columnheader"

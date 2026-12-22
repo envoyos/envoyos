@@ -28,6 +28,7 @@ export function colorFor(seed: string): string {
   for (const char of seed) {
     hash = (hash * 31 + char.charCodeAt(0)) | 0
   }
+
   return PALETTE[Math.abs(hash) % PALETTE.length] ?? PALETTE[0]
 }
 
@@ -35,8 +36,10 @@ export function colorFor(seed: string): string {
 const luminance = (hex: string): number => {
   const channel = (offset: number) => {
     const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255
+
     return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
   }
+
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
 }
 
@@ -64,5 +67,6 @@ export function inkOn(fill: string): string {
     return "#ffffff"
   }
   const background = luminance(fill)
+
   return contrast(background, 1) >= contrast(background, luminance(DARK_INK)) ? "#ffffff" : DARK_INK
 }

@@ -90,6 +90,7 @@ export function AlertDialogHoldAction({
   const leave = useCallback(() => {
     if (phase === "armed") {
       setPhase("idle")
+
       return
     }
 
@@ -138,6 +139,7 @@ export function AlertDialogHoldAction({
       // A held Enter repeats its click, which would arm and confirm at once.
       if (event.key === "Enter" && event.repeat) {
         event.preventDefault()
+
         return
       }
 

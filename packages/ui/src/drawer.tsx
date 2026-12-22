@@ -73,6 +73,7 @@ export function Drawer(props: DrawerProps) {
     () => (largest === undefined ? null : { controller, largest }),
     [controller, largest]
   )
+
   return (
     <WheelExpansionContext value={expansion}>
       <DrawerRoot {...props} controller={controller} />
@@ -162,6 +163,7 @@ export function DrawerContent({
     },
     [expansion, onWheel]
   )
+
   return (
     <>
       <DrawerBackdrop className="fixed inset-0 z-50 bg-scrim" />

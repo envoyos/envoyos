@@ -65,6 +65,7 @@ const MENU_SIZES = {
  */
 export function ActivePill({ pillId }: { readonly pillId: string }) {
   const reduced = useReducedMotion()
+
   return (
     <motion.span
       aria-hidden="true"
@@ -168,6 +169,7 @@ export function SidebarMenuButton({
   )
 
   if (tooltip === undefined) return build({})
+
   return (
     <Tooltip disabled={!collapsed} type="label">
       <TooltipTrigger render={build} />

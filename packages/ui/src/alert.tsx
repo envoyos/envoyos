@@ -77,6 +77,7 @@ export type AlertProps =
 export function Alert({ tone, title, icon, action, announce = false, className, children, ...props }: AlertProps) {
   const key = tone ?? "neutral"
   const Icon = ICONS[key]
+
   return (
     <div
       role={announce ? key === "danger" ? "alert" : "status" : undefined}

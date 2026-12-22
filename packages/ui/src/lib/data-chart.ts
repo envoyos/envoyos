@@ -47,6 +47,7 @@ export function niceMax(value: number, steps = 4): number {
   const raw = value / steps
   const power = 10 ** Math.floor(Math.log10(raw))
   const unit = [1, 2, 2.5, 5, 10].find((factor) => factor * power >= raw) ?? 10
+
   return unit * power * steps
 }
 
@@ -106,6 +107,7 @@ export function smoothPath(points: ReadonlyArray<Point>): string {
       b.y - (tangents[index + 1] ?? 0) * third
     } ${b.x},${b.y}`
   }
+
   return path
 }
 
@@ -157,5 +159,6 @@ export function sparseLabels(count: number, max: number): ReadonlySet<number> {
     picks.delete(last - (last % every))
     picks.add(last)
   }
+
   return picks
 }

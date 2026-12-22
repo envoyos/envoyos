@@ -41,6 +41,7 @@ export function Meter({
   const max = props.max ?? 100
   const ratio = max === min ? 0 : (props.value - min) / (max - min)
   const fill = ratio >= dangerAt ? "bg-danger" : ratio >= warnAt ? "bg-warning" : "bg-ink"
+
   return (
     <MeterRoot {...props} className={cn("flex w-full flex-col gap-2", className)}>
       {label || showValue ?

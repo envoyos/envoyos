@@ -250,6 +250,7 @@ export function AlertDialogAction({
 }: AlertDialogCloseProps) {
   const haptic = useHaptics()
   const press = useCallback(() => haptic("nudge"), [haptic])
+
   return (
     <AlertDialogClosePrimitive
       {...props}

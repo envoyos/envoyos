@@ -120,6 +120,7 @@ export function Button({
       // Returning early alone still lets the browser submit the form.
       if (loading) {
         event.preventDefault()
+
         return
       }
 

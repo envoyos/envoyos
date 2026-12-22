@@ -44,6 +44,7 @@ export function ThemeSwitch({ className, labels = false }: { readonly className?
     },
     [setPreference]
   )
+
   return (
     <SegmentedControl
       size="sm"

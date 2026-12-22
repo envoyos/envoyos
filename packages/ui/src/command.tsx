@@ -57,6 +57,7 @@ export function Command({
     setModality("pointer")
     onPointerMoveCapture?.(event)
   }, [onPointerMoveCapture])
+
   return (
     <CommandPrimitive
       {...props}

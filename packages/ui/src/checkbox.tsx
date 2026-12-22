@@ -79,6 +79,7 @@ export type CheckboxProps =
  */
 export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps) {
   const change = useHapticHandler("selection", onCheckedChange)
+
   return (
     <CheckboxPrimitive
       {...props}

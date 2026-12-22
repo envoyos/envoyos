@@ -95,6 +95,7 @@ export function ToggleGroup({
 }: ToggleGroupProps) {
   const change = useHapticHandler("selection", onValueChange)
   const look = useMemo(() => ({ variant, size, tone }), [size, tone, variant])
+
   return (
     <GroupContext value={look}>
       <ToggleGroupPrimitive
@@ -129,6 +130,7 @@ export type ToggleGroupItemProps =
  */
 export function ToggleGroupItem({ className, tone, ...props }: ToggleGroupItemProps) {
   const look = use(GroupContext)
+
   return (
     <TogglePrimitive
       {...props}

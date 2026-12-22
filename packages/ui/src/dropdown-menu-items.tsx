@@ -64,10 +64,12 @@ export function DropdownMenuItem({
   const select = useCallback(
     (event: Event) => {
       haptic(destructive ? "nudge" : "selection")
+
       return onSelect?.(event)
     },
     [destructive, haptic, onSelect]
   )
+
   return (
     <MenuItemPrimitive
       {...props}
@@ -155,6 +157,7 @@ export function DropdownMenuRadioItem({
       <CheckIcon aria-hidden="true" strokeWidth={2.25} />
     </MenuItemIndicator>
   )
+
   return (
     <MenuRadioItemPrimitive {...props} className={cn(itemBase, className)}>
       {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}

@@ -89,6 +89,7 @@ export function TabsList({ className, variant = "underline", children, ...props 
  */
 export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsTabPrimitive>>) {
   const variant = use(VariantContext)
+
   return (
     <TabsTabPrimitive
       {...props}

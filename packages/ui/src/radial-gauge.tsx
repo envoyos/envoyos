@@ -19,6 +19,7 @@ function pointAt(center: number, radius: number, degrees: number): string {
   const radians = ((degrees - 90) * Math.PI) / 180
   const x = center + radius * Math.cos(radians)
   const y = center + radius * Math.sin(radians)
+
   return `${x.toFixed(2)},${y.toFixed(2)}`
 }
 
@@ -43,6 +44,7 @@ function sectorPath(
   const innerInset = (radius / inner) * (180 / Math.PI)
   const largeOuter = sweep - 2 * outerInset > 180 ? 1 : 0
   const largeInner = sweep - 2 * innerInset > 180 ? 1 : 0
+
   return [
     `M${pointAt(center, outer - radius, from)}`,
     `Q${pointAt(center, outer, from)} ${pointAt(center, outer, from + outerInset)}`,
@@ -123,11 +125,13 @@ export function RadialGauge({
     ))
   useEffect(() => {
     const controls = animate(progress, share, reduced ? INSTANT : GAUGE_SPRING)
+
     return () => controls.stop()
   }, [progress, reduced, share])
   const box = useMemo(() => ({ width: size, height: size }), [size])
   // Keeps the figure and caption inside the ring's hole at any size.
   const hole = useMemo(() => ({ paddingInline: thickness + 10 }), [thickness])
+
   return (
     <div className={cn("relative shrink-0", className)} style={box}>
       <meter className="sr-only" value={value} min={0} max={max} aria-label={label} />

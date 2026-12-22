@@ -139,6 +139,7 @@ export function DonutChart({
     const lifted = slices.filter((slice) => slice.key === active)
     const inner = ({ radius }: { readonly radius: number }) => radius - LIFT - thickness
     const outer = ({ radius }: { readonly radius: number }) => radius - LIFT
+
     return defineChart({
       marks: [
         polar({
@@ -256,6 +257,7 @@ function LegendRow({
 }) {
   const enter = useCallback(() => onActive(segment.key), [onActive, segment.key])
   const press = useCallback(() => onPin(segment.key), [onPin, segment.key])
+
   return (
     <li className="[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]">
       <button

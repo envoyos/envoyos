@@ -26,6 +26,7 @@ export type AspectRatioProps = ComponentProps<"div"> & {
  */
 export function AspectRatio({ ratio = 1, className, style, ...props }: AspectRatioProps) {
   const sized = useMemo(() => ({ ...style, aspectRatio: String(ratio) }), [ratio, style])
+
   return (
     <div
       {...props}

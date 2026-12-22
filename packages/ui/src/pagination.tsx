@@ -105,6 +105,7 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
     ),
     [labels, text]
   )
+
   return (
     <PaginationRoot
       aria-label={text.pagination ?? "Pagination"}

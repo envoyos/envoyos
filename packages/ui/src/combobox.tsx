@@ -86,6 +86,7 @@ export function ComboboxField({
   readonly children: ReactNode
 }) {
   const anchor = useFieldAnchor()
+
   return (
     <div
       ref={anchor?.setField}
@@ -244,6 +245,7 @@ const chipKey = (value: unknown, label: string | undefined, index: number) =>
 
 function renderChips(state: ChipsState) {
   const values = Array.isArray(state.value) ? (state.value as Array<unknown>) : []
+
   return values.map((value, index) => (
     <ComboboxChip key={chipKey(value, state.labels[index], index)} value={value} aria-label={state.labels[index]}>
       {state.labels[index]}
@@ -276,6 +278,7 @@ export function ComboboxContent({
   readonly children?: ReactNode
 }) {
   const anchor = useFieldAnchor()
+
   return (
     <ComboboxContentPrimitive
       {...(anchor?.field ? { anchor: anchor.field } : {})}
@@ -319,6 +322,7 @@ export type ComboboxItemProps =
  */
 export function ComboboxItem({ className, children, icon, onClick, ...props }: ComboboxItemProps) {
   const press = useHapticHandler("selection", onClick)
+
   return (
     <ComboboxItemPrimitive {...props} onClick={press} className={cn(listItem, className)}>
       {icon ?

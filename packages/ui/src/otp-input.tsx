@@ -78,6 +78,7 @@ export function OTPInput({
     () =>
       groups.map((count, group) => {
         const start = groups.slice(0, group).reduce((sum, size) => sum + size, 0)
+
         return Array.from({ length: count }, (_, offset) => start + offset)
       }),
     [groups]

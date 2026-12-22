@@ -78,6 +78,7 @@ export function Avatar({
 }: AvatarProps) {
   const fill = color ?? colorFor(name)
   const surface = useMemo(() => ({ backgroundColor: fill, color: inkOn(fill) }), [fill])
+
   return (
     <AvatarRoot
       {...props}
@@ -135,6 +136,7 @@ export function AvatarGroup({
   const items = Children.toArray(children)
   const shown = items.slice(0, max)
   const rest = items.length - shown.length
+
   return (
     <div
       {...props}

@@ -39,6 +39,7 @@ export function useVirtualRows<Row>({ root, scroller, rows, virtual }: {
       if (entry) setCompact(entry.contentRect.width < CARD_BREAKPOINT)
     })
     observer.observe(element)
+
     return () => observer.disconnect()
   }, [root, virtual])
 
@@ -61,6 +62,7 @@ export function useVirtualRows<Row>({ root, scroller, rows, virtual }: {
   const rendered = virtual
     ? items.flatMap((item) => {
       const row = rows[item.index]
+
       return row ? [{ row, index: item.index }] : []
     })
     : rows.map((row, index) => ({ row, index }))
@@ -69,6 +71,7 @@ export function useVirtualRows<Row>({ root, scroller, rows, virtual }: {
     (index: number) => {
       if (virtual) {
         virtualizer.scrollToIndex(index, { align: "auto" })
+
         return
       }
 

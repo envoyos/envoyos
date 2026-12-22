@@ -31,6 +31,7 @@ function useShortcutOwner(root: RefObject<HTMLElement | null>): boolean {
     document.addEventListener("focusout", update)
     element.addEventListener("pointerenter", update)
     element.addEventListener("pointerleave", update)
+
     return () => {
       document.removeEventListener("focusin", update)
       document.removeEventListener("focusout", update)
@@ -82,6 +83,7 @@ export function useTableShortcuts({
 
       if (target === search.current) {
         clearSearch()
+
         return
       }
 

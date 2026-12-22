@@ -100,6 +100,7 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
   const readStored = (): ThemePreference | undefined => {
     try {
       const stored = localStorage.getItem(storageKey)
+
       return isPreference(stored) ? stored : undefined
     } catch {
       // Storage can be blocked in private windows and sandboxed previews.
@@ -113,6 +114,7 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
     if (pagePreference) return pagePreference
 
     const configured = document.documentElement.dataset.defaultTheme
+
     return readStored() ?? (configured === "dark" || configured === "light" ? configured : "system")
   }
 
@@ -175,6 +177,7 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
     }
 
     notify()
+
     return () => {
       binding = undefined
     }
@@ -192,6 +195,7 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
         notify()
         throw error
       }
+
       return
     }
     if (accountTheme) return
@@ -207,12 +211,14 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
 
   const snapshot = () => {
     const preference = readPreference()
+
     return `${preference}:${resolve(preference)}`
   }
 
   const useTheme = (): ThemeState => {
     const current = useSyncExternalStore(subscribe, snapshot, () => "system:light")
     const [preference, resolved] = current.split(":") as [ThemePreference, "light" | "dark"]
+
     return { preference, resolved, setPreference }
   }
 

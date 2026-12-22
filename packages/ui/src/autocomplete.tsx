@@ -103,6 +103,7 @@ export function AutocompleteInput({
 }: AutocompleteInputProps) {
   const anchor = useFieldAnchor()
   const labels = useUiLabels()
+
   return (
     <div
       ref={anchor?.setField}
@@ -150,6 +151,7 @@ export function AutocompleteContent({
   readonly children?: ReactNode
 }) {
   const anchor = useFieldAnchor()
+
   return (
     <AutocompleteContentPrimitive
       {...(anchor?.field ? { anchor: anchor.field } : {})}
@@ -195,6 +197,7 @@ export function AutocompleteItem({
   ...props
 }: AutocompleteItemProps) {
   const press = useHapticHandler("selection", onClick)
+
   return (
     <AutocompleteItemPrimitive
       {...props}

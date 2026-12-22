@@ -192,6 +192,7 @@ export function DropdownMenuSubContent({
   readonly children?: ReactNode
 }) {
   const tone = use(ToneContext)
+
   return (
     <MenuSubContentPrimitive
       {...props}
@@ -211,6 +212,7 @@ function focusMenuSearch(input: HTMLInputElement | null) {
       input.focus({ preventScroll: true })
     }
   })
+
   return () => cancelAnimationFrame(frame)
 }
 

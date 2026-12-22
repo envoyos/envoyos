@@ -112,6 +112,7 @@ const SMOOTH: ChartCurve = {
   area: (top, bottom) => {
     const upper = smoothPath(toPoints(top))
     const lower = toPoints(bottom).toReversed()
+
     return `${upper}${lower.map((point) => `L${point.x},${point.y}`).join("")}Z`
   }
 }
@@ -271,6 +272,7 @@ export function Chart({
       scales: { x: { scale: () => scalePoint<string>().padding(0.02), axis: xAxis }, y },
       gradients: series.map((entry) => {
         const color = CHART_COLORS[entry.color ?? "accent"]
+
         return {
           id: gradientId(entry.key),
           x1: 0,
@@ -340,6 +342,7 @@ function TooltipBody({
   if (!first) {
     return null
   }
+
   return (
     <div className="flex min-w-[140px] flex-col gap-0.5 rounded-[10px] bg-popover px-3 py-2 text-[13px] leading-[18px] text-fg shadow-popover">
       <p className="mb-0.5 font-medium text-fg-subtle">{first.label}</p>
@@ -364,6 +367,7 @@ const DOT_BY_VALUE = new Map(
 
 function ColorDot({ color }: { readonly color: string }) {
   const key = DOT_BY_VALUE.get(color) ?? "accent"
+
   return (
     <span
       className={cn("size-2 shrink-0 rounded-full", DOT_CLASS[key])}

@@ -125,6 +125,7 @@ export function SkeletonRows({
     <tr key={width + String(index)} role="row" className={cn(ROW, selectable && SELECTABLE_ROW)}>
       {columns.map((column) => {
         const role = cellRole(column.id, titleId)
+
         return (
           <td
             key={column.id}

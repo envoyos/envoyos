@@ -33,6 +33,7 @@ export function GroupedList({
   ...props
 }: Omit<ComponentProps<"section">, "title"> & { readonly title?: ReactNode; readonly level?: 2 | 3 | 4 }) {
   const Heading = `h${level}` as const
+
   return (
     <section {...props} className={cn("flex flex-col gap-3", className)}>
       {title ? <Heading className="px-1 text-base leading-5 font-medium text-fg">{title}</Heading> : null}
@@ -83,6 +84,7 @@ export function GroupedListRow({
     </>
   )
   const row = "flex h-10 pointer-coarse:h-12 w-full items-center gap-3 px-4 text-[13px] text-left"
+
   return (
     <li {...props} className={cn("[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]", className)}>
       {onPress ?

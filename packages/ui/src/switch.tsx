@@ -65,6 +65,7 @@ export type SwitchProps =
  */
 export function Switch({ className, size, onCheckedChange, ...props }: SwitchProps) {
   const change = useHapticHandler("selection", onCheckedChange)
+
   return (
     <SwitchPrimitive {...props} onCheckedChange={change} className={cn(track({ size }), className)}>
       <SwitchThumb className={thumb({ size })} />

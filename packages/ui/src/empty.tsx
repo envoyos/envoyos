@@ -62,6 +62,7 @@ export function Empty({
   ...props
 }: EmptyProps) {
   const Heading = `h${level}` as const
+
   return (
     <div
       {...props}

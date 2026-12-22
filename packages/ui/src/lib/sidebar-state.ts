@@ -26,8 +26,10 @@ export const useMobile = () => useMediaQuery(MOBILE_QUERY)
  */
 export function readStored(key: string | null, fallback: boolean): boolean {
   if (key === null) return fallback
+
   try {
     const stored = localStorage.getItem(key)
+
     return stored === null ? fallback : stored === "expanded"
   } catch {
     // Blocked storage (private mode, sandboxed previews) only loses persistence.
@@ -69,6 +71,7 @@ export function useOpenState(
     },
     [onOpenChange]
   )
+
   return [open ?? own, set] as const
 }
 
@@ -113,5 +116,6 @@ export const SidebarContext = createContext<SidebarContextValue | null>(null)
 export function useSidebar(): SidebarContextValue {
   const context = use(SidebarContext)
   if (!context) throw new Error("useSidebar must be used inside a SidebarProvider")
+
   return context
 }

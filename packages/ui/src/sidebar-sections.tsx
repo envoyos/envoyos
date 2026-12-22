@@ -141,6 +141,7 @@ export function SidebarSearch({
     },
     [collapsed, onFocus, setOpen]
   )
+
   return (
     <label
       data-slot="sidebar-search"

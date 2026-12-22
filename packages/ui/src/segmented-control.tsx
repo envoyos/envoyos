@@ -60,6 +60,7 @@ export function SegmentedControl({
   ...props
 }: SegmentedControlProps) {
   const change = useHapticHandler("selection", onValueChange)
+
   return (
     <SegmentedControlRoot
       {...props}

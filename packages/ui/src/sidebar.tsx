@@ -50,6 +50,7 @@ function measure(parent: Element, length: string): number {
   parent.append(probe)
   const width = probe.getBoundingClientRect().width
   probe.remove()
+
   return width
 }
 
@@ -101,7 +102,9 @@ export function Sidebar({
     (x: number) => {
       const start = drag.current
       if (!start) return undefined
+
       const width = start.from + (side === "left" ? x - start.x : start.x - x)
+
       return Math.min(start.open, Math.max(start.closed, width))
     },
     [side]
@@ -169,6 +172,7 @@ export function Sidebar({
     "group-data-[collapsible=icon]/sidebar:w-(--sidebar-rail-width) group-data-[collapsible=offcanvas]/sidebar:w-0",
     "group-data-[dragging]/sidebar:w-(--sidebar-drag-width) group-data-[dragging]/sidebar:transition-none"
   )
+
   return (
     <div
       ref={root}
@@ -276,6 +280,7 @@ export function SidebarTrigger({
     ),
     [children, expanded, labels, press, props, size, variant]
   )
+
   return (
     <Tooltip {...(shortcut ? { shortcut: "mod+b" } : {})} disabled={isMobile}>
       <TooltipTrigger render={renderButton} />

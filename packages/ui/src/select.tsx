@@ -170,6 +170,7 @@ export type SelectItemProps =
  */
 export function SelectItem({ className, children, icon, onClick, ...props }: SelectItemProps) {
   const press = useHapticHandler("selection", onClick)
+
   return (
     <SelectItemPrimitive {...props} onClick={press} className={cn(listItem, className)}>
       {icon ?

@@ -60,6 +60,7 @@ export function CopyButton({
     if (state === "idle") return
 
     const timer = setTimeout(() => setState("idle"), RESET_AFTER)
+
     return () => clearTimeout(timer)
   }, [state])
 

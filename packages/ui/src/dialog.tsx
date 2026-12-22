@@ -131,6 +131,7 @@ export function DialogContent({
         null}
     </div>
   )
+
   return (
     <>
       <DialogBackdrop className={cn(backdrop, !dimBackground && "bg-transparent")} />

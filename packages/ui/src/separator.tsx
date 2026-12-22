@@ -34,6 +34,7 @@ export function Separator({ className, label, orientation, ...props }: Separator
   if (!label || orientation === "vertical") {
     return <SeparatorPrimitive {...props} {...(orientation ? { orientation } : {})} className={line} />
   }
+
   return (
     <div className="flex w-full items-center gap-3">
       <SeparatorPrimitive {...props} className={cn(line, "flex-1 bg-border-strong")} />

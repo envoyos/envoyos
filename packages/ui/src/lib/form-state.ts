@@ -65,6 +65,7 @@ export const FormContext = createContext<FormState | null>(null)
 export function useForm(): FormState {
   const state = use(FormContext)
   if (!state) throw new Error("useForm must be used inside a Form")
+
   return state
 }
 
@@ -79,5 +80,6 @@ export function onlyErrors(errors: FormFieldErrors): Record<string, string> {
   for (const [name, message] of Object.entries(errors)) {
     if (message !== undefined && message !== "") kept[name] = message
   }
+
   return kept
 }

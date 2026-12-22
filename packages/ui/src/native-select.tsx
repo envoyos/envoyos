@@ -49,6 +49,7 @@ export function NativeSelect({ size = "md", className, ...props }: NativeSelectP
     disabled: props.disabled ?? field?.disabled
   }
   const control = field ? field.props(own) : own
+
   return (
     <span
       data-slot="native-select"

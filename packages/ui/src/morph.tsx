@@ -37,6 +37,7 @@ export function MorphHeight({
       }
     })
     observer.observe(element)
+
     return () => observer.disconnect()
   }, [])
 
@@ -84,6 +85,7 @@ export function MorphSwap({
   readonly className?: string
 }) {
   const reduced = useReducedMotion()
+
   return (
     <AnimatePresence mode="popLayout" initial={false} custom={direction}>
       <motion.div

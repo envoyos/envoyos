@@ -86,6 +86,7 @@ export function SidebarMenuItem({
   )
 
   if (!collapsible) return <li {...props} data-slot="sidebar-menu-item" className={classes} />
+
   return (
     <ItemContext value={state}>
       <CollapsibleRoot open={!collapsed && expanded} onOpenChange={change} render={renderItem} />
@@ -178,6 +179,7 @@ export function SidebarMenuSkeleton({
   ...props
 }: ComponentProps<"div"> & { readonly showIcon?: boolean; readonly width?: string }) {
   const bar = useMemo(() => ({ width }), [width])
+
   return (
     <div
       {...props}
@@ -206,6 +208,7 @@ const subList =
 export function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
   const item = use(ItemContext)
   const list = <ul {...props} data-slot="sidebar-menu-sub" className={cn(subList, className)} />
+
   return item.collapsible ? <CollapsiblePanel className={panel}>{list}</CollapsiblePanel> : list
 }
 
@@ -271,6 +274,7 @@ export function SidebarMenuSubButton({
       className
     )
   }
+
   return renderElement(
     "a",
     {

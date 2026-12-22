@@ -62,6 +62,7 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
   if (!changed && type !== first) setChanged(true)
   // A CSS keyframe runs the swap, so the toast does not load the motion library. Reduced motion skips it.
   const swap = changed ? "animate-pop-in motion-reduce:animate-none" : undefined
+
   return (
     <span
       aria-hidden="true"

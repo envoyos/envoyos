@@ -99,6 +99,7 @@ export type CardTitleProps = ComponentProps<"h3"> & { readonly level?: 2 | 3 | 4
  */
 export function CardTitle({ className, children, level = 3, ...props }: CardTitleProps) {
   const Heading = `h${level}` as const
+
   return (
     <Heading
       {...props}
@@ -195,6 +196,7 @@ export function NameCard({
   const reduced = useReducedMotion()
   const animate = reveal && !reduced
   const surface = useMemo(() => (color ? { backgroundColor: color, color: inkOn(color) } : {}), [color])
+
   return (
     <div className={cn("perspective-[1000px]", className)}>
       <motion.div

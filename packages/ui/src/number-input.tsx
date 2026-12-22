@@ -76,6 +76,7 @@ export function NumberInput({
   const tick = useCallback(() => trigger("selection"), [trigger])
   const unitId = useId()
   const description = [describedBy, unit ? unitId : undefined].filter(Boolean).join(" ")
+
   return (
     <NumberInputRoot {...props} className={cn("w-full", className)}>
       <NumberInputGroup

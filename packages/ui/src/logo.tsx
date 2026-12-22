@@ -70,6 +70,7 @@ export function Lockup({
   readonly wordmarkClassName?: string
 }) {
   const dimensions = LOCKUP_SIZES[size]
+
   return (
     <span className={cn("inline-flex items-center", dimensions.gap, className)}>
       <BrandMark size={dimensions.mark} />

@@ -64,8 +64,10 @@ export function PasswordInput({
   // The badge describes the input only while it shows, or readers would hear "Caps Lock" on every focus.
   const describe = (on: boolean) => {
     const ids = [describedBy, on ? capsLock : undefined].filter(Boolean).join(" ")
+
     return ids ? { "aria-describedby": ids } : {}
   }
+
   return (
     <PasswordInputRoot
       {...props}

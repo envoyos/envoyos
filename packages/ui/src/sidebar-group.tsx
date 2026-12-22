@@ -54,6 +54,7 @@ export function SidebarGroup({
     [classes, props]
   )
   if (!collapsible) return <div {...props} data-slot="sidebar-group" className={classes} />
+
   return (
     <GroupContext value>
       <CollapsibleRoot open={collapsed || expanded} onOpenChange={setExpanded} render={renderGroup} />
@@ -85,6 +86,7 @@ export function SidebarGroupLabel({ className, children, ...props }: ComponentPr
       </div>
     )
   }
+
   return (
     <CollapsibleTrigger
       disabled={collapsed}
@@ -152,6 +154,7 @@ export function SidebarGroupContent({ className, children, ...props }: Component
       </div>
     )
   }
+
   return (
     <CollapsiblePanel className={panel}>
       <div {...props} data-slot="sidebar-group-content" className={cn("w-full", className)}>

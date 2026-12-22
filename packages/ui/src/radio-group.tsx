@@ -25,6 +25,7 @@ export type RadioGroupProps = ClassNameProp<ComponentProps<typeof RadioGroupPrim
  */
 export function RadioGroup({ className, onValueChange, ...props }: RadioGroupProps) {
   const change = useHapticHandler("selection", onValueChange)
+
   return (
     <RadioGroupPrimitive
       {...props}

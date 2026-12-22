@@ -49,6 +49,7 @@ export function HapticsProvider({
     }
     const instance = new WebHaptics()
     haptics.current = instance
+
     return () => {
       instance.destroy()
       haptics.current = null

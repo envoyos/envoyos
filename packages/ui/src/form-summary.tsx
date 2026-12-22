@@ -52,6 +52,7 @@ export function FormSummary({ className, minErrors = 2, title = defaultTitle }: 
   const entries = Object.entries(onlyErrors(errors))
   const listed = entries.length >= minErrors ? entries : []
   const visible = formError !== undefined || listed.length > 0
+
   return (
     <div role="alert" aria-live="assertive" className="empty:hidden">
       <AnimatePresence initial={false}>
@@ -101,6 +102,7 @@ function SummaryItem({
   readonly focusField: (name: string) => void
 }) {
   const press = useCallback(() => focusField(name), [focusField, name])
+
   return (
     <li>
       <button

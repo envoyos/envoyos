@@ -151,6 +151,7 @@ export function makeFormat(settings: FormatSettings): Format {
   const built = new Map<string, unknown>()
   const once = <A>(key: string, make: () => A): A => {
     if (!built.has(key)) built.set(key, make())
+
     return built.get(key) as A
   }
 
@@ -178,6 +179,7 @@ export function makeFormat(settings: FormatSettings): Format {
     const values = Object.fromEntries(
       parts.formatToParts(milliseconds).map((part) => [part.type, Number(part.value)])
     )
+
     return {
       year: values.year!,
       month: values.month!,
@@ -187,6 +189,7 @@ export function makeFormat(settings: FormatSettings): Format {
   }
   const dayNumber = (milliseconds: number) => {
     const { year, month, day } = fields(milliseconds)
+
     return Date.UTC(year, month - 1, day) / dayMilliseconds
   }
   const showYear = (milliseconds: number, year: "auto" | "always" | undefined, now: number) =>
@@ -207,6 +210,7 @@ export function makeFormat(settings: FormatSettings): Format {
     const long = options?.width === "long"
     const weekday = options?.weekday === true
     const year = showYear(milliseconds, options?.year, now)
+
     return dates("day:" + long + weekday + year, {
       day: "numeric",
       month: long ? "long" : "short",
@@ -228,18 +232,22 @@ export function makeFormat(settings: FormatSettings): Format {
       if (both.endsWith(date) && both.startsWith(time)) {
         return { timeFirst: true, between: both.slice(time.length, both.length - date.length) }
       }
+
       return { timeFirst: false, between: ", " }
     })
 
   const time: Format["time"] = (at, options) => {
     const milliseconds = millisecondsOf(at)
     if (!Number.isFinite(milliseconds)) return placeholder
+
     const seconds = options?.seconds === true
+
     return dates("time:" + seconds, timeOptions(seconds)).format(milliseconds)
   }
 
   const date: Format["date"] = (at, options) => {
     const milliseconds = millisecondsOf(at)
+
     return Number.isFinite(milliseconds) ? dateText(milliseconds, options, Date.now()) : placeholder
   }
 
@@ -247,14 +255,17 @@ export function makeFormat(settings: FormatSettings): Format {
     const milliseconds = millisecondsOf(at)
     const reference = millisecondsOf(now)
     if (!Number.isFinite(milliseconds) || !Number.isFinite(reference)) return placeholder
+
     const days = dayNumber(milliseconds) - dayNumber(reference)
     const { timeFirst, between } = joint()
     const clockText = time(milliseconds)
     if (Math.abs(days) > 1) {
       const dayText = dateText(milliseconds, undefined, reference)
+
       return timeFirst ? clockText + between + dayText : dayText + between + clockText
     }
     const word = relative("auto").format(days, "day")
+
     return timeFirst
       ? clockText + between + word
       : word.charAt(0).toLocaleUpperCase(locale) + word.slice(1) + between + clockText
@@ -270,6 +281,7 @@ export function makeFormat(settings: FormatSettings): Format {
 
   const duration: Format["duration"] = (milliseconds, options) => {
     if (!Number.isFinite(milliseconds)) return placeholder
+
     const value = Math.max(0, milliseconds)
     // Sub-10 ms spans keep their fraction so short trace spans don't all read "0 ms".
     if (value < 1_000) return durationPart("millisecond", value, value < 10 ? 2 : 0)
@@ -287,18 +299,22 @@ export function makeFormat(settings: FormatSettings): Format {
     const parts = shown.flatMap(([unit, size]) => {
       const count = Math.floor(rest / size)
       rest -= count * size
+
       return count === 0 ? [] : [durationPart(unit, count)]
     })
+
     return once("units", () => new Intl.ListFormat(locale, { type: "unit", style: "narrow" })).format(parts)
   }
 
   const bytes: Format["bytes"] = (value) => {
     if (!Number.isFinite(value)) return placeholder
+
     let scale = 0
     while (scale < byteUnits.length - 1 && Math.abs(value) >= 1024 ** (scale + 1)) scale++
     // 1,023.96 KB rounds to "1,024 KB"; show it as the next unit instead.
     if (scale < byteUnits.length - 1 && Math.round(Math.abs(value) / 1024 ** scale * 10) / 10 >= 1024) scale++
     const unit = byteUnits[scale]
+
     return numbers("bytes:" + unit, {
       style: "unit",
       unit,
@@ -314,6 +330,7 @@ export function makeFormat(settings: FormatSettings): Format {
 
   const money: Format["money"] = (microdollars, options) => {
     if (!Number.isFinite(microdollars)) return placeholder
+
     const exact = options?.exact === true
     const dollars = numbers("money:" + exact, {
       style: "currency",
@@ -321,12 +338,15 @@ export function makeFormat(settings: FormatSettings): Format {
       ...(exact ? { minimumFractionDigits: 2, maximumFractionDigits: 6 } : {})
     })
     if (!exact && microdollars > 0 && microdollars < microdollarsPerDollar / 100) return "Under " + dollars.format(0.01)
+
     return dollars.format(microdollars / microdollarsPerDollar)
   }
 
   const number: Format["number"] = (value, options) => {
     if (!Number.isFinite(value)) return placeholder
+
     const digits = options?.maximumFractionDigits
+
     return numbers("plain:" + digits, digits === undefined ? {} : { maximumFractionDigits: digits }).format(value)
   }
 
@@ -335,7 +355,9 @@ export function makeFormat(settings: FormatSettings): Format {
     time,
     clock: (minutes, options) => {
       if (!Number.isFinite(minutes)) return placeholder
+
       const hourOnly = options?.hourOnly === true
+
       return once("clock:" + hourOnly, () =>
         new Intl.DateTimeFormat(locale, {
           hour,
@@ -349,8 +371,10 @@ export function makeFormat(settings: FormatSettings): Format {
     dateTime: (at, options) => {
       const milliseconds = millisecondsOf(at)
       if (!Number.isFinite(milliseconds)) return placeholder
+
       const seconds = options?.seconds === true
       const year = showYear(milliseconds, options?.year, Date.now())
+
       return dates("dateTime:" + seconds + year, {
         day: "numeric",
         month: "short",
@@ -363,8 +387,10 @@ export function makeFormat(settings: FormatSettings): Format {
       const from = millisecondsOf(start)
       const to = millisecondsOf(end)
       if (!Number.isFinite(from) || !Number.isFinite(to)) return placeholder
+
       const now = Date.now()
       const year = showYear(from, undefined, now) || showYear(to, undefined, now)
+
       return dates("range:" + year, {
         day: "numeric",
         month: "short",
@@ -376,10 +402,12 @@ export function makeFormat(settings: FormatSettings): Format {
       const difference = millisecondsOf(at) - millisecondsOf(now)
       if (!Number.isFinite(difference)) return placeholder
       if (Math.abs(difference) < 60_000) return relative("auto").format(0, "second")
+
       for (const [unit, size, limit] of relativeUnits) {
         const count = Math.round(Math.abs(difference) / size)
         if (count < limit) return relative("always").format(Math.sign(difference) * count, unit)
       }
+
       return placeholder
     },
     duration,
@@ -396,6 +424,7 @@ export function makeFormat(settings: FormatSettings): Format {
         : placeholder,
     weekday: (at, width = "short") => {
       const milliseconds = millisecondsOf(at)
+
       return Number.isFinite(milliseconds)
         ? dates("weekday:" + width, { weekday: width }).format(milliseconds)
         : placeholder
@@ -403,22 +432,28 @@ export function makeFormat(settings: FormatSettings): Format {
     month: (at, options) => {
       const milliseconds = millisecondsOf(at)
       if (!Number.isFinite(milliseconds)) return placeholder
+
       const width = options?.width ?? "long"
       const year = options?.year === true
+
       return dates("month:" + width + year, { month: width, ...(year ? { year: "numeric" } : {}) }).format(milliseconds)
     },
     day: (at) => {
       const milliseconds = millisecondsOf(at)
+
       return Number.isFinite(milliseconds) ? dates("dayOfMonth", { day: "numeric" }).format(milliseconds) : placeholder
     },
     dayKey: (at) => {
       const milliseconds = millisecondsOf(at)
       if (!Number.isFinite(milliseconds)) return placeholder
+
       const { year, month, day } = fields(milliseconds)
+
       return year + "-" + twoDigits(month) + "-" + twoDigits(day)
     },
     minuteOfDay: (at) => {
       const milliseconds = millisecondsOf(at)
+
       return Number.isFinite(milliseconds) ? fields(milliseconds).minuteOfDay : Number.NaN
     }
   }
@@ -433,7 +468,9 @@ export function makeFormat(settings: FormatSettings): Format {
  */
 export const clockValue = (minutes: number): string => {
   if (!Number.isFinite(minutes)) return ""
+
   const wrapped = wrapMinutes(minutes)
+
   return twoDigits(Math.floor(wrapped / 60)) + ":" + twoDigits(wrapped % 60)
 }
 
@@ -446,5 +483,6 @@ export const clockValue = (minutes: number): string => {
  */
 export const parseClockValue = (value: string): number | undefined => {
   const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(value)
+
   return match === null ? undefined : Number(match[1]) * 60 + Number(match[2])
 }

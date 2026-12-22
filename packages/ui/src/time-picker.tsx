@@ -41,6 +41,7 @@ export interface TimePickerProps {
 // A bar as long as `share` of its track, so an option can show how good a time is at a glance.
 function Shade({ share }: { readonly share: number }) {
   const fill = useMemo(() => ({ width: `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%` }), [share])
+
   return (
     <span aria-hidden="true" className="relative ms-auto h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-field-2">
       <span className={cn("absolute inset-y-0 start-0 rounded-full bg-accent", share <= 0 && "hidden")} style={fill} />
@@ -94,7 +95,9 @@ export function TimePicker({
   )
   const times = useMemo(() => {
     if (split) return []
+
     const grid = Array.from({ length: Math.ceil(DAY_MINUTES / interval) }, (_, index) => index * interval)
+
     return current === null || current % interval === 0 ? grid : [...grid, current].sort((a, b) => a - b)
   }, [current, interval, split])
   const change = useCallback((key: string | null) => {

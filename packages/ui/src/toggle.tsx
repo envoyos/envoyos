@@ -82,6 +82,7 @@ export type ToggleProps =
  */
 export function Toggle({ className, variant, size, tone, onPressedChange, ...props }: ToggleProps) {
   const change = useHapticHandler("selection", onPressedChange)
+
   return (
     <TogglePrimitive
       {...props}

@@ -40,6 +40,7 @@ function readValues(data: FormData): FormValues {
     else if (Array.isArray(previous)) previous.push(value)
     else values[name] = [previous, value]
   }
+
   return values
 }
 
@@ -56,6 +57,7 @@ function nativeErrors(form: HTMLFormElement): Record<string, string> {
     }
     errors[element.name] ??= element.validationMessage
   }
+
   return errors
 }
 
@@ -66,7 +68,9 @@ function controlOf(form: HTMLFormElement, name: string): HTMLElement | null {
   const field = form.querySelector(`[data-form-field="${CSS.escape(name)}"]`)
   const control = field?.querySelector<HTMLElement>(FOCUSABLE)
   if (control) return control
+
   const named = form.elements.namedItem(name)
+
   return named instanceof HTMLElement ? named : null
 }
 
@@ -139,6 +143,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
         const fields = onlyErrors({ ...native, ...custom })
         if (Object.keys(fields).length > 0) {
           show(element, { fields })
+
           return
         }
         setErrors({})
@@ -246,6 +251,7 @@ export type FormFieldProps = Omit<FieldProps, "name" | "invalid"> & { readonly n
  */
 export function FormField({ name, ...props }: FormFieldProps) {
   const { errors } = useForm()
+
   return (
     <FieldNameContext value={name}>
       <Field
@@ -267,6 +273,7 @@ export function FormField({ name, ...props }: FormFieldProps) {
 export function FormFieldError({ className }: { readonly className?: string }) {
   const name = use(FieldNameContext)
   const { errors } = useForm()
+
   return (
     <FieldError {...(className === undefined ? {} : { className })}>
       {Object.hasOwn(errors, name) ? errors[name] : undefined}
@@ -290,5 +297,6 @@ export type FormSubmitProps = Omit<ButtonProps, "type" | "loading">
  */
 export function FormSubmit(props: FormSubmitProps) {
   const { pending } = useForm()
+
   return <Button {...props} type="submit" loading={pending} />
 }

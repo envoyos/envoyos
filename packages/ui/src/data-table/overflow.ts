@@ -45,6 +45,7 @@ export function useOverflowEdges(scroller: RefObject<HTMLElement | null>): Overf
       observer.observe(element.firstElementChild)
     }
     element.addEventListener("scroll", measure, { passive: true })
+
     return () => {
       observer.disconnect()
       element.removeEventListener("scroll", measure)

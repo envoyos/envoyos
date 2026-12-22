@@ -53,6 +53,7 @@ export function DatePicker(props: DatePickerProps) {
 function DatePickerField({ className, onValueChange, children, ...props }: DatePickerProps) {
   const anchor = useFieldAnchor()
   const change = useHapticHandler("selection", onValueChange)
+
   return (
     <DatePickerRoot
       {...props}
@@ -122,6 +123,7 @@ export function DatePickerTrigger({
   ...props
 }: ClassNameProp<Omit<ComponentProps<typeof DatePickerTriggerPrimitive>, "children">>) {
   const labels = useUiLabels()
+
   return (
     <DatePickerTriggerPrimitive
       aria-label={labels.chooseDate ?? "Choose date"}
@@ -149,6 +151,7 @@ export function DatePickerClear({
   ...props
 }: ClassNameProp<Omit<ComponentProps<typeof DatePickerClearPrimitive>, "children">>) {
   const labels = useUiLabels()
+
   return (
     <DatePickerClearPrimitive
       aria-label={labels.clearDate ?? "Clear date"}
@@ -194,6 +197,7 @@ export function DatePickerContent({
 }: DatePickerContentProps) {
   const field = useFieldAnchor()?.field
   const range = use(RangeContext)
+
   return (
     <DatePickerContentPrimitive
       {...(field ? { anchor: field } : {})}

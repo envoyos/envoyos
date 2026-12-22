@@ -9,10 +9,11 @@ import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-co
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch } from "@envoyos/ui/theme"
-import { useState } from "react"
+import { useId, useState } from "react"
 
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
+import { useHourCycle } from "../hooks/useHourCycle.ts"
 import { iconSizes, type usePersonalization, wallpaperModes } from "../hooks/usePersonalization.ts"
 import { defaultScene } from "../model/gallery.ts"
 import { Picture } from "./Picture.tsx"
@@ -46,6 +47,33 @@ function Choices(
   )
 }
 const row = "flex w-full flex-wrap items-center justify-between gap-2 py-2"
+
+function Clock() {
+  const [hourCycle, change] = useHourCycle()
+  const id = useId()
+
+  return (
+    <div className={row}>
+      <div className="grid gap-0.5">
+        <span id={id + "label"}>Clock</span>
+        <span id={id + "hint"} className="text-xs text-fg-muted">Used for times in Home and Console.</span>
+      </div>
+      <SegmentedControl
+        size="sm"
+        className="max-w-full gap-1"
+        aria-labelledby={id + "label"}
+        aria-describedby={id + "hint"}
+        value={hourCycle}
+        onValueChange={(next) => {
+          if (typeof next === "string") change(next)
+        }}
+      >
+        <SegmentedControlItem className="flex-none px-2.5 @min-[360px]:px-4" value="h23">24-hour</SegmentedControlItem>
+        <SegmentedControlItem className="flex-none px-2.5 @min-[360px]:px-4" value="h12">12-hour</SegmentedControlItem>
+      </SegmentedControl>
+    </div>
+  )
+}
 /** @internal */
 export function Personalization(
   { prefs: p, preview, board, openLibrary }: {
@@ -128,6 +156,7 @@ export function Personalization(
           <div className={row}>
             Theme<ThemeSwitch className="w-44 max-w-full" />
           </div>
+          <Clock />
           <div className={row}>
             Accent<div className="flex gap-2">
               {["blue", "purple", "pink", "orange", "yellow", "green"].map((tone) => (

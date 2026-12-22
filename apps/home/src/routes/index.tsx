@@ -14,6 +14,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from "react"
 
+import { ClockFormat } from "../features/home/components/ClockFormat.tsx"
 import { LastWallpaper } from "../features/home/components/Wallpaper.tsx"
 import { lastPoster } from "../features/home/model/gallery.ts"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
@@ -42,13 +43,15 @@ function Desktop({ onShown }: { onShown: () => void }) {
   return (
     <runtime.Boundary>
       <Preferences surface="home" preview={false} theme={bindTheme}>
-        {launch?.session.actor.kind === "guest" ?
-          (
-            <Suspense fallback={null}>
-              <GuestHome launch={launch} />
-            </Suspense>
-          ) :
-          <Home preview={false} />}
+        <ClockFormat>
+          {launch?.session.actor.kind === "guest" ?
+            (
+              <Suspense fallback={null}>
+                <GuestHome launch={launch} />
+              </Suspense>
+            ) :
+            <Home preview={false} />}
+        </ClockFormat>
       </Preferences>
     </runtime.Boundary>
   )

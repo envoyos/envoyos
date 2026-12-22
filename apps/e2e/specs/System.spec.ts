@@ -239,6 +239,22 @@ previewTest(
   }
 )
 
+previewTest("Home shows times on the owner's chosen clock", async ({ page }) => {
+  await page.goto(home + "/?preview")
+  const clock = page.locator("time").first()
+  await expect(clock).toHaveText(/\b\d{2}:\d{2}\b/)
+  await expect(clock).not.toHaveText(/AM|PM/)
+
+  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
+  const settings = page.getByRole("dialog", { name: "Personalization" })
+  await settings.getByText("Desktop", { exact: true }).click()
+  await settings.getByText("12-hour", { exact: true }).click()
+
+  await expect(clock).toHaveText(/\d{1,2}:\d{2}\s?(AM|PM)/)
+  await page.reload()
+  await expect(page.locator("time").first()).toHaveText(/\d{1,2}:\d{2}\s?(AM|PM)/)
+})
+
 previewTest("Home restores desktop preferences and launches registered actions", async ({ page, liveRequests }) => {
   liveRequests.allow(
     home + "/dist/wallpapers",

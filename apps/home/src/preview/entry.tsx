@@ -23,6 +23,7 @@ import { homeAtom } from "../atoms/home.ts"
 import type { AccountHost } from "../features/account/hooks/useCeremony.ts"
 import type { OwnerProfile } from "../features/account/model/accountMode.ts"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
+import { ClockFormat } from "../features/home/components/ClockFormat.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { HomeApi } from "./api.ts"
@@ -133,7 +134,9 @@ export function DesktopPreview({ scenario }: { readonly scenario: Scenario }) {
     <>
       <tab.runtime.Boundary>
         <Preferences surface="home" preview theme={bindTheme}>
-          <Desktop bootstrap={tab.bootstrap} />
+          <ClockFormat>
+            <Desktop bootstrap={tab.bootstrap} />
+          </ClockFormat>
         </Preferences>
       </tab.runtime.Boundary>
       <Panel preview={tab.panel} sections={sections} />

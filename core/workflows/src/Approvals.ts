@@ -52,6 +52,7 @@ const action = (row: Run) =>
  */
 export const request = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
   const now = yield* Clock.currentTimeMillis
+
   yield* tx.insert(approvals).values({
     run: row.id,
     generation: row.generation,
@@ -92,6 +93,7 @@ export const released = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
  */
 export const list = Effect.fnUntraced(function*(actor: string, id?: string) {
   const db = yield* Database
+
   return yield* db.select({
     id: approvals.id,
     run: approvals.run,
@@ -122,10 +124,12 @@ export const list = Effect.fnUntraced(function*(actor: string, id?: string) {
 export const decide = Effect.fn("Approvals.decide")(
   function*(id: string, actor: string, proof: string, decision: "approve" | "reject") {
     const db = yield* Database
+
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const [ref] = yield* tx.select({ run: approvals.run }).from(approvals).where(eq(approvals.id, id))
-      if (!ref) return yield* new JobError({ reason: "Missing" })
-      const row = yield* locked(tx, ref.run)
+      const [reference] = yield* tx.select({ run: approvals.run }).from(approvals).where(eq(approvals.id, id))
+      if (!reference) return yield* new JobError({ reason: "Missing" })
+
+      const row = yield* locked(tx, reference.run)
       const [pending] = yield* tx.select().from(approvals).where(eq(approvals.id, id)).for("update")
       if (!pending || pending.approver !== actor) return yield* new JobError({ reason: "Missing" })
       if (proof !== pending.digest || action(row) !== proof) return yield* new JobError({ reason: "Denied" })
@@ -133,10 +137,13 @@ export const decide = Effect.fn("Approvals.decide")(
       if (pending.decision || row.status !== "waiting_approval" || pending.generation !== row.generation) {
         return yield* conflict
       }
+
       const now = yield* Clock.currentTimeMillis
       if (pending.expires <= now) return yield* new JobError({ reason: "Expired" })
       if (decision === "approve") yield* authorize(tx, row)
+
       yield* tx.update(approvals).set({ decision, decided: now }).where(eq(approvals.id, id))
+
       return yield* transition(
         tx,
         row,
@@ -165,6 +172,7 @@ export const decide = Effect.fn("Approvals.decide")(
 export const signal = Effect.fn("Runs.signal")(
   function*(id: RunId, actor: string, generation: number, kind: "continue" | "confirmed" | "absent") {
     const db = yield* Database
+
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)
 
@@ -181,6 +189,7 @@ export const signal = Effect.fn("Runs.signal")(
           output: { confirmed: true }
         })
       }
+
       const now = yield* Clock.currentTimeMillis
       if (now >= row.deadline) return yield* transition(tx, row, actor, kind, { status: "timed_out" })
 

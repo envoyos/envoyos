@@ -28,7 +28,10 @@ const defaults = {
 
 const policyInput = Schema.Struct(workerPolicy)
 
-/** @internal */
+/**
+ * Locks the installation's job queue for the transaction and returns its worker policy, or the defaults.
+ * @internal
+ */
 export const policy = Effect.fnUntraced(function*(tx: Transaction, app: string) {
   yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"jobs:" + app},0))`)
   const [current] = yield* tx.select().from(policies).where(eq(policies.app, app))
@@ -59,7 +62,13 @@ export const list = Effect.fn("Workers.policies")(function*() {
   return rows.map(({ id, name, slug, policy }) => ({ ...defaults, app: id, ...policy, name: name ?? slug }))
 })
 
-/** @internal The policy's zone was validated when it was saved. */
+/**
+ * Whether the policy's daily window is open at `now`. A window whose end precedes its start spans midnight. The
+ * policy's zone was validated when it was saved.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export function openAt(limits: Pick<Policy, "startMinute" | "endMinute" | "timezone">, now: number) {
   const local = DateTime.makeZonedUnsafe(now, { timeZone: limits.timezone })
   const minute = DateTime.getPart(local, "hour") * 60 + DateTime.getPart(local, "minute")
@@ -69,8 +78,11 @@ export function openAt(limits: Pick<Policy, "startMinute" | "endMinute" | "timez
 }
 
 /**
- * @internal The next instant at or after `now` when the window is open. A parked claim sleeps until then, because the
- * window opening changes no row that could wake it. A clock change can move the opening; the recheck then asks again.
+ * The next instant at or after `now` when the window is open. A parked claim sleeps until then, because the window
+ * opening changes no row that could wake it. A clock change can move the opening; the recheck then asks again.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
  */
 export function opensAt(limits: Pick<Policy, "startMinute" | "endMinute" | "timezone">, now: number) {
   if (openAt(limits, now)) return now
@@ -86,7 +98,13 @@ export function opensAt(limits: Pick<Policy, "startMinute" | "endMinute" | "time
   return DateTime.toEpochMillis(DateTime.toEpochMillis(today) > now ? today : DateTime.add(today, { days: 1 }))
 }
 
-/** @internal Compute dispatch reasons only when an owner inspects the queue. */
+/**
+ * Lists each job-enabled installation's policy with the reason its queue is or is not dispatching. The reasons are
+ * computed only when an owner inspects the queue.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const inspect = Effect.fn("Workers.inspect")(function*() {
   const db = yield* Database
   const limits = yield* list()

@@ -37,6 +37,7 @@ const active = (owner: OwnerId, id: string) => and(visible(owner), eq(schedules.
 
 const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definition) {
   const { job, app, rule, misfire = "catch_up_once", catchUpLimit = 10, allowOverlap = false } = definition
+
   if (!Number.isInteger(catchUpLimit) || catchUpLimit < 1 || catchUpLimit > 50) {
     return yield* new ScheduleError({ reason: "Invalid" })
   }
@@ -56,6 +57,7 @@ const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definit
     ) {
       return yield* new ScheduleError({ reason: "Invalid" })
     }
+
     yield* validatePayload(installation.definition.input, definition.input)
 
     return {
@@ -76,6 +78,7 @@ const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definit
   const input = yield* validate(app, job, definition.input).pipe(
     Effect.catch(() => new ScheduleError({ reason: "Invalid" }))
   )
+
   return {
     job,
     app,
@@ -104,6 +107,7 @@ export const create = Effect.fn("Schedules.create")(function*(owner: OwnerId, de
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const fields = yield* prepare(tx, definition)
     const [added] = yield* tx.insert(schedules).values({ id: randomUUID(), owner, ...fields }).returning()
+
     return added
   }))
 })
@@ -128,6 +132,7 @@ export const installRepair = Effect.fn("Schedules.installRepair")(function*() {
       input: {},
       rule: { kind: "cron", expression: "0 3 * * *", timezone: "UTC" }
     })
+
     yield* tx.insert(schedules).values({ id: repairId, owner: "system", ...fields }).onConflictDoNothing()
   }))
 })
@@ -148,6 +153,7 @@ export const change = Effect.fn("Schedules.change")(function*(
   action: "pause" | "resume" | "delete" | Definition
 ) {
   const db = yield* Database
+
   if (id === repairId && typeof action === "object" && (action.job !== "search.repair" || action.app !== "system")) {
     return yield* new ScheduleError({ reason: "Invalid" })
   }
@@ -158,8 +164,10 @@ export const change = Effect.fn("Schedules.change")(function*(
     if (typeof action === "object" && (current.declared || current.stableKey !== null && current.app !== action.app)) {
       return yield* new ScheduleError({ reason: "Invalid" })
     }
+
     if (current.installationRevision !== null) {
       if (!Schema.is(InstallationId)(current.app)) return yield* new ScheduleError({ reason: "Conflict" })
+
       const [app] = yield* tx.select({ restoring: installations.restoring }).from(installations)
         .where(eq(installations.id, current.app)).for("share")
       if (app?.restoring) return yield* new ScheduleError({ reason: "Conflict" })
@@ -172,6 +180,7 @@ export const change = Effect.fn("Schedules.change")(function*(
       : action === "delete"
       ? { deleted: true, paused: true }
       : { paused: action === "pause" }
+
     if (action === "resume") {
       const job = yield* target(tx, current)
       if (current.declared && (!job?.recurring || current.nextAt === null)) {
@@ -190,7 +199,9 @@ export const change = Effect.fn("Schedules.change")(function*(
     const [updated] = yield* tx.update(schedules).set({ ...patch, revision: revision + 1 })
       .where(and(active(owner, id), eq(schedules.revision, revision))).returning()
     if (!updated) return yield* new ScheduleError({ reason: "Conflict" })
+
     if (current.installationRevision !== null) yield* invalidate(tx, current.id, owner)
+
     return updated
   }))
 })
@@ -211,11 +222,14 @@ export const trigger = Effect.fn("Schedules.trigger")(
     apps?: ReadonlyArray<string>
   ) {
     const db = yield* Database
+
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [existing] = yield* tx.select().from(schedules).where(active(owner, id))
       if (existing?.installationRevision != null) yield* policy(tx, existing.app)
+
       const [schedule] = yield* tx.select().from(schedules).where(and(active(owner, id), enabled(apps))).for("update")
       if (!schedule) return yield* new ScheduleError({ reason: "Missing" })
+
       const manual = "manual:" + key
       const [previous] = yield* tx.select({ run: occurrences.run, revision: occurrences.revision }).from(occurrences)
         .where(and(eq(occurrences.schedule, id), eq(occurrences.key, manual)))

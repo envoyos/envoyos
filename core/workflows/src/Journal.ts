@@ -22,14 +22,20 @@ const recorded = (result: Schema.Json) => ({ _tag: "Recorded", result } as const
 
 const pending = (id: RunId) => and(eq(steps.run, id), ne(steps.state, "completed"))
 
-/** @internal */
+/**
+ * The first step of a journaled run that has not completed, if any.
+ * @internal
+ */
 export const unfinished = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
   if (!row.journaled) return
   const [step] = yield* tx.select().from(steps).where(pending(row.id)).limit(1)
   return step
 })
 
-/** @internal */
+/**
+ * Records a step's state, closes the current attempt and moves the run to the status that state implies.
+ * @internal
+ */
 export const pauseStep = Effect.fnUntraced(
   function*(
     tx: Transaction,
@@ -65,7 +71,14 @@ export const pauseStep = Effect.fnUntraced(
   }
 )
 
-/** @internal Called only after dispatch authenticated the worker and locked its live generation. */
+/**
+ * Records one journal action of a running run and returns the recorded result or a suspension. A retryable stop
+ * retries while `budget` attempts and the deadline allow. Call it only after dispatch authenticated the worker and
+ * locked its live generation.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const advance = Effect.fnUntraced(function*(
   tx: Transaction,
   id: RunId,
@@ -128,8 +141,8 @@ export const advance = Effect.fnUntraced(function*(
   } else {
     if (yield* unfinished(tx, row)) return yield* conflict
 
-    const [{ n }] = yield* tx.select({ n: count() }).from(steps).where(eq(steps.run, id))
-    if (n >= 512 || action._tag === "Delay" && action.until >= row.deadline) return yield* invalid
+    const [{ total }] = yield* tx.select({ total: count() }).from(steps).where(eq(steps.run, id))
+    if (total >= 512 || action._tag === "Delay" && action.until >= row.deadline) return yield* invalid
     if (!row.journaled) yield* tx.update(runs).set({ journaled: true }).where(eq(runs.id, id))
 
     yield* tx.insert(steps).values({

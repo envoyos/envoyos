@@ -12,7 +12,10 @@ import { Effect } from "effect"
 import { attempts, runs } from "../Schema.ts"
 import { occurrences, schedules } from "./Schema.ts"
 
-/** @internal */
+/**
+ * Matches schedules the owner can see: their own and the system's.
+ * @internal
+ */
 export const visible = (owner: OwnerId) => or(eq(schedules.owner, owner), eq(schedules.owner, "system"))
 
 /**

@@ -13,7 +13,10 @@ export interface RecentlyUsed<K, V> {
   readonly set: (key: K, value: V) => void
 }
 
-/** @internal */
+/**
+ * Creates an empty cache that holds at most `capacity` entries.
+ * @internal
+ */
 export const make = <K, V>(capacity: number): RecentlyUsed<K, V> => {
   // A Map iterates in insertion order, so re-inserting an entry on each read keeps the oldest entry first.
   const entries = new Map<K, V>()

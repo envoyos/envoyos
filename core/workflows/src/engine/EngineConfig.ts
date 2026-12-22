@@ -30,7 +30,11 @@ export const runnerAddress = Effect.gen(function*() {
   return RunnerAddress.make(name, port)
 })
 
-/** @internal */
+/**
+ * The engine database connection: `ENGINE_DATABASE_URL`, or the `engine` role on the `postgres` host with its
+ * password read from `ENGINE_PASSWORD_FILE`.
+ * @internal
+ */
 export const connection = Effect.gen(function*() {
   const path = yield* Config.option(Config.String("ENGINE_PASSWORD_FILE"))
   if (Option.isNone(path)) return { url: yield* Config.Redacted("ENGINE_DATABASE_URL") }
@@ -41,7 +45,12 @@ export const connection = Effect.gen(function*() {
   return { host: "postgres", username: "engine", database: "engine", password }
 })
 
-/** @internal */
+/**
+ * Engine pool size and its acquire, statement and idle timeouts. The timeouts default to 5, 15 and 60 seconds.
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const enginePoolConfig = Config.all({
   maxConnections: enginePoolLimit,
   acquireTimeout: poolTimeout("ENGINE_ACQUIRE_TIMEOUT", 5),
@@ -49,7 +58,10 @@ export const enginePoolConfig = Config.all({
   idleTimeout: poolTimeout("ENGINE_IDLE_TIMEOUT", 60)
 })
 
-/** @internal */
+/**
+ * How often a runner refreshes its shard assignments, in milliseconds, from `ENGINE_REFRESH_MS`.
+ * @internal
+ */
 export const assignmentRefresh = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 15000 })),
   "ENGINE_REFRESH_MS"

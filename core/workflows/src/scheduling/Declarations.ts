@@ -16,7 +16,10 @@ import { invalidate } from "./Invalidate.ts"
 import { preview } from "./Recurrence.ts"
 import { scheduleChanges, schedules } from "./Schema.ts"
 
-/** @internal */
+/**
+ * Applies pending schedule declarations from installation releases, up to 32 apps per pass.
+ * @internal
+ */
 export const reconcileSchedules = Effect.fn("Schedules.reconcile")(function*() {
   const db = yield* Database
   const changes = yield* db.select({ app: scheduleChanges.app }).from(scheduleChanges)

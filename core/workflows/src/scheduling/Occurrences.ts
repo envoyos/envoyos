@@ -39,6 +39,7 @@ export type Dispatch<E> = (tx: Transaction, request: Request & { readonly key: s
  */
 export const busy = Effect.fnUntraced(function*(tx: Transaction, schedule: Schedule) {
   if (schedule.allowOverlap) return false
+
   const [running] = yield* tx.select({ id: runs.id }).from(occurrences).innerJoin(runs, eq(runs.id, occurrences.run))
     .where(
       and(
@@ -46,6 +47,7 @@ export const busy = Effect.fnUntraced(function*(tx: Transaction, schedule: Sched
         inLiterals(runs.status, nonTerminal)
       )
     ).limit(1)
+
   return running !== undefined
 })
 
@@ -100,9 +102,12 @@ export const submit = Effect.fnUntraced(
           undefined,
           scheduledAt !== null && schedule.expiresAfterMs !== null ? scheduledAt + schedule.expiresAfterMs : undefined
         )
+
         return row.id
       })
+
     yield* tx.insert(occurrences).values({ schedule: id, revision, key, scheduledAt, submittedAt, run })
+
     return run
   }
 )

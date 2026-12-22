@@ -35,6 +35,7 @@ export type Outcome =
 
 const permitted = Effect.fnUntraced(function*(tx: Transaction, row: Run, apps: ReadonlyArray<string>) {
   if (row.app !== "system" && !apps.includes(row.app)) return false
+
   return yield* authorize(tx, row).pipe(
     Effect.as(true),
     Effect.catchIf((e) => e instanceof JobError, () => Effect.succeed(false))
@@ -51,14 +52,17 @@ const permitted = Effect.fnUntraced(function*(tx: Transaction, row: Run, apps: R
 export const begin = Effect.fn("Attempts.begin")(
   function*(id: RunId, generation: number, runner: string, apps: ReadonlyArray<string>) {
     const db = yield* Database
+
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)
       if (row.generation !== generation || row.status !== "dispatching") return
+
       const now = yield* Clock.currentTimeMillis
       if (now >= row.deadline) {
         yield* transition(tx, row, runner, "deadline expired", { status: "timed_out" })
         return
       }
+
       if (
         !(yield* permitted(tx, row, apps)) ||
         (row.job === "report.generate" && row.checkpoint && !(yield* released(tx, row)))
@@ -69,9 +73,11 @@ export const begin = Effect.fn("Attempts.begin")(
         })
         return
       }
+
       yield* tx.insert(attempts).values({ run: id, generation, machine: runner, started: now, lease: now + 60000 })
       yield* Metric.update(Metric.counter("platform_workflow_attempts"), 1)
       yield* Metric.update(Metric.gauge("platform_workflow_last_queue_ms"), Math.max(0, now - row.due))
+
       return yield* transition(tx, row, runner, "started", { status: "running" })
     }))
   }
@@ -84,7 +90,9 @@ const failed = Effect.fnUntraced(
     if (!temporary || failures >= (definition(row.job, row.version)?.attempts ?? 1) || now + delay >= row.deadline) {
       return yield* transition(tx, row, actor, reason, { status: "failed", failure: reason, failures })
     }
+
     yield* Metric.update(Metric.counter("platform_workflow_retries"), 1)
+
     return yield* transition(tx, row, actor, reason, {
       status: "retrying",
       due: now + delay,
@@ -105,13 +113,16 @@ const close = Effect.fnUntraced(
     if (row.status === "cancelling") return yield* transition(tx, row, actor, "stopped", { status: "cancelled" })
     if (now >= row.deadline) return yield* transition(tx, row, actor, "deadline expired", { status: "timed_out" })
     if (!(yield* permitted(tx, row, apps))) return yield* failed(tx, row, actor, "AuthorizationChanged", false, now)
+
     switch (result.kind) {
       case "failure":
         return yield* failed(tx, row, actor, result.reason, result.temporary, now)
       case "approval": {
         if (!row.target) return yield* failed(tx, row, actor, "MissingTarget", false, now)
+
         yield* tx.insert(reports).values({ run: row.id, resource: row.target })
         yield* request(tx, row)
+
         return yield* transition(tx, row, actor, "draft uploaded", {
           status: "waiting_approval",
           progress: 50,
@@ -136,8 +147,10 @@ const close = Effect.fnUntraced(
       case "complete": {
         if (row.job === "report.generate") {
           if (!(yield* released(tx, row))) return yield* failed(tx, row, actor, "ExpiredApproval", false, now)
+
           yield* tx.update(reports).set({ published: now }).where(eq(reports.run, row.id))
         }
+
         return yield* transition(tx, row, actor, "completed", {
           status: "completed",
           failure: null,
@@ -159,14 +172,17 @@ const close = Effect.fnUntraced(
 export const finish = Effect.fn("Attempts.finish")(
   function*(id: RunId, generation: number, result: Outcome, apps: ReadonlyArray<string>, expired = false) {
     const db = yield* Database
+
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)
       if (row.generation !== generation || !["running", "cancelling"].includes(row.status)) return
+
       const now = yield* Clock.currentTimeMillis
       const [attempt] = yield* tx.select().from(attempts).where(
         and(eq(attempts.run, id), eq(attempts.generation, generation), isNull(attempts.finished))
       ).for("update")
       if (!attempt || (expired && (attempt.lease ?? 0) > now)) return
+
       const updated = yield* close(tx, row, attempt.machine, result, apps, now)
       yield* tx.update(attempts).set({ finished: now, outcome: updated.status, lease: null }).where(
         and(eq(attempts.run, id), eq(attempts.generation, generation))
@@ -182,6 +198,7 @@ export const finish = Effect.fn("Attempts.finish")(
           durationMs: now - attempt.started
         })
       )
+
       return updated
     }))
   }
@@ -217,6 +234,7 @@ const recoverBatch = Effect.fnUntraced(function*(strikes: Strikes.Strikes, apps:
       finish(id, generations.get(id) ?? 0, { kind: "failure", reason: "LeaseExpired", temporary: true }, apps, true),
     quarantine
   )
+
   if (expired.length === 100) return Scheduler.Outcome.Worked()
 
   const [open] = yield* db.select({ lease: min(attempts.lease) }).from(attempts).innerJoin(runs, current)
@@ -249,6 +267,7 @@ export const perform = Effect.fnUntraced(
     const outcome: Outcome = Result.isSuccess(result)
       ? result.success
       : { kind: "failure", reason: "TemporaryFailure", temporary: true }
+
     yield* finish(row.id, row.generation, outcome, apps)
   }
 )

@@ -12,7 +12,10 @@ import { nonTerminal, runs } from "../Schema.ts"
 import { transition } from "../Transitions.ts"
 import { occurrences } from "./Schema.ts"
 
-/** @internal */
+/**
+ * Cancels the unfinished runs of a schedule's occurrences. A running run moves to `cancelling`.
+ * @internal
+ */
 export const invalidate = Effect.fnUntraced(function*(tx: Transaction, id: string, actor: string) {
   const live = yield* tx.select({ run: runs }).from(occurrences).innerJoin(runs, eq(runs.id, occurrences.run))
     .where(

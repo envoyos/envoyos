@@ -50,7 +50,7 @@ const calendar = Effect.fnUntraced(function*(expression: string, timezone: strin
     let cursor = DateTime.toDate(start.value)
     // Cron.prev is strictly before its input, even at an exact minute boundary.
     if (reverse) cursor.setUTCMinutes(cursor.getUTCMinutes() + 1, 0, 0)
-    for (let i = 0; i <= 1440; i++) {
+    for (let step = 0; step <= 1440; step++) {
       const from = cursor
       // Cron.next and Cron.prev throw when no date matches, such as for 30 February.
       cursor = yield* Effect.try({

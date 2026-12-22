@@ -18,7 +18,12 @@ import { invalidate } from "./Invalidate.ts"
 import { preview } from "./Recurrence.ts"
 import { schedules } from "./Schema.ts"
 
-/** @internal */
+/**
+ * Previews, sets, inspects or cancels an app timer for one owner and resource.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const timerOperation = Effect.fn("Schedules.timer")(function*(
   tx: Transaction,
   app: string,
@@ -34,6 +39,7 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
 
   const key = "timer" in command ? command.timer.key : command.key
   if (resource !== ("timer" in command ? command.timer.job : key)) return yield* new JobError({ reason: "Denied" })
+
   const limits = yield* policy(tx, app)
   const scope = and(eq(schedules.owner, actor), eq(schedules.app, app), eq(schedules.declared, false))
   const [old] = yield* tx.select().from(schedules).where(and(scope, eq(schedules.stableKey, key))).for("update")
@@ -51,11 +57,13 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
       revision: old.revision + 1
     }).where(eq(schedules.id, old.id)).returning()
     yield* invalidate(tx, old.id, principal)
+
     return yield* view(cancelled)
   }
 
   const { job, version, input, rule, misfire = "catch_up_once", catchUpLimit = 10, expiresAfterMs = null } =
     command.timer
+
   const current = yield* workload(tx, app, job)
   if (current.definition.version !== version) return yield* conflict
   if (current.definition.intervalMinutes || current.definition.recurring) return yield* invalid
@@ -77,15 +85,19 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
     allowOverlap: misfire === "catch_up_all",
     installationRevision: current.revision
   }
+
   if (command._tag === "Register" && old) {
     if (
       old.deleted ||
       !Object.entries(fields).every(([name, value]) => isDeepStrictEqual(old[name as keyof typeof old], value))
     ) return yield* conflict
+
     return yield* view(old)
   }
+
   if (command._tag === "Replace" && (!old || old.revision !== command.revision || old.deleted)) return yield* conflict
   if (limits.state === "draining" || limits.state === "stopped") return yield* new JobError({ reason: "Denied" })
+
   const [nextAt] = yield* preview(rule, now)
   if (old) {
     const [updated] = yield* tx.update(schedules).set({
@@ -96,13 +108,15 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
     })
       .where(eq(schedules.id, old.id)).returning()
     yield* invalidate(tx, old.id, principal)
+
     return yield* view(updated)
   }
 
-  const [used] = yield* tx.select({ n: count() }).from(schedules).where(
+  const [used] = yield* tx.select({ total: count() }).from(schedules).where(
     and(scope, isNotNull(schedules.nextAt), eq(schedules.deleted, false))
   )
-  if (used.n >= 10000) return yield* new JobError({ reason: "Busy" })
+  if (used.total >= 10000) return yield* new JobError({ reason: "Busy" })
+
   const [created] = yield* tx.insert(schedules).values({
     ...fields,
     id: randomUUID(),
@@ -111,5 +125,6 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
     stableKey: key,
     nextAt
   }).returning()
+
   return yield* view(created)
 })

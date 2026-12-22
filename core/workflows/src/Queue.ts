@@ -32,11 +32,14 @@ const dispatchable: Array<Run["status"]> = ["queued", "retrying"]
 export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<string>) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
+
   return yield* db.transaction((tx) => Effect.gen(function*() {
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.dispatch',0))`)
+
     const pending = yield* tx.select().from(runs).where(
       and(isNull(runs.installationRevision), ne(runs.job, "image.checksum"), inLiterals(runs.status, claimed))
     )
+
     // A single blocked workload must not occupy the entire candidate page.
     const eligible = tx.select({
       id: runs.id,
@@ -60,6 +63,7 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
         skipLocked: true
       })
     yield* Metric.update(Metric.gauge("platform_workflow_ready_sample"), ready.length)
+
     const offered = pending.filter((row) => row.status === "dispatching" && !row.dispatched)
     for (const row of ready) {
       const item = definition(row.job, row.version)
@@ -68,10 +72,12 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
         pending.filter((other) => definition(other.job, other.version)?.group === item.group).length >= item.concurrency
       ) continue
       if (pending.filter((other) => other.app === row.app).length >= appCapacity) continue
+
       const next = yield* transition(tx, row, "scheduler", "reserved", { status: "dispatching" })
       pending.push(next)
       offered.push(next)
     }
+
     return offered
   }))
 })
@@ -86,8 +92,10 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
 export const deliver = Effect.fn("Queue.deliver")(function*(apps: ReadonlyArray<string>) {
   const db = yield* Database
   const batch = yield* reserve(apps)
+
   yield* Effect.forEach(batch, (row) => Effect.gen(function*() {
     const execution = yield* dispatch(row.id, row.generation)
+
     yield* db.update(runs).set({ dispatched: execution }).where(
       and(eq(runs.id, row.id), eq(runs.generation, row.generation), isNull(runs.dispatched))
     )
@@ -162,6 +170,7 @@ const sweepBatch = Effect.fn("Queue.sweep")(function*(strikes: Strikes.Strikes) 
     (id) => sweepRun(id, now),
     quarantine
   )
+
   if (candidates.length === 100) return Scheduler.Outcome.Worked()
 
   // The same candidates without the time bound: the earliest deadline, unclaimed reservation or approval expiry.

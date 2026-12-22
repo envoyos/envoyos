@@ -22,7 +22,10 @@ import { toolFlows, toolRuns } from "./Schema.ts"
 
 type Trigger = typeof saveFlow.Type.trigger
 
-/** @internal */
+/**
+ * The next run time of a flow trigger, or `null` for event and manual triggers. Intervals under a minute are invalid.
+ * @internal
+ */
 export const nextTime = Effect.fnUntraced(function*(trigger: Trigger, now: number) {
   if (trigger.kind === "event" || trigger.kind === "manual") return null
   if (trigger.kind === "interval" && trigger.everyMs < 60000) return yield* reject("Invalid")
@@ -33,7 +36,7 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
   if (!Schema.is(ReceiptId)(id)) return yield* reject("Missing")
   const now = yield* Clock.currentTimeMillis
   const asPrincipal = authority(tx, actor, now)
-  const creds = yield* Credentials
+  const credentials = yield* Credentials
   const [row] = yield* tx.select({ app: executions.app, secret: vault.id }).from(executions).innerJoin(
     vault,
     and(
@@ -52,7 +55,7 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
   )
   if (!row) return yield* reject("Missing")
   const request = yield* asPrincipal(
-    creds.use(
+    credentials.use(
       row.secret,
       "tool-input",
       id,
@@ -93,7 +96,7 @@ export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, inpu
       (trigger.event === "webhook.received" ? trigger.app !== "system" : !actor.apps.includes(trigger.app))
   ) return yield* reject("Denied")
   const db = yield* Database
-  const creds = yield* Credentials
+  const credentials = yield* Credentials
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
     const asPrincipal = authority(tx, actor, now)
@@ -101,7 +104,7 @@ export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, inpu
     const calls = yield* Effect.forEach(input.receipts, (receipt) => read(tx, actor, receipt))
     const serialized = JSON.stringify(calls.map((c) => c.request))
     if (serialized.length > 262144) return yield* reject("Invalid")
-    const credential = yield* asPrincipal(creds.store("tool-flow", id, Redacted.make(serialized)))
+    const credential = yield* asPrincipal(credentials.store("tool-flow", id, Redacted.make(serialized)))
     yield* tx.insert(toolFlows).values({
       id,
       owner: actor.owner,

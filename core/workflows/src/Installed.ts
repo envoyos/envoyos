@@ -13,7 +13,6 @@ import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import { and, count, eq } from "drizzle-orm"
 import { Clock, Context, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
-
 import { isDeepStrictEqual } from "node:util"
 
 import { request as approval } from "./Approvals.ts"
@@ -23,23 +22,37 @@ import { history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { current, locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
-/** @internal */
+/**
+ * The schedule occurrence a run was submitted for. A worker receives the run only while that revision is current.
+ * @internal
+ */
 export const ScheduleProof = Schema.Struct({
   schedule: Uuid,
   revision: Schema.Int,
   scheduledAt: Schema.NullOr(Schema.Int)
 })
 
-/** @internal */
+/**
+ * The Telegram link a command run answers, and an optional photo to fetch. A relink revokes the run.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const TelegramProof = Schema.Struct({
   link: Uuid,
   photo: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(512)))
 })
 
-/** @internal */
+/**
+ * The automation execution and step that submitted a run.
+ * @internal
+ */
 export const AutomationProof = Schema.Struct({ automation: Schema.String, step: Schema.Int })
 
-/** @internal */
+/**
+ * The MCP client and tool that submitted a run, and whether the tool writes.
+ * @internal
+ */
 export const ToolProof = Schema.Struct({ client: Schema.String, tool: Schema.String, write: Schema.Boolean })
 
 /**
@@ -66,7 +79,9 @@ const guardFor = Effect.fnUntraced(function*(contract: Schema.JsonObject) {
 /**
  * Fails with `Invalid` for a payload that breaks its contract or exceeds 256 KiB. The manifest was validated at
  * install, so a contract that does not compile is a defect.
- * @internal
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const validatePayload = Effect.fnUntraced(function*(contract: Schema.JsonObject, value: unknown) {
   if (Buffer.byteLength(JSON.stringify(value) ?? "") > 262144 || !(yield* guardFor(contract))(value)) {
@@ -74,7 +89,11 @@ export const validatePayload = Effect.fnUntraced(function*(contract: Schema.Json
   }
 })
 
-/** @internal */
+/**
+ * The job definition of an active, healthy installation that holds `jobs.run` and every capability the job needs.
+ * Locks the installation row for share.
+ * @internal
+ */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {
   if (!Schema.is(InstallationId)(app)) return yield* new JobError({ reason: "Missing" })
 
@@ -93,7 +112,12 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
   return { definition, revision: installation.revision, restoreGeneration: installation.restoreGeneration }
 })
 
-/** @internal Derive the same receipt key when comparing a restored outbox against Core. */
+/**
+ * Derives the receipt key Core stores for an installed-app idempotency key, so a restored outbox can be compared.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const installedKey = (key: string) => sha256Base64Url("installed:" + key)
 
 /**
@@ -151,9 +175,9 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   if (limits.state === "stopped" || limits.state === "draining") return yield* new JobError({ reason: "Denied" })
 
-  const [pending] = yield* tx.select({ n: count() }).from(runs)
+  const [pending] = yield* tx.select({ total: count() }).from(runs)
     .where(and(eq(runs.app, app), inLiterals(runs.status, nonTerminal)))
-  if (pending.n >= limits.capacity) return yield* new JobError({ reason: "Busy" })
+  if (pending.total >= limits.capacity) return yield* new JobError({ reason: "Busy" })
 
   const now = yield* Clock.currentTimeMillis
   const [row] = yield* tx.insert(runs).values({
@@ -224,7 +248,13 @@ const owned = Effect.fnUntraced(function*(
   return row
 })
 
-/** @internal Reads the run without a row lock, so an inspection never blocks the worker that holds it. */
+/**
+ * Reads an owned run inside the caller's transaction without a row lock, so an inspection never blocks the worker
+ * that holds it.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const inspectIn = (tx: Transaction, app: string, principal: string, id: string) =>
   owned(tx, app, principal, id, current)
 
@@ -238,7 +268,13 @@ export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principa
   return yield* (yield* Database).transaction((tx) => inspectIn(tx, app, principal, id))
 })
 
-/** @internal */
+/**
+ * Cancels an owned run inside the caller's transaction. A running run moves to `cancelling` and stops at its next
+ * renewal. A finished or reconciling run is left alone or refused.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const cancelIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
   const row = yield* owned(tx, app, principal, id, locked)
   if (row.status === "reconciling") return yield* conflict

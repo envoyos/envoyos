@@ -24,13 +24,16 @@ import { transition } from "./Transitions.ts"
 
 export { configure, drain, heartbeat, inspect, list, revoke, status } from "./machines/Access.ts"
 
-const checksum = "image.checksum"
+// A const assertion keeps the literal type when the name is returned as a job field.
+const checksum = "image.checksum" as const
 const held: Array<Run["status"]> = ["running", "cancelling"]
 const validInput = Schema.is(imageInput)
 const match = (run: Run) => and(eq(attempts.run, run.id), eq(attempts.generation, run.generation))
+
 const object = Effect.fnUntraced(function*(tx: Transaction, run: Run, now: number) {
   // Platform work owns no files.
   if (!validInput(run.input) || run.principal === "system") return
+
   const file = yield* lookup(tx, { app: run.app, owner: run.principal }, run.input.objectId, now)
   if (file?.mediaType.startsWith("image/")) return file
 })
@@ -48,6 +51,7 @@ export const claim = Effect.fn("Machines.claim")(function*(token: string) {
 
   const worker = yield* eligible(token)
   if (worker.draining || !worker.capacity) return null
+
   const [busy] = yield* tx.select({ total: count() }).from(attempts).where(and(
     eq(attempts.machine, worker.id),
     isNull(attempts.finished),
@@ -57,7 +61,9 @@ export const claim = Effect.fn("Machines.claim")(function*(token: string) {
 
   const limit = definition(checksum)
   if (!limit) return null
+
   yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.paired',0))`)
+
   const group = yield* tx.select({ app: runs.app }).from(runs).where(and(
     eq(runs.job, checksum),
     inLiterals(runs.status, held)
@@ -89,6 +95,7 @@ export const claim = Effect.fn("Machines.claim")(function*(token: string) {
   const provider = yield* StorageProvider
   const url = yield* provider.signRead(file.location, file.key, file.name)
   const identity = { run: run.id, generation: run.generation }
+
   yield* tx.insert(attempts).values({
     ...identity,
     machine: worker.id,
@@ -97,7 +104,7 @@ export const claim = Effect.fn("Machines.claim")(function*(token: string) {
   })
   yield* transition(tx, run, worker.id, "Machine claimed image", { status: "running" })
 
-  return { ...identity, job: checksum as typeof checksum, bytes: file.bytes, url }
+  return { ...identity, job: checksum, bytes: file.bytes, url }
 })
 
 type Lease = { readonly run: RunId; readonly generation: number }
@@ -146,6 +153,7 @@ export const progress = Effect.fn("Machines.progress")(
     const { now } = yield* RequestContext
 
     const { run, machine } = yield* active(token, input)
+
     // The worker stops on Unauthorized, which is how it learns the owner cancelled the run.
     if (run.status === "cancelling") return yield* new Unauthorized()
     if (!Number.isInteger(input.percent) || input.percent < 0 || input.percent > 99) return yield* new Invalid()
@@ -154,6 +162,7 @@ export const progress = Effect.fn("Machines.progress")(
     if (input.percent > run.progress) {
       yield* transition(tx, run, machine, "Hashing image", { progress: input.percent })
     }
+
     return { run: run.id }
   }
 )
@@ -169,6 +178,7 @@ const finish = Effect.fnUntraced(
   ) {
     const cancelled = run.status === "cancelling"
     const overdue = now >= run.deadline
+
     yield* tx.update(attempts).set({
       finished: now,
       lease: null,
@@ -220,7 +230,9 @@ export const complete = Effect.fn("Machines.complete")(
     const { run, machine } = yield* active(token, input)
     const file = yield* object(tx, run, now)
     const outcome = !file ? "unavailable" : file.sha256 === input.sha256 ? "completed" : "mismatch"
+
     yield* finish(tx, run, machine, now, outcome, input.sha256)
+
     return { run: run.id }
   }
 )
@@ -237,7 +249,9 @@ export const fail = Effect.fn("Machines.fail")(function*(token: string, input: L
   const { now } = yield* RequestContext
 
   const { run, machine } = yield* active(token, input)
+
   yield* finish(tx, run, machine, now, "failed")
+
   return { run: run.id }
 })
 
@@ -251,6 +265,7 @@ export const fail = Effect.fn("Machines.fail")(function*(token: string, input: L
 export const expire = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
+
   const full = yield* db.transaction((tx) => Effect.gen(function*() {
     // The zero-capacity transition emits one offline hint while preserving the last heartbeat.
     yield* tx.update(machines).set({ advertised: 0 }).where(and(
@@ -269,6 +284,7 @@ export const expire = Effect.gen(function*() {
         )
       )
       .limit(50).for("update", { of: runs, skipLocked: true })
+
     for (const { run, machine } of rows) {
       // A renewal can commit between the join snapshot and the run lock.
       const [attempt] = yield* tx.select().from(attempts).where(match(run))
@@ -282,12 +298,14 @@ export const expire = Effect.gen(function*() {
       inLiterals(runs.status, ["waiting_capacity"]),
       lte(runs.deadline, now)
     )).limit(50).for("update", { skipLocked: true })
+
     for (const run of waiting) {
       yield* transition(tx, run, "scheduler", "Machine deadline expired", { status: "timed_out" })
     }
 
     return rows.length === 50 || waiting.length === 50
   }))
+
   if (full) return Scheduler.Outcome.Worked()
 
   // The same predicates as above without the time bound: the earliest lease, deadline or heartbeat to expire.

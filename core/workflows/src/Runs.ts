@@ -77,10 +77,10 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
     if (existing.digest !== hash || existing.grant !== grant) return yield* conflict
     return existing
   }
-  const [active] = yield* tx.select({ n: count() }).from(runs).where(
+  const [active] = yield* tx.select({ total: count() }).from(runs).where(
     and(eq(runs.app, app), inLiterals(runs.status, nonTerminal), grant ? eq(runs.principal, principal) : undefined)
   )
-  if (active.n >= (grant ? 10 : 1000)) return yield* new JobError({ reason: "Busy" })
+  if (active.total >= (grant ? 10 : 1000)) return yield* new JobError({ reason: "Busy" })
 
   const now = yield* Clock.currentTimeMillis
   const [row] = yield* tx.insert(runs).values({

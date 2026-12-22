@@ -47,19 +47,27 @@ export const Releases = Context.Reference<RecentlyUsed.RecentlyUsed<string, Cach
   { defaultValue: () => RecentlyUsed.make(1024) }
 )
 
-/** @internal A valid worker starting under the candidate credentials must wait for activation. */
+/**
+ * Authenticates a worker by its installation credential and returns the installation with its release. A worker
+ * presenting the credential of an installation a restore is activating fails with `Restoring` and must wait.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const workerCredential = Effect.fnUntraced(function*(id: string, token: string) {
   const tx = yield* CurrentTransaction
 
   const header = yield* requireCredentialHeader(id, token).pipe(
     Effect.catchTag("Unauthorized", (error) => Effect.gen(function*() {
       if (!Schema.is(InstallationId)(id)) return yield* error
+
       const [row] = yield* tx.select({ id: installations.id }).from(installations).where(and(
         eq(installations.id, id),
         isNotNull(installations.restoring),
         eq(installations.credential, sha256Base64Url(token))
       ))
       if (row) return yield* new Restoring()
+
       return yield* error
     }))
   )
@@ -121,9 +129,9 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     ))
     if (busy.length >= limits.concurrency) return null
 
-    const names = definitions.filter((job) => busy.filter((run) => run.job === job.name).length < job.concurrency).map((
-      job
-    ) => job.name)
+    const names = definitions
+      .filter((job) => busy.filter((run) => run.job === job.name).length < job.concurrency)
+      .map((job) => job.name)
     if (!names.length) return null
 
     // A signed periodic job has one durable key per UTC window. The policy row serializes concurrent polls.
@@ -262,6 +270,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       !(definition.capabilities?.includes(operation.capability) ||
         definition.optionalCapabilities?.includes(operation.capability))
     ) return yield* new JobError({ reason: "Denied" })
+
     return true
   }
 
@@ -281,7 +290,12 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   return true
 })
 
-/** @internal Single assignment callers use the same admission checks as the dispatcher. */
+/**
+ * Runs `dispatch` for a caller that takes one assignment per claim, with the same admission checks.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const exchange = <E>(...args: Parameters<typeof dispatch<E>>) => {
   const [token, command, allowed, link] = args
   const single = command.operation._tag === "Claim" ? { ...command, operation: { _tag: "Claim" as const } } : command

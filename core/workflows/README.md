@@ -10,7 +10,9 @@ Start with `demo.echo` and `{"message":"hello"}`. Then try `report.generate` wit
 
 ## Where to make changes
 
-Declare versioned job inputs and admission rules in [Jobs.ts](src/Jobs.ts). [Authority.ts](src/Authority.ts) checks access at submission, dispatch, and resumption. [Attempts.ts](src/Attempts.ts) begins and finishes local attempts and closes abandoned ones. [Leases.ts](src/Leases.ts) hands fenced claims to installed-app workers.
+Declare versioned job inputs and admission rules in [Jobs.ts](src/Jobs.ts). [Authority.ts](src/Authority.ts) checks access at submission, dispatch, and resumption. [Attempts.ts](src/Attempts.ts) begins and finishes local attempts and closes abandoned ones. [Leases.ts](src/Leases.ts) hands fenced claims to installed-app workers. [leases/Proofs.ts](src/leases/Proofs.ts) rechecks the proof a run was submitted under on every handoff, and [leases/Recovery.ts](src/leases/Recovery.ts) closes expired or revoked installed-app attempts.
+
+[Schedules.ts](src/Schedules.ts) creates, edits and triggers schedules. [scheduling/Tick.ts](src/scheduling/Tick.ts) submits due occurrences, and [scheduling/Timers.ts](src/scheduling/Timers.ts) handles app timer commands.
 
 Use [Approvals.ts](src/Approvals.ts) for decisions tied to specific inputs. [Machines.ts](src/Machines.ts) delegates supported checksums to a [paired worker](../../apps/worker/README.md).
 

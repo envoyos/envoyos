@@ -60,14 +60,18 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
       eq(schedules.paused, false),
       eq(schedules.deleted, false)
     ))
+
     return !!current
   }
+
   if (Schema.is(TelegramProof)(row.checkpoint)) {
     if (!currentLink || !installation.grants.includes("telegram.commands")) return false
+
     const link = yield* currentLink(tx, actor)
 
     return link?.link === row.checkpoint.link
   }
+
   if (Schema.is(AutomationProof)(row.checkpoint)) {
     const [item] = yield* tx.select({ run: executions, rule: rules }).from(executions).innerJoin(
       rules,
@@ -75,6 +79,7 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
     )
       .where(eq(executions.id, row.checkpoint.automation)).for("share")
     if (!item) return false
+
     const { run, rule } = item
     const step = rule.definition.steps[run.step]
     if (
@@ -83,13 +88,17 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
       !["waiting", "running"].includes(run.state) || run.approvedUntil !== null && run.approvedUntil <= now ||
       step?._tag !== "job" || step.app !== app || step.job !== row.job
     ) return false
+
     for (const [id, revision] of Object.entries(rule.pins)) {
       if (!Schema.is(InstallationId)(id)) return false
+
       const [pin] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("share")
       if (!pin?.healthy || !pin.credential || pin.revision !== revision || pin.status !== "active") return false
     }
+
     return true
   }
+
   if (!Schema.is(ToolProof)(row.checkpoint) || !installation.grants.includes("mcp.tools")) return false
   if (row.checkpoint.write && !(yield* released(tx, row))) return false
 

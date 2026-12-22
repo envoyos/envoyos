@@ -21,6 +21,7 @@ const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
   const due = yield* tx.select().from(flows).where(
     and(eq(flows.enabled, true), or(lte(flows.nextAt, now), sql`${flows.trigger}->>'kind' = 'event'`))
   ).for("update", { skipLocked: true })
+
   for (const flow of due) {
     const { trigger } = flow
     if (trigger.kind === "event") {
@@ -38,6 +39,7 @@ const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
     } else {
       yield* tx.insert(runs).values({ flow: flow.id, key: "schedule." + flow.nextAt, updated: now })
         .onConflictDoNothing()
+
       const nextAt = trigger.kind === "once" ? null : yield* nextTime(trigger, now)
       yield* tx.update(flows).set({ nextAt }).where(eq(flows.id, flow.id))
     }
@@ -56,12 +58,14 @@ const advance = Effect.fnUntraced(
         Effect.mapError(() => reject("Unavailable")),
         Effect.flatMap((rows) => rows.length ? Effect.void : reject("Denied"))
       )
+
     const result = yield* Effect.result(Effect.gen(function*() {
-      const creds = yield* Credentials
+      const credentials = yield* Credentials
       const inputs = yield* db.transaction((tx) => Effect.gen(function*() {
         yield* guard(tx)
+
         return yield* authority(tx, actor, yield* Clock.currentTimeMillis)(
-          creds.use(
+          credentials.use(
             flow.credential,
             "tool-flow",
             flow.id,
@@ -70,6 +74,7 @@ const advance = Effect.fnUntraced(
           )
         )
       }))
+
       const call = yield* invoke(
         actor,
         step.app,
@@ -77,6 +82,7 @@ const advance = Effect.fnUntraced(
         "workflow",
         guard
       )
+
       return call.receipt
     }))
 
@@ -98,9 +104,11 @@ const advance = Effect.fnUntraced(
     const reason = status === "failed"
       ? receipt?.reason ?? receipt?.state ?? failure?.reason ?? "Unavailable"
       : null
+
     yield* db.transaction((tx) => Effect.gen(function*() {
       const [current] = yield* tx.select().from(flows).where(eq(flows.id, flow.id)).for("update")
       if (!current?.enabled) return
+
       const updated = yield* tx.update(runs).set({
         step: next,
         status,
@@ -124,14 +132,18 @@ const advance = Effect.fnUntraced(
 export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<string>) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
+
   yield* db.transaction((tx) => enqueue(tx, now))
+
   const work = yield* db.select({ flow: flows, run: runs }).from(runs).innerJoin(flows, eq(flows.id, runs.flow)).where(
     and(eq(flows.enabled, true), inArray(runs.status, active))
   ).orderBy(asc(runs.updated)).limit(50)
+
   for (const { flow, run } of work) {
-    const installed = flow.steps.map((s) => s.app).filter(Schema.is(Uuid))
+    const installed = flow.steps.map((step) => step.app).filter(Schema.is(Uuid))
     yield* advance([...apps, ...installed], flow, run)
   }
+
   if (work.length === 50) return Scheduler.Outcome.Worked()
 
   // Receipts and events wake this task. A ready step left behind failed on infrastructure and retries shortly.

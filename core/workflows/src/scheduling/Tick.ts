@@ -43,7 +43,9 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
   apps?: ReadonlyArray<string>
 ) {
   const db = yield* Database
+
   yield* reconcileSchedules()
+
   const now = yield* Clock.currentTimeMillis
 
   // One due schedule in its own transaction. A failure keeps the due time, and the scan moves on.
@@ -68,6 +70,7 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
           return
         }
       }
+
       const job = yield* target(tx, schedule)
       // A job that owns its own periodic windows must never also receive owner-defined occurrences.
       if (job?.intervalMinutes !== undefined || job?.recurring && !schedule.declared) {
@@ -81,13 +84,15 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
       let skipped = times[0] !== schedule.nextAt
         ? { lastSkippedAt: schedule.nextAt, skipReason: times.length ? "Latest only" : "Missed" }
         : undefined
+
       if (limits && times.length && !overlap) {
-        const [used] = yield* tx.select({ n: count() }).from(runs).where(
+        const [used] = yield* tx.select({ total: count() }).from(runs).where(
           and(eq(runs.app, app), inLiterals(runs.status, nonTerminal))
         )
         const eligible = times.filter((at) => schedule.expiresAfterMs === null || at + schedule.expiresAfterMs > now)
-        if (used.n + eligible.length > limits.capacity) return false
+        if (used.total + eligible.length > limits.capacity) return false
       }
+
       for (const at of times) {
         if (overlap || schedule.expiresAfterMs !== null && at + schedule.expiresAfterMs <= now) {
           skipped = { lastSkippedAt: at, skipReason: overlap ? "Previous run active" : "Expired" }
@@ -95,10 +100,12 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
         }
         yield* submit(tx, dispatch, schedule, job?.version, String(schedule.revision) + ":" + at, now, at)
       }
+
       if (schedule.misfire === "catch_up_all" && times.length === catchUpLimit && schedule.rule.kind !== "once") {
         const [extra] = yield* preview(schedule.rule, times[times.length - 1])
         if (extra <= now) skipped = { lastSkippedAt: extra, skipReason: "Catch-up limit" }
       }
+
       yield* tx.update(schedules).set({ nextAt, ...skipped }).where(eq(schedules.id, id))
     }))
 
@@ -122,11 +129,13 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
     for (const { id, at, app, installed } of pending) {
       if (at === null) continue
       cursor = { id, at }
+
       const result = yield* advance(id, app, installed).pipe(Effect.result)
       if (Result.isFailure(result)) failed ??= result
       else if (result.success !== false) remaining--
     }
   }
+
   if (failed) return yield* Effect.fail(failed.failure)
   if (remaining < 32) return Scheduler.Outcome.Worked()
 

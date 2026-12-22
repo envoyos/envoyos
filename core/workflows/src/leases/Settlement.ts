@@ -40,6 +40,7 @@ export const finish = Effect.fnUntraced(
       if (pending.mode === "deduplicated" && pending.state === "started" && status !== "retrying") {
         return yield* pauseStep(tx, row, now, pending.name, "uncertain")
       }
+
       yield* tx.update(steps).set({
         state: status === "retrying" ? "retryable" : status === "cancelled" ? "cancelled" : "refused",
         due: status === "retrying" ? retryAt : null,

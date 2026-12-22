@@ -83,6 +83,7 @@ const recoverBatch = Effect.fn("Workers.recover")(function*(strikes: Strikes.Str
     (id) => recoverRun(id, now),
     quarantine
   )
+
   if (candidates.length === 100) return Scheduler.Outcome.Worked()
 
   // Installation changes and cancellations wake the scheduler. Only leases and deadlines need a due time.

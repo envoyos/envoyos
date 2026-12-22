@@ -4,8 +4,11 @@ services:
   migrate:
     environment:
       FIXTURES: "true"
+    volumes: ["${BENCH_ROOT}/apps/server/drizzle-fixtures:/workspace/apps/server/drizzle-fixtures:ro"]
   server:
-    volumes: ["${BENCH_ROOT}/scripts/perf/timing.mjs:/timing.mjs:ro"]
+    volumes:
+      - ${BENCH_ROOT}/scripts/perf/timing.mjs:/timing.mjs:ro
+      - ${BENCH_ROOT}/apps/server/drizzle-fixtures:/workspace/apps/server/drizzle-fixtures:ro
     cpus: 2
     mem_limit: 1g
     environment:

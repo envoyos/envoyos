@@ -35,6 +35,7 @@ export function RestoreStatus({ receipt, disabled, repair }: {
 }) {
   const format = useFormat()
   const { href } = useScreen()
+  const format = useFormat()
   const { slug, stage, scheduled, removed, suppressed, uncertain, quarantined } = receipt
   const active = restoreActive(stage)
   const blocked = stage === "blocked"
@@ -46,7 +47,7 @@ export function RestoreStatus({ receipt, disabled, repair }: {
         {stages[stage]}
       </h3>
       <p className="text-xs text-fg-muted">
-        <time className="block">{new Date(receipt.at).toLocaleString()}</time>
+        <time className="block">{format.when(receipt.at, Date.now())}</time>
         {active
           ? "Target generation " + receipt.candidate
           : "Generation " + receipt.generation + " → " + receipt.candidate}

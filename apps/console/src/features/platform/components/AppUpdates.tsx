@@ -7,6 +7,7 @@ import type { Agent, Request } from "@envoyos/protocol/Agent"
 import type { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useForm } from "@tanstack/react-form"
@@ -171,6 +172,7 @@ function PolicyForm({ policy, slugs, send, disabled }: {
  * @since 0.0.1
  */
 export function AppUpdates({ host, send, disabled }: Props) {
+  const format = useFormat()
   const updates = host.updates
   if (!updates) return <p>Waiting for the first host inventory.</p>
   const { policy, scheduled, items, approval } = updates
@@ -181,8 +183,8 @@ export function AppUpdates({ host, send, disabled }: Props) {
     <>
       <p>
         <span className="block font-medium">EnvoyOS {updates.platform}</span>
-        {updates.at ? "Last checked " + new Date(updates.at).toLocaleString() : "Waiting for a check"}{" "}
-        <br />Maintenance starts at {String(policy.hour).padStart(2, "0")}:00 {policy.zone} and lasts one hour.
+        {updates.at ? "Last checked " + format.when(updates.at, Date.now()) : "Waiting for a check"}{" "}
+        <br />Maintenance starts at {format.clock(policy.hour * 60)} {policy.zone} and lasts one hour.
       </p>
       {host.managed.map((app) => {
         const prior = app.rollback

@@ -23,12 +23,13 @@ function toBytes(text: string) {
 }
 
 /**
- * Decode the dialog to a limit in bytes. `minimum` is the stored plus reserved bytes, which a limit may not undercut.
+ * Decode the dialog to a limit in bytes. `minimum` is the stored plus reserved bytes, which a limit may not undercut,
+ * and `minimumLabel` is that size as the page shows it.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export function quotaForm(minimum: number) {
+export function quotaForm(minimum: number, minimumLabel: string) {
   return Schema.Struct({
     limit: Schema.String.check(
       Schema.makeFilter((text) =>
@@ -37,7 +38,7 @@ export function quotaForm(minimum: number) {
       ),
       Schema.makeFilter((text) =>
         !decimal.test(text.trim()) || toBytes(text) >= minimum ||
-        "The minimum is " + gigabytes(minimum) + " GB including reservations."
+        "The minimum is " + minimumLabel + ", including reservations."
       )
     )
   }).pipe(

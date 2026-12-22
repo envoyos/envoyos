@@ -8,6 +8,7 @@ import type { HostProviders, ProviderRequest } from "@envoyos/protocol/HostProvi
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useForm } from "@tanstack/react-form"
@@ -221,6 +222,8 @@ function CredentialsForm({ choice, target, managed, amazon, setAmazon, disabled,
 
 /** @internal */
 export function ProviderSettings({ status, send, disabled, rows, history }: Props) {
+  const format = useFormat()
+  const now = Date.now()
   const [edit, select] = useState<
     { choice: typeof choices[number]; mode: "apply" | "disable" | "environment"; revision: number }
   >()
@@ -264,8 +267,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
               )}
               {last && (
                 <p className="text-xs text-fg-muted">
-                  Last successful {last.action.endsWith("test") ? "test" : "save"} on{" "}
-                  {new Date(last.at).toLocaleString()}
+                  Last successful {last.action.endsWith("test") ? "test" : "save"} on {format.when(last.at, now)}
                 </p>
               )}
               {receipts[0]?.phase === "failed" && <p className="text-xs text-warning-fg">{receipts[0].message}</p>}
@@ -276,7 +278,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
                     {receipts.map((row) => (
                       <li key={row.id}>
                         <div className="flex flex-wrap items-center gap-3">
-                          <time>{new Date(row.at).toLocaleString()}</time>
+                          <time>{format.when(row.at, now)}</time>
                           <span>{humanize(row.action.slice(prefix.length))}</span>
                           <StatusValue name={row.phase} />
                         </div>

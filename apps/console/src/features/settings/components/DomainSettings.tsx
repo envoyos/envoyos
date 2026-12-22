@@ -6,6 +6,7 @@
 import { type DomainRequest, hostsFor, pendingDomain } from "@envoyos/protocol/Domains"
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { GlobeIcon } from "@envoyos/ui/icons"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
@@ -34,6 +35,7 @@ const stages = {
 export function DomainSettings(
   { host, refresh, offline }: { host: DomainHost; refresh: () => void; offline: boolean }
 ) {
+  const format = useFormat()
   const change = useWrite(submitDomainStep)
   const link = useWrite(domainLink)
   const [editing, edit] = useState(false)
@@ -128,7 +130,7 @@ export function DomainSettings(
               <Records address={pending.address} labels={pending.labels} />
               <p role="status">{pending.message}</p>
               <p className="text-xs text-fg-muted">
-                <span className="block">Expires {new Date(pending.expires).toLocaleString()}</span>
+                <span className="block">Expires {format.dateTime(pending.expires)}</span>
                 Previous address <code className="select-all">{hostsFor(pending.before)[0]}</code>
               </p>
               {approval && <ul>{pending.changes.map((item) => <li key={item} className="break-all">{item}</li>)}</ul>}

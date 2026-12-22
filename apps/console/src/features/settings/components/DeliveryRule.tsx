@@ -219,8 +219,10 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                 Limits apply separately to each app, category and destination.
               </p>
             </div>
-            <form.Subscribe selector={(state) => [state.values.quiet, state.values.digest] as const}>
-              {([quietHours, digest]) => (
+            <form.Subscribe
+              selector={(state) => [state.values.quiet, state.values.digest, state.values.timezone] as const}
+            >
+              {([quietHours, digest, zone]) => (
                 <div className="grid gap-3 border-t border-hairline pt-3">
                   {!quiet && (
                     <form.Field name="quiet">
@@ -252,6 +254,9 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                           )}
                         </form.Field>
                       ))}
+                      {zone.trim() && (
+                        <p className="col-span-full text-xs text-fg-muted">Times are in {zone.trim()}.</p>
+                      )}
                     </div>
                   )}
                   <form.Field name="digest">

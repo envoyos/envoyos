@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
 import { Option, Schema } from "effect"
@@ -283,6 +284,7 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
  * @since 0.0.1
  */
 export function InstallationPanel({ app }: { app: App }) {
+  const format = useFormat()
   const [change, setChange] = useState<Edit>()
   const { status, revision } = app
   const active = status === "active"
@@ -301,7 +303,7 @@ export function InstallationPanel({ app }: { app: App }) {
           </div>
           <div>
             <dt>Last used</dt>
-            <dd>{app.lastUsed === null ? "Never" : new Date(app.lastUsed).toLocaleString()}</dd>
+            <dd>{app.lastUsed === null ? "Never" : format.when(app.lastUsed, Date.now())}</dd>
           </div>
           <div>
             <dt>Revision</dt>

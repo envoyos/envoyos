@@ -40,8 +40,8 @@ type Selection =
 
 const reasons = { manual: "Manual", update: "Before update", safety: "Before restore" }
 
-function describe(point: typeof Point.Type, format: Format) {
-  return reasons[point.reason] + " (" + new Date(point.at).toLocaleString() + ", version " + point.version + ", " +
+function describe(point: typeof Point.Type, format: Format, now: number) {
+  return reasons[point.reason] + " (" + format.when(point.at, now) + ", version " + point.version + ", " +
     format.bytes(point.bytes) + ")"
 }
 
@@ -54,7 +54,7 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
 
   return (
     <>
-      <strong>{describe(point, format)}</strong>
+      <strong>{describe(point, format, Date.now())}</strong>
       <p>
         EnvoyOS saves a safety copy, then replaces this app’s database and settings. Later changes will disappear.
         External files and delivered messages stay unchanged.
@@ -74,7 +74,12 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
             {installed.grants.join(", ") || "None"}
           </p>
         )}
-        {limits && <p>{limits.cpu} CPU, {limits.memoryMiB} MiB RAM, {limits.connections} connections</p>}
+        {limits && (
+          <p>
+            {format.number(limits.cpu)} CPU, {format.bytes(limits.memoryMiB * 1048576)} RAM,{" "}
+            {format.number(limits.connections)} connections
+          </p>
+        )}
       </div>
       <p>
         EnvoyOS checks timers and previous deliveries before resuming jobs. You may need to review uncertain sends or
@@ -187,6 +192,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
 export function AppPoints({ host, send, disabled }: Props) {
   const format = useFormat()
   const [selection, choose] = useState<Selection>()
+  const now = Date.now()
   const active = host.managed.filter((app) => !app.static && app.status === "active")
 
   return (
@@ -224,7 +230,7 @@ export function AppPoints({ host, send, disabled }: Props) {
                 </div>
                 {host.points?.filter((point) => point.id === app.id).map((point) => (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs" key={point.point}>
-                    <span>{describe(point, format)}</span>
+                    <span>{describe(point, format, now)}</span>
                     <Button
                       size="sm"
                       variant="ghost"

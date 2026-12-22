@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Review } from "@envoyos/protocol/Agent"
+import { useFormat } from "@envoyos/ui/format-provider"
 
 import { Readings } from "./Readings.tsx"
 
@@ -19,6 +20,7 @@ function destinations(origins?: ReadonlyArray<string>) {
 
 /** @internal */
 export function TrustReview({ plan }: { plan: typeof Review.Type }) {
+  const format = useFormat()
   const added = plan.grants.filter((permission) => !plan.previous.includes(permission))
   const removed = plan.previous.filter((permission) => !plan.grants.includes(permission))
   const site = plan.connections === 0
@@ -31,7 +33,9 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
           : "HTTPS verified. This address reaches your EnvoyOS host."}
       </p>
       <p>
-        {plan.freeDiskMiB.toLocaleString()} MiB free on PostgreSQL, {plan.requiredDiskMiB.toLocaleString()} MiB required
+        {format.bytes(plan.freeDiskMiB * 1048576)} free on PostgreSQL, {format.bytes(plan.requiredDiskMiB * 1048576)}
+        {" "}
+        required
       </p>
       {site ?
         (
@@ -45,7 +49,7 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
             <Readings
               items={[
                 ["CPU", plan.cpu],
-                ["Memory", plan.memoryMiB + " MiB"],
+                ["Memory", format.bytes(plan.memoryMiB * 1048576)],
                 ["Processes", 128],
                 ["Connections", plan.connections],
                 ["Minimum connections", plan.minimumPool],

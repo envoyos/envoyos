@@ -5,9 +5,8 @@
  */
 import { channelKind, preference, rule } from "@envoyos/protocol/Notifications"
 import { Key } from "@envoyos/sdk/Identifiers"
+import { clockValue, parseClockValue } from "@envoyos/ui/format"
 import { Option, Schema, SchemaGetter } from "effect"
-
-import { minutes, time } from "./schedule.ts"
 
 /**
  * A saved preference: one routing scope and its rule.
@@ -20,7 +19,10 @@ export type Preference = typeof preference.Type
 const valid = <S extends Schema.Decoder<unknown>>(schema: S) => (value: unknown) =>
   Option.isSome(Schema.decodeUnknownOption(schema)(value))
 
-const clock = Schema.String.check(Schema.isPattern(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/))
+const clock = Schema.String.check(Schema.makeFilter((text) => parseClockValue(text) !== undefined || "Choose a time."))
+
+// The clock filter has already accepted the value.
+const minutes = (text: string) => parseClockValue(text) ?? 0
 
 const timezone = Schema.String.check(
   Schema.makeFilter((text) => valid(rule.fields.timezone)(text.trim()) || "Enter a time zone such as America/New_York.")
@@ -91,11 +93,11 @@ export function deliveryRuleValues(
     channels: policy?.channels ?? [],
     timezone: policy?.timezone ?? zone,
     quiet: quiet || !!policy?.quiet,
-    start: time(policy?.quiet?.start ?? 1320),
-    end: time(policy?.quiet?.end ?? 480),
+    start: clockValue(policy?.quiet?.start ?? 1320),
+    end: clockValue(policy?.quiet?.end ?? 480),
     digest: !!policy?.digest,
     weekday: policy?.digest?.weekday === undefined ? "daily" : weekdayValue(policy.digest.weekday),
-    at: time(policy?.digest?.minute ?? 540),
+    at: clockValue(policy?.digest?.minute ?? 540),
     urgent: policy?.urgentBypass ?? false,
     limit: policy?.dailyLimit === undefined ? "" : String(policy.dailyLimit)
   }

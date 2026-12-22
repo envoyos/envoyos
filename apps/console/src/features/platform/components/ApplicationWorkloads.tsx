@@ -106,7 +106,8 @@ function QuotaDialog({ app, name, usage, close }: {
   const write = useWrite(setQuota(app))
   const [previous] = useState(usage.limit)
   const minimum = usage.stored + usage.reserved
-  const schema = quotaForm(minimum)
+  const format = useFormat()
+  const schema = quotaForm(minimum, format.bytes(minimum))
   const form = useForm({
     defaultValues: { limit: gigabytes(previous) },
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
@@ -163,7 +164,7 @@ function QuotaDialog({ app, name, usage, close }: {
                 )
               }}
             </form.Field>
-            <p className="text-xs text-fg-muted">Minimum {gigabytes(minimum)} GB</p>
+            <p className="text-xs text-fg-muted">Minimum {format.bytes(minimum)}</p>
             {write.failure && (
               <p role="alert" className="text-xs text-danger">
                 {failureMessage(write.result) ??

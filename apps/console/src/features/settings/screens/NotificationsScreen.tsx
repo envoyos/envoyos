@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import {
   ArrowRightIcon,
   BellIcon,
@@ -39,7 +40,7 @@ import { DeliveryRule } from "../components/DeliveryRule.tsx"
 import { NotificationsSkeleton } from "../components/SettingsSkeleton.tsx"
 import { type Channel, verifiedKinds } from "../model/channel.ts"
 import type { Preference } from "../model/deliveryRuleForm.ts"
-import { channelLabel, time } from "../model/schedule.ts"
+import { channelLabel } from "../model/schedule.ts"
 import { channelActions } from "../model/settingsActions.ts"
 
 const states = {
@@ -54,6 +55,7 @@ const states = {
 
 function DeliveryCheck() {
   const { href } = useScreen()
+  const format = useFormat()
   const check = useWrite(checkTelegram)
   const test = useWrite(testNotification)
 
@@ -75,9 +77,7 @@ function DeliveryCheck() {
                 state
                 ? states[state]
                 : "Check the bot, callback and linked chat without sending a message."}
-              {response && !check.result.waiting && (
-                <> Checked at {new Date(response.checkedAt).toLocaleTimeString()}.</>
-              )}
+              {response && !check.result.waiting && <> Checked at {format.time(response.checkedAt)}.</>}
             </p>
           </Skeleton>
         </div>
@@ -196,6 +196,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
 
 function ConnectTelegram() {
   const { result, submit, reset } = useWrite(inviteTelegram)
+  const format = useFormat()
   const invite = result._tag === "Success" ? result.value : undefined
 
   return (
@@ -219,7 +220,7 @@ function ConnectTelegram() {
           {invite ?
             (
               <div className="space-y-3">
-                <p>Press Start before {new Date(invite.expires).toLocaleTimeString()}. Keep this link private.</p>
+                <p>Press Start before {format.time(invite.expires)}. Keep this link private.</p>
                 <a className="text-accent underline" href={invite.url} target="_blank" rel="noreferrer">
                   Open Telegram
                 </a>
@@ -292,6 +293,7 @@ function SummaryCards({ preference, verified, edit }: {
   verified: ReadonlySet<string>
   edit: () => void
 }) {
+  const format = useFormat()
   const quiet = preference?.quiet
   const missing = preference?.channels.filter((channel) => !verified.has(channel)) ?? []
 
@@ -325,7 +327,7 @@ function SummaryCards({ preference, verified, edit }: {
           </button>
         </h3>
         <p className="font-medium tabular-nums">
-          {quiet ? time(quiet.start) + " to " + time(quiet.end) + " " + preference?.timezone : "Off"}
+          {quiet ? format.clock(quiet.start) + " to " + format.clock(quiet.end) + " " + preference?.timezone : "Off"}
         </p>
         <p className="text-xs text-fg-muted">
           {quiet

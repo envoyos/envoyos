@@ -16,6 +16,7 @@ import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
@@ -55,6 +56,7 @@ type Drafts = { readonly runtime?: number | undefined; readonly services?: numbe
 /** @internal */
 export function HostControls({ status, services, checks, host, offline, refresh, verify, plan, submit }: Props) {
   const { revision, history = [] } = status
+  const format = useFormat()
   const current = status.runtime ?? runtimeDefaults
   const [drafts, setDrafts] = useState<Drafts>({})
   const [reviewing, show] = useState<{ edit: Edit; operation: string; proposal?: Plan }>()
@@ -283,7 +285,7 @@ export function HostControls({ status, services, checks, host, offline, refresh,
             <div className="grid gap-1 border-t border-hairline py-2 text-xs" key={row.revision}>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">Revision {row.revision}</span>
-                <time className="tabular-nums text-fg-muted">{new Date(row.at).toLocaleString()}</time>
+                <time className="tabular-nums text-fg-muted">{format.when(row.at, Date.now())}</time>
               </div>
               <p>{row.changes.join(", ")}</p>
             </div>

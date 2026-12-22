@@ -221,7 +221,7 @@ function Inventory({ rows, host, loading = false }: {
                   <span title={row.detail}>{detail}</span>
                 )}
                 {row.lastSuccess !== null && (
-                  <span title={new Date(row.lastSuccess).toLocaleString()}>
+                  <span title={format.dateTime(row.lastSuccess, { seconds: true })}>
                     Last passed {display("checked", row.lastSuccess, format)}
                   </span>
                 )}

@@ -51,6 +51,7 @@ interface Review {
 function Release({ status }: { status: typeof installation.Type }) {
   const format = useFormat()
   const { notify } = useScreen()
+  const format = useFormat()
   const loading = useAtomValue(installationAtom).waiting
   const { submit, result, reset } = useWrite(requestRelease)
   const [review, setReview] = useState<Review>()
@@ -181,7 +182,7 @@ function Release({ status }: { status: typeof installation.Type }) {
                   <p>
                     Version {scheduled.version} {scheduled.paused ? "is on hold. Scheduled for" : "is scheduled for"}
                     {" "}
-                    {String(scheduled.hour).padStart(2, "0")}:00 {scheduled.zone}
+                    {format.clock(scheduled.hour * 60)} {scheduled.zone}
                   </p>
                   <p className="text-xs text-fg-muted">
                     Automatic updates are paused until this version installs or you cancel the schedule.
@@ -218,7 +219,7 @@ function Release({ status }: { status: typeof installation.Type }) {
                         onChange={(event) => setHour(Number(event.target.value))}
                       >
                         {Array.from({ length: 24 }, (_, i) => (
-                          <option key={i} value={i}>{String(i).padStart(2, "0")}:00</option>
+                          <option key={i} value={i}>{format.clock(i * 60)}</option>
                         ))}
                       </NativeSelect>
                     </label>
@@ -238,8 +239,7 @@ function Release({ status }: { status: typeof installation.Type }) {
                       onClick={() => setReview({
                         change: { action: "schedule", version: available, approval, hour, zone },
                         title: "Schedule version " + available + "?",
-                        description: "The next host check during the " + String(hour).padStart(2, "0") +
-                          ":00 hour in " +
+                        description: "The next host check during the " + format.clock(hour * 60) + " hour in " +
                           zone +
                           " will recheck this release, back up the installation and update it. This may start immediately if the window is open. Expect brief downtime. A changed release or failure pauses the schedule." +
                           (migrations ? " Rolling back will require a backup restore and loss of later writes." : ""),

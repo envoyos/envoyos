@@ -12,6 +12,7 @@ import {
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -27,6 +28,7 @@ import { StaleDraft } from "./StaleDraft.tsx"
 function ExportStatus() {
   const result = useAtomValue(deliveryStatusAtom)
   const refresh = useAtomRefresh(deliveryStatusAtom)
+  const format = useFormat()
   if (result._tag === "Initial") {
     return (
       <Skeleton loading label="Checking delivery">
@@ -47,8 +49,8 @@ function ExportStatus() {
   const dropped = (counts.logs_dropped ?? 0) + (counts.traces_dropped ?? 0) + (counts.metrics_dropped ?? 0)
   return (
     <p>
-      Since startup, {exported.toLocaleString()} exported and{" "}
-      <span className={dropped ? "text-warning-fg" : undefined}>{dropped.toLocaleString()} dropped.</span>
+      Since startup, {format.number(exported)} exported and{" "}
+      <span className={dropped ? "text-warning-fg" : undefined}>{format.number(dropped)} dropped.</span>
       {dropped > 0 && " Check the connection, permissions and export limit."}
     </p>
   )

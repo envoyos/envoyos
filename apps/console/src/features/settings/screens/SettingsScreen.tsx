@@ -6,6 +6,7 @@
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { BellIcon, ChevronRightIcon, PlugIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
@@ -22,7 +23,7 @@ import { HostSettings } from "../components/HostSettings.tsx"
 import { DeliveryRulesSkeleton } from "../components/SettingsSkeleton.tsx"
 import { verifiedKinds } from "../model/channel.ts"
 import type { Preference } from "../model/deliveryRuleForm.ts"
-import { channelLabel, time, weekdays } from "../model/schedule.ts"
+import { channelLabel, weekdays } from "../model/schedule.ts"
 
 /**
  * Workspace settings, or the delivery rules when the URL asks for `area=delivery`.
@@ -94,6 +95,7 @@ export function SettingsScreen() {
 
 function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
   const { href } = useScreen()
+  const format = useFormat()
   const [editing, setEditing] = useState<{ initial?: Preference | undefined; quiet: boolean }>()
   const [clearing, setClearing] = useState<{ rule: Preference; name: string }>()
   const result = useAtomValue(installedAppsAtom)
@@ -147,14 +149,15 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
         const missing = channels.filter((kind) => verified && !verified.has(kind))
         const entries = [
           ["Channels", channels.map(channelLabel).join(", ") || "Inbox only"],
-          ["Quiet hours", quiet ? time(quiet.start) + " to " + time(quiet.end) : "Off"],
+          ["Quiet hours", quiet ? format.clock(quiet.start) + " to " + format.clock(quiet.end) : "Off"],
           [
             "Digest",
             digest
-              ? (digest.weekday === undefined ? "Daily" : weekdays[digest.weekday]) + " at " + time(digest.minute)
+              ? (digest.weekday === undefined ? "Daily" : weekdays[digest.weekday]) + " at " +
+                format.clock(digest.minute)
               : "Off"
           ],
-          ["Limit per 24 hours", dailyLimit?.toLocaleString() ?? "Unlimited"]
+          ["Limit per 24 hours", dailyLimit === undefined ? "Unlimited" : format.number(dailyLimit)]
         ]
         return (
           <article

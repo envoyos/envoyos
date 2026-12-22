@@ -9,6 +9,7 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useRouteContext } from "@tanstack/react-router"
@@ -147,6 +148,7 @@ function ActionDialog({ app, action, send, disabled, close }: {
 
 function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boolean }) {
   const { origin } = useRouteContext({ from: "__root__" })
+  const format = useFormat()
   const [action, choose] = useState<HostAction>()
   const { id, slug, status } = app
 
@@ -170,7 +172,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
         <strong>{humanize(slug)} {app.version}</strong>
         <StatusValue name={status === "active" ? runtimeState(app) : status} />
         <span className="text-fg-muted">
-          {app.static ? "Public static files" : (app.databaseBytes / 1048576).toFixed(1) + " MiB database"}
+          {app.static ? "Public static files" : format.bytes(app.databaseBytes) + " database"}
           {app.cpu && <span className="ml-3">{app.cpu} CPU, {app.memory} RAM</span>}
         </span>
         {app.running && app.healthy && (
@@ -317,6 +319,8 @@ function Host(
   }
 ) {
   const { href } = useScreen()
+  const format = useFormat()
+  const now = Date.now()
   const write = useWrite(manageHost)
   const refreshApplications = useAtomRefresh(applicationsAtom)
   const [pending, setPending] = useState("")
@@ -403,7 +407,7 @@ function Host(
             <p role="status">
               {host.kit.required
                 ? "Save a new encrypted recovery kit and matching database backup."
-                : "Kit generated " + new Date(host.kit.savedAt).toLocaleString() + ". Keep a copy off this server."}
+                : "Kit generated " + format.when(host.kit.savedAt, now) + ". Keep a copy off this server."}
             </p>
           )}
           {host.diagnostics && (
@@ -474,7 +478,7 @@ function Host(
           {latest.message}
         </p>
       )}
-      {plan && plan.expires > Date.now() && (
+      {plan && plan.expires > now && (
         <Approval
           key={plan.approval}
           plan={plan}
@@ -491,7 +495,7 @@ function Host(
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">{humanize(row.action)}</span>
                 <StatusValue name={row.phase} />
-                <time className="text-fg-muted tabular-nums">{new Date(row.at).toLocaleString()}</time>
+                <time className="text-fg-muted tabular-nums">{format.when(row.at, now)}</time>
               </div>
               <p>{row.message}</p>
             </div>

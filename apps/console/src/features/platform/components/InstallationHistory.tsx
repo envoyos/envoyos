@@ -6,6 +6,7 @@
 import type { History } from "@envoyos/api/Installations"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { DownloadIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -17,6 +18,8 @@ import { installationHistoryAtom } from "../atoms/installations.ts"
 
 function HistoryList({ history, slug }: { history: typeof History.Type; slug: string }) {
   const [filter, setFilter] = useState("")
+  const format = useFormat()
+  const now = Date.now()
   const events = history.events.filter((event) =>
     [...Object.values(event), humanize(event.action)].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
   )
@@ -63,7 +66,7 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
                 <span className="font-medium" title={event.action}>{humanize(event.action)}</span>
                 <span className="mr-auto break-all text-fg-muted">{event.actor}</span>
                 <StatusValue name={event.outcome} />
-                <time className="tabular-nums text-fg-muted">{new Date(event.at).toLocaleString()}</time>
+                <time className="tabular-nums text-fg-muted">{format.when(event.at, now)}</time>
               </span>
             </summary>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-4 pb-4 wrap-anywhere [&_dt]:text-fg-muted">

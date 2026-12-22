@@ -18,6 +18,7 @@ import {
   DialogTrigger
 } from "@envoyos/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useForm } from "@tanstack/react-form"
@@ -43,6 +44,7 @@ type App = typeof Installed.Type
  */
 export function GuestInvite({ app, access }: { app: App; access: NonNullable<App["guestAccess"]> }) {
   const { href } = useScreen()
+  const format = useFormat()
   const write = useWrite(inviteGuest(app.id))
   const [visible, setVisible] = useState(false)
   const [review, setReview] = useState(false)
@@ -101,7 +103,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                 value={origins("app").account + "#claim=" + encodeURIComponent(invitation.invitation)}
               />
               <p className="text-xs text-fg-muted">
-                {"Redeem by " + new Date(invitation.redeemUntil).toLocaleString() + "."}
+                {"Redeem by " + format.dateTime(invitation.redeemUntil) + "."}
               </p>
               <a className="text-fg underline" href={href("guests")}>Manage guests</a>
             </DialogBody>

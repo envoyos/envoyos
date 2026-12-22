@@ -7,6 +7,7 @@ import type { Agent, Managed, Request } from "@envoyos/protocol/Agent"
 import { diagnosis, presets, type ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
@@ -22,14 +23,12 @@ import { Readings } from "./Readings.tsx"
 type Actions = { send: (request: typeof Request.Type) => void; disabled: boolean }
 type Limits = typeof ResourceLimits.Type
 
-function size(mib: number) {
-  return mib >= 1024 ? (mib / 1024).toFixed(1) + " GiB" : Math.ceil(mib) + " MiB"
-}
+const mebibyte = 1024 ** 2
 
 const fields = [
-  { key: "cpu", label: "CPU cores", min: 0.25, max: 32, step: 0.25 },
-  { key: "memoryMiB", label: "Memory (MiB)", min: 128, max: 65536, step: 1 },
-  { key: "connections", label: "PostgreSQL connections", min: 1, max: 64, step: 1 }
+  { key: "cpu", label: "CPU cores", step: 0.25 },
+  { key: "memoryMiB", label: "Memory (MB)", step: 1 },
+  { key: "connections", label: "PostgreSQL connections", step: 1 }
 ] as const
 
 function Resources(
@@ -40,6 +39,7 @@ function Resources(
     expected: Limits
   }
 ) {
+  const format = useFormat()
   const schema = connectionLimitsForm({ minimum, allowance, current: expected })
   const form = useForm({
     defaultValues: connectionLimitsValues(expected),
@@ -62,7 +62,8 @@ function Resources(
       <summary className="cursor-pointer">
         <span className="font-medium">Limits for {humanize(app.slug)}</span>
         <span className="ml-2 text-xs text-fg-muted">
-          {expected.cpu} CPU, {size(expected.memoryMiB)} RAM and {expected.connections} connections
+          {format.number(expected.cpu)} CPU, {format.bytes(expected.memoryMiB * mebibyte)} RAM and{" "}
+          {format.number(expected.connections)} connections
         </span>
       </summary>
       <form
@@ -88,7 +89,7 @@ function Resources(
           ))}
         </div>
         <div className="grid gap-2 @min-[580px]:grid-cols-3">
-          {fields.map(({ key, label, ...bounds }) => (
+          {fields.map(({ key, label, step }) => (
             <form.Field key={key} name={key}>
               {(field) => {
                 const error = fieldError(field.state.meta)
@@ -98,8 +99,7 @@ function Resources(
                     <FieldLabel>{label}</FieldLabel>
                     <Input
                       type="number"
-                      {...bounds}
-                      min={key === "connections" ? minimum : bounds.min}
+                      step={step}
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
@@ -139,15 +139,18 @@ function Resources(
  * @since 0.0.1
  */
 export function HostHealth({ host, send, disabled }: Actions & { host: typeof Agent.Type }) {
+  const format = useFormat()
   const snapshot = host.diagnostics
   if (!snapshot) return <p className="text-sm">Host diagnostics unavailable. Check the host service and PostgreSQL.</p>
   const { capacity, connections, containers, databases, incidents, apps } = snapshot
+  const now = Date.now()
+  const size = (mib: number) => format.bytes(mib * mebibyte)
   return (
     <section className="grid min-w-0 gap-3 text-sm" aria-label="Host health">
       <div>
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-medium">Host health</h3>
-          <span className="text-xs text-fg-muted">Checked {new Date(snapshot.sampledAt).toLocaleString()}</span>
+          <span className="text-xs text-fg-muted">Checked {format.when(snapshot.sampledAt, now)}</span>
         </header>
         <Readings
           items={[
@@ -157,7 +160,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
             ["Free database space", size(capacity.freeDiskMiB) + " of " + size(capacity.diskMiB)]
           ]}
         />
-        {Date.now() - snapshot.sampledAt > (host.providers?.runtime?.refreshSeconds ?? 60) * 3000 && (
+        {now - snapshot.sampledAt > (host.providers?.runtime?.refreshSeconds ?? 60) * 3000 && (
           <p role="status" className="text-warning-fg">
             These readings are out of date. Check the host before changing limits.
           </p>
@@ -211,7 +214,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
               items={[
                 ["CPU", app.cpu || undefined],
                 ["Memory", app.cpu ? app.memory : undefined],
-                ["Database size", db ? size(db.bytes / 1048576) : app.static ? undefined : "Unavailable"],
+                ["Database size", db ? format.bytes(db.bytes) : app.static ? undefined : "Unavailable"],
                 [
                   "App connections",
                   db && (db.limit === null ? db.runtimeSessions : db.runtimeSessions + " of " + db.limit)
@@ -234,7 +237,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                           sample.poolCheckoutMs === null ?
                             "Unavailable"
                             : sample.poolCheckoutMs !== undefined
-                            ? sample.poolCheckoutMs + " ms"
+                            ? format.duration(sample.poolCheckoutMs)
                             : undefined
                         ]
                       ]}
@@ -252,13 +255,16 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                         ["Database", <StatusValue name={sample.database} />],
                         ["Identity provider", <StatusValue name={sample.issuer} />],
                         ["Route", sample.transport ? <StatusValue name={sample.transport} /> : undefined],
-                        ["Identity response time", sample.issuerMs != null ? sample.issuerMs + " ms" : undefined],
+                        [
+                          "Identity response time",
+                          sample.issuerMs != null ? format.duration(sample.issuerMs) : undefined
+                        ],
                         ["Worker", <StatusValue name={sample.worker} />],
                         [
                           "Sample age at check",
-                          Math.max(0, Math.round((snapshot.sampledAt - sample.sampledAt) / 1000)) + " s"
+                          format.duration(Math.max(0, snapshot.sampledAt - sample.sampledAt), { units: 1 })
                         ],
-                        ["Last ready", sample.lastSuccess ? new Date(sample.lastSuccess).toLocaleString() : "Never"],
+                        ["Last ready", sample.lastSuccess ? format.when(sample.lastSuccess, now) : "Never"],
                         ["AI", sample.ai ? <StatusValue name={sample.ai} /> : undefined],
                         ["Storage", sample.storage ? <StatusValue name={sample.storage} /> : undefined]
                       ]}
@@ -284,7 +290,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                   <ul className="max-h-48 overflow-auto">
                     {logs.map((entry, index) => (
                       <li key={entry.at + ":" + index} className="flex flex-wrap items-center gap-3 py-1.5 text-xs">
-                        <time className="tabular-nums text-fg-muted">{new Date(entry.at).toLocaleString()}</time>
+                        <time className="tabular-nums text-fg-muted">{format.when(entry.at, now)}</time>
                         <StatusValue name={entry.level} kind={severityKind(entry.level)} />
                         <span>{humanize(entry.topic)}</span>
                       </li>
@@ -320,8 +326,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                     <StatusValue name={item.resolved === null ? "Open" : "Resolved"} />
                     <span>{item.summary}</span>
                   </div>
-                  {item.count} observations from {new Date(item.started).toLocaleString()} to{" "}
-                  {new Date(item.resolved ?? item.latest).toLocaleString()}
+                  {format.number(item.count)} observations, {format.range(item.started, item.resolved ?? item.latest)}
                   {!item.notified && <p>Inbox delivery pending</p>}
                 </li>
               ))}
@@ -364,8 +369,8 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
               <h4 className="font-medium">{row.name} {row.workload === "app" && "(app)"}</h4>
               <Readings
                 items={[
-                  ["Database size", size(row.bytes / 1048576)],
-                  ["Indexes", size(row.indexes / 1048576)],
+                  ["Database size", format.bytes(row.bytes)],
+                  ["Indexes", format.bytes(row.indexes)],
                   ["Estimated dead rows", row.deadRows],
                   ["Open connections", row.sessions],
                   ["Active connections", row.active],

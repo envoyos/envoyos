@@ -23,7 +23,7 @@ const trackVariants = cva("relative w-full overflow-hidden rounded-full bg-field
 })
 
 const indicatorVariants = cva(
-  "absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-snappy motion-reduce:transition-none",
+  "absolute inset-y-0 start-0 rounded-full transition-[width] duration-200 ease-snappy motion-reduce:transition-none",
   {
     variants: {
       // Only the running tones turn green at 100%: a failed or canceled task never reads as done.

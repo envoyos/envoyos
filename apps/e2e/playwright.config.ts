@@ -4,6 +4,7 @@ import { environment } from "./fixtures/Environment.ts"
 import { previewOrigins } from "./fixtures/Origins.ts"
 
 const identity = "Identity.spec.ts"
+const kit = "UiKit.spec.ts"
 
 export default defineConfig({
   testDir: "specs",
@@ -15,6 +16,8 @@ export default defineConfig({
   // only bootstrap, so they start first and the parallel preview files fill the other workers around them.
   projects: [
     { name: "identity", testMatch: identity },
-    { name: "system", testIgnore: identity }
+    // The kit catalog needs no stack, so CI runs it in its own job.
+    { name: "kit", testMatch: kit },
+    { name: "system", testIgnore: [identity, kit] }
   ]
 })

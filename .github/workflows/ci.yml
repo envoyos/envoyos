@@ -151,7 +151,7 @@ jobs:
           HTTPS_PORT: "22443"
         run: pnpm test:browser --project kit
   # Each shard starts its own disposable stack, because the stack accepts one owner enrollment. Shards split
-  # the system project's test groups, and the serial Identity journey stays whole in one of them.
+  # the identity and system projects' test groups, and the serial Identity file stays whole in one of them.
   browser-system:
     name: browser-system (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
@@ -189,4 +189,4 @@ jobs:
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP
-          TEST_AI_FIXTURES=true TEST_TOOL_FIXTURES=true pnpm test:browser --project system --shard "$SHARD/2"
+          TEST_AI_FIXTURES=true TEST_TOOL_FIXTURES=true pnpm test:browser --project identity --project system --shard "$SHARD/2"

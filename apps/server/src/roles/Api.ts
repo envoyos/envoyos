@@ -68,7 +68,8 @@ export const apiContract = (config: ServerConfig) => {
     dashboardRoutes(config),
     telemetryRoutes(ids),
     recoveryRoutes(ids),
-    ...ids.map((app) => browserTelemetry(app, revision)),
+    // Console and Home report under the system surface, whose session cookie both hold.
+    ...[...ids, "system"].map((app) => browserTelemetry(app, revision)),
     agentRoutes(ids),
     ...ids.map((app) => applicationAgents(ids, app)),
     intelligenceRoutes(ids),

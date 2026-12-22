@@ -26,6 +26,9 @@
       "path": "../sdk"
     },
     {
+      "path": "../telemetry-browser"
+    },
+    {
       "path": "../ui"
     }
   ]

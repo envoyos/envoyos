@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import "./styles.css"
+import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { Launch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
@@ -122,13 +123,16 @@ const start = Effect.gen(function*() {
       unavailable={(fallback) => <ConsoleEntry fallback={fallback} />}
     >
       {(session) => (
-        <Console
-          create={() => connect(origin, session)}
-          scenario={scenario}
-          origin={origin}
-          denied={<Denied />}
-          controls={controls}
-        />
+        <>
+          <Console
+            create={() => connect(origin, session)}
+            scenario={scenario}
+            origin={origin}
+            denied={<Denied />}
+            controls={controls}
+          />
+          <BrowserTelemetry origin={origin} csrf={session.csrf} revision={session.revision} />
+        </>
       )}
     </Launch>
   )

@@ -7,6 +7,7 @@ import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import { origins } from "@envoyos/react/Branding"
 import { createRuntime } from "@envoyos/react/Runtime"
+import * as Requests from "@envoyos/telemetry-browser/Requests"
 
 /**
  * Bind Home preferences and widget requests to the current browser grant.
@@ -20,6 +21,12 @@ export function homeRuntime(session?: SystemBootstrap) {
     principal: session?.actor.id ?? "local",
     grantRevision: session?.revision ?? "local"
   })
-  if (session) runtime.registry.set(apiConnectionAtom, { origin: origins("home").api, csrf: session.csrf })
+  if (session) {
+    runtime.registry.set(apiConnectionAtom, {
+      origin: origins("home").api,
+      csrf: session.csrf,
+      observe: Requests.observe(Requests.page)
+    })
+  }
   return runtime
 }

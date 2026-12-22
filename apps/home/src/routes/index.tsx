@@ -3,10 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { Launch, useLaunch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
+import { origins } from "@envoyos/react/Branding"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
 
@@ -115,7 +117,12 @@ function HomeRoute() {
                   signedOut={<HomeEntry onShown={show} />}
                   unavailable={(fallback) => <HomeEntry fallback={fallback} onShown={show} />}
                 >
-                  {() => <Desktop scenario={null} onShown={show} />}
+                  {(session) => (
+                    <>
+                      <Desktop scenario={null} onShown={show} />
+                      <BrowserTelemetry origin={origins("home").api} csrf={session.csrf} revision={session.revision} />
+                    </>
+                  )}
                 </Launch>
               </>
             )}

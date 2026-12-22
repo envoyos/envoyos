@@ -8,6 +8,8 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import type { HostStatus } from "@envoyos/protocol/Agent"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
+import * as Requests from "@envoyos/telemetry-browser/Requests"
+import type { HttpClient } from "effect/http"
 
 import { type PreviewSource, previewSourceAtom } from "../atoms/preview.ts"
 import type { registrationsAtom } from "../features/connections/atoms/accounts.ts"
@@ -18,7 +20,13 @@ import type { DomainPreview } from "../features/settings/model/domain.ts"
 
 // A live source carries the connection. A preview source carries the fixture reads instead.
 type Source =
-  | { readonly connection: { readonly origin: string; readonly csrf: string } }
+  | {
+    readonly connection: {
+      readonly origin: string
+      readonly csrf: string
+      readonly observe?: (client: HttpClient.HttpClient) => HttpClient.HttpClient
+    }
+  }
   | PreviewSource & {
     readonly connection?: undefined
     readonly toolPreview?: {
@@ -74,5 +82,5 @@ export function bind(principal: string, grantRevision: string, source: Source) {
  * @since 0.0.1
  */
 export function connect(origin: string, { actor, csrf, revision }: SystemBootstrap) {
-  return bind(actor.id, revision, { connection: { origin, csrf } })
+  return bind(actor.id, revision, { connection: { origin, csrf, observe: Requests.observe(Requests.page) } })
 }

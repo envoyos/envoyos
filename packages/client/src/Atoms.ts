@@ -49,7 +49,7 @@ const api = HttpApi.make("workspace").add(
 /**
  * Set once on the browser registry before mounting any protected queries. `onUnauthorized` runs once for each 401
  * response, before the typed failure reaches the caller. Console passes the grant's revoke. Without it a 401 stays
- * an ordinary typed failure.
+ * an ordinary typed failure. `observe` wraps the transport, for example to time requests for browser telemetry.
  * @stability unstable
  * @category configuration
  * @since 0.0.1
@@ -59,6 +59,7 @@ export const apiConnectionAtom = Atom.make<
     readonly origin: string
     readonly csrf?: string
     readonly onUnauthorized?: () => void
+    readonly observe?: (client: HttpClient.HttpClient) => HttpClient.HttpClient
   } | null
 >(null).pipe(Atom.keepAlive)
 
@@ -88,15 +89,17 @@ export class EnvoyosApiClient extends AtomHttpApi.Service<EnvoyosApiClient>()("@
     }
 
     const authenticate = connection.csrf ? authenticated(connection.csrf) : credentials
-    const { onUnauthorized } = connection
+    const { onUnauthorized, observe = (client: HttpClient.HttpClient) => client } = connection
 
     return Layer.effect(
       HttpClient.HttpClient,
       Effect.map(HttpClient.HttpClient, (client) =>
-        authenticate(client).pipe(
-          HttpClient.mapRequest(HttpClientRequest.prependUrl(connection.origin)),
-          HttpClient.tap((response) =>
-            response.status === 401 && onUnauthorized ? Effect.sync(onUnauthorized) : Effect.void
+        observe(
+          authenticate(client).pipe(
+            HttpClient.mapRequest(HttpClientRequest.prependUrl(connection.origin)),
+            HttpClient.tap((response) =>
+              response.status === 401 && onUnauthorized ? Effect.sync(onUnauthorized) : Effect.void
+            )
           )
         ))
     ).pipe(Layer.provide(FetchHttpClient.layer))

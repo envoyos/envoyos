@@ -25,6 +25,7 @@
     { "path": "../../packages/api" },
     { "path": "../../packages/protocol" },
     { "path": "../../packages/sdk" },
+    { "path": "../../packages/telemetry-browser" },
     { "path": "../../packages/client" },
     {
       "path": "../../packages/ui"

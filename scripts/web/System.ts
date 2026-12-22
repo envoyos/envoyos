@@ -21,27 +21,29 @@ export const buildKit = Effect.tryPromise(() => build({
 // landing's chunks and their static imports count, because the browser needs them before the route renders. TanStack
 // splits route files into `?tsr-split` modules, which count as their file. Limits are compressed bytes of the document,
 // JavaScript and CSS. A landing chunk the document does not preload fails the build. Raise a limit only with a measured
-// reason. Each limit is the measured landing rounded up to the next KiB (22 December 2026). Home and Console stay above
-// their 150 KiB and 250 KiB goals, held by React, the Effect runtime with Schema, and the kit form and motion code.
+// reason. Each limit is the measured landing rounded up to the next KiB (22 December 2026; Home, Console before sign-in
+// and the catalog re-measured after the phase 14 kit fixes: the theme boot script, control-size tokens, the hold-to-
+// confirm path and status tokens). Home and Console stay above their 150 KiB and 250 KiB goals, held by React, the
+// Effect runtime with Schema, and the kit form and motion code.
 const landings: Record<string, ReadonlyArray<Landing>> = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-      bytes: 513024,
+      bytes: 514048,
       files: 14
     },
     {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 306176,
+      bytes: 307200,
       files: 8
     }
   ],
   console: [
-    { route: "before sign-in", document: "index.html", modules: [], bytes: 197632, files: 2 },
+    { route: "before sign-in", document: "index.html", modules: [], bytes: 198656, files: 2 },
     {
       route: "/",
       document: "index.html",
@@ -51,7 +53,7 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
     }
   ],
   share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 231424, files: 3 }],
-  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 308224 }]
+  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 309248 }]
 }
 
 // Each document preloads the union of its landings' modules. Console's signed-out visitor fetches the signed-in shell it

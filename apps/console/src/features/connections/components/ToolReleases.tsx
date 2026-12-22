@@ -25,6 +25,7 @@ type Release = Atom.Success<typeof toolPackagesAtom>[number]
 function Review({ release, active }: { release: Release; active: Release | undefined }) {
   const { notify } = useScreen()
   const review = useWrite(publishTools(release.id))
+
   const draft = release.state === "draft"
   const submit = (action: "activate" | "retire") =>
     void review.submit({ action, digest: release.digest }).then((exit) => {
@@ -94,6 +95,7 @@ export function ToolReleases() {
   const { notify } = useScreen()
   const list = useAtomValue(toolPackagesAtom)
   const stage = useWrite(proposeTools)
+
   const rows = AsyncResult.isSuccess(list) ? list.value : []
   const pending = rows.filter((row) => row.state === "draft").length
   const form = useForm({
@@ -102,6 +104,7 @@ export function ToolReleases() {
     onSubmit: ({ value }) =>
       stage.submit(Schema.decodeSync(ToolReleaseForm)(value).release).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Release ready for review")
         form.reset()
       })

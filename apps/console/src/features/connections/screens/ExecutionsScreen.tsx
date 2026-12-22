@@ -27,6 +27,7 @@ function Review({ execution }: { execution: Execution }) {
   const { notify } = useScreen()
   const review = useWrite(reviewOperation(execution.id))
   const decision = useWrite(decideOperation(execution.id))
+
   const unknown = execution.state === "unknown"
   const inspection = AsyncResult.isSuccess(review.result) &&
       review.result.value.receipt.digest === execution.digest && review.result.value.receipt.id === execution.id
@@ -65,6 +66,7 @@ function Review({ execution }: { execution: Execution }) {
               onClick={() =>
                 void decision.submit({ digest, action }).then((exit) => {
                   if (Exit.isFailure(exit)) return
+
                   notify("Decision recorded")
                   review.reset()
                 })}
@@ -120,6 +122,7 @@ function Inspector({ execution }: { execution: Execution }) {
 
 function Executions({ executions }: { executions: ReadonlyArray<Execution> }) {
   const { view } = useScreen()
+
   const selected = view.id ? executions.find(({ id }) => id === view.id) : undefined
 
   return (

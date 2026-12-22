@@ -67,6 +67,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const [setup, setSetup] = useState<typeof Setup.Type>()
   const [imported, setImported] = useState<string>()
   const [ticket, setTicket] = useState(new URLSearchParams(location.hash.slice(1)).get("setup"))
+
   const items = app.connections ?? []
   const item = items.find((row) => row.slot === setup?.slot)
   const rows = AsyncResult.isSuccess(bindings) ? bindings.value.filter((row) => row.app === app.id) : []
@@ -83,6 +84,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
     setSetup(undefined)
     void request.submit(slot ? { setup: slot } : { status: ticket ?? "" }).then((exit) => {
       if (Exit.isFailure(exit)) return
+
       setSetup(exit.value)
       // The ticket was already approved or denied elsewhere.
       if (exit.value.id === ticket && exit.value.state !== "pending") settle()
@@ -99,6 +101,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
         const linked = rows.filter((row) =>
           row.slot === requirement.slot || requirement.multiple && row.slot.startsWith(requirement.slot + ".")
         )
+
         return (
           <div key={requirement.slot} className="grid gap-2 border-t border-hairline pt-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -119,6 +122,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
             </details>
             {linked.map((row) => {
               const account = saved.find((entry) => entry.id === row.connection)
+
               return (
                 <div className="flex flex-wrap items-center gap-2" key={row.id}>
                   <span>{account?.label ?? row.connection}</span>

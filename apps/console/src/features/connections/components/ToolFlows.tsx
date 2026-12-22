@@ -39,6 +39,7 @@ import { flowForm, type FlowFormValues, type FlowSchedule } from "../model/flowF
 
 function InputReview({ id }: { id: string }) {
   const input = useAtomValue(flowInputAtom(id))
+
   if (input._tag !== "Success") {
     return (
       <p role="status">
@@ -48,11 +49,15 @@ function InputReview({ id }: { id: string }) {
       </p>
     )
   }
+
   const { account, target, request } = input.value
+
   return (
     <div className="grid gap-1 text-xs">
       <span className="text-fg-muted">{account} / {target}</span>
-      <pre className="max-h-36 overflow-auto rounded-md bg-field p-2 whitespace-pre-wrap wrap-anywhere">{JSON.stringify({input:request.input,cursor:request.cursor},null,2)}</pre>
+      <pre className="max-h-36 overflow-auto rounded-md bg-field p-2 whitespace-pre-wrap wrap-anywhere">
+        {JSON.stringify({ input: request.input, cursor: request.cursor }, null, 2)}
+      </pre>
     </div>
   )
 }
@@ -73,6 +78,7 @@ function CreateFlow({ close }: { close: () => void }) {
   const [id] = useState(() => crypto.randomUUID())
   const [app, setApp] = useState("")
   const receipts = useAtomValue(flowReceiptsAtom(app))
+
   const calls = AsyncResult.isSuccess(receipts) ? receipts.value : []
   const defaultValues: FlowFormValues = {
     name: "",
@@ -88,6 +94,7 @@ function CreateFlow({ close }: { close: () => void }) {
     onSubmit: ({ value }) =>
       save.submit(Schema.decodeSync(flowForm(id))(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Request saved")
         close()
       })
@@ -185,6 +192,7 @@ function CreateFlow({ close }: { close: () => void }) {
                   change={(value) => {
                     const chosen = schedules.find((item) => item.id === value)
                     if (!chosen) return
+
                     field.handleChange(chosen.id)
                     form.setFieldValue("background", false)
                   }}
@@ -255,9 +263,11 @@ function FlowCard({ flow }: { flow: Flow }) {
   const now = Date.now()
   const control = useWrite(controlFlow(flow.id))
   const [remove, confirm] = useState(false)
+
   const run = (action: keyof typeof receipts) => {
     void control.submit({ key: crypto.randomUUID(), action }).then((exit) => {
       if (!Exit.isSuccess(exit)) return
+
       confirm(false)
       notify(receipts[action])
     })

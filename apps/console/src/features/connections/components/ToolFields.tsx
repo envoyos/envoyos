@@ -31,6 +31,7 @@ export function ToolFields(
     )
   }
   const fields = jsonObject(jsonObject(result.value.input.schema)?.properties)
+
   return (
     <>
       {fields && (
@@ -38,6 +39,7 @@ export function ToolFields(
           {Object.entries(fields).map(([key, property]) => {
             const field = jsonObject(property)
             if (!field || !["integer", "number", "boolean", "string"].includes(String(field.type))) return null
+
             const set = (input: string) => {
               const next = { ...value }
               if (!input) delete next[key]
@@ -54,6 +56,7 @@ export function ToolFields(
             if (field.type === "boolean") {
               return <Choice key={key} label={humanize(key)} options={["true", "false"]} value={current} change={set} />
             }
+
             return (
               <label key={key} className="grid gap-1">
                 {humanize(key)}
@@ -69,7 +72,9 @@ export function ToolFields(
       )}
       <details>
         <summary className="cursor-pointer">Input and output schemas</summary>
-        <pre className="max-h-64 overflow-auto p-2 text-xs whitespace-pre-wrap wrap-anywhere">{JSON.stringify(result.value,null,2)}</pre>
+        <pre className="max-h-64 overflow-auto p-2 text-xs whitespace-pre-wrap wrap-anywhere">
+          {JSON.stringify(result.value, null, 2)}
+        </pre>
       </details>
     </>
   )

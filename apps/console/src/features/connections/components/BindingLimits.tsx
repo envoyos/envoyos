@@ -82,6 +82,7 @@ export function BindingLimits({ policy, destinations, field, onExpiry, expiryErr
   const [minutes, setMinutes] = useState(expiry ? expiry.getHours() * 60 + expiry.getMinutes() : 12 * 60)
   const [open, setOpen] = useState(!!policy?.inputFields || !!policy?.outputFields || destinations)
   const [recipients, setRecipients] = useState(destinations)
+
   const now = new Date()
   const today = localDay(now)
 

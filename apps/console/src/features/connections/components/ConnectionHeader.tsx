@@ -7,7 +7,10 @@ import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"
 import { type ReactNode, useState } from "react"
 
-/** @internal */
+/**
+ * A section heading with an add button. `children` renders the dialog the button opens and receives its `close`.
+ * @internal
+ */
 export function ConnectionHeader(
   { title, label, children }: { title: string; label: string; children: (close: () => void) => ReactNode }
 ) {

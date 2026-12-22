@@ -29,6 +29,7 @@ export function RecentRequests({ match }: { match: (execution: Execution) => boo
   const { href } = useScreen()
   const result = useAtomValue(executionsAtom)
   const refresh = useAtomRefresh(executionsAtom)
+
   const recent = AsyncResult.isSuccess(result) ? result.value.filter(match).slice(0, 6) : []
 
   return (

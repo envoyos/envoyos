@@ -80,6 +80,7 @@ function formSchema(
  */
 export function AccountDialog(props: Omit<ComponentProps<typeof ProviderDialog>, "configured">) {
   const result = useAtomValue(registrationsAtom)
+
   const configured = AsyncResult.isSuccess(result)
     ? result.value.filter((item) => !item.missing.length).map((item) => item.provider)
     : []
@@ -99,11 +100,13 @@ function ProviderDialog(
   const { notify } = useScreen()
   const [provider, setProvider] = useState(requirement?.provider ?? current?.provider ?? "github")
   const [manual, setManual] = useState(false)
+
   const method = signInMethod(provider, configured, manual)
   const consent = useWrite(oauthConsent)
   const token = useWrite(saveToken)
   const hog = useWrite(connectPosthog)
   const workspace = useWrite(connectWorkspace)
+
   const write = method?.kind === "oauth"
     ? consent
     : method?.kind === "posthog"
@@ -113,6 +116,7 @@ function ProviderDialog(
     : token
   const catalog = useAtomValue(operationsAtom)
   const refreshCatalog = useAtomRefresh(operationsAtom)
+
   const operations = AsyncResult.isSuccess(catalog)
     ? catalog.value.filter((item) =>
       item.provider === "google" &&

@@ -25,6 +25,7 @@ import { deliveryActions, webhookActions } from "../model/webhookActions.ts"
 function Admission({ webhook }: { webhook: Webhook }) {
   const { notify } = useScreen()
   const configure = useWrite(configureWebhook(webhook.id))
+
   const action = webhook.enabled ? webhookActions.disable : webhookActions.enable
   // Undo runs before the list refreshes, so it sends the version this write returned.
   const change = (enabled: boolean, version: number): Promise<void> =>
@@ -63,6 +64,7 @@ function Redeliver({ delivery, webhook }: { delivery: Delivery; webhook: string 
   const { notify } = useScreen()
   const format = useFormat()
   const retry = useWrite(redeliver(delivery.id))
+
   const { label, receipt } = deliveryActions.redeliver
 
   return (
@@ -90,6 +92,7 @@ function Redeliver({ delivery, webhook }: { delivery: Delivery; webhook: string 
 function Deliveries({ webhook }: { webhook: string }) {
   const result = useAtomValue(webhookDeliveriesAtom(webhook))
   const refresh = useAtomRefresh(webhookDeliveriesAtom(webhook))
+
   const deliveries = AsyncResult.isSuccess(result) ? result.value : undefined
   const summary = deliveries && deliverySummary(deliveries)
   const counts = summary && [

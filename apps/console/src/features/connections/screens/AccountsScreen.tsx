@@ -31,6 +31,7 @@ function ConsentResult({ accounts }: { accounts: ReadonlyArray<Account> }) {
   const oauth = useRouterState({ select: (state) => search(state, "oauth") })
   const imported = useRouterState({ select: (state) => search(state, "imported") })
   const [grant, setGrant] = useState(false)
+
   const result = googleResult(code) ??
     (oauth
       ? {
@@ -69,6 +70,7 @@ function ConsentResult({ accounts }: { accounts: ReadonlyArray<Account> }) {
 function Accounts({ accounts }: { accounts: ReadonlyArray<Account> }) {
   const { connectionId } = useParams({ strict: false })
   const [selection, select] = useState<string>()
+
   const groups = new Map<string, Array<Account>>()
   for (const account of accounts) {
     const label = accountHealth(account)

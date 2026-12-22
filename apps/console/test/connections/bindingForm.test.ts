@@ -1,3 +1,6 @@
+/**
+ * Tests the binding form and its recipient list.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

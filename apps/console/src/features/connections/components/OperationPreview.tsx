@@ -35,6 +35,7 @@ export function OperationPreview({ binding }: { binding: Binding }) {
   const [submitted, setSubmitted] = useState("")
   const [operation, setOperation] = useState(binding.operations[0] ?? "")
   const [value, setValue] = useState("{}")
+
   const input = readInput(value)
   const review = AsyncResult.isSuccess(check.result) && !check.pending ? check.result.value : undefined
 
@@ -101,6 +102,7 @@ export function OperationPreview({ binding }: { binding: Binding }) {
             const key = crypto.randomUUID()
             const request = call(key)
             if (!request) return
+
             setRetry(key)
             setSubmitted("")
             void check.submit(request)
@@ -129,6 +131,7 @@ export function OperationPreview({ binding }: { binding: Binding }) {
             onClick={() => {
               const request = call(retry)
               if (!request) return
+
               setSubmitted(retry)
               void run.submit(request)
             }}
@@ -138,7 +141,9 @@ export function OperationPreview({ binding }: { binding: Binding }) {
         )}
         {submitted === retry && submitted && AsyncResult.isSuccess(run.result) && !run.pending && (
           <div className="grid gap-2">
-            <pre className="max-h-72 overflow-auto rounded-lg bg-field p-3 text-xs whitespace-pre-wrap wrap-anywhere">{JSON.stringify(run.result.value,null,2)}</pre>
+            <pre className="max-h-72 overflow-auto rounded-lg bg-field p-3 text-xs whitespace-pre-wrap wrap-anywhere">
+              {JSON.stringify(run.result.value, null, 2)}
+            </pre>
             <a className="text-accent-700" href={href("executions")}>Open history and approvals</a>
           </div>
         )}

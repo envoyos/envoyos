@@ -23,9 +23,11 @@ import type { ToolOperation } from "../model/toolOperation.ts"
 
 function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation> }) {
   const screen = useScreen()
+
   const items = operations.map((item) => ({ ...item, access: item.approval ? "Approval required" : "Read access" }))
   const [binding, setBinding] = useState("")
   const bindings = useAtomValue(bindingsAtom)
+
   const slots = AsyncResult.isSuccess(bindings) ? bindings.value.filter((row) => row.active) : []
   const selected = slots.find((row) => row.id === binding)
 

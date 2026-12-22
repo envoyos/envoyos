@@ -42,6 +42,7 @@ function Simple<E>({ account, action, write: atom, close }: {
 }) {
   const { notify } = useScreen()
   const write = useWrite(atom)
+
   const { label, receipt, danger } = accountActions[action]
 
   return (
@@ -125,6 +126,7 @@ function Reconnect({ account, close }: { account: Account; close: () => void }) 
  */
 export function AccountActions({ account }: { account: Account }) {
   const [open, setOpen] = useState<Action>()
+
   const close = () => setOpen(undefined)
   const available = order.filter((action) => accountActions[action].available(account))
 

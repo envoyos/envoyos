@@ -57,6 +57,7 @@ function Target(
   }
 ) {
   const discover = useWrite(discoverTargets(account))
+
   const [options, setOptions] = useState<
     Array<{ id: string; name: string; allowedOperations?: ReadonlyArray<string> }>
   >([])
@@ -65,6 +66,7 @@ function Target(
   function more() {
     void discover.submit({ kind, ...cursor && { cursor } }).then((exit) => {
       if (Exit.isFailure(exit)) return
+
       const rows = exit.value.targets.map(({ label, ...item }) => ({ ...item, name: label }))
       const selected = rows.find((item) => item.id === value)
       if (selected) change(selected.id, selected.allowedOperations)
@@ -148,6 +150,7 @@ export function BindingDialog(
   )
   // Selections live outside the form, so their errors show once the owner tries to save.
   const [attempted, attempt] = useState(false)
+
   const choices = AsyncResult.isSuccess(apps) ? apps.value.filter(canUseAccounts) : []
   const active = AsyncResult.isSuccess(accounts)
     ? accounts.value.filter((item) =>
@@ -192,6 +195,7 @@ export function BindingDialog(
 
   function selection(slot: string): BindingSelection | undefined {
     if (!stage) return undefined
+
     const prior = request?.rows.find((row) => row.slot === slot && row.environment === stage) ?? current
 
     return {
@@ -225,6 +229,7 @@ export function BindingDialog(
 
       return write.submit(Schema.decodeSync(bindingForm(chosen, Date.now()))(values)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Access saved")
         close(true)
       })
@@ -392,6 +397,7 @@ export function BindingDialog(
                 )}
                 {grantable.map((item) => {
                   const name = item.name
+
                   return (
                     <label
                       key={name}

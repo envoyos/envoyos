@@ -1,3 +1,6 @@
+/**
+ * Tests the webhook delivery summary.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { type Delivery, deliverySummary } from "../../src/features/connections/model/webhook.ts"

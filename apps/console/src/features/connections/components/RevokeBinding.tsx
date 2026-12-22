@@ -22,6 +22,7 @@ import { bindingActions } from "../model/bindingActions.ts"
 export function RevokeBinding({ binding, close }: { binding: Binding; close: () => void }) {
   const { notify } = useScreen()
   const revoke = useWrite(revokeBinding(binding.id))
+
   const { label, receipt, danger } = bindingActions.revoke
 
   return (

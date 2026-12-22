@@ -46,7 +46,10 @@ const readJsonObject = Schema.decodeUnknownOption(Schema.JsonObject)
 
 type Review = Result.Result.Success<ReturnType<typeof inspectApi>> & { document: Schema.JsonObject; server: string }
 
-/** @internal */
+/**
+ * Imports an OpenAPI document: review its routes, choose the operations and save them as an account. `grantImported` receives the new account when the caller grants it right away.
+ * @internal
+ */
 export function OpenApiDialog(
   { close, grantImported, requirement }: {
     close: () => void
@@ -67,10 +70,13 @@ export function OpenApiDialog(
   // The names the document suggests. `useForm` resets an untouched form to changed defaults on render, so they live
   // here rather than only in `form.reset`.
   const [defaults, setDefaults] = useState<OpenApiImportValues>({ label: "", namespace: "", secret: "" })
+
   const routes = review?.routes ?? []
-  const auth = [...new Set(routes.filter((r) => selected.includes(r.id) && r.auth).map((r) => r.auth))]
-  const chosen = routes.filter((r) => selected.includes(r.id))
-  const requiredOAuth = chosen.some((r) => r.oauth)
+  const auth = [
+    ...new Set(routes.filter((route) => selected.includes(route.id) && route.auth).map((route) => route.auth))
+  ]
+  const chosen = routes.filter((route) => selected.includes(route.id))
+  const requiredOAuth = chosen.some((route) => route.oauth)
   const signIn = auth.length === 1 && auth[0] === "Authorization" && (requiredOAuth || useOAuth)
   const keyed = auth.length === 1 && !signIn
   const schema = review ? openApiImportForm({ ...review, selected }, keyed) : OpenApiImportValues
@@ -79,6 +85,7 @@ export function OpenApiDialog(
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value }) => {
       if (!review) return
+
       const row = Schema.decodeSync(openApiImportForm({ ...review, selected }, keyed))(value)
       const selection = selectRoutes(row, signIn)
       if (Result.isFailure(selection)) return setError("Choose operations that use the same credential.")
@@ -90,6 +97,7 @@ export function OpenApiDialog(
 
       return write.submit(row).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         connected(exit.value.id)
         write.reset()
       })
@@ -104,6 +112,7 @@ export function OpenApiDialog(
 
   function inspect() {
     if (source.length > 1048576) return setError("Use a document up to 1 MiB.")
+
     let parsed: unknown
     try {
       parsed = parse(source, { maxAliasCount: 0, schema: "core" })
@@ -112,6 +121,7 @@ export function OpenApiDialog(
     }
     const doc = Option.getOrUndefined(readJsonObject(parsed))
     if (!doc) return setError("Paste an OpenAPI JSON or YAML object.")
+
     const described = Option.getOrUndefined(readMetadata(doc))
     const url = server.trim() || described?.servers?.[0]?.url || ""
     setServer(url)
@@ -175,6 +185,7 @@ export function OpenApiDialog(
               <Button
                 onClick={() => {
                   if (!grantImported) return setGrant(true)
+
                   close()
                   grantImported(account)
                 }}
@@ -190,6 +201,7 @@ export function OpenApiDialog(
               onSubmit={(event) => {
                 event.preventDefault()
                 if (!review) return inspect()
+
                 void form.handleSubmit()
               }}
             >
@@ -268,7 +280,8 @@ export function OpenApiDialog(
                           <Button
                             size="sm"
                             type="button"
-                            onClick={() => setSelected(routes.filter((r) => r.method === "GET").map((r) => r.id))}
+                            onClick={() =>
+                              setSelected(routes.filter((route) => route.method === "GET").map((route) => route.id))}
                           >
                             Reads only
                           </Button>
@@ -276,7 +289,7 @@ export function OpenApiDialog(
                             size="sm"
                             type="button"
                             onClick={() =>
-                              setSelected(selected.length === routes.length ? [] : routes.map((r) => r.id))}
+                              setSelected(selected.length === routes.length ? [] : routes.map((route) => route.id))}
                           >
                             {selected.length === routes.length ? "Clear all" : "Select all"}
                           </Button>

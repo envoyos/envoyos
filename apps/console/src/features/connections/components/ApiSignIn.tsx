@@ -86,13 +86,15 @@ export function ApiSignIn({ source, routes, back, setup }: {
   const [mode, setMode] = useState("")
   const [method, setMethod] = useState("none")
   const [extra, setExtra] = useState<Array<string>>([])
+
   const origin = new URL(source.server).origin
-  const scheme = routes.find((r) => r.oauth)?.oauth
-  const required = [...new Set(routes.flatMap((r) => r.oauth?.required ?? []))]
-  const available = [...new Set([...(scheme?.scopes ?? []), ...review?.scopes ?? []])].filter((s) =>
-    !required.includes(s)
+  const scheme = routes.find((route) => route.oauth)?.oauth
+  const required = [...new Set(routes.flatMap((route) => route.oauth?.required ?? []))]
+  const available = [...new Set([...(scheme?.scopes ?? []), ...review?.scopes ?? []])].filter((scope) =>
+    !required.includes(scope)
   )
   const loading = waiting || discover.pending
+
   const form = useForm({
     defaultValues: {
       issuer: scheme?.issuer ?? "",
@@ -127,7 +129,7 @@ export function ApiSignIn({ source, routes, back, setup }: {
 
           setReview(config)
           setMode(config.saved ? "saved" : config.metadata ? "metadata" : config.registration ? "register" : "manual")
-          setMethod(methods.find((m) => config.methods.includes(m.id))?.id ?? "none")
+          setMethod(methods.find((candidate) => config.methods.includes(candidate.id))?.id ?? "none")
           setExtra([])
         })
       }
@@ -204,7 +206,7 @@ export function ApiSignIn({ source, routes, back, setup }: {
                   { id: "discover", name: "Discover automatically" },
                   { id: "manual", name: "Review or enter URLs" }
                 ]}
-                change={(v) => setManual(v === "manual")}
+                change={(value) => setManual(value === "manual")}
               />
               {input("issuer", "Issuer URL (optional)", { placeholder: origin })}
               {manual && (
@@ -253,7 +255,11 @@ export function ApiSignIn({ source, routes, back, setup }: {
               {mode === "manual" && (
                 <>
                   <label className="grid gap-1.5">
-                    Redirect URI<Input readOnly value={review.callback} onFocus={(e) => e.currentTarget.select()} />
+                    Redirect URI<Input
+                      readOnly
+                      value={review.callback}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
                   </label>
                   <p className="text-xs text-fg-muted">
                     Register this redirect URI with your provider. EnvoyOS saves the client for future sign-ins.
@@ -279,8 +285,8 @@ export function ApiSignIn({ source, routes, back, setup }: {
                       <Checkbox
                         disabled={required.includes(scope)}
                         checked={required.includes(scope) || extra.includes(scope)}
-                        onCheckedChange={(v) =>
-                          setExtra(v === true ? [...extra, scope] : extra.filter((s) => s !== scope))}
+                        onCheckedChange={(checked) =>
+                          setExtra(checked === true ? [...extra, scope] : extra.filter((item) => item !== scope))}
                       />
                       {scope}
                       {required.includes(scope) && <span className="ml-auto text-xs text-fg-muted">Required</span>}

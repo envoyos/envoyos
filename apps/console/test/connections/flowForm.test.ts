@@ -1,3 +1,6 @@
+/**
+ * Tests the new workflow form.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

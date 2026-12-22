@@ -98,6 +98,7 @@ function RotateKey({ webhook, close }: { webhook: Webhook; close: () => void }) 
     onSubmit: ({ value }) =>
       rotate.submit(Schema.decodeSync(SigningKeyForm)(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Signing key rotated")
         close()
       })
@@ -140,6 +141,7 @@ function AddWebhook({ close }: { close: () => void }) {
   const refreshApps = useAtomRefresh(serviceAppsAtom)
   const accounts = useAtomValue(accountsAtom)
   const refreshAccounts = useAtomRefresh(accountsAtom)
+
   const defaultValues: WebhookFormValues = {
     label: "",
     direction: "incoming",
@@ -154,6 +156,7 @@ function AddWebhook({ close }: { close: () => void }) {
     onSubmit: ({ value }) =>
       add.submit(Schema.decodeSync(WebhookForm)(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Webhook created")
         close()
       })

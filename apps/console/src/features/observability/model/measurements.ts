@@ -37,6 +37,7 @@ const names: Record<string, string> = {
   installed_jobs_running: "Active jobs",
   cpu_seconds: "CPU time",
   cpu_percent: "CPU usage",
+  resident_memory_bytes: "Memory used",
   memory_free_bytes: "Free memory",
   memory_available_bytes: "Available memory",
   up: "Monitored services",

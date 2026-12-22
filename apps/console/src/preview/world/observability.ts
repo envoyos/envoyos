@@ -56,13 +56,13 @@ const second = 1000
 const minute = 60 * second
 const hour = 60 * minute
 
-// The overview cards' headline values in a household that has run for a while.
+// The overview cards' headline values in a household that has run for a while, under the server's gauge names.
 const overview = [
   ["health", { p95_ms: 84 }],
-  ["infrastructure", { memory_used_gb: 3.7 }],
+  ["infrastructure", { resident_memory_bytes: 3_972_844_748 }],
   ["database", { database_size_bytes: 13_228_575, database_connections: 8, database_connection_limit: 100 }],
   ["workflows", { waiting: 1 }],
-  ["storage", { stored_gb: 12.4 }],
+  ["storage", { storage_bytes: 13_314_398_618 }],
   ["errors", { requests: 3 }]
 ] as const
 

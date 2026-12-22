@@ -75,8 +75,6 @@ const messages: ReadonlyMap<string, string> = new Map([
   ["Agent step failed", "Agents.step"],
   ["Agent trigger deferred", "Agents.trigger"],
   ["Workflow dispatch failed", "Workflows.dispatch"],
-  ["Workload heartbeat failed", "Workloads.heartbeat"],
-  ["Workload outcome write failed", "Workloads.outcome"],
   ["Event delivery failed", "Events.deliver"],
   ["Notification delivery failed", "Notifications.deliver"],
   ["Schedule submission failed", "Schedules.submit"],

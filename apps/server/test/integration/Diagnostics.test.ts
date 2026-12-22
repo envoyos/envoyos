@@ -255,13 +255,13 @@ it.effect("keeps production failures and slow requests without logging ordinary 
 
     yield* Effect.logError("Notifications.poll failed")
     yield* Effect.logWarning("Telegram reply failed")
-    yield* Effect.logError("Workload heartbeat failed")
+    yield* Effect.logError("Workflow dispatch failed")
     yield* Effect.logError("Unreviewed.poll failed")
 
     const recent = (yield* read({ kind: "logs" })).rows.slice(0, 4)
     assert.deepStrictEqual(recent.map((row) => row.operation), [
       "runtime",
-      "Workloads.heartbeat",
+      "Workflows.dispatch",
       "Telegram.reply",
       "Notifications.poll"
     ])

@@ -35,7 +35,8 @@ it("counts only the aggregate when another store keeps the client counters", () 
     webhooks: 1,
     mcp: 1,
     oauth: 1,
-    installed: 1
+    installed: 1,
+    telemetry: 1
   }
   const admit = admission(limits, { clients: false })
 

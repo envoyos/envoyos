@@ -61,6 +61,21 @@ function decodeArtwork(blob: Blob) {
 
 type Artwork = HTMLCanvasElement | ImageBitmap
 
+function close(artwork: Artwork) {
+  if (artwork instanceof ImageBitmap) artwork.close()
+}
+
+// Close each artwork of `from` that `keep` does not hold.
+function closeUnused(
+  from: ReadonlyMap<string, { readonly artwork: Artwork }>,
+  keep: ReadonlyMap<string, { readonly artwork: Artwork }>
+) {
+  const kept = new Set([...keep.values()].map(({ artwork }) => artwork))
+  for (const { artwork } of from.values()) {
+    if (!kept.has(artwork)) close(artwork)
+  }
+}
+
 /** @internal */
 export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onReady, onError }: Props) {
   const fail = useEffectEvent(() => onError?.())
@@ -74,11 +89,16 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
     "\n"
   )
 
+  // Decoded artwork by path, with the blob it came from. A reload reuses what is still shown and closes a bitmap
+  // only after the images that replace it are set, so a frame never draws a closed bitmap.
+  const decoded = useRef(new Map<string, { readonly blob: Blob; readonly artwork: Artwork }>())
+
   useEffect(() => {
     if (!paths) return
 
     let cancelled = false
-    const loaded = new Map<string, Artwork>()
+    const previous = decoded.current
+    const loaded = new Map<string, { readonly blob: Blob; readonly artwork: Artwork }>()
 
     Effect.runFork(
       Effect.forEach(paths.split("\n"), (path) => Effect.gen(function*() {
@@ -88,30 +108,39 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
 
         if (!blob) return yield* Effect.fail("Missing scene image." as const)
 
-        const artwork = yield* decodeArtwork(blob)
+        const kept = previous.get(path)
+        const artwork = kept?.blob === blob ? kept.artwork : yield* decodeArtwork(blob)
 
-        if (!cancelled) loaded.set(path, artwork)
-        else if (artwork instanceof ImageBitmap) artwork.close()
+        if (!cancelled) loaded.set(path, { blob, artwork })
+        else if (artwork !== kept?.artwork) close(artwork)
       })).pipe(Effect.match({
         onFailure: () => {
-          if (!cancelled) fail()
+          if (cancelled) return
+
+          closeUnused(loaded, previous)
+          fail()
         },
         onSuccess: () => {
-          if (!cancelled) setImages(loaded)
+          if (cancelled) return
+
+          setImages(new Map([...loaded].map(([path, entry]) => [path, entry.artwork])))
+          closeUnused(previous, loaded)
+          decoded.current = loaded
         }
       }))
     )
 
     return () => {
       cancelled = true
-
-      for (const artwork of loaded.values()) {
-        if (artwork instanceof ImageBitmap) artwork.close()
-      }
-
-      loaded.clear()
+      if (decoded.current !== loaded) closeUnused(loaded, previous)
     }
   }, [files, paths])
+
+  useEffect(() => () => {
+    setImages(new Map())
+    for (const { artwork } of decoded.current.values()) close(artwork)
+    decoded.current = new Map()
+  }, [])
 
   useEffect(() => {
     const element = canvas.current

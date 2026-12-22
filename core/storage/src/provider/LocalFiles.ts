@@ -24,7 +24,12 @@ const grant = Schema.Union([
 ])
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(grant))
 
-/** @internal */
+/**
+ * Checks that a key is a safe relative path inside the local file root. Product keys may also contain dots.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export const localFileKey = (key: string) =>
   /^[\w-]+(?:\/[\w-]+)*$/.test(key) ||
   key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
@@ -32,7 +37,13 @@ export const localFileKey = (key: string) =>
 
 const directory = Schema.is(Uuid)
 
-/** @internal */
+/**
+ * Opens the local file location under the absolute `root` and signs its read and write grants for `origin`. Fails
+ * `Invalid` for a relative root or the filesystem root.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const localFiles = Effect.fnUntraced(function*(root: string, origin: string) {
   const fs = yield* FileSystem.FileSystem
   if (!isAbsolute(root) || root === "/") return yield* invalid

@@ -214,7 +214,12 @@ export const nativeObjects = storage.table("native_objects", {
   oneOf("native_objects_state", r.state, nativeStates)
 ])
 
-/** Limits on the collection shared by an installation's resource kind. @internal */
+/**
+ * Limits on the collection shared by an installation's resource kind.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const collections = storage.table("collections", {
   ...scope(),
   id: uuid().notNull(),
@@ -223,7 +228,12 @@ export const collections = storage.table("collections", {
   retentionMs: epochMillis("retention_ms").notNull()
 }, (row) => [primaryKey({ columns: [row.app, row.owner, row.id] })])
 
-/** Immutable input identity and last attempt for each idempotent processing job. @internal */
+/**
+ * Immutable input identity and last attempt for each idempotent processing job.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const processingJobs = storage.table("processing_jobs", {
   ...scope(),
   id: uuid().defaultRandom().primaryKey(),

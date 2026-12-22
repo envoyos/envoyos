@@ -23,7 +23,13 @@ const locked = Effect.fnUntraced(function*(tx: Transaction) {
   return row
 })
 
-/** @internal */
+/**
+ * Reads where managed files live, the requested destination and the progress of a move. Fails `Conflict`
+ * when the placement row is missing.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const placementStatus = Effect.fnUntraced(function*(tx: Transaction, now: number) {
   const storage = yield* StorageProvider
   const [row] = yield* tx.select().from(placement).where(singleton)
@@ -31,15 +37,18 @@ export const placementStatus = Effect.fnUntraced(function*(tx: Transaction, now:
     .from(blobs).where(isNull(blobs.deletedAt)).groupBy(blobs.location)
   const [retained] = yield* tx.select({ total: count(), until: min(moves.retainUntil) }).from(moves)
     .where(and(ne(moves.state, "closed"), gt(moves.retainUntil, now)))
+
   if (!row) return yield* conflict
+
   const destination = storage.local ? row.destination : storage.primary
+
   return {
     enabled: Boolean(storage.local),
     attached: storage.locations.includes("primary"),
     destination,
-    state: row?.state ?? "ready",
+    state: row.state,
     revision: row.revision,
-    reason: row?.reason ?? null,
+    reason: row.reason,
     files: groups.map((group) => ({ ...group, bytes: group.bytes ?? 0 })),
     pending: yield* tx.$count(uploads, and(ne(uploads.location, destination), eq(uploads.state, "pending"))),
     retained: retained.total,
@@ -47,16 +56,25 @@ export const placementStatus = Effect.fnUntraced(function*(tx: Transaction, now:
   }
 })
 
-/** @internal */
+/**
+ * Starts moving managed files to `destination` when `revision` is current and no move runs. Fails `Conflict` on a
+ * stale revision, a running move, an unavailable destination, or a move to the primary bucket
+ * during a pending release.
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const requestPlacement = Effect.fnUntraced(
   function*(tx: Transaction, revision: string, destination: "local" | "primary", now: number) {
     const storage = yield* StorageProvider
     if (!storage.local || !storage.locations.includes(destination)) return yield* conflict
+
     const current = yield* locked(tx)
     if (
       current.revision !== revision || current.state === "moving" ||
       ((current.blockedUntil ?? 0) > now && destination === "primary")
     ) return yield* conflict
+
     // Reverting a failed move releases only incomplete candidates. Switched files roll back by checksum.
     yield* tx.update(moves).set({ state: "closed" }).where(
       and(eq(moves.state, "copying"), eq(moves.source, destination))
@@ -67,7 +85,15 @@ export const requestPlacement = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Releases the primary bucket after every file is local. Without `releaseRevision`, it blocks moves to the
+ * primary bucket for five minutes so the host can restart. With the placement revision that call wrote, it closes
+ * the retained moves and deletes nothing in the old bucket. Fails `Conflict` while files, uploads or retained copies
+ * still use the primary bucket.
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const releaseStorage = Effect.fnUntraced(
   function*(tx: Transaction, now: number, releaseRevision?: string) {
     const row = yield* locked(tx)
@@ -120,7 +146,9 @@ const relocate = Effect.fnUntraced(function*(id: string, destination: string, no
  * Moves one batch of blobs toward the requested location. A request to move wakes the scheduler, so an idle or failed
  * move has no due time. While old uploads may still publish at the source, the move rechecks every 5 seconds.
  *
- * @internal
+ * @stability unstable
+ * @category maintenance
+ * @since 0.0.1
  */
 export const moveBatch = Effect.gen(function*() {
   const idle = Scheduler.Outcome.Idle({ next: undefined })

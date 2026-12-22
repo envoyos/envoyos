@@ -167,8 +167,8 @@ export const mutate = Effect.fnUntraced(
         )).returning({ id: objects.id, blobId: objects.blobId })
 
         for (const file of retired) {
-          const refs = yield* tx.$count(objects, and(eq(objects.blobId, file.blobId), isNull(objects.deletedAt)))
-          if (!refs) yield* tx.update(blobs).set({ deletedAt: now }).where(eq(blobs.id, file.blobId))
+          const references = yield* tx.$count(objects, and(eq(objects.blobId, file.blobId), isNull(objects.deletedAt)))
+          if (!references) yield* tx.update(blobs).set({ deletedAt: now }).where(eq(blobs.id, file.blobId))
         }
       } else {
         if (change.collectionId === row.collectionId) return { ok: true }

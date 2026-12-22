@@ -11,7 +11,13 @@ import { Readable } from "node:stream"
 import { fileError, invalid, providerError, send } from "./Errors.ts"
 import { recoveryLocation } from "./Locations.ts"
 
-/** @internal */
+/**
+ * Opens the bucket of a physical recovery rehearsal: a read-only source, or with `write` an empty replacement.
+ * Fails `Invalid` when it is the archive, live or reader bucket.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const recoveryBucket = Effect.fnUntraced(function*(write: boolean) {
   const { s3, bucket, archive, live, reader } = yield* recoveryLocation(write)
 

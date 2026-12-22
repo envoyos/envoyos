@@ -68,7 +68,10 @@ export const pins = storage.table("recovery_pins", {
   expiresAt: epochMillis("expires_at").notNull()
 })
 
-/** @internal */
+/**
+ * The single row that records where managed files are written and the state of a move between locations.
+ * @internal
+ */
 export const placement = storage.table("placement", {
   id: text().primaryKey(),
   destination: text({ enum: placementDestinations }).notNull(),

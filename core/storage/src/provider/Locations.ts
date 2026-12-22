@@ -79,7 +79,10 @@ export type Location = Effect.Success<ReturnType<typeof open>>
  */
 export type Resolve = (id: string, key: string) => Effect.Effect<Location, ProviderError>
 
-/** @internal */
+/**
+ * Opens the configured recovery bucket and returns its client with the bucket names it must not overlap.
+ * @internal
+ */
 export const recoveryLocation = Effect.fnUntraced(function*(write: boolean) {
   const { location, ...buckets } = yield* recoveryBucketConfig(write)
 

@@ -8,20 +8,31 @@ import type { Transaction } from "@envoyos/database/Database"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
+
 import { UploadError } from "../Contract.ts"
 import { heldReservation, liveObject } from "./Quota.ts"
 import { collections, objects, uploads } from "./Schema.ts"
 
 type Scope = { app: string; owner: PrincipalId; collectionId: string | null }
 
-/** Derive the collection UUID from the authenticated installation and declared kind. @internal */
+/**
+ * Derives the collection UUID from the authenticated installation and declared kind.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export function collectionId(installation: string, kind: string) {
   const hash = sha256Hex(Buffer.from(JSON.stringify([installation, kind])))
   return [hash.slice(0, 8), hash.slice(8, 12), "8" + hash.slice(13, 16), "a" + hash.slice(17, 20), hash.slice(20, 32)]
     .join("-")
 }
 
-/** Enforce the aggregate byte cap while concurrent uploads are still in flight. @internal */
+/**
+ * Enforces the aggregate byte cap while concurrent uploads are still in flight.
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const checkCollection = Effect.fnUntraced(
   function*(tx: Transaction, scope: Scope, mediaType: string | undefined, extra: number) {
     const { app, owner, collectionId: id } = scope

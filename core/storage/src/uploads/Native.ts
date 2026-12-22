@@ -17,6 +17,8 @@ import { lockQuota, usage } from "./Quota.ts"
 import { nativeObjects } from "./Schema.ts"
 
 /**
+ * Raised when a native write would exceed the owner's storage quota.
+ *
  * @category errors
  * @stability experimental
  * @since 0.0.1

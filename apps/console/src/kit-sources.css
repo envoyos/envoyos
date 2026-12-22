@@ -184,5 +184,6 @@
 @source "../../../packages/ui/src/theme-preference.ts";
 @source "../../../packages/ui/src/theme.tsx";
 @source "../../../packages/ui/src/time-picker.tsx";
+@source "../../../packages/ui/src/toast.tsx";
 @source "../../../packages/ui/src/tooltip.tsx";
 @source "../../../packages/ui/src/view-icon.tsx";

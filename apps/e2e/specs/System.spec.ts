@@ -653,7 +653,7 @@ previewTest("a queue row's cancel changes that run alone, and a run opens direct
   const queued = page.getByRole("button", { name: "Cancel run Tide people stats" })
   await running.click()
   await page.getByRole("dialog").getByRole("button", { name: "Cancel run", exact: true }).click()
-  await expect(page.getByText("Cancellation requested")).toBeVisible()
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Cancellation requested")
   await expect(running).toHaveCount(0)
   await expect(queued).toBeEnabled()
   await expect(queued).not.toHaveAttribute("data-loading")
@@ -745,7 +745,7 @@ previewTest("reviewing event deliveries does not replay the event until confirme
   await expect(page.getByText("Replay requested")).toHaveCount(0)
 
   await dialog.getByRole("button", { name: "Replay event" }).click()
-  await expect(page.getByText("Replay requested")).toBeVisible()
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Replay requested")
 })
 
 previewTest("Console keeps empty artwork bounded and filters inbox messages in place", async ({ page }) => {
@@ -978,7 +978,7 @@ previewTest(
     await expect(dialog.locator("select, datalist, [name=input], [name=output], [name=cached]")).toHaveCount(0)
     await dialog.getByRole("button", { name: "Save profile" }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByText("Profile saved", { exact: true })).toBeVisible()
+    await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Profile saved")
     const row = page.getByRole("row").filter({ hasText: "writer" })
     await expect(row).toContainText("claude-haiku")
     await expect(row).toContainText("Enabled")

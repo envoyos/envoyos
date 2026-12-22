@@ -14,7 +14,7 @@ import { useMediaQuery } from "@envoyos/ui/media-query"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
@@ -33,6 +33,9 @@ import { favorite } from "../model/favorites.ts"
 import { linksFor } from "../model/links.ts"
 import { pageDefinitions, pages } from "../model/pages.ts"
 import { parentOf, sectionOf, settingsPages, workspaceArea, workspaceLinks } from "../model/sidebar.ts"
+
+// The toaster and its store load with the first message, which keeps them out of the landing chunks.
+const Toaster = lazy(() => import("@envoyos/ui/toast").then(({ Toaster }) => ({ default: Toaster })))
 
 // Same-origin links the shell routes itself. Hash links, new tabs and downloads stay with the browser.
 function internalAnchor(target: EventTarget | null) {
@@ -77,7 +80,7 @@ export function Workspace(
   const collapsed = rail === "closed"
   const [mobile, setMobile] = useState(false)
   const desktop = useMediaQuery("(min-width: 768px)")
-  const [message, setMessage] = useState("")
+  const [toasting, setToasting] = useState(false)
   const launcher = useRef<LauncherHandle>(null)
   const intent = useRef<{ anchor: HTMLAnchorElement; timer: ReturnType<typeof setTimeout> }>(undefined)
   const navigation = useRef<HTMLButtonElement>(null)
@@ -155,11 +158,10 @@ export function Workspace(
     else setMobile((visible) => !visible)
   })
 
-  useEffect(() => {
-    if (!message) return
-    const timer = setTimeout(() => setMessage(""), 3500)
-    return () => clearTimeout(timer)
-  }, [message])
+  const notify = useCallback((message: string) => {
+    setToasting(true)
+    import("@envoyos/ui/toast").then(({ toast }) => toast(message), reportError)
+  }, [])
 
   return (
     <ScreenContext
@@ -169,7 +171,7 @@ export function Workspace(
         href,
         name,
         close,
-        notify: setMessage
+        notify
       }}
     >
       <AppIdentities value={identities}>
@@ -305,13 +307,11 @@ export function Workspace(
               }))
             ]}
           />
-          {message && (
-            <div
-              className="popup-surface fixed bottom-16 right-4 max-w-[calc(100vw-2rem)] wrap-anywhere rounded-xl bg-popover px-4 py-3 shadow-menu"
-              role="status"
-            >
-              {message}
-            </div>
+          {toasting && (
+            <Suspense>
+              {/* Clears the preview panel's button in the same corner. */}
+              <Toaster className="data-[side=bottom]:bottom-16" />
+            </Suspense>
           )}
         </div>
       </AppIdentities>

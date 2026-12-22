@@ -14,7 +14,9 @@ const settings = Effect.all({
   port,
   bootstrap: Config.option(Config.Redacted("TEST_BOOTSTRAP")),
   aiFixtures: Config.Boolean("TEST_AI_FIXTURES").pipe(Config.withDefault(false)),
-  toolFixtures: Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false))
+  toolFixtures: Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)),
+  previewDev: Config.Boolean("TEST_PREVIEW_DEV").pipe(Config.withDefault(false)),
+  accessibilityPaths: Config.String("TEST_A11Y_PATHS").pipe(Config.withDefault(""))
 })
 
 interface Environment {
@@ -22,6 +24,10 @@ interface Environment {
   readonly bootstrap: Option.Option<Redacted.Redacted>
   readonly aiFixtures: boolean
   readonly toolFixtures: boolean
+  /** Point preview specs at the apps' Vite dev servers, so a fix shows without a rebuild. */
+  readonly previewDev: boolean
+  /** Comma-separated Console paths for the accessibility scan to check alone; empty scans every page. */
+  readonly accessibilityPaths: string
 }
 
 /** Browser test settings, read once when Playwright loads the specs. This module is the e2e runtime boundary. */

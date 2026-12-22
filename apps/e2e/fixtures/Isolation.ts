@@ -6,7 +6,8 @@
  */
 import { type BrowserContext, type Page, type Request, test as base } from "@playwright/test"
 
-import { origins } from "./Origins.ts"
+import { environment } from "./Environment.ts"
+import { origins, previewOrigins } from "./Origins.ts"
 import { policyTest } from "./Policy.ts"
 
 // Resource types a browser loads to render a page. Every other type, such as fetch, xhr, eventsource, ping
@@ -32,6 +33,9 @@ const corePaths = [
 const services = new Set([origins.api, origins.api.replace("api.", "storage.")])
 
 const stack = new URL(origins.api.replace("api.", ""))
+
+// With `TEST_PREVIEW_DEV`, the apps' Vite dev servers are stack sites too.
+const devSites = new Set(environment.previewDev ? Object.values(previewOrigins) : [])
 
 const matchesEntry = (url: string, entry: string) =>
   url === entry || ["/", "?", "#"].some((separator) => url.startsWith(entry + separator))
@@ -87,7 +91,7 @@ const pageOriginOf = (request: Request) => {
 
   const target = new URL(request.url())
   const site = target.hostname === stack.hostname || target.hostname.endsWith("." + stack.hostname)
-  const opensSite = site && target.port === stack.port && !services.has(target.origin)
+  const opensSite = site && target.port === stack.port && !services.has(target.origin) || devSites.has(target.origin)
 
   if (request.isNavigationRequest() && opensSite) return target.origin
 
@@ -153,6 +157,12 @@ export const previewTest = policyTest.extend<{ liveRequests: LiveRequests }>({
   serviceWorkers: "block",
   liveRequests: [async ({ context }, use, testInfo) => {
     const recorder = recordLiveRequests(context)
+    // Vite's dev servers keep a hot-reload socket open. It reaches the dev server, never a live API.
+    if (environment.previewDev) {
+      for (const origin of Object.values(previewOrigins)) {
+        recorder.allow(origin.replace("http", "ws"), "the Vite dev server's hot-reload socket")
+      }
+    }
 
     await use(recorder)
 

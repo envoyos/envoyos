@@ -6,11 +6,12 @@
 import "./styles.css"
 import { previewState } from "@envoyos/react-host/Preview"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
+import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 
 import { useShareState } from "./features/share/hooks/useShareState.ts"
 import { ShareScreen } from "./features/share/screens/ShareScreen.tsx"
-import { scenarios } from "./preview/scenarios.ts"
+import { type Scenario, scenarios } from "./preview/scenarios.ts"
 
 initializeTheme()
 
@@ -25,7 +26,7 @@ function LiveShare({ fragment }: { fragment: string }) {
 
 if (state) {
   // Recipients never need the preview, so it loads only when asked for.
-  void import("./preview/Preview.tsx").then(({ Preview }) => root.render(<Preview scenario={state} />))
+  void import("./preview/root.tsx").then(({ start }) => Effect.runFork(start(root, state as Scenario)))
 } else if (import.meta.env.DEV && location.hostname === "localhost") {
   root.render(
     <main className="grid min-h-dvh place-items-center">

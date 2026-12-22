@@ -11,6 +11,7 @@
     "@effect/atom-react": "4.2.1",
     "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
+    "@envoyos/preview": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react-host": "workspace:*",
     "@envoyos/sdk": "workspace:*",

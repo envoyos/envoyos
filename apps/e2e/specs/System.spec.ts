@@ -428,16 +428,32 @@ previewTest("screen previews are linkable and cannot submit live operations", as
   await expect(page.getByRole("button", { name: "Preview controls" })).toHaveCount(0)
 })
 
-previewTest("Share previews let recipients pause and resume a local file without sending it", async ({ page }) => {
+previewTest("Share redeems a link in preview", async ({ page }) => {
+  const share = origins.api.replace("api.", "share.")
+  const message = page.locator("#message")
+
+  await page.goto(share + "/?preview=file")
+  await page.getByRole("button", { name: "Open shared item" }).click()
+  await expect(page.getByRole("heading", { name: "Project notes.txt" })).toBeVisible()
+  await expect(page.locator("#preview")).toContainText("Release checklist")
+
+  await page.getByRole("button", { name: /^Preview controls/ }).click()
+  await page.getByRole("navigation", { name: "Preview sections" }).getByRole("button", { name: "Go to" }).click()
+  await page.getByRole("button", { name: /Budget, with a passphrase/ }).click()
+
+  await page.getByLabel("Passphrase").fill("south-harbor")
+  await page.getByRole("button", { name: "Open shared item" }).click()
+  await expect(message).toContainText("Couldn’t open this link.")
+  await page.getByLabel("Passphrase").fill("north-harbor")
+  await page.getByRole("button", { name: "Open shared item" }).click()
+  await expect(page.getByRole("heading", { name: "Budget.csv" })).toBeVisible()
+})
+
+previewTest("Share previews let recipients pause and resume a file through the served upload API", async ({ page }) => {
   const share = origins.api.replace("api.", "share.")
 
-  await page.goto(share + "/?preview")
-  await page.getByRole("button", { name: "Open shared item" }).click()
-  await expect(page).toHaveURL(share + "/?preview=file")
-  await page.reload()
-  await expect(page.getByText("Project notes.txt")).toBeVisible()
-
   await page.goto(share + "/?preview=drop")
+  await page.getByRole("button", { name: "Open shared item" }).click()
   await page.getByLabel("File to send").setInputFiles({
     name: "draft.txt",
     mimeType: "text/plain",
@@ -446,8 +462,9 @@ previewTest("Share previews let recipients pause and resume a local file without
   await expect(page.getByText("draft.txt")).toBeVisible()
   await page.getByRole("button", { name: "Send file" }).click()
   await page.getByRole("button", { name: "Pause upload" }).click()
+  await expect(page.locator("#message")).toHaveText("Upload paused. Resume with the same file or discard it.")
   await page.getByRole("button", { name: "Resume upload" }).click()
-  await expect(page.getByRole("status")).toHaveText("Preview complete. No file was sent.")
+  await expect(page.locator("#message")).toHaveText("File sent.")
   await expect(page.getByRole("button", { name: "Send file" })).toBeDisabled()
 })
 

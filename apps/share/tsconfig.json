@@ -32,6 +32,9 @@
       "path": "../../packages/client"
     },
     {
+      "path": "../../packages/preview"
+    },
+    {
       "path": "../../packages/protocol"
     },
     {

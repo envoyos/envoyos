@@ -5,22 +5,22 @@
  */
 
 /**
- * Available states in the preview panel.
+ * Every scenario the gate accepts, with its panel label, in the order the panel lists them.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
  */
 export const scenarios = {
-  share: "Passphrase",
-  file: "Download",
-  text: "Text preview",
+  file: "File links",
   document: "Document review",
-  collection: "Collection",
-  drop: "Upload file",
-  uploading: "Upload progress",
-  unscannable: "File too large to scan",
-  upload: "Send text",
-  empty: "Empty collection",
-  expired: "Expired link",
-  retry: "Access check"
+  drop: "Upload drop",
+  expired: "Expired and revoked"
 } as const
+
+/**
+ * One scenario.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Scenario = keyof typeof scenarios

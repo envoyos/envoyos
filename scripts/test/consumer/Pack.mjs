@@ -27,9 +27,13 @@ for (const entry of Object.values(manifest.exports)) {
 
 assert.doesNotMatch(JSON.stringify(manifest), /workspace:|catalog:|file:|link:/)
 
+// The preview kit renders its panel with the public React bindings and UI kit. Every other package builds on the SDK only.
+const allowed = manifest.name === "@envoyos/preview" ? ["sdk", "react", "ui"] : ["sdk"]
+const platform = new RegExp("^@envoyos/(?:" + allowed.join("|") + ")/[A-Za-z][\\w-]*$")
+
 for (const [name, version] of Object.entries({ ...manifest.dependencies, ...manifest.peerDependencies })) {
   if (name.startsWith("@envoyos/")) {
-    assert.equal(name, "@envoyos/sdk")
+    assert.ok(allowed.includes(name.slice("@envoyos/".length)), name)
     assert.equal(version, manifest.version)
   }
 }
@@ -42,7 +46,7 @@ for (const file of readdirSync("dist", { recursive: true })) {
   for (const [, specifier] of source.matchAll(/(?:from\s*|import\s*\(?\s*)["']([^"']+)["']/g)) {
     // A package may name its own entry points, as its TSDoc examples do: they resolve through its own exports.
     if (specifier.startsWith(manifest.name + "/")) continue
-    if (specifier.startsWith("@envoyos/")) assert.match(specifier, /^@envoyos\/sdk\/[A-Z]\w*$/, file)
+    if (specifier.startsWith("@envoyos/")) assert.match(specifier, platform, file)
     if (manifest.name !== "@envoyos/runtime") assert.ok(!isBuiltin(specifier), specifier)
   }
 }

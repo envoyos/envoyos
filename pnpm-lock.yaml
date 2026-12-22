@@ -1479,9 +1479,6 @@ importers:
 
   packages/preview:
     dependencies:
-      '@effect/atom-react':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
       '@envoyos/react':
         specifier: workspace:*
         version: link:../react
@@ -1491,6 +1488,16 @@ importers:
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../ui
+    devDependencies:
+      '@effect/atom-react':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
+      '@envoyos/client':
+        specifier: workspace:*
+        version: link:../client
+      '@envoyos/react-host':
+        specifier: workspace:*
+        version: link:../react-host
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -1506,13 +1513,6 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@envoyos/client':
-        specifier: workspace:*
-        version: link:../client
-      '@envoyos/react-host':
-        specifier: workspace:*
-        version: link:../react-host
       vite:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)

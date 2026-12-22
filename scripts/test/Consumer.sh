@@ -21,7 +21,7 @@ case "${1:-}" in
 esac
 version=$(jq -er .version apps/cli/package.json)
 mkdir "$stage/input"
-for id in sdk runtime testing react ui; do
+for id in sdk runtime testing react ui preview; do
   cp "$archives/envoyos-$id-$version.tgz" "$stage/input/$id.tgz"
   tar -xzf "$stage/input/$id.tgz" -C "$stage"
   (cd "$stage/package" && node "$root/scripts/test/consumer/Pack.mjs" "$id" "$version")

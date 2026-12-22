@@ -7,7 +7,7 @@ import { build } from "vite"
 const types = []
 const browser = []
 const local = createRequire(import.meta.url)
-for (const id of ["sdk", "react", "testing", "runtime", "ui"]) {
+for (const id of ["sdk", "react", "testing", "runtime", "ui", "preview"]) {
   const manifest = JSON.parse(readFileSync("../" + id + ".json", "utf8"))
   const consumer = createRequire(realpathSync("node_modules/" + manifest.name + "/package.json"))
   for (const peer of Object.keys(manifest.peerDependencies)) {
@@ -17,6 +17,8 @@ for (const id of ["sdk", "react", "testing", "runtime", "ui"]) {
     const specifier = manifest.name + path.slice(1)
     if (!path.endsWith(".css")) types.push("import type {} from \"" + specifier + "\"")
     if (id === "runtime" || id === "testing") await import(specifier)
+    // The preview's Vite plugin runs in the consumer's build, not in the page.
+    else if (specifier === "@envoyos/preview/Vite") continue
     else browser.push("import \"" + specifier + "\"")
   }
 }

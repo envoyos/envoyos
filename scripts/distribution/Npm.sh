@@ -22,7 +22,7 @@ case "$mode" in
 esac
 work=$(mktemp -d "$dir/npm.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-ids=(sdk runtime testing react ui)
+ids=(sdk runtime testing react ui preview)
 for id in "${ids[@]}"; do
   archive="envoyos-$id-$version.tgz"
   tar -xOf "$dir/$archive" package/package.json | jq -e --arg name "@envoyos/$id" --arg version "$version" '

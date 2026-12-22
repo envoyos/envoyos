@@ -8,9 +8,9 @@ trap 'rm -rf "$stage"' EXIT
 version=$(jq -er .version apps/cli/package.json)
 
 # Stale modules survive incremental builds. UI already cleans and copies its assets on prepack.
-rm -rf packages/{sdk,runtime,testing,react}/dist
-pnpm exec tsc -b --force packages/runtime packages/testing packages/react
-for id in sdk runtime testing react ui; do
+rm -rf packages/{sdk,runtime,testing,react,preview}/dist
+pnpm exec tsc -b --force packages/runtime packages/testing packages/react packages/preview
+for id in sdk runtime testing react ui preview; do
   pnpm -C "packages/$id" pack --out "$stage/candidate.tgz" --silent
   tar -xzf "$stage/candidate.tgz" -C "$stage"
   cp LICENSE "$stage/package/"

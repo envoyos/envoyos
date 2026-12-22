@@ -15,7 +15,7 @@ openssl pkeyutl -verify -pubin -inkey release.pub -rawin -in checksums.txt -sigf
 grep -Fxq "$(sha256sum npm-integrity.txt)" checksums.txt
 
 registry=https://registry.npmjs.org
-for id in sdk runtime testing react ui; do
+for id in sdk runtime testing react ui preview; do
   name="@envoyos/$id"
   archive="envoyos-$id-$version.tgz"
   echo "Checking $name@$version"

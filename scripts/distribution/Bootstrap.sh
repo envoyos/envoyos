@@ -12,7 +12,7 @@ esac
 mkdir -p research/scratchpad
 stage=$(mktemp -d "$PWD/research/scratchpad/bootstrap.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
-for id in sdk runtime testing react ui; do
+for id in sdk runtime testing react ui preview; do
   name="@envoyos/$id"
   if [[ $mode == --publish ]]; then
     status=$(curl -sS --retry 3 -o "$stage/metadata" -w '%{http_code}' "$registry/@envoyos%2f$id")

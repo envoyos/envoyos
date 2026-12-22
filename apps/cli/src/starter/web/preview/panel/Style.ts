@@ -8,6 +8,6 @@
 /** @internal */
 export const panelStyle = `@import "@envoyos/ui/tailwind.css";
 
-@source "../../../../node_modules/@envoyos/preview/src";
+@source "../../../../node_modules/@envoyos/preview/dist";
 @source "../../../../node_modules/@envoyos/ui/src";
 `

@@ -25,10 +25,12 @@ function checkBoundary(file: string, target: string) {
   if (owner && imported && imported !== owner) {
     return "core/" + owner + " is a leaf and cannot import another core package"
   }
-  if (/^packages\/(sdk|runtime|testing|react|ui)\/src\//.test(file)) {
+  if (/^packages\/(sdk|runtime|testing|react|ui|preview)\/src\//.test(file)) {
     const source = file.split("/")[1]
+    // The preview kit's panel renders with the public React bindings and UI kit.
     const allowed = target.startsWith("packages/" + source + "/src/") ||
-      (source !== "sdk" && target.startsWith("packages/sdk/src/"))
+      (source !== "sdk" && target.startsWith("packages/sdk/src/")) ||
+      (source === "preview" && /^packages\/(react|ui)\/src\//.test(target))
     if (!allowed && /^(packages|core|scripts|apps|fixtures|@envoyos)\//.test(target)) {
       return "app contracts cannot depend on private host code"
     }

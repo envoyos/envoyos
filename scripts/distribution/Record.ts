@@ -47,7 +47,14 @@ Effect.gen(function*() {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const listing = yield* spawner.string(ChildProcess.make("pnpm", ["-r", "list", "--parseable", "--depth", "-1"]))
   const paths = listing.trim().split(/\r?\n/).map((dir) => relative(cwd(), dir) || ".").sort()
-  const publicPaths = new Set(["packages/sdk", "packages/runtime", "packages/testing", "packages/react", "packages/ui"])
+  const publicPaths = new Set([
+    "packages/sdk",
+    "packages/runtime",
+    "packages/testing",
+    "packages/react",
+    "packages/ui",
+    "packages/preview"
+  ])
   for (const path of paths) {
     const pkg = yield* manifest(path)
     const publish = publicPaths.delete(path)

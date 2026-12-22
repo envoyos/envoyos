@@ -17,7 +17,7 @@ mkdir package .changeset
 cp "$root/.changeset/config.json" .changeset/
 echo '{"name":"fixture","private":true}' >package.json
 printf 'packages:\n  - packages/*\n' >pnpm-workspace.yaml
-for id in sdk runtime testing react ui; do
+for id in sdk runtime testing react ui preview; do
   jq --arg v "$version" '.version=$v' "$root/packages/$id/package.json" >package/package.json
   mkdir -p "packages/$id"
   cp package/package.json "packages/$id/"
@@ -47,7 +47,7 @@ publish() {
 bash "$publisher" prepare
 bash "$publisher" plan
 publish
-test "$(grep -c '^publish .* --access public --tag beta ' calls)" = 5
+test "$(grep -c '^publish .* --access public --tag beta ' calls)" = 6
 : >calls
 if fail=sdk publish; then exit 1; fi
 test "$(wc -l <calls)" -eq 1
@@ -55,7 +55,7 @@ test "$(wc -l <calls)" -eq 1
 sdk=$(awk 'NR==1 {print $1}' artifacts/npm-integrity.txt)
 NPM_ACCEPTED="$sdk" bash "$publisher" plan
 publish
-test "$(grep -c '^publish .* --access public --tag beta ' calls)" = 4
+test "$(grep -c '^publish .* --access public --tag beta ' calls)" = 5
 grep -q "^dist-tag add @envoyos/sdk@$version beta " calls
 if grep -q '^publish .*envoyos-sdk-' calls; then exit 1; fi
 : >calls
@@ -78,5 +78,5 @@ export RELEASE_DIR="$work/artifacts"
 cd "$root"
 /bin/bash scripts/distribution/Bootstrap.sh
 /bin/bash scripts/distribution/Bootstrap.sh --publish
-test "$(grep -c '^publish .*--tag bootstrap .*--dry-run' "$RELEASE_DIR/bootstrap-calls")" = 5
-test "$(grep -c '^publish .*--tag bootstrap .*--ignore-scripts$' "$RELEASE_DIR/bootstrap-calls")" = 5
+test "$(grep -c '^publish .*--tag bootstrap .*--dry-run' "$RELEASE_DIR/bootstrap-calls")" = 6
+test "$(grep -c '^publish .*--tag bootstrap .*--ignore-scripts$' "$RELEASE_DIR/bootstrap-calls")" = 6

@@ -1,43 +1,120 @@
 {
   "name": "@envoyos/preview",
   "version": "0.1.0-beta.2",
-  "private": true,
-  "description": "Browser-only preview kit: an in-page API server, a replayed world, simulated live updates and passkeys, and the control panel.",
+  "private": false,
+  "description": "Browser-only preview kit for EnvoyOS apps: an in-page API server, a replayed world, simulated live updates and passkeys, and the control panel.",
+  "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/preview#readme",
+  "bugs": {
+    "url": "https://github.com/envoyos/envoyos/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/envoyos/envoyos.git",
+    "directory": "packages/preview"
+  },
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    "./Activation": "./src/Activation.ts",
-    "./Live": "./src/Live.ts",
-    "./Network": "./src/Network.ts",
-    "./Pages": "./src/Pages.tsx",
-    "./Panel": "./src/Panel.tsx",
-    "./PanelAtoms": "./src/PanelAtoms.ts",
-    "./PanelControls": "./src/PanelControls.tsx",
-    "./PanelSections": "./src/PanelSections.tsx",
-    "./Passkeys": "./src/Passkeys.ts",
-    "./Settings": "./src/Settings.ts",
-    "./Store": "./src/Store.ts",
-    "./Testing": "./src/Testing.ts",
-    "./Transport": "./src/Transport.ts",
-    "./Vite": "./src/Vite.ts",
-    "./internal/*": null
+    "./Activation": {
+      "workspace-source": "./src/Activation.ts",
+      "types": "./dist/Activation.d.ts",
+      "default": "./dist/Activation.js"
+    },
+    "./Live": {
+      "workspace-source": "./src/Live.ts",
+      "types": "./dist/Live.d.ts",
+      "default": "./dist/Live.js"
+    },
+    "./Network": {
+      "workspace-source": "./src/Network.ts",
+      "types": "./dist/Network.d.ts",
+      "default": "./dist/Network.js"
+    },
+    "./Pages": {
+      "workspace-source": "./src/Pages.tsx",
+      "types": "./dist/Pages.d.ts",
+      "default": "./dist/Pages.js"
+    },
+    "./Panel": {
+      "workspace-source": "./src/Panel.tsx",
+      "types": "./dist/Panel.d.ts",
+      "default": "./dist/Panel.js"
+    },
+    "./PanelAtoms": {
+      "workspace-source": "./src/PanelAtoms.ts",
+      "types": "./dist/PanelAtoms.d.ts",
+      "default": "./dist/PanelAtoms.js"
+    },
+    "./PanelControls": {
+      "workspace-source": "./src/PanelControls.tsx",
+      "types": "./dist/PanelControls.d.ts",
+      "default": "./dist/PanelControls.js"
+    },
+    "./PanelSections": {
+      "workspace-source": "./src/PanelSections.tsx",
+      "types": "./dist/PanelSections.d.ts",
+      "default": "./dist/PanelSections.js"
+    },
+    "./Passkeys": {
+      "workspace-source": "./src/Passkeys.ts",
+      "types": "./dist/Passkeys.d.ts",
+      "default": "./dist/Passkeys.js"
+    },
+    "./Settings": {
+      "workspace-source": "./src/Settings.ts",
+      "types": "./dist/Settings.d.ts",
+      "default": "./dist/Settings.js"
+    },
+    "./Store": {
+      "workspace-source": "./src/Store.ts",
+      "types": "./dist/Store.d.ts",
+      "default": "./dist/Store.js"
+    },
+    "./Testing": {
+      "workspace-source": "./src/Testing.ts",
+      "types": "./dist/Testing.d.ts",
+      "default": "./dist/Testing.js"
+    },
+    "./Transport": {
+      "workspace-source": "./src/Transport.ts",
+      "types": "./dist/Transport.d.ts",
+      "default": "./dist/Transport.js"
+    },
+    "./Vite": {
+      "workspace-source": "./src/Vite.ts",
+      "types": "./dist/Vite.d.ts",
+      "default": "./dist/Vite.js"
+    }
   },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
   "dependencies": {
-    "@effect/atom-react": "4.2.1",
     "@envoyos/react": "workspace:*",
     "@envoyos/sdk": "workspace:*",
-    "@envoyos/ui": "workspace:*",
+    "@envoyos/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/atom-react": "4.2.1",
+    "@envoyos/client": "workspace:*",
+    "@envoyos/react-host": "workspace:*",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "@envoyos/client": "workspace:*",
-    "@envoyos/react-host": "workspace:*",
+    "react-dom": "19.3.1",
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "vite": "catalog:"
+    "@effect/atom-react": ">=4.2.1 <4.3.0",
+    "effect": ">=4.2.1 <4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

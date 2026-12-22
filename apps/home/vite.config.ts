@@ -1,8 +1,10 @@
+import { previewBundle } from "@envoyos/preview/Vite"
 import { contentSecurityPolicy } from "@envoyos/protocol/SecurityPolicy"
 import { wallpaperFrame, widgetFrame } from "@envoyos/protocol/WallpaperFrame"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
+import { resolve } from "node:path"
 import { defineConfig, type Plugin } from "vite"
 
 // Packages run in frame documents loaded by URL, so they take the frame policy instead of inheriting Home's.
@@ -39,7 +41,9 @@ export default defineConfig({
     tailwindcss(),
     tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
     viteReact(),
-    frameDocuments()
+    frameDocuments(),
+    // The page's styles cover the preview and the frame documents are the page's alone, so the bundle needs only React.
+    previewBundle({ entry: resolve(import.meta.dirname, "src/preview/root.tsx"), plugins: [viteReact()] })
   ],
   server: { host: "localhost", port: 4001, strictPort: true },
   worker: { format: "es" },

@@ -18,6 +18,7 @@ import { LastWallpaper } from "../features/home/components/Wallpaper.tsx"
 import { lastPoster } from "../features/home/model/gallery.ts"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { homeRuntime } from "../lib/atomRegistry.ts"
+import { PreviewMount } from "../preview/mount.tsx"
 import { previewApp, type Scenario, scenarios } from "../preview/scenarios.ts"
 
 /**
@@ -31,9 +32,6 @@ export const Route = createFileRoute("/")({ component: HomeRoute })
 const GuestHome = lazy(() =>
   import("../features/home/screens/GuestHome.tsx").then((module) => ({ default: module.GuestHome }))
 )
-
-// The preview and its made-up world load only behind `?preview`.
-const DesktopPreview = lazy(() => import("../preview/entry.tsx").then((module) => ({ default: module.DesktopPreview })))
 
 function Desktop({ onShown }: { onShown: () => void }) {
   const launch = useLaunch()
@@ -90,13 +88,8 @@ function HomeRoute() {
   const [shown, setShown] = useState(false)
   const show = useCallback(() => setShown(true), [])
 
-  if (scenario) {
-    return (
-      <Suspense fallback={null}>
-        <DesktopPreview scenario={scenario} />
-      </Suspense>
-    )
-  }
+  // The preview and its made-up world load only behind `?preview`.
+  if (scenario) return <PreviewMount scenario={scenario} page="home" />
   if (import.meta.env.DEV && location.hostname === "localhost") {
     return (
       <main className="grid min-h-dvh place-items-center">

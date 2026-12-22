@@ -7,17 +7,12 @@
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { installation } from "@envoyos/react/Branding"
-import { lazy, Suspense } from "react"
 
 import { useSignInHead } from "../../../lib/signInHead.ts"
+import { PreviewMount } from "../../../preview/mount.tsx"
 import type { Scenario } from "../../../preview/scenarios.ts"
 import { isSetupLink } from "../model/accountMode.ts"
 import { LiveAccount } from "./LiveAccount.tsx"
-
-// The preview and its made-up world load only behind `?preview`.
-const AccountPreview = lazy(() =>
-  import("../../../preview/entry.tsx").then((module) => ({ default: module.AccountPreview }))
-)
 
 const opening = (
   <AccessPanel showHeader={false}>
@@ -38,13 +33,8 @@ export function SignIn({ scenario, localPreview }: { scenario: Scenario | null; 
       : installation?.apps.auth?.seoTitle ?? "Sign in"
   )
 
-  if (scenario) {
-    return (
-      <Suspense fallback={null}>
-        <AccountPreview scenario={scenario} />
-      </Suspense>
-    )
-  }
+  // The preview and its made-up world load only behind `?preview`.
+  if (scenario) return <PreviewMount scenario={scenario} page="auth" />
   if (localPreview) {
     return (
       <main className="grid min-h-dvh place-items-center">

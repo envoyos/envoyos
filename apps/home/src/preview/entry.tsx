@@ -1,7 +1,6 @@
 /**
  * The preview's two pages: the desktop at `/` and the account flow at `/auth`. Each builds the tab's preview once,
- * hands its seams to a fresh Home registry and renders the real screens beside the panel. This is a runtime boundary:
- * the routes load it lazily behind the preview gate.
+ * hands its seams to a fresh Home registry and renders the real screens beside the panel. `root.tsx` renders them.
  * @stability unstable
  * @since 0.0.1
  */

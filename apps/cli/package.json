@@ -9,6 +9,7 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@envoyos/api": "workspace:*",
+    "@envoyos/applications": "workspace:*",
     "@envoyos/host": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/sdk": "workspace:*",

@@ -14,6 +14,7 @@
   },
   "excludes": [
     "**/routeTree.gen.ts",
+    "**/contracts/*.gen.ts",
     "**/dist",
     "apps/server/drizzle*/**/snapshot.json",
     "**/build",

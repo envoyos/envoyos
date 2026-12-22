@@ -278,6 +278,9 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../../core/applications
       '@envoyos/host':
         specifier: workspace:*
         version: link:../host

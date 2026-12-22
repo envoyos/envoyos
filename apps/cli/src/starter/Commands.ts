@@ -7,10 +7,11 @@ import { applicationCommands, staticFiles } from "@envoyos/host/Main"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Manifest } from "@envoyos/sdk/Manifest"
 import { Config, Console, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect"
-import { Command, Flag, Prompt } from "effect/cli"
+import { Argument, Command, Flag, Prompt } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { CliPrecondition, CliUsage } from "../Failure.ts"
+import { contract } from "./Contract.ts"
 import { project } from "./Project.ts"
 import { ImageRegistry, publish, ReleaseFeed } from "./Release.ts"
 
@@ -228,6 +229,28 @@ export const author = Command.make("app").pipe(
   Command.withDescription("Build or verify an independent application in the current directory."),
   Command.withSubcommands([
     ...applicationCommands,
+    Command.make(
+      "contract",
+      {
+        app: Argument.String("app").pipe(Argument.withDescription("Manifest ID of the provider app.")),
+        from: Flag.String("from").pipe(
+          Flag.withDescription(
+            "The provider's signed release.json, as a path or HTTPS URL, or its built manifest.json."
+          )
+        ),
+        out: Flag.String("out").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("File to write. Defaults to src/contracts/<app>.gen.ts.")
+        ),
+        check: Flag.Boolean("check").pipe(
+          Flag.withDefault(false),
+          Flag.withDescription("Fail if the file is missing or differs, without writing it.")
+        )
+      },
+      ({ out, ...options }) => contract({ ...options, out: out || "src/contracts/" + options.app + ".gen.ts" })
+    ).pipe(
+      Command.withDescription("Generate typed schemas and a client contract for another app's provided operations.")
+    ),
     Command.make("build", {}, () => build(false).pipe(Effect.flatMap(report(false)))).pipe(
       Command.withDescription("Compile and validate app outputs.")
     ),

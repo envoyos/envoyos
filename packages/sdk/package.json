@@ -145,6 +145,11 @@
       "types": "./dist/Operations.d.ts",
       "default": "./dist/Operations.js"
     },
+    "./Contracts": {
+      "workspace-source": "./src/Contracts.ts",
+      "types": "./dist/Contracts.d.ts",
+      "default": "./dist/Contracts.js"
+    },
     "./Intents": {
       "workspace-source": "./src/Intents.ts",
       "types": "./dist/Intents.d.ts",

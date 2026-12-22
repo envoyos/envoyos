@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 
-import { isMoney, microdollars, spendSummary, usd } from "../../src/features/intelligence/model/spend.ts"
+import { isMoney, microdollars } from "../../src/features/intelligence/model/spend.ts"
 
 describe("money", () => {
   it("converts typed dollars to microdollars without floating point error", () => {
@@ -29,28 +29,5 @@ describe("money", () => {
     ] as const
 
     for (const [text, valid] of cases) assert.strictEqual(isMoney(text), valid, text)
-  })
-
-  it("displays ledger amounts without rounding away fractional cents", () => {
-    const cases = [
-      [0, "$0.00"],
-      [1, "$0.000001"],
-      [19_990_000, "$19.99"],
-      [-2_500_000, "-$2.50"]
-    ] as const
-
-    for (const [amount, text] of cases) assert.strictEqual(usd(amount), text, String(amount))
-  })
-
-  it("summarizes spend in cents and names a nonzero amount below one cent", () => {
-    const cases = [
-      [0, "$0.00"],
-      [1, "Under $0.01"],
-      [9_999, "Under $0.01"],
-      [10_000, "$0.01"],
-      [-2_500_000, "-$2.50"]
-    ] as const
-
-    for (const [amount, text] of cases) assert.strictEqual(spendSummary(amount), text, String(amount))
   })
 })

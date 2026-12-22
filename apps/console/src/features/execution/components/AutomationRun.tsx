@@ -21,7 +21,7 @@ import { ActionConfirm } from "./ActionConfirm.tsx"
 type Catalog = typeof Inventory.Type
 
 function stepName(step: typeof Step.Type) {
-  if (step._tag === "job") return humanize(step.job)
+  if (step._tag === "operation") return humanize(step.operation)
   if (step._tag === "connection") return humanize(step.operation)
 
   return {
@@ -36,11 +36,11 @@ function stepName(step: typeof Step.Type) {
 
 // What the decision lets run: the next step's app, operation and inputs.
 function StepDigest({ step }: { step: typeof Step.Type }) {
-  const inputs = step._tag === "job" || step._tag === "connection" ? Object.entries(step.mapping) : []
+  const inputs = step._tag === "operation" || step._tag === "connection" ? Object.entries(step.mapping) : []
 
   return (
     <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
-      {step._tag === "job" && (
+      {step._tag === "operation" && (
         <>
           <dt>App</dt>
           <dd>{step.app}</dd>

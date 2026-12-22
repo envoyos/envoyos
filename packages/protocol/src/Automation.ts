@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, operationName, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const id = Uuid
@@ -11,16 +11,19 @@ const label = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 const topic = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
 const mapping = Schema.Record(Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)), label)
-const jobSchema = Schema.JsonObject.annotate({ description: "Open by design: the job's JSON Schema document." })
+const contractSchema = Schema.JsonObject.annotate({
+  description: "Open by design: the operation's JSON Schema document."
+})
 
 /**
- * One step of an automation rule.
+ * One step of an automation rule. An `operation` step runs an operation the app provides to automations, never an
+ * internal job.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Step = Schema.Union([
-  Schema.TaggedStruct("job", { app: id, job: label, version, mapping }),
+  Schema.TaggedStruct("operation", { app: id, operation: operationName, version, mapping }),
   Schema.TaggedStruct("approval", { minutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })) }),
   Schema.TaggedStruct("notify", { title: label }),
   Schema.TaggedStruct("wait", { seconds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 86400 })) }),
@@ -86,7 +89,7 @@ export const AutomationPreview = Schema.Struct({
 export const ChangeResult = Schema.Union([AutomationPreview, Schema.Struct({ id })])
 
 /**
- * The apps, jobs and collections a rule may reference.
+ * The apps, provided operations and collections a rule may reference.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -98,7 +101,13 @@ export const Inventory = Schema.Struct({
     revision: version,
     grants: Schema.Array(Schema.String),
     events: Schema.Array(Schema.Struct({ name: topic, resource: label, version, fields: Schema.Array(label) })),
-    jobs: Schema.Array(Schema.Struct({ name: label, version, input: jobSchema, output: jobSchema })),
+    operations: Schema.Array(Schema.Struct({
+      name: operationName,
+      version,
+      title: Schema.String,
+      input: contractSchema,
+      output: contractSchema
+    })),
     connections: Schema.Array(
       Schema.Struct({
         binding: BindingId,

@@ -3,10 +3,14 @@ import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { rules } from "@envoyos/events/Schema"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
+import { make } from "@envoyos/sdk/Jobs"
+import type { Provided } from "@envoyos/sdk/Operations"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { permitted } from "@envoyos/workflows/leases/Proofs"
+import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Clock, Deferred, Effect, Fiber } from "effect"
+import { Clock, Deferred, Effect, Fiber, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -19,10 +23,45 @@ import { freshOwner } from "../fixtures/Owner.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-const grants = ["events.publish"]
+const grants = ["events.publish", "jobs.run"]
+
+const job = (name: string) =>
+  make({
+    name,
+    version: 1,
+    timeout: 300000,
+    attempts: 1,
+    concurrency: 1,
+    input: Schema.Struct({ title: Schema.String }),
+    output: Schema.Struct({ id: Schema.String })
+  })
+
+// Journal files entries for automations and offers `archive_entries` to other apps only.
+const provides: Array<Provided> = [
+  {
+    name: "file_entry",
+    version: 1,
+    job: "entry.file",
+    title: "File entry",
+    description: "Files an entry.",
+    risk: "write",
+    audiences: ["automations"]
+  },
+  {
+    name: "archive_entries",
+    version: 1,
+    job: "entry.archive",
+    title: "Archive entries",
+    description: "Archives entries.",
+    risk: "write",
+    audiences: ["apps"]
+  }
+]
 
 // Seeds a fresh owner and a Journal installation of its own, because the stale-grant case changes the installation.
 // `rule` saves a rule that waits one minute for approval and then notifies, at most `daily` times a day.
+// `withdraw` rewrites Journal's release so `file_entry` is provided to other apps only, at the same revision, so the
+// pinned revision still matches and only the operation check can refuse the step.
 const journal = Effect.gen(function*() {
   const db = yield* Database
   const { id } = yield* freshOwner
@@ -56,8 +95,11 @@ const journal = Effect.gen(function*() {
         description: "Journal",
         version: "1.0.0",
         format: 1,
+        profile: "background",
         capabilities: { required: grants, optional: [] },
-        events: [{ name: "entry.created", version: 1, resource: "entry", fields: ["title"] }]
+        events: [{ name: "entry.created", version: 1, resource: "entry", fields: ["title"] }],
+        jobs: [job("entry.file"), job("entry.archive")],
+        provides
       }
     }
   }).returning()
@@ -102,7 +144,27 @@ const journal = Effect.gen(function*() {
 
   const approve = (execution: string) => change(id, { _tag: "decide", id: execution, step: 0, approve: true })
 
-  return { db, id, actor, app, definition, rule, publish, find, dispatch, approve }
+  const operation = (name: string) =>
+    change(id, {
+      _tag: "save",
+      revision: 0,
+      definition: {
+        ...definition,
+        steps: [{ _tag: "operation", app: app.id, operation: name, version: 1, mapping: { title: "event.title" } }]
+      }
+    })
+
+  const withdraw = db.update(installations).set({
+    release: {
+      ...app.release,
+      manifest: {
+        ...app.release.manifest,
+        provides: provides.map((item) => item.name === "file_entry" ? { ...item, audiences: ["apps"] } : item)
+      }
+    }
+  }).where(eq(installations.id, app.id))
+
+  return { db, id, actor, app, definition, rule, publish, find, dispatch, approve, operation, withdraw }
 })
 
 const inWorkspace = Effect.fnUntraced(function*<A, E, R>(test: Effect.Effect<A, E, R>) {
@@ -164,6 +226,67 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
       yield* publish(randomUUID(), { secret: "private" }).pipe(
         expectFailure({ _tag: "ServiceError", reason: "Denied" })
       )
+    })))
+
+  it.effect("rejects a rule step whose job the app does not provide to automations", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { operation } = yield* journal
+
+      yield* operation("archive_entries").pipe(expectFailure({ _tag: "Missing" }))
+    })))
+
+  it.effect("submits a provided operation step as its job under the automation proof", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { db, id, app, operation, publish, dispatch } = yield* journal
+      yield* operation("file_entry")
+
+      const execution = yield* dispatch(yield* publish())
+      assert.equal(execution.state, "waiting")
+
+      const [run] = yield* db.select().from(runs).where(eq(runs.id, RunId.make(execution.history[0].reference!)))
+      assert.deepInclude(run, {
+        app: app.id,
+        principal: id,
+        job: "entry.file",
+        input: { title: "first" },
+        checkpoint: { automation: execution.id, step: 0 }
+      })
+    })))
+
+  it.effect("denies a provided operation step once the release stops providing it to automations", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { operation, publish, dispatch, withdraw } = yield* journal
+      yield* operation("file_entry")
+      const event = yield* publish()
+
+      yield* withdraw
+
+      assert.equal((yield* dispatch(event)).state, "denied")
+    })))
+
+  it.effect("stops handing over an automation run whose operation is no longer provided to automations", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { db, app, operation, publish, dispatch, withdraw } = yield* journal
+      yield* operation("file_entry")
+      const execution = yield* dispatch(yield* publish())
+      const handoff = db.transaction((tx) =>
+        Effect.gen(function*() {
+          const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app.id))
+          const [run] = yield* tx.select().from(runs).where(eq(runs.id, RunId.make(execution.history[0].reference!)))
+
+          return yield* permitted(tx, {
+            app: app.id,
+            now: yield* Clock.currentTimeMillis,
+            installation,
+            allowed: () => Effect.succeed(false)
+          }, run)
+        })
+      )
+      assert.isTrue(yield* handoff)
+
+      yield* withdraw
+
+      assert.isFalse(yield* handoff)
     })))
 
   it.effect("holds an execution for approval and completes it once approved", () =>

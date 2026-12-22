@@ -16,7 +16,7 @@ import { humanize } from "../../../lib/humanize.ts"
 import { catalogOptionId, removeStep } from "../model/ruleSteps.ts"
 import { triggerName } from "../model/triggerName.ts"
 
-// A version is named only when the catalog offers more than one of the same event or job.
+// A version is named only when the catalog offers more than one of the same event or operation.
 function versionLabel(label: string, versions: number, version: number) {
   return versions > 1 ? label + " version " + version : label
 }
@@ -101,7 +101,7 @@ export function RuleEditor(
     item.app.id === rule.source && item.name === rule.topic && item.version === rule.version
   )
   const fields = ["id", "revision", ...trigger?.fields.map((field) => "event." + field) ?? []]
-  const jobs = apps.flatMap((app) => app.jobs.map((job) => ({ ...job, app })))
+  const operations = apps.flatMap((app) => app.operations.map((operation) => ({ ...operation, app })))
   const actions: Array<[string, string, Action]> = [
     ["notify", "Notify owner", { _tag: "notify", title: "" }],
     ["approval", "Request approval", { _tag: "approval", minutes: 30 }],
@@ -118,17 +118,18 @@ export function RuleEditor(
     }
   }
 
-  for (const job of jobs) {
-    const versions = jobs.filter((other) => other.app.id === job.app.id && other.name === job.name).length
+  for (const operation of operations) {
+    const versions =
+      operations.filter((other) => other.app.id === operation.app.id && other.name === operation.name).length
 
     actions.push([
-      catalogOptionId(job.app.id, job.name, job.version),
-      versionLabel(humanize(job.name) + " (" + job.app.name + ")", versions, job.version),
+      catalogOptionId(operation.app.id, operation.name, operation.version),
+      versionLabel(operation.title + " (" + operation.app.name + ")", versions, operation.version),
       {
-        _tag: "job",
-        app: job.app.id,
-        job: job.name,
-        version: job.version,
+        _tag: "operation",
+        app: operation.app.id,
+        operation: operation.name,
+        version: operation.version,
         mapping: {}
       }
     ])
@@ -257,16 +258,18 @@ export function RuleEditor(
           const change = (action: Action) =>
             patch({ steps: rule.steps.map((current, index) => index === position ? action : current) })
           const options = fields.map(fieldOption)
-          const job = step._tag === "job"
-            ? jobs.find((item) => item.app.id === step.app && item.name === step.job)
+          const operation = step._tag === "operation"
+            ? operations.find((item) =>
+              item.app.id === step.app && item.name === step.operation && item.version === step.version
+            )
             : undefined
           const connection = step._tag === "connection"
             ? trigger?.app.connections.find((item) =>
               item.binding === step.binding && item.operation === step.operation
             )
             : undefined
-          const properties = job?.input.properties ?? connection?.input.properties
-          const output = job?.output.properties
+          const properties = operation?.input.properties ?? connection?.input.properties
+          const output = operation?.output.properties
 
           if (output && typeof output === "object") {
             fields.push(...Object.keys(output).map((key) => position + "." + key))
@@ -280,8 +283,8 @@ export function RuleEditor(
                   {position + 1}
                 </span>
                 <h3 className="mr-auto font-medium wrap-anywhere">
-                  {job
-                    ? humanize(job.name) + " (" + job.app.name + ")"
+                  {operation
+                    ? operation.title + " (" + operation.app.name + ")"
                     : step._tag === "generate"
                     ? "Generate with " + humanize(step.role)
                     : connection

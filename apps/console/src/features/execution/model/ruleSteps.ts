@@ -19,7 +19,7 @@ function shift(field: string, removed: number): string | undefined {
 
 function rewrite(step: typeof Step.Type, removed: number): typeof Step.Type {
   if (step._tag === "generate") return { ...step, field: shift(step.field, removed) ?? "" }
-  if (step._tag !== "job" && step._tag !== "connection") return step
+  if (step._tag !== "operation" && step._tag !== "connection") return step
 
   const mapping: Record<string, string> = {}
 
@@ -48,7 +48,7 @@ export function removeStep(rule: typeof Rule.Type, index: number): typeof Rule.T
 }
 
 /**
- * Identifies a trigger or job choice by its app, name and version, so two versions of one event stay distinct.
+ * Identifies a trigger or operation choice by its app, name and version, so two versions of one event stay distinct.
  * @stability unstable
  * @category rules
  * @since 0.0.1

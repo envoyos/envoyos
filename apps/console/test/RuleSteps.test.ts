@@ -19,10 +19,10 @@ const rule = (...steps: ReadonlyArray<typeof Step.Type>): typeof Rule.Type => ({
 
 const generate = (field: string): typeof Step.Type => ({ _tag: "generate", role: "summary", privacy: "private", field })
 
-const job = (mapping: Record<string, string>): typeof Step.Type => ({
-  _tag: "job",
+const operation = (mapping: Record<string, string>): typeof Step.Type => ({
+  _tag: "operation",
   app: "0b8f6a0e-2f7c-4f4e-8f43-1d0d6c1b9a20",
-  job: "file-entry",
+  operation: "file_entry",
   version: 1,
   mapping
 })
@@ -40,11 +40,11 @@ it("removing the step a reference reads clears that reference", () => {
 })
 
 it("removing a step drops mappings that read it and keeps event mappings", () => {
-  const next = removeStep(rule(ocr, ocr, ocr, job({ body: "2.text", title: "event.title" })), 2)
+  const next = removeStep(rule(ocr, ocr, ocr, operation({ body: "2.text", title: "event.title" })), 2)
 
-  assert.deepStrictEqual(next, rule(ocr, ocr, job({ title: "event.title" })))
+  assert.deepStrictEqual(next, rule(ocr, ocr, operation({ title: "event.title" })))
 })
 
-it("a catalog choice names the app, the event or job and its version", () => {
+it("a catalog choice names the app, the event or operation and its version", () => {
   assert.strictEqual(catalogOptionId("tide", "entry.created", 2), "tide/entry.created@2")
 })

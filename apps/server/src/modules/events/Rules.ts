@@ -12,6 +12,7 @@ import { describe } from "@envoyos/integrations/Catalogue"
 import type { Change, Rule } from "@envoyos/protocol/Automation"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
+import type { Manifest } from "@envoyos/sdk/Manifest"
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -21,8 +22,19 @@ const enabled = and(
   isNotNull(installations.credential)
 )
 
+// The operations an app provides to automations whose job runs with its current grants, with that job's contract.
+const operations = (manifest: Manifest, grants: ReadonlyArray<string>) =>
+  (manifest.provides ?? []).flatMap((item) => {
+    const job = manifest.jobs?.find((definition) => definition.name === item.job)
+    if (!item.audiences.includes("automations") || !job || job.capabilities?.some((c) => !grants.includes(c))) {
+      return []
+    }
+
+    return [{ name: item.name, version: item.version, title: item.title, input: job.input, output: job.output }]
+  })
+
 /**
- * The enabled installations with the events, actions and connection operations automation rules can use.
+ * The enabled installations with the events, provided operations and connection operations automation rules can use.
  * @internal
  */
 export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
@@ -52,11 +64,7 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: Own
         ? [{ name: "storage.object.created", resource: "file", version: 1, fields: ["name", "mediaType"] }]
         : []
     ],
-    jobs: grants.includes("jobs.run")
-      ? (manifest.jobs ?? []).filter((j) =>
-        j.capabilities?.includes("events.receive") && j.capabilities.every((c) => grants.includes(c))
-      )
-      : [],
+    operations: grants.includes("jobs.run") ? operations(manifest, grants) : [],
     connections: grants.includes("connections.execute") ? connections.filter((c) => c.app === id) : [],
     collections: manifest.resources?.map((r) => r.name) ?? [],
     roles: manifest.intelligence?.map((r) => r.role) ?? [],
@@ -97,14 +105,14 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
     if ("mapping" in step && Object.values(step.mapping).some((field) => !fields.has(field))) {
       return yield* new EventError({ reason: "Invalid" })
     }
-    if (step._tag === "job") {
+    if (step._tag === "operation") {
       const app = apps.find((item) => item.id === step.app)
-      const job = app?.jobs.find((item) => item.name === step.job && item.version === step.version)
-      if (!app || !job) return yield* new Missing()
+      const operation = app?.operations.find((item) => item.name === step.operation && item.version === step.version)
+      if (!app || !operation) return yield* new Missing()
 
-      yield* validateMapping(job.input, step.mapping)
+      yield* validateMapping(operation.input, step.mapping)
       pins[app.id] = app.revision
-      const output = job.output.properties
+      const output = operation.output.properties
       if (output && typeof output === "object") { for (const key of Object.keys(output)) fields.add(index + "." + key) }
     }
     if (step._tag === "connection") {

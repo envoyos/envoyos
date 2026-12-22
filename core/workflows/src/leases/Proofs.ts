@@ -147,7 +147,11 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
       rule.owner !== row.principal || rule.paused || rule.revision !== run.revision ||
       run.step !== row.checkpoint.step ||
       !["waiting", "running"].includes(run.state) || run.approvedUntil !== null && run.approvedUntil <= now ||
-      step?._tag !== "job" || step.app !== app || step.job !== row.job
+      step?._tag !== "operation" || step.app !== app ||
+      !installation.release.manifest.provides?.some((item) =>
+        item.name === step.operation && item.version === step.version && item.job === row.job &&
+        item.audiences.includes("automations")
+      )
     ) return false
 
     for (const [id, revision] of Object.entries(rule.pins)) {

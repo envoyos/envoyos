@@ -510,7 +510,7 @@ test("an automation draft survives a failed refresh", async () => {
       revision: 1,
       grants: [],
       events: [{ name: "entry.created", resource: "entry", version: 1, fields: ["title"] }],
-      jobs: [],
+      operations: [],
       connections: [],
       collections: [],
       roles: []

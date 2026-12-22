@@ -87,14 +87,13 @@ const receipts = Effect.gen(function*() {
   const slug = "journal-" + journal.slice(0, 8)
   const worker = randomUUID()
   const token = randomUUID()
-  const grants = ["jobs.run", "events.receive"]
+  const grants = ["jobs.run"]
   const job = make({
     name: "receipt.record",
     version: 1,
     timeout: 300000,
     attempts: 2,
     concurrency: 1,
-    capabilities: ["events.receive"],
     input: Schema.Struct({ text: Schema.String, name: Schema.String }),
     output: Schema.Struct({ id: Schema.String })
   })
@@ -115,8 +114,18 @@ const receipts = Effect.gen(function*() {
         name: "Journal",
         description: "Journal",
         version: "1.0.0",
+        profile: "background",
         capabilities: { required: grants, optional: [] },
-        jobs: [job]
+        jobs: [job],
+        provides: [{
+          name: "record_receipt",
+          version: 1,
+          job: job.name,
+          title: "Record receipt",
+          description: "Records a receipt's text.",
+          risk: "write",
+          audiences: ["automations"]
+        }]
       }
     }
   })
@@ -151,7 +160,13 @@ const receipts = Effect.gen(function*() {
       { _tag: "scan", collection: "entry", consent: true },
       { _tag: "approval", minutes: 1 },
       { _tag: "ocr", collection: "entry", consent: true },
-      { _tag: "job", app: journal, job: job.name, version: 1, mapping: { text: "2.text", name: "event.name" } },
+      {
+        _tag: "operation",
+        app: journal,
+        operation: "record_receipt",
+        version: 1,
+        mapping: { text: "2.text", name: "event.name" }
+      },
       { _tag: "notify", title: "Receipt recorded" }
     ]
   } as const

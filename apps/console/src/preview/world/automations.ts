@@ -1,5 +1,5 @@
 /**
- * The automation inventory: each installed app's events, jobs and grants, the owner's rules and their recent runs.
+ * The automation inventory: each installed app's events, provided operations and grants, the owner's rules and their recent runs.
  * A household with Drive and Journal has one rule that scans new PDFs, waits for the owner's approval, then files
  * them in the journal. No provider traffic.
  * @stability unstable
@@ -22,7 +22,7 @@ const inventoryApp = (app: CastApp): App => {
         { name: "storage.object.created", version: 1, resource: "file", fields: ["name", "mediaType"] },
         { name: "storage.object.created", version: 2, resource: "file", fields: ["name", "mediaType", "size"] }
       ],
-      jobs: [],
+      operations: [],
       collections: ["documents"],
       roles: ["summary"],
       grants: ["storage.processing.run", "intelligence.use"]
@@ -33,9 +33,10 @@ const inventoryApp = (app: CastApp): App => {
     return {
       ...base,
       events: [{ name: "journal.entry.created", version: 1, resource: "entry", fields: [] }],
-      jobs: [{
-        name: "entry.create",
+      operations: [{
+        name: "create_entry",
         version: 1,
+        title: "Create entry",
         input: {
           properties: { title: { type: "string" }, content: { type: "string" } },
           required: ["title", "content"]
@@ -44,11 +45,11 @@ const inventoryApp = (app: CastApp): App => {
       }],
       collections: [],
       roles: [],
-      grants: ["events.receive"]
+      grants: ["jobs.run"]
     }
   }
 
-  return { ...base, events: [], jobs: [], collections: [], roles: [], grants: [] }
+  return { ...base, events: [], operations: [], collections: [], roles: [], grants: [] }
 }
 
 /**
@@ -85,9 +86,9 @@ export const automationInventory = (cast: Cast, now: number): typeof Inventory.T
           { _tag: "approval", minutes: 30 },
           { _tag: "ocr", collection: "documents", consent: false },
           {
-            _tag: "job",
+            _tag: "operation",
             app: journal.id,
-            job: "entry.create",
+            operation: "create_entry",
             version: 1,
             mapping: { title: "event.name", content: "2.text" }
           },

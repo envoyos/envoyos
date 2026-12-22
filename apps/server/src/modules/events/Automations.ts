@@ -157,16 +157,29 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
         dedupe: key
       })
     }))).id
-  } else if (step?._tag === "job" || step?._tag === "connection") {
+  } else if (step?._tag === "operation" || step?._tag === "connection") {
     const input: Record<string, string> = {}
     for (const [name, field] of Object.entries(step.mapping)) input[name] = yield* read(field)
-    if (step._tag === "job") {
+    if (step._tag === "operation") {
       const job = yield* db.transaction((tx) => Effect.gen(function*() {
-        yield* scope(tx)
-        return yield* submitIn(tx, step.app, owner, { job: step.job, version: step.version, key, input }, undefined, {
-          automation: run.id,
-          step: run.step
-        })
+        const asRule = yield* scope(tx)
+        // `scope` holds every pin, so this is the release the owner reviewed. It must still provide the operation to
+        // automations, because a rule may run only what an app offers, never an internal job.
+        const { release: { manifest } } = yield* asRule(active(step.app))
+        const operation = manifest.provides?.find((item) =>
+          item.name === step.operation && item.version === step.version && item.audiences.includes("automations")
+        )
+        const definition = manifest.jobs?.find((item) => item.name === operation?.job)
+        if (!operation || !definition) return yield* new Forbidden()
+
+        return yield* submitIn(
+          tx,
+          step.app,
+          owner,
+          { job: definition.name, version: definition.version, key, input },
+          undefined,
+          { automation: run.id, step: run.step }
+        )
       }))
       reference = job.id
       if (job.status === "completed") {

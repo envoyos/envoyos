@@ -343,3 +343,29 @@ policyTest("Console separates an outage, a refused grant, an old shell and a sig
   await page.getByRole("button", { name: "Reload" }).click()
   await expect(page.getByRole("link", { name: "Sign in to Console" })).toBeVisible()
 })
+
+previewTest("Console confirms a pending connection in the provider's review and revokes one on the app page", async ({
+  page
+}) => {
+  await page.goto(origins.console + "/applications?preview=household")
+  // Journal chose Recipes before Recipes was installed, so its review lists Journal's pending request.
+  await page.getByRole("button", { name: /^Review Recipes/ }).click()
+  const requests = page.getByRole("region", { name: "Other apps that use Recipes" })
+  await expect(requests).toContainText("Journal wants to use Recipes")
+  await expect(requests).toContainText("Not confirmed")
+
+  await page.getByRole("checkbox", { name: /Let Journal use Recipes/ }).check()
+  await page.getByRole("button", { name: "Review permissions" }).click()
+  await expect(requests).toContainText("Confirmed")
+  await page.getByRole("button", { name: "Approve and install" }).click()
+  await expect(page.getByRole("status").filter({ hasText: "Installed Recipes." })).toBeVisible()
+
+  await page.goto(origins.console + "/applications/journal/connections?preview=household")
+  const uses = page.getByRole("region", { name: "Uses other apps" })
+  await expect(uses.getByRole("listitem").filter({ hasText: "Add a meal" })).toContainText("Allowed")
+
+  const person = uses.getByRole("listitem").filter({ hasText: "Find a person" })
+  await person.getByRole("button", { name: /^Revoke Find a person/ }).click()
+  await expect(person).toContainText("Revoked")
+  await expect(person.getByRole("button", { name: /^Revoke/ })).toHaveCount(0)
+})

@@ -22,6 +22,7 @@ const tabs = [
   ["Deployments", "deployments"],
   ["Resources", "resources"],
   ["Intelligence", "intelligence"],
+  ["Other apps", "connections"],
   ["Settings", "settings"]
 ] as const
 

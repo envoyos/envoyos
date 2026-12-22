@@ -17,13 +17,22 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { humanize } from "../../../lib/humanize.ts"
 import { installationHistoryAtom } from "../atoms/installations.ts"
 
+// Link changes are recorded with dotted names. Give them the words the connections tab uses.
+const actionLabels: Readonly<Record<string, string>> = {
+  "link.grant": "Connection allowed",
+  "link.revoke": "Connection revoked",
+  "link.mode": "Connection mode changed"
+}
+
+const actionLabel = (action: string) => actionLabels[action] ?? humanize(action)
+
 function HistoryList({ history, slug }: { history: typeof History.Type; slug: string }) {
   const [filter, setFilter] = useState("")
   const format = useFormat()
   const now = Date.now()
 
   const events = history.events.filter((event) =>
-    [...Object.values(event), humanize(event.action)].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
+    [...Object.values(event), actionLabel(event.action)].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
   )
 
   function download() {
@@ -69,7 +78,7 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
           <details className="text-xs" key={event.requestId + event.action + event.at}>
             <summary className="cursor-pointer rounded-lg p-3 hover:bg-hover">
               <span className="ml-1 inline-flex w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 align-middle">
-                <span className="font-medium" title={event.action}>{humanize(event.action)}</span>
+                <span className="font-medium" title={event.action}>{actionLabel(event.action)}</span>
                 <span className="mr-auto break-all text-fg-muted">{event.actor}</span>
                 <StatusValue name={event.outcome} />
                 <time className="tabular-nums text-fg-muted">{format.when(event.at, now)}</time>

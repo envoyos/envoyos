@@ -1,5 +1,5 @@
 /**
- * The tabs of one app: overview, deployments, resources, intelligence and settings.
+ * The tabs of one app: overview, deployments, resources, intelligence, connections to other apps and settings.
  * @stability unstable
  * @since 0.0.1
  */
@@ -25,6 +25,7 @@ import { deploymentsAtom } from "../atoms/deployments.ts"
 import { applicationMachinesAtom } from "../atoms/machines.ts"
 import { ApplicationHost } from "../components/ApplicationHost.tsx"
 import { ApplicationAccess, ApplicationResources } from "../components/ApplicationWorkloads.tsx"
+import { AppLinks } from "../components/AppLinks.tsx"
 import { InstallationHistory } from "../components/InstallationHistory.tsx"
 import { InstallationPanel } from "../components/InstallationPanel.tsx"
 import { useMachineRows } from "../hooks/useMachineRows.ts"
@@ -250,6 +251,21 @@ export function ApplicationIntelligenceTab() {
   const app = useApplication()
 
   return app ? <ApplicationIntelligence app={policyId(app)} /> : null
+}
+
+/**
+ * The links an installed app holds to other apps and the links other apps hold to it. A registered app is part of
+ * EnvoyOS and has none.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ApplicationConnectionsTab() {
+  const app = useApplication()
+  if (!app) return null
+  if (!app.installation) return <p className="text-fg-muted">Built-in apps have no connections to other apps.</p>
+
+  return <AppLinks key={app.installation.id} installation={app.installation.id} />
 }
 
 /**

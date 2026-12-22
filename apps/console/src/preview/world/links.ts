@@ -1,0 +1,150 @@
+/**
+ * Connections between the cast's apps: what each catalog app declares it uses from other apps, and the links the
+ * owner granted. Uses name catalog slugs, so a review, an install and the app page agree on the same rows.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { AppLink, Installed } from "@envoyos/api/Installations"
+import type { Link, ReviewedUse } from "@envoyos/protocol/Agent"
+
+import { previewId } from "../ids.ts"
+import { catalogApps } from "./host.ts"
+
+type Row = typeof AppLink.Type
+
+/**
+ * One use a catalog app's release declares, with the provider's operation title and risk where it has one.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type DeclaredUse = Omit<typeof ReviewedUse.Type, "providerName" | "selected" | "available" | "mode">
+
+/**
+ * What each catalog app uses from other apps. Tide needs Drive and may search Photos. Journal needs Tide's people
+ * and may log meals in Recipes, which asks the owner on every call.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const usesOf: Readonly<Record<string, ReadonlyArray<DeclaredUse>>> = {
+  tide: [
+    {
+      provider: "drive",
+      kind: "operation",
+      name: "save_file",
+      version: 1,
+      purpose: "Attach exported reports to Drive",
+      required: true,
+      title: "Save a file",
+      risk: "write"
+    },
+    { provider: "photos", kind: "search", name: "album", version: 0, purpose: "Find albums of people", required: false }
+  ],
+  journal: [
+    {
+      provider: "tide",
+      kind: "operation",
+      name: "find_person",
+      version: 1,
+      purpose: "Link entries to people",
+      required: true,
+      title: "Find a person",
+      risk: "read"
+    },
+    {
+      provider: "recipes",
+      kind: "operation",
+      name: "add_meal",
+      version: 1,
+      purpose: "Log meals from entries",
+      required: false,
+      title: "Add a meal",
+      risk: "write",
+      approval: "always"
+    }
+  ]
+}
+
+const key = (link: Pick<Link, "provider" | "kind" | "name" | "version">) =>
+  [link.provider, link.kind, link.name, link.version].join(" ")
+
+const providerName = (slug: string, installed: ReadonlyArray<typeof Installed.Type>) =>
+  installed.find((app) => app.slug === slug)?.name ?? catalogApps.find((app) => app.slug === slug)?.name ?? slug
+
+/**
+ * The links an install of `caller` grants: its required uses, and the optional ones `chosen` names, with the chosen
+ * mode. A use of an installed provider is granted, any other waits as pending.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const linksOf = (
+  caller: typeof Installed.Type,
+  installed: ReadonlyArray<typeof Installed.Type>,
+  chosen: ReadonlyArray<Link>,
+  now: number,
+  first: number
+): ReadonlyArray<Row> => {
+  const picked = new Map(chosen.map((link) => [key(link), link]))
+
+  return (usesOf[caller.slug] ?? []).filter((use) => use.required || picked.has(key(use))).map((use, index) => {
+    const granted = installed.some((app) => app.slug === use.provider && app.status === "active")
+    const { required: _required, ...declared } = use
+
+    return {
+      ...declared,
+      id: previewId("link", first + index),
+      caller: { id: caller.id, slug: caller.slug, name: caller.name },
+      provider: {
+        slug: use.provider,
+        name: providerName(use.provider, installed),
+        installed: installed.some((app) => app.slug === use.provider)
+      },
+      mode: picked.get(key(use))?.mode ?? "allow",
+      status: granted ? "granted" : "pending",
+      revision: 1,
+      grantedAt: granted ? now : null,
+      revokedAt: null
+    }
+  })
+}
+
+/**
+ * Each declared use of `slug` as its review shows it.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const reviewedUses = (
+  slug: string,
+  installed: ReadonlyArray<typeof Installed.Type>,
+  chosen: ReadonlyArray<Link>
+): ReadonlyArray<typeof ReviewedUse.Type> => {
+  const picked = new Map(chosen.map((link) => [key(link), link]))
+
+  return (usesOf[slug] ?? []).map((use) => ({
+    ...use,
+    providerName: providerName(use.provider, installed),
+    selected: use.required || picked.has(key(use)),
+    available: installed.some((app) => app.slug === use.provider && app.status === "active"),
+    mode: picked.get(key(use))?.mode ?? "allow"
+  }))
+}
+
+/**
+ * A link as its app page lists it now: a granted link to a provider that is not running is unavailable.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const shownLink = (link: Row, installed: ReadonlyArray<typeof Installed.Type>): Row => {
+  const provider = installed.find((app) => app.slug === link.provider.slug)
+  const running = provider?.status === "active" && provider.healthy
+
+  return {
+    ...link,
+    provider: { ...link.provider, installed: !!provider, ...provider && { name: provider.name } },
+    status: link.status === "granted" && !running ? "unavailable" : link.status
+  }
+}

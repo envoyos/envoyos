@@ -31,6 +31,7 @@ import { type HostAction, hostActionDescriptions, hostActionLabels } from "../mo
 import { restoring, runtimeState } from "../model/installation.ts"
 import { slugConfirmForm } from "../model/slugConfirmForm.ts"
 import { SettingsForm } from "./ApplicationSettings.tsx"
+import { linkLabel } from "./AppLinks.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
@@ -218,8 +219,18 @@ function Approval(
   }
 ) {
   const [grants, setGrants] = useState(plan.optional.filter((key) => plan.grants.includes(key)))
+  const optionalUses = plan.uses.filter((use) => !use.required)
+  const useKey = (use: Plan["uses"][number]) => use.provider + " " + use.kind + " " + use.name + " " + use.version
+  const [uses, setUses] = useState(optionalUses.filter((use) => use.selected).map(useKey))
+  const confirmable = plan.requests.filter((request) => request.confirmable)
+  const [confirm, setConfirm] = useState<ReadonlyArray<string>>(plan.confirm)
 
-  const changed = plan.optional.some((key) => grants.includes(key) !== plan.grants.includes(key))
+  const changed = plan.optional.some((key) => grants.includes(key) !== plan.grants.includes(key)) ||
+    optionalUses.some((use) => uses.includes(useKey(use)) !== use.selected) ||
+    confirmable.some((request) => confirm.includes(request.id) !== plan.confirm.includes(request.id))
+  const links = plan.uses.filter((use) => use.required ? use.selected : uses.includes(useKey(use))).map((
+    { provider, kind, name, version, mode }
+  ) => ({ provider, kind, name, version, mode }))
   const decline = (
     <Button
       type="button"
@@ -255,6 +266,26 @@ function Approval(
           <span title={key}>{humanize(key)} (optional)</span>
         </label>
       ))}
+      {optionalUses.map((use) => (
+        <label className="flex items-center gap-2" key={useKey(use)}>
+          <Checkbox
+            checked={uses.includes(useKey(use))}
+            onCheckedChange={(checked) =>
+              setUses(checked ? [...uses, useKey(use)] : uses.filter((item) => item !== useKey(use)))}
+          />
+          <span>Let {plan.name} use {use.providerName}: {linkLabel(use).toLowerCase()} (optional)</span>
+        </label>
+      ))}
+      {confirmable.map((request) => (
+        <label className="flex items-center gap-2" key={request.id}>
+          <Checkbox
+            checked={confirm.includes(request.id)}
+            onCheckedChange={(checked) =>
+              setConfirm(checked ? [...confirm, request.id] : confirm.filter((item) => item !== request.id))}
+          />
+          <span>Let {request.callerName} use {plan.name}: {linkLabel(request).toLowerCase()}</span>
+        </label>
+      ))}
       {changed ?
         (
           <>
@@ -266,6 +297,8 @@ function Approval(
                   action: "review",
                   source: "review:" + plan.approval,
                   grants,
+                  links,
+                  confirm,
                   label: new URL(plan.origin).hostname.split(".")[0]
                 })}
             >

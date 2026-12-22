@@ -22,6 +22,7 @@ export const idKinds = {
   receipt: 17,
   channel: 18,
   operation: 19,
+  link: 20,
   // Domain B: execution, activity, access and data. Numbered from 0x20 so other domains can add kinds below it.
   event: 0x20,
   schedule: 0x21,

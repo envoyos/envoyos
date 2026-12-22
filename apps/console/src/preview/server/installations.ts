@@ -18,8 +18,9 @@ import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { nextReceipt } from "../actions/installations.ts"
-import { changeApp, submitHostRequest } from "../actions/platform.ts"
+import { changeApp, changeAppLink, submitHostRequest } from "../actions/platform.ts"
 import { previewId } from "../ids.ts"
+import { shownLink } from "../world/links.ts"
 import type { World } from "../world/World.ts"
 import { written } from "./written.ts"
 
@@ -129,8 +130,26 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
 
       return auditFor(current, params.id)
     }),
-    appLinks: () => Effect.succeed({ uses: [], provides: [] }),
-    changeAppLink: () => Effect.fail(new Conflict({})),
+    appLinks: Effect.fnUntraced(function*({ params }) {
+      const { platform } = yield* world
+      const app = platform.installed.find((item) => item.id === params.id)
+      if (!app) return yield* new Missing({})
+
+      const shown = platform.links.map((link) => shownLink(link, platform.installed))
+
+      return {
+        uses: shown.filter((link) => link.caller.id === app.id),
+        provides: shown.filter((link) => link.provider.slug === app.slug)
+      }
+    }),
+    changeAppLink: Effect.fnUntraced(function*({ params, payload }) {
+      // Confirming and switching to allow widen access, so they need a recent sign-in.
+      if (payload.action === "confirm" || (payload.action === "mode" && payload.mode === "allow")) yield* freshSignIn
+      const next = yield* Store.act(changeAppLink, params.id, params.link, payload)
+      const link = next.platform.links.find((row) => row.id === params.link)
+
+      return yield* written(link && shownLink(link, next.platform.installed))
+    }),
     simulate: Effect.fnUntraced(function*({ params, payload }) {
       const app = (yield* world).platform.installed.find((item) => item.id === params.id)
       if (!app) return yield* new Missing({})

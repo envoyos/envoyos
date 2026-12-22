@@ -74,6 +74,7 @@ import { Route as AppTracesTraceIdRouteImport } from "./routes/_app/traces/$trac
 import { Route as AppWebhooksWebhookIdRouteImport } from "./routes/_app/webhooks/$webhookId"
 import { Route as AppWorkflowsJobNameRouteImport } from "./routes/_app/workflows/$jobName"
 import { Route as AppApplicationsAppIdIndexRouteImport } from "./routes/_app/applications/$appId/index"
+import { Route as AppApplicationsAppIdConnectionsRouteImport } from "./routes/_app/applications/$appId/connections"
 import { Route as AppApplicationsAppIdDeploymentsRouteImport } from "./routes/_app/applications/$appId/deployments"
 import { Route as AppApplicationsAppIdIntelligenceRouteImport } from "./routes/_app/applications/$appId/intelligence"
 import { Route as AppApplicationsAppIdResourcesRouteImport } from "./routes/_app/applications/$appId/resources"
@@ -406,6 +407,12 @@ const AppApplicationsAppIdIndexRoute =
     path: "/",
     getParentRoute: () => AppApplicationsAppIdRouteRoute,
   } as any)
+const AppApplicationsAppIdConnectionsRoute =
+  AppApplicationsAppIdConnectionsRouteImport.update({
+    id: "/connections",
+    path: "/connections",
+    getParentRoute: () => AppApplicationsAppIdRouteRoute,
+  } as any)
 const AppApplicationsAppIdDeploymentsRoute =
   AppApplicationsAppIdDeploymentsRouteImport.update({
     id: "/deployments",
@@ -495,6 +502,7 @@ export interface FileRoutesByFullPath {
   "/applications/": typeof AppApplicationsIndexRoute
   "/runs/": typeof AppRunsIndexRoute
   "/traces/": typeof AppTracesIndexRoute
+  "/applications/$appId/connections": typeof AppApplicationsAppIdConnectionsRoute
   "/applications/$appId/deployments": typeof AppApplicationsAppIdDeploymentsRoute
   "/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
   "/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
@@ -564,6 +572,7 @@ export interface FileRoutesByTo {
   "/applications": typeof AppApplicationsIndexRoute
   "/runs": typeof AppRunsIndexRoute
   "/traces": typeof AppTracesIndexRoute
+  "/applications/$appId/connections": typeof AppApplicationsAppIdConnectionsRoute
   "/applications/$appId/deployments": typeof AppApplicationsAppIdDeploymentsRoute
   "/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
   "/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
@@ -636,6 +645,7 @@ export interface FileRoutesById {
   "/_app/applications/": typeof AppApplicationsIndexRoute
   "/_app/runs/": typeof AppRunsIndexRoute
   "/_app/traces/": typeof AppTracesIndexRoute
+  "/_app/applications/$appId/connections": typeof AppApplicationsAppIdConnectionsRoute
   "/_app/applications/$appId/deployments": typeof AppApplicationsAppIdDeploymentsRoute
   "/_app/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
   "/_app/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
@@ -708,6 +718,7 @@ export interface FileRouteTypes {
     | "/applications/"
     | "/runs/"
     | "/traces/"
+    | "/applications/$appId/connections"
     | "/applications/$appId/deployments"
     | "/applications/$appId/intelligence"
     | "/applications/$appId/resources"
@@ -777,6 +788,7 @@ export interface FileRouteTypes {
     | "/applications"
     | "/runs"
     | "/traces"
+    | "/applications/$appId/connections"
     | "/applications/$appId/deployments"
     | "/applications/$appId/intelligence"
     | "/applications/$appId/resources"
@@ -848,6 +860,7 @@ export interface FileRouteTypes {
     | "/_app/applications/"
     | "/_app/runs/"
     | "/_app/traces/"
+    | "/_app/applications/$appId/connections"
     | "/_app/applications/$appId/deployments"
     | "/_app/applications/$appId/intelligence"
     | "/_app/applications/$appId/resources"
@@ -1316,6 +1329,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppApplicationsAppIdIndexRouteImport
       parentRoute: typeof AppApplicationsAppIdRouteRoute
     }
+    "/_app/applications/$appId/connections": {
+      id: "/_app/applications/$appId/connections"
+      path: "/connections"
+      fullPath: "/applications/$appId/connections"
+      preLoaderRoute: typeof AppApplicationsAppIdConnectionsRouteImport
+      parentRoute: typeof AppApplicationsAppIdRouteRoute
+    }
     "/_app/applications/$appId/deployments": {
       id: "/_app/applications/$appId/deployments"
       path: "/deployments"
@@ -1468,6 +1488,7 @@ const AppWorkflowsRouteWithChildren = AppWorkflowsRoute._addFileChildren(
 )
 
 interface AppApplicationsAppIdRouteRouteChildren {
+  AppApplicationsAppIdConnectionsRoute: typeof AppApplicationsAppIdConnectionsRoute
   AppApplicationsAppIdDeploymentsRoute: typeof AppApplicationsAppIdDeploymentsRoute
   AppApplicationsAppIdIntelligenceRoute: typeof AppApplicationsAppIdIntelligenceRoute
   AppApplicationsAppIdResourcesRoute: typeof AppApplicationsAppIdResourcesRoute
@@ -1477,6 +1498,7 @@ interface AppApplicationsAppIdRouteRouteChildren {
 
 const AppApplicationsAppIdRouteRouteChildren: AppApplicationsAppIdRouteRouteChildren =
   {
+    AppApplicationsAppIdConnectionsRoute: AppApplicationsAppIdConnectionsRoute,
     AppApplicationsAppIdDeploymentsRoute: AppApplicationsAppIdDeploymentsRoute,
     AppApplicationsAppIdIntelligenceRoute:
       AppApplicationsAppIdIntelligenceRoute,

@@ -32,9 +32,19 @@ import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
 import { catalogApps, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
+import { reviewedUses } from "../world/links.ts"
 import { optionalGrants } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
-import { install, uninstall, update, withHost, withManaged, withPlatform, withReceipt } from "./installations.ts"
+import {
+  install,
+  uninstall,
+  update,
+  withHost,
+  withManaged,
+  withPlatform,
+  withReceipt,
+  withReviewedLinks
+} from "./installations.ts"
 
 type Outcome = Result.Result<Store.Change<World>, Missing | Conflict>
 
@@ -46,7 +56,15 @@ const done = (world: World, action: string, message: string, id?: string): Outco
 const failed = (world: World, action: string, message: string, id?: string): Outcome =>
   Store.change(withReceipt(world, action, message, "failed", id))
 
-const reviewOf = (world: World, slug: string, label: string): typeof Review.Type | undefined => {
+const reviewOf = (
+  world: World,
+  request: Extract<typeof DeploymentRequest.Type, { action: "review" }>
+): typeof Review.Type | undefined => {
+  const current = world.platform.host?.review
+  // A second review of the same plan, with other choices, names it by its approval.
+  const slug = current && request.source === "review:" + current.approval ? current.slug : request.source
+  const label = request.label
+  const requests = world.platform.links.filter((link) => link.provider.slug === slug && link.status === "pending")
   const installed = world.platform.installed.find((app) => app.slug === slug)
   const candidate = world.platform.host?.updates?.items.find((item) => item.slug === slug)
   const index = catalogApps.findIndex((app) => app.slug === slug)
@@ -87,9 +105,20 @@ const reviewOf = (world: World, slug: string, label: string): typeof Review.Type
     name: label || entry.name,
     expires: world.now + hour,
     update: !!installed,
-    uses: [],
-    requests: [],
-    confirm: [],
+    uses: reviewedUses(slug, world.platform.installed, request.links ?? []),
+    requests: requests.map((link) => ({
+      id: link.id,
+      caller: link.caller.slug,
+      callerName: link.caller.name,
+      kind: link.kind,
+      name: link.name,
+      version: link.version,
+      purpose: link.purpose,
+      confirmable: true,
+      ...link.title && { title: link.title },
+      ...link.risk && { risk: link.risk }
+    })),
+    confirm: (request.confirm ?? []).filter((id) => requests.some((link) => link.id === id)),
     warnings: []
   }
 }
@@ -102,7 +131,7 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
       if (faults.install) {
         return failed(world, "review", "The image failed its checks. Its signature does not match the publisher.", id)
       }
-      const review = reviewOf(world, request.source, request.label)
+      const review = reviewOf(world, request)
       if (!review) {
         return failed(world, "review", "Preview installs the catalog's apps. Choose one from the catalog.", id)
       }
@@ -119,9 +148,11 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
       if (faults.install) {
         return failed(world, "apply", "Install of " + review.name + " failed. The app did not start.", id)
       }
-      if (review.update) return update(withHost(world, (host) => ({ ...host, review: null })), review.id)
+      const applied = review.update
+        ? update(withHost(world, (host) => ({ ...host, review: null })), review.id)
+        : install(world, review.slug)
 
-      return install(world, review.slug)
+      return Result.map(applied, (change) => ({ ...change, world: withReviewedLinks(change.world, review) }))
     }
     case "remove":
     case "purge":

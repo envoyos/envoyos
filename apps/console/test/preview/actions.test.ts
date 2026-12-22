@@ -55,6 +55,8 @@ const pendingWrite = previewId("execution", 3)
 const entries: ReadonlyArray<Store.Entry> = [
   // Domain A: platform, settings and overview
   Platform.changeApp(photos, { revision: 2, action: "rename", name: "Pictures" }),
+  // Tide's first link is to Drive.
+  Platform.changeAppLink(tide, previewId("link", 0), { revision: 1, action: "mode", mode: "ask" }),
   Platform.installApp("recipes"),
   Platform.updateApp(drive),
   Platform.rollbackApp(drive),

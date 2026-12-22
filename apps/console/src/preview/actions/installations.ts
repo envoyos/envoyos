@@ -4,14 +4,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Change as InstallationChange, Installed } from "@envoyos/api/Installations"
+import type { Change as InstallationChange, Installed, LinkChange } from "@envoyos/api/Installations"
 import * as Store from "@envoyos/preview/Store"
-import type { HostReceipt, Managed } from "@envoyos/protocol/Agent"
+import type { HostReceipt, Managed, Review } from "@envoyos/protocol/Agent"
 import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
 import { candidateOf, catalogApps, catalogOf, digestOf, type Host, managedOf, receiptOf } from "../world/host.ts"
+import { linksOf } from "../world/links.ts"
 import { auditOf, installedOf, type PlatformSlice } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
 
@@ -159,7 +160,7 @@ export const install = (world: World, slug: string): Result.Result<Store.Change<
     audits: { ...world.platform.audits, [app.id]: auditOf(app, world.now) },
     workloads: [...world.platform.workloads, {
       app: app.id,
-      capabilities: ["storage", "mcp", "search"],
+      capabilities: ["storage", "mcp", "search", "apps"],
       blocked: [],
       storage: { stored: 0, reserved: 0, limit: 10_000_000_000 },
       runs: [],
@@ -190,6 +191,8 @@ export const uninstall = (world: World, id: string): Result.Result<Store.Change<
       withPlatform(world, {
         installed,
         audits,
+        // An uninstalled caller's links go with it. Links to it stay and show as unavailable.
+        links: world.platform.links.filter((link) => link.caller.id !== id),
         workloads: world.platform.workloads.filter((workload) => workload.app !== id)
       }),
       (host) => ({
@@ -321,3 +324,93 @@ export const change = (
 
     return Store.change(hosted, appEvent(id, request.action))
   })
+
+const linkReason = (
+  link: {
+    readonly provider: { readonly slug: string }
+    readonly kind: string
+    readonly name: string
+    readonly version: number
+  }
+) => link.provider.slug + " " + link.kind + " " + link.name + (link.version ? " v" + link.version : "")
+
+/**
+ * Apply the links an approved review grants: the caller's selected uses that it does not hold yet, and the pending
+ * requests to the reviewed app it confirms. Each grant is recorded in the caller's audit.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withReviewedLinks = (world: World, review: typeof Review.Type): World => {
+  const { installed } = world.platform
+  const caller = installed.find((app) => app.slug === review.slug)
+  if (!caller) return world
+
+  const held = world.platform.links.filter((link) => link.caller.id === caller.id)
+  const chosen = review.uses.filter((use) => use.selected)
+  const index = installed.findIndex((app) => app.id === caller.id)
+  const added = linksOf(caller, installed, chosen, world.now, 2000 + index * 10).filter((link) =>
+    !held.some((row) => row.provider.slug === link.provider.slug && row.kind === link.kind && row.name === link.name)
+  )
+
+  const links = [...world.platform.links, ...added].map((link) =>
+    review.confirm.includes(link.id) && link.status === "pending"
+      ? { ...link, status: "granted" as const, revision: link.revision + 1, grantedAt: world.now }
+      : link
+  )
+  const granted = links.filter((link) =>
+    link.status === "granted" && (added.includes(link) || review.confirm.includes(link.id))
+  )
+
+  return granted.reduce((next, link) => {
+    const app = installed.find((item) => item.id === link.caller.id)
+
+    return app
+      ? withPlatform(next, { audits: audited(next, app, "link.grant", linkReason(link), app.revision) })
+      : next
+  }, withPlatform(world, { links }))
+}
+
+/**
+ * Revoke, confirm or switch the mode of the link `link`, seen from the app page of installation `id`. A stale
+ * revision, a revoked link or an unchanged mode fails `Conflict`. Confirming needs the provider installed and active.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const changeLink = (
+  world: World,
+  id: string,
+  linkId: string,
+  request: typeof LinkChange.Type
+): Result.Result<Store.Change<World>, Missing | Conflict> => {
+  const app = world.platform.installed.find((item) => item.id === id)
+  const link = app &&
+    world.platform.links.find((row) => row.id === linkId && (row.caller.id === id || row.provider.slug === app.slug))
+  if (!app || !link) return Result.fail(new Missing({}))
+
+  const provider = world.platform.installed.find((item) => item.slug === link.provider.slug)
+  if (
+    link.revision !== request.revision || link.status === "revoked" ||
+    (request.action === "mode" && link.mode === request.mode) ||
+    (request.action === "confirm" && (link.status !== "pending" || provider?.status !== "active"))
+  ) return Result.fail(new Conflict({}))
+
+  const next = {
+    ...link,
+    revision: link.revision + 1,
+    ...request.action === "mode"
+      ? { mode: request.mode }
+      : request.action === "revoke"
+      ? { status: "revoked" as const, revokedAt: world.now }
+      : { status: "granted" as const, grantedAt: world.now }
+  }
+  const caller = world.platform.installed.find((item) => item.id === link.caller.id) ?? app
+  const action = request.action === "mode" ? "link.mode" : request.action === "revoke" ? "link.revoke" : "link.grant"
+  const changed = withPlatform(world, {
+    links: world.platform.links.map((row) => row.id === link.id ? next : row),
+    audits: audited(world, caller, action, linkReason(link), caller.revision)
+  })
+
+  return Store.change(changed, appEvent(caller.id, action))
+}

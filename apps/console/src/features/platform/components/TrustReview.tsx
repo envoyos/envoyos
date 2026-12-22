@@ -6,6 +6,7 @@
 import type { Review } from "@envoyos/protocol/Agent"
 import { useFormat } from "@envoyos/ui/format-provider"
 
+import { linkLabel } from "./AppLinks.tsx"
 import { Readings } from "./Readings.tsx"
 
 function schema(range: typeof Review.Type["schema"]) {
@@ -16,6 +17,79 @@ function destinations(origins?: ReadonlyArray<string>) {
   if (!origins) return "Unrestricted outbound network. The publisher listed no destinations."
   if (!origins.length) return "Private networks only. No outbound network attached."
   return "Publisher expects " + origins.join(", ") + ". The container can also reach other destinations."
+}
+
+type Use = typeof Review.Type["uses"][number]
+
+function stateOf(use: Use) {
+  if (!use.selected) return "Not requested"
+  if (!use.available) return "Waits until you install " + use.providerName
+  if (use.approval === "always") return "Asks you each time"
+
+  return use.mode === "ask" ? "Asks you each time" : "Allowed"
+}
+
+function UsesOtherApps({ plan }: { plan: typeof Review.Type }) {
+  const providers = [...new Set(plan.uses.map((use) => use.provider))]
+  if (!providers.length) return null
+
+  return (
+    <section aria-label="Uses other apps" className="grid gap-2 rounded-md bg-field p-3">
+      <strong>Uses other apps</strong>
+      {providers.map((provider) => {
+        const uses = plan.uses.filter((use) => use.provider === provider)
+
+        return (
+          <div key={provider} className="grid gap-1">
+            <span className="font-medium">{uses[0]?.providerName}</span>
+            {[...new Set(uses.map((use) => use.purpose))].map((purpose) => (
+              <span key={purpose} className="text-xs text-fg-muted">{purpose}</span>
+            ))}
+            <ul className="grid gap-1">
+              {uses.map((use) => (
+                <li key={use.kind + use.name + use.version} className="flex flex-wrap justify-between gap-x-3">
+                  <span>
+                    {linkLabel(use)}
+                    {use.risk === "write" && " (changes data)"}
+                    {!use.required && " (optional)"}
+                  </span>
+                  <span className="text-fg-muted">{stateOf(use)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+function Requests({ plan }: { plan: typeof Review.Type }) {
+  if (!plan.requests.length && !plan.warnings.length) return null
+
+  return (
+    <section aria-label={"Other apps that use " + plan.name} className="grid gap-2 rounded-md bg-field p-3">
+      <strong>Other apps that use {plan.name}</strong>
+      <ul className="grid gap-1">
+        {plan.requests.map((request) => (
+          <li key={request.id} className="flex flex-wrap justify-between gap-x-3">
+            <span>
+              {request.callerName} wants to use {plan.name}: {linkLabel(request).toLowerCase()}
+              <span className="block text-xs text-fg-muted">{request.purpose}</span>
+            </span>
+            <span className="text-fg-muted">
+              {!request.confirmable
+                ? "Not offered by this release"
+                : plan.confirm.includes(request.id)
+                ? "Confirmed"
+                : "Not confirmed"}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {plan.warnings.map((warning) => <p key={warning} className="text-warning-fg">{warning}</p>)}
+    </section>
+  )
 }
 
 /**
@@ -96,6 +170,8 @@ export function TrustReview({ plan }: { plan: typeof Review.Type }) {
             </p>
           </>
         )}
+      <UsesOtherApps plan={plan} />
+      <Requests plan={plan} />
       {plan.update && (
         <div className="grid gap-1 rounded-md bg-field p-3">
           <strong>Changes to approved permissions</strong>

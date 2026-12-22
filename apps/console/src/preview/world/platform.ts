@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { History, Installed } from "@envoyos/api/Installations"
+import type { AppLink, History, Installed } from "@envoyos/api/Installations"
 import type { Application } from "@envoyos/protocol/Application"
 import type { HostProviders } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
@@ -15,6 +15,7 @@ import { previewId } from "../ids.ts"
 import type { Served } from "../served.ts"
 import { dashboards } from "./dashboards.ts"
 import { digestOf, homeAddress, type Host, hostOf } from "./host.ts"
+import { linksOf } from "./links.ts"
 
 /**
  * One worker machine as `machines.inspect` serves it. `machines.list` drops `attempts`.
@@ -57,6 +58,8 @@ export interface PlatformSlice {
   readonly release: Served<"system", "status">
   readonly applications: ReadonlyArray<Application>
   readonly installed: ReadonlyArray<typeof Installed.Type>
+  /** The links between installed apps, granted, pending or revoked, as the caller's app page lists them. */
+  readonly links: ReadonlyArray<typeof AppLink.Type>
   /** Each installation's audit, by installation id. */
   readonly audits: Readonly<Record<string, typeof History.Type>>
   /** `null` when the server has no host agent. */
@@ -260,7 +263,7 @@ const machinesOf = (cast: Cast, now: number): ReadonlyArray<Machine> => {
 
 const workloadOf = (app: CastApp, index: number, now: number): Workload => ({
   app: app.id,
-  capabilities: ["storage", "mcp", "search"],
+  capabilities: ["storage", "mcp", "search", "apps"],
   blocked: [],
   storage: { stored: 360_000_000 + index * 50_000_000, reserved: 48_000_000, limit: 10_000_000_000 },
   runs: app.slug !== "tide" ? [] : Array.from({ length: 12 }, (_, run) => ({
@@ -370,6 +373,18 @@ export const platform = (cast: Cast, now: number): PlatformSlice => {
     release: { version: platformVersion, revision: "preview", ready: true, capabilities: [] },
     applications: registered,
     installed,
+    // Journal also chose Recipes, which is not installed, so that link waits for the Recipes review.
+    links: installed.flatMap((app, index) =>
+      linksOf(
+        app,
+        installed,
+        app.slug === "journal"
+          ? [{ provider: "recipes", kind: "operation", name: "add_meal", version: 1, mode: "allow" }]
+          : [],
+        now - day,
+        index * 10
+      )
+    ),
     audits: Object.fromEntries(
       installed.map((app, index) => [app.id, auditOf(app, now - (cast.platform.apps.length - index) * day)])
     ),

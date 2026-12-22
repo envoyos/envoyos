@@ -40,7 +40,12 @@ import { gigabytes, quotaForm } from "../model/quotaForm.ts"
 import type { Workload } from "../model/workload.ts"
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
 
-const permissions = [["storage", "Storage writes"], ["mcp", "MCP access"], ["search", "Search visibility"]] as const
+const permissions = [
+  ["storage", "Storage writes"],
+  ["mcp", "MCP access"],
+  ["search", "Search visibility"],
+  ["apps", "Calls to and from other apps"]
+] as const
 
 const placeholder: Workload = {
   app: "",

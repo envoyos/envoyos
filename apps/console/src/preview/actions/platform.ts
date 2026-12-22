@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Change as InstallationChange } from "@envoyos/api/Installations"
+import type { Change as InstallationChange, LinkChange } from "@envoyos/api/Installations"
 import * as Store from "@envoyos/preview/Store"
 import type { Request } from "@envoyos/protocol/Agent"
 import { Conflict, Missing } from "@envoyos/sdk/Errors"
@@ -20,6 +20,7 @@ import { hostRequest } from "./host.ts"
 import {
   appEvent,
   change,
+  changeLink,
   findApp,
   install,
   nextReceipt,
@@ -64,6 +65,17 @@ export const rollbackApp = Store.defineAction("platform.rollback", rollback)
  * @since 0.0.1
  */
 export const uninstallApp = Store.defineAction("platform.uninstall", uninstall)
+
+/**
+ * The owner's revision-checked change of one link between apps, as `installations.changeAppLink` sends it.
+ * @stability unstable
+ * @category actions
+ * @since 0.0.1
+ */
+export const changeAppLink = Store.defineAction(
+  "platform.changeLink",
+  (world: World, id: string, link: string, request: typeof LinkChange.Type) => changeLink(world, id, link, request)
+)
 
 /**
  * The owner's revision-checked change of an installation, as `installations.change` sends it.
@@ -324,6 +336,7 @@ export const platformActions: ReadonlyArray<Store.AnyAction<World>> = [
   rollbackApp,
   uninstallApp,
   changeApp,
+  changeAppLink,
   grantCapability,
   revokeCapability,
   setAppState,

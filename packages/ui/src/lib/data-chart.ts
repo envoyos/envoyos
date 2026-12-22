@@ -5,6 +5,24 @@
  */
 
 /**
+ * Corner radius, in pixels, of every donut slice and gauge end: rounded enough to look finished, flat enough to read
+ * as a ring.
+ * @stability unstable
+ * @category charts
+ * @since 0.0.1
+ */
+export const RING_CORNER = 3
+
+/**
+ * Width, in pixels, of the gap between donut slices and between a gauge's fill and its track. The gap keeps
+ * parallel edges from the inner to the outer edge at any ring size.
+ * @stability unstable
+ * @category charts
+ * @since 0.0.1
+ */
+export const RING_GAP = 3
+
+/**
  * A point in the SVG coordinates of a chart.
  * @stability unstable
  * @category charts

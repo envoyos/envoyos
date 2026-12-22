@@ -25,7 +25,10 @@ button,select{color:inherit;background:#333;border:0;padding:6px 12px;border-rad
 <aside><span id="status">Loading…</span><button>Pause</button><button>Theme</button><select><option>15</option><option selected>30</option><option>60</option></select> FPS</aside>
 <script type="module">(${String(wallpaperPreview)})()</script>`
 
-/** @internal */
+/**
+ * Serves a wallpaper folder on a loopback port for live preview.
+ * @internal
+ */
 export const preview = Effect.fnUntraced(function*(directory: string, port: number) {
   if (port < 1024 || port > 65535) return yield* new CliUsage({ message: "Choose a port from 1024 to 65535." })
 

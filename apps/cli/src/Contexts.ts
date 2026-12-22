@@ -28,7 +28,10 @@ const validate = (input: string) => {
   return Effect.succeed(url.origin)
 }
 
-/** @internal */
+/**
+ * Loads the saved installation contexts and returns operations to select, add, use or remove one.
+ * @internal
+ */
 export const contexts = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -87,7 +90,10 @@ export const contexts = Effect.gen(function*() {
   return { current, change, select }
 })
 
-/** @internal */
+/**
+ * Resolves the installation origin from an explicit origin, a named context, the active context or the domain settings.
+ * @internal
+ */
 export const resolveOrigin = Effect.fnUntraced(function*(context: string, input: string) {
   if (input && context) return yield* new CliUsage({ message: "Supply either an origin or --context." })
   if (input) return yield* validate(input)
@@ -113,7 +119,10 @@ export const resolveOrigin = Effect.fnUntraced(function*(context: string, input:
   return yield* validate("https://" + (home ? home + "." : "") + hostname + ":" + port)
 })
 
-/** @internal */
+/**
+ * Returns the API origin for a home origin, using the sibling `api.` host only when the served page names it.
+ * @internal
+ */
 export function apiOrigin(origin: string, html: string) {
   const host = new URL(origin).host
   let api = "https://api." + host

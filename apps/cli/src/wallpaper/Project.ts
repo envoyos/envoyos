@@ -69,7 +69,10 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
   return { root, bytes, ...yield* checked(unpack(bytes, name)) }
 })
 
-/** @internal */
+/**
+ * Reads and packs a wallpaper folder, failing when it has no wallpaper metadata.
+ * @internal
+ */
 export const project = Effect.fnUntraced(function*(input: string) {
   const contents = yield* read(input)
 
@@ -78,12 +81,18 @@ export const project = Effect.fnUntraced(function*(input: string) {
   return contents
 })
 
-/** @internal */
+/**
+ * Returns a stamp of file names, sizes and times that changes when the wallpaper folder changes.
+ * @internal
+ */
 export const revision = Effect.fnUntraced(function*(directory: string) {
   return (yield* read(directory, true)).version
 })
 
-/** @internal */
+/**
+ * Creates a starter web wallpaper in a folder named after its id.
+ * @internal
+ */
 export const create = Effect.fnUntraced(function*(directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

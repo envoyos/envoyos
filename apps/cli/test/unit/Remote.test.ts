@@ -1,3 +1,6 @@
+/**
+ * Tests origin resolution, sign-out and keychain reads for remote CLI commands.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it, vi } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"

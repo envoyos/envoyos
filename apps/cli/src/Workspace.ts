@@ -9,7 +9,10 @@ import { Argument, Command, Flag } from "effect/cli"
 import { CliUsage } from "./Failure.ts"
 import { author, create } from "./starter/Commands.ts"
 
-/** @internal */
+/**
+ * Commands that create and author independent applications from the embedded starter.
+ * @internal
+ */
 export const workspaceCommands = [
   author,
   Command.make(

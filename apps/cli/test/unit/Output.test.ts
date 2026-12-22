@@ -1,3 +1,6 @@
+/**
+ * Tests table, line and JSON rendering of CLI output.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { render } from "../../src/Output.ts"

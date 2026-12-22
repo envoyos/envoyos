@@ -36,7 +36,10 @@ const execute = Effect.fnUntraced(function*(args: Array<string>, input?: Redacte
 
 const token = Schema.is(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)))
 
-/** @internal */
+/**
+ * Reads, saves and removes the API credential for one sign-in in the OS keychain.
+ * @internal
+ */
 export const credential = (auth: string) => {
   const attributes = mac ? ["-s", "envoyos", "-a", auth] : ["service", "envoyos", "account", auth]
   const read = Effect.gen(function*() {

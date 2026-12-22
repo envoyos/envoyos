@@ -201,7 +201,10 @@ const inspect = Effect.fnUntraced(function*(context: string, id: string, json: b
   yield* print(selected, { json })
 })
 
-/** @internal */
+/**
+ * Commands that list and inspect applications on a remote installation.
+ * @internal
+ */
 export const appCommands = [
   read("list", "apps", "List enabled applications on the remote installation."),
   Command.make(
@@ -211,7 +214,10 @@ export const appCommands = [
   ).pipe(Command.withDescription("Show one enabled application."))
 ]
 
-/** @internal */
+/**
+ * Commands that select an installation and sign in to it.
+ * @internal
+ */
 export const remoteCommands = [
   context,
   Command.make(

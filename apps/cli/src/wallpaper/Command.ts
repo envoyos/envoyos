@@ -12,7 +12,10 @@ import { create, project } from "./Project.ts"
 
 const directory = Argument.String("directory").pipe(Argument.withDefault("."))
 
-/** @internal */
+/**
+ * The `wallpaper` command group.
+ * @internal
+ */
 export const wallpaper = Command.make("wallpaper").pipe(
   Command.withDescription("Create, preview, validate and pack a portable wallpaper."),
   Command.withSubcommands([

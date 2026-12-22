@@ -56,7 +56,7 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  * Model profiles, limits, evaluations, library and search index controls.
  *
  * @stability unstable
- * @category constructors
+ * @category groups
  * @since 0.0.1
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(

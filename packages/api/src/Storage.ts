@@ -120,7 +120,7 @@ export const shareStorage = transfers("shareStorage").middleware(ShareGrant).ann
  * Creates the owner library contract for files, versions and derivatives.
  *
  * @stability unstable
- * @category operations
+ * @category constructors
  * @since 0.0.1
  */
 export const libraryGroup = <const App extends string>(app: App) =>

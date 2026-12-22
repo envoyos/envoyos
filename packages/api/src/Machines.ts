@@ -95,7 +95,7 @@ export const Ack = Schema.Struct({ run: RunId })
  * Owner controls for paired worker machines. Changing, draining or revoking a machine requires a fresh sign-in.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const machines = HttpApiGroup.make("machines").add(
@@ -132,7 +132,7 @@ export const machines = HttpApiGroup.make("machines").add(
  * Endpoints a paired worker machine calls with its bearer token, never with browser credentials.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const machineWorker = HttpApiGroup.make("machineWorker").add(

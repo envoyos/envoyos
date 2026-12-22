@@ -72,7 +72,7 @@ const optional = Schema.optionalKey(Schema.NonEmptyString)
  * Every operation requires the system owner session. POST operations require browser CSRF proof.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const events = HttpApiGroup.make("events").add(

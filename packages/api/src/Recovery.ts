@@ -17,7 +17,7 @@ import { FreshSignIn, OwnerSession } from "./Security.ts"
  * `Missing` when nothing is suspended and `Conflict` when the count changed since the review.
  *
  * @stability unstable
- * @category constructors
+ * @category groups
  * @since 0.0.1
  */
 export const recovery = HttpApiGroup.make("recovery").add(

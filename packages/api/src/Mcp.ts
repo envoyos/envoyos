@@ -63,7 +63,7 @@ export const McpGrant = Schema.Struct({ ...grant.fields, app: Schema.String, cli
  * The browser receives only a validated OAuth return destination.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const mcp = HttpApiGroup.make("mcp").add(

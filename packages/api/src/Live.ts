@@ -41,7 +41,7 @@ export const liveGroup = <const App extends string>(app: App) =>
  * Opens the owner's SSE stream for system views. Guests are refused.
  *
  * @stability unstable
- * @category constructors
+ * @category groups
  * @since 0.0.1
  */
 export const systemLive = HttpApiGroup.make("live:system").add(subscribe).middleware(OwnerSession).annotate(

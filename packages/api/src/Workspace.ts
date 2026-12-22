@@ -74,7 +74,7 @@ const find = HttpApiEndpoint.post("find", "/search", { payload: Schema.Struct(op
  * Creates the settings and search endpoints of one application for its owner and admitted guests.
  *
  * @stability unstable
- * @category operations
+ * @category constructors
  * @since 0.0.1
  */
 export const workspaceGroup = <const App extends string>(app: App) =>
@@ -89,7 +89,7 @@ export const workspaceGroup = <const App extends string>(app: App) =>
  * owner defaults.
  *
  * @stability unstable
- * @category operations
+ * @category groups
  * @since 0.0.1
  */
 export const systemSettings = HttpApiGroup.make("workspace:system").add(read, write, reset).middleware(MemberSession)
@@ -99,7 +99,7 @@ export const systemSettings = HttpApiGroup.make("workspace:system").add(read, wr
  * Owner search across every application that enables it.
  *
  * @stability unstable
- * @category operations
+ * @category groups
  * @since 0.0.1
  */
 export const workspaceSearch = HttpApiGroup.make("workspaceSearch").add(find).middleware(OwnerSession).annotate(
@@ -251,7 +251,7 @@ export const CacheStatistics = Schema.Struct({
  * Owner operations for installation, workloads, cache diagnostics, search models and retention.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").add(
@@ -368,7 +368,7 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
  * it, so an application that leaves it off contributes nothing.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const publicSearch = HttpApiGroup.make("publicSearch").add(

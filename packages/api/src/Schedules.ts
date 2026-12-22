@@ -60,7 +60,7 @@ const change = { params, error, payload: Schema.Struct({ revision }), success: s
  * Owner operations for previewing, revising and triggering durable schedules.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const schedules = HttpApiGroup.make("schedules").add(

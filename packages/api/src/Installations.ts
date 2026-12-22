@@ -152,7 +152,7 @@ export const Invitation = Schema.Struct({
 /**
  * Manage independent installations through an owner session.
  * @stability unstable
- * @category contracts
+ * @category groups
  * @since 0.0.1
  */
 export const installations = HttpApiGroup.make("installations").add(

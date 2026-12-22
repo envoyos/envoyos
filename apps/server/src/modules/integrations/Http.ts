@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { forApplication, integrationCallbacks, integrations } from "@envoyos/api/Integrations"
+import { integrationCallbacks } from "@envoyos/api/IntegrationCallbacks"
+import { forApplication, integrations } from "@envoyos/api/Integrations"
 import { currentTraceId } from "@envoyos/database/TraceContext"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"

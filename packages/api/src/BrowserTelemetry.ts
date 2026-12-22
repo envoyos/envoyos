@@ -37,7 +37,7 @@ export const browserGroup = <const App extends string>(app: App) =>
  * each caller.
  *
  * @stability unstable
- * @category constructors
+ * @category groups
  * @since 0.0.1
  */
 export const shareBrowserGroup = HttpApiGroup.make("share:browser").add(

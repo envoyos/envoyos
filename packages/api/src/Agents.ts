@@ -115,7 +115,7 @@ export const agentApplication = Schema.Struct({
  * Owner-only settings, emergency switch and execution history.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const agents = HttpApiGroup.make("agents").add(

@@ -89,7 +89,7 @@ const cookie = (app: string) => "Send the __Host-" + app + " session cookie, and
  * guests may submit. The `system` surface admits no guest. The group is named `submission:<app>`.
  *
  * @stability unstable
- * @category operations
+ * @category constructors
  * @since 0.0.1
  */
 export const submissions = (app: string) =>
@@ -116,7 +116,7 @@ export const submissions = (app: string) =>
  * Creates the run reads of an application, scoped to the signed-in principal. The group is named `runs:<app>`.
  *
  * @stability unstable
- * @category operations
+ * @category constructors
  * @since 0.0.1
  */
 export const applicationRuns = (app: string) =>
@@ -135,7 +135,7 @@ export const applicationRuns = (app: string) =>
  * System operations for execution history, retries, signals and approval decisions.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const execution = HttpApiGroup.make("execution").add(

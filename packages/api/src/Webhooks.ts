@@ -68,7 +68,7 @@ const fresh = [...error, FreshSignInRequired]
  * Owner management of signing keys, delivery history and replays.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const webhooks = HttpApiGroup.make("webhooks").add(
@@ -108,7 +108,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
  * does not verify over the original bytes fails `Unauthorized`.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const webhookRelay = HttpApiGroup.make("webhookRelay").add(

@@ -24,7 +24,7 @@ const summary = <const Name extends typeof Telemetry.panel.Type>(name: Name) =>
  * Each query has a fixed destination and a bounded time range.
  *
  * @stability unstable
- * @category constructors
+ * @category groups
  * @since 0.0.1
  */
 export const telemetry = HttpApiGroup.make("telemetry").add(

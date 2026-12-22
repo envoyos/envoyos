@@ -77,7 +77,7 @@ const channel = Schema.Struct({
  * Inbox and verified delivery controls for the owner session.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const notifications = HttpApiGroup.make("notifications").add(
@@ -156,7 +156,7 @@ export const notifications = HttpApiGroup.make("notifications").add(
  * group is named `push:<app>`.
  *
  * @stability unstable
- * @category models
+ * @category constructors
  * @since 0.0.1
  */
 export const pushGroup = <const App extends string>(app: App) =>

@@ -29,7 +29,7 @@ export const sessionGroup = <const Id extends string>(id: Id) =>
  * Discovery requires the owner.
  *
  * @stability unstable
- * @category models
+ * @category groups
  * @since 0.0.1
  */
 export const system = HttpApiGroup.make("system").add(

@@ -23,6 +23,7 @@ import { randomUUID } from "node:crypto"
 
 import { wallpaperTransfers } from "../../src/modules/storage/Wallpapers.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 /** @internal */
@@ -130,8 +131,8 @@ export const nativeReservation = Effect.gen(function*() {
     yield* Fiber.join(first)
     assert.deepStrictEqual(yield* totals, { stored: 6, reserved: 0 })
 
-    yield* charge(db, target("failed"), 2, Effect.fail("unavailable"), Effect.void).pipe(
-      expectFailure("unavailable")
+    yield* charge(db, target("failed"), 2, Effect.fail(new TestFailure({ reason: "unavailable" })), Effect.void).pipe(
+      expectFailure({ _tag: "TestFailure", reason: "unavailable" })
     )
     assert.deepStrictEqual(yield* totals, { stored: 6, reserved: 0 })
 

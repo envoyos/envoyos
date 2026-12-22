@@ -23,6 +23,7 @@ import { changeCapability, workloads } from "../../src/modules/workspace/Workloa
 import { apps, echo, enrollment, report } from "../fixtures/DurableRuns.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Durable run authorization", (it) => {
@@ -69,9 +70,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable run authorization", (i
           )
           const before = yield* stored
 
+          const interrupted = new TestFailure({ reason: "interrupted" })
           assert.strictEqual(
-            yield* Effect.flip(charge(db, item, 1, Effect.fail("interrupted"), Effect.void)),
-            "interrupted"
+            yield* Effect.flip(charge(db, item, 1, Effect.fail(interrupted), Effect.void)),
+            interrupted
           )
 
           assert.strictEqual(yield* stored, before)

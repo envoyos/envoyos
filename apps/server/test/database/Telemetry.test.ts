@@ -105,7 +105,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
           2
         )
         assert.strictEqual((yield* read(apps, "errors")).values.reported, 2)
-      }).pipe(Effect.provide([runtime, settings]))
+      }).pipe(Effect.provide([runtime, settings]), Effect.provideService(Metric.MetricRegistry, new Map()))
     }))
 
   it.effect("isolates missing sources and follows a delayed consumer through recovery", () =>
@@ -179,7 +179,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
 
         assert.strictEqual((yield* read(apps, "events")).values["search.pending"], 0)
         assert.strictEqual((yield* Metric.value(Metric.gauge("platform_events_pending"))).value, 0)
-      }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
+      }).pipe(
+        Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]),
+        Effect.provideService(Metric.MetricRegistry, new Map())
+      )
     }))
 
   it.effect("reads several panels in one request and isolates an unavailable source", () =>

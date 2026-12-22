@@ -24,6 +24,7 @@ import { randomUUID } from "node:crypto"
 import { consumers } from "../../src/modules/events/Dispatch.ts"
 import { eventually } from "../fixtures/Eventually.ts"
 import { asMigrator } from "../fixtures/Migrator.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -58,12 +59,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         const values = { run: run.id, resource, published: 1 }
         const name = "workflow.report.published"
         const hints = yield* (yield* PgClient).listen("envoyos_work")
+        const abort = new TestFailure({ reason: "abort" })
         const failure = yield* db.transaction((tx) => Effect.gen(function*() {
           yield* tx.insert(reports).values(values)
           assert.lengthOf(yield* tx.select().from(outbox).where(eq(outbox.name, name)), 1)
-          return yield* Effect.fail("abort")
+          return yield* abort
         })).pipe(Effect.flip)
-        assert.strictEqual(failure, "abort")
+        assert.strictEqual(failure, abort)
         assert.isEmpty(yield* list({ name }))
         assert.isEmpty(yield* db.select().from(reports))
         assert.strictEqual(yield* Queue.size(hints), 0)

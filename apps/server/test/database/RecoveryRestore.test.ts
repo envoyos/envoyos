@@ -45,6 +45,7 @@ import { replaceOwner } from "../../src/modules/recovery/Replacement.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it) => {
@@ -227,16 +228,17 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         }), apps).pipe(Effect.provide(approved))
 
         // Rolling back the database leaves the independent provider's receipt intact.
+        const aborted = new TestFailure({ reason: "restore" })
         const rollback = yield* Effect.flip(db.transaction((tx) => Effect.gen(function*() {
           yield* send
           yield* finish(sent.id, sent.generation, { kind: "complete", output: {} }, apps)
           yield* tx.update(shares).set({ revokedAt: now }).where(eq(shares.id, link))
           yield* disconnect(provider.owner, personal.id)
 
-          return yield* Effect.fail("restore")
+          return yield* aborted
         })))
 
-        assert.strictEqual(rollback, "restore")
+        assert.strictEqual(rollback, aborted)
         assert.deepStrictEqual(received, [sent.key])
         assert.strictEqual((yield* get(sent.id)).status, "running")
         assert.isTrue(yield* Effect.isSuccess(redeem))

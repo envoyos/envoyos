@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { secretHex } from "@envoyos/crypto/Random"
+import { databaseName, provision } from "@envoyos/host/AppDatabase"
 import { migrate } from "@envoyos/runtime/Database"
 import * as Outbox from "@envoyos/runtime/Outbox"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
@@ -11,7 +12,7 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
-import { databaseName, provision } from "@envoyos/host/AppDatabase"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { workerCluster } from "../setup/Postgres.ts"
 
 const database = Layer.unwrap(Effect.gen(function*() {
@@ -55,9 +56,10 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
         yield* sql`INSERT INTO notes VALUES ('draft')`
         yield* Outbox.enqueue(item)
       })
+      const rollback = new TestFailure({ reason: "rollback" })
       assert.strictEqual(
-        yield* Effect.flip(sql.withTransaction(save.pipe(Effect.andThen(Effect.fail("rollback"))))),
-        "rollback"
+        yield* Effect.flip(sql.withTransaction(save.pipe(Effect.andThen(Effect.fail(rollback))))),
+        rollback
       )
       assert.isNull(yield* Outbox.inspect(item))
       assert.isEmpty(yield* sql`SELECT * FROM notes WHERE title='draft'`)
@@ -132,9 +134,10 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
       const write = sql`INSERT INTO notes VALUES ('batch')`.pipe(Effect.as("done"))
       const apply = Outbox.once(key, Schema.String, write)
 
+      const rollback = new TestFailure({ reason: "rollback" })
       assert.strictEqual(
-        yield* Effect.flip(sql.withTransaction(apply.pipe(Effect.andThen(Effect.fail("rollback"))))),
-        "rollback"
+        yield* Effect.flip(sql.withTransaction(apply.pipe(Effect.andThen(Effect.fail(rollback))))),
+        rollback
       )
       assert.isEmpty(yield* sql`SELECT * FROM notes WHERE title='batch'`)
       assert.deepStrictEqual(yield* Effect.all([apply, apply], { concurrency: 2 }), ["done", "done"])

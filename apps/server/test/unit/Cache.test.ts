@@ -8,6 +8,8 @@ import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Metric, Sch
 import * as Redis from "effect/persistence/Redis"
 import { TestClock } from "effect/testing"
 
+import { TestFailure } from "../fixtures/TestFailure.ts"
+
 const local = ReadCache.layer.pipe(
   Layer.provide([ConfigProvider.layer(ConfigProvider.fromUnknown({})), FileSystem.layerNoop({})])
 )
@@ -44,7 +46,8 @@ it.effect("coalesces overlapping reads and releases interrupted or failed loads"
     )
     yield* Deferred.await(blocked)
     yield* Fiber.interrupt(interrupted)
-    assert.strictEqual(yield* Effect.flip(cache.read(next, Schema.String, Effect.fail("offline"))), "offline")
+    const offline = new TestFailure({ reason: "offline" })
+    assert.strictEqual(yield* Effect.flip(cache.read(next, Schema.String, Effect.fail(offline))), offline)
     assert.strictEqual(yield* cache.read(next, Schema.String, Effect.succeed("recovered")), "recovered")
     assert.strictEqual((yield* cache.stats).errors, 1)
   }).pipe(Effect.provide(local)))
@@ -110,7 +113,7 @@ it.effect("reconnects after a failed first connection and reports a dropped one"
       Redis.Redis,
       Effect.suspend(() =>
         attempts++ === 0
-          ? Effect.fail("refused")
+          ? Effect.fail(new TestFailure({ reason: "refused" }))
           : Redis.make({
             send,
             subscribe: () => Effect.succeed(Effect.void),

@@ -12,6 +12,7 @@ import { Clock, ConfigProvider, Deferred, Duration, Effect, Fiber, Layer, Logger
 import { TestClock } from "effect/testing"
 
 import { executionSettings } from "../../src/config/ExecutionSettings.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 
 const searchConfig = (settings: ConfigProvider.ConfigProvider) =>
   Layer.fresh(SearchConfig.layer).pipe(Layer.provide(ConfigProvider.layer(settings)))
@@ -269,7 +270,7 @@ it.effect("a failing task backs off, resets after a success and does not delay o
 
     yield* TestClock.setTime(0)
     yield* start([
-      { name: "A", run: Effect.andThen(record("A"), Effect.fail("unavailable")) },
+      { name: "A", run: Effect.andThen(record("A"), Effect.fail(new TestFailure({ reason: "unavailable" }))) },
       { name: "B", run: Effect.map(record("B"), (count) => count < 3 ? Scheduler.Outcome.Worked() : idle) },
       {
         name: "C",

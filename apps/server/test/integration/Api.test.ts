@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto"
 import { HostDirectories } from "../../src/config/HostDirectories.ts"
 import { installationStatus, requestInstallationChange } from "../../src/modules/workspace/Installation.ts"
 import { domain } from "../fixtures/Applications.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { http } from "../setup/Http.ts"
 
 const headers = { host: "api." + domain }
@@ -133,7 +134,7 @@ it.effect("exports only slow or failed SQL spans, unsampled, and counts every qu
     type Exported = { name: string; attributes: ReadonlyArray<{ key: string; value: object }> }
     const query = (millis: number, failure = false) =>
       TestClock.adjust(millis).pipe(
-        Effect.andThen(failure ? Effect.fail("Unavailable") : Effect.void),
+        Effect.andThen(failure ? Effect.fail(new TestFailure({ reason: "unavailable" })) : Effect.void),
         Effect.withSpan("sql.execute", { attributes: { "db.query.text": "select 1" } }),
         Effect.ignore
       )

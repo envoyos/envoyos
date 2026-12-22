@@ -54,4 +54,4 @@ it.effect("records a browser request histogram with its exact count and total du
       { count: row.state.count, sum: row.state.sum, status: row.attributes?.status },
       { count: 100, sum: 18400, status: "2xx" }
     )
-  }))
+  }).pipe(Effect.provideService(Metric.MetricRegistry, new Map())))

@@ -13,6 +13,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { asMigrator } from "../fixtures/Migrator.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
@@ -126,11 +127,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
           rule: { kind: "once", at: now + 6000 }
         })
         yield* TestClock.adjust("7 seconds")
+        const offline = new TestFailure({ reason: "offline" })
         assert.strictEqual(
           yield* Effect.flip(
-            tick((tx, request) => request.app === "alpha" ? Effect.fail("offline") : submitScheduled(tx, request))
+            tick((tx, request) => request.app === "alpha" ? Effect.fail(offline) : submitScheduled(tx, request))
           ),
-          "offline"
+          offline
         )
         assert.isEmpty(yield* history(id, blocked[0].id))
         assert.lengthOf(yield* history(id, ready.id), 1)
@@ -147,11 +149,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         const [schedule] = yield* list(principal)
         assert.isNotNull(schedule.nextAt)
         yield* TestClock.setTime(schedule.nextAt!)
+        const stopped = new TestFailure({ reason: "stopped" })
         assert.strictEqual(
           yield* Effect.flip(
-            tick((tx, request) => submitScheduled(tx, request).pipe(Effect.andThen(Effect.fail("stopped"))))
+            tick((tx, request) => submitScheduled(tx, request).pipe(Effect.andThen(Effect.fail(stopped))))
           ),
-          "stopped"
+          stopped
         )
         assert.isEmpty(yield* history(principal, schedule.id))
         assert.strictEqual((yield* list(principal))[0].nextAt, schedule.nextAt)

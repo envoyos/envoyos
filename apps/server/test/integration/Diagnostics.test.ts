@@ -20,6 +20,7 @@ import { createServer } from "node:http"
 
 import { emitInstalled, InstalledWindows } from "../../src/modules/telemetry/Installed.ts"
 import { traceTree } from "../../src/modules/telemetry/TraceTree.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 
 const settings = (values: Record<string, string>) =>
   Layer.fresh(TelemetryConfig.layer).pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values))))
@@ -174,7 +175,10 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     assert.notInclude(visible, "Workflows.deliver")
     assert.notInclude(visible, "Notifications.poll")
     assert.include(visible, "Notifications.deliver")
-    yield* Effect.fail("poll failed").pipe(Effect.withSpan("Workflows.deliver"), Effect.ignore)
+    yield* Effect.fail(new TestFailure({ reason: "poll failed" })).pipe(
+      Effect.withSpan("Workflows.deliver"),
+      Effect.ignore
+    )
     assert.include(
       (yield* read({ kind: "search", mode: "failures" })).rows.map((row) => row.operation),
       "Workflows.deliver"

@@ -17,6 +17,7 @@ import {
   accessShares
 } from "../../src/modules/system/AccessInventory.ts"
 import { asRequest, type RequestValues } from "../fixtures/Request.ts"
+import { TestFailure } from "../fixtures/TestFailure.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 type AccessList = (before: string | undefined) => Effect.Effect<
@@ -46,6 +47,7 @@ const seeded = Effect.fnUntraced(function*<A, E, R>(use: (seeded: Seeded) => Eff
   }))
   const expected = rows.toSorted((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id)).map((row) => row.id)
 
+  const abort = new TestFailure({ reason: "rollback" })
   const rollback = yield* Effect.flip(
     Effect.flatMap(Database, (db) =>
       db.transaction((tx) =>
@@ -123,11 +125,11 @@ const seeded = Effect.fnUntraced(function*<A, E, R>(use: (seeded: Seeded) => Eff
           })))
 
           yield* use({ call, owner, expected })
-          return yield* Effect.fail("rollback" as const)
+          return yield* abort
         })
       )).pipe(Effect.provide(runtime))
   )
-  assert.strictEqual(rollback, "rollback")
+  assert.strictEqual(rollback, abort)
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {

@@ -652,7 +652,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
     }))
 
-  // The two cases below advance the shared test clock, so they stay last.
   it.effect("renews the step lease while a model turn runs past the lease", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

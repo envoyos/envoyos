@@ -117,7 +117,13 @@ export const invocations = mcp.table(
   ]
 )
 
-/** @internal */
+/**
+ * Pending consent requests, keyed by the digest of their single-use handle.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const requests = mcp.table("requests", {
   digest: text().primaryKey(),
   audience: text().notNull(),
@@ -129,7 +135,13 @@ export const requests = mcp.table("requests", {
   expires: epochMillis().notNull()
 }, (t) => [index("mcp_request_expiry").on(t.expires)])
 
-/** @internal */
+/**
+ * Refresh token digests per client. A spent token stays so its reuse can revoke the grant.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const refreshTokens = mcp.table("refresh_tokens", {
   digest: text().primaryKey(),
   client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),

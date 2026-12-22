@@ -18,7 +18,14 @@ import { randomUUID } from "node:crypto"
 import { Current, recheck } from "./Access.ts"
 import { clients } from "./Schema.ts"
 
-/** @internal */
+/**
+ * Lists every tool, resource, prompt, skill and setup request that active, healthy installations expose over MCP,
+ * keeping only those their grants allow.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
   const rows = yield* tx.select().from(installations).where(
     and(
@@ -31,9 +38,12 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
 
   const tools = rows.flatMap(({ id, revision, slug, grants, release: { manifest } }) => {
     if (!grants.includes("mcp.tools") || !grants.includes("jobs.run")) return []
+
     return (manifest.tools ?? []).flatMap((tool) => {
       const job = manifest.jobs?.find((j) => j.name === tool.job)
-      if (!job || job.capabilities?.some((cap) => !grants.includes(cap))) return []
+
+      if (!job || job.capabilities?.some((capability) => !grants.includes(capability))) return []
+
       return [{
         app: id,
         revision,
@@ -47,6 +57,7 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
   })
   const content = rows.flatMap(({ id: app, revision, slug, grants, release: { manifest: { mcp } } }) => {
     const base = { app, revision, access: "read" as const }
+
     return [
       ...(grants.includes("mcp.resources") ? mcp?.resources ?? [] : []).map((item) => ({
         ...base,
@@ -84,6 +95,7 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
       })) :
       []
   )
+
   return [...tools, ...content, ...setup]
 })
 
@@ -97,7 +109,14 @@ const permits = (
     (scope.native === "write" || scope.native === "read" && entry.access === "read")
   )
 
-/** @internal */
+/**
+ * Whether an unrevoked, unexpired client of this owner may call the named installed tool with the stated write
+ * access, and MCP is not blocked for the application. Locks the client row for share.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const allowedTool = Effect.fnUntraced(
   function*(tx: Transaction, app: string, owner: OwnerId, proof: { client: string; tool: string; write: boolean }) {
     const now = yield* Clock.currentTimeMillis
@@ -111,6 +130,7 @@ export const allowedTool = Effect.fnUntraced(
     ).for("share")
 
     if (!client || (yield* blocked(tx, "mcp", [app]))) return false
+
     return (yield* catalogue(tx)).some((entry) =>
       entry.app === app && entry.name === proof.tool &&
       (entry.access === "write") === proof.write && permits(client.scopes, entry)
@@ -125,17 +145,24 @@ export const allowedTool = Effect.fnUntraced(
  */
 export const visibleTo = Effect.fnUntraced(function*(client: Current["Service"]) {
   if (!client.scopes.some((s) => s.revision !== undefined)) return []
+
   const db = yield* Database
+
   return (yield* db.transaction(catalogue)).filter((entry) => entry.kind === "Tool").filter((entry) =>
     permits(client.scopes, entry)
   )
 })
 
-/** @internal */
+/**
+ * Lists the current client's installed tools as MCP tool definitions, with their job's input and output schemas.
+ * @internal
+ */
 export const discover = Effect.gen(function*() {
   const tools = yield* visibleTo(yield* Current)
+
   return yield* Effect.forEach(tools, (entry) => Effect.gen(function*() {
     const decode = Schema.decodeUnknownEffect(McpSchema.ToolJson)
+
     return new McpSchema.Tool({
       name: entry.name,
       description: entry.description,

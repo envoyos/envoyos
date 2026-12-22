@@ -22,7 +22,9 @@ const metadata = Schema.Struct({
 const document = Effect.fnUntraced(function*(client: string) {
   const url = new URL(client)
   const target = yield* destination(url).pipe(Effect.orElseSucceed(() => undefined))
+
   if (!target) return
+
   // No redirects, ambient credentials or second DNS lookup.
   const body = yield* Effect.callback<string | undefined>((resume, signal) => {
     const outgoing = (target.local ? http : https)({
@@ -36,12 +38,15 @@ const document = Effect.fnUntraced(function*(client: string) {
     }, (response) => {
       const chunks: Array<Buffer> = []
       let size = 0
+
       response.on("error", () => resume(Effect.succeed(undefined)))
+
       if (response.statusCode !== 200 || !/^application\/json(?:;|$)/i.test(response.headers["content-type"] ?? "")) {
         response.destroy()
         resume(Effect.succeed(undefined))
         return
       }
+
       response.on("data", (chunk: Buffer) => {
         size += chunk.length
         if (size > 32768) {
@@ -51,10 +56,13 @@ const document = Effect.fnUntraced(function*(client: string) {
       })
       response.on("end", () => resume(Effect.succeed(Buffer.concat(chunks).toString("utf8"))))
     })
+
     outgoing.on("error", () => resume(Effect.succeed(undefined)))
     outgoing.end()
   }).pipe(Effect.timeout("4 seconds"), Effect.orElseSucceed(() => undefined))
+
   if (!body) return
+
   return Schema.decodeUnknownOption(Schema.fromJsonString(metadata))(body).pipe(
     (option) => option._tag === "Some" ? option.value : undefined
   )
@@ -66,30 +74,46 @@ const identify = Effect.fnUntraced(function*(
   redirect: string
 ) {
   const target = URL.parse(redirect)
+
   if (
     !target || target.href !== redirect || target.username || target.password || redirect.includes("#") ||
     ["code", "state", "error", "iss"].some((key) => target.searchParams.has(key))
   ) return
+
   const loopback = target.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(target.hostname) && !!target.port
+
   if (client === "envoyos-desktop") {
     return loopback && target.pathname === "/callback" && !target.search ? "Local desktop client" : undefined
   }
+
   const url = URL.parse(client)
+
   if (
     !url || url.href !== client || url.protocol !== "https:" || url.port || url.username || url.password ||
     url.search || url.hash ||
     url.pathname === "/" || !url.hostname.includes(".") || isIP(url.hostname) || url.hostname.startsWith("[") ||
     (target.protocol !== "https:" && !loopback)
   ) return
-  const info = yield* Cache.get(documents, client)
-  if (info?.client_id === client && info.redirect_uris.includes(redirect)) return info.client_name
+
+  const published = yield* Cache.get(documents, client)
+
+  if (published?.client_id === client && published.redirect_uris.includes(redirect)) return published.client_name
 })
 
 const headers = { "cache-control": "no-store", pragma: "no-cache", "referrer-policy": "no-referrer" }
 const error = (error: string, status = 400) => HttpServerResponse.jsonUnsafe({ error }, { headers, status })
 const duplicate = (params: URLSearchParams) => new Set(params.keys()).size !== params.size
 
-/** @internal */
+/**
+ * Serves protected resource and authorization server metadata, the browser authorize endpoint and the public-client
+ * token endpoint for `audience`. Authorize sends the browser to Console's consent page on `consoleOrigin`. Client
+ * metadata documents are fetched without redirects or credentials and cached for five minutes, or one minute when
+ * unavailable.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const authorizationRoutes = (audience: string, consoleOrigin: string) =>
   Layer.unwrap(Effect.gen(function*() {
     // Repeated authorize requests for one client reuse its document instead of fetching it again.
@@ -118,18 +142,25 @@ function routes(
     const clientId = query.get("client_id")
     const redirect = query.get("redirect_uri")
     const challenge = query.get("code_challenge")
+
     if (
       request.url.length > 8192 || duplicate(query) || !clientId || !redirect ||
       query.get("response_type") !== "code" || query.get("resource") !== audience ||
       query.get("code_challenge_method") !== "S256" || !challenge || !/^[\w-]{43}$/.test(challenge)
     ) return error("invalid_request")
     if (query.get("scope")) return error("invalid_scope")
+
     const name = yield* identify(documents, clientId, redirect)
+
     if (!name) return error("invalid_client")
+
     const nonce = yield* begin({ audience, name, clientId, redirect, challenge, state: query.get("state") })
+
     if (!nonce) return error("temporarily_unavailable", 503)
+
     const destination = new URL("/mcp", consoleOrigin)
     destination.searchParams.set("authorize", nonce)
+
     return HttpServerResponse.redirect(destination.href, { headers, status: 303 })
   }).pipe(
     Effect.tapCause((cause) => Effect.logError("MCP authorization failed", cause)),
@@ -137,22 +168,28 @@ function routes(
   )
   const token = Effect.gen(function*() {
     const request = yield* HttpServerRequest.HttpServerRequest
+
     if (
       request.headers.cookie || request.headers.authorization ||
       !/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers["content-type"] ?? "")
     ) return error("invalid_request")
+
     const body = yield* request.text
     const params = new URLSearchParams(body)
+
     if (body.length > 8192 || duplicate(params) || params.has("client_secret") || params.has("client_assertion")) {
       return error("invalid_request")
     }
     if (params.get("scope")) return error("invalid_scope")
+
     const grant = yield* exchange(audience, params)
+
     return grant ? HttpServerResponse.jsonUnsafe(grant, { headers }) : error("invalid_grant")
   }).pipe(
     Effect.tapCause((cause) => Effect.logError("MCP token exchange failed", cause)),
     Effect.catch(() => Effect.succeed(error("temporarily_unavailable", 503)))
   )
+
   return Layer.mergeAll(
     HttpRouter.add("GET", "/.well-known/oauth-protected-resource/mcp", resource),
     HttpRouter.add("GET", "/.well-known/oauth-protected-resource", resource),

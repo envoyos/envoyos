@@ -51,7 +51,12 @@ function declaration(entry: Entry) {
   }
 }
 
-/** @internal */
+/**
+ * Builds `attach`, a layer that hands the running MCP server to the registry, and `prepare`, which registers the
+ * installed resources, prompts and skills a client's scopes select the first time any client selects them, and
+ * returns the content keys those scopes may see. Each registration rechecks the client when it is read.
+ * @internal
+ */
 export const contentRegistry = Effect.gen(function*() {
   const db = yield* Database
   const ready = yield* Deferred.make<McpServer.McpServer["Service"]>()
@@ -62,29 +67,42 @@ export const contentRegistry = Effect.gen(function*() {
   }))
   const prepare = Effect.fnUntraced(function*(scopes: Current["Service"]["scopes"]) {
     const visible = new Set<string>()
+
     if (!scopes.some((scope) => scope.content?.length)) return visible
+
     const registry = yield* Deferred.await(ready)
     const entries = yield* db.transaction(catalogue)
+
     for (const entry of entries) {
       if (entry.kind === "Tool" || entry.kind === "Setup") continue
+
       const { app, revision, name } = entry
       const key = app + "/" + revision + "/" + name
+
       if (!scopes.some((scope) => scope.app === app && scope.revision === revision && scope.content?.includes(name))) {
         continue
       }
+
       visible.add(key)
+
       if (registered.has(key)) continue
+
       yield* lock.withPermits(1)(Effect.gen(function*() {
         if (registered.has(key)) return
+
         const gate = McpServer.visibility(({ method }) =>
           Effect.gen(function*() {
             const identity = yield* Effect.serviceOption(Current)
+
             if (identity._tag === "None" || !identity.value.content.has(key)) return false
+
             // A list visits every registration. Its visibility snapshot was built once for this request.
             if (!method.endsWith("/list")) yield* recheck(identity.value).pipe(Effect.provideService(Database, db))
+
             return true
           }).pipe(Effect.mapError(unavailable))
         )
+
         // Don't capture the first caller's request services in a shared registration.
         yield* declaration(entry).pipe(
           // oxlint-disable-next-line envoyos/no-call-provide -- Each entry registers once, behind its own gate.
@@ -93,10 +111,13 @@ export const contentRegistry = Effect.gen(function*() {
           Effect.scoped,
           Effect.updateContext((_: Context.Context<never>) => Context.make(McpServer.McpServer, registry))
         )
+
         registered.add(key)
       }))
     }
+
     return visible
   })
+
   return { attach, prepare }
 })

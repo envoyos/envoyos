@@ -32,7 +32,6 @@ const summary = (row: typeof Tables.clients.$inferSelect) => ({
   clientId: row.clientId,
   lastUsed: row.lastUsed,
   audience: row.audience,
-
   created: row.created,
   expires: row.expires,
   revoked: row.revoked
@@ -59,6 +58,7 @@ export const approve = Effect.fn("Mcp.approve")(
     const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
 
     if (unique.size !== grants.length) return yield* reject("Invalid")
+
     const selected = new Set(input.scopes.map((scope) => scope.app))
 
     if (!selected.size || selected.size !== input.scopes.length || grants.some((g) => !selected.has(g.app))) {
@@ -71,19 +71,25 @@ export const approve = Effect.fn("Mcp.approve")(
       const consent = yield* pending(tx, audience, request, true)
       const entries = yield* catalogue(tx)
       const scopes = []
+
       for (const scope of input.scopes) {
         if (!principal.apps.includes(scope.app)) return yield* reject("Denied")
+
         const installed = Schema.is(Uuid)(scope.app)
           ? yield* asPrincipal(active(scope.app))
           : undefined
+
         if (installed && scope.revision !== undefined && installed.revision !== scope.revision) {
           return yield* reject("Conflict")
         }
+
         scopes.push(installed ? { ...scope, revision: installed.revision } : scope)
+
         const connected = grants.some((g) => g.app === scope.app)
         const tools = scope.tools ?? []
         const content = scope.content ?? []
         const available = entries.filter((t) => t.app === scope.app && t.revision === scope.revision)
+
         if (
           !connected && (scope.resources || scope.prompts || !(tools.length || content.length)) ||
           !!scope.native !== !!tools.length ||
@@ -268,8 +274,10 @@ export const listTools = Effect.fn("Mcp.listTools")(function*(principal: Princip
     [...new Set(rows.map((row) => row.app))],
     Effect.fnUntraced(function*(app) {
       const entries = yield* Tools.list(principal, app, rows.filter((row) => row.app === app))
+
       return entries.map((entry) => ({ ...entry, app }))
     })
   )
+
   return results.flat()
 })

@@ -35,11 +35,17 @@ export class Current extends Context.Service<Current, {
   readonly session?: string
 }>()("@envoyos/mcp/Current") {}
 
-/** @internal */
+/**
+ * Whether every installed-application scope still names an active, healthy, credentialed installation at the
+ * revision the client was approved for. Scopes without a revision always pass.
+ * @internal
+ */
 export const installedScopesCurrent = Effect.fnUntraced(
   function*(db: Transaction | Database["Service"], scopes: Current["Service"]["scopes"]) {
     const installed = scopes.filter((scope) => scope.revision !== undefined)
+
     if (!installed.length) return true
+
     const rows = yield* db.select({ id: installations.id, revision: installations.revision }).from(installations).where(
       and(
         inArray(installations.id, installed.map((scope) => scope.app).filter(Schema.is(InstallationId))),
@@ -49,6 +55,7 @@ export const installedScopesCurrent = Effect.fnUntraced(
         isNotNull(installations.credential)
       )
     )
+
     return installed.every((scope) => rows.some((row) => row.id === scope.app && row.revision === scope.revision))
   }
 )

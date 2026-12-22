@@ -297,7 +297,10 @@ export const hostOf = (cast: Cast, now: number): Host => {
     offline: false,
     checkedAt: now,
     domain: homeAddress.domain,
-    setup: { method: "portable", routing: "explicit", hosts: hostsFor(homeAddress, slugs) },
+    // A fresh install's agent has not reported how it was installed, so the setup guide asks the owner.
+    ...cast.scenario === "fresh" ? {} : {
+      setup: { method: "portable", routing: "explicit", hosts: hostsFor(homeAddress, slugs) }
+    },
     capacity: 64,
     review: null,
     managed,

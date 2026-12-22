@@ -154,6 +154,61 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
       }).pipe(Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
     }))
 
+  it.effect("lists only the newest non-deprecated version of each operation provided to MCP", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const grants = ["jobs.run", "mcp.tools"]
+        const job = (name: string) =>
+          Jobs.make({
+            name,
+            version: 1,
+            timeout: 60000,
+            attempts: 1,
+            concurrency: 1,
+            input: Schema.Struct({ title: Schema.String }),
+            output: Schema.Struct({ id: Schema.String })
+          })
+        const operation = {
+          title: "Look up",
+          description: "Look up a note",
+          risk: "read" as const,
+          audiences: ["mcp" as const]
+        }
+        const { db, installation } = yield* seedInstallation({
+          slug: "notes",
+          grants,
+          features: ["postgres"],
+          manifest: {
+            capabilities: { required: grants, optional: [] },
+            jobs: [job("notes.lookup_v1"), job("notes.lookup_v2"), job("notes.lookup_v3"), job("notes.share")],
+            provides: [
+              { ...operation, name: "lookup", version: 1, job: "notes.lookup_v1" },
+              { ...operation, name: "lookup", version: 2, job: "notes.lookup_v2" },
+              {
+                ...operation,
+                name: "lookup",
+                version: 3,
+                job: "notes.lookup_v3",
+                deprecated: { message: "Withdrawn" }
+              },
+              { ...operation, name: "share", version: 1, job: "notes.share", audiences: ["apps"] }
+            ]
+          }
+        })
+
+        const tools = (yield* db.transaction(Installed.catalogue)).filter((entry) =>
+          entry.app === installation.id && entry.kind === "Tool"
+        )
+
+        assert.deepStrictEqual(
+          tools.map((entry) => [entry.name, entry.kind === "Tool" ? entry.job.name : undefined]),
+          [[installation.slug + ".lookup", "notes.lookup_v2"]]
+        )
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("lists and calls an installed tool over HTTP while the app's worker runs the job", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

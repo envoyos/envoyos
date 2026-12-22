@@ -569,6 +569,8 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
 
 previewTest("Home signs in with a passkey", async ({ page }) => {
   await page.goto(auth + "/auth?preview=owner")
+  // The panel's shortcut listens once the preview has started, which the pill shows.
+  await expect(page.getByRole("button", { name: /^Preview controls/ })).toBeVisible()
   await page.keyboard.press("Control+.")
   const panel = page.getByRole("dialog", { name: "Preview" })
   await panel.getByRole("button", { name: "Go to", exact: true }).click()

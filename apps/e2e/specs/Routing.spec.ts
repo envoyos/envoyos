@@ -94,8 +94,10 @@ previewTest("Console loads a sidebar destination while the pointer rests on it",
   })
   await expect(data).toBeVisible()
 
-  // Vite serves the split route module in development and a hashed chunk in a build.
-  const chunk = page.waitForRequest((request) => /\/database(\.tsx\?tsr-split|-[\w-]+\.js$)/.test(request.url()))
+  // Vite serves the split route module in development and a hashed chunk in a build, under `preview-` in preview.
+  const chunk = page.waitForRequest((request) =>
+    /\/(preview-)?database(\.tsx\?tsr-split|-[\w-]+\.js$)/.test(request.url())
+  )
   await data.hover()
   await chunk
 

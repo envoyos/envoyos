@@ -21,7 +21,15 @@ import { revokeWorkspaces } from "./Workspaces.ts"
  */
 export { demoAllowed, guestActive } from "./Invitations.ts"
 
-const deviceOps: ReadonlySet<string> = new Set(["pair", "poll", "inspect", "approve", "devices", "rotate", "revoke"])
+const deviceOperations: ReadonlySet<string> = new Set([
+  "pair",
+  "poll",
+  "inspect",
+  "approve",
+  "devices",
+  "rotate",
+  "revoke"
+])
 
 /**
  * Routes delegated access commands to device or invitation operations.
@@ -30,8 +38,10 @@ const deviceOps: ReadonlySet<string> = new Set(["pair", "poll", "inspect", "appr
  * @category running
  * @since 0.0.1
  */
-export const access = Effect.fnUntraced(function*(op: string, input: unknown) {
-  return deviceOps.has(op) ? yield* deviceAccess(op, input) : yield* invitationAccess(op, input)
+export const access = Effect.fnUntraced(function*(operation: string, input: unknown) {
+  return deviceOperations.has(operation)
+    ? yield* deviceAccess(operation, input)
+    : yield* invitationAccess(operation, input)
 })
 
 /**

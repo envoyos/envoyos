@@ -29,7 +29,9 @@ export class PasswordBusy extends Schema.TaggedError<PasswordBusy>()("PasswordBu
 /**
  * Hashing slots shared by every password check in this process. Tests take them to hold the hasher busy.
  *
- * @internal
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
  */
 export const passwordSlots = Semaphore.makeUnsafe(2)
 

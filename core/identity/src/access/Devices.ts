@@ -243,8 +243,8 @@ export const revokeDevice = Effect.fnUntraced(function*(input: unknown) {
  * @category running
  * @since 0.0.1
  */
-export const deviceAccess = Effect.fnUntraced(function*(op: string, input: unknown) {
-  switch (op) {
+export const deviceAccess = Effect.fnUntraced(function*(operation: string, input: unknown) {
+  switch (operation) {
     case "pair":
       return yield* pair(input)
     case "poll":
@@ -253,7 +253,7 @@ export const deviceAccess = Effect.fnUntraced(function*(op: string, input: unkno
       return yield* listDevices()
     case "inspect":
     case "approve":
-      return yield* reviewPairing(input, op === "approve")
+      return yield* reviewPairing(input, operation === "approve")
     case "rotate":
       return yield* rotateDevice(input)
     case "revoke":

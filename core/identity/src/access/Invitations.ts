@@ -17,7 +17,6 @@ import { randomUUID } from "node:crypto"
 
 import { audit, CurrentActor, RequestContext } from "../Contract.ts"
 import { guests, invitationRoles, invitations } from "./Schema.ts"
-
 import { activate, narrow, permits, revokeWorkspaces } from "./Workspaces.ts"
 
 /**
@@ -295,7 +294,7 @@ export const disableGuest = Effect.fnUntraced(function*(input: unknown) {
  * @category mutations
  * @since 0.0.1
  */
-export const settleInvitation = Effect.fnUntraced(function*(op: "confirm" | "cancel", input: unknown) {
+export const settleInvitation = Effect.fnUntraced(function*(operation: "confirm" | "cancel", input: unknown) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const { now } = yield* RequestContext
@@ -312,15 +311,16 @@ export const settleInvitation = Effect.fnUntraced(function*(op: "confirm" | "can
     gt(invitations.expires, now)
   )
   const [grant] = yield* tx.select().from(invitations)
-    .where(and(match, eq(invitations.revoked, false), op === "confirm" ? unconfirmed : undefined)).for("update")
+    .where(and(match, eq(invitations.revoked, false), operation === "confirm" ? unconfirmed : undefined)).for("update")
   if (!grant) return yield* new Missing()
 
-  if (op === "confirm" && !(yield* registeredApp(grant.app))) yield* activate(grant, input)
-  if (op === "cancel") yield* revokeWorkspaces({ id: grant.id })
+  if (operation === "confirm" && !(yield* registeredApp(grant.app))) yield* activate(grant, input)
+  if (operation === "cancel") yield* revokeWorkspaces({ id: grant.id })
   yield* tx.update(invitations).set(
-    op === "confirm" ? { confirmed: true } : { revoked: true, digest: null, revision: grant.revision + 1 }
+    operation === "confirm" ? { confirmed: true } : { revoked: true, digest: null, revision: grant.revision + 1 }
   ).where(match)
-  yield* audit("invitation." + op, grant.id)
+  yield* audit("invitation." + operation, grant.id)
+
   return { id: grant.id }
 })
 
@@ -331,10 +331,10 @@ export const settleInvitation = Effect.fnUntraced(function*(op: "confirm" | "can
  * @category running
  * @since 0.0.1
  */
-export const invitationAccess = Effect.fnUntraced(function*(op: string, input: unknown) {
+export const invitationAccess = Effect.fnUntraced(function*(operation: string, input: unknown) {
   const actor = yield* CurrentActor
 
-  switch (op) {
+  switch (operation) {
     case "claim":
       return yield* claim(input)
     case "invitations":
@@ -350,7 +350,7 @@ export const invitationAccess = Effect.fnUntraced(function*(op: string, input: u
       return yield* disableGuest(input)
     case "confirm":
     case "cancel":
-      return yield* settleInvitation(op, input)
+      return yield* settleInvitation(operation, input)
     default:
       return yield* new Invalid({ field: "operation" })
   }

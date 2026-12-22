@@ -21,7 +21,10 @@ const keys = Schema.fromJsonString(Schema.Struct({
   keys: Schema.Record(version, Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)))
 }))
 
-/** @internal */
+/**
+ * The columns that identify one vault record and bind its ciphertext to that record.
+ * @internal
+ */
 export type Metadata = Pick<typeof vault.$inferSelect, "owner" | "service" | "purpose" | "id" | "version">
 
 /**
@@ -190,12 +193,14 @@ export const keyRing = Effect.fnUntraced(function*(source: Redacted.Redacted<str
 
     return yield* Effect.try({
       try: () => {
-        const buf = Buffer.from(record.ciphertext, "base64")
-        const cipher = createDecipheriv("aes-256-gcm", Redacted.value(key), buf.subarray(0, 12), { authTagLength: 16 })
+        const sealed = Buffer.from(record.ciphertext, "base64")
+        const cipher = createDecipheriv("aes-256-gcm", Redacted.value(key), sealed.subarray(0, 12), {
+          authTagLength: 16
+        })
         cipher.setAAD(associated(record))
-        cipher.setAuthTag(buf.subarray(-16))
+        cipher.setAuthTag(sealed.subarray(-16))
 
-        return Redacted.make(Buffer.concat([cipher.update(buf.subarray(12, -16)), cipher.final()]).toString("utf8"))
+        return Redacted.make(Buffer.concat([cipher.update(sealed.subarray(12, -16)), cipher.final()]).toString("utf8"))
       },
       catch: (cause) => new VaultError({ cause })
     })

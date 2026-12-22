@@ -20,7 +20,11 @@ const read = (action: string) => /\.(read|list)$/.test(action)
 
 type App = InstalledApp
 
-/** @internal */
+/**
+ * Checks that a role may hold `actions` on an app: only distinct actions the release and grants allow, with at
+ * least one read, and only reads for a reader.
+ * @internal
+ */
 export const permits = (app: App, role: string, actions: ReadonlyArray<string>) => {
   const access = app.release?.manifest.access
   return !!access && (role === "reader" || role === "contributor" || (role === "tester" && access.tester)) &&
@@ -41,7 +45,11 @@ const disconnect = Effect.fnUntraced(function*(guest: string, app: string) {
   yield* tx.delete(flows).where(and(inArray(flows.family, ids), like(flows.app, key)))
 })
 
-/** @internal */
+/**
+ * Issues the workspace grant of a confirmed invitation to its guest. Fails `Conflict` when the app's access rules
+ * changed or the guest already holds an active grant.
+ * @internal
+ */
 export const activate = Effect.fnUntraced(function*(row: typeof invitations.$inferSelect, input: unknown) {
   const tx = yield* CurrentTransaction
   const { installed, now } = yield* RequestContext
@@ -78,7 +86,10 @@ export const activate = Effect.fnUntraced(function*(row: typeof invitations.$inf
   })
 })
 
-/** @internal */
+/**
+ * Removes actions from a confirmed invitation and its workspace grant at the expected revision.
+ * @internal
+ */
 export const narrow = Effect.fnUntraced(function*(owner: OwnerId, input: unknown) {
   const tx = yield* CurrentTransaction
   const { now } = yield* RequestContext
@@ -109,7 +120,10 @@ export const narrow = Effect.fnUntraced(function*(owner: OwnerId, input: unknown
   return grant
 })
 
-/** @internal */
+/**
+ * Revokes workspace grants: one grant by id, every grant of a guest along with its sessions, or all grants.
+ * @internal
+ */
 export const revokeWorkspaces = Effect.fnUntraced(function*(scope?: { guest: string } | { id: string }) {
   const tx = yield* CurrentTransaction
 

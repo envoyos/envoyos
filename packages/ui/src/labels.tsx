@@ -16,7 +16,7 @@ import { createContext, type ReactNode, use, useMemo } from "react"
 export interface UiLabels {
   /** "Close", on dialog, drawer, sheet and toast close buttons and in the command footer. */
   readonly close: string
-  /** "Clear", on input and combobox clear buttons. */
+  /** "Clear", on input, combobox and autocomplete clear buttons. */
   readonly clear: string
   /** "Clear search", on a search field's clear button. */
   readonly clearSearch: string
@@ -60,7 +60,7 @@ export interface UiLabels {
   readonly showColumns: string
   /** "Nothing here yet", for an empty table. */
   readonly emptyTable: string
-  /** "No matches", for a table search that finds nothing. */
+  /** "No matches", for a table search or a filter list that finds nothing. */
   readonly noMatches: string
   /** "Nothing matches “<query>”.", under `noMatches`. */
   readonly nothingMatches: (query: string) => string
@@ -118,6 +118,48 @@ export interface UiLabels {
   readonly total: string
   /** "Last <count> samples, minimum <min>, maximum <max>", naming a sparkline that has no label. */
   readonly samples: (count: number, min: number, max: number) => string
+  /** "Choose date", on the date picker's calendar button. */
+  readonly chooseDate: string
+  /** "Clear date", on the date picker's clear button. */
+  readonly clearDate: string
+  /** "Breadcrumb", naming a breadcrumb trail. */
+  readonly breadcrumb: string
+  /** "Hex color", naming the color picker's text field. */
+  readonly hexColor: string
+  /** "Presets", naming the color picker's swatches. */
+  readonly colorPresets: string
+  /** "Add filter", on the collection toolbar's filter button. */
+  readonly addFilter: string
+  /** "Add another filter", on the small plus after applied filters. */
+  readonly addAnotherFilter: string
+  /** "Edit <label> filter", on an applied filter's summary. */
+  readonly editFilter: (label: string) => string
+  /** "Remove <label> filter", on an applied filter's remove button. */
+  readonly removeFilter: (label: string) => string
+  /** "is", an applied filter's default include choice. */
+  readonly filterIs: string
+  /** "is not", an applied filter's default exclude choice. */
+  readonly filterIsNot: string
+  /** "<label> (<count>)", a filter menu's trigger with more than one choice picked. */
+  readonly pickedCount: (label: string, count: number) => string
+  /** "Display options", on the collection toolbar's display button and its popover. */
+  readonly displayOptions: string
+  /** "Layout", naming the layout picker. */
+  readonly layout: string
+  /** "Table", "Board" and "Timeline", the layout picker's choices. */
+  readonly layoutTable: string
+  readonly layoutBoard: string
+  readonly layoutTimeline: string
+  /** "No grouping fields available", on a board choice the collection cannot show. */
+  readonly noGroupingFields: string
+  /** "No date fields available", on a timeline choice the collection cannot show. */
+  readonly noDateFields: string
+  /** "Display properties", naming the property picker. */
+  readonly displayProperties: string
+  /** "Reset", on the display options' reset button. */
+  readonly reset: string
+  /** "Reset to default", naming that button. */
+  readonly resetToDefault: string
 }
 
 // Defaults live beside each component, so a landing pays only for the text its own components use.

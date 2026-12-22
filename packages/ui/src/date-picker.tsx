@@ -17,6 +17,7 @@ import { CalendarIcon, XIcon } from "./icons.tsx"
 
 import { CalendarBody } from "./calendar.tsx"
 import { useHapticHandler } from "./haptics.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { floatingSurface, POPUP_OFFSET } from "./lib/overlays-styles.ts"
@@ -112,7 +113,7 @@ const iconButton =
   "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink focus-ring"
 
 /**
- * An icon button that opens the calendar. Its label defaults to "Choose date".
+ * An icon button that opens the calendar. Its label defaults to the `chooseDate` label, "Choose date".
  * @category components
  * @stability unstable
  * @since 0.0.1
@@ -121,9 +122,10 @@ export function DatePickerTrigger({
   className,
   ...props
 }: ClassNameProp<Omit<ComponentProps<typeof DatePickerTriggerPrimitive>, "children">>) {
+  const labels = useUiLabels()
   return (
     <DatePickerTriggerPrimitive
-      aria-label="Choose date"
+      aria-label={labels.chooseDate ?? "Choose date"}
       {...props}
       className={cn(
         iconButton,
@@ -137,7 +139,8 @@ export function DatePickerTrigger({
 }
 
 /**
- * An icon button that clears the value. It stays invisible while the field is empty, and its label defaults to "Clear date".
+ * An icon button that clears the value. It stays invisible while the field is empty, and its label defaults to the
+ * `clearDate` label, "Clear date".
  * @category components
  * @stability unstable
  * @since 0.0.1
@@ -146,9 +149,10 @@ export function DatePickerClear({
   className,
   ...props
 }: ClassNameProp<Omit<ComponentProps<typeof DatePickerClearPrimitive>, "children">>) {
+  const labels = useUiLabels()
   return (
     <DatePickerClearPrimitive
-      aria-label="Clear date"
+      aria-label={labels.clearDate ?? "Clear date"}
       {...props}
       className={cn(
         iconButton,

@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger
 } from "./dropdown-menu.tsx"
 import { ChevronDownIcon, PlusIcon, X } from "./icons.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { useMediaQuery } from "./lib/media-query.ts"
 import { ViewIcon } from "./view-icon.tsx"
@@ -152,6 +153,7 @@ export function toggleFilter(values: ReadonlyArray<string>, value: string) {
  */
 export function FilterMenu(props: FilterChoicesProps & { readonly all: string }) {
   const { label, options, value, all, renderOption = plain } = props
+  const labels = useUiLabels()
   const picked = value.map((item) => optionOf(options, item))
   const [first] = picked
 
@@ -162,7 +164,11 @@ export function FilterMenu(props: FilterChoicesProps & { readonly all: string })
         aria-label={label + ", " + (picked.length ? picked.map((option) => option.label).join(", ") : all)}
         className={trigger}
       >
-        {first === undefined ? all : picked.length === 1 ? renderOption(first) : label + " (" + picked.length + ")"}
+        {first === undefined ?
+          all :
+          picked.length === 1 ?
+          renderOption(first) :
+          labels.pickedCount?.(label, picked.length) ?? label + " (" + picked.length + ")"}
         <ChevronDownIcon size={12} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -181,6 +187,7 @@ export function FilterMenu(props: FilterChoicesProps & { readonly all: string })
 export function FilterChoices(
   { label, options, value, onValueChange, all, selectedFirst = false, renderOption = plain }: FilterChoicesProps
 ) {
+  const labels = useUiLabels()
   const [term, setTerm] = useState("")
   const known = new Set(options.map((option) => option.value))
   const filtered = [...options, ...value.filter((item) => !known.has(item)).map((item) => optionOf(options, item))]
@@ -223,7 +230,7 @@ export function FilterChoices(
           </>
         )
         : filtered.map(choice)}
-      {!filtered.length && <p className="px-2 py-3 text-xs text-fg-muted">No matches</p>}
+      {!filtered.length && <p className="px-2 py-3 text-xs text-fg-muted">{labels.noMatches ?? "No matches"}</p>}
     </DropdownMenuGroup>
   )
 }
@@ -256,18 +263,23 @@ export const filterSurface = "w-[181px] min-w-0 [&_[role^=menuitem]]:rounded-md"
  * @since 0.0.1
  */
 export function FilterChip(
-  { label, positive = "is", negative = "is not", excluded, onExclude, onRemove, summary, children, className }: {
-    readonly label: string
-    readonly positive?: string
-    readonly negative?: string
-    readonly excluded: boolean
-    readonly onExclude: (value: boolean) => void
-    readonly onRemove: () => void
-    readonly summary: ReactNode
-    readonly children: ReactNode
-    readonly className?: string
-  }
+  { label, positive: ownPositive, negative: ownNegative, excluded, onExclude, onRemove, summary, children, className }:
+    {
+      readonly label: string
+      readonly positive?: string
+      readonly negative?: string
+      readonly excluded: boolean
+      readonly onExclude: (value: boolean) => void
+      readonly onRemove: () => void
+      readonly summary: ReactNode
+      readonly children: ReactNode
+      readonly className?: string
+    }
 ) {
+  const labels = useUiLabels()
+  const positive = ownPositive ?? labels.filterIs ?? "is"
+  const negative = ownNegative ?? labels.filterIsNot ?? "is not"
+
   return (
     <div className="inline-flex h-6 text-xs max-w-full divide-x-[0.5px] divide-border-strong overflow-hidden rounded-md border-[0.5px] border-border-strong bg-field font-normal">
       <span className="flex shrink-0 items-center px-1.5">{label}</span>
@@ -291,7 +303,7 @@ export function FilterChip(
       <DropdownMenu>
         <DropdownMenuTrigger
           bare
-          aria-label={"Edit " + label + " filter"}
+          aria-label={labels.editFilter?.(label) ?? "Edit " + label + " filter"}
           className={cn(segment, "max-w-56 overflow-hidden")}
         >
           {summary}
@@ -303,7 +315,7 @@ export function FilterChip(
       <button
         type="button"
         className={cn(segment, "shrink-0 text-fg-muted hover:text-fg")}
-        aria-label={"Remove " + label + " filter"}
+        aria-label={labels.removeFilter?.(label) ?? "Remove " + label + " filter"}
         onClick={onRemove}
       >
         <X size={13} />
@@ -333,12 +345,15 @@ export function AddFilterMenu({ children, secondary = false, title, ...state }: 
   readonly onOpenChange?: (open: boolean) => void
   readonly title?: string
 }) {
+  const labels = useUiLabels()
+  const name = secondary ? labels.addAnotherFilter ?? "Add another filter" : labels.addFilter ?? "Add filter"
+
   return (
     <DropdownMenu presentation={useFilterPresentation()} {...state}>
       <DropdownMenuTrigger
         bare
-        aria-label={secondary ? "Add another filter" : "Add filter"}
-        title={title ?? (secondary ? "Add another filter" : "Add filter")}
+        aria-label={name}
+        title={title ?? name}
         className={secondary ? "grid size-6 place-items-center rounded-md text-fg-muted hover:bg-hover" : toolButton}
       >
         {secondary ? <PlusIcon size={14} /> : <ViewIcon name="filter" size={14} />}

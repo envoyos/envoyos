@@ -21,6 +21,7 @@ import {
 import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { useHapticHandler } from "./haptics.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
@@ -87,8 +88,8 @@ export type AutocompleteInputProps = ClassNameProp<ComponentProps<typeof Autocom
 }
 
 /**
- * Text field shell with an optional leading search icon and a clear button. The clear button is labeled "Clear"
- * and shows only when there is text. The popup anchors to this shell.
+ * Text field shell with an optional leading search icon and a clear button. The clear button is labeled "Clear",
+ * or the `clear` label, and shows only when there is text. The popup anchors to this shell.
  * @category components
  * @stability unstable
  * @since 0.0.1
@@ -101,6 +102,7 @@ export function AutocompleteInput({
   ...props
 }: AutocompleteInputProps) {
   const anchor = useFieldAnchor()
+  const labels = useUiLabels()
   return (
     <div
       ref={anchor?.setField}
@@ -122,7 +124,7 @@ export function AutocompleteInput({
       {clearable ?
         (
           <AutocompleteClearPrimitive
-            aria-label="Clear"
+            aria-label={labels.clear ?? "Clear"}
             className="-me-2 grid size-6 pointer-coarse:size-9 shrink-0 animate-pop-in place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink focus-ring motion-reduce:animate-none"
           >
             <XIcon aria-hidden="true" className="size-4" />

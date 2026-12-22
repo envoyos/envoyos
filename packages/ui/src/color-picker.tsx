@@ -15,6 +15,7 @@ import {
   ColorPickerSwatchItem
 } from "@ui-sdk/react/color-picker"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 
@@ -78,6 +79,7 @@ export function ColorPicker(
   { value, onValueChange, "aria-label": label, swatches = PALETTE, className, disabled = false }: ColorPickerProps
 ) {
   const fill = useMemo(() => ({ backgroundColor: value }), [value])
+  const labels = useUiLabels()
   return (
     <Popover>
       <PopoverTrigger
@@ -100,12 +102,12 @@ export function ColorPicker(
           <div className="flex items-center justify-between gap-2 text-xs font-medium">
             <span className="truncate">{label}</span>
             <ColorPickerInput
-              aria-label="Hex color"
+              aria-label={labels.hexColor ?? "Hex color"}
               spellCheck={false}
               className="field-surface h-(--control-md) w-24 rounded-md bg-panel px-3 font-mono text-[13px] text-fg shadow-hairline outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)]"
             />
           </div>
-          <ColorPickerSwatches aria-label="Presets" className="grid grid-cols-5 gap-1.5">
+          <ColorPickerSwatches aria-label={labels.colorPresets ?? "Presets"} className="grid grid-cols-5 gap-1.5">
             {swatches.map((swatch) => (
               <ColorPickerSwatchItem
                 key={swatch.value}

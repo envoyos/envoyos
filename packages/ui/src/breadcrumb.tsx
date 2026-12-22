@@ -7,19 +7,20 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { ChevronRightIcon, MoreHorizontalIcon } from "./icons.tsx"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 /**
- * The `nav` landmark that wraps a breadcrumb trail. It is labeled "Breadcrumb" unless you pass `aria-label`.
+ * The `nav` landmark that wraps a breadcrumb trail. It is labeled "Breadcrumb", or the `breadcrumb` label, unless you
+ * pass `aria-label`.
  * @category components
  * @stability unstable
  * @since 0.0.1
  */
-export function Breadcrumb({
-  "aria-label": label = "Breadcrumb",
-  ...props
-}: ComponentProps<"nav">) {
-  return <nav aria-label={label} {...props} />
+export function Breadcrumb({ "aria-label": label, ...props }: ComponentProps<"nav">) {
+  const labels = useUiLabels()
+
+  return <nav aria-label={label ?? labels.breadcrumb ?? "Breadcrumb"} {...props} />
 }
 
 /**

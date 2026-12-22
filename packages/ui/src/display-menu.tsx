@@ -7,6 +7,7 @@ import type { ReactNode } from "react"
 
 import { type MenuOption, toggleFilter, toolButton } from "./filter-menu.tsx"
 import { TableIcon } from "./icons.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 import { ViewIcon } from "./view-icon.tsx"
@@ -39,8 +40,20 @@ export function LayoutPicker(
     readonly timeline?: boolean
   }
 ) {
+  const labels = useUiLabels()
+  const names: Record<ViewLayout, string> = {
+    Table: labels.layoutTable ?? "Table",
+    Board: labels.layoutBoard ?? "Board",
+    Timeline: labels.layoutTimeline ?? "Timeline"
+  }
+
   return (
-    <div className="-mx-1.5 flex gap-1.5" role="group" data-slot="layout-picker" aria-label="Layout">
+    <div
+      className="-mx-1.5 flex gap-1.5"
+      role="group"
+      data-slot="layout-picker"
+      aria-label={labels.layout ?? "Layout"}
+    >
       {layouts.map(([name, icon]) => (
         <button
           key={name}
@@ -48,15 +61,15 @@ export function LayoutPicker(
           aria-pressed={value === name}
           disabled={name === "Board" ? !board : name === "Timeline" && !timeline}
           title={name === "Board" && !board
-            ? "No grouping fields available"
+            ? labels.noGroupingFields ?? "No grouping fields available"
             : name === "Timeline" && !timeline
-            ? "No date fields available"
+            ? labels.noDateFields ?? "No date fields available"
             : undefined}
           className="surface-control focus-ring disabled:opacity-45 inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 leading-[normal] text-fg-muted font-medium"
           onClick={() => onValueChange(name)}
         >
           {icon === "table" ? <TableIcon size={14} /> : <ViewIcon name={icon} size={14} />}
-          {name}
+          {names[name]}
         </button>
       ))}
     </div>
@@ -76,8 +89,14 @@ export function PropertyPicker(
     readonly onValueChange: (hidden: ReadonlyArray<string>) => void
   }
 ) {
+  const labels = useUiLabels()
+
   return (
-    <div role="group" aria-label="Display properties" className="flex flex-wrap gap-[5px]">
+    <div
+      role="group"
+      aria-label={labels.displayProperties ?? "Display properties"}
+      className="flex flex-wrap gap-[5px]"
+    >
       {options.map(({ value, label }) => (
         <button
           key={value}
@@ -121,16 +140,19 @@ export function DisplayMenu(
     readonly children: ReactNode
   }
 ) {
+  const labels = useUiLabels()
+  const name = labels.displayOptions ?? "Display options"
+
   return (
     <Popover>
-      <PopoverTrigger bare aria-label="Display options" title="Display options" className={cn(toolButton, "relative")}>
+      <PopoverTrigger bare aria-label={name} title={name} className={cn(toolButton, "relative")}>
         <ViewIcon name="display" size={14} />
         {changed && (
           <span className="absolute top-[0.5px] right-[0.5px] z-10 size-[7px] rounded-full bg-accent-solid" />
         )}
       </PopoverTrigger>
       <PopoverContent
-        aria-label="Display options"
+        aria-label={name}
         sideOffset={4}
         data-surface="popover"
         align="end"
@@ -141,11 +163,11 @@ export function DisplayMenu(
           <footer className="flex h-9 items-center justify-end border-t-[0.5px] border-border-strong px-3">
             <button
               type="button"
-              aria-label="Reset to default"
+              aria-label={labels.resetToDefault ?? "Reset to default"}
               className="rounded-md px-2 py-1 font-medium hover:bg-hover"
               onClick={onReset}
             >
-              Reset
+              {labels.reset ?? "Reset"}
             </button>
           </footer>
         )}

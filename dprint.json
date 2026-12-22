@@ -26,7 +26,8 @@
     "tmp/**",
     "**/research/**",
     "**/.next",
-    "**/.output"
+    "**/.output",
+    "packages/*/api/**"
   ],
   "plugins": [
     "https://plugins.dprint.dev/typescript-0.104.1.wasm",

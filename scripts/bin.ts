@@ -13,6 +13,7 @@ import { storage } from "@envoyos/storage/maintenance/Command"
 import { Cause, ConfigProvider, Console, Effect, Option, Predicate } from "effect"
 import { CliError, Command } from "effect/cli"
 
+import { api } from "./api/Report.ts"
 import { check } from "./ci/Check.ts"
 import { conventions } from "./ci/Conventions.ts"
 import { timings } from "./ci/Timings.ts"
@@ -47,6 +48,7 @@ Command.make("workspace").pipe(
     storage,
     bootstrap,
     check,
+    api,
     circular,
     kitSources,
     conventions,

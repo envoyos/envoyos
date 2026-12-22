@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
-import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { apiConnectionAtom } from "@envoyos/client/Connection"
 import { origins } from "@envoyos/react/Branding"
 import { createRuntime } from "@envoyos/react/Runtime"
 import * as Requests from "@envoyos/telemetry-browser/Requests"

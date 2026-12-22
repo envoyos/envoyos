@@ -6,7 +6,7 @@
  */
 import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import { ConsoleShell } from "@envoyos/api/Dashboard"
-import { apiConnectionAtom, type LiveConnection, type PreviewConnection } from "@envoyos/client/Atoms"
+import { apiConnectionAtom, type LiveConnection, type PreviewConnection } from "@envoyos/client/Connection"
 import { createRuntime } from "@envoyos/react/Runtime"
 import * as Requests from "@envoyos/telemetry-browser/Requests"
 import { Schema } from "effect"

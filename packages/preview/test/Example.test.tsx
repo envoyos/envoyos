@@ -3,7 +3,7 @@
  */
 import { RegistryProvider } from "@effect/atom-react"
 import { assert, it, vi } from "@effect/vitest"
-import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Atoms"
+import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"
 import { previewState } from "@envoyos/react-host/Preview"
 import { liveSourceAtom } from "@envoyos/react/Live"

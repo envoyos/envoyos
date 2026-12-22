@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { useAtom } from "@effect/atom-react"
-import { apiConnectionAtom, connectionOrigin } from "@envoyos/client/Atoms"
 import { workspaceClient } from "@envoyos/client/Client"
+import { apiConnectionAtom, connectionOrigin } from "@envoyos/client/Connection"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
 import { httpRuntime } from "@envoyos/react/Runtime"

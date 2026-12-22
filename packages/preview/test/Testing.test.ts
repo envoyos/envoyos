@@ -2,7 +2,7 @@
  * The preview test helpers check fixtures, pages and actions across every scenario.
  */
 import { assert, it } from "@effect/vitest"
-import { previewOrigin } from "@envoyos/client/Atoms"
+import { previewOrigin } from "@envoyos/client/Connection"
 import { Effect } from "effect"
 
 import type * as Pages from "../src/Pages.tsx"

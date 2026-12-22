@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { apiConnectionAtom } from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"
 import * as Activation from "@envoyos/preview/Activation"
 import * as Live from "@envoyos/preview/Live"

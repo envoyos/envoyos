@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { previewOrigin } from "@envoyos/client/Atoms"
+import { previewOrigin } from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"
 import * as Live from "@envoyos/preview/Live"
 import { Panel } from "@envoyos/preview/Panel"

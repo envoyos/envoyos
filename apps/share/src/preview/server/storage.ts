@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import { CurrentGrant } from "@envoyos/api/Security"
-import { previewOrigin } from "@envoyos/client/Atoms"
+import { previewOrigin } from "@envoyos/client/Connection"
 import * as Store from "@envoyos/preview/Store"
 import { Conflict, Forbidden, Missing, PayloadTooLarge, Unavailable } from "@envoyos/sdk/Errors"
 import type { ObjectId } from "@envoyos/sdk/Identifiers"

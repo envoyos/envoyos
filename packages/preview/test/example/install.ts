@@ -2,7 +2,7 @@
  * The scenario's preview, as one layer: store, transport and authenticator over session storage. An app's
  * `preview/install.ts` builds this layer once, then hands its pieces to the app's registry (see `connect`).
  */
-import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { apiConnectionAtom } from "@envoyos/client/Connection"
 import { liveSourceAtom } from "@envoyos/react/Live"
 import { Effect, Layer } from "effect"
 import { KeyValueStore } from "effect/persistence"

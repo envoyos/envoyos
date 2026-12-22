@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { apiConnectionAtom, connectionOrigin, EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { apiConnectionAtom, connectionOrigin } from "@envoyos/client/Connection"
 import { liveSourceAtom, type Subscription } from "@envoyos/react/Live"
 import { Effect, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"

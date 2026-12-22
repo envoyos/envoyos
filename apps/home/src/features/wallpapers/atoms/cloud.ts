@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { apiConnectionAtom } from "@envoyos/client/Connection"
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { useAtomValue } from "@envoyos/react/Runtime"

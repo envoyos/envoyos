@@ -7,7 +7,8 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
 
-import { apiConnectionAtom, EnvoyosApiClient, previewOrigin } from "../src/Atoms.ts"
+import { EnvoyosApiClient } from "../src/Atoms.ts"
+import { apiConnectionAtom, previewOrigin } from "../src/Connection.ts"
 
 // The atom runtime builds its own client, so a global layer is the only way to answer its requests.
 let answer = { status: 200, body: {} as unknown }

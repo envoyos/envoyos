@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest"
-import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { apiConnectionAtom } from "@envoyos/client/Connection"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { type AsyncResult, Atom, AtomRegistry } from "effect/reactivity"

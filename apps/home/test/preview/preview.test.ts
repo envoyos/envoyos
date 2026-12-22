@@ -1,5 +1,5 @@
 import { assert, it, vi } from "@effect/vitest"
-import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Atoms"
+import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"
 import type { Page } from "@envoyos/preview/Pages"
 import * as Store from "@envoyos/preview/Store"

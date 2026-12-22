@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { dashboard, DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Dashboard"
-import { previewOrigin } from "@envoyos/client/Atoms"
+import { previewOrigin } from "@envoyos/client/Connection"
 import type * as Testing from "@envoyos/preview/Testing"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 

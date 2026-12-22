@@ -104,7 +104,7 @@ jobs:
           docker buildx create --use --driver docker-container
           root="ghcr.io/${GITHUB_REPOSITORY,,}"
           build() {
-            local role="$1" file="$2" context="$3" metadata="$RUNNER_TEMP/$1.json"
+            local role="$1" file="$2" context="$3" metadata="$RUNNER_TEMP/$1.json" digest
             shift 3
             docker buildx build --platform "linux/$ARCH" --metadata-file "$metadata" \
               --label "org.opencontainers.image.version=$(jq -r .version release.json)" \
@@ -216,6 +216,7 @@ jobs:
   promote:
     needs: publish
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment: release
     permissions:
       contents: write
@@ -234,7 +235,8 @@ jobs:
           VERSION=$(jq -er .version release.json)
           [[ "$(git rev-parse "refs/tags/v$VERSION^{commit}")" == "$GITHUB_SHA" ]]
           mkdir -p "$RELEASE_DIR"
-          gh release download "v$VERSION" --dir "$RELEASE_DIR"
+          gh release download "v$VERSION" --dir "$RELEASE_DIR" --pattern '*.json' --pattern checksums.txt \
+            --pattern checksums.sig --pattern envoyos.rb --pattern npm-integrity.txt
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
             jq '[.[][] | select(.draft == false) | {tag_name, body}]' > "$RELEASE_DIR/history.json"
           VERSION="$VERSION" node --conditions=workspace-source scripts/distribution/Promote.ts
@@ -249,7 +251,7 @@ jobs:
           set -euo pipefail
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for role in server web maintenance agent collector; do
-            ref="ghcr.io/$GITHUB_REPOSITORY/$role"
+            ref="ghcr.io/${GITHUB_REPOSITORY,,}/$role"
             image=$(jq -er --arg role "$role" '.payload | @base64d | fromjson | .images[$role]' "$RELEASE_DIR/$CHANNEL.json")
             [[ "$image" == "$ref@sha256:"* ]]
             tags=(-t "$ref:$CHANNEL")

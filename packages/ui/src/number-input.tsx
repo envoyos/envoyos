@@ -1,4 +1,4 @@
-import { type ComponentProps, useCallback } from "react"
+import { type ComponentProps, useCallback, useId } from "react"
 
 import {
   NumberInput as NumberInputRoot,
@@ -37,21 +37,30 @@ export type NumberInputProps =
     /** Text after the number, like a currency. Dragging it scrubs the value. */
     readonly unit?: string
     readonly "aria-label"?: string
+    readonly "aria-describedby"?: string
+    readonly "aria-invalid"?: boolean | "true" | "false"
     readonly size?: keyof typeof STEP_SIZE
   }
 
-/** Steppers repeat while held, the wheel steps while focused, and the unit scrubs on drag. */
+/**
+ * Steppers repeat while held, the wheel steps while focused, and the unit scrubs on drag. The unit also describes
+ * the input, so "4" reads as "4, seats". Accessible-name and description props land on the input, not the wrapper.
+ */
 export function NumberInput({
   className,
   id,
   placeholder,
   unit,
   "aria-label": ariaLabel,
+  "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   size = "md",
   ...props
 }: NumberInputProps) {
   const trigger = useHaptics()
   const tick = useCallback(() => trigger("selection"), [trigger])
+  const unitId = useId()
+  const description = [describedBy, unit ? unitId : undefined].filter(Boolean).join(" ")
   return (
     <NumberInputRoot {...props} className={cn("w-full", className)}>
       <NumberInputGroup
@@ -67,11 +76,16 @@ export function NumberInput({
           {...(id === undefined ? {} : { id })}
           {...(placeholder === undefined ? {} : { placeholder })}
           {...(ariaLabel === undefined ? {} : { "aria-label": ariaLabel })}
+          {...(description ? { "aria-describedby": description } : {})}
+          {...(invalid === undefined ? {} : { "aria-invalid": invalid })}
           className="h-full min-w-0 flex-1 bg-transparent text-center text-ellipsis text-[13px] pointer-coarse:text-base font-medium tabular-nums tracking-[-0.02em] outline-none placeholder:font-normal placeholder:text-fg-subtle"
         />
         {unit ?
           (
-            <NumberInputScrubArea className="cursor-ew-resize rounded-sm px-1 text-[13px] font-medium text-fg-subtle select-none hover:text-fg-muted">
+            <NumberInputScrubArea
+              id={unitId}
+              className="cursor-ew-resize rounded-sm px-1 text-[13px] font-medium text-fg-subtle select-none hover:text-fg-muted"
+            >
               {unit}
             </NumberInputScrubArea>
           ) :

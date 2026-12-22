@@ -16,7 +16,6 @@ import {
   type SortingState,
   useTable
 } from "@tanstack/react-table"
-import { useVirtualizer } from "@tanstack/react-virtual"
 
 import { MotionConfig } from "motion/react"
 
@@ -39,11 +38,7 @@ import {
 import { useOverflowEdges } from "./overflow.ts"
 import { useTableShortcuts } from "./shortcuts.ts"
 import { Toolbar } from "./Toolbar.tsx"
-
-const ROW_HEIGHT = 44
-/** A phone card's first guess before it is measured: title plus four label lines. */
-const CARD_HEIGHT = 168
-const CARD_BREAKPOINT = 640
+import { useVirtualRows } from "./virtual.ts"
 
 /**
  * The DataTable's data, columns, labels and options.
@@ -199,51 +194,12 @@ export function DataTable<TData extends RowData>({
   // Rows the search hides stay selected but drop out of the count and the bulk actions.
   const selected = table.getFilteredSelectedRowModel().rows
 
-  // A wide window can still contain a narrow table inside a dialog or inspector.
-  const [compact, setCompact] = useState(false)
-  useEffect(() => {
-    const element = root.current
-    if (!virtual || !element) return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setCompact(entry.contentRect.width < CARD_BREAKPOINT)
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [virtual])
-
-  // TanStack Virtual returns fresh functions each render by design; the table reads them per render.
-  // oxlint-disable-next-line react/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: virtual ? visibleRows.length : 0,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => compact ? CARD_HEIGHT : ROW_HEIGHT,
-    overscan: 8
+  const { rendered, padTop, padBottom, reveal, measure } = useVirtualRows({
+    root,
+    scroller,
+    rows: visibleRows,
+    virtual
   })
-  useEffect(() => {
-    if (virtual) virtualizer.measure()
-  }, [compact, virtual, virtualizer])
-  const items = virtualizer.getVirtualItems()
-  const padTop = items[0]?.start ?? 0
-  const padBottom = virtual ? virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0) : 0
-  const rendered = virtual
-    ? items.flatMap((item) => {
-      const row = visibleRows[item.index]
-      return row ? [{ row, index: item.index }] : []
-    })
-    : visibleRows.map((row, index) => ({ row, index }))
-
-  const reveal = useCallback(
-    (index: number) => {
-      if (virtual) {
-        virtualizer.scrollToIndex(index, { align: "auto" })
-        return
-      }
-      scroller.current
-        ?.querySelector(`[data-row-index="${index}"]`)
-        ?.scrollIntoView({ block: "nearest" })
-    },
-    [virtual, virtualizer]
-  )
 
   const move = useCallback(
     (step: number) => setFocused((current) => Math.min(Math.max(current + step, 0), visibleRows.length - 1)),
@@ -392,7 +348,7 @@ export function DataTable<TData extends RowData>({
                           <tr
                             key={row.id}
                             role="row"
-                            ref={virtual ? virtualizer.measureElement : undefined}
+                            ref={measure}
                             data-index={index}
                             data-row-index={index}
                             data-selected={row.getIsSelected() || undefined}

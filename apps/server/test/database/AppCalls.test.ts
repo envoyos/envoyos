@@ -4,132 +4,23 @@
  */
 import { assert, layer } from "@effect/vitest"
 import { revoke } from "@envoyos/applications/Links"
-import { appLinks } from "@envoyos/applications/Schema"
-import { contract } from "@envoyos/applications/Uses"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { client } from "@envoyos/runtime/Apps"
-import { make } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { decide, list } from "@envoyos/workflows/Approvals"
 import { approvals, runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Deferred, Effect, Fiber, Schema } from "effect"
+import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
-import { randomUUID } from "node:crypto"
 
 import { call } from "../../src/modules/applications/Calls.ts"
 import { eventually } from "../fixtures/Eventually.ts"
-import { seedInstallation } from "../fixtures/Installation.ts"
-import { installedWorker } from "../fixtures/InstalledWorker.ts"
+import { type App, callFrom, grant, request, runsOf, seedApps, target } from "../fixtures/LinkedApps.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
-
-const job = (name: string) =>
-  make({
-    name,
-    version: 1,
-    timeout: 300000,
-    attempts: 1,
-    concurrency: 4,
-    capabilities: ["apps.call"],
-    input: Schema.Struct({ title: Schema.String }),
-    output: Schema.Struct({ id: Schema.String })
-  })
-
-const operation = (name: string, risk: "read" | "write") => ({
-  name,
-  version: 1,
-  job: "item." + name,
-  title: name,
-  description: "The " + name + " operation",
-  risk,
-  audiences: ["apps" as const]
-})
-
-const grants = ["jobs.run", "apps.call"]
-
-// Every app provides `lookup`, a read, and `save`, a write, and may call other apps from either job.
-const seedApp = (slug: string, owner?: Effect.Success<ReturnType<typeof seedInstallation>>["owner"]) =>
-  seedInstallation({
-    slug,
-    name: slug,
-    grants,
-    features: ["postgres"],
-    manifest: {
-      id: slug,
-      profile: "background",
-      jobs: [job("item.lookup"), job("item.save")],
-      provides: [operation("lookup", "read"), operation("save", "write")],
-      capabilities: { required: grants, optional: [] }
-    },
-    ...(owner ? { owner } : {})
-  })
-
-type App = Effect.Success<ReturnType<typeof seedApp>>
-
-// Seeds `count` apps for one owner, each with a worker.
-const seedApps = Effect.fnUntraced(function*(count: number) {
-  const first = yield* seedApp("app")
-  const rest = yield* Effect.forEach(Array.from({ length: count - 1 }), () => seedApp("app", first.owner))
-
-  return yield* Effect.forEach(
-    [first, ...rest],
-    (app) => Effect.map(installedWorker(app.installation, app.token), (worker) => ({ ...app, ...worker }))
-  )
-})
-
-// Grants `caller` the provider's operation as an owner review would, pinning the publisher and contract.
-const grant = Effect.fnUntraced(function*(caller: App, provider: App, name: string, mode: "allow" | "ask" = "allow") {
-  const link = { provider: provider.installation.slug, kind: "operation" as const, name, version: 1 }
-  const [row] = yield* caller.db.insert(appLinks).values({
-    caller: caller.installation.id,
-    ...link,
-    publisher: provider.installation.publisher,
-    contract: contract(provider.installation.release.manifest, link),
-    mode,
-    state: "granted",
-    grantedAt: 0
-  }).returning()
-  if (!row) return yield* Effect.die("The link was not stored")
-
-  return row
-})
-
-const target = (provider: App, name: string) => provider.installation.slug + "/" + name + "@1"
-
-const request = (waitMs = 0, key: string = randomUUID()) => ({
-  action: "call",
-  key,
-  input: { title: "Agenda" },
-  waitMs
-})
-
-const runsOf = (app: App) => app.db.select().from(runs).where(eq(runs.app, app.installation.id))
-
-// A call from a worker lease, through the worker route, answering the route's JSON body.
-const callFrom = Effect.fnUntraced(
-  function*(worker: App & Effect.Success<ReturnType<typeof installedWorker>>, lease: unknown, resource: string) {
-    const { id, generation } = yield* Schema.decodeUnknownEffect(
-      Schema.Struct({ id: Schema.String, generation: Schema.Int })
-    )(
-      lease
-    )
-    const response = yield* worker.post({
-      _tag: "Service",
-      capability: "apps.call",
-      resource,
-      payload: request(),
-      id,
-      generation
-    })
-    assert.strictEqual(response.status, 200)
-
-    return yield* Effect.promise(() => response.json())
-  }
-)
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
   it.effect("return a granted read's output through the runtime client, under an AppCallProof", () =>

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { currentTraceId } from "@envoyos/database/TraceContext"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { processingLimit } from "@envoyos/storage/Contract"
 import { UploadScanner } from "@envoyos/storage/provider/ProductObjects"
@@ -57,7 +58,7 @@ export const prepareUpload = Effect.fn("Processing.upload")(
     }
     if (read && page) {
       const text = yield* optional(recognize(page, {
-        actor: { owner: row.owner, apps: [row.app], fresh: false, trace: (yield* Effect.currentSpan).traceId },
+        actor: { owner: row.owner, apps: [row.app], fresh: false, trace: yield* currentTraceId },
         app: row.app,
         profile: settings.uploads.ocrProfile,
         key: row.id

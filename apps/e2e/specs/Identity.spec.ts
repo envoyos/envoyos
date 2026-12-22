@@ -492,9 +492,10 @@ test("the Console overview reads each source once", async () => {
 
   page.on("request", (request) => {
     const url = new URL(request.url())
-    // The live stream stays open for the whole session, so it is not a page read.
+    // The live stream stays open for the whole session, and browser telemetry posts reports, so neither is a read.
     if (
-      url.origin === origins.api && ["fetch", "xhr"].includes(request.resourceType()) && !url.pathname.endsWith("/live")
+      url.origin === origins.api && request.method() === "GET" &&
+      ["fetch", "xhr"].includes(request.resourceType()) && !url.pathname.endsWith("/live")
     ) {
       reads.push(url.pathname)
     }

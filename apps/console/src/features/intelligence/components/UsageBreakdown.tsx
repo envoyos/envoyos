@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 import { useState } from "react"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
@@ -31,28 +32,28 @@ export function UsageBreakdown({ rows, group, metric, label }: {
   const total = rows.reduce((sum, row) => sum + row[metric], 0)
   if (!rows.length) return null
   return (
-    <div className="overflow-hidden rounded-xl border border-hairline">
-      <table
-        aria-label={label + " by " + group.toLowerCase()}
-        className="w-full table-fixed text-left text-xs tabular-nums"
-      >
-        <thead className="bg-panel/50 text-fg-muted">
-          <tr className="[&_th]:font-medium">
-            <th className="px-4 py-2">{group}</th>
-            <th className="w-16 text-right @min-[520px]:w-2/5">Share</th>
-            <th className="w-28 px-4 text-right @min-[520px]:w-40">{label}</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div>
+      <Table aria-label={label + " by " + group.toLowerCase()} className="table-fixed text-left text-xs tabular-nums">
+        <TableHeader>
+          <TableRow>
+            <TableHead>{group}</TableHead>
+            <TableHead numeric className="w-16 px-0 @min-[520px]:w-2/5">Share</TableHead>
+            <TableHead numeric className="w-28 @min-[520px]:w-40">{label}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {(expanded ? rows : rows.slice(0, 8)).map((row) => {
             const value = row[metric]
             const share = total ? value / total * 100 : 0
             return (
-              <tr key={row.id} className="border-t border-hairline">
-                <th scope="row" className="px-4 py-3 text-[13px] font-medium wrap-anywhere">
+              <TableRow key={row.id}>
+                <th
+                  scope="row"
+                  className="h-10 border-b border-divider px-4 text-[13px] font-medium wrap-anywhere"
+                >
                   {row.app ? <AppLink app={row.app} /> : row.title}
                 </th>
-                <td>
+                <TableCell className="px-0">
                   <div className="flex items-center justify-end gap-3 text-fg-muted">
                     <div className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-field-2 @min-[520px]:block">
                       <div className="h-full rounded-full bg-accent" style={{ width: share + "%" }} />
@@ -61,15 +62,19 @@ export function UsageBreakdown({ rows, group, metric, label }: {
                       {total ? share > 0 && share < 0.1 ? "<0.1%" : Number(share.toFixed(1)) + "%" : "—"}
                     </span>
                   </div>
-                </td>
-                <td className="px-4 text-right wrap-anywhere" title={metric === "cost" ? usd(value) : undefined}>
+                </TableCell>
+                <TableCell
+                  numeric
+                  className="whitespace-normal wrap-anywhere"
+                  title={metric === "cost" ? usd(value) : undefined}
+                >
                   {metric === "cost" ? spendSummary(value) : value.toLocaleString()}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {rows.length > 8 && (
         <Button size="sm" variant="ghost" className="m-2" onClick={() => setExpanded(!expanded)}>
           {expanded ? "Show fewer" : "Show all " + rows.length}

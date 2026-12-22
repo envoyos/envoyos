@@ -9,6 +9,7 @@ import { Checkbox } from "@envoyos/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { type ReactNode, useState } from "react"
@@ -23,26 +24,24 @@ export function Records({ address, labels }: { address: Address; labels: Readonl
   return (
     <div className="grid gap-2 text-xs">
       <h4 className="font-medium text-ink">DNS records</h4>
-      <div className="overflow-x-auto rounded-lg border border-hairline">
-        <table className="w-full text-left">
-          <thead className="text-fg-muted">
-            <tr>
-              <th className="p-2">Name</th>
-              <th>Type</th>
-              <th>Target</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recordsFor(address, labels).map((record) => (
-              <tr key={record.name} className="border-t border-hairline">
-                <td className="p-2">{record.name}</td>
-                <td className="pr-3">{record.type}</td>
-                <td className="pr-2">{record.content}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table className="text-left text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Target</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {recordsFor(address, labels).map((record) => (
+            <TableRow key={record.name}>
+              <TableCell>{record.name}</TableCell>
+              <TableCell>{record.type}</TableCell>
+              <TableCell>{record.content}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       <p className="break-words">
         HTTPS is required for {names.join(", ")}
         {address.wildcard ? " and a random wildcard name" : ""}.

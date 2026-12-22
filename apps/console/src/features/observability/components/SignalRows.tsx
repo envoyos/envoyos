@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { ArrowUpRightIcon } from "@envoyos/ui/icons"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { Status } from "../../../components/Status.tsx"
@@ -40,104 +41,103 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
   const peak = Math.max(1, ...rows.map((row) => row.durationMs ?? 0))
 
   return (
-    <div className="mx-3 @min-[720px]:mx-[22px] overflow-auto rounded-xl border border-hairline">
-      <table
-        aria-label={reports ? "Internal reports" : traces ? "Trace results" : "Log entries"}
-        className="@max-[820px]:block @max-[820px]:[&_thead]:sr-only @max-[820px]:[&_tbody]:block @max-[820px]:[&_tbody_tr]:grid @max-[820px]:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] @max-[820px]:[&_tbody_tr]:py-2 @max-[820px]:[&_td]:py-1! @max-[820px]:[&_td:first-child]:col-span-2 @max-[820px]:[&_td:last-child]:w-auto @max-[820px]:[&_td:last-child_a]:block @max-[820px]:[&_td:last-child_a]:max-w-32 w-full text-left text-xs tabular-nums [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5 [&_td]:min-w-0"
-      >
-        <thead>
-          <tr>
-            <th>Operation</th>
-            <th>{traces ? "Result" : "Level"}</th>
-            <th>App</th>
-            <th>Local time</th>
-            {!reports && <th>{traces ? "Duration" : "Trace"}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const span = !traces && row.span ? "&span=" + encodeURIComponent(row.span) : ""
-            const trace = row.trace ? href("traces", row.trace) + span : undefined
-            const { at, operation } = row
-            const label = operationName(operation)
+    <Table
+      containerClassName="mx-3 w-auto @min-[720px]:mx-[22px]"
+      aria-label={reports ? "Internal reports" : traces ? "Trace results" : "Log entries"}
+      className="@max-[820px]:block @max-[820px]:[&_thead]:sr-only @max-[820px]:[&_tbody]:block @max-[820px]:[&_tbody_tr]:grid @max-[820px]:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] @max-[820px]:[&_tbody_tr]:py-2 @max-[820px]:[&_td]:py-1! @max-[820px]:[&_td:first-child]:col-span-2 @max-[820px]:[&_td:last-child]:w-auto @max-[820px]:[&_td:last-child_a]:block @max-[820px]:[&_td:last-child_a]:max-w-32 text-left text-xs tabular-nums [&_td]:h-auto [&_td]:px-3 [&_td]:py-2.5 [&_td]:min-w-0 [&_td]:whitespace-normal"
+    >
+      <TableHeader>
+        <TableRow>
+          <TableHead>Operation</TableHead>
+          <TableHead>{traces ? "Result" : "Level"}</TableHead>
+          <TableHead>App</TableHead>
+          <TableHead>Local time</TableHead>
+          {!reports && <TableHead>{traces ? "Duration" : "Trace"}</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const span = !traces && row.span ? "&span=" + encodeURIComponent(row.span) : ""
+          const trace = row.trace ? href("traces", row.trace) + span : undefined
+          const { at, operation } = row
+          const label = operationName(operation)
 
-            return (
-              <tr
-                key={row.id}
-                aria-selected={!traces && row.id === view.id}
-                className="relative border-t border-hairline hover:bg-hover motion-safe:transition-colors focus-within:bg-selected aria-selected:bg-selected"
-              >
-                <td>
-                  {traces && !trace ? <span className="font-medium wrap-anywhere" title={operation}>{label}</span> : (
-                    <a
-                      data-record
-                      className="block max-w-96 truncate text-[13px] font-medium after:absolute after:inset-0"
-                      title={operation}
-                      href={traces ? trace : href("logs", row.id)}
-                    >
-                      {label}
-                    </a>
-                  )}
-                  {(!!row.reason || (!!row.service && row.service !== "all")) && (
-                    <span className="mt-0.5 flex max-w-96 gap-2 text-fg-muted text-[11px]">
-                      {typeof row.service === "string" && row.service !== "all" && (
-                        <span className="truncate" title={row.service}>{humanize(row.service)}</span>
-                      )}
-                      {typeof row.reason === "string" && (
-                        <span className="truncate" title={row.reason}>{row.reason}</span>
-                      )}
-                    </span>
-                  )}
-                </td>
-                <td>
-                  <Status row={{ status: row.outcome || "Unknown" }} />
-                </td>
-                <td>
-                  <span className="relative flex items-center gap-2 truncate text-fg-muted w-fit max-w-full">
-                    {row.app ? <AppLink app={row.app} /> : display("app", row.app)}
-                  </span>
-                </td>
-                <td>
-                  <time className="text-fg-muted whitespace-nowrap" title={at ? new Date(at).toISOString() : undefined}>
-                    {at ? clock.format(at) : "—"}
-                  </time>
-                </td>
-                {!reports && (
-                  <td className={traces ? "w-44" : "w-32"}>
-                    {traces
-                      ? row.durationMs !== null ?
-                        (
-                          <span className="flex items-center gap-2">
-                            <span className="h-1.5 flex-1 rounded bg-field">
-                              <span
-                                className={outcome(row.outcome) === "failed"
-                                  ? "block h-full rounded bg-danger"
-                                  : "block h-full rounded bg-accent-solid"}
-                                style={{ width: row.durationMs / peak * 100 + "%" }}
-                              />
-                            </span>
-                            {display("durationMs", row.durationMs)}
-                          </span>
-                        ) :
-                        <span className="text-fg-muted">—</span>
-                      : trace
-                      ? (
-                        <a
-                          href={trace}
-                          title={row.trace ?? undefined}
-                          className="relative inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline"
-                        >
-                          Open trace <ArrowUpRightIcon size={13} />
-                        </a>
-                      )
-                      : <span>—</span>}
-                  </td>
+          return (
+            <TableRow
+              key={row.id}
+              aria-selected={!traces && row.id === view.id}
+              className="relative focus-within:bg-selected aria-selected:bg-selected"
+            >
+              <TableCell>
+                {traces && !trace ? <span className="font-medium wrap-anywhere" title={operation}>{label}</span> : (
+                  <a
+                    data-record
+                    className="block max-w-96 truncate text-[13px] font-medium after:absolute after:inset-0"
+                    title={operation}
+                    href={traces ? trace : href("logs", row.id)}
+                  >
+                    {label}
+                  </a>
                 )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+                {(!!row.reason || (!!row.service && row.service !== "all")) && (
+                  <span className="mt-0.5 flex max-w-96 gap-2 text-fg-muted text-[11px]">
+                    {typeof row.service === "string" && row.service !== "all" && (
+                      <span className="truncate" title={row.service}>{humanize(row.service)}</span>
+                    )}
+                    {typeof row.reason === "string" && (
+                      <span className="truncate" title={row.reason}>{row.reason}</span>
+                    )}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>
+                <Status row={{ status: row.outcome || "Unknown" }} />
+              </TableCell>
+              <TableCell>
+                <span className="relative flex items-center gap-2 truncate text-fg-muted w-fit max-w-full">
+                  {row.app ? <AppLink app={row.app} /> : display("app", row.app)}
+                </span>
+              </TableCell>
+              <TableCell>
+                <time className="text-fg-muted whitespace-nowrap" title={at ? new Date(at).toISOString() : undefined}>
+                  {at ? clock.format(at) : "—"}
+                </time>
+              </TableCell>
+              {!reports && (
+                <TableCell className={traces ? "w-44" : "w-32"}>
+                  {traces
+                    ? row.durationMs !== null ?
+                      (
+                        <span className="flex items-center gap-2">
+                          <span className="h-1.5 flex-1 rounded bg-field">
+                            <span
+                              className={outcome(row.outcome) === "failed"
+                                ? "block h-full rounded bg-danger"
+                                : "block h-full rounded bg-accent-solid"}
+                              style={{ width: row.durationMs / peak * 100 + "%" }}
+                            />
+                          </span>
+                          {display("durationMs", row.durationMs)}
+                        </span>
+                      ) :
+                      <span className="text-fg-muted">—</span>
+                    : trace
+                    ? (
+                      <a
+                        href={trace}
+                        title={row.trace ?? undefined}
+                        className="relative inline-flex items-center gap-1 text-fg-muted hover:text-fg hover:underline"
+                      >
+                        Open trace <ArrowUpRightIcon size={13} />
+                      </a>
+                    )
+                    : <span>—</span>}
+                </TableCell>
+              )}
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
   )
 }

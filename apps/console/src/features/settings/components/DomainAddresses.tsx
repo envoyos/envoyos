@@ -4,12 +4,11 @@
  * @since 0.0.1
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
-import { IconButton } from "@envoyos/ui/icon-button"
-import { CodeXmlIcon, CopyIcon, HouseIcon, LayoutDashboardIcon, PlugIcon, Share2Icon } from "@envoyos/ui/icons"
+import { CopyButton } from "@envoyos/ui/copy-button"
+import { CodeXmlIcon, HouseIcon, LayoutDashboardIcon, PlugIcon, Share2Icon } from "@envoyos/ui/icons"
 
 import type { ReactNode } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
 import type { WorkspaceAddress } from "../model/domain.ts"
 
 const icons = {
@@ -21,25 +20,20 @@ const icons = {
 } satisfies Record<WorkspaceAddress["label"], unknown>
 
 function Address({ host, name }: { host: string; name: ReactNode }) {
-  const { notify } = useScreen()
-
   return (
     <div className="flex items-center justify-between gap-2 px-4 py-3">
       <div className="grid min-w-0 gap-1">
         <span className="flex items-center gap-1.5 font-medium">{name}</span>
         <code className="select-all pl-[22px] text-xs text-fg-muted wrap-anywhere">{host}</code>
       </div>
-      <IconButton
-        className="shrink-0"
-        aria-label={"Copy " + host}
-        onClick={() =>
-          navigator.clipboard.writeText(host).then(
-            () => notify("Address copied"),
-            () => notify("Select the address and copy it manually.")
-          )}
-      >
-        <CopyIcon size={15} />
-      </IconButton>
+      <CopyButton
+        iconOnly
+        size="icon"
+        shape="rounded"
+        className="shrink-0 text-fg-muted hover:text-ink"
+        value={host}
+        label={"Copy " + host}
+      />
     </div>
   )
 }

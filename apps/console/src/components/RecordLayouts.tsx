@@ -1,5 +1,6 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 import { Fragment } from "react"
 
 import { useScreen } from "../hooks/useScreen.ts"
@@ -136,56 +137,46 @@ export function RecordLayouts<Row extends DisplayRecord>(
           )}
           {layout === "Table" ?
             (
-              <div className="overflow-auto rounded-lg border border-hairline">
-                <table
-                  data-stack=""
-                  className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5"
-                >
-                  <thead>
-                    <tr>
-                      <th>
-                        {listing.heading ?? "Name"}
-                      </th>
-                      {properties.map((c) => <th key={c.id}>{c.label}</th>)}
-                      {actions && (
-                        <th className="sticky right-0 w-10">
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {keyedRows(items).map(({ row, key }) => (
-                      <tr
-                        key={key}
-                        className="relative border-t border-hairline hover:bg-hover focus-within:bg-hover"
-                      >
-                        <td>
-                          {inline ? label(row) : (
-                            <a
-                              data-record=""
-                              className="block max-w-80 truncate text-[13px] font-medium after:absolute after:inset-0"
-                              href={link(row)}
-                            >
-                              {label(row)}
-                            </a>
-                          )}
-                        </td>
-                        {properties.map((c) => (
-                          <td data-label={c.label} className="text-fg-muted" key={c.id}>
-                            <Property row={row} column={c} />
-                          </td>
-                        ))}
-                        {actions && (
-                          <td className="sticky right-0 bg-bg whitespace-normal text-[13px] shadow-[-1px_0_var(--color-hairline)]">
-                            {actions(row)}
-                          </td>
+              <Table layout="stack" className="text-left">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{listing.heading ?? "Name"}</TableHead>
+                    {properties.map((c) => <TableHead key={c.id}>{c.label}</TableHead>)}
+                    {actions && (
+                      <TableHead className="sticky right-0 w-10">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    )}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {keyedRows(items).map(({ row, key }) => (
+                    <TableRow key={key} className="relative focus-within:bg-hover">
+                      <TableCell>
+                        {inline ? label(row) : (
+                          <a
+                            data-record=""
+                            className="block max-w-80 truncate font-medium after:absolute after:inset-0"
+                            href={link(row)}
+                          >
+                            {label(row)}
+                          </a>
                         )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </TableCell>
+                      {properties.map((c) => (
+                        <TableCell label={c.label} className="text-fg-muted" key={c.id}>
+                          <Property row={row} column={c} />
+                        </TableCell>
+                      ))}
+                      {actions && (
+                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)]">
+                          {actions(row)}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             ) :
             (
               <div

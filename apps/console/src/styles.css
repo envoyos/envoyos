@@ -11,62 +11,6 @@
   }
 }
 
-@container (width < 560px) {
-  table[data-stack] {
-    display: block;
-    white-space: normal;
-
-    thead {
-      @apply sr-only;
-    }
-
-    tbody {
-      display: block;
-    }
-
-    tbody tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      padding-block: 0.5rem;
-    }
-
-    tbody tr:first-child {
-      border-top: 0;
-    }
-
-    tbody td {
-      min-width: 0;
-      overflow-wrap: anywhere;
-      padding-block: 0.25rem;
-    }
-
-    td[data-label] {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-      gap: 0.75rem;
-    }
-
-    td[data-label]::before {
-      content: attr(data-label);
-      color: var(--color-fg-subtle);
-    }
-
-    td[data-label] > * {
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    td.sticky {
-      grid-area: 1 / 2;
-      position: relative;
-      background: transparent;
-      box-shadow: none;
-    }
-  }
-}
-
 /* Keep the time axis and record names in one scroll area below the collection controls. */
 :where(.console-page, .console-page > div):has(> .record-timeline) {
   display: flex;

@@ -6,7 +6,7 @@
 import type { Agent } from "@envoyos/protocol/Agent"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { IconButton } from "@envoyos/ui/icon-button"
+import { CopyButton } from "@envoyos/ui/copy-button"
 import * as Icons from "@envoyos/ui/icons"
 import { SearchField } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -285,7 +285,6 @@ function LiveInventory({ rows }: { rows: ReadonlyArray<ServiceCheck> }) {
 }
 
 function OAuthClients() {
-  const { notify } = useScreen()
   const clients = useAtomValue(registrationsAtom)
   const refresh = useAtomRefresh(registrationsAtom)
 
@@ -312,16 +311,14 @@ function OAuthClients() {
                 <h3 className="font-medium text-ink">{accountProviders[row.provider]}</h3>
                 <div className="flex items-center gap-2">
                   <code className="select-all text-xs text-fg-muted wrap-anywhere">{row.callback}</code>
-                  <IconButton
-                    aria-label={"Copy callback for " + accountProviders[row.provider]}
-                    onClick={() =>
-                      navigator.clipboard.writeText(row.callback).then(
-                        () => notify("Callback address copied"),
-                        () => notify("Couldn’t copy. Select the address to copy it manually.")
-                      )}
-                  >
-                    <Icons.CopyIcon size={14} />
-                  </IconButton>
+                  <CopyButton
+                    iconOnly
+                    size="icon"
+                    shape="rounded"
+                    className="text-fg-muted hover:text-ink"
+                    value={row.callback}
+                    label={"Copy callback for " + accountProviders[row.provider]}
+                  />
                 </div>
               </div>
               {row.missing.length ?

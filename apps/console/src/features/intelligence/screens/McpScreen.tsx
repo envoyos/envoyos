@@ -9,7 +9,8 @@ import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { installation } from "@envoyos/react/Branding"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { CopyIcon, PlugIcon } from "@envoyos/ui/icons"
+import { CopyButton } from "@envoyos/ui/copy-button"
+import { PlugIcon } from "@envoyos/ui/icons"
 import { useRouterState } from "@tanstack/react-router"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -19,7 +20,6 @@ import { Collection } from "../../../components/Collection.tsx"
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { mcpCatalogueAtom, mcpClientsAtom, mcpGrantsAtom, mcpHistoryAtom, mcpSessionsAtom } from "../atoms/mcp.ts"
 import { ClientActions, SessionActions } from "../components/McpActions.tsx"
 import { McpClientSetup } from "../components/McpClientSetup.tsx"
@@ -167,7 +167,6 @@ function Activity() {
 const sections = ["Connections", "App catalog", "Activity"] as const
 
 function McpDashboard() {
-  const { notify } = useScreen()
   const [section, setSection] = useState<typeof sections[number]>("Connections")
   const catalogue = AsyncResult.value(useAtomValue(mcpCatalogueAtom))
   const history = AsyncResult.value(useAtomValue(mcpHistoryAtom))
@@ -190,16 +189,7 @@ function McpDashboard() {
           </h2>
           <code className="wrap-anywhere text-xs text-fg-muted">{url}</code>
         </div>
-        <Button
-          size="sm"
-          onClick={() =>
-            navigator.clipboard.writeText(url).then(
-              () => notify("Server URL copied"),
-              () => notify("Select the server URL and copy it manually.")
-            )}
-        >
-          <CopyIcon />Copy server URL
-        </Button>
+        <CopyButton variant="primary" value={url} label="Copy server URL" />
       </div>
       {groups.length > 1 && (
         <div role="group" aria-label="MCP records" className="flex flex-wrap gap-1 px-3 pt-4 @min-[720px]:px-[22px]">

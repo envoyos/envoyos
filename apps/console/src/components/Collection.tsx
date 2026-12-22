@@ -5,6 +5,7 @@
  */
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
+import { Empty } from "@envoyos/ui/empty"
 import { Identifier } from "@envoyos/ui/identifier"
 import { IllustrationSearch } from "@envoyos/ui/illustrations/workspace"
 import { SearchField } from "@envoyos/ui/input"
@@ -173,32 +174,34 @@ export function Collection<Row extends DisplayRecord>(
       <FilterBar {...props} />
       {records.length === 0 ?
         (
-          <section className="grid min-h-[min(45dvh,24rem)] justify-items-center content-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
-            {filtered ? <IllustrationSearch /> : <Artwork />}
-            <h2>
-              {filtered
+          <div className="grid min-h-[min(45dvh,24rem)] place-items-center">
+            <Empty
+              level={2}
+              illustration={filtered ? <IllustrationSearch /> : <Artwork />}
+              title={filtered
                 ? "No matches"
                 : view.before
                 ? "No older records"
                 : listing.empty.title ?? "No " + name.toLowerCase() + " yet"}
-            </h2>
-            {guidance && <p className="max-w-sm text-xs leading-relaxed">{guidance}</p>}
-            {!filtered && view.before && (
-              <a href={href(page, "", "")} className="text-xs text-accent hover:underline">Return to latest</a>
-            )}
-            {filtered && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  clearRange?.()
-                  setTerm("")
-                  change(empty)
-                }}
-              >
-                Clear filters
-              </Button>
-            )}
-          </section>
+              description={guidance}
+              actions={filtered ?
+                (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      clearRange?.()
+                      setTerm("")
+                      change(empty)
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                ) :
+                view.before && (
+                  <a href={href(page, "", "")} className="text-xs text-accent hover:underline">Return to latest</a>
+                )}
+            />
+          </div>
         ) :
         (
           <>

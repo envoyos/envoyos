@@ -58,7 +58,69 @@ export const Receipt = Schema.Struct({
 export const NotificationReason = ServiceReason.pick(["Invalid", "Denied", "Unavailable", "Malformed"])
 
 /**
- * The returned ID points to the owner's grouped inbox item, independent of provider acceptance.
+ * A delivery method the owner can route alerts to. The inbox always receives every alert, so it is not listed. The
+ * same kinds as `ChannelKind` in `@envoyos/protocol/Notifications`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ChannelKind = Schema.Literals(["email", "telegram", "push", "sms"])
+
+/**
+ * A delivery method the owner can route alerts to.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ChannelKind = typeof ChannelKind.Type
+
+const minute = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 }))
+
+/**
+ * How the owner wants one category delivered, after Core picks the most specific saved rule. `channels` names the
+ * kinds the owner chose, not the destinations: addresses, chats and devices never leave Core. `quiet` and `digest`
+ * use minutes after local midnight in `timezone`. During quiet hours an alert waits, unless `urgentBypass` lets an
+ * urgent one through.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Preference = Schema.Struct({
+  category: Key,
+  channels: Schema.Array(ChannelKind),
+  timezone: Schema.String,
+  urgentBypass: Schema.Boolean,
+  quiet: Schema.optionalKey(Schema.Struct({ start: minute, end: minute })),
+  digest: Schema.optionalKey(Schema.Struct({
+    minute,
+    weekday: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 })))
+  }))
+})
+
+/**
+ * The owner's delivery choice for one category.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Preference = typeof Preference.Type
+
+/**
+ * The capability that authorizes an installed notifications operation. An app that may notify the owner may read the
+ * owner's preferences, so `notifications.preferences` needs `notifications.send`. Every other operation is its own
+ * capability.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const capabilityOf = (operation: string) =>
+  operation === "notifications.preferences" ? "notifications.send" : operation
+
+/**
+ * `send` returns the owner's grouped inbox item, independent of provider acceptance. `preferences` reads the owner's
+ * effective choice for one declared category, or for every declared category in manifest order, so an app can, for
+ * example, skip a message no channel would carry. A category the manifest does not declare fails `Denied`. Both need
+ * the `notifications.send` capability.
  * @stability unstable
  * @category services
  * @since 0.0.1
@@ -67,4 +129,7 @@ export class Notifications extends Context.Service<Notifications, {
   readonly send: (
     alert: typeof Alert.Type
   ) => Effect.Effect<typeof Receipt.Type, ServiceError<typeof NotificationReason.Type>>
+  readonly preferences: (
+    category?: string
+  ) => Effect.Effect<ReadonlyArray<Preference>, ServiceError<typeof NotificationReason.Type>>
 }>()("@envoyos/sdk/Notifications") {}

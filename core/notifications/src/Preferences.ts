@@ -57,7 +57,10 @@ export const rulesFor = Effect.fnUntraced(function*(tx: Transaction, owner: Owne
  * @category operations
  * @since 0.0.1
  */
-export function choose(rows: ReadonlyArray<typeof preferences.$inferSelect>, { app, category }: Notification): Rule {
+export function choose(
+  rows: ReadonlyArray<typeof preferences.$inferSelect>,
+  { app, category }: Pick<Notification, "app" | "category">
+): Rule {
   const find = (a: string, c: string) => rows.find((row) => row.app === a && row.category === c)?.rule
 
   return find(app, category) ?? find(app, "*") ?? find("*", category) ?? find("*", "*") ??

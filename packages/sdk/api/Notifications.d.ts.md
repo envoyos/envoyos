@@ -28,6 +28,18 @@ export declare const Alert: Schema.Struct<{
 export declare const Categories: Schema.$Array<Schema.String>;
 ```
 
+## const ChannelKind (unstable)
+
+```ts
+export declare const ChannelKind: Schema.Literals<readonly ["email", "telegram", "push", "sms"]>;
+```
+
+## type ChannelKind (unstable)
+
+```ts
+export type ChannelKind = typeof ChannelKind.Type;
+```
+
 ## const NotificationReason (unstable)
 
 ```ts
@@ -46,7 +58,33 @@ export declare class Notifications extends Notifications_base {
 ```ts
 declare const Notifications_base: Context.ServiceClass<Notifications, "@envoyos/sdk/Notifications", {
     readonly send: (alert: typeof Alert.Type) => Effect.Effect<typeof Receipt.Type, ServiceError<typeof NotificationReason.Type>>;
+    readonly preferences: (category?: string) => Effect.Effect<ReadonlyArray<Preference>, ServiceError<typeof NotificationReason.Type>>;
 }>;
+```
+
+## const Preference (unstable)
+
+```ts
+export declare const Preference: Schema.Struct<{
+    readonly category: Schema.String;
+    readonly channels: Schema.$Array<Schema.Literals<readonly ["email", "telegram", "push", "sms"]>>;
+    readonly timezone: Schema.String;
+    readonly urgentBypass: Schema.Boolean;
+    readonly quiet: Schema.optionalKey<Schema.Struct<{
+        readonly start: Schema.Int;
+        readonly end: Schema.Int;
+    }>>;
+    readonly digest: Schema.optionalKey<Schema.Struct<{
+        readonly minute: Schema.Int;
+        readonly weekday: Schema.optionalKey<Schema.Int>;
+    }>>;
+}>;
+```
+
+## type Preference (unstable)
+
+```ts
+export type Preference = typeof Preference.Type;
 ```
 
 ## const Receipt (unstable)
@@ -57,4 +95,10 @@ export declare const Receipt: Schema.Struct<{
     readonly occurrence: Schema.String;
     readonly recordedAt: Schema.Int;
 }>;
+```
+
+## const capabilityOf (unstable)
+
+```ts
+export declare const capabilityOf: (operation: string) => string;
 ```

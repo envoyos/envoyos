@@ -48,7 +48,8 @@ export const Notification = Schema.Struct({
 export type Notification = typeof Notification.Type
 
 /**
- * Supported direct delivery adapters.
+ * Supported direct delivery adapters. `@envoyos/sdk/Notifications` declares the same kinds for apps. This module keeps
+ * its own copy, because importing the SDK's service module would add it to Home's sign-in bundle.
  *
  * @stability unstable
  * @category schemas

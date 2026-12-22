@@ -4,6 +4,8 @@
  */
 import { assert, describe, layer } from "@effect/vitest"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
+import { save } from "@envoyos/notifications/Preferences"
+import type { Rule } from "@envoyos/protocol/Notifications"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -41,6 +43,40 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed services", (it) => {
       if (receipt._tag !== "Data") return assert.fail("Expected a notification receipt")
       assert.isTrue(Schema.is(Receipt)(receipt.value))
       assert.deepEqual(yield* post(inbox), receipt)
+    })))
+
+  it.effect("reads the owner's delivery choice per category, with an app rule over the default and no addresses", () =>
+    inRuntime(Effect.gen(function*() {
+      const { post, query, db, actor, journal } = yield* journalSession
+      const read = (resource: string) =>
+        post({ ...query, operation: "notifications.preferences", resource, payload: null }).pipe(
+          Effect.map((reply) => "value" in reply ? reply.value : reply)
+        )
+      const preference = (app: string, rule: Rule) =>
+        db.transaction((tx) => save(tx, actor.id, { app, category: app === "*" ? "*" : "review", rule }))
+
+      yield* preference("*", { channels: ["email"], timezone: "UTC", urgentBypass: false })
+
+      assert.deepStrictEqual(yield* read("review"), [
+        { category: "review", channels: ["email"], timezone: "UTC", urgentBypass: false }
+      ])
+
+      yield* preference(journal.installation.id, {
+        channels: ["push", "telegram"],
+        timezone: "Europe/Berlin",
+        urgentBypass: true,
+        dailyLimit: 5,
+        quiet: { start: 1320, end: 420 }
+      })
+
+      assert.deepStrictEqual(yield* read("*"), [{
+        category: "review",
+        channels: ["push", "telegram"],
+        timezone: "Europe/Berlin",
+        urgentBypass: true,
+        quiet: { start: 1320, end: 420 }
+      }])
+      assert.containsSubset(yield* read("billing"), { failure: "Denied" })
     })))
 
   it.effect("lists no connections and no agents before the owner adds any", () =>

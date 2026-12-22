@@ -44,7 +44,7 @@ const journalApp = Application.make({
   description: "Private journal",
   version: "1.0.0",
   surfaces: ["web"],
-  capabilities: { required: [], optional: ["ai.generate", "intelligence.use", "telemetry.emit"] }
+  capabilities: { required: [], optional: ["ai.generate", "intelligence.use", "notifications.send", "telemetry.emit"] }
 })
 
 const origin = "https://journal.example.org"
@@ -418,6 +418,17 @@ it.effect("reads a response lost after sending as the retryable IssuerUnavailabl
     issuer.mode = "lost"
     const uncertain = yield* Effect.flip(auth.background(randomUUID()).invoke("intelligence.use", "summary", {}))
     assert.equal(uncertain._tag, "IssuerUnavailable")
+    assert.deepEqual(writes, [session])
+  }))
+
+it.effect("asks the issuer for preferences under the notifications grant, which covers them", () =>
+  Effect.gen(function*() {
+    const { auth, issuer, writes, session } = yield* journal
+
+    issuer.mode = "lost"
+    yield* auth.background(randomUUID()).invoke("notifications.preferences", "*", null).pipe(
+      expectFailure({ _tag: "IssuerUnavailable" })
+    )
     assert.deepEqual(writes, [session])
   }))
 

@@ -14,7 +14,8 @@ import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
-import { capabilityOf } from "@envoyos/sdk/Storage"
+import * as Notifications from "@envoyos/sdk/Notifications"
+import * as Storage from "@envoyos/sdk/Storage"
 import { eq } from "drizzle-orm"
 import { Effect, Schema, Stream } from "effect"
 import * as ByteSize from "effect/ByteSize"
@@ -153,6 +154,7 @@ const authorize = Effect.fnUntraced(
             "storage.objects.delete",
             "intelligence.use",
             "notifications.send",
+            "notifications.preferences",
             "telegram.commands"
           ].includes(request.operation)
         ) return yield* new Forbidden()
@@ -211,7 +213,7 @@ const authorize = Effect.fnUntraced(
     }
 
     const { decision } = yield* current(decide(client, {
-      operation: capabilityOf(request.operation),
+      operation: Storage.capabilityOf(Notifications.capabilityOf(request.operation)),
       resource: request.resource
     }))
     if (
@@ -228,6 +230,7 @@ const authorize = Effect.fnUntraced(
         "events.publish",
         "jobs.run",
         "notifications.send",
+        "notifications.preferences",
         "telegram.commands",
         "intelligence.use",
         "agents.run",

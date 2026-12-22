@@ -137,6 +137,8 @@
 @source "../../../packages/ui/src/empty.tsx";
 @source "../../../packages/ui/src/field.tsx";
 @source "../../../packages/ui/src/filter-menu.tsx";
+@source "../../../packages/ui/src/format-provider.tsx";
+@source "../../../packages/ui/src/format.ts";
 @source "../../../packages/ui/src/haptics.tsx";
 @source "../../../packages/ui/src/icon-button.tsx";
 @source "../../../packages/ui/src/icons.tsx";

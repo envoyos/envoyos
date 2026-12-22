@@ -169,10 +169,9 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const archive = yield* pack({
     format: 1,
     application: application.id,
-    installation,
     objects: [],
     records: records.map(({ id, title, content }) => ({
-      origin: { installation, kind: "note", id, revision: 1, sensitivity: "private" },
+      origin: { app: application.id, kind: "note", id, revision: 1 },
       content: { title, content },
       attachments: [],
       links: []
@@ -180,7 +179,6 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   })
   const report = yield* plan(archive, {
     application: application.id,
-    installation: randomUUID(),
     occupied: new Set(),
     availableBytes: 0,
     allowImport: true,

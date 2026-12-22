@@ -72,7 +72,7 @@ const landings = {
       route: "/",
       document: "index.html",
       modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 544768,
+      bytes: 545792,
       files: 13
     }
   ],

@@ -19,7 +19,7 @@ export function NextPage({ page, next }: { page: Page; next: string | null }) {
   return (
     <nav aria-label="Pages" className="flex gap-4 px-[22px] py-3 text-xs text-fg-muted">
       {view.before && <a className="hover:text-fg" href={href(page)}>Newest</a>}
-      {next && <a className="hover:text-fg" href={href(page, "", next)}>Next page →</a>}
+      {next && <a className="hover:text-fg" href={href(page, "", next)}>Next page</a>}
     </nav>
   )
 }

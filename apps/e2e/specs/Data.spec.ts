@@ -105,11 +105,11 @@ policyTest(
 
     await page.goto(consoleOrigin + "/storage?preview=off")
     await expect(page.getByText("Capacity by application")).toBeVisible()
-    await page.getByRole("link", { name: "Next page →" }).click()
+    await page.getByRole("link", { name: "Next page" }).click()
 
     await expect(page).toHaveURL(/storage\?.*before=tide/)
     await expect(page.getByRole("link", { name: "Newest" })).toBeVisible()
-    await expect(page.getByRole("link", { name: "Next page →" })).toHaveCount(0)
+    await expect(page.getByRole("link", { name: "Next page" })).toHaveCount(0)
     expect(cursors).toEqual([null, "tide"])
   }
 )

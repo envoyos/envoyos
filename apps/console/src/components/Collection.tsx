@@ -219,7 +219,7 @@ export function Collection<Row extends DisplayRecord>(
                   className="block text-xs py-3 px-[22px] wrap-anywhere text-fg-muted"
                   href={href(page, "", next)}
                 >
-                  Next page →
+                  Next page
                 </a>
               )}
           </>

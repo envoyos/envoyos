@@ -219,7 +219,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Studio")
   await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", auth + "/public/owner.png")
   await operator.getByRole("link", { name: "Settings", exact: true }).click()
-  await operator.getByRole("link", { name: "Delivery rules", exact: true }).click()
+  await operator.getByRole("link", { name: /^Delivery rules/ }).click()
   await operator.getByRole("button", { name: "Quiet hours" }).click()
 
   const form = operator.getByRole("dialog")

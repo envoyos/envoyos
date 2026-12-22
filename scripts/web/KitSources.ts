@@ -9,10 +9,9 @@ import { Command, Flag } from "effect/cli"
 import { posix } from "node:path"
 
 import { reachedSources, readWorkspace } from "../Imports.ts"
+import { GeneratedStale } from "./GeneratedStale.ts"
 
 const apps = ["home", "console", "share"] as const
-
-const stale = "Kit sources changed. Run pnpm kit:sources."
 
 /**
  * Returns the workspace package source files that any file under `apps/<app>/src` reaches through static or dynamic
@@ -72,6 +71,12 @@ export const kitSources = Command.make("kit-sources", {
       if (!check) yield* fs.writeFileString(file, sheet)
     }
 
-    if (check && changed.length > 0) return yield* Effect.fail(stale + " Stale: " + changed.join(", "))
+    if (check && changed.length > 0) {
+      return yield* new GeneratedStale({
+        message: "Kit sources changed in " + changed.join(", ") + ". Run pnpm kit:sources.",
+        files: changed
+      })
+    }
+
     yield* Console.log(changed.length === 0 ? "Kit sources are current" : "Wrote " + changed.join(", "))
   }))

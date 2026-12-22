@@ -4,12 +4,26 @@
  * @since 0.0.1
  */
 import { assetDelivery } from "@envoyos/runtime/Server"
-import { Config, Console, Effect } from "effect"
+import { Config, Console, Effect, Schema } from "effect"
 import { resolve } from "node:path"
 import { build } from "vite"
 
 import { type Landing, landingCost } from "./Budget.ts"
 import { screensInLayout } from "./LayoutScreens.ts"
+
+/**
+ * A web app did not build, or a landing broke its budget. `failures` lists every broken check.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class WebBuildFailed extends Schema.TaggedError<WebBuildFailed>("@envoyos/scripts/web/WebBuildFailed")(
+  "WebBuildFailed",
+  {
+    message: Schema.String,
+    failures: Schema.Array(Schema.String)
+  }
+) {}
 
 /** @internal The live checkout serves Home, Console and Share through Vite. */
 export const buildKit = Effect.tryPromise(() => build({
@@ -78,7 +92,10 @@ const buildApp = Effect.fnUntraced(function*(name: string, releaseKey: string) {
     configFile: "apps/" + name + "/vite.config.ts"
   }))
 
-  if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)
+  if (!("output" in result)) {
+    const failure = "apps/" + name + "/vite.config.ts must produce one build"
+    return yield* new WebBuildFailed({ message: "Change " + failure + ".", failures: [failure] })
+  }
 
   if (name === "console") {
     const screens = ["features/data/screens/", "features/settings/screens/"].map((folder) =>
@@ -124,12 +141,19 @@ export const buildSystem = Effect.gen(function*() {
   const apps = Object.keys(landings)
   const names = chosen ? chosen.split(",").map((name) => name.trim()) : apps
   const unknown = names.filter((name) => !apps.includes(name))
-  if (unknown.length) return yield* Effect.fail("Unknown WEB_APPS entries: " + unknown.join(", "))
+  if (unknown.length) {
+    return yield* new WebBuildFailed({
+      message: "WEB_APPS names unknown apps: " + unknown.join(", ") + ". Choose from " + apps.join(", ") + ".",
+      failures: unknown
+    })
+  }
 
   const reports = yield* Effect.forEach(names, (name) => buildApp(name, releaseKey), { concurrency: "unbounded" })
 
   for (const { rows } of reports) for (const row of rows) yield* Console.log(row)
 
   const failures = reports.flatMap(({ failures }) => failures)
-  if (failures.length) return yield* Effect.fail(failures.join("\n"))
+  if (failures.length) {
+    return yield* new WebBuildFailed({ message: "The web build failed its checks:\n" + failures.join("\n"), failures })
+  }
 })

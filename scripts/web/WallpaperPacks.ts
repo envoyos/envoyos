@@ -7,6 +7,8 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { encodePackage, WallpaperCatalog } from "@envoyos/protocol/WallpaperArchive"
 import { Effect, FileSystem, Option, Schema } from "effect"
 
+import { GeneratedStale } from "./GeneratedStale.ts"
+
 const version = "1.0.0"
 
 const packs = [
@@ -102,7 +104,10 @@ export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(
 
   const expected = yield* decodeCatalog(yield* fs.readFileString(pinned))
   if (JSON.stringify(catalog) !== JSON.stringify(expected)) {
-    return yield* Effect.fail("Wallpaper files changed. Review the new version and run pnpm wallpapers:build --record.")
+    return yield* new GeneratedStale({
+      message: "Wallpaper files changed. Review the new version and run pnpm wallpapers:build --record.",
+      files: [pinned]
+    })
   }
 
   yield* fs.writeFileString(output + "catalog.json", JSON.stringify(catalog))

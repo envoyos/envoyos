@@ -13,6 +13,11 @@ import { Config, ConfigProvider, Effect, FileSystem, Option, Schema } from "effe
 
 import { applyPolicies, edgePolicies, kitSite, type RenderedSite } from "./EdgePolicies.ts"
 
+class EdgeConfigInvalid extends Schema.TaggedError<EdgeConfigInvalid>("@envoyos/scripts/web/EdgeConfigInvalid")(
+  "EdgeConfigInvalid",
+  { message: Schema.String }
+) {}
+
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const file = "/provider-origin/domain.json"
@@ -34,12 +39,14 @@ Effect.gen(function*() {
   const marker = "/provider-origin/storage"
   const managed = (yield* fs.exists(marker)) ? yield* fs.readFileString(marker) : undefined
   if (managed !== undefined && !Schema.is(StorageOrigin)(managed)) {
-    return yield* Effect.fail("Invalid storage origin.")
+    return yield* new EdgeConfigInvalid({ message: "The managed storage origin in " + marker + " is invalid." })
   }
 
   const configured = Option.getOrUndefined(yield* Config.option(Config.String("SHARE_STORAGE_ORIGIN")))
   if (configured && URL.parse(configured)?.origin !== configured) {
-    return yield* Effect.fail("SHARE_STORAGE_ORIGIN must be an origin, such as https://storage.example.com.")
+    return yield* new EdgeConfigInvalid({
+      message: "SHARE_STORAGE_ORIGIN must be an origin, such as https://storage.example.com."
+    })
   }
 
   const storage = managed || configured || undefined

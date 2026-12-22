@@ -14,6 +14,15 @@
       </form>
       <p id="status" role="status"></p>
       <ul id="items"></ul>
+      <section id="note" aria-labelledby="note-title" hidden>
+        <h2 id="note-title">This note</h2>
+        <form id="rename">
+          <label>New title <input name="title" required maxlength="200"></label>
+          <button type="submit">Rename</button>
+        </form>
+        <h3>Linked from</h3>
+        <ul id="backlinks" aria-label="Linked from"></ul>
+      </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

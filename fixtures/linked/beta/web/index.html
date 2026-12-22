@@ -10,10 +10,15 @@
       <h1>Linked Beta</h1>
       <form id="create">
         <label>Title <input name="title" required maxlength="200"></label>
+        <label><input type="checkbox" name="hold"> Hold the call in Linked Alpha for 10 seconds</label>
         <button type="submit">Create</button>
       </form>
       <p id="status" role="status"></p>
-      <ul id="items"></ul>
+      <ul id="items" aria-label="Links"></ul>
+      <form id="share">
+        <label>Text <textarea name="text" required maxlength="65536"></textarea></label>
+        <button type="submit">Share through Home</button>
+      </form>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

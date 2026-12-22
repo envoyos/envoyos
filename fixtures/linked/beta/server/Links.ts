@@ -1,10 +1,12 @@
 /**
  * Linked Beta's links: the owner creates a note in Linked Alpha through `apps.call`, keeps its reference, indexes the
- * link for Alpha's backlinks and reads the chips through Core's reference resolution.
+ * link for Alpha's backlinks and reads the chips through Core's reference resolution. Text the owner shares goes
+ * through a Home intent, where the owner picks the app that takes it.
  * @stability unstable
  * @since 0.0.1
  */
 import * as Apps from "@envoyos/runtime/Apps"
+import * as Intents from "@envoyos/runtime/Intents"
 import * as References from "@envoyos/runtime/References"
 import * as Search from "@envoyos/runtime/Search"
 import { client } from "@envoyos/sdk/Contracts"
@@ -14,7 +16,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 
-import { Title } from "../../alpha/shared/Notes.ts"
+import { Hold, Title } from "../../alpha/shared/Notes.ts"
 import { Alpha } from "../shared/Alpha.ts"
 
 interface Link {
@@ -29,7 +31,11 @@ interface Received {
   readonly title: string
 }
 
-const body = HttpServerRequest.schemaBodyJson(Schema.Struct({ title: Title }))
+const body = HttpServerRequest.schemaBodyJson(Schema.Struct({ title: Title, hold: Schema.optionalKey(Hold) }))
+
+const shared = HttpServerRequest.schemaBodyJson(
+  Schema.Struct({ text: Schema.NonEmptyString.check(Schema.isMaxLength(65536)) })
+)
 
 const projection = (id: string, reference: string, title: string) => ({
   kind: "link",
@@ -43,7 +49,8 @@ const projection = (id: string, reference: string, title: string) => ({
 })
 
 /**
- * The owner's routes: list the links with their chips and the events received, and create a linked note.
+ * The owner's routes: list the links with their chips and the events received, create a linked note, and share text
+ * through Home.
  * @stability unstable
  * @category routes
  * @since 0.0.1
@@ -74,11 +81,11 @@ export const routes = HttpRouter.addAll([
     "POST",
     "/api/links",
     Effect.gen(function*() {
-      const { title } = yield* body
+      const input = yield* body
       const id = randomUUID()
       const alpha = client(Alpha, yield* Apps.make)
 
-      const call = yield* alpha.create_note.v1.call({ title }, { key: "link:" + id })
+      const call = yield* alpha.create_note.v1.call(input, { key: "link:" + id })
       if (!call.output) return HttpServerResponse.jsonUnsafe({ status: call.status, run: call.run }, { status: 202 })
 
       const reference = format({ app: Alpha.app, kind: "note", id: call.output.id })
@@ -97,6 +104,16 @@ export const routes = HttpRouter.addAll([
         (error) => Effect.succeed(HttpServerResponse.jsonUnsafe({ reason: error.reason }, { status: 409 }))
       )
     )
+  ),
+  HttpRouter.route(
+    "POST",
+    "/api/share",
+    Effect.gen(function*() {
+      const { text } = yield* shared
+      const { url } = yield* Intents.create({ action: "share", subject: { text } })
+
+      return HttpServerResponse.jsonUnsafe({ url })
+    }).pipe(Effect.catchTag("SchemaError", () => Effect.succeed(HttpServerResponse.empty({ status: 400 }))))
   )
 ])
 

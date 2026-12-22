@@ -1,6 +1,6 @@
 /**
- * Linked Alpha's notes: storage, the owner's routes, the event and search record each change sends, and the answers
- * Core's reference resolution gets.
+ * Linked Alpha's notes: storage, the owner's routes, the event and search record each change sends, the records
+ * that link to a note, and the answers Core's reference resolution gets.
  * @stability unstable
  * @since 0.0.1
  */
@@ -83,8 +83,10 @@ const Body = Schema.Struct({ title: Title })
 
 const body = HttpServerRequest.schemaBodyJson(Body)
 
+const NoteId = HttpRouter.schemaPathParams(Schema.Struct({ id: Schema.String.check(Schema.isUUID()) }))
+
 /**
- * The owner's routes: list, create and rename notes.
+ * The owner's routes: list, create and rename notes, and list the records in other apps that link to a note.
  * @stability unstable
  * @category routes
  * @since 0.0.1
@@ -117,7 +119,7 @@ export const routes = HttpRouter.addAll([
     "POST",
     "/api/notes/:id",
     Effect.gen(function*() {
-      const { id } = yield* HttpRouter.schemaPathParams(Schema.Struct({ id: Schema.String.check(Schema.isUUID()) }))
+      const { id } = yield* NoteId
       const { title } = yield* body
       const sql = yield* SqlClient.SqlClient
       const now = yield* Clock.currentTimeMillis
@@ -131,6 +133,16 @@ export const routes = HttpRouter.addAll([
       yield* announce(note, randomUUID())
 
       return HttpServerResponse.jsonUnsafe(note)
+    }).pipe(Effect.catchTag("SchemaError", () => Effect.succeed(HttpServerResponse.empty({ status: 400 }))))
+  ),
+  HttpRouter.route(
+    "GET",
+    "/api/notes/:id/links",
+    Effect.gen(function*() {
+      const { id } = yield* NoteId
+      const { items } = yield* Search.backlinks("note", { id })
+
+      return HttpServerResponse.jsonUnsafe({ links: items })
     }).pipe(Effect.catchTag("SchemaError", () => Effect.succeed(HttpServerResponse.empty({ status: 400 }))))
   )
 ])

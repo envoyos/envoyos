@@ -39,6 +39,7 @@ it.effect("links Linked Beta to every use Linked Alpha offers", () =>
     assert.deepStrictEqual(grants.get(caller.id), [
       "apps.call",
       "events.subscribe",
+      "intents.create",
       "jobs.run",
       "references.resolve",
       "search.index"

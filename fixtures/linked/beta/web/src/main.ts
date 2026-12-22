@@ -1,5 +1,6 @@
 /**
- * Linked Beta's page: create a note in Linked Alpha, see each link as a chip, and the note events received.
+ * Linked Beta's page: create a note in Linked Alpha, see each link as a chip and the note events received, and share
+ * text through Home.
  * @stability unstable
  * @since 0.0.1
  */
@@ -30,10 +31,12 @@ const labels = {
 }
 
 const form = document.querySelector<HTMLFormElement>("#create")!
+const share = document.querySelector<HTMLFormElement>("#share")!
 const items = document.querySelector<HTMLUListElement>("#items")!
 const status = document.querySelector<HTMLParagraphElement>("#status")!
 const events = document.createElement("ul")
 events.id = "received"
+events.setAttribute("aria-label", "Events received")
 items.after(events)
 
 const session = await fetch("/auth/session")
@@ -70,20 +73,40 @@ const load = async () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault()
-  const title = new FormData(form).get("title")
+  const data = new FormData(form)
+  status.textContent = "Creating the note in Linked Alpha…"
   const response = await fetch("/api/links", {
     method: "POST",
     headers: { "content-type": "application/json", "x-csrf": csrf },
-    body: JSON.stringify({ title })
+    body: JSON.stringify({ title: data.get("title"), ...data.has("hold") ? { hold: 10000 } : {} })
   })
+  const refusal = response.status === 409 ? await response.json() as { readonly reason: string } : undefined
 
   status.textContent = response.status === 200
     ? "Linked a new note."
     : response.status === 202
     ? "Linked Alpha is still working on it. Reload in a moment."
+    : refusal?.reason === "Denied"
+    ? "No longer allowed. Check the connection in Console."
     : "Could not create the note in Linked Alpha."
   if (response.ok) form.reset()
   await load()
+})
+
+share.addEventListener("submit", async (event) => {
+  event.preventDefault()
+  const response = await fetch("/api/share", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-csrf": csrf },
+    body: JSON.stringify({ text: new FormData(share).get("text") })
+  })
+  if (!response.ok) {
+    status.textContent = "Could not share the text. Try again."
+    return
+  }
+
+  const { url } = await response.json() as { readonly url: string }
+  location.assign(url)
 })
 
 await load()

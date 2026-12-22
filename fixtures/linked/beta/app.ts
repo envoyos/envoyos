@@ -1,6 +1,6 @@
 /**
  * Linked Beta, the caller of the cross-app reference fixtures. It creates notes in Linked Alpha, shows them as
- * reference chips, indexes its links to them and receives each `note.updated` as a job.
+ * reference chips, indexes its links to them, receives each `note.updated` as a job and shares text through Home.
  * @stability unstable
  * @since 0.0.1
  */
@@ -41,7 +41,7 @@ export const application = Application.make({
   description: "Links to notes in Linked Alpha.",
   surfaces: ["web", "api", "worker"],
   capabilities: {
-    required: ["jobs.run", "search.index"],
+    required: ["jobs.run", "search.index", "intents.create"],
     optional: ["apps.call", "events.subscribe", "references.resolve"]
   },
   database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },

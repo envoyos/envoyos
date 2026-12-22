@@ -28,7 +28,8 @@ const created = Effect.fnUntraced(function*(assignment: typeof Assignment.Type, 
 const handlers: Readonly<Record<string, Work<unknown, SqlClient.SqlClient>>> = {
   [createNote.job.name]: (assignment) =>
     Effect.gen(function*() {
-      const { title } = yield* Schema.decodeUnknownEffect(CreateInput)(assignment.input)
+      const { title, hold } = yield* Schema.decodeUnknownEffect(CreateInput)(assignment.input)
+      if (hold) yield* Effect.sleep(hold)
 
       return yield* created(assignment, title)
     }),

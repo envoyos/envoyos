@@ -40,12 +40,21 @@ export type Note = typeof Note.Type
 export const Title = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))
 
 /**
+ * How long `create_note` waits before it creates the note, in milliseconds, at most 20 seconds. A test holds a call
+ * with it, so the owner can revoke the link while the provider's run is still going.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Hold = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 20000 }))
+
+/**
  * The input of `create_note` v1.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const CreateInput = Schema.Struct({ title: Title })
+export const CreateInput = Schema.Struct({ title: Title, hold: Schema.optionalKey(Hold) })
 
 /**
  * The input of `get_note` v1.
@@ -118,7 +127,7 @@ export const getNote = make({
 })
 
 /**
- * `capture_note` v1: save text another app shares through Home as a note.
+ * `capture_note` v1: save text another app shares, or the owner captures, through Home as a note.
  * @stability unstable
  * @category operations
  * @since 0.0.1

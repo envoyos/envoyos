@@ -39,6 +39,7 @@ export const machineList: Listing<NamedMachine> = {
  * @since 0.0.1
  */
 export const machineRecord: RecordView<NamedMachine> = {
+  name: (row) => row.name,
   Mark: MachineMark,
   Identity: MachineName,
   properties: false,

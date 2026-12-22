@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { title } from "../../../lib/displayRecord.ts"
 import type { ApplicationRow } from "../model/application.ts"
 import { machineIcon, type NamedMachine } from "../model/machine.ts"
 import { ApplicationIdentity } from "./ApplicationIdentity.tsx"
@@ -20,7 +19,7 @@ export function MachineLabel({ row }: { row: NamedMachine }) {
   return (
     <span className="inline-flex gap-2 items-center">
       <MachineIcon row={row} />
-      {title(row)}
+      {row.name}
     </span>
   )
 }
@@ -45,7 +44,7 @@ export function MachineName({ row }: { row: NamedMachine }) {
   const { operator } = useScreen()
   return (
     <MachineIdentity
-      machine={{ id: String(row.id), name: title(row), icon: machineIcon(row.icon) }}
+      machine={{ id: row.id, name: row.name, icon: machineIcon(row.icon) }}
       preview={operator.preview}
     />
   )

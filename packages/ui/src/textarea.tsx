@@ -3,10 +3,9 @@ import type { ComponentProps } from "react"
 import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea"
 
 import { fieldSurface } from "./input.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-export type TextareaProps = Omit<ComponentProps<typeof TextareaPrimitive>, "className"> & {
-  readonly className?: string
+export type TextareaProps = ClassNameProp<ComponentProps<typeof TextareaPrimitive>> & {
   /** Text size and corner radius, matching an `Input` of the same size. */
   readonly size?: "sm" | "md" | "lg"
 }

@@ -2,9 +2,9 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { Meter as MeterRoot, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter"
 
-import { cn, type WithClass } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-export type MeterProps = WithClass<Omit<ComponentProps<typeof MeterRoot>, "children">> & {
+export type MeterProps = ClassNameProp<Omit<ComponentProps<typeof MeterRoot>, "children">> & {
   readonly label?: ReactNode
   readonly showValue?: boolean
   /** Fractions of the range where the fill turns amber, then red. */

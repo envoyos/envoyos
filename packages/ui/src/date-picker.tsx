@@ -20,20 +20,18 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.
 
 import { calendarGridClass, dayClass, navButton, weekdayClass } from "./calendar.tsx"
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { floatingSurface, POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import { fieldFocusWithin, fieldHover } from "./lib/select-styles.ts"
 
 type RootProps = ComponentProps<typeof DatePickerRoot>
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
-
 /** The calendar anchors to the whole field shell rather than the focused input. */
 const FieldContext = createContext<{ readonly field: HTMLDivElement | null; readonly range: boolean }>({
   field: null,
   range: false
 })
 
-export type DatePickerProps = Classed<Omit<RootProps, "children">> & {
+export type DatePickerProps = ClassNameProp<Omit<RootProps, "children">> & {
   readonly children?: ReactNode
 }
 
@@ -71,7 +69,7 @@ export function DatePicker({ className, onValueChange, children, ...props }: Dat
 export function DatePickerInput({
   className,
   ...props
-}: Classed<ComponentProps<typeof DatePickerInputPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof DatePickerInputPrimitive>>) {
   return (
     <DatePickerInputPrimitive
       {...props}
@@ -97,7 +95,7 @@ const iconButton =
 export function DatePickerTrigger({
   className,
   ...props
-}: Classed<Omit<ComponentProps<typeof DatePickerTriggerPrimitive>, "children">>) {
+}: ClassNameProp<Omit<ComponentProps<typeof DatePickerTriggerPrimitive>, "children">>) {
   return (
     <DatePickerTriggerPrimitive
       aria-label="Choose date"
@@ -116,7 +114,7 @@ export function DatePickerTrigger({
 export function DatePickerClear({
   className,
   ...props
-}: Classed<Omit<ComponentProps<typeof DatePickerClearPrimitive>, "children">>) {
+}: ClassNameProp<Omit<ComponentProps<typeof DatePickerClearPrimitive>, "children">>) {
   return (
     <DatePickerClearPrimitive
       aria-label="Clear date"
@@ -146,7 +144,7 @@ function renderDay(cell: { readonly date: string }) {
 }
 
 export type DatePickerContentProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof DatePickerContentPrimitive>, "children">
   >
   & {
@@ -201,7 +199,7 @@ export function DatePickerContent({
 export function DatePickerPreset({
   className,
   ...props
-}: Classed<ComponentProps<typeof DatePickerPresetPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof DatePickerPresetPrimitive>>) {
   return (
     <DatePickerPresetPrimitive
       {...props}

@@ -3,7 +3,7 @@ import type { ComponentProps } from "react"
 import { MenuTrigger } from "@ui-sdk/react/menu"
 import { Menubar as MenubarPrimitive } from "@ui-sdk/react/menubar"
 
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export {
   DropdownMenu as MenubarMenu,
@@ -20,9 +20,7 @@ export {
   DropdownMenuSubTrigger as MenubarSubTrigger
 } from "./dropdown-menu.tsx"
 
-export type MenubarProps = Omit<ComponentProps<typeof MenubarPrimitive>, "className"> & {
-  readonly className?: string
-}
+export type MenubarProps = ClassNameProp<ComponentProps<typeof MenubarPrimitive>>
 
 export function Menubar({ className, ...props }: MenubarProps) {
   return (
@@ -36,9 +34,7 @@ export function Menubar({ className, ...props }: MenubarProps) {
   )
 }
 
-export type MenubarTriggerProps = Omit<ComponentProps<typeof MenuTrigger>, "className"> & {
-  readonly className?: string
-}
+export type MenubarTriggerProps = ClassNameProp<ComponentProps<typeof MenuTrigger>>
 
 export function MenubarTrigger({ className, ...props }: MenubarTriggerProps) {
   return (

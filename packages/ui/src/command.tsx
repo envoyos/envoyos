@@ -25,11 +25,9 @@ import { SearchIcon } from "./icons.tsx"
 import { Dialog, DialogContent, type DialogProps, DialogTitle, DialogTrigger } from "./dialog.tsx"
 import { Kbd } from "./kbd.tsx"
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export { createCommandController } from "@ui-sdk/react/command"
-
-type Styled<T> = Omit<T, "className"> & { readonly className?: string }
 
 type Modality = "keyboard" | "pointer"
 
@@ -42,7 +40,7 @@ export function Command({
   onKeyDownCapture,
   onPointerMoveCapture,
   ...props
-}: Styled<ComponentProps<typeof CommandPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandPrimitive>>) {
   const [modality, setModality] = useState<Modality>("keyboard")
   const keyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
     setModality("keyboard")
@@ -66,7 +64,7 @@ export function Command({
 export function CommandInput({
   className,
   ...props
-}: Styled<ComponentProps<typeof CommandInputPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandInputPrimitive>>) {
   return (
     <div className="flex h-[46px] shrink-0 items-center px-[18px] pt-1.5">
       <CommandInputPrimitive
@@ -83,7 +81,7 @@ export function CommandInput({
 export function CommandList({
   className,
   ...props
-}: Styled<ComponentProps<typeof CommandListPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandListPrimitive>>) {
   return (
     <CommandListPrimitive
       {...props}
@@ -98,7 +96,7 @@ export function CommandList({
 export function CommandEmpty({
   className,
   ...props
-}: Styled<ComponentProps<typeof CommandEmptyPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandEmptyPrimitive>>) {
   return (
     <CommandEmptyPrimitive
       {...props}
@@ -113,14 +111,14 @@ export function CommandEmpty({
 export function CommandGroup({
   className,
   ...props
-}: Styled<ComponentProps<typeof CommandGroupPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandGroupPrimitive>>) {
   return <CommandGroupPrimitive {...props} className={cn("[&+&]:mt-1", className)} />
 }
 
 export function CommandGroupLabel({
   className,
   ...props
-}: Styled<ComponentProps<typeof CommandGroupLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandGroupLabelPrimitive>>) {
   return (
     <CommandGroupLabelPrimitive
       {...props}
@@ -135,7 +133,7 @@ export function CommandGroupLabel({
 export function CommandSeparator({
   className,
   ...props
-}: Styled<ComponentProps<typeof CommandSeparatorPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CommandSeparatorPrimitive>>) {
   return (
     <CommandSeparatorPrimitive
       {...props}
@@ -145,7 +143,7 @@ export function CommandSeparator({
 }
 
 export type CommandItemProps =
-  & Styled<
+  & ClassNameProp<
     Omit<ComponentProps<typeof CommandItemPrimitive>, "children">
   >
   & {
@@ -237,7 +235,9 @@ export function CommandDialog({
       >
         <SearchIcon aria-hidden="true" />
         {/* The label gives way (with an ellipsis) so the shortcut always stays inside the trigger. */}
-        <span className="min-w-0 flex-1 truncate text-start">{trigger ?? (labels.search === undefined ? "Search…" : labels.search + "…")}</span>
+        <span className="min-w-0 flex-1 truncate text-start">
+          {trigger ?? (labels.search === undefined ? "Search…" : labels.search + "…")}
+        </span>
         <DialogShortcut className="shrink-0 rounded-[6px] bg-popover px-1.5 py-0.5 text-[12px] font-medium text-fg-muted shadow-hairline tabular" />
       </DialogTrigger>
       <DialogContent

@@ -16,7 +16,7 @@ import {
 import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldFocusWithin,
@@ -27,8 +27,6 @@ import {
   listItemIcon,
   listPopup
 } from "./lib/select-styles.ts"
-
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
 
 interface FieldAnchor {
   readonly field: HTMLDivElement | null
@@ -52,7 +50,7 @@ export const AutocompleteList = AutocompleteListPrimitive
 export function AutocompleteLabel({
   className,
   ...props
-}: Classed<ComponentProps<typeof AutocompleteLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof AutocompleteLabelPrimitive>>) {
   return (
     <AutocompleteLabelPrimitive
       {...props}
@@ -61,7 +59,7 @@ export function AutocompleteLabel({
   )
 }
 
-export type AutocompleteInputProps = Classed<ComponentProps<typeof AutocompleteInputPrimitive>> & {
+export type AutocompleteInputProps = ClassNameProp<ComponentProps<typeof AutocompleteInputPrimitive>> & {
   /** A leading search glass. */
   readonly search?: boolean
   /** A clear button that appears once there is text. */
@@ -115,7 +113,7 @@ export function AutocompleteContent({
   children,
   sideOffset = POPUP_OFFSET,
   ...props
-}: Classed<Omit<ComponentProps<typeof AutocompleteContentPrimitive>, "children">> & {
+}: ClassNameProp<Omit<ComponentProps<typeof AutocompleteContentPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
   const anchor = use(FieldAnchorContext)
@@ -132,7 +130,7 @@ export function AutocompleteContent({
 }
 
 export type AutocompleteItemProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof AutocompleteItemPrimitive>, "children">
   >
   & {
@@ -178,20 +176,20 @@ export function AutocompleteItem({
 export function AutocompleteGroup({
   className,
   ...props
-}: Classed<ComponentProps<typeof AutocompleteGroupPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof AutocompleteGroupPrimitive>>) {
   return <AutocompleteGroupPrimitive {...props} className={cn("py-0.5", className)} />
 }
 
 export function AutocompleteGroupLabel({
   className,
   ...props
-}: Classed<ComponentProps<typeof AutocompleteGroupLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof AutocompleteGroupLabelPrimitive>>) {
   return <AutocompleteGroupLabelPrimitive {...props} className={cn(listGroupLabel, className)} />
 }
 
 export function AutocompleteEmpty({
   className,
   ...props
-}: Classed<ComponentProps<typeof AutocompleteEmptyPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof AutocompleteEmptyPrimitive>>) {
   return <AutocompleteEmptyPrimitive {...props} className={cn(listEmpty, className)} />
 }

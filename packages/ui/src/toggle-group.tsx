@@ -4,7 +4,7 @@ import { Toggle as TogglePrimitive, ToggleGroup as ToggleGroupPrimitive } from "
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { toggleVariants } from "./toggle.tsx"
 
 type Look = VariantProps<typeof toggleVariants>
@@ -60,15 +60,12 @@ const joined = [
   "data-pressed:focus-visible:z-10 data-pressed:focus-visible:shadow-[inset_0_0_0_1px_var(--color-focus)]"
 ].join(" ")
 
-export type ToggleGroupProps =
-  & Omit<ComponentProps<typeof ToggleGroupPrimitive>, "className">
-  & {
-    readonly className?: string
-    readonly variant?: Variant
-    readonly size?: Size
-    /** The colour a `fill` item's icon takes; an item can set its own. */
-    readonly tone?: Tone
-  }
+export type ToggleGroupProps = ClassNameProp<ComponentProps<typeof ToggleGroupPrimitive>> & {
+  readonly variant?: Variant
+  readonly size?: Size
+  /** The colour a `fill` item's icon takes; an item can set its own. */
+  readonly tone?: Tone
+}
 
 /**
  * Toggles that share one value: one pressed at a time, or several with `multiple`. One tab stop,

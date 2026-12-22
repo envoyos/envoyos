@@ -6,12 +6,12 @@ import {
   ResizablePanel as ResizablePanelPrimitive
 } from "@ui-sdk/react/resizable"
 
-import { cn, type WithClass } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export function Resizable({
   className,
   ...props
-}: WithClass<ComponentProps<typeof ResizableRoot>>) {
+}: ClassNameProp<ComponentProps<typeof ResizableRoot>>) {
   return (
     <ResizableRoot
       {...props}
@@ -26,7 +26,7 @@ export function Resizable({
 export function ResizablePanel({
   className,
   ...props
-}: WithClass<ComponentProps<typeof ResizablePanelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ResizablePanelPrimitive>>) {
   return <ResizablePanelPrimitive {...props} className={cn("min-w-0 overflow-hidden", className)} />
 }
 
@@ -34,7 +34,7 @@ export function ResizablePanel({
 export function ResizableHandle({
   className,
   ...props
-}: WithClass<ComponentProps<typeof ResizableHandlePrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ResizableHandlePrimitive>>) {
   return (
     <ResizableHandlePrimitive
       {...props}

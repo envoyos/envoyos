@@ -12,7 +12,7 @@ import {
 import { CircleAlertIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { cssBezier, ease } from "./lib/motion.ts"
 
 // The Web Animations API runs both effects, so a form does not load the motion library.
@@ -31,9 +31,7 @@ const enterError = (element: HTMLSpanElement | null) => {
   if (element && !prefersReducedMotion()) element.animate(ERROR_IN, ERROR_IN_TIMING)
 }
 
-export type FieldProps = Omit<ComponentProps<typeof FieldPrimitive>, "className"> & {
-  readonly className?: string
-}
+export type FieldProps = ClassNameProp<ComponentProps<typeof FieldPrimitive>>
 
 /**
  * Label, control, description and error in a column. Turning `invalid` on shakes the field and
@@ -75,9 +73,7 @@ export function Field({ className, invalid, ref, ...props }: FieldProps) {
 export function FieldLabel({
   className,
   ...props
-}: Omit<ComponentProps<typeof FieldLabelPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof FieldLabelPrimitive>>) {
   return (
     <FieldLabelPrimitive
       {...props}
@@ -92,9 +88,7 @@ export function FieldLabel({
 export function FieldDescription({
   className,
   ...props
-}: Omit<ComponentProps<typeof FieldDescriptionPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof FieldDescriptionPrimitive>>) {
   return (
     <FieldDescriptionPrimitive
       {...props}
@@ -139,16 +133,14 @@ export function FieldError({
 export function FieldSet({
   className,
   ...props
-}: Omit<ComponentProps<typeof FieldSetPrimitive>, "className"> & { readonly className?: string }) {
+}: ClassNameProp<ComponentProps<typeof FieldSetPrimitive>>) {
   return <FieldSetPrimitive {...props} className={cn("flex min-w-0 flex-col gap-4", className)} />
 }
 
 export function FieldLegend({
   className,
   ...props
-}: Omit<ComponentProps<typeof FieldLegendPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof FieldLegendPrimitive>>) {
   return (
     <FieldLegendPrimitive
       {...props}
@@ -160,8 +152,6 @@ export function FieldLegend({
 export function FieldGroup({
   className,
   ...props
-}: Omit<ComponentProps<typeof FieldGroupPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof FieldGroupPrimitive>>) {
   return <FieldGroupPrimitive {...props} className={cn("flex flex-col gap-5", className)} />
 }

@@ -2,9 +2,9 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { Separator as SeparatorPrimitive } from "@ui-sdk/react/separator"
 
-import { cn, type WithClass } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-export type SeparatorProps = WithClass<ComponentProps<typeof SeparatorPrimitive>> & {
+export type SeparatorProps = ClassNameProp<ComponentProps<typeof SeparatorPrimitive>> & {
   /** Text in the middle of a horizontal rule, like "or". */
   readonly label?: ReactNode
 }

@@ -13,16 +13,16 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { useUiLabels } from "./labels.tsx"
-import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
+import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
-export function Carousel({ className, ...props }: WithClass<ComponentProps<typeof CarouselRoot>>) {
+export function Carousel({ className, ...props }: ClassNameProp<ComponentProps<typeof CarouselRoot>>) {
   return <CarouselRoot {...props} className={cn("group/carousel relative flex w-full flex-col gap-4", className)} />
 }
 
 export function CarouselViewport({
   className,
   ...props
-}: WithClass<ComponentProps<typeof CarouselViewportPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CarouselViewportPrimitive>>) {
   return (
     <CarouselViewportPrimitive
       {...props}
@@ -37,7 +37,7 @@ export function CarouselViewport({
 export function CarouselContent({
   className,
   ...props
-}: WithClass<ComponentProps<typeof CarouselContentPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CarouselContentPrimitive>>) {
   return (
     <CarouselContentPrimitive
       {...props}
@@ -79,7 +79,7 @@ const ARROW =
 export function CarouselPrevious({
   className,
   ...props
-}: WithClass<ComponentProps<typeof CarouselPreviousPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CarouselPreviousPrimitive>>) {
   const labels = useUiLabels()
 
   return (
@@ -92,7 +92,7 @@ export function CarouselPrevious({
 export function CarouselNext({
   className,
   ...props
-}: WithClass<ComponentProps<typeof CarouselNextPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof CarouselNextPrimitive>>) {
   const labels = useUiLabels()
 
   return (

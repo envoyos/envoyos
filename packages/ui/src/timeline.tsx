@@ -11,7 +11,7 @@ import {
 } from "@ui-sdk/react/timeline"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
+import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 export function Timeline({
   className,
@@ -29,7 +29,7 @@ export function Timeline({
 export function TimelineItem({
   className,
   ...props
-}: WithClass<ComponentProps<typeof TimelineItemPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof TimelineItemPrimitive>>) {
   return (
     <TimelineItemPrimitive
       {...props}
@@ -61,7 +61,7 @@ const markerVariants = cva(
 )
 
 export type TimelineMarkerProps =
-  & WithClass<ComponentProps<typeof TimelineMarkerPrimitive>>
+  & ClassNameProp<ComponentProps<typeof TimelineMarkerPrimitive>>
   & VariantProps<typeof markerVariants>
   & { readonly children?: ReactNode }
 
@@ -72,7 +72,7 @@ export function TimelineMarker({ className, tone, ...props }: TimelineMarkerProp
 export function TimelineConnector({
   className,
   ...props
-}: WithClass<ComponentProps<typeof TimelineConnectorPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof TimelineConnectorPrimitive>>) {
   return (
     <TimelineConnectorPrimitive
       {...props}
@@ -87,7 +87,7 @@ export function TimelineConnector({
 export function TimelineTitle({
   className,
   ...props
-}: WithClass<ComponentProps<typeof TimelineTitlePrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof TimelineTitlePrimitive>>) {
   return (
     <TimelineTitlePrimitive
       {...props}
@@ -102,7 +102,7 @@ export function TimelineTitle({
 export function TimelineTime({
   className,
   ...props
-}: WithClass<ComponentProps<typeof TimelineTimePrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof TimelineTimePrimitive>>) {
   return (
     <TimelineTimePrimitive
       {...props}
@@ -117,7 +117,7 @@ export function TimelineTime({
 export function TimelineDescription({
   className,
   ...props
-}: WithClass<ComponentProps<typeof TimelineDescriptionPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof TimelineDescriptionPrimitive>>) {
   return (
     <TimelineDescriptionPrimitive
       {...props}

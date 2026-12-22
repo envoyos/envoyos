@@ -13,7 +13,7 @@ import type { VariantProps } from "class-variance-authority"
 import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { floatingSurface, iconCloseButton, POPUP_OFFSET, sheetPresentation } from "./lib/overlays-styles.ts"
 
 type ButtonLook = VariantProps<typeof buttonVariants>
@@ -134,9 +134,7 @@ export function PopoverArrow({ className }: { readonly className?: string }) {
 export function PopoverTitle({
   className,
   ...props
-}: Omit<ComponentProps<typeof PopoverTitlePrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof PopoverTitlePrimitive>>) {
   return (
     <PopoverTitlePrimitive
       {...props}
@@ -148,9 +146,7 @@ export function PopoverTitle({
 export function PopoverDescription({
   className,
   ...props
-}: Omit<ComponentProps<typeof PopoverDescriptionPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof PopoverDescriptionPrimitive>>) {
   return (
     <PopoverDescriptionPrimitive
       {...props}

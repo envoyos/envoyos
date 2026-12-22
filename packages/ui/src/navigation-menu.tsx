@@ -12,10 +12,8 @@ import {
 } from "@ui-sdk/react/navigation-menu"
 import { ChevronDownIcon } from "./icons.tsx"
 
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
-
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
 
 /** One viewport holds every panel and morphs its size between them, like ConnectKit's modal. */
 export function NavigationMenu({
@@ -23,7 +21,7 @@ export function NavigationMenu({
   children,
   sideOffset = POPUP_OFFSET,
   ...props
-}: Classed<Omit<ComponentProps<typeof NavigationMenuRoot>, "children">> & {
+}: ClassNameProp<Omit<ComponentProps<typeof NavigationMenuRoot>, "children">> & {
   readonly children?: ReactNode
   readonly sideOffset?: number
 }) {
@@ -48,7 +46,7 @@ export function NavigationMenuList({
   className,
   children,
   ...props
-}: Classed<Omit<ComponentProps<typeof NavigationMenuListPrimitive>, "children">> & {
+}: ClassNameProp<Omit<ComponentProps<typeof NavigationMenuListPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
   return (
@@ -76,7 +74,7 @@ export function NavigationMenuTrigger({
   className,
   children,
   ...props
-}: Classed<Omit<ComponentProps<typeof NavigationMenuTriggerPrimitive>, "children">> & {
+}: ClassNameProp<Omit<ComponentProps<typeof NavigationMenuTriggerPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
   return (
@@ -94,14 +92,14 @@ export function NavigationMenuTrigger({
 export function NavigationMenuTopLink({
   className,
   ...props
-}: Classed<ComponentProps<typeof NavigationMenuLinkPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof NavigationMenuLinkPrimitive>>) {
   return <NavigationMenuLinkPrimitive {...props} className={cn(topLevel, className)} />
 }
 
 export function NavigationMenuContent({
   className,
   ...props
-}: Classed<ComponentProps<typeof NavigationMenuContentPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof NavigationMenuContentPrimitive>>) {
   return (
     <NavigationMenuContentPrimitive
       {...props}
@@ -118,7 +116,7 @@ export function NavigationMenuContent({
 }
 
 export type NavigationMenuLinkProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof NavigationMenuLinkPrimitive>, "children">
   >
   & {

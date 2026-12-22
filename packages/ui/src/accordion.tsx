@@ -10,7 +10,7 @@ import {
 import { cva, type VariantProps } from "class-variance-authority"
 import { PlusIcon } from "./icons.tsx"
 
-import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
+import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 export const accordionVariants = cva("flex w-full flex-col", {
   variants: {
@@ -26,7 +26,7 @@ export const accordionVariants = cva("flex w-full flex-col", {
 })
 
 export type AccordionProps =
-  & WithClass<ComponentProps<typeof AccordionRoot>>
+  & ClassNameProp<ComponentProps<typeof AccordionRoot>>
   & VariantProps<typeof accordionVariants>
 
 export function Accordion({ className, variant, ...props }: AccordionProps) {
@@ -42,7 +42,7 @@ export function Accordion({ className, variant, ...props }: AccordionProps) {
 export function AccordionItem({
   className,
   ...props
-}: WithClass<ComponentProps<typeof AccordionItemPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof AccordionItemPrimitive>>) {
   return (
     <AccordionItemPrimitive
       {...props}

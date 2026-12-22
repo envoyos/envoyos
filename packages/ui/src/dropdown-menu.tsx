@@ -22,7 +22,7 @@ import { CheckIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import {
   menuItem,
   menuLabel,
@@ -355,17 +355,13 @@ export function DropdownMenuSearch({ value, onChange, placeholder, shortcut }: {
 export function DropdownMenuLabel({
   className,
   ...props
-}: Omit<ComponentProps<typeof MenuGroupLabelPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof MenuGroupLabelPrimitive>>) {
   return <MenuGroupLabelPrimitive {...props} className={cn(menuLabel, className)} />
 }
 
 export function DropdownMenuSeparator({
   className,
   ...props
-}: Omit<ComponentProps<typeof MenuSeparatorPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof MenuSeparatorPrimitive>>) {
   return <MenuSeparatorPrimitive {...props} className={cn(menuSeparator, className)} />
 }

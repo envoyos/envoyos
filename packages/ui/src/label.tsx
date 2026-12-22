@@ -2,11 +2,9 @@ import type { ComponentProps } from "react"
 
 import { Label as LabelPrimitive } from "@ui-sdk/react/label"
 
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-export type LabelProps = Omit<ComponentProps<typeof LabelPrimitive>, "className"> & {
-  readonly className?: string
-}
+export type LabelProps = ClassNameProp<ComponentProps<typeof LabelPrimitive>>
 
 /** Names any control by `htmlFor`, including groups and sliders, and moves focus into it on press. */
 export function Label({ className, ...props }: LabelProps) {

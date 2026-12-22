@@ -8,9 +8,9 @@ import {
   ScrollAreaViewport
 } from "@ui-sdk/react/scroll-area"
 
-import { cn, type WithClass } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-export type ScrollAreaProps = WithClass<Omit<ComponentProps<typeof ScrollAreaRoot>, "children">> & {
+export type ScrollAreaProps = ClassNameProp<Omit<ComponentProps<typeof ScrollAreaRoot>, "children">> & {
   readonly children: ReactNode
   readonly orientation?: "vertical" | "horizontal" | "both"
   /** Fades the edge content is hidden past, sized by how far it overflows. */

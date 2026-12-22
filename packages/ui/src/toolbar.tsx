@@ -10,11 +10,9 @@ import {
   ToolbarSeparator as ToolbarSeparatorPrimitive
 } from "@ui-sdk/react/toolbar"
 
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
-
-export function Toolbar({ className, ...props }: Classed<ComponentProps<typeof ToolbarRoot>>) {
+export function Toolbar({ className, ...props }: ClassNameProp<ComponentProps<typeof ToolbarRoot>>) {
   return (
     <ToolbarRoot
       {...props}
@@ -32,19 +30,19 @@ const item =
 export function ToolbarButton({
   className,
   ...props
-}: Classed<ComponentProps<typeof ToolbarButtonPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ToolbarButtonPrimitive>>) {
   return <ToolbarButtonPrimitive {...props} className={cn(item, className)} />
 }
 
 export function ToolbarLink({
   className,
   ...props
-}: Classed<ComponentProps<typeof ToolbarLinkPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ToolbarLinkPrimitive>>) {
   return <ToolbarLinkPrimitive {...props} className={cn(item, className)} />
 }
 
 /** A toggle that joins the toolbar's arrow-key navigation; pressed, it holds the selected layer. */
-export function ToolbarToggle({ className, ...props }: Classed<ComponentProps<typeof Toggle>>) {
+export function ToolbarToggle({ className, ...props }: ClassNameProp<ComponentProps<typeof Toggle>>) {
   return (
     <Toggle
       {...props}
@@ -60,7 +58,7 @@ export function ToolbarToggle({ className, ...props }: Classed<ComponentProps<ty
 export function ToolbarGroup({
   className,
   ...props
-}: Classed<ComponentProps<typeof ToolbarGroupPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ToolbarGroupPrimitive>>) {
   return (
     <ToolbarGroupPrimitive
       {...props}
@@ -72,7 +70,7 @@ export function ToolbarGroup({
 export function ToolbarSeparator({
   className,
   ...props
-}: Classed<ComponentProps<typeof ToolbarSeparatorPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ToolbarSeparatorPrimitive>>) {
   return (
     <ToolbarSeparatorPrimitive
       {...props}
@@ -87,7 +85,7 @@ export function ToolbarSeparator({
 export function ToolbarInput({
   className,
   ...props
-}: Classed<ComponentProps<typeof ToolbarInputPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ToolbarInputPrimitive>>) {
   return (
     <ToolbarInputPrimitive
       {...props}

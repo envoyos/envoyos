@@ -24,7 +24,7 @@ import { TextMorph } from "torph/react"
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { backdrop, dialogSurface } from "./lib/overlays-styles.ts"
 
 export { createAlertDialogController, createConfirm } from "@ui-sdk/react/alert-dialog"
@@ -122,9 +122,7 @@ export function AlertDialogHeader({
 export function AlertDialogTitle({
   className,
   ...props
-}: Omit<ComponentProps<typeof AlertDialogTitlePrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof AlertDialogTitlePrimitive>>) {
   return (
     <AlertDialogTitlePrimitive
       {...props}
@@ -139,9 +137,7 @@ export function AlertDialogTitle({
 export function AlertDialogDescription({
   className,
   ...props
-}: Omit<ComponentProps<typeof AlertDialogDescriptionPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof AlertDialogDescriptionPrimitive>>) {
   return (
     <AlertDialogDescriptionPrimitive
       {...props}

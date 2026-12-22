@@ -9,7 +9,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * A text field uses a soft grey well that turns white with a focus ring (in dark it keeps its fill,
@@ -73,8 +73,7 @@ export function Input({ className, size = "md", ...props }: InputProps) {
   )
 }
 
-export type InputGroupProps = Omit<ComponentProps<typeof InputGroupPrimitive>, "className"> & {
-  readonly className?: string
+export type InputGroupProps = ClassNameProp<ComponentProps<typeof InputGroupPrimitive>> & {
   readonly size?: Size
 }
 
@@ -97,7 +96,7 @@ export function InputGroup({ className, size = "md", ...props }: InputGroupProps
 export function InputGroupInput({
   className,
   ...props
-}: Omit<ComponentProps<typeof InputPrimitive>, "className"> & { readonly className?: string }) {
+}: ClassNameProp<ComponentProps<typeof InputPrimitive>>) {
   return (
     <InputPrimitive
       {...props}

@@ -18,7 +18,7 @@ import type { VariantProps } from "class-variance-authority"
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldTrigger,
@@ -33,12 +33,10 @@ import {
 
 export const Select = SelectRoot
 
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
-
 export function SelectLabel({
   className,
   ...props
-}: Classed<ComponentProps<typeof SelectLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof SelectLabelPrimitive>>) {
   return (
     <SelectLabelPrimitive
       {...props}
@@ -48,7 +46,7 @@ export function SelectLabel({
 }
 
 export type SelectTriggerProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children">
   >
   & VariantProps<typeof fieldTrigger>
@@ -84,7 +82,7 @@ export function SelectTrigger({
 export const SelectValue = SelectValuePrimitive
 
 export type SelectContentProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof SelectContentPrimitive>, "children">
   >
   & {
@@ -105,7 +103,7 @@ export function SelectContent({
 }
 
 export type SelectItemProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof SelectItemPrimitive>, "children">
   >
   & {
@@ -138,28 +136,28 @@ export function SelectItem({ className, children, icon, onClick, ...props }: Sel
 export function SelectGroup({
   className,
   ...props
-}: Classed<ComponentProps<typeof SelectGroupPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof SelectGroupPrimitive>>) {
   return <SelectGroupPrimitive {...props} className={cn("py-0.5", className)} />
 }
 
 export function SelectGroupLabel({
   className,
   ...props
-}: Classed<ComponentProps<typeof SelectGroupLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof SelectGroupLabelPrimitive>>) {
   return <SelectGroupLabelPrimitive {...props} className={cn(listGroupLabel, className)} />
 }
 
 export function SelectSeparator({
   className,
   ...props
-}: Classed<ComponentProps<typeof SelectSeparatorPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof SelectSeparatorPrimitive>>) {
   return <SelectSeparatorPrimitive {...props} className={cn(listSeparator, className)} />
 }
 
 export function SelectSearch({
   className,
   ...props
-}: Classed<ComponentProps<typeof SelectInputPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof SelectInputPrimitive>>) {
   return (
     <div className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 bg-popover px-1.5 pt-1.5 pb-1">
       <div className="flex h-10 items-center gap-2 rounded-sm bg-field px-3 focus-within:shadow-[inset_0_0_0_1px_var(--color-border-strong)]">
@@ -180,6 +178,6 @@ export function SelectSearch({
 export function SelectEmpty({
   className,
   ...props
-}: Classed<ComponentProps<typeof SelectEmptyPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof SelectEmptyPrimitive>>) {
   return <SelectEmptyPrimitive {...props} className={cn(listEmpty, className)} />
 }

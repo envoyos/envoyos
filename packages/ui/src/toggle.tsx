@@ -4,7 +4,7 @@ import { Toggle as TogglePrimitive, ToggleIcon as ToggleIconPrimitive } from "@u
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export const toggleVariants = cva(
   [
@@ -78,8 +78,6 @@ export function Toggle({ className, variant, size, tone, onPressedChange, ...pro
 export function ToggleIcon({
   className,
   ...props
-}: Omit<ComponentProps<typeof ToggleIconPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof ToggleIconPrimitive>>) {
   return <ToggleIconPrimitive {...props} className={cn("inline-grid place-items-center", className)} />
 }

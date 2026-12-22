@@ -27,22 +27,20 @@ export function cn(...inputs: Array<ClassValue>): string {
 }
 
 /**
- * A ui-sdk part's props with `className` narrowed to a string, so it merges through `cn`.
+ * A part's props with `className` narrowed to a string, so it merges through `cn`. Every kit wrapper takes its
+ * `className` this way.
  *
  * @stability stable
  * @category styling
  * @since 0.0.1
  */
-export type WithClass<Props> = Omit<Props, "className"> & { readonly className?: string }
+export type ClassNameProp<Props> = Omit<Props, "className"> & { readonly className?: string }
 
 /**
- * As `WithClass`, with plain children for wrappers that place them inside their own markup.
+ * As `ClassNameProp`, with plain children for wrappers that place them inside their own markup.
  *
  * @stability stable
  * @category styling
  * @since 0.0.1
  */
-export type WithNode<Props> = Omit<Props, "className" | "children"> & {
-  readonly className?: string
-  readonly children?: ReactNode
-}
+export type WithNode<Props> = ClassNameProp<Omit<Props, "children">> & { readonly children?: ReactNode }

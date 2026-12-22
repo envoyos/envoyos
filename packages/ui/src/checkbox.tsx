@@ -8,7 +8,7 @@ import {
 import { motion } from "motion/react"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 
 const DRAW = { duration: 0.1, ease: ease.snappy } as const
@@ -98,8 +98,6 @@ export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps
 export function CheckboxGroup({
   className,
   ...props
-}: Omit<ComponentProps<typeof CheckboxGroupPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof CheckboxGroupPrimitive>>) {
   return <CheckboxGroupPrimitive {...props} className={cn("flex flex-col gap-3", className)} />
 }

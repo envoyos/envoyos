@@ -14,7 +14,7 @@ import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { backdrop, dialogSurface, iconCloseButton } from "./lib/overlays-styles.ts"
 import { MorphHeight } from "./morph.tsx"
 
@@ -129,9 +129,7 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 export function DialogTitle({
   className,
   ...props
-}: Omit<ComponentProps<typeof DialogTitlePrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof DialogTitlePrimitive>>) {
   return (
     <DialogTitlePrimitive
       {...props}
@@ -146,9 +144,7 @@ export function DialogTitle({
 export function DialogDescription({
   className,
   ...props
-}: Omit<ComponentProps<typeof DialogDescriptionPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof DialogDescriptionPrimitive>>) {
   return (
     <DialogDescriptionPrimitive
       {...props}

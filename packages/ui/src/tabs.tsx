@@ -8,19 +8,17 @@ import {
   TabsTab as TabsTabPrimitive
 } from "@ui-sdk/react/tabs"
 
-import { cn } from "./lib/cn.ts"
-
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export type TabsVariant = "underline" | "pill"
 
 const VariantContext = createContext<TabsVariant>("underline")
 
-export function Tabs({ className, ...props }: Classed<ComponentProps<typeof TabsRoot>>) {
+export function Tabs({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsRoot>>) {
   return <TabsRoot {...props} className={cn("flex min-w-0 max-w-full flex-col gap-5", className)} />
 }
 
-export type TabsListProps = Classed<Omit<ComponentProps<typeof TabsListPrimitive>, "children">> & {
+export type TabsListProps = ClassNameProp<Omit<ComponentProps<typeof TabsListPrimitive>, "children">> & {
   readonly variant?: TabsVariant
   readonly children?: ReactNode
 }
@@ -56,7 +54,7 @@ export function TabsList({ className, variant = "underline", children, ...props 
   )
 }
 
-export function TabsTab({ className, ...props }: Classed<ComponentProps<typeof TabsTabPrimitive>>) {
+export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsTabPrimitive>>) {
   const variant = use(VariantContext)
   return (
     <TabsTabPrimitive
@@ -88,7 +86,7 @@ export function TabsPanels({
 export function TabsPanel({
   className,
   ...props
-}: Classed<ComponentProps<typeof TabsPanelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof TabsPanelPrimitive>>) {
   return (
     <TabsPanelPrimitive
       {...props}

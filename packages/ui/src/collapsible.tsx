@@ -7,12 +7,12 @@ import {
 } from "@ui-sdk/react/collapsible"
 import { ChevronDownIcon } from "./icons.tsx"
 
-import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
+import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 export function Collapsible({
   className,
   ...props
-}: WithClass<ComponentProps<typeof CollapsibleRoot>>) {
+}: ClassNameProp<ComponentProps<typeof CollapsibleRoot>>) {
   return <CollapsibleRoot {...props} className={cn("flex flex-col", className)} />
 }
 

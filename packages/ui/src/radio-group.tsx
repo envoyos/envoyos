@@ -3,11 +3,9 @@ import { type ComponentProps, type ReactNode, useCallback } from "react"
 import { Radio as RadioPrimitive, RadioGroup as RadioGroupPrimitive, RadioIndicator } from "@ui-sdk/react/radio"
 
 import { useHaptics } from "./haptics.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
-export type RadioGroupProps = Omit<ComponentProps<typeof RadioGroupPrimitive>, "className"> & {
-  readonly className?: string
-}
+export type RadioGroupProps = ClassNameProp<ComponentProps<typeof RadioGroupPrimitive>>
 
 export function RadioGroup({ className, onValueChange, ...props }: RadioGroupProps) {
   const trigger = useHaptics()

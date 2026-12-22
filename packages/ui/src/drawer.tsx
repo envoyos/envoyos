@@ -27,7 +27,7 @@ import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { iconCloseButton, sheetSurface } from "./lib/overlays-styles.ts"
 
 export { createDrawerController } from "@ui-sdk/react/drawer"
@@ -172,9 +172,7 @@ export function DrawerContent({
 export function DrawerHandle({
   className,
   ...props
-}: Omit<ComponentProps<typeof DrawerHandlePrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof DrawerHandlePrimitive>>) {
   return (
     <DrawerHandlePrimitive
       {...props}
@@ -195,9 +193,7 @@ export function DrawerHeader({ className, ...props }: ComponentProps<"div">) {
 export function DrawerTitle({
   className,
   ...props
-}: Omit<ComponentProps<typeof DrawerTitlePrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof DrawerTitlePrimitive>>) {
   return (
     <DrawerTitlePrimitive
       {...props}
@@ -209,9 +205,7 @@ export function DrawerTitle({
 export function DrawerDescription({
   className,
   ...props
-}: Omit<ComponentProps<typeof DrawerDescriptionPrimitive>, "className"> & {
-  readonly className?: string
-}) {
+}: ClassNameProp<ComponentProps<typeof DrawerDescriptionPrimitive>>) {
   return (
     <DrawerDescriptionPrimitive
       {...props}

@@ -9,7 +9,7 @@ import { EyeIcon, EyeOffIcon } from "./icons.tsx"
 
 import { fieldSurface } from "./input.tsx"
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 const ICON =
   "absolute inset-0 m-auto transition-[opacity,scale,filter] duration-200 ease-snappy motion-reduce:transition-opacity"
@@ -22,8 +22,7 @@ const SIZES = {
   lg: { root: "ps-4 pe-1", toggle: "size-8 pointer-coarse:size-9 rounded-xs [&_svg]:size-[18px]" }
 } as const
 
-export type PasswordInputProps = Omit<ComponentProps<typeof PasswordInputRoot>, "className"> & {
-  readonly className?: string
+export type PasswordInputProps = ClassNameProp<ComponentProps<typeof PasswordInputRoot>> & {
   readonly placeholder?: string
   readonly id?: string
   readonly size?: "sm" | "md" | "lg"

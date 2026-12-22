@@ -22,7 +22,7 @@ import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { useUiLabels } from "./labels.tsx"
-import { cn } from "./lib/cn.ts"
+import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
   fieldFocusWithin,
@@ -34,8 +34,6 @@ import {
   listItemIcon,
   listPopup
 } from "./lib/select-styles.ts"
-
-type Classed<T> = Omit<T, "className"> & { readonly className?: string }
 
 interface FieldAnchor {
   readonly field: HTMLDivElement | null
@@ -59,7 +57,7 @@ export { ComboboxValue }
 export function ComboboxLabel({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxLabelPrimitive>>) {
   return (
     <ComboboxLabelPrimitive
       {...props}
@@ -95,7 +93,7 @@ export function ComboboxField({
 export function ComboboxInput({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxInputPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxInputPrimitive>>) {
   return (
     <ComboboxInputPrimitive
       {...props}
@@ -113,7 +111,7 @@ const iconButton =
 export function ComboboxTrigger({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxTriggerPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxTriggerPrimitive>>) {
   const labels = useUiLabels()
 
   return (
@@ -133,7 +131,7 @@ export function ComboboxTrigger({
 export function ComboboxClear({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxClearPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxClearPrimitive>>) {
   const labels = useUiLabels()
 
   return (
@@ -150,7 +148,7 @@ export function ComboboxClear({
 export function ComboboxChips({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxChipsPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxChipsPrimitive>>) {
   return (
     <ComboboxChipsPrimitive
       {...props}
@@ -166,7 +164,7 @@ export function ComboboxChip({
   className,
   children,
   ...props
-}: Classed<Omit<ComponentProps<typeof ComboboxChipPrimitive>, "children">> & {
+}: ClassNameProp<Omit<ComponentProps<typeof ComboboxChipPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
   const labels = useUiLabels()
@@ -220,7 +218,7 @@ export function ComboboxContent({
   children,
   sideOffset = POPUP_OFFSET,
   ...props
-}: Classed<Omit<ComponentProps<typeof ComboboxContentPrimitive>, "children">> & {
+}: ClassNameProp<Omit<ComponentProps<typeof ComboboxContentPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
   const anchor = use(FieldAnchorContext)
@@ -239,7 +237,7 @@ export function ComboboxContent({
 export const ComboboxList = ComboboxListPrimitive
 
 export type ComboboxItemProps =
-  & Classed<
+  & ClassNameProp<
     Omit<ComponentProps<typeof ComboboxItemPrimitive>, "children">
   >
   & {
@@ -272,20 +270,20 @@ export function ComboboxItem({ className, children, icon, onClick, ...props }: C
 export function ComboboxGroup({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxGroupPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxGroupPrimitive>>) {
   return <ComboboxGroupPrimitive {...props} className={cn("py-0.5", className)} />
 }
 
 export function ComboboxGroupLabel({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxGroupLabelPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxGroupLabelPrimitive>>) {
   return <ComboboxGroupLabelPrimitive {...props} className={cn(listGroupLabel, className)} />
 }
 
 export function ComboboxEmpty({
   className,
   ...props
-}: Classed<ComponentProps<typeof ComboboxEmptyPrimitive>>) {
+}: ClassNameProp<ComponentProps<typeof ComboboxEmptyPrimitive>>) {
   return <ComboboxEmptyPrimitive {...props} className={cn(listEmpty, className)} />
 }

@@ -38,7 +38,13 @@ const keysFor = (provider: Provider) => {
   return { id: prefix + "ID", secret: prefix + "SECRET", scopes: prefix + "SCOPES" }
 }
 
-/** @internal */
+/**
+ * Lists each OAuth provider with its callback URL and the configuration keys that are still unset.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const inventory = Effect.fnUntraced(function*(origin: string) {
   const config = yield* IntegrationsConfig
   const blank = (value: string | Redacted.Redacted<string> | undefined) =>

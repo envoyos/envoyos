@@ -25,16 +25,28 @@ const tokens = Schema.fromJsonString(
   Schema.Struct({ access: Schema.NonEmptyString, refresh: Schema.optionalKey(Schema.NonEmptyString) })
 )
 
-/** @internal */
+/**
+ * Projects a connection row for display without its sealed credential, refresh lease or OAuth client ID.
+ *
+ * @internal
+ */
 export const summary = ({ credential: _, refreshUntil: __, oauthClient, ...account }: Account) => ({
   ...account,
   oauth: !!oauthClient
 })
 
-/** @internal */
+/**
+ * Matches the connection with this ID when it belongs to the owner.
+ *
+ * @internal
+ */
 export const owned = (owner: OwnerId, id: string) => and(eq(connections.owner, owner), eq(connections.id, id))
 
-/** @internal */
+/**
+ * Opens the connection's sealed tokens as the principal. Tokens that no longer decode ask the owner to reauthorize.
+ *
+ * @internal
+ */
 export const read = Effect.fnUntraced(function*(tx: Transaction, principal: Principal, row: Account) {
   const service = yield* Credentials
   const now = yield* Clock.currentTimeMillis

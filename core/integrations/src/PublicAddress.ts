@@ -38,7 +38,12 @@ const resolve = Effect.fnUntraced(function*(host: string) {
   })
 })
 
-/** @internal */
+/**
+ * Resolves a host to one public IPv4 address. Fails with `DNS` when nothing resolves within two seconds and with
+ * `AddressRejected` when any address is reserved.
+ *
+ * @internal
+ */
 export const publicAddress = Effect.fnUntraced(function*(host: string) {
   const addresses = yield* resolve(host).pipe(Effect.timeout("2 seconds"), Effect.orElseSucceed(() => []))
   if (!addresses.length) return { failure: "DNS" } as const

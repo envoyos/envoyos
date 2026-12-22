@@ -20,10 +20,17 @@ import { registered } from "./providers/Operations.ts"
 import { bindings, connections, toolPackages as packages } from "./Schema.ts"
 
 const pin = Effect.fnUntraced(function*(name: string, host: string) {
-  const op = registered.get(name)
-  if (!op || (!op.host ? op.provider !== "posthog" : op.host !== host)) return yield* reject("Denied")
-  const schema = sha256Hex(JSON.stringify([yield* describe(name), op.risk, op.scopes, op.target, host]))
-  return { schema, risk: op.risk, scopes: op.scopes, target: op.target }
+  const operation = registered.get(name)
+
+  if (!operation || (!operation.host ? operation.provider !== "posthog" : operation.host !== host)) {
+    return yield* reject("Denied")
+  }
+
+  const schema = sha256Hex(
+    JSON.stringify([yield* describe(name), operation.risk, operation.scopes, operation.target, host])
+  )
+
+  return { schema, risk: operation.risk, scopes: operation.scopes, target: operation.target }
 })
 
 /**

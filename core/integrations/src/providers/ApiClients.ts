@@ -45,7 +45,14 @@ const saved = Effect.fnUntraced(function*(principal: Principal, callback: string
   return client?.id
 })
 
-/** @internal */
+/**
+ * Discovers an API's OAuth settings for the owner and reports whether a client is already saved or configured for its
+ * callback.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const setup = Effect.fn("OpenApi.setup")(
   function*(principal: Principal, api: string, input: typeof discovery.Type) {
     yield* fresh(principal)
@@ -55,7 +62,11 @@ export const setup = Effect.fn("OpenApi.setup")(
   }
 )
 
-/** @internal */
+/**
+ * Decrypts one of the owner's stored OAuth client registrations.
+ *
+ * @internal
+ */
 export const load = Effect.fnUntraced(function*(principal: Principal, id: string) {
   const db = yield* Database
   const vault = yield* Credentials
@@ -126,7 +137,11 @@ const register = Effect.fnUntraced(function*(config: Client["config"], args: typ
   }
 })
 
-/** @internal */
+/**
+ * Returns the OAuth client a consent selects: a saved registration, or a new one that is sealed and stored.
+ *
+ * @internal
+ */
 export const resolveClient = Effect.fnUntraced(
   function*(principal: Principal, api: string, args: typeof apiConsent.Type) {
     const config = yield* setup(principal, api, args.discovery)
@@ -184,7 +199,12 @@ const token = Schema.Struct({
   scope: Schema.optionalKey(Schema.String)
 })
 
-/** @internal */
+/**
+ * Exchanges a grant at the client's token endpoint. The expiry is in Unix milliseconds, and a refresh without a new
+ * refresh token keeps the old one.
+ *
+ * @internal
+ */
 export const exchange = Effect.fnUntraced(function*(client: Client, grant: Record<string, string>) {
   const response = yield* send(client, client.config.token, {
     ...grant,
@@ -202,12 +222,20 @@ export const exchange = Effect.fnUntraced(function*(client: Client, grant: Recor
   }
 })
 
-/** @internal */
+/**
+ * Refreshes an access token with the stored client registration.
+ *
+ * @internal
+ */
 export const refresh = Effect.fnUntraced(function*(principal: Principal, id: string, previous: string) {
   return yield* exchange(yield* load(principal, id), { grant_type: "refresh_token", refresh_token: previous })
 })
 
-/** @internal */
+/**
+ * Revokes a token at the client's revocation endpoint. Fails with `Unavailable` when the provider has none.
+ *
+ * @internal
+ */
 export const revoke = Effect.fnUntraced(function*(principal: Principal, id: string, token: string) {
   const client = yield* load(principal, id)
 

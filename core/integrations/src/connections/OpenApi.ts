@@ -38,7 +38,13 @@ export const importOpenApi = Effect.fn("Accounts.importOpenApi")(
   }
 )
 
-/** @internal */
+/**
+ * Completes the OAuth flow of an imported API and saves its connection, replacing the one the flow reconnects.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const finishImport = Effect.fn("Accounts.finishImport")(
   function*(...args: Parameters<typeof ApiAuthorization.finish>) {
     const { principal, account, flow } = yield* ApiAuthorization.finish(...args)

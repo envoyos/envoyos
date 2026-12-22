@@ -20,7 +20,11 @@ import { type Credential, type Operation, ProviderError } from "./Contract.ts"
  */
 export const compiled = new WeakMap<Operation, Route>()
 
-/** @internal */
+/**
+ * Turns a reviewed route into an operation for the host and records the route for `sendRoute`.
+ *
+ * @internal
+ */
 export function compileRoute(route: Route, host: string): Operation {
   const operation: Operation = {
     provider: "openapi",
@@ -36,7 +40,7 @@ export function compileRoute(route: Route, host: string): Operation {
     request: (_, input) => ({
       method: route.method,
       path: route.params.reduce(
-        (p, key) => p.replaceAll("{" + key + "}", encodeURIComponent(String(input[key]))),
+        (path, key) => path.replaceAll("{" + key + "}", encodeURIComponent(String(input[key]))),
         route.path
       ),
       query: Object.fromEntries(route.query.filter((k) => Object.hasOwn(input, k)).map((k) => [k, String(input[k])])),
@@ -47,7 +51,14 @@ export function compileRoute(route: Route, host: string): Operation {
   return operation
 }
 
-/** @internal */
+/**
+ * Resolves the address a request to this URL connects to. Only a public address passes, except the configured local
+ * fixture origin.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const destination = Effect.fnUntraced(function*(url: URL) {
   const local = (yield* IntegrationsConfig).fixtureOrigin
   if (local !== undefined && /^http:\/\/127\.0\.0\.1:\d+$/.test(local)) {
@@ -58,27 +69,38 @@ export const destination = Effect.fnUntraced(function*(url: URL) {
   return { address: result.address, port: url.port || "443", local: false }
 })
 
-/** @internal */
+/**
+ * Sends a compiled route to its own origin with the account's credential and decodes the JSON response. Responses over
+ * 2 MiB, slower than 15 seconds or echoing the secret fail.
+ *
+ * @internal
+ */
 export const sendRoute = Effect.fn("OpenApi.send")(
   function*(operation: Operation, route: Route, credential: Credential, target: string, input: Schema.JsonObject) {
     if (operation.host !== credential.origin || target !== credential.origin) {
       return yield* new ProviderError({ reason: "Denied" })
     }
-    const req = operation.request(target, input)
-    const url = URL.parse(req.path, credential.origin)
-    if (!url || url.origin !== credential.origin || url.pathname !== req.path || url.search || url.hash) {
+
+    const routeRequest = operation.request(target, input)
+    const url = URL.parse(routeRequest.path, credential.origin)
+
+    if (!url || url.origin !== credential.origin || url.pathname !== routeRequest.path || url.search || url.hash) {
       return yield* new ProviderError({ reason: "Denied" })
     }
-    for (const [key, value] of Object.entries(req.query ?? {})) url.searchParams.set(key, String(value))
+
+    for (const [key, value] of Object.entries(routeRequest.query ?? {})) url.searchParams.set(key, String(value))
+
     const { address, port, local } = yield* destination(url)
-    const body = req.body === undefined ? undefined : Buffer.from(JSON.stringify(req.body))
+    const body = routeRequest.body === undefined ? undefined : Buffer.from(JSON.stringify(routeRequest.body))
     const headers: Record<string, string> = { host: url.host, accept: "application/json" }
     const secret = Redacted.value(credential.token)
+
     if (route.auth) headers[route.auth] = route.auth === "Authorization" ? "Bearer " + secret : secret
     if (body) {
       headers["content-type"] = "application/json"
       headers["content-length"] = String(body.byteLength)
     }
+
     const failure = new ProviderError({ reason: operation.risk === "read" ? "Temporary" : "Unknown" })
     const text = yield* Effect.callback<string, ProviderError>((resume, signal) => {
       const open = local ? http : https
@@ -102,6 +124,7 @@ export const sendRoute = Effect.fn("OpenApi.send")(
           ))
           return
         }
+
         const chunks: Array<Buffer> = []
         let bytes = 0
         response.on("error", () => resume(Effect.fail(failure)))
@@ -114,15 +137,19 @@ export const sendRoute = Effect.fn("OpenApi.send")(
         })
         response.on("end", () => resume(Effect.succeed(Buffer.concat(chunks).toString("utf8") || "{}")))
       })
+
       request.on("error", () => resume(Effect.fail(failure)))
       request.end(body)
     }).pipe(Effect.timeout("15 seconds"), Effect.catchTag("TimeoutError", () => Effect.fail(failure)))
+
     const result = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
       Effect.mapError(() => failure)
     )
+
     if (route.auth && JSON.stringify(result).includes(secret)) {
       return yield* failure
     }
+
     return result
   }
 )

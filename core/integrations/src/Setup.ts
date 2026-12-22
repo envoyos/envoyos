@@ -10,6 +10,7 @@ import type { bind } from "@envoyos/protocol/Integrations"
 import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
+
 import { fresh, type Principal, reject } from "./Authority.ts"
 import { registered } from "./providers/Operations.ts"
 import { setups } from "./Schema.ts"
@@ -29,7 +30,14 @@ const installation = Effect.fnUntraced(function*(tx: Transaction, principal: Pri
   return row
 })
 
-/** @internal */
+/**
+ * Creates or reads an installation's request to connect an account to a manifest slot and returns the Console link for
+ * the owner. A request expires after 15 minutes and is stale once the installation moves to another revision.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const requestSetup = Effect.fn("Setup.request")(
   function*(principal: Principal, app: string, request: { setup: string } | { status: string }, revision?: number) {
     const db = yield* Database
@@ -97,7 +105,13 @@ export const requestSetup = Effect.fn("Setup.request")(
   }
 )
 
-/** @internal */
+/**
+ * Denies a pending setup request. Only a freshly verified owner can deny one.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const denySetup = Effect.fn("Setup.deny")(function*(principal: Principal, id: string) {
   yield* fresh(principal)
   const db = yield* Database
@@ -110,7 +124,12 @@ export const denySetup = Effect.fn("Setup.deny")(function*(principal: Principal,
   }))
 })
 
-/** @internal */
+/**
+ * Checks a binding against its installation's manifest slot and approves the setup request it names. Returns the
+ * installation revision, or null for a binding without an installation.
+ *
+ * @internal
+ */
 export const authorizeSlot = Effect.fnUntraced(
   function*(tx: Transaction, principal: Principal, input: typeof bind.Type, provider: string) {
     if (!uuid(input.app)) {

@@ -27,7 +27,12 @@ export const review = Effect.fn("Integrations.review")(function*(principal: Prin
   return yield* stored(principal, id)
 })
 
-/** @internal */
+/**
+ * Decrypts the arguments of a pending execution for the owner, within 15 minutes of its last change. With `match`, it
+ * reads an approved execution of that app, binding and source instead.
+ *
+ * @internal
+ */
 export const stored = Effect.fnUntraced(
   function*(
     principal: Principal,

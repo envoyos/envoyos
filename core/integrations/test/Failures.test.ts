@@ -1,3 +1,6 @@
+/**
+ * How provider and token endpoint failures map to retries, reauthorization and connection health.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { IntegrationError } from "../src/Authority.ts"

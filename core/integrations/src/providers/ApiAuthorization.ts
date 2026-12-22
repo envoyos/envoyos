@@ -62,7 +62,14 @@ const begin = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Starts OAuth sign-in for an imported API and returns the provider's authorization URL. A reconnect reuses the
+ * connection's stored client, routes and scopes.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const start = Effect.fn("OpenApi.signIn")(
   function*(principal: Principal, api: string, args: Consent) {
     yield* fresh(principal)

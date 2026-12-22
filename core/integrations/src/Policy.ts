@@ -18,7 +18,12 @@ import { type bindings, callWindows, type connections } from "./Schema.ts"
 
 type GrantAccount = Pick<typeof connections.$inferSelect, "provider" | "scopes" | "routes" | "origin">
 
-/** @internal */
+/**
+ * Returns the operation an account may run for a binding kind, or undefined when its provider, target or granted
+ * scopes do not allow it. Google's `drive.file` scope covers server bindings only for an authorized app.
+ *
+ * @internal
+ */
 export const available = (account: GrantAccount, kind: string, name: string, appAuthorized: boolean) => {
   if (account.provider === "openapi") {
     const route = account.routes?.find((item) => item.id === name)
@@ -40,7 +45,11 @@ export const available = (account: GrantAccount, kind: string, name: string, app
   return operation
 }
 
-/** @internal */
+/**
+ * Lists the operation names an account may run for a binding kind.
+ *
+ * @internal
+ */
 export const allowedOperations = (account: GrantAccount, kind: string, appAuthorized: boolean) =>
   account.provider === "openapi"
     ? kind === "server" ? account.routes?.map((r) => r.id) ?? [] : []

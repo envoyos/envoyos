@@ -16,7 +16,12 @@ import { destination } from "./OpenApi.ts"
 
 const tokenError = Schema.fromJsonString(Schema.Struct({ error: Schema.optionalKey(Schema.String) }))
 
-/** @internal */
+/**
+ * Sends a GET, or a POST with the given body, to a public OAuth endpoint at its resolved address and decodes the JSON
+ * response. A GET that finds nothing returns null; responses over 128 KiB or slower than 10 seconds fail.
+ *
+ * @internal
+ */
 export const request = Effect.fnUntraced(
   function*(href: string, post?: { body: string; type: string; basic?: string }) {
     const url = endpoint(href)
@@ -31,7 +36,7 @@ export const request = Effect.fnUntraced(
     >(
       (resume, signal) => {
         const fail = () => resume(Effect.fail(reject("Unavailable")))
-        const req = (local ? http : https)({
+        const outgoing = (local ? http : https)({
           hostname: address,
           port,
           servername: url.hostname,
@@ -46,30 +51,30 @@ export const request = Effect.fnUntraced(
             ...post && { "content-type": post.type, "content-length": Buffer.byteLength(post.body) },
             ...post?.basic && { authorization: "Basic " + post.basic }
           }
-        }, (res) => {
+        }, (response) => {
           const chunks: Array<Buffer> = []
           let size = 0
-          res.on("error", fail)
-          res.on("data", (part: Buffer) => {
+          response.on("error", fail)
+          response.on("data", (part: Buffer) => {
             size += part.length
             if (size > 131072) {
               fail()
-              res.destroy()
+              response.destroy()
             } else chunks.push(part)
           })
-          res.on(
+          response.on(
             "end",
             () =>
               resume(Effect.succeed({
-                status: res.statusCode ?? 0,
+                status: response.statusCode ?? 0,
                 body: Buffer.concat(chunks).toString("utf8"),
-                retryAfter: res.headers["retry-after"]
+                retryAfter: response.headers["retry-after"]
               }))
           )
         })
 
-        req.on("error", fail)
-        req.end(post?.body)
+        outgoing.on("error", fail)
+        outgoing.end(post?.body)
       }
     )
 
@@ -101,7 +106,12 @@ const strings = (value: unknown) => Array.isArray(value) ? value.filter((s): s i
 
 const text = (value: unknown) => typeof value === "string" ? value : ""
 
-/** @internal */
+/**
+ * Builds an API's OAuth settings from the owner's input or its discovery documents. The callback path is derived from
+ * the reviewed endpoints, so changing any of them yields a new callback.
+ *
+ * @internal
+ */
 export const settings = Effect.fnUntraced(function*(api: string, input: typeof discovery.Type) {
   const { origin } = input
 
@@ -181,7 +191,13 @@ export const settings = Effect.fnUntraced(function*(api: string, input: typeof d
   }
 })
 
-/** @internal */
+/**
+ * Returns the OAuth client metadata document published beside a callback. The document's own URL is the client ID.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export function clientDocument(callback: string): typeof OAuthClientMetadata.Type {
   return {
     client_id: callback.replace(/callback$/, "client.json"),

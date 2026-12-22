@@ -1,3 +1,6 @@
+/**
+ * Outbound HTTP retries only idempotent requests and identifies EnvoyOS to providers.
+ */
 import { assert, it } from "@effect/vitest"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, Exit, Fiber } from "effect"

@@ -33,7 +33,14 @@ export const integrations = pgSchema("integrations")
  */
 export const setupStates = ["pending", "approved", "denied"] as const
 
-/** @internal */
+/**
+ * Requests from an installation to connect an account to one of its manifest slots. Each is pending until the owner
+ * approves or denies it, or it expires.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const setups = integrations.table("setups", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
@@ -124,7 +131,13 @@ export const authorizations = integrations.table("authorizations", {
   expires: epochMillis().notNull()
 }, (t) => [index("authorizations_reconnect").on(t.reconnect)])
 
-/** @internal */
+/**
+ * Sealed OAuth client registrations for imported APIs, kept per owner and callback.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const apiClients = integrations.table("api_clients", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.

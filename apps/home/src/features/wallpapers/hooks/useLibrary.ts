@@ -4,8 +4,9 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react/Access"
+import { PreferenceContext } from "@envoyos/react/Preferences"
 import { Effect, Fiber, Schema } from "effect"
-import { useEffect, useMemo, useState } from "react"
+import { use, useEffect, useMemo, useState } from "react"
 
 import { useWallpaperCloud } from "../atoms/cloud.ts"
 import { type Artwork, deviceStorage } from "../model/storage.ts"
@@ -22,6 +23,7 @@ export function useLibrary(scope: string) {
   const storage = useMemo(() => deviceStorage(scope), [scope])
   const cloud = useWallpaperCloud()
   const [index, updateIndex] = usePreference("home.wallpaperSync", "{}", "json")
+  const preferences = use(PreferenceContext)
   const [loading, setLoading] = useState(true)
   const [items, setItems] = useState<ReadonlyArray<Artwork>>([])
   const [error, report] = useState("")
@@ -139,6 +141,8 @@ export function useLibrary(scope: string) {
       updateIndex(JSON.stringify(index))
     }
     yield* storage.remove(item.id)
+    // The preference document merges patches, so a null value is how a key is forgotten.
+    preferences?.set("home.controls." + item.id, null)
 
     setItems((old) => old.filter((other) => other.id !== item.id))
     select("")

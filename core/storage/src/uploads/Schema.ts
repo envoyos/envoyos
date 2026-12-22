@@ -269,6 +269,8 @@ export const handoffs = storage.table("handoffs", {
   ...scope(),
   objectId: uuid("object_id").notNull().$type<ObjectId>().references(() => objects.id, { onDelete: "cascade" }),
   recipient: text().notNull(),
+  // Set when the owner picked the recipient for this intent in Home, which stands in for a link between the apps.
+  intent: uuid(),
   createdAt: epochMillis("created_at").notNull(),
   expiresAt: epochMillis("expires_at").notNull(),
   usedAt: epochMillis("used_at")

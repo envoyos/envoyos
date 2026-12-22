@@ -48,6 +48,7 @@ const platform = Schema.Literals([
   "search.query",
   "links.read",
   "references.resolve",
+  "intents.create",
   "mcp.resources",
   "mcp.prompts",
   "mcp.skills",
@@ -149,6 +150,7 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "search.query":
     case "links.read":
     case "references.resolve":
+    case "intents.create":
     case "events.publish":
     case "agents.run":
     case "jobs.run":

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { peer } from "@envoyos/applications/Links"
-import type { Installation } from "@envoyos/applications/Registry"
+import { active, type Installation } from "@envoyos/applications/Registry"
 import { blocked } from "@envoyos/database/Capabilities"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
@@ -37,12 +37,27 @@ export const handOff = Effect.fnUntraced(function*(
   return yield* issue(tx, { app: installation.id, owner, objectId, recipient: recipient.id, now })
 })
 
+// The sending installation while it may still hand the file over. A file the owner sent through a Home intent needs no
+// link, since picking the recipient was the owner's consent for that one file.
+const sender = Effect.fnUntraced(
+  function*(installation: Installation, handoff: { app: string; intent: string | null }) {
+    const tx = yield* CurrentTransaction
+    if (!handoff.intent) return yield* peer(installation, { id: InstallationId.make(handoff.app) })
+
+    const found = yield* active(handoff.app).pipe(Effect.catchTag("Missing", () => Effect.succeed(undefined)))
+    if (!found || found.restoring || (yield* blocked(tx, "apps", [installation.id, found.id]))) return undefined
+
+    return found
+  }
+)
+
 /**
  * Spends a token addressed to `installation` and returns the provider work that copies the file into `collection`.
  * The token, the link and the recipient's quota are checked before the token is spent, so a refused adoption leaves
  * it usable. The copy goes to a new key of the recipient, and the object is recorded in a second transaction that
- * checks the installation, the link and the quota again. Fails `Forbidden` for a token that is unknown, used,
- * expired or for another app or owner, and when the link is gone. Fails `Missing` when the sender deleted the file.
+ * checks the installation, the link and the quota again. A file sent through a Home intent needs no link, only a
+ * running sender. Fails `Forbidden` for a token that is unknown, used, expired or for another app or owner, and when
+ * the link is gone. Fails `Missing` when the sender deleted the file.
  * @internal
  */
 export const adopt = Effect.fnUntraced(function*(
@@ -57,10 +72,10 @@ export const adopt = Effect.fnUntraced(function*(
   const app = installation.id
 
   const handoff = yield* open(tx, input.token, { recipient: app, owner, now })
-  const sender = yield* peer(installation, { id: InstallationId.make(handoff.app) })
-  if (!sender || (yield* blocked(tx, "storage", [sender.id]))) return yield* new Forbidden()
+  const from = yield* sender(installation, handoff)
+  if (!from || (yield* blocked(tx, "storage", [from.id]))) return yield* new Forbidden()
 
-  const source = yield* lookup(tx, { app: sender.id, owner }, handoff.objectId, now)
+  const source = yield* lookup(tx, { app: from.id, owner }, handoff.objectId, now)
   if (!source) return yield* new Missing()
 
   const scope = { app, owner, collectionId: collection }
@@ -77,7 +92,7 @@ export const adopt = Effect.fnUntraced(function*(
       Effect.gen(function*() {
         const retention = yield* admit(transaction, scope, source)
         yield* access.check(transaction, "use", 0)
-        if (!(yield* peer(installation, { id: sender.id }))) return yield* new Forbidden()
+        if (!(yield* sender(installation, handoff))) return yield* new Forbidden()
 
         const settled = yield* Clock.currentTimeMillis
         return yield* settle(transaction, {

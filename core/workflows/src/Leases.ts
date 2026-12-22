@@ -5,7 +5,7 @@
  */
 import { requireCredentialHeader } from "@envoyos/applications/Registry"
 import type { Release } from "@envoyos/applications/Release"
-import { installations } from "@envoyos/applications/Schema"
+import { installations, intents } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -19,6 +19,7 @@ import {
   AgentProof,
   AppCallProof,
   AutomationProof,
+  IntentProof,
   ScheduleProof,
   submitIn,
   TelegramProof,
@@ -225,6 +226,14 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
           eq(installations.id, caller.caller)
         )
         : []
+      const intent = Schema.is(IntentProof)(row.checkpoint) ? row.checkpoint : undefined
+      // `permitted` just found the intent, and its source cascades with it, so the join finds both.
+      const [sent] = intent
+        ? yield* tx.select({ action: intents.action, source: installations.slug }).from(intents).innerJoin(
+          installations,
+          eq(installations.id, intents.source)
+        ).where(eq(intents.id, intent.intent))
+        : []
       const [traceId, parentSpanId] = row.originatingSpan?.split(":") ?? []
       assignments.push({
         id: row.id,
@@ -249,6 +258,8 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
             version: Number(caller.operation.slice(caller.operation.lastIndexOf("@") + 1))
           }
         }),
+        ...(intent && (sent?.action === "share" || sent?.action === "capture") &&
+          { intent: { id: intent.intent, source: sent.source, action: sent.action } }),
         ...(!caller && Schema.is(TelegramProof)(row.checkpoint) &&
           { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
         job: row.job,

@@ -6,7 +6,8 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import type { Link } from "@envoyos/protocol/Agent"
-import type { InstallationId } from "@envoyos/sdk/Identifiers"
+import type { InstallationId, ObjectId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
+import type { Described } from "@envoyos/sdk/Intents"
 import { sql } from "drizzle-orm"
 import { boolean, index, integer, jsonb, text, unique, uuid } from "drizzle-orm/pg-core"
 
@@ -152,4 +153,53 @@ export const appLinks = core.table("app_links", {
   oneOf("app_links_kind", r.kind, linkKinds),
   oneOf("app_links_mode", r.mode, linkModes),
   oneOf("app_links_state", r.state, linkStates)
+])
+
+/**
+ * What an intent asks for, as `Intents.Action`.
+ * @internal
+ */
+export const intentActions = ["open", "edit", "share", "capture"] as const
+
+/**
+ * An intent is waiting for the owner's pick, or went to one handler.
+ * @internal
+ */
+export const intentStates = ["open", "dispatched"] as const
+
+/**
+ * An intent's subject as stored: the described parts, and the source's file id beside its description.
+ * @internal
+ */
+export type StoredSubject = Omit<Described, "file"> & {
+  readonly file?: NonNullable<Described["file"]> & { readonly id: ObjectId }
+}
+
+/**
+ * Items an installed app asked Home to open or send elsewhere. Only the owner picks a handler, once, before
+ * `expires_at`. The pick records the handler installation, its handler id and, for share and capture, the run that
+ * consumes the intent, which `permitted` checks on every lease step.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const intents = core.table("intents", {
+  id: generatedId(),
+  source: uuid().notNull().references(() => installations.id, { onDelete: "cascade" }).$type<InstallationId>(),
+  owner: uuid().notNull().$type<OwnerId>(),
+  action: text({ enum: intentActions }).notNull(),
+  subject: jsonb().$type<StoredSubject>().notNull(),
+  state: text({ enum: intentStates }).notNull().default("open"),
+  handler: uuid().references(() => installations.id, { onDelete: "set null" }).$type<InstallationId>(),
+  handlerId: text("handler_id"),
+  run: uuid().$type<RunId>(),
+  createdAt: epochMillis("created_at").notNull(),
+  expiresAt: epochMillis("expires_at").notNull()
+}, (r) => [
+  // Serves `core.intents`, the retention target that deletes expired intents.
+  index("intent_expiry").on(r.expiresAt),
+  index("intent_source").on(r.source),
+  index("intent_handler").on(r.handler),
+  oneOf("intent_action", r.action, intentActions),
+  oneOf("intent_state", r.state, intentStates)
 ])

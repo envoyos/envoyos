@@ -26,6 +26,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { context } from "../../platform/http/Request.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
+import { createIntent } from "../system/Intents.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
 import { installedSearch } from "../workspace/AppSearch.ts"
 import { project } from "../workspace/InstalledSearch.ts"
@@ -290,6 +291,8 @@ const authorize = Effect.fnUntraced(
       ? yield* current(installedSearch(client, request.resource, request.payload))
       : request.operation === "links.read"
       ? yield* current(installedBacklinks(client, request.resource, request.payload))
+      : request.operation === "intents.create"
+      ? yield* current(createIntent(client, request.resource, request.payload, origins.home))
       : request.operation.startsWith("storage.")
       ? yield* current(storageOperation(client, request.operation, request.resource, request.payload))
       : yield* new Invalid({ field: "operation" })

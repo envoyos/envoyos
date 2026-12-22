@@ -35,7 +35,8 @@ export const handoffTtl = 10 * 60_000
 
 /**
  * Stores a token that lets `recipient` adopt `objectId` once before it expires, and returns the token. Only its
- * digest is kept, so the token is shown once.
+ * digest is kept, so the token is shown once. `intent` names the Home intent the owner sent the file with, which
+ * stands in for a link between the two apps.
  *
  * @stability unstable
  * @category mutations
@@ -49,6 +50,7 @@ export const issue = Effect.fnUntraced(function*(
     readonly objectId: ObjectId
     readonly recipient: string
     readonly now: number
+    readonly intent?: string
   }
 ) {
   const token = opaqueToken()
@@ -60,6 +62,7 @@ export const issue = Effect.fnUntraced(function*(
     owner: handoff.owner,
     objectId: handoff.objectId,
     recipient: handoff.recipient,
+    intent: handoff.intent ?? null,
     createdAt: handoff.now,
     expiresAt
   })

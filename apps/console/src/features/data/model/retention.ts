@@ -66,6 +66,7 @@ export const targetNames: Readonly<Record<string, string>> = {
   "mcp.expired": "Expired MCP sign-ins",
   "notifications.expired": "Expired notification codes",
   "storage.handoffs": "Expired file handoffs",
+  "core.intents": "Expired open and share requests",
   "notifications.telegram_updates": "Telegram updates",
   "storage.uploads": "Finished uploads",
   "storage.moves": "Finished file moves",

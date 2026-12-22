@@ -231,7 +231,8 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     | typeof TelegramProof.Type
     | typeof HomeProof.Type
     | typeof AppCallProof.Type
-    | typeof AgentProof.Type,
+    | typeof AgentProof.Type
+    | typeof IntentProof.Type,
   source?: "interval",
   expiresAt?: number
 ) {

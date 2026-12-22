@@ -7,6 +7,7 @@
  */
 import * as Agents from "@envoyos/agents/Retention"
 import { pruneKnowledgeModels, pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
+import { pruneIntents } from "@envoyos/applications/Retention"
 import type { Database } from "@envoyos/database/Database"
 import { type Prune, pruneIdempotency } from "@envoyos/database/Retention"
 import { idempotencyTtl } from "@envoyos/database/schema/Idempotency"
@@ -84,6 +85,7 @@ export const targets: ReadonlyArray<Target> = [
   { name: "mcp.expired", category: day, prune: Mcp.pruneExpired },
   { name: "notifications.expired", category: day, prune: Notifications.pruneExpired },
   { name: "storage.handoffs", category: day, prune: pruneHandoffs },
+  { name: "core.intents", category: 2 * day, prune: pruneIntents },
   { name: "notifications.telegram_updates", category: 2 * day, prune: Notifications.pruneUpdates },
   { name: "storage.uploads", category: 30 * day, prune: Storage.pruneUploads },
   { name: "storage.moves", category: 30 * day, prune: Storage.pruneMoves },

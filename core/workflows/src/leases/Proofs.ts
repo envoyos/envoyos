@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import * as Links from "@envoyos/applications/Links"
-import { appLinks, installations } from "@envoyos/applications/Schema"
+import { appLinks, installations, intents } from "@envoyos/applications/Schema"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
@@ -19,6 +19,7 @@ import {
   asksOwner,
   AutomationProof,
   HomeProof,
+  IntentProof,
   ScheduleProof,
   TelegramProof,
   ToolProof
@@ -83,7 +84,8 @@ export const appCallStands = Effect.fnUntraced(function*(
  * Whether the run's owner, installation generation and checkpoint proof still permit the handoff. A schedule,
  * Telegram link, automation step or tool grant that changed since submission refuses it, and so does a Home run whose
  * operation the current release no longer provides to Home, and another app's call whose grant no longer stands or
- * that waits for an approval of this exact input. Tagged proofs are tested before the untagged ones, since
+ * that waits for an approval of this exact input. A Home intent stands only for the one run the owner's pick submitted,
+ * through an operation the handler still provides to Home. Tagged proofs are tested before the untagged ones, since
  * `TelegramProof` matches any checkpoint with a UUID `link`.
  * @internal
  */
@@ -120,6 +122,19 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
     if (!offered || !(yield* appCallStands(tx, row, proof))) return false
 
     return !(yield* asksOwner(tx, installation.release.manifest.provides, proof)) || (yield* released(tx, row))
+  }
+
+  if (Schema.is(IntentProof)(row.checkpoint)) {
+    const [intent] = yield* tx.select().from(intents).where(eq(intents.id, row.checkpoint.intent))
+    const { handles, provides } = installation.release.manifest
+    const operation = handles?.find((item) => item.id === intent?.handlerId)?.operation
+
+    return !!operation && intent?.state === "dispatched" && intent.run === row.id && intent.handler === row.app &&
+      intent.owner === actor &&
+      (provides?.some((item) =>
+        item.name === operation.name && item.version === operation.version && item.job === row.job &&
+        item.audiences.includes("home")
+      ) ?? false)
   }
 
   if (Schema.is(ScheduleProof)(row.checkpoint)) {

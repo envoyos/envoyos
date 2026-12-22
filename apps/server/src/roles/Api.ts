@@ -33,6 +33,7 @@ import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
 import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
+import { intentRoutes } from "../modules/system/Intents.ts"
 import { overviewRoutes } from "../modules/system/OverviewSummary.ts"
 import { browserTelemetry, shareTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
@@ -113,6 +114,7 @@ const registry = (config: ServerConfig) => {
     ownerSearch(ids),
     ownerLinks(ids),
     ownerReferenceRoutes(ids),
+    intentRoutes(ids),
     ...ids.map((app) => workspace(ids, app)),
     shareTransfers(ids),
     ...ids.map((id) => transfers(ids, id)),

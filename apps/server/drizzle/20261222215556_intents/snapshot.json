@@ -1,0 +1,499 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "05a76a18-d295-4ceb-aa92-eaeb6d611687",
+  "prevIds": [
+    "1ab95307-3032-4885-8b32-dda6917b5670"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "intents"
+      ],
+      "writes": [
+        "s|tbl|core.intents",
+        "n|tbl|core.intents",
+        "e|tbl|core.intents",
+        "n|rel|core.intents",
+        "n|type|core.intents",
+        "n|rel|core.intents_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "storage",
+        "handoffs",
+        "intent"
+      ],
+      "writes": [
+        "s|col|storage.handoffs.intent",
+        "n|col|storage.handoffs.intent",
+        "e|col|storage.handoffs.intent"
+      ],
+      "reads": [
+        "n|tbl|storage.handoffs",
+        "n|sch|storage"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "intents",
+        "intent_expiry"
+      ],
+      "writes": [
+        "s|idx|core.intent_expiry",
+        "n|idx|core.intent_expiry",
+        "e|idx|core.intent_expiry",
+        "n|rel|core.intent_expiry"
+      ],
+      "reads": [
+        "n|tbl|core.intents",
+        "n|sch|core",
+        "n|col|core.intents.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "intents",
+        "intent_source"
+      ],
+      "writes": [
+        "s|idx|core.intent_source",
+        "n|idx|core.intent_source",
+        "e|idx|core.intent_source",
+        "n|rel|core.intent_source"
+      ],
+      "reads": [
+        "n|tbl|core.intents",
+        "n|sch|core",
+        "n|col|core.intents.source"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "intents",
+        "intent_handler"
+      ],
+      "writes": [
+        "s|idx|core.intent_handler",
+        "n|idx|core.intent_handler",
+        "e|idx|core.intent_handler",
+        "n|rel|core.intent_handler"
+      ],
+      "reads": [
+        "n|tbl|core.intents",
+        "n|sch|core",
+        "n|col|core.intents.handler"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
+        "intents"
+      ],
+      "writes": [
+        "s|fk|core.intents.intents_source_installations_id_fkey",
+        "n|fk|core.intents.intents_source_installations_id_fkey",
+        "e|fk|core.intents.intents_source_installations_id_fkey",
+        "n|con|core.intents.intents_source_installations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.intents",
+        "n|sch|core",
+        "n|tbl|core.installations",
+        "n|sch|core",
+        "n|col|core.intents.source",
+        "n|col|core.installations.id",
+        "e|uniqueness|core.installations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
+        "intents"
+      ],
+      "writes": [
+        "s|fk|core.intents.intents_handler_installations_id_fkey",
+        "n|fk|core.intents.intents_handler_installations_id_fkey",
+        "e|fk|core.intents.intents_handler_installations_id_fkey",
+        "n|con|core.intents.intents_handler_installations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.intents",
+        "n|sch|core",
+        "n|tbl|core.installations",
+        "n|sch|core",
+        "n|col|core.intents.handler",
+        "n|col|core.installations.id",
+        "e|uniqueness|core.installations.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "name": "intents",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "source",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "subject",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'open'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "handler",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "handler_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "run",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "expires_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "handoffs",
+        "name": "intent",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intent_expiry",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intent_source",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "source",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intent_handler",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "handler",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intents_source_installations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "source"
+        ],
+        "schemaTo": "core",
+        "tableTo": "installations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intents_handler_installations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "handler"
+        ],
+        "schemaTo": "core",
+        "tableTo": "installations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intents_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intent_action",
+        "value": "\"action\" IN ('open', 'edit', 'share', 'capture')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "intents",
+        "name": "intent_state",
+        "value": "\"state\" IN ('open', 'dispatched')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

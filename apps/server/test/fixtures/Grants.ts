@@ -38,6 +38,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "core.installation_history": ["SELECT", "INSERT"],
   "core.installation_operations": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.installations": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+  "core.intents": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "core.invitations": ["SELECT", "INSERT", "UPDATE"],
   "core.owner": ["SELECT", "INSERT", "UPDATE"],
   "core.passkey_challenges": ["SELECT", "INSERT", "UPDATE", "DELETE"],

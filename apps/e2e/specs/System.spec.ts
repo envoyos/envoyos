@@ -23,7 +23,7 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
 
   await page.goto(home)
   await expect(page.locator("time")).toBeVisible()
-  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
+  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Personalization" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const gargantua = settings.getByRole("button", { name: "Gargantua" })
 
@@ -130,9 +130,9 @@ previewTest("Home drops shortcuts into the visible scrolled column", async ({ pa
     )
   })
   await page.goto(home + "/?preview")
-  const grid = page.getByRole("navigation", { name: "Desktop shortcuts" })
-  const source = grid.getByRole("button", { name: "Folder 0", exact: true })
-  const target = grid.getByRole("button", { name: "Folder 62", exact: true })
+  const grid = page.getByRole("listbox", { name: "Desktop shortcuts" })
+  const source = grid.getByRole("option", { name: "Folder 0", exact: true })
+  const target = grid.getByRole("option", { name: "Folder 62", exact: true })
   await target.scrollIntoViewIfNeeded()
   expect(await grid.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
   const destination = await target.evaluate((node) => [node.style.gridColumn, node.style.gridRow])
@@ -194,6 +194,47 @@ previewTest("Home widgets isolate app actions, restore stacks and save personal 
   await expect(widgets.getByLabel("Plan the day")).toBeChecked()
   await button("Next widget").click()
   await expect(button("Configure Analog clock")).toBeVisible()
+})
+
+previewTest("Home skips the desktop background when tabbing", async ({ page }) => {
+  await page.goto(home + "/?preview=owner")
+  await expect(page.getByRole("listbox", { name: "Desktop shortcuts" })).toBeVisible()
+
+  for (let step = 0; step < 30; step++) {
+    await page.keyboard.press("Tab")
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).not.toBe("Desktop options")
+  }
+})
+
+previewTest("Home names the dock item after the window it opens", async ({ page }) => {
+  await page.goto(home + "/?preview=owner")
+  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Personalization" }).click()
+  await expect(page.getByRole("dialog", { name: "Personalization" })).toBeVisible()
+})
+
+previewTest("Home keeps apps on the desktop and says when the server is unreachable", async ({ page }) => {
+  await page.goto(home + "/?preview=owner")
+  const journal = page.getByRole("listbox", { name: "Desktop shortcuts" }).getByRole("option", { name: "Journal" })
+  await expect(journal).toBeVisible()
+
+  const panel = await openPanel(page, "Network")
+  await panel.getByLabel("Every area").selectOption("offline")
+  await panel.getByRole("button", { name: "Close preview controls" }).click()
+  // Home reads its summary again when the page becomes visible.
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+
+  await expect(page.getByText("Can’t reach your server.")).toBeVisible()
+  await expect(journal).toBeVisible()
+})
+
+previewTest.describe("in Tokyo", () => {
+  previewTest.use({ timezoneId: "Asia/Tokyo" })
+
+  previewTest("Home shows the desktop clock in the device zone", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-22T00:30:00Z"))
+    await page.goto(home + "/?preview=owner")
+    await expect(page.locator("header time")).toContainText("09:30")
+  })
 })
 
 previewTest(
@@ -330,7 +371,7 @@ previewTest("Home restores desktop preferences and launches registered actions",
   const folder = page.getByRole("dialog", { name: "New folder" })
   await folder.getByLabel("Name").fill("Reading")
   await folder.getByRole("button", { name: "Create" }).click()
-  await expect(page.getByRole("navigation", { name: "Desktop shortcuts" }).getByText("Reading")).toBeVisible()
+  await expect(page.getByRole("listbox", { name: "Desktop shortcuts" }).getByText("Reading")).toBeVisible()
   const library = page.getByRole("dialog", { name: "Applications", exact: true })
   await expect(library.getByRole("link", { name: /Write an entry/ }))
     .toHaveAttribute("href", "https://journal.example.com/new")
@@ -345,7 +386,7 @@ previewTest("Home restores desktop preferences and launches registered actions",
   await library.getByRole("button", { name: "Delete", exact: true }).click()
   await shortcut.getByRole("button", { name: "Create" }).focus()
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("navigation", { name: "Desktop shortcuts" }).getByText("Chapter one")).toBeVisible()
+  await expect(page.getByRole("listbox", { name: "Desktop shortcuts" }).getByText("Chapter one")).toBeVisible()
 })
 
 policyTest("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {

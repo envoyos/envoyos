@@ -133,7 +133,7 @@ export function DesktopDock({ apps, show, active, autoHide, position, reorder }:
             )
           })}
           {separator}
-          {control("settings", "Settings")}
+          {control("settings", "Personalization")}
         </div>
       </nav>
     </div>

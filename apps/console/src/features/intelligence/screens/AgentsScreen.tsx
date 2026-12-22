@@ -11,6 +11,7 @@ import { useState } from "react"
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { humanize } from "../../../lib/humanize.ts"
 import { agentsAtom } from "../atoms/agents.ts"
 import { AgentActions, AgentControl } from "../components/AgentPolicy.tsx"
 import { AgentSetup } from "../components/AgentSetup.tsx"
@@ -34,8 +35,9 @@ export function AgentsScreen() {
           const rows = agents.map((agent) => ({
             ...agent,
             status: paused || agent.paused ? "Paused" : "Active",
+            version: agent.revision,
             ...(agent.definition &&
-              { model: agent.definition.profile, perRun: format.money(agent.definition.maxCost, { exact: true }) })
+              { modelRole: humanize(agent.definition.profile), perRun: format.money(agent.definition.maxCost, { exact: true }) })
           }))
           const byId = new Map(agents.map((agent) => [String(agent.id), agent]))
 

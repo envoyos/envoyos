@@ -13,8 +13,9 @@ import { measurementName } from "../../observability/model/measurements.ts"
 
 const labels: Record<string, string> = {
   database_migrations_applied: "Applied migrations",
-  database_runtime_owned_tables: "Tables owned by the runtime role",
-  database_waiting_locks: "Pending locks"
+  database_runtime_owned_tables: "Tables Core manages",
+  database_waiting_locks: "Queries waiting on a lock",
+  database_size_bytes: "Core database size"
 }
 
 const pool = new Set([

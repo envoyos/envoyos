@@ -206,6 +206,7 @@ const columns = [
   field("count", "Count"),
   field("revision", "Revision"),
   field("model", "Model"),
+  field("modelRole", "Model role"),
   field("context", "Context"),
   field("maxTokens", "Output"),
   {
@@ -262,6 +263,7 @@ const columns = [
   },
   field("lastUse", "Last used"),
   field("target", "Target"),
+  field("connectedTo", "Connected to"),
   field("resource", "Resource"),
   field("resourceId", "Resource ID", { group: false, render: identifier }),
   field("correlation", "Correlation ID", { group: false, render: identifier }),

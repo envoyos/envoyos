@@ -73,6 +73,7 @@ export const profileList: Listing<DisplayRecord> = {
  */
 export const agentList: Listing<DisplayRecord> = {
   columns: sharedColumns,
+  hidden: ["revision"],
   empty: { artwork: IllustrationPeople, guidance: "Create an agent or start with an app template." }
 }
 

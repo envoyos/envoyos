@@ -59,7 +59,7 @@ function Machines({ machines }: { machines: ReadonlyArray<Machine> }) {
         label="Worker availability"
         groups={[
           ["Online", online.length - draining],
-          ["Draining", draining],
+          ["Finishing up", draining],
           ["Offline", rows.length - online.length]
         ]}
       />

@@ -130,7 +130,7 @@ function Release({ status }: { status: typeof installation.Type }) {
                   description:
                     "Core will stop while the host verifies a backup, restores it on a fresh volume and checks service health. " +
                     (migrations
-                      ? "The schema will change. Returning to this version requires restoring a backup and losing later writes."
+                      ? "This update changes how the app stores data. If you roll back later, changes made after the update are lost."
                       : "You can roll back to this version with current records until the next update."),
                   confirm: "Install update"
                 })}

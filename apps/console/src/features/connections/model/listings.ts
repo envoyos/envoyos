@@ -68,7 +68,7 @@ export const bindingList: Listing<BindingRow> = {
     "expires",
     "access",
     "revision",
-    "target"
+    "connectedTo"
   ]),
   link: opens("bindings"),
   empty: {

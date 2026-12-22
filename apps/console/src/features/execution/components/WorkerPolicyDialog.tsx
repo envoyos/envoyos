@@ -39,7 +39,7 @@ import { workerPolicyForm, workerPolicyValues } from "../model/workerPolicyForm.
 export const dispatchModes = {
   active: ["Active", "Start queued jobs during working hours."],
   paused: ["Paused", "Accept new jobs and hold them until you resume."],
-  draining: ["Draining", "Finish active work. Reject new jobs and hold queued jobs."],
+  draining: ["Finishing up", "Finish active work. Reject new jobs and hold queued jobs."],
   stopped: [
     "Stopped",
     "Cancel outstanding work and reject submissions. External changes may already have taken effect."
@@ -48,7 +48,7 @@ export const dispatchModes = {
 
 const fields = [
   ["concurrency", "Concurrent jobs"],
-  ["capacity", "Outstanding jobs"],
+  ["capacity", "Waiting jobs"],
   ["start", "Start"],
   ["end", "End"],
   ["timezone", "Time zone"]

@@ -43,7 +43,7 @@ export function CacheReadings({ stats }: { stats: typeof CacheStatistics.Type })
           rate={requests ? (local + remote) / requests : null}
         >
           <Reading label="Total requests" value={format.number(requests)} />
-          {([["Local hits", local], ["Remote hits", remote], ["Origin reads", origin]] as const).map((
+          {([["Local hits", local], ["Remote hits", remote], ["Read from source", origin]] as const).map((
             [label, amount]
           ) => (
             <Reading

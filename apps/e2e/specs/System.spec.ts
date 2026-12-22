@@ -8,6 +8,10 @@ import { origins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 
+// Each test here builds its own state, in a preview world, with mocked routes or on a page no other test changes, so the
+// file's tests run across workers instead of one after another.
+policyTest.describe.configure({ mode: "parallel" })
+
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
 

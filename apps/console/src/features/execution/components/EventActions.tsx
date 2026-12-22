@@ -79,7 +79,7 @@ function ReplayDialog({ event, close }: { event: Event; close: () => void }) {
               onBlur={field.handleBlur}
               onChange={(change) => field.handleChange(change.currentTarget.value)}
             />
-            {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
         )}
       </form.Field>

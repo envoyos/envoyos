@@ -109,7 +109,7 @@ function Reconnect({ account, close }: { account: Account; close: () => void }) 
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
-            {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
         )}
       </form.Field>

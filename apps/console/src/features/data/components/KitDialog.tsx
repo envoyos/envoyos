@@ -97,7 +97,7 @@ function CreateKit({ disabled, write, close, submit }: FormProps) {
                 onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
-              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+              {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
             </Field>
           )}
         </form.Field>
@@ -136,7 +136,7 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.currentTarget.files?.[0])}
             />
-            {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
         )}
       </form.Field>
@@ -151,7 +151,7 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
-            {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
         )}
       </form.Field>
@@ -168,7 +168,7 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
               />
               I saved this kit outside the server and stored its passphrase separately.
             </label>
-            {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
         )}
       </form.Field>

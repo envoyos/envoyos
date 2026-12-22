@@ -164,7 +164,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                                     onBlur={field.handleBlur}
                                     onChange={(event) => field.handleChange(event.currentTarget.value)}
                                   />
-                                  {error && <FieldError>{error}</FieldError>}
+                                  {error && <FieldError role="alert">{error}</FieldError>}
                                 </Field>
                               )
                             }}
@@ -206,7 +206,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                                         onBlur={field.handleBlur}
                                         onChange={(event) => field.handleChange(event.currentTarget.value)}
                                       />
-                                      {error ? <FieldError>{error}</FieldError> : (
+                                      {error ? <FieldError role="alert">{error}</FieldError> : (
                                         <FieldDescription>
                                           Start with a lowercase letter. Use lowercase letters, digits and hyphens. The
                                           test- prefix is reserved.
@@ -233,7 +233,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                                     onBlur={field.handleBlur}
                                     onChange={(event) => field.handleChange(event.currentTarget.value)}
                                   />
-                                  {error ? <FieldError>{error}</FieldError> : (
+                                  {error ? <FieldError role="alert">{error}</FieldError> : (
                                     <FieldDescription>
                                       {testing
                                         ? "Test access lasts 1 to 30 days."

@@ -83,7 +83,7 @@ function TextField({ label, value, error, change, blur, ...props }: {
     <Field invalid={!!error}>
       <FieldLabel>{label}</FieldLabel>
       <Input {...props} value={value} onBlur={blur} onChange={(event) => change(event.currentTarget.value)} />
-      {error && <FieldError>{error}</FieldError>}
+      {error && <FieldError role="alert">{error}</FieldError>}
     </Field>
   )
 }

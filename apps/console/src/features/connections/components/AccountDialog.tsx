@@ -235,7 +235,9 @@ function ProviderDialog(
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    {fieldError(field.state.meta) && (
+                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                    )}
                   </Field>
                 )}
               </form.Field>
@@ -251,7 +253,9 @@ function ProviderDialog(
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    {fieldError(field.state.meta) && (
+                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                    )}
                   </Field>
                 )}
               </form.Field>
@@ -300,7 +304,9 @@ function ProviderDialog(
                             )}
                           </div>
                         )}
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </fieldset>
                   )}
                 </form.Field>
@@ -319,7 +325,9 @@ function ProviderDialog(
                         onBlur={field.handleBlur}
                         onChange={(event) => field.handleChange(event.currentTarget.value)}
                       />
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>

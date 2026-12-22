@@ -151,7 +151,9 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                         onBlur={field.handleBlur}
                         onChange={(event) => field.handleChange(event.target.value)}
                       />
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>
@@ -206,7 +208,9 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                         onBlur={field.handleBlur}
                         onChange={(event) => field.handleChange(event.target.value)}
                       />
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>
@@ -241,7 +245,9 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                                 value={field.state.value}
                                 change={field.handleChange}
                               />
-                              {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                              {fieldError(field.state.meta) && (
+                                <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                              )}
                             </Field>
                           )}
                         </form.Field>

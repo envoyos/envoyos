@@ -106,7 +106,7 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
                 edited()
               }}
             />
-            {error && <FieldError>{error}</FieldError>}
+            {error && <FieldError role="alert">{error}</FieldError>}
           </Field>
         )
       }}

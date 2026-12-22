@@ -133,7 +133,7 @@ export function DomainDraft(
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
             />
-            {error && <FieldError>{error}</FieldError>}
+            {error && <FieldError role="alert">{error}</FieldError>}
           </Field>
         )
       }}

@@ -137,7 +137,7 @@ export function ToolReleases() {
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                   placeholder="Paste the output of envoyos app sign-tools"
                 />
-                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
               </Field>
             )}
           </form.Field>

@@ -192,7 +192,9 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                           ))}
                         </SelectContent>
                       </Select>
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>
@@ -209,7 +211,9 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                       value={field.state.value}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    {fieldError(field.state.meta) && (
+                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                    )}
                   </Field>
                 )}
               </form.Field>
@@ -223,7 +227,9 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                       value={field.state.value}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    {fieldError(field.state.meta) && (
+                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                    )}
                   </Field>
                 )}
               </form.Field>
@@ -250,7 +256,9 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                           value={field.state.value}
                           onChange={(event) => field.handleChange(event.currentTarget.value)}
                         />
-                        {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                        {fieldError(field.state.meta) && (
+                          <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                        )}
                       </Field>
                     )}
                   </form.Field>
@@ -268,7 +276,9 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                         value={field.state.value}
                         onChange={(event) => field.handleChange(event.currentTarget.value)}
                       />
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>

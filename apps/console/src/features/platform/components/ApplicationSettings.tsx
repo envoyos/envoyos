@@ -55,7 +55,7 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                 />
-                {error && <FieldError>{error}</FieldError>}
+                {error && <FieldError role="alert">{error}</FieldError>}
               </Field>
             )
           }}
@@ -128,7 +128,7 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
                           onChange={(event) => field.handleChange(event.currentTarget.value)}
                         />
                       )}
-                    {error && <FieldError>{error}</FieldError>}
+                    {error && <FieldError role="alert">{error}</FieldError>}
                   </Field>
                 )
               }}

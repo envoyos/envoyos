@@ -238,7 +238,9 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     />
-                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    {fieldError(field.state.meta) && (
+                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                    )}
                   </Field>
                 )}
               </form.Field>
@@ -289,7 +291,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                         placeholder={placeholder}
                       />
                     )}
-                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
                 </Field>
               )}
             </form.Field>
@@ -315,7 +317,9 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                         onBlur={field.handleBlur}
                         onChange={(event) => field.handleChange(event.currentTarget.value)}
                       />
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>
@@ -358,7 +362,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                       </form.Field>
                     ))}
                   </fieldset>
-                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
                 </Field>
               )}
             </form.Field>
@@ -380,7 +384,9 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                     <span className="text-xs text-fg-muted">
                       Use the size the model returns. Search accepts 384, 768, 1,024 or 1,536.
                     </span>
-                    {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                    {fieldError(field.state.meta) && (
+                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                    )}
                   </Field>
                 )}
               </form.Field>
@@ -405,7 +411,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                       </label>
                     ))}
                   </fieldset>
-                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
                 </Field>
               )}
             </form.Field>
@@ -422,7 +428,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                       }}
                     />
                   </label>
-                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
                 </Field>
               )}
             </form.Field>

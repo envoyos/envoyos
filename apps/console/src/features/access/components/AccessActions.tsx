@@ -127,7 +127,7 @@ function ApproveGuest({ guest, close }: { guest: Guest & { readonly guest: strin
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
             />
-            <FieldError>{fieldError(field.state.meta)}</FieldError>
+            <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
           </Field>
         )}
       </form.Field>

@@ -140,7 +140,7 @@ function CredentialsForm({ choice, target, managed, amazon, setAmazon, disabled,
             onBlur={field.handleBlur}
             onChange={(event) => field.handleChange(event.target.value)}
           />
-          {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+          {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
         </Field>
       )}
     </form.Field>

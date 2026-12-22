@@ -178,7 +178,7 @@ export function BindingLimits({ policy, destinations, field, onExpiry, expiryErr
                         onBlur={list.blur}
                         onChange={(event) => list.change(event.currentTarget.value)}
                       />
-                      {list.error && <FieldError>{list.error}</FieldError>}
+                      {list.error && <FieldError role="alert">{list.error}</FieldError>}
                     </Field>
                   ))}
                 </div>

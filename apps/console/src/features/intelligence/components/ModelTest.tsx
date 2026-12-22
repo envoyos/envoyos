@@ -138,7 +138,7 @@ function ModelTestDialog({ app, role, model, mode, close }: {
                     disabled={test.pending}
                     onChange={(event) => field.handleChange(event.target.value)}
                   />
-                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
                 </Field>
               )}
             </form.Field>
@@ -158,7 +158,9 @@ function ModelTestDialog({ app, role, model, mode, close }: {
                           form.setFieldValue("consent", false)
                         }}
                       />
-                      {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                      {fieldError(field.state.meta) && (
+                        <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
+                      )}
                     </Field>
                   )}
                 </form.Field>

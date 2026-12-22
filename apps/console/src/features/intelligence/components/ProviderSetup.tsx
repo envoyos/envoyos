@@ -157,7 +157,7 @@ function KeyField(
         onBlur={field.handleBlur}
         onChange={(event) => field.handleChange(event.currentTarget.value)}
       />
-      {error && <FieldError>{error}</FieldError>}
+      {error && <FieldError role="alert">{error}</FieldError>}
     </Field>
   )
 }
@@ -218,7 +218,7 @@ function AddProviderDialog({ close }: { close: () => void }) {
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                 />
-                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
               </Field>
             )}
           </form.Field>

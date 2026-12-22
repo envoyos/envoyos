@@ -217,7 +217,7 @@ export function HostControls({ status, services, checks, host, offline, refresh,
                           {field.state.value !== String(current[key]) && (
                             <span className="text-xs text-accent">Currently {current[key]}</span>
                           )}
-                          {error && <FieldError>{error}</FieldError>}
+                          {error && <FieldError role="alert">{error}</FieldError>}
                         </Field>
                       )
                     }}

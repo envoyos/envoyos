@@ -20,7 +20,7 @@ import { Predicate } from "effect"
  *       <Field invalid={!!error}>
  *         <FieldLabel>Limit (USD)</FieldLabel>
  *         <Input value={field.state.value} onChange={(event) => field.handleChange(event.currentTarget.value)} />
- *         {error && <FieldError>{error}</FieldError>}
+ *         {error && <FieldError role="alert">{error}</FieldError>}
  *       </Field>
  *     )
  *   }}

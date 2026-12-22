@@ -174,7 +174,7 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
                     />
                     <InputAddon aria-hidden="true" className="text-xs">USD</InputAddon>
                   </InputGroup>
-                  {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
                   <DialogDescription className="text-xs leading-5">
                     Enter the provider’s final cost. Confirming permanently replaces the reserved amount.
                   </DialogDescription>

@@ -131,7 +131,7 @@ function CreateFlow({ close }: { close: () => void }) {
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                   placeholder="Daily inbox check"
                 />
-                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
               </Field>
             )}
           </form.Field>
@@ -163,12 +163,13 @@ function CreateFlow({ close }: { close: () => void }) {
                   disabled={field.state.value.length >= 20}
                   change={(receipt) => steps([...field.state.value, receipt])}
                 />
-                {fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+                {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
               </>
             )}
           </form.Field>
           <form.Field name="app">
-            {(field) => fieldError(field.state.meta) && <FieldError>{fieldError(field.state.meta)}</FieldError>}
+            {(field) =>
+              fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </form.Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <form.Field name="schedule">

@@ -3,13 +3,14 @@ import { type ComponentProps, type ReactNode, useEffect, useRef } from "react"
 import {
   Toast,
   ToastAction,
+  ToastClose,
   type ToastData,
   ToastDescription,
   ToastRegion,
   ToastTitle,
   type ToastType
 } from "@ui-sdk/react/toast"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, motion, MotionConfig } from "motion/react"
 import { CheckIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
@@ -66,32 +67,35 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
         visible ? "me-0 w-4" : "-me-2 w-0"
       )}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
-        {type === "loading" ?
-          (
-            <motion.span
-              key="loading"
-              {...ICON_MOTION}
-              className="grid size-4 place-items-center text-icon-strong"
-            >
-              <Spinner size={16} />
-            </motion.span>
-          ) :
-          badge ?
-          (
-            <motion.span
-              key={type}
-              {...ICON_MOTION}
-              className={cn(
-                "grid size-4 place-items-center rounded-full text-white [&_svg]:size-3",
-                badge.className
-              )}
-            >
-              {badge.icon}
-            </motion.span>
-          ) :
-          null}
-      </AnimatePresence>
+      {/* The icon swap fades in place for readers who ask for reduced motion. */}
+      <MotionConfig reducedMotion="user">
+        <AnimatePresence mode="popLayout" initial={false}>
+          {type === "loading" ?
+            (
+              <motion.span
+                key="loading"
+                {...ICON_MOTION}
+                className="grid size-4 place-items-center text-icon-strong"
+              >
+                <Spinner size={16} />
+              </motion.span>
+            ) :
+            badge ?
+            (
+              <motion.span
+                key={type}
+                {...ICON_MOTION}
+                className={cn(
+                  "grid size-4 place-items-center rounded-full text-white [&_svg]:size-3",
+                  badge.className
+                )}
+              >
+                {badge.icon}
+              </motion.span>
+            ) :
+            null}
+        </AnimatePresence>
+      </MotionConfig>
     </span>
   )
 }
@@ -99,7 +103,8 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
 function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
   const type = data.type ?? "default"
   const haptic = useHaptics()
-  const previous = useRef(type)
+  // Starts empty, so a toast created as a success or an error buzzes when it first appears.
+  const previous = useRef<ToastType | undefined>(undefined)
 
   useEffect(() => {
     if (previous.current === type) {
@@ -133,6 +138,12 @@ function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
           </div>
           <ToastAction className="ms-auto min-h-8 max-w-full rounded-sm bg-ink px-2.5 py-1 text-xs leading-5 font-medium text-on-ink [overflow-wrap:anywhere] hover:bg-ink-hover focus-ring data-pending:opacity-60" />
         </div>
+        <ToastClose
+          aria-label="Close"
+          className="relative -me-1 grid size-6 shrink-0 place-items-center rounded-sm text-icon hover:bg-hover hover:text-fg focus-ring pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5"
+        >
+          <XIcon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
+        </ToastClose>
       </div>
     </Toast>
   )

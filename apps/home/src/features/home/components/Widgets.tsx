@@ -217,7 +217,7 @@ function AppContent(
           {!small && widget.caption && (
             <span className="truncate text-xs text-fg-muted" title={widget.caption}>{widget.caption}</span>
           )}
-          {!small && widget.kind === "trend" && <Sparkline points={widget.points} className="mt-1" />}
+          {!small && widget.kind === "trend" && <Sparkline values={widget.points} className="mt-1" />}
         </span>
       )
     case "list":

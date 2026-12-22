@@ -71,7 +71,7 @@ function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: 
       </span>
       <span aria-hidden="true">
         <Sparkline
-          points={points}
+          values={points}
           className={"h-10 w-full " +
             (row.id === "errors" ? "text-ember" : row.id === "storage" ? "text-sky" : "text-accent")}
         />

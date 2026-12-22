@@ -80,7 +80,7 @@ export function ApplicationIntelligence({ app }: { app: string }) {
                   </p>
                 </div>
                 <div className="min-w-0 w-1/2" aria-hidden="true">
-                  {requests > 0 && <Sparkline points={daily} />}
+                  {requests > 0 && <Sparkline values={daily} />}
                 </div>
               </div>
             )}

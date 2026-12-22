@@ -180,7 +180,7 @@ function content(block: Tile, props: Props, children: () => ReactNode) {
     case "carousel":
       return block.images?.length ? <Slides images={block.images} label={label} /> : null
     case "chart":
-      return <Sparkline points={points} />
+      return <Sparkline values={points} />
     case "heatmap": {
       const max = Math.max(1, ...points)
       return (

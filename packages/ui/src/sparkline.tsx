@@ -1,21 +1,41 @@
 import { useId } from "react"
+
+import type { ChartColor } from "./chart.tsx"
 import { cn } from "./lib/cn.ts"
 
-export function Sparkline({ points, className }: { points: ReadonlyArray<number>; className?: string }) {
-  const gradient = useId()
-  if (points.length < 2 || !points.every(Number.isFinite)) return null
+export type SparklineProps = {
+  readonly values: ReadonlyArray<number>
+  /** The line's colour. Without it the line takes the text colour, `text-accent` unless `className` sets one. */
+  readonly color?: ChartColor
+  /** Names the trend for screen readers. Defaults to the sample count, minimum and maximum. */
+  readonly label?: string
+  readonly className?: string
+}
 
-  const min = Math.min(...points)
-  const range = Math.max(...points) - min
-  const path = points.map((point, i) =>
-    (i ? "L" : "M") + i * 240 / (points.length - 1) + " " + (range ? 36 - 32 * (point - min) / range : 20)
+/**
+ * A small area line, 40px tall and as wide as its container. Fewer than two finite values draw an empty surface of
+ * the same size, so a loading or empty trend doesn't shift the layout and callers need no guard.
+ */
+export function Sparkline({ values, color, label, className }: SparklineProps) {
+  const gradient = useId()
+  const surface = cn("h-10 w-full text-accent", className)
+  const style = color ? { color: `var(--color-${color})` } : undefined
+  if (values.length < 2 || !values.every(Number.isFinite)) {
+    return <svg aria-hidden="true" className={surface} viewBox="0 0 240 40" />
+  }
+
+  const min = Math.min(...values)
+  const range = Math.max(...values) - min
+  const path = values.map((value, i) =>
+    (i ? "L" : "M") + i * 240 / (values.length - 1) + " " + (range ? 36 - 32 * (value - min) / range : 20)
   ).join(" ")
 
   return (
     <svg
       role="img"
-      aria-label={"Last " + points.length + " samples, minimum " + min + ", maximum " + (min + range)}
-      className={cn("h-10 w-full text-accent", className)}
+      aria-label={label ?? "Last " + values.length + " samples, minimum " + min + ", maximum " + (min + range)}
+      className={surface}
+      style={style}
       viewBox="0 0 240 40"
       preserveAspectRatio="none"
     >

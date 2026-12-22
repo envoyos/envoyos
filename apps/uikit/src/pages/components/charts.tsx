@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react"
 
-import { Chart, ChartCard, type ChartSeries, Sparkline } from "@envoyos/ui/chart"
+import { Chart, ChartCard, type ChartSeries } from "@envoyos/ui/chart"
 import { LogOutIcon, MousePointerClickIcon, UserPlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
+import { Sparkline } from "@envoyos/ui/sparkline"
 import { StatusDistribution } from "@envoyos/ui/status-distribution"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

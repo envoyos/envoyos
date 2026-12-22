@@ -125,6 +125,7 @@
 @source "../../../packages/ui/src/breadcrumb.tsx";
 @source "../../../packages/ui/src/button.tsx";
 @source "../../../packages/ui/src/calendar.tsx";
+@source "../../../packages/ui/src/chart-card.tsx";
 @source "../../../packages/ui/src/chart.tsx";
 @source "../../../packages/ui/src/checkbox.tsx";
 @source "../../../packages/ui/src/copy-button.tsx";
@@ -133,6 +134,7 @@
 @source "../../../packages/ui/src/display-menu.tsx";
 @source "../../../packages/ui/src/donut-chart.tsx";
 @source "../../../packages/ui/src/drawer.tsx";
+@source "../../../packages/ui/src/dropdown-menu-items.tsx";
 @source "../../../packages/ui/src/dropdown-menu.tsx";
 @source "../../../packages/ui/src/empty.tsx";
 @source "../../../packages/ui/src/field.tsx";
@@ -169,6 +171,7 @@
 @source "../../../packages/ui/src/progress.tsx";
 @source "../../../packages/ui/src/project-status.tsx";
 @source "../../../packages/ui/src/provider-mark.tsx";
+@source "../../../packages/ui/src/radial-gauge.tsx";
 @source "../../../packages/ui/src/reorder-list.tsx";
 @source "../../../packages/ui/src/search-field.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";
@@ -177,6 +180,8 @@
 @source "../../../packages/ui/src/sidebar-group.tsx";
 @source "../../../packages/ui/src/sidebar-menu-button.tsx";
 @source "../../../packages/ui/src/sidebar-menu.tsx";
+@source "../../../packages/ui/src/sidebar-provider.tsx";
+@source "../../../packages/ui/src/sidebar-sections.tsx";
 @source "../../../packages/ui/src/sidebar-sheet.tsx";
 @source "../../../packages/ui/src/sidebar.tsx";
 @source "../../../packages/ui/src/skeleton.tsx";

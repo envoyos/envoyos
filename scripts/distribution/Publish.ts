@@ -9,7 +9,7 @@ import { encodeRelease, type Release } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 
 import { readPins } from "./Images.ts"
-import { releaseSigner } from "./Publisher.ts"
+import { fillImages, releaseSigner } from "./Publisher.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -54,11 +54,7 @@ Effect.gen(function*() {
   const signed = yield* Effect.try(() => encodeRelease(release, key))
 
   const template = yield* fs.readFileString("infrastructure/dokploy/compose.yaml")
-  const images: Record<string, string> = release.images
-  const compose = template.replace(
-    /\$\{([A-Z_]+)_IMAGE(?::[^}]*)?\}/g,
-    (placeholder, role: string) => images[role.toLowerCase()] ?? placeholder
-  )
+  const compose = yield* fillImages(template, release.images)
   yield* fs.writeFileString(join(output, "dokploy.yaml"), compose)
   yield* fs.writeFileString(join(output, channel + ".json"), signed)
   yield* fs.writeFileString(join(output, "release.pub"), pem)

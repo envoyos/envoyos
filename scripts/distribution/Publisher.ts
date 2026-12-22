@@ -71,6 +71,27 @@ export const releaseSigner: Effect.Effect<
   return { key, pem }
 })
 
+/**
+ * Replaces each `${ROLE_IMAGE…}` placeholder with the release image for that role. Fails if any placeholder is left, so
+ * a renamed role never ships unresolved in a signed file.
+ * @stability unstable
+ * @category publishing
+ * @since 0.0.1
+ */
+export function fillImages(template: string, images: Readonly<Record<string, string>>) {
+  const filled = template.replace(
+    /\$\{([A-Z_]+)_IMAGE(?::[^}]*)?\}/g,
+    (placeholder, role: string) => images[role.toLowerCase()] ?? placeholder
+  )
+  const left = filled.match(/\$\{[A-Z_]+_IMAGE[:}]/)
+
+  return left
+    ? Effect.fail(
+      new ReleaseRejected({ reason: "Mismatch", message: "The release names no image for " + left[0] + "." })
+    )
+    : Effect.succeed(filled)
+}
+
 /** @internal */
 export const publisher = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem

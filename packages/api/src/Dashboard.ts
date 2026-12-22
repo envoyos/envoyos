@@ -3,6 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { connection } from "@envoyos/protocol/ai/Connections"
+import { Application } from "@envoyos/protocol/Application"
+import { recoverySummary } from "@envoyos/protocol/Recovery"
 import { capability } from "@envoyos/sdk/Capability"
 import { Desktop } from "@envoyos/sdk/Desktop"
 import { GuestId, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
@@ -21,6 +24,7 @@ import {
 } from "./Access.ts"
 import { SystemBootstrap } from "./Bootstrap.ts"
 import { operationErrors, uuid } from "./Contract.ts"
+import { Installed } from "./Installations.ts"
 import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
 
 /**
@@ -110,6 +114,44 @@ const uploadsCursor = Schema.String.check(Schema.isPattern(/^[0-9]{1,16}\.[0-9a-
 const page = <S extends Schema.Top>(item: S) => Schema.Struct({ items: Schema.Array(item), next: Schema.NullOr(text) })
 
 /**
+ * The reads the Console shell makes on every page, answered with the Console bootstrap so the shell starts without
+ * requests of its own. Each field is what its endpoint returns: the unread inbox count, the owner's AI provider keys
+ * without their secrets, the registered applications and the installations.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class ConsoleShell extends Schema.Opaque<ConsoleShell>()(Schema.Struct({
+  unread: Schema.Int,
+  providers: Schema.Array(connection),
+  applications: Schema.Array(Application),
+  installations: Schema.Array(Installed)
+})) {}
+
+/**
+ * Startup state for Home and Console, with the Console shell's first reads on the Console surface.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export class DashboardBootstrap extends Schema.Opaque<DashboardBootstrap>()(
+  Schema.Struct({ ...SystemBootstrap.fields, shell: Schema.optionalKey(ConsoleShell) })
+) {}
+
+/**
+ * The overview's workspace summary in one read. `spend` is the AI spend of the last 30 UTC days in microdollars and
+ * `backups` the backup service's readings. A source the server could not read is `null`, so it fails only its own
+ * card.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const OverviewSummary = Schema.Struct({
+  spend: Schema.NullOr(Schema.Number),
+  backups: Schema.NullOr(recoverySummary)
+})
+
+/**
  * Startup state for Home and Console. A guest may read the Home surface and only the owner the Console surface.
  * @stability unstable
  * @category contracts
@@ -118,7 +160,7 @@ const page = <S extends Schema.Top>(item: S) => Schema.Struct({ items: Schema.Ar
 export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
   HttpApiEndpoint.get("bootstrap", "/system/bootstrap/:surface", {
     params: { surface: Schema.Literals(["home", "console"]) },
-    success: SystemBootstrap,
+    success: DashboardBootstrap,
     error: operationErrors
   }).annotate(OpenApi.Summary, "Read startup state for Home or Console")
 ).middleware(MemberSession)
@@ -147,6 +189,10 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
       )
     })
   }).annotate(OpenApi.Summary, "Read the owner's Home summary"),
+  HttpApiEndpoint.get("overviewSummary", "/system/overview/summary", {
+    success: OverviewSummary,
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "Read the Console overview's AI spend and backup readings"),
   HttpApiEndpoint.get("runOrigin", "/system/runs/:id/origin", {
     params: { id: RunId },
     success: Schema.Array(Schema.Struct({ id: RunId, trace: Schema.NullOr(text) })),

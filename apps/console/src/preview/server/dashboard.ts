@@ -1,5 +1,5 @@
 /**
- * The `dashboard` group: the home widgets, run origins, storage and access lists. Reads answer from the world through `dashboardFixtures`, so the encode
+ * The `dashboard` group: the home widgets, the overview summary, run origins, storage and access lists. Reads answer from the world through `dashboardFixtures`, so the encode
  * test checks what is served. An endpoint the world does not cover yet dies with `unsimulated`; the route test
  * reports it. Endpoints are grouped by the domain that simulates them.
  * @stability unstable
@@ -14,6 +14,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { thirtyDayUsage } from "../../features/intelligence/model/spend.ts"
 import { changeAccess } from "../actions/access.ts"
 import { moveStorage } from "../actions/data.ts"
 import { listedUploads } from "../world/data.ts"
@@ -60,6 +61,10 @@ export const dashboardFixtures = {
         draining: machine.draining
       }))
     }),
+    overviewSummary: (world) => ({
+      spend: thirtyDayUsage(world.intelligence.costs).spend,
+      backups: world.data.recovery
+    }),
     // Domain B: execution, activity, access and data
     storage: (world) => cursorPage(world.data.allocations, undefined, 100, byId),
     uploads: (world) => cursorPage(listedUploads(world.data), undefined, 100, uploadCursor),
@@ -85,6 +90,7 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
     // Console renders no Home widgets. Home's preview answers this with its own snapshots.
     widget: () => Effect.succeed(null),
     home: () => Effect.map(world, dashboardFixtures.dashboard.home),
+    overviewSummary: () => Effect.map(world, dashboardFixtures.dashboard.overviewSummary),
 
     // Domain B: execution, activity, access and data
     // The trace that started a run is the one its id spells, as the event stream records it.

@@ -1,0 +1,116 @@
+import { NodeHttpServer } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { requests } from "@envoyos/ai/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Database } from "@envoyos/database/Database"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof } from "@envoyos/identity/Sessions"
+import { inbox } from "@envoyos/notifications/Schema"
+import { OwnerId } from "@envoyos/sdk/Identifiers"
+import { Clock, ConfigProvider, Effect, Layer } from "effect"
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { randomUUID } from "node:crypto"
+
+import { serverConfig } from "../../src/config/ServerConfig.ts"
+import { dashboardBootstrapRoutes, dashboardRoutes } from "../../src/modules/system/Dashboard.ts"
+import { freshSignIn, memberSession, ownerSession } from "../../src/platform/http/Security.ts"
+import { domain } from "../fixtures/Applications.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+const day = 86_400_000
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) => {
+  it.effect("answers the shell's reads in the Console bootstrap and the overview summary in one read", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const config = yield* serverConfig.pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ DOMAIN: domain, FIXTURES: "true" })))
+      )
+      const apps = config.apps.map((app) => app.id)
+      const bootstrap = dashboardBootstrapRoutes(config)
+      const dashboard = dashboardRoutes(config)
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(bootstrap.group, dashboard.group)).pipe(
+          Layer.provide([bootstrap.layer, dashboard.layer]),
+          Layer.provide([memberSession(apps), ownerSession(apps), freshSignIn])
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
+
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+      const now = yield* Clock.currentTimeMillis
+      const actor = OwnerId.make(randomUUID())
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const token = randomUUID()
+
+        yield* db.insert(owner).values({ id: actor })
+        const [family] = yield* db.insert(families).values({
+          subject: actor,
+          digest: randomUUID(),
+          kind: "owner",
+          verified: now,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+        const content = {
+          app: "alpha",
+          category: "test",
+          title: "Hello",
+          summary: "A test message",
+          urgency: "normal",
+          dedupe: "hello"
+        } as const
+        const message = { owner: actor, app: "alpha", category: "test", content, updated: now }
+        yield* db.insert(inbox).values([
+          { ...message, groupKey: "unread" },
+          { ...message, groupKey: "read", read: now }
+        ])
+        const request = {
+          owner: actor,
+          trace: randomUUID(),
+          app: "alpha",
+          environment: "production",
+          role: "draft",
+          model: "small",
+          provider: "ollama",
+          profile: "local",
+          revision: 1,
+          mode: "text",
+          attempt: 0,
+          estimated: 100,
+          reserved: 30,
+          state: "completed"
+        } as const
+        yield* db.insert(requests).values([
+          { ...request, key: "today", cost: 12, started: now },
+          { ...request, key: "older", cost: 500, started: now - 40 * day }
+        ])
+
+        const headers = { host, cookie: appCookie("system") + "=" + token, "x-csrf": proof(token, "system") }
+        const read = Effect.fnUntraced(function*(path: string) {
+          const response = yield* client.execute(HttpClientRequest.get(path, { headers }))
+          assert.strictEqual(response.status, 200)
+          return (yield* response.json) as Record<string, unknown>
+        })
+
+        const launch = yield* read("/system/bootstrap/console")
+
+        assert.deepStrictEqual(launch.shell, {
+          unread: 1,
+          providers: [],
+          applications: config.apps.map((app) => JSON.parse(JSON.stringify(app))),
+          installations: []
+        })
+        assert.notProperty(yield* read("/system/bootstrap/home"), "shell")
+        // No backup repository is configured, so the backup service has no readings yet.
+        assert.deepStrictEqual(yield* read("/system/overview/summary"), { spend: 12, backups: {} })
+      }).pipe(Effect.provide(server))
+    }).pipe(Effect.scoped))
+})

@@ -1,15 +1,19 @@
 /**
- * Resolve a system surface in one transaction. No external providers or full inventories.
+ * Resolve a system surface in one transaction. No external providers. Console also gets the shell's first reads.
  * @stability unstable
  * @since 0.0.1
  */
+import * as Connections from "@envoyos/ai/Connections"
 import { SystemBootstrap } from "@envoyos/api/Bootstrap"
+import type { ConsoleShell } from "@envoyos/api/Dashboard"
 import { SessionActor } from "@envoyos/api/Security"
 import { guestLauncher } from "@envoyos/applications/Access"
+import { inventory } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import * as Inbox from "@envoyos/notifications/Inbox"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { readUncached } from "@envoyos/settings/Settings"
@@ -18,9 +22,11 @@ import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { transact } from "../../platform/http/Request.ts"
+import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { deviceCookie } from "../identity/BrowserSession.ts"
+import { scopedPrincipal } from "../integrations/Principal.ts"
 import { currentGrant } from "../workspace/Providers.ts"
+import { installedApplications } from "./http.ts"
 
 const launcher = Effect.fnUntraced(function*(config: ServerConfig) {
   const tx = yield* CurrentTransaction
@@ -81,6 +87,23 @@ export const launchDisplay = Effect.fnUntraced(function*(device: string, surface
 })
 
 /**
+ * Reads what the Console shell shows on every page, each as its own endpoint returns it, so the shell makes no
+ * requests on launch. Only the owner opens Console.
+ *
+ * @internal
+ */
+export const consoleShell = Effect.fnUntraced(function*(config: ServerConfig, apps: ReadonlyArray<string>) {
+  const owner = yield* currentOwner
+  const { count } = yield* Inbox.unread(owner.id)
+  const providers = yield* Connections.list(yield* scopedPrincipal(apps))
+
+  const applications = [...config.apps, ...yield* installedApplications]
+  const installations = yield* inventory()
+
+  return { unread: count, providers, applications, installations } satisfies ConsoleShell
+})
+
+/**
  * Reads the startup state of a surface for the actor that `MemberSession` resolved. Only the owner may open Console.
  *
  * @internal
@@ -107,6 +130,7 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
         ...yield* launchDisplay(request.cookies[deviceCookie] ?? "", surface)
       }
       if (actor.kind === "guest") return { ...launch, ...yield* launcher(config) }
+      if (surface === "console") return { ...launch, shell: yield* consoleShell(config, apps) }
 
       return launch
     })

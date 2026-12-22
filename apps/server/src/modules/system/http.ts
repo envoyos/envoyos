@@ -14,19 +14,23 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { transact } from "../../platform/http/Request.ts"
 
-const catalog = transact(
-  [],
-  Effect.map(listActive(), (rows) =>
-    rows.map((row) => ({
-      id: row.slug,
-      host: new URL(row.origin).host,
-      name: visible(row).name,
-      proxy: false,
-      ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
-      commands: [],
-      capabilities: row.grants
-    })))
-).pipe(
+/**
+ * The active installations as applications, in the current transaction. The registered apps come from the config.
+ *
+ * @internal
+ */
+export const installedApplications = Effect.map(listActive(), (rows) =>
+  rows.map((row) => ({
+    id: row.slug,
+    host: new URL(row.origin).host,
+    name: visible(row).name,
+    proxy: false,
+    ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
+    commands: [],
+    capabilities: row.grants
+  })))
+
+const catalog = transact([], installedApplications).pipe(
   // A failed read is an outage, not a caller mistake. Log it and answer the declared `Unavailable`.
   Effect.tapError((error) => Effect.logError("catalog-read-failure", error)),
   Effect.mapError(() => new Unavailable())

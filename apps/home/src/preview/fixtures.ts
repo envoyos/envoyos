@@ -4,8 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
-import type { dashboard, dashboardBootstrap } from "@envoyos/api/Dashboard"
+import type { dashboard, DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Dashboard"
 import { previewOrigin } from "@envoyos/client/Atoms"
 import type * as Testing from "@envoyos/preview/Testing"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
@@ -64,7 +63,7 @@ export const goalSnapshot = (world: World, notebook: string) => {
  * @category fixtures
  * @since 0.0.1
  */
-export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut">): SystemBootstrap => {
+export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut">): DashboardBootstrap => {
   const guest = session === "guest"
     ? world.account.guests.find((candidate) => candidate.id === world.account.lastGuest) ?? world.account.guests[0]
     : undefined

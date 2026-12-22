@@ -80,7 +80,14 @@ it.effect("limits Home access to its configured origin and selected system route
     assert.strictEqual((yield* preflight(path, origin)).status, 204)
     assert.strictEqual((yield* preflight(path, "https://os.localhost:8443")).status, 403)
   }
-  for (const path of ["/system/live", "/system/live?resource=widget&resource=job", "/system/ai/filters"]) {
+  for (
+    const path of [
+      "/system/live",
+      "/system/live?resource=widget&resource=job",
+      "/system/ai/filters",
+      "/system/overview/summary"
+    ]
+  ) {
     assert.strictEqual((yield* preflight(path, origin)).status, 403)
   }
 

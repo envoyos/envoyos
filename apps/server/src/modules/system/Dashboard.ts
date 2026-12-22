@@ -35,6 +35,7 @@ import {
 } from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
 import * as SystemFailure from "./Failure.ts"
+import { overviewSummary } from "./OverviewSummary.ts"
 import { widgetResult } from "./Widgets.ts"
 
 const failure = Failure.declare((error) => SystemFailure.registry(error) ?? WorkflowsFailure.job(error))
@@ -157,6 +158,8 @@ export function dashboardRoutes(config: ServerConfig) {
             }
           })
         ).pipe(failure),
+
+      overviewSummary: () => overviewSummary(apps).pipe(failure),
 
       runOrigin: ({ params }) =>
         transact(

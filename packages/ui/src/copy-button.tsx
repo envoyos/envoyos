@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 
 import { Button, type ButtonProps } from "./button.tsx"
 import { CheckIcon, CopyIcon } from "./icons.tsx"
+import { useUiLabels } from "./labels.tsx"
 
 /** How long the copied or failed text shows before the button returns to its label, in milliseconds. */
 const RESET_AFTER = 1500
@@ -39,13 +40,14 @@ export type CopyButtonProps = Omit<ButtonProps, "children" | "onClick" | "value"
 export function CopyButton({
   value,
   label,
-  copiedLabel = "Copied",
-  failedLabel = "Couldn’t copy",
+  copiedLabel,
+  failedLabel,
   iconOnly = false,
   variant = "ghost",
   size,
   ...props
 }: CopyButtonProps) {
+  const labels = useUiLabels()
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
 
   useEffect(() => {
@@ -62,7 +64,11 @@ export function CopyButton({
     )
   }
 
-  const text = state === "copied" ? copiedLabel : state === "failed" ? failedLabel : label
+  const text = state === "copied" ?
+    copiedLabel ?? labels.copied ?? "Copied" :
+    state === "failed" ?
+    failedLabel ?? labels.copyFailed ?? "Couldn’t copy" :
+    label
   const icon = state === "copied" ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />
 
   return (

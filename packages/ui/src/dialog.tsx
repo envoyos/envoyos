@@ -13,6 +13,7 @@ import type { VariantProps } from "class-variance-authority"
 import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { backdrop, dialogSurface, iconCloseButton } from "./lib/overlays-styles.ts"
 import { MorphHeight } from "./morph.tsx"
@@ -74,6 +75,7 @@ export function DialogContent({
   morph = true,
   ...props
 }: DialogContentProps) {
+  const labels = useUiLabels()
   // Capped here rather than on the surface so MorphHeight measures the capped height and a long
   // DialogBody scrolls instead of being clipped.
   const column = (
@@ -85,7 +87,7 @@ export function DialogContent({
       {children}
       {showClose ?
         (
-          <DialogClosePrimitive aria-label="Close" className={iconCloseButton}>
+          <DialogClosePrimitive aria-label={labels.close ?? "Close"} className={iconCloseButton}>
             <XIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
           </DialogClosePrimitive>
         ) :

@@ -14,6 +14,7 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react"
 import { CheckIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { Spinner } from "./spinner.tsx"
 
@@ -103,6 +104,7 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
 function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
   const type = data.type ?? "default"
   const haptic = useHaptics()
+  const labels = useUiLabels()
   // Starts empty, so a toast created as a success or an error buzzes when it first appears.
   const previous = useRef<ToastType | undefined>(undefined)
 
@@ -139,7 +141,7 @@ function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
           <ToastAction className="ms-auto min-h-8 max-w-full rounded-sm bg-ink px-2.5 py-1 text-xs leading-5 font-medium text-on-ink [overflow-wrap:anywhere] hover:bg-ink-hover focus-ring data-pending:opacity-60" />
         </div>
         <ToastClose
-          aria-label="Close"
+          aria-label={labels.close ?? "Close"}
           className="relative -me-1 grid size-6 shrink-0 place-items-center rounded-sm text-icon hover:bg-hover hover:text-fg focus-ring pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5"
         >
           <XIcon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />

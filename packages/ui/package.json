@@ -278,6 +278,11 @@
       "types": "./dist/label.d.ts",
       "default": "./dist/label.js"
     },
+    "./labels": {
+      "workspace-source": "./src/labels.tsx",
+      "types": "./dist/labels.d.ts",
+      "default": "./dist/labels.js"
+    },
     "./logo": {
       "workspace-source": "./src/logo.tsx",
       "types": "./dist/logo.d.ts",

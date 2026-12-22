@@ -24,6 +24,7 @@ import { SearchIcon } from "./icons.tsx"
 
 import { Dialog, DialogContent, type DialogProps, DialogTitle, DialogTrigger } from "./dialog.tsx"
 import { Kbd } from "./kbd.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 export { createCommandController } from "@ui-sdk/react/command"
@@ -183,6 +184,8 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
 
 /** Keyboard hints along the bottom of a palette. */
 export function CommandFooter({ className }: { readonly className?: string }) {
+  const labels = useUiLabels()
+
   return (
     <div
       className={cn(
@@ -193,15 +196,15 @@ export function CommandFooter({ className }: { readonly className?: string }) {
       <span className="flex items-center gap-1.5">
         <Kbd size="sm">↑</Kbd>
         <Kbd size="sm">↓</Kbd>
-        Navigate
+        {labels.navigate ?? "Navigate"}
       </span>
       <span className="flex items-center gap-1.5">
         <Kbd size="sm">↵</Kbd>
-        Open
+        {labels.open ?? "Open"}
       </span>
       <span className="ms-auto flex items-center gap-1.5">
         <Kbd size="sm">esc</Kbd>
-        Close
+        {labels.close ?? "Close"}
       </span>
     </div>
   )
@@ -216,13 +219,15 @@ export type CommandDialogProps = DialogProps & {
 
 /** A ⌘K palette: a trigger that shows its shortcut and a dialog that sits high on the page. */
 export function CommandDialog({
-  label = "Search",
-  trigger = "Search…",
+  label,
+  trigger,
   shortcut = "mod+k",
   children,
   presentation = "dialog",
   ...props
 }: CommandDialogProps) {
+  const labels = useUiLabels()
+
   return (
     <Dialog presentation={presentation} {...props}>
       <DialogTrigger
@@ -232,7 +237,7 @@ export function CommandDialog({
       >
         <SearchIcon aria-hidden="true" />
         {/* The label gives way (with an ellipsis) so the shortcut always stays inside the trigger. */}
-        <span className="min-w-0 flex-1 truncate text-start">{trigger}</span>
+        <span className="min-w-0 flex-1 truncate text-start">{trigger ?? labels.search ?? "Search" + "…"}</span>
         <DialogShortcut className="shrink-0 rounded-[6px] bg-popover px-1.5 py-0.5 text-[12px] font-medium text-fg-muted shadow-hairline tabular" />
       </DialogTrigger>
       <DialogContent
@@ -240,7 +245,7 @@ export function CommandDialog({
         dimBackground={presentation === "sheet"}
         className="popup-surface mt-[13dvh] mb-auto w-[min(720px,calc(100%-2rem))] bg-popover data-[presentation=sheet]:mt-0"
       >
-        <DialogTitle className="sr-only">{label}</DialogTitle>
+        <DialogTitle className="sr-only">{label ?? labels.search ?? "Search"}</DialogTitle>
         {children}
       </DialogContent>
     </Dialog>

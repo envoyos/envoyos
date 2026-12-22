@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/react/carousel"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
 
 export function Carousel({ className, ...props }: WithClass<ComponentProps<typeof CarouselRoot>>) {
@@ -79,12 +80,10 @@ export function CarouselPrevious({
   className,
   ...props
 }: WithClass<ComponentProps<typeof CarouselPreviousPrimitive>>) {
+  const labels = useUiLabels()
+
   return (
-    <CarouselPreviousPrimitive
-      {...props}
-      aria-label="Previous"
-      className={cn(ARROW, className)}
-    >
+    <CarouselPreviousPrimitive aria-label={labels.previous ?? "Previous"} {...props} className={cn(ARROW, className)}>
       <ChevronLeftIcon aria-hidden="true" className="size-4" strokeWidth={2.2} />
     </CarouselPreviousPrimitive>
   )
@@ -94,8 +93,10 @@ export function CarouselNext({
   className,
   ...props
 }: WithClass<ComponentProps<typeof CarouselNextPrimitive>>) {
+  const labels = useUiLabels()
+
   return (
-    <CarouselNextPrimitive {...props} aria-label="Next" className={cn(ARROW, className)}>
+    <CarouselNextPrimitive aria-label={labels.next ?? "Next"} {...props} className={cn(ARROW, className)}>
       <ChevronRightIcon aria-hidden="true" className="size-4" strokeWidth={2.2} />
     </CarouselNextPrimitive>
   )
@@ -118,6 +119,8 @@ export function CarouselDots({
   readonly count: number
   readonly className?: string
 }) {
+  const labels = useUiLabels()
+
   return (
     <CarouselIndicatorGroup
       className={cn("flex h-6 items-center justify-center", className)}
@@ -126,7 +129,7 @@ export function CarouselDots({
         <CarouselIndicator
           key={index}
           page={index + 1}
-          aria-label={`Page ${index + 1}`}
+          aria-label={labels.page?.(index + 1) ?? "Page " + (index + 1)}
           // The 6px dot keeps a 24px hit area.
           className="grid size-6 shrink-0 place-items-center rounded-full outline-none focus-ring after:h-1 after:w-1 after:rounded-full after:bg-field-2 after:transition-[width,background-color] after:duration-150 hover:after:bg-icon data-selected:after:w-3 data-selected:after:bg-ink"
         />

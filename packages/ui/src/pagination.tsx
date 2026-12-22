@@ -13,6 +13,7 @@ import { LayoutGroup, motion, MotionConfig } from "motion/react"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { spring } from "./lib/motion.ts"
 
@@ -52,6 +53,7 @@ function renderLinkContent(state: { readonly page: number; readonly current: boo
 export function Pagination({ className, labels = false, onPageChange, ...props }: PaginationProps) {
   const id = useId()
   const haptic = useHaptics()
+  const text = useUiLabels()
   const change = useCallback<NonNullable<RootProps["onPageChange"]>>(
     (page, details) => {
       haptic("selection")
@@ -63,9 +65,11 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
     ({ items }: { readonly items: ReadonlyArray<number | string> }) => (
       <>
         <PaginationItem>
-          <PaginationPrevious className={step} aria-label="Previous page">
+          <PaginationPrevious className={step} aria-label={text.previousPage ?? "Previous page"}>
             <ChevronLeftIcon aria-hidden="true" className="size-[18px]" />
-            {labels ? <span className="pr-1 max-sm:sr-only @max-[400px]/pager:sr-only">Previous</span> : null}
+            {labels
+              ? <span className="pr-1 max-sm:sr-only @max-[400px]/pager:sr-only">{text.previous ?? "Previous"}</span>
+              : null}
           </PaginationPrevious>
         </PaginationItem>
         {items.map((item) => (
@@ -81,18 +85,20 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
           </PaginationItem>
         ))}
         <PaginationItem>
-          <PaginationNext className={step} aria-label="Next page">
-            {labels ? <span className="pl-1 max-sm:sr-only @max-[400px]/pager:sr-only">Next</span> : null}
+          <PaginationNext className={step} aria-label={text.nextPage ?? "Next page"}>
+            {labels
+              ? <span className="pl-1 max-sm:sr-only @max-[400px]/pager:sr-only">{text.next ?? "Next"}</span>
+              : null}
             <ChevronRightIcon aria-hidden="true" className="size-[18px]" />
           </PaginationNext>
         </PaginationItem>
       </>
     ),
-    [labels]
+    [labels, text]
   )
   return (
     <PaginationRoot
-      aria-label="Pagination"
+      aria-label={text.pagination ?? "Pagination"}
       {...props}
       onPageChange={change}
       // A size container takes no width from its content, so inside a shrink-to-fit parent, like a centering

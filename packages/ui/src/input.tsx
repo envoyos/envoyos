@@ -8,6 +8,7 @@ import {
 import { cva, type VariantProps } from "class-variance-authority"
 import { SearchIcon, XIcon } from "./icons.tsx"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 /**
@@ -148,9 +149,11 @@ export function InputClear({
 }: Omit<ComponentProps<typeof InputClearPrimitive>, "className" | "children"> & {
   readonly className?: string
 }) {
+  const labels = useUiLabels()
+
   return (
     <InputClearPrimitive
-      aria-label="Clear"
+      aria-label={labels.clear ?? "Clear"}
       {...props}
       className={cn(
         "relative grid size-6 shrink-0 place-items-center rounded-full bg-field-2 text-icon-strong transition-[background-color,color,scale] duration-150 hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)] hover:text-fg focus-ring",
@@ -169,11 +172,13 @@ export function SearchField({ className, leading, trailing, ...props }: Componen
   leading?: ReactNode
   trailing?: ReactNode
 }) {
+  const labels = useUiLabels()
+
   return (
     <InputGroup className={cn("gap-1", className)}>
       <InputIcon className="ps-0 [&_svg]:size-4">{leading ?? <SearchIcon />}</InputIcon>
       <InputGroupInput {...props} type="search" className="[&::-webkit-search-cancel-button]:hidden" />
-      {props.value ? <InputClear aria-label="Clear search" className="size-5" /> : trailing}
+      {props.value ? <InputClear aria-label={labels.clearSearch ?? "Clear search"} className="size-5" /> : trailing}
     </InputGroup>
   )
 }

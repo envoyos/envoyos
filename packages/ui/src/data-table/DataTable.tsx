@@ -22,6 +22,7 @@ import { MotionConfig } from "motion/react"
 
 import { Empty } from "../empty.tsx"
 import { useHaptics } from "../haptics.tsx"
+import { useUiLabels } from "../labels.tsx"
 import { cn } from "../lib/cn.ts"
 import { Pagination } from "../pagination.tsx"
 import { BulkBar } from "./BulkBar.tsx"
@@ -107,7 +108,7 @@ export function DataTable<TData extends RowData>({
   columns,
   getRowId,
   label,
-  searchPlaceholder = "Search",
+  searchPlaceholder,
   searchable = true,
   selectable = false,
   rowLabel,
@@ -122,6 +123,7 @@ export function DataTable<TData extends RowData>({
   className
 }: DataTableProps<TData>) {
   const haptic = useHaptics()
+  const labels = useUiLabels()
   const root = useRef<HTMLElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -430,8 +432,10 @@ export function DataTable<TData extends RowData>({
               {!loading && visibleRows.length === 0 ?
                 (
                   <Empty
-                    title={debounced ? "No matches" : "Nothing here yet"}
-                    description={debounced ? `Nothing matches “${debounced}”.` : undefined}
+                    title={debounced ? labels.noMatches ?? "No matches" : labels.emptyTable ?? "Nothing here yet"}
+                    description={debounced ?
+                      labels.nothingMatches?.(debounced) ?? "Nothing matches “" + debounced + "”." :
+                      undefined}
                   />
                 ) :
                 null}

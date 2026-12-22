@@ -8,6 +8,7 @@ import {
 import { EyeIcon, EyeOffIcon } from "./icons.tsx"
 
 import { fieldSurface } from "./input.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 const ICON =
@@ -46,6 +47,7 @@ export function PasswordInput({
   "aria-invalid": invalid,
   ...props
 }: PasswordInputProps) {
+  const labels = useUiLabels()
   const capsLock = useId()
   // The badge describes the input only while it shows, or readers would hear "Caps Lock" on every focus.
   const describe = (on: boolean) => {
@@ -78,7 +80,7 @@ export function PasswordInput({
                 id={capsLock}
                 className="inline-flex h-6 shrink-0 items-center rounded-full bg-warning-tint px-2 text-[11px] font-semibold whitespace-nowrap text-warning-fg"
               >
-                Caps Lock
+                {labels.capsLock ?? "Caps Lock"}
               </span>
             ) :
             null}
@@ -91,7 +93,9 @@ export function PasswordInput({
           >
             {(state) => (
               <>
-                <span className="sr-only">{state.visible ? "Hide password" : "Show password"}</span>
+                <span className="sr-only">
+                  {state.visible ? labels.hidePassword ?? "Hide password" : labels.showPassword ?? "Show password"}
+                </span>
                 <EyeIcon
                   aria-hidden="true"
                   className={cn(ICON, state.visible ? "scale-50 opacity-0 blur-[2px]" : "opacity-100")}

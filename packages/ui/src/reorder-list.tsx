@@ -1,6 +1,8 @@
 import { Reorder, useDragControls, useReducedMotion } from "motion/react"
 import { type ReactNode, useId, useState } from "react"
 
+import { useUiLabels } from "./labels.tsx"
+
 interface ListProps {
   readonly label: string
   readonly values: ReadonlyArray<string>
@@ -18,10 +20,11 @@ function Row({ value, label, hint, move, children }: {
 }) {
   const controls = useDragControls()
   const reduced = useReducedMotion()
+  const labels = useUiLabels()
   const handle = (
     <button
       type="button"
-      aria-label={"Reorder " + label}
+      aria-label={labels.reorder?.(label) ?? "Reorder " + label}
       aria-describedby={hint}
       className="focus-ring grid h-8 w-6 shrink-0 touch-none cursor-grab! place-items-center rounded-md text-icon-muted hover:bg-hover hover:text-fg active:cursor-grabbing!"
       onPointerDown={(event) => controls.start(event)}
@@ -58,6 +61,7 @@ function Row({ value, label, hint, move, children }: {
 
 /** Limit dragging to the handle so controls inside a row stay interactive. */
 export function ReorderList({ label, values, change, name, children }: ListProps) {
+  const labels = useUiLabels()
   const [announcement, announce] = useState("")
   const hint = useId()
   return (
@@ -77,7 +81,12 @@ export function ReorderList({ label, values, change, name, children }: ListProps
               next.splice(index, 1)
               next.splice(target, 0, value)
               change(next)
-              announce(name(value) + " moved to " + (target + 1) + " of " + values.length)
+              const moved = name(value)
+              const position = target + 1
+              announce(
+                labels.moved?.(moved, position, values.length) ??
+                  moved + " moved to " + position + " of " + values.length
+              )
             }}
           >
             {children}
@@ -85,7 +94,7 @@ export function ReorderList({ label, values, change, name, children }: ListProps
         ))}
       </Reorder.Group>
       {/* Hidden from reading order; aria-describedby still reads it on each handle. */}
-      <span id={hint} hidden>Drag or use the up and down arrow keys.</span>
+      <span id={hint} hidden>{labels.reorderHint ?? "Drag or use the up and down arrow keys."}</span>
       <span role="status" className="sr-only">{announcement}</span>
     </>
   )

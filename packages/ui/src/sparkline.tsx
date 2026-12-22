@@ -1,6 +1,7 @@
 import { useId } from "react"
 
 import type { ChartColor } from "./chart.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 /**
@@ -27,6 +28,7 @@ export type SparklineProps = {
  */
 export function Sparkline({ values, color, label, className }: SparklineProps) {
   const gradient = useId()
+  const labels = useUiLabels()
   const surface = cn("h-10 w-full text-accent", className)
   const style = color ? { color: `var(--color-${color})` } : undefined
   if (values.length < 2 || !values.every(Number.isFinite)) {
@@ -42,7 +44,9 @@ export function Sparkline({ values, color, label, className }: SparklineProps) {
   return (
     <svg
       role="img"
-      aria-label={label ?? "Last " + values.length + " samples, minimum " + min + ", maximum " + (min + range)}
+      aria-label={label ??
+        labels.samples?.(values.length, min, min + range) ??
+        "Last " + values.length + " samples, minimum " + min + ", maximum " + (min + range)}
       className={surface}
       style={style}
       viewBox="0 0 240 40"

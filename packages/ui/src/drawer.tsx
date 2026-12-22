@@ -26,6 +26,7 @@ import type { VariantProps } from "class-variance-authority"
 import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { iconCloseButton, sheetSurface } from "./lib/overlays-styles.ts"
 
@@ -113,6 +114,7 @@ export function DrawerContent({
   onWheel,
   ...props
 }: DrawerContentProps) {
+  const labels = useUiLabels()
   const expansion = use(WheelExpansionContext)
   const wheel = useCallback(
     (event: WheelEvent<HTMLDivElement>) => {
@@ -156,7 +158,7 @@ export function DrawerContent({
         {children}
         {showClose ?
           (
-            <DrawerClosePrimitive aria-label="Close" className={iconCloseButton}>
+            <DrawerClosePrimitive aria-label={labels.close ?? "Close"} className={iconCloseButton}>
               <XIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
             </DrawerClosePrimitive>
           ) :

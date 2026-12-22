@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react"
+import { type ComponentProps, createContext, type ReactNode, use, useCallback, useMemo, useState } from "react"
 
 import {
   Combobox as ComboboxRoot,
@@ -21,6 +21,7 @@ import {
 import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
@@ -113,9 +114,11 @@ export function ComboboxTrigger({
   className,
   ...props
 }: Classed<ComponentProps<typeof ComboboxTriggerPrimitive>>) {
+  const labels = useUiLabels()
+
   return (
     <ComboboxTriggerPrimitive
-      aria-label="Show options"
+      aria-label={labels.showOptions ?? "Show options"}
       {...props}
       className={cn(iconButton, "group/chev", className)}
     >
@@ -131,9 +134,11 @@ export function ComboboxClear({
   className,
   ...props
 }: Classed<ComponentProps<typeof ComboboxClearPrimitive>>) {
+  const labels = useUiLabels()
+
   return (
     <ComboboxClearPrimitive
-      aria-label="Clear"
+      aria-label={labels.clear ?? "Clear"}
       {...props}
       className={cn(iconButton, "animate-pop-in motion-reduce:animate-none", className)}
     >
@@ -164,7 +169,10 @@ export function ComboboxChip({
 }: Classed<Omit<ComponentProps<typeof ComboboxChipPrimitive>, "children">> & {
   readonly children?: ReactNode
 }) {
-  const id = useId()
+  const labels = useUiLabels()
+  // The chip's text names its remove button, so each one says what it removes.
+  const text = typeof children === "string" ? children : props["aria-label"]
+
   return (
     <ComboboxChipPrimitive
       {...props}
@@ -173,15 +181,11 @@ export function ComboboxChip({
         className
       )}
     >
-      <span id={`${id}-item`} className="min-w-0 truncate">{children}</span>
-      {/* Named "Remove" plus the chip's own text, so each chip's button says what it removes. */}
+      <span className="min-w-0 truncate">{children}</span>
       <ComboboxChipRemove
-        aria-labelledby={`${id}-remove ${id}-item`}
+        aria-label={labels.remove?.(text ?? "") ?? "Remove " + (text ?? "")}
         className="grid size-6 shrink-0 place-items-center rounded-full text-icon transition-colors hover:bg-hover hover:text-ink"
       >
-        <span id={`${id}-remove`} hidden>
-          Remove
-        </span>
         <XIcon aria-hidden="true" className="size-3.5" />
       </ComboboxChipRemove>
     </ComboboxChipPrimitive>

@@ -4,6 +4,7 @@ import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { cva, type VariantProps } from "class-variance-authority"
 import { motion, useReducedMotion } from "motion/react"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { inkOn } from "./lib/ink.ts"
 import { ease } from "./lib/motion.ts"
@@ -128,11 +129,12 @@ export function NameCard({
   color,
   status,
   count,
-  countLabel = "members",
+  countLabel,
   mark,
   reveal = false,
   className
 }: NameCardProps) {
+  const labels = useUiLabels()
   const reduced = useReducedMotion()
   const animate = reveal && !reduced
   const surface = useMemo(() => (color ? { backgroundColor: color, color: inkOn(color) } : {}), [color])
@@ -173,7 +175,7 @@ export function NameCard({
               <span className="shrink-0 text-right text-sm leading-none font-semibold tabular tracking-[-0.02em]">
                 {count}
                 <span className="mt-1 block text-xs font-medium tracking-normal opacity-80">
-                  {countLabel}
+                  {countLabel ?? labels.members ?? "members"}
                 </span>
               </span>
             )}

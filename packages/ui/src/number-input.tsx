@@ -12,6 +12,7 @@ import { MinusIcon, PlusIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { fieldSurface } from "./input.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 const STEP = [
@@ -58,6 +59,7 @@ export function NumberInput({
   ...props
 }: NumberInputProps) {
   const trigger = useHaptics()
+  const labels = useUiLabels()
   const tick = useCallback(() => trigger("selection"), [trigger])
   const unitId = useId()
   const description = [describedBy, unit ? unitId : undefined].filter(Boolean).join(" ")
@@ -69,7 +71,11 @@ export function NumberInput({
           "group/number flex items-center gap-2 px-1 data-scrubbing:bg-bg dark:data-scrubbing:bg-field"
         )}
       >
-        <NumberInputDecrement aria-label="Decrease" className={cn(STEP, STEP_SIZE[size])} onClick={tick}>
+        <NumberInputDecrement
+          aria-label={labels.decrease ?? "Decrease"}
+          className={cn(STEP, STEP_SIZE[size])}
+          onClick={tick}
+        >
           <MinusIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
         </NumberInputDecrement>
         <NumberInputControl
@@ -90,7 +96,11 @@ export function NumberInput({
             </NumberInputScrubArea>
           ) :
           null}
-        <NumberInputIncrement aria-label="Increase" className={cn(STEP, STEP_SIZE[size])} onClick={tick}>
+        <NumberInputIncrement
+          aria-label={labels.increase ?? "Increase"}
+          className={cn(STEP, STEP_SIZE[size])}
+          onClick={tick}
+        >
           <PlusIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
         </NumberInputIncrement>
       </NumberInputGroup>

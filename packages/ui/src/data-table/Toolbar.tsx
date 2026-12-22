@@ -19,6 +19,7 @@ import {
 import { Columns3Icon } from "../icons.tsx"
 import { SearchField } from "../input.tsx"
 import { Kbd } from "../kbd.tsx"
+import { useUiLabels } from "../labels.tsx"
 import { Spinner } from "../spinner.tsx"
 
 /** @internal */
@@ -43,7 +44,7 @@ export function Toolbar({
 }: {
   readonly search: RefObject<HTMLInputElement | null>
   readonly searchable: boolean
-  readonly searchPlaceholder: string
+  readonly searchPlaceholder: string | undefined
   readonly query: string
   readonly onQuery: (value: string) => void
   /** The search is still waiting for its debounce. */
@@ -53,6 +54,9 @@ export function Toolbar({
   readonly hideable: ReadonlyArray<ToolbarColumn>
   readonly onColumnToggle: (checked: boolean, details: { readonly value: string }) => void
 }) {
+  const labels = useUiLabels()
+  const placeholder = searchPlaceholder ?? labels.search ?? "Search"
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       {searchable ?
@@ -62,15 +66,16 @@ export function Toolbar({
               ref={search}
               value={query}
               onValueChange={onQuery}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
+              placeholder={placeholder}
+              aria-label={placeholder}
               className="min-w-0 basis-full @min-[640px]/grid:flex-1 @min-[640px]/grid:max-w-[320px]"
               leading={pending ? <Spinner size={16} /> : null}
               trailing={<Kbd size="sm" variant="soft">/</Kbd>}
             />
             <span className="px-1 text-sm text-fg-muted tabular">
               <TextMorph>
-                {`${filteredCount.toLocaleString()} ${filteredCount === 1 ? "row" : "rows"}`}
+                {labels.rowCount?.(filteredCount) ??
+                  filteredCount.toLocaleString() + (filteredCount === 1 ? " row" : " rows")}
               </TextMorph>
             </span>
           </>
@@ -83,11 +88,11 @@ export function Toolbar({
             <DropdownMenu onCheckedChange={onColumnToggle}>
               <DropdownMenuTrigger variant="secondary" size="sm">
                 <Columns3Icon aria-hidden="true" />
-                Columns
+                {labels.columns ?? "Columns"}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+                  <DropdownMenuLabel>{labels.showColumns ?? "Show columns"}</DropdownMenuLabel>
                   {hideable.map((column) => (
                     <DropdownMenuCheckboxItem
                       indicator="start"

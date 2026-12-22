@@ -23,6 +23,7 @@ import { TextMorph } from "torph/react"
 
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { backdrop, dialogSurface } from "./lib/overlays-styles.ts"
 
@@ -232,10 +233,10 @@ type HoldPhase = "idle" | "holding" | "armed" | "done"
  */
 export function AlertDialogHoldAction({
   className,
-  label = "Hold to confirm",
-  holdingLabel = "Keep holding",
-  armedLabel = "Press again to confirm",
-  doneLabel = "Done",
+  label,
+  holdingLabel,
+  armedLabel,
+  doneLabel,
   onConfirm
 }: {
   readonly className?: string
@@ -246,6 +247,7 @@ export function AlertDialogHoldAction({
   readonly doneLabel?: string
   readonly onConfirm?: () => void
 }) {
+  const labels = useUiLabels()
   const haptic = useHaptics()
   const [phase, setPhase] = useState<HoldPhase>("idle")
   const [remaining, setRemaining] = useState(HOLD_MS / 1000)
@@ -357,12 +359,12 @@ export function AlertDialogHoldAction({
   )
 
   const text = phase === "idle" ?
-    label :
+    label ?? labels.holdToConfirm ?? "Hold to confirm" :
     phase === "holding" ?
-    holdingLabel :
+    holdingLabel ?? labels.keepHolding ?? "Keep holding" :
     phase === "armed" ?
-    armedLabel :
-    doneLabel
+    armedLabel ?? labels.pressAgainToConfirm ?? "Press again to confirm" :
+    doneLabel ?? labels.done ?? "Done"
 
   return (
     <>

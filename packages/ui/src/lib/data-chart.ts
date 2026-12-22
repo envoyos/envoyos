@@ -118,8 +118,9 @@ export function sparseLabels(count: number, max: number): ReadonlySet<number> {
   return picks
 }
 
+// Built once in the reader's locale; formatting every tick would otherwise build a formatter each time.
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
+
 export function compactNumber(value: number): string {
-  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(
-    value
-  )
+  return compact.format(value)
 }

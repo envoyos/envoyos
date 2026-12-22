@@ -5,6 +5,7 @@
  */
 import { useCallback, useMemo } from "react"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, type SelectTriggerProps } from "./select.tsx"
@@ -93,12 +94,14 @@ export function TimePicker({
   isDisabled,
   shading,
   hourCycle = "h23",
-  placeholder = "Time",
+  placeholder,
   size,
   disabled,
-  "aria-label": label = "Time",
+  "aria-label": ownLabel,
   className
 }: TimePickerProps) {
+  const labels = useUiLabels()
+  const label = ownLabel ?? labels.time ?? "Time"
   const interval = step !== undefined && Number.isSafeInteger(step) && step > 0 ? step : 15
   // Keep 1,440 options out of the menu unless each time needs its own availability.
   const split = interval === 1 && !isDisabled && !shading
@@ -132,7 +135,11 @@ export function TimePicker({
             if (next !== null) onValueChange(Number(next) * 60 + minute)
           }}
         >
-          <SelectTrigger aria-label={label + " hour"} placeholder={placeholder} size={size ?? "md"} />
+          <SelectTrigger
+            aria-label={labels.hourOf?.(label) ?? label + " hour"}
+            placeholder={placeholder ?? labels.time ?? "Time"}
+            size={size ?? "md"}
+          />
           <SelectContent>
             {hours.map((text, index) => <SelectItem key={text} value={String(index)} label={text}>{text}</SelectItem>)}
           </SelectContent>
@@ -145,10 +152,16 @@ export function TimePicker({
             if (next !== null) onValueChange(hour * 60 + Number(next))
           }}
         >
-          <SelectTrigger aria-label={label + " minute"} placeholder="Minutes" size={size ?? "md"} />
+          <SelectTrigger
+            aria-label={labels.minuteOf?.(label) ?? label + " minute"}
+            placeholder={labels.minutes ?? "Minutes"}
+            size={size ?? "md"}
+          />
           <SelectContent>
             {minutes.map((text, index) => (
-              <SelectItem key={text} value={String(index)} label={text + " min"}>{text}</SelectItem>
+              <SelectItem key={text} value={String(index)} label={labels.minuteOption?.(text) ?? text + " min"}>
+                {text}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -165,7 +178,7 @@ export function TimePicker({
     >
       <SelectTrigger
         aria-label={label}
-        placeholder={placeholder}
+        placeholder={placeholder ?? labels.time ?? "Time"}
         {...(size === undefined ? {} : { size })}
         {...(className === undefined ? {} : { className })}
       />

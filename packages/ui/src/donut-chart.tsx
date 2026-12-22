@@ -8,6 +8,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { TextMorph } from "torph/react"
 
 import { CHART_COLORS, type ChartColor } from "./chart.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { compactNumber, percentShares } from "./lib/data-chart.ts"
 import { cssBezier, ease } from "./lib/motion.ts"
@@ -124,13 +125,14 @@ export type DonutChartProps = {
 export function DonutChart({
   segments,
   label,
-  centerLabel = "Total",
+  centerLabel,
   size = 200,
   thickness = 22,
   format = compactNumber,
   legend = true,
   className
 }: DonutChartProps) {
+  const labels = useUiLabels()
   const [hovered, setActive] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
@@ -218,7 +220,7 @@ export function DonutChart({
             <TextMorph ease={SNAPPY}>{format(current?.value ?? total)}</TextMorph>
           </span>
           <span className="text-[13px] text-fg-muted">
-            <TextMorph ease={SNAPPY}>{current?.label ?? centerLabel}</TextMorph>
+            <TextMorph ease={SNAPPY}>{current?.label ?? centerLabel ?? labels.total ?? "Total"}</TextMorph>
           </span>
         </div>
       </div>

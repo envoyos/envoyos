@@ -38,6 +38,7 @@ import { motion } from "motion/react"
 
 import { Checkbox } from "../checkbox.tsx"
 import { ArrowUpIcon } from "../icons.tsx"
+import { useUiLabels } from "../labels.tsx"
 import { cn } from "../lib/cn.ts"
 import { spring } from "../lib/motion.ts"
 
@@ -162,13 +163,16 @@ function SelectAll<TData extends RowData>({
   const all = table.getIsAllPageRowsSelected()
   const some = table.getIsSomePageRowsSelected()
   const paginated = table.getPageCount() > 1
+  const labels = useUiLabels()
   const toggle = useCallback(
     (checked: boolean | "indeterminate") => table.toggleAllPageRowsSelected(checked === true),
     [table]
   )
   return (
     <Checkbox
-      aria-label={paginated ? "Select all rows on this page" : "Select all rows"}
+      aria-label={paginated
+        ? labels.selectPageRows ?? "Select all rows on this page"
+        : labels.selectAllRows ?? "Select all rows"}
       checked={all ? true : some ? "indeterminate" : false}
       onCheckedChange={toggle}
     />
@@ -179,13 +183,14 @@ function SelectRow<TData extends RowData>({
   row,
   label
 }: CellContext<DataTableFeatures, TData, unknown> & { readonly label: string }) {
+  const labels = useUiLabels()
   const toggle = useCallback(
     (checked: boolean | "indeterminate") => row.toggleSelected(checked === true),
     [row]
   )
   return (
     <Checkbox
-      aria-label={`Select ${label}`}
+      aria-label={labels.selectRow?.(label) ?? "Select " + label}
       checked={row.getIsSelected()}
       onCheckedChange={toggle}
       disabled={!row.getCanSelect()}

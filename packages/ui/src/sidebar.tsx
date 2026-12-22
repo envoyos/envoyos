@@ -17,6 +17,7 @@ import { PanelLeftIcon, SearchIcon } from "./icons.tsx"
 
 import { Button, type ButtonProps } from "./button.tsx"
 import { Drawer, DrawerContent, DrawerTitle } from "./drawer.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import {
   readStored,
@@ -144,11 +145,13 @@ export type SidebarProps = ComponentProps<"nav"> & {
 export function Sidebar({
   side = "left",
   collapsible = "icon",
-  label = "Navigation",
+  label: ownLabel,
   className,
   children,
   ...props
 }: SidebarProps) {
+  const labels = useUiLabels()
+  const label = ownLabel ?? labels.navigation ?? "Navigation"
   const { isMobile, openMobile, setOpenMobile, collapsed, toggle } = useSidebar()
   const changeMobile = useCallback((next: boolean) => setOpenMobile(next), [setOpenMobile])
 
@@ -213,7 +216,7 @@ export function Sidebar({
             <button
               type="button"
               tabIndex={-1}
-              aria-label="Toggle sidebar"
+              aria-label={labels.toggleSidebar ?? "Toggle sidebar"}
               onClick={toggle}
               className={cn(
                 "absolute inset-y-0 z-10 w-3 outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-transparent after:transition-colors hover:after:bg-border",
@@ -251,6 +254,7 @@ export function SidebarTrigger({
   ...props
 }: SidebarTriggerProps) {
   const { toggle, isMobile, open, openMobile } = useSidebar()
+  const labels = useUiLabels()
   const press = useCallback<NonNullable<ButtonProps["onClick"]>>(
     (event, details) => {
       onClick?.(event, details)
@@ -262,7 +266,7 @@ export function SidebarTrigger({
   const renderButton = useCallback(
     (part: Record<string, unknown>) => (
       <Button
-        aria-label="Toggle sidebar"
+        aria-label={labels.toggleSidebar ?? "Toggle sidebar"}
         variant={variant}
         size={size}
         haptic="selection"
@@ -271,12 +275,12 @@ export function SidebarTrigger({
         {children ?? <PanelLeftIcon aria-hidden="true" />}
       </Button>
     ),
-    [children, expanded, press, props, size, variant]
+    [children, expanded, labels, press, props, size, variant]
   )
   return (
     <Tooltip shortcut="mod+b" disabled={isMobile}>
       <TooltipTrigger render={renderButton} />
-      <TooltipContent showShortcut>Toggle sidebar</TooltipContent>
+      <TooltipContent showShortcut>{labels.toggleSidebar ?? "Toggle sidebar"}</TooltipContent>
     </Tooltip>
   )
 }
@@ -348,10 +352,11 @@ export function SidebarSearch({
   className,
   end,
   onFocus,
-  placeholder = "Search",
-  "aria-label": ariaLabel = "Search",
+  placeholder,
+  "aria-label": ariaLabel,
   ...props
 }: SidebarSearchProps) {
+  const labels = useUiLabels()
   const { collapsed, setOpen } = useSidebar()
   const focus = useCallback(
     (event: FocusEvent<HTMLInputElement>) => {
@@ -375,8 +380,8 @@ export function SidebarSearch({
       <input
         {...props}
         type="search"
-        placeholder={placeholder}
-        aria-label={ariaLabel}
+        placeholder={placeholder ?? labels.search ?? "Search"}
+        aria-label={ariaLabel ?? labels.search ?? "Search"}
         onFocus={focus}
         className="min-w-0 flex-1 bg-transparent tracking-[-0.011em] outline-none placeholder:text-fg-subtle group-data-[collapsible=icon]/sidebar:opacity-0 [&::-webkit-search-cancel-button]:appearance-none"
       />

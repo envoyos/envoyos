@@ -10,6 +10,7 @@ import {
 import { cva, type VariantProps } from "class-variance-authority"
 import { AnimatePresence, motion, MotionConfig } from "motion/react"
 
+import { type UiLabels, useUiLabels } from "./labels.tsx"
 import { cn, type WithClass } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 import { Spinner } from "./spinner.tsx"
@@ -146,12 +147,13 @@ function StepIcon({ status }: { readonly status: StepStatus }) {
   )
 }
 
-const STATUS_TEXT: Record<StepStatus, string> = {
-  pending: "Waiting",
-  active: "In progress",
-  done: "Done",
-  error: "Failed"
-}
+// Each status's label field and its English default.
+const STATUS_TEXT = {
+  pending: ["waiting", "Waiting"],
+  active: ["inProgress", "In progress"],
+  done: ["done", "Done"],
+  error: ["failed", "Failed"]
+} as const satisfies Record<StepStatus, readonly [keyof UiLabels, string]>
 
 /** The "Going live" checklist: each row moves from ring to spinner to a check that pops in. */
 export function ProgressSteps({
@@ -159,6 +161,8 @@ export function ProgressSteps({
   className,
   ...props
 }: Omit<ComponentProps<"ol">, "children"> & { readonly steps: ReadonlyArray<Step> }) {
+  const labels = useUiLabels()
+
   return (
     <ol {...props} className={cn("overflow-hidden rounded-xl bg-bg shadow-hairline", className)}>
       {steps.map((step) => (
@@ -175,7 +179,7 @@ export function ProgressSteps({
             )}
           >
             {step.label}
-            <span className="sr-only">, {STATUS_TEXT[step.status]}</span>
+            <span className="sr-only">, {labels[STATUS_TEXT[step.status][0]] ?? STATUS_TEXT[step.status][1]}</span>
           </span>
           {step.meta ? <span className="max-w-[40%] shrink-0 truncate text-sm text-fg-muted">{step.meta}</span> : null}
         </li>

@@ -5,11 +5,12 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 
 /**
  * Name the action and its target, then write on confirm. The dialog holds no state: the caller passes the write's
  * `pending` and `failure`, so a feature binds one `useWrite` entry to it. Closing is blocked while the write runs.
+ * On close, focus returns to the control that opened it, or to the page heading when a write removed that control.
  *
  * ```tsx
  * function RetryRun({ run, close }: { run: Run; close: () => void }) {
@@ -44,6 +45,9 @@ export function Confirm({ title, action, danger, pending, disabled, failure, onC
   onCancel: () => void
   children?: ReactNode
 }) {
+  // Callers mount the dialog from a click, so the opener is still focused on the first render.
+  const [opener] = useState(() => document.activeElement)
+
   return (
     <Dialog
       open
@@ -51,7 +55,15 @@ export function Confirm({ title, action, danger, pending, disabled, failure, onC
         if (!open && !pending) onCancel()
       }}
     >
-      <DialogContent showClose={false} morph={false} className="w-[min(480px,calc(100%-2rem))]">
+      <DialogContent
+        showClose={false}
+        morph={false}
+        className="w-[min(480px,calc(100%-2rem))]"
+        finalFocus={() =>
+          opener instanceof HTMLElement && opener.isConnected
+            ? opener
+            : document.querySelector<HTMLElement>("main h1[tabindex]")}
+      >
         <form
           noValidate
           className="overflow-y-auto overscroll-contain p-5 text-left [&_p]:my-2 [&_p]:text-fg-muted [&_p]:wrap-anywhere [&_label]:grid [&_label]:gap-1.5 [&_label]:mt-3 [&_footer]:flex [&_footer]:justify-end [&_footer]:gap-2 [&_footer]:mt-5"

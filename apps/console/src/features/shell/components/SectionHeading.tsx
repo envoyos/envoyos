@@ -48,14 +48,14 @@ export function SectionHeading({ page, parent, title, heading, href }: {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <h1>
+                <h1 tabIndex={-1} className="outline-none">
                   <BreadcrumbPage className="block max-w-none">{heading}</BreadcrumbPage>
                 </h1>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
         ) :
-        <h1>{title}</h1>}
+        <h1 tabIndex={-1} className="outline-none">{title}</h1>}
     </>
   )
 }

@@ -187,6 +187,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
       )
     })))
 
+  it.effect("refuse a call built against another contract before it submits", () =>
+    inRuntime(Effect.gen(function*() {
+      const [planner, notes] = yield* seedApps(2)
+      const link = yield* grant(planner, notes, "lookup")
+      const resource = target(notes, "lookup")
+
+      yield* call(planner.installation, planner.actor.id, resource, { ...request(), contract: "0".repeat(64) }).pipe(
+        expectFailure({ _tag: "ServiceError", reason: "Conflict" })
+      )
+      assert.lengthOf(yield* runsOf(notes), 0)
+
+      const built = yield* call(planner.installation, planner.actor.id, resource, {
+        ...request(),
+        contract: link.contract
+      })
+      assert.strictEqual(built.status, "running")
+    })))
+
   it.effect("deny a call without a link and create no run", () =>
     inRuntime(Effect.gen(function*() {
       const [planner, notes] = yield* seedApps(2)

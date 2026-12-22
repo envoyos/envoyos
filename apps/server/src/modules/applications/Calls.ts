@@ -7,7 +7,7 @@
 import * as Links from "@envoyos/applications/Links"
 import type { Installation } from "@envoyos/applications/Registry"
 import { appLinks } from "@envoyos/applications/Schema"
-import { installed, offers, providers, type Target } from "@envoyos/applications/Uses"
+import { contract, installed, offers, providers, type Target } from "@envoyos/applications/Uses"
 import { CurrentTransaction, withTransaction } from "@envoyos/database/Database"
 import type { InstallationId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
@@ -91,6 +91,9 @@ const submitted = Effect.fnUntraced(function*(
 
   const { link, provider, operation } = found
   if (chain.includes(provider.id)) return yield* denied()
+  if (command.contract !== undefined && command.contract !== contract(provider.release.manifest, link)) {
+    return yield* new ServiceError({ reason: "Conflict" })
+  }
 
   const proof = AppCallProof.make({
     caller: caller.id,
@@ -160,8 +163,8 @@ const answer = Effect.fnUntraced(function*(
  * `inspect` and `cancel` act only on runs this caller started for the same target. A call from a worker lease passes
  * its run as `origin`: the chain of callers grows by one and may hold three apps, none of them the provider. Fails with
  * a `ServiceError`: `Denied` without a standing grant, `Missing` for an unknown operation or run, `Conflict` for a
- * changed version or a reused key, `Limited` while the provider is at capacity and `Invalid` for a malformed request
- * or output.
+ * changed version, a contract other than the one the caller was built against or a reused key, `Limited` while the
+ * provider is at capacity and `Invalid` for a malformed request or output.
  * @internal
  */
 export const call = Effect.fn("Apps.call")(

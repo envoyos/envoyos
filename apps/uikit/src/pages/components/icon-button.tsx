@@ -2,7 +2,7 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { SearchIcon, SettingsIcon, StarIcon } from "@envoyos/ui/icons"
 import { ViewIcon } from "@envoyos/ui/view-icon"
 import { useState } from "react"
-import { Preview, Section } from "../../docs/kit.tsx"
+import { Note, Preview, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 export const meta: PageMeta = {
   title: "Icon button",
@@ -31,6 +31,10 @@ export default function IconButtonsPage() {
             <SettingsIcon size={15} />
           </IconButton>
         </Preview>
+        <Note tone="do">
+          Use IconButton for every icon-only action. It is a 32px Button size="icon" with a tooltip that repeats its
+          required aria-label, so it has the kit focus ring and haptics.
+        </Note>
       </Section>
       <Section title="Raised">
         <Preview

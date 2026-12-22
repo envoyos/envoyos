@@ -3,8 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, FileSystem } from "effect"
-import { lstatSync } from "node:fs"
+import { Effect, FileSystem, Option } from "effect"
 
 import { HostStateInvalid } from "./HostError.ts"
 
@@ -20,18 +19,22 @@ export const staticFiles = Effect.fnUntraced(function*(dir: string) {
   const fs = yield* FileSystem.FileSystem
   // lstat, so a symlinked directory or file is refused rather than followed.
   const stat = (path: string) =>
-    Effect.try({ try: () => lstatSync(path), catch: () => new HostStateInvalid({ message: invalid, file: dir }) })
+    fs.lstat(path).pipe(Effect.mapError(() => new HostStateInvalid({ message: invalid, file: dir })))
   const inspect = (path: string) => stat(dir + "/" + path)
   const list = (path: string) =>
     fs.readDirectory(path).pipe(Effect.mapError(() => new HostStateInvalid({ message: invalid, file: dir })))
-  if (!(yield* stat(dir)).isDirectory()) return yield* new HostStateInvalid({ message: invalid, file: dir })
+
+  if ((yield* stat(dir)).type !== "Directory") return yield* new HostStateInvalid({ message: invalid, file: dir })
+
   const entries = yield* list(dir)
   if (!entries.includes("index.html") || entries.some((path) => path !== "index.html" && path !== "assets")) {
     return yield* new HostStateInvalid({ message: invalid, file: dir })
   }
   const paths = ["index.html"]
   if (entries.includes("assets")) {
-    if (!(yield* inspect("assets")).isDirectory()) return yield* new HostStateInvalid({ message: invalid, file: dir })
+    if ((yield* inspect("assets")).type !== "Directory") {
+      return yield* new HostStateInvalid({ message: invalid, file: dir })
+    }
     for (const file of yield* list(dir + "/assets")) {
       if (!asset.test(file)) return yield* new HostStateInvalid({ message: invalid, file: dir })
       paths.push("assets/" + file)
@@ -43,8 +46,12 @@ export const staticFiles = Effect.fnUntraced(function*(dir: string) {
   const files = []
   for (const path of paths) {
     const entry = yield* inspect(path)
-    total += entry.size
-    if (!entry.isFile() || entry.nlink !== 1 || total > 16777216 || (path === "index.html" && !entry.size)) {
+    const size = Number(entry.size)
+    total += size
+    if (
+      entry.type !== "File" || Option.getOrUndefined(entry.nlink) !== BigInt(1) || total > 16777216 ||
+      (path === "index.html" && !size)
+    ) {
       return yield* new HostStateInvalid({ message: invalid, file: dir })
     }
     const bytes = yield* fs.readFile(dir + "/" + path).pipe(

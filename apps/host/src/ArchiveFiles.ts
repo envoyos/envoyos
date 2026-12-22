@@ -6,9 +6,8 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { localFileKey } from "@envoyos/storage/provider/LocalFiles"
-import { Console, Effect, FileSystem, Option, Schema, Sink, Stream } from "effect"
+import { Console, Effect, FileSystem, Option, Path, Schema, Sink, Stream } from "effect"
 import { createHash, randomUUID } from "node:crypto"
-import { dirname } from "node:path"
 
 import { HostStateInvalid, RecoveryRefused } from "./HostError.ts"
 
@@ -261,6 +260,7 @@ export const copyLocal = Effect.fnUntraced(function*(row: Entry) {
 export const restoreFiles = Effect.fnUntraced(
   function*(objects: ReadonlyArray<Copy>, root: string, includeBucket: boolean) {
     const fs = yield* FileSystem.FileSystem
+    const { dirname } = yield* Path.Path
     const selected = objects.filter(({ key }) => includeBucket || key.startsWith("local/"))
     if (!selected.length) return
     const unreadable = failsAs("Cannot read the recovery file volume.", root)

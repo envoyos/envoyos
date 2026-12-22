@@ -1,0 +1,91 @@
+/**
+ * How DataTable cells sit in a desktop row and in a phone card, and the loading rows that hold their place.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { ReactNode } from "react"
+
+import { cn } from "../lib/cn.ts"
+import { SkeletonBox } from "../skeleton.tsx"
+
+/**
+ * How a cell sits in a phone card: the selection checkbox pinned top left, the first column as the
+ * card's title, every other column as a label and value line.
+ */
+export type CellRole = "select" | "title" | "field"
+
+export function cellRole(columnId: string, titleId: string | undefined): CellRole {
+  return columnId === "select" ? "select" : columnId === titleId ? "title" : "field"
+}
+
+export const CELL_ROLE: Record<CellRole, string> = {
+  select:
+    "w-12 pr-0 @max-[640px]/grid:absolute @max-[640px]/grid:top-3 @max-[640px]/grid:left-4 @max-[640px]/grid:flex @max-[640px]/grid:h-7 @max-[640px]/grid:w-auto @max-[640px]/grid:items-center @max-[640px]/grid:p-0",
+  // The title column takes the width the others leave and truncates, down to a readable minimum, so
+  // the table fits its card where it can and scrolls sideways only when it must.
+  title:
+    "@min-[640px]/grid:w-full @min-[640px]/grid:max-w-0 @min-[640px]/grid:min-w-[180px] @min-[640px]/grid:overflow-hidden @min-[640px]/grid:text-ellipsis @max-[640px]/grid:block @max-[640px]/grid:min-h-7 @max-[640px]/grid:min-w-0 @max-[640px]/grid:truncate @max-[640px]/grid:leading-7 @max-[640px]/grid:font-medium",
+  field:
+    "@max-[640px]/grid:flex @max-[640px]/grid:min-h-7 @max-[640px]/grid:items-center @max-[640px]/grid:justify-between @max-[640px]/grid:gap-4 @max-[640px]/grid:before:shrink-0 @max-[640px]/grid:before:text-[13px] @max-[640px]/grid:before:text-fg-muted @max-[640px]/grid:before:content-[attr(data-label)]"
+}
+
+// A component rather than an inline `<td>`, which jsx-a11y mistakes for an unlabelled control.
+export function BodyCell({
+  label,
+  className,
+  children
+}: {
+  readonly label: string | undefined
+  readonly className: string
+  readonly children: ReactNode
+}) {
+  return (
+    <td role="cell" data-label={label} className={className}>
+      {children}
+    </td>
+  )
+}
+
+export const ROW =
+  "@max-[640px]/grid:relative @max-[640px]/grid:flex @max-[640px]/grid:flex-col @max-[640px]/grid:gap-0.5 @max-[640px]/grid:px-4 @max-[640px]/grid:py-3 @max-[640px]/grid:[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]"
+/** Room on the left of a phone card for the pinned checkbox. */
+export const SELECTABLE_ROW = "@max-[640px]/grid:pl-13"
+
+export const CELL =
+  "h-11 px-3 whitespace-nowrap @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 text-fg [tr+tr>&]:shadow-[inset_0_1px_0_var(--color-hairline)] @max-[640px]/grid:h-auto @max-[640px]/grid:px-0 @max-[640px]/grid:[tr+tr>&]:shadow-none"
+
+const SKELETON_WIDTHS = ["62%", "48%", "70%", "40%", "56%", "66%"] as const
+
+/** Six placeholder rows shaped like the real ones, while the first page loads. */
+export function SkeletonRows({
+  columns,
+  titleId,
+  selectable
+}: {
+  readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
+  readonly titleId: string | undefined
+  readonly selectable: boolean
+}) {
+  return SKELETON_WIDTHS.map((width, index) => (
+    <tr key={width + String(index)} role="row" className={cn(ROW, selectable && SELECTABLE_ROW)}>
+      {columns.map((column) => {
+        const role = cellRole(column.id, titleId)
+        return (
+          <td
+            key={column.id}
+            role="cell"
+            data-label={role === "field" ? column.label : undefined}
+            className={cn(
+              CELL,
+              CELL_ROLE[role],
+              role === "title" && "@max-[640px]/grid:flex @max-[640px]/grid:items-center"
+            )}
+          >
+            <SkeletonBox width={column.id === "select" ? 20 : role === "field" ? 72 : width} height={12} />
+          </td>
+        )
+      })}
+    </tr>
+  ))
+}

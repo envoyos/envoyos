@@ -119,9 +119,9 @@
       "default": "./dist/context-menu.js"
     },
     "./data-table": {
-      "workspace-source": "./src/data-table.tsx",
-      "types": "./dist/data-table.d.ts",
-      "default": "./dist/data-table.js"
+      "workspace-source": "./src/data-table/index.ts",
+      "types": "./dist/data-table/index.d.ts",
+      "default": "./dist/data-table/index.js"
     },
     "./date-picker": {
       "workspace-source": "./src/date-picker.tsx",

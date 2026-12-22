@@ -2,7 +2,7 @@ import { afterEach, assert, describe, it, vi } from "@effect/vitest"
 import { act } from "react"
 import { page, userEvent } from "vitest/browser"
 
-import { DataTable, dataTableColumns } from "../../src/data-table.tsx"
+import { DataTable, dataTableColumns } from "../../src/data-table/index.ts"
 import { mount, unmountAll } from "./mount.ts"
 
 // React flushes renders inside `act` only when told it runs under a test

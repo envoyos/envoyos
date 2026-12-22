@@ -34,6 +34,7 @@ import { AccessRevocations } from "./AccessRevocations.ts"
 import { sign } from "./Decision.ts"
 import { availability } from "./Discovery.ts"
 import { documentOperation } from "./Documents.ts"
+import { installedReferences } from "./References.ts"
 import { serve } from "./Services.ts"
 
 /**
@@ -233,6 +234,19 @@ const authorize = Effect.fnUntraced(
     if (request._tag === "Discover") {
       const state = yield* current(availability(client, request.operation, request.resource))
       return { ...binding, _tag: request._tag, availability: state }
+    }
+
+    // An app's own references resolve without the grant, so this operation decides its grant itself. The providers
+    // are asked after the transaction commits.
+    if (request.operation === "references.resolve") {
+      const resolve = yield* current(installedReferences(client, request.payload))
+
+      return Effect.gen(function*() {
+        const value = yield* resolve
+        const reply = yield* Schema.decodeUnknownEffect(Reply)({ ...binding, _tag: request._tag, allowed: true, value })
+
+        return HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } })
+      })
     }
 
     const { decision } = yield* current(decide(client, {

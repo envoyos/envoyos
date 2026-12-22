@@ -44,6 +44,10 @@ describe("sleeps", () => {
       sleeps(Application.make({ ...worker, capabilities: { required: ["jobs.run"], optional: ["sharing.documents"] } }))
     )
   })
+
+  it("keeps an app that resolves references running", () => {
+    assert.isFalse(sleeps(Application.make({ ...worker, resources: [{ name: "note", label: "Note", resolve: true }] })))
+  })
 })
 
 describe("Application.make", () => {

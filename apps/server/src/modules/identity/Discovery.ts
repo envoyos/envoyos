@@ -47,6 +47,7 @@ const platform = Schema.Literals([
   "search.semantic",
   "search.query",
   "links.read",
+  "references.resolve",
   "mcp.resources",
   "mcp.prompts",
   "mcp.skills",
@@ -147,6 +148,7 @@ export const availability = Effect.fn("Installed.discovery")(function*(
       return manifest.notifications?.length ? available : missing
     case "search.query":
     case "links.read":
+    case "references.resolve":
     case "events.publish":
     case "agents.run":
     case "jobs.run":

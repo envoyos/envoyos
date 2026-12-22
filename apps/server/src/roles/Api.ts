@@ -20,6 +20,7 @@ import { deviceRoutes } from "../modules/identity/Devices.ts"
 import { installedRoutes } from "../modules/identity/Installed.ts"
 import * as BrowserSession from "../modules/identity/Middleware.ts"
 import { ownerAccountRoutes } from "../modules/identity/Owner.ts"
+import { ownerReferenceRoutes } from "../modules/identity/References.ts"
 import { shareRoutes } from "../modules/identity/Shares.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
 import { live, systemLiveRoutes } from "../modules/live/Http.ts"
@@ -111,6 +112,7 @@ const registry = (config: ServerConfig) => {
     systemWorkspace(ids),
     ownerSearch(ids),
     ownerLinks(ids),
+    ownerReferenceRoutes(ids),
     ...ids.map((app) => workspace(ids, app)),
     shareTransfers(ids),
     ...ids.map((id) => transfers(ids, id)),

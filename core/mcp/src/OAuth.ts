@@ -7,8 +7,10 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { reject } from "@envoyos/integrations/Authority"
-import { and, eq, gt, lte } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Invalid } from "@envoyos/sdk/Errors"
+import { and, eq, gt, isNotNull, lte } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto"
 
 import { currentScopes } from "./Access.ts"
 import { clients, refreshTokens, requests, sessions } from "./Schema.ts"
@@ -24,6 +26,45 @@ export const accessLifetime = 900
  * @internal
  */
 export const idleLifetime = 90 * 86400000
+
+/**
+ * How long a spent refresh token may be presented once more for the pair its rotation issued, in milliseconds. It
+ * covers a client that lost the response or refreshed twice at once. Any later reuse revokes the grant.
+ * @internal
+ */
+export const replayGrace = 10000
+
+const TokenPair = Schema.Struct({ access_token: Schema.String, refresh_token: Schema.String })
+
+type TokenPair = typeof TokenPair.Type
+
+// The key comes from the token itself, which Core never stores, so the stored digest cannot open the sealed pair.
+const replayKey = (refresh: string) => createHmac("sha256", refresh).update("envoyos mcp refresh replay").digest()
+
+const seal = (refresh: string, pair: TokenPair) => {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv("aes-256-gcm", replayKey(refresh), iv)
+  const sealed = Buffer.concat([cipher.update(JSON.stringify(pair), "utf8"), cipher.final()])
+
+  return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url")
+}
+
+// A pair that fails to open or decode is treated as no pair, so the reuse revokes the grant.
+const unseal = (refresh: string, value: string) =>
+  Effect.try({
+    try: () => {
+      const bytes = Buffer.from(value, "base64url")
+      const decipher = createDecipheriv("aes-256-gcm", replayKey(refresh), bytes.subarray(0, 12))
+
+      decipher.setAuthTag(bytes.subarray(12, 28))
+
+      return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")
+    },
+    catch: () => new Invalid({ field: "refresh_token" })
+  }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(TokenPair))),
+    Effect.orElseSucceed(() => undefined)
+  )
 
 /**
  * Stores a pending consent request for ten minutes and returns its single-use handle. Expired requests are deleted
@@ -92,7 +133,9 @@ export function callback(row: typeof requests.$inferSelect, code?: string) {
 /**
  * Redeems an authorization code with its PKCE verifier, or rotates a refresh token, for this audience. Returns the
  * token response, or nothing when the request is malformed, the grant is revoked, expired or for another client, or
- * no approved scope can work again. Reusing a spent code or refresh token revokes the whole grant.
+ * no approved scope can work again. A spent refresh token presented once more within {@link replayGrace} of its
+ * rotation returns the same pair, while that pair is still the grant's current one. Any other reuse of a spent code
+ * or refresh token revokes the whole grant, as RFC 9700 section 4.14.2 describes.
  * @internal
  */
 export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, params: URLSearchParams) {
@@ -126,6 +169,24 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
 
     const match = eq(clients.id, grant.id)
 
+    if (
+      previous?.spent && previous.replay !== null && previous.replayExpires !== null && previous.replayExpires > now
+    ) {
+      const pair = yield* unseal(secret, previous.replay)
+
+      if (pair && grant.accessExpires !== null && grant.digest === sha256Base64Url(pair.access_token)) {
+        yield* tx.update(refreshTokens).set({ replay: null, replayExpires: null }).where(
+          eq(refreshTokens.digest, digest)
+        )
+
+        return {
+          ...pair,
+          token_type: "Bearer",
+          expires_in: Math.max(1, Math.ceil((grant.accessExpires - now) / 1000))
+        }
+      }
+    }
+
     // RFC 6749 section 4.1.2: a reused code revokes the tokens issued from it.
     if (previous?.spent || (!renew && grant.codeSpent)) {
       // Commit revocation even though the exchange fails.
@@ -145,11 +206,23 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
     // A blocked or briefly unavailable app keeps the grant alive. Each request drops it until it is usable again.
     if (!(yield* currentScopes(tx, grant.scopes)).approved) return
 
-    if (previous) yield* tx.update(refreshTokens).set({ spent: true }).where(eq(refreshTokens.digest, digest))
-
     const access = opaqueToken()
     const refresh = grant.ongoing ? opaqueToken() : undefined
     const accessExpires = now + accessLifetime * 1000
+
+    if (previous) {
+      // Only the newest rotation can be replayed, so each grant keeps at most one sealed pair.
+      yield* tx.update(refreshTokens).set({ replay: null, replayExpires: null }).where(
+        and(eq(refreshTokens.client, grant.id), isNotNull(refreshTokens.replay))
+      )
+      yield* tx.update(refreshTokens).set({
+        spent: true,
+        ...refresh && {
+          replay: seal(secret, { access_token: access, refresh_token: refresh }),
+          replayExpires: now + replayGrace
+        }
+      }).where(eq(refreshTokens.digest, digest))
+    }
 
     if (refresh) yield* tx.insert(refreshTokens).values({ client: grant.id, digest: sha256Base64Url(refresh) })
     yield* tx.update(clients).set({

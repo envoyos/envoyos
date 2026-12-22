@@ -136,7 +136,8 @@ export const requests = mcp.table("requests", {
 }, (t) => [index("mcp_request_expiry").on(t.expires)])
 
 /**
- * Refresh token digests per client. A spent token stays so its reuse can revoke the grant.
+ * Refresh token digests per client. A spent token stays so its reuse can revoke the grant. `replay` holds the pair
+ * its rotation issued, sealed with a key only the spent token derives, until `replayExpires`.
  *
  * @stability unstable
  * @category schemas
@@ -145,7 +146,9 @@ export const requests = mcp.table("requests", {
 export const refreshTokens = mcp.table("refresh_tokens", {
   digest: text().primaryKey(),
   client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
-  spent: boolean().notNull().default(false)
+  spent: boolean().notNull().default(false),
+  replay: text(),
+  replayExpires: epochMillis("replay_expires")
 }, (t) => [index("mcp_refresh_client").on(t.client)])
 
 /**

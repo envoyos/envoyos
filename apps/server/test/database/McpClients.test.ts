@@ -5,7 +5,7 @@ import { Database } from "@envoyos/database/Database"
 import { vault } from "@envoyos/identity/Schema"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import * as Clients from "@envoyos/mcp/Clients"
-import { clients, grants, invocations } from "@envoyos/mcp/Schema"
+import { clients, grants, invocations, refreshTokens } from "@envoyos/mcp/Schema"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
@@ -81,17 +81,39 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP clients", (it) => {
         }))
     ))
 
-  it.effect("rotates a refresh token once and revokes the client when an old one is reused", () =>
+  it.effect("answers a refresh replayed within the grace window with the same pair, once", () =>
     withReports((scenario) =>
       Effect.gen(function*() {
         const workspace = yield* scenario.connect(yield* multiApp(scenario))
         const renew = { grant_type: "refresh_token", refresh_token: workspace.refresh }
 
         const rotated = yield* scenario.tokens(yield* scenario.post(renew))
+        const replayed = yield* scenario.tokens(yield* scenario.post(renew))
 
         assert.notEqual(rotated.refresh_token, workspace.refresh)
+        assert.deepEqual(replayed, rotated)
         assert.strictEqual((yield* scenario.post(renew)).status, 400)
         assert.strictEqual((yield* scenario.post({ ...renew, refresh_token: rotated.refresh_token })).status, 400)
+        assert.isTrue(
+          (yield* Clients.list(scenario.owner.owner)).find((client) => client.id === workspace.client.id)?.revoked
+        )
+      })
+    ))
+
+  it.effect("revokes the client when a spent refresh token is reused after the grace window", () =>
+    withReports((scenario) =>
+      Effect.gen(function*() {
+        const db = yield* Database
+        const workspace = yield* scenario.connect(yield* multiApp(scenario))
+        const renew = { grant_type: "refresh_token", refresh_token: workspace.refresh }
+
+        const rotated = yield* scenario.tokens(yield* scenario.post(renew))
+        yield* db.update(refreshTokens).set({ replayExpires: 0 }).where(
+          eq(refreshTokens.digest, sha256Base64Url(workspace.refresh))
+        )
+
+        assert.strictEqual((yield* scenario.post(renew)).status, 400)
+        assert.strictEqual(yield* unauthorized(scenario.url, rotated.access_token), 401)
         assert.isTrue(
           (yield* Clients.list(scenario.owner.owner)).find((client) => client.id === workspace.client.id)?.revoked
         )

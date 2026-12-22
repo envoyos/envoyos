@@ -7,7 +7,7 @@
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { RequestContext } from "@envoyos/identity/Contract"
 import { isNull } from "drizzle-orm"
-import * as Effect from "effect/Effect"
+import { Effect } from "effect"
 
 import { shares } from "../Schema.ts"
 

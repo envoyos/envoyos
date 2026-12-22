@@ -21,14 +21,20 @@ import {
 } from "@envoyos/sdk/Errors"
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
-import * as Effect from "effect/Effect"
-import * as Schema from "effect/Schema"
+import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { shares } from "../Schema.ts"
 import { decodeDocument, describe, documentVersion, hashPassword, type Transact } from "./Resolution.ts"
 
-/** Only a verified backend can supply an installation binding. @internal */
+/**
+ * Creates an owner's share of a resource after validating its options against the request. Only a verified backend
+ * can supply an installation binding in `source`.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const createShare = Effect.fnUntraced(
   function*<E = never, R = never>(transact: Transact<E, R>, input: unknown, source?: {
     installationRevision: number
@@ -39,6 +45,7 @@ export const createShare = Effect.fnUntraced(
       Effect.gen(function*() {
         const actor = yield* CurrentActor
         const { apps, now } = yield* RequestContext
+
         if (!actor) return yield* new Unauthorized()
         if (actor.kind !== "owner") {
           return yield* new Forbidden()
@@ -46,6 +53,7 @@ export const createShare = Effect.fnUntraced(
         if (!Schema.is(ShareOptions)(input)) return yield* new Invalid()
 
         const { app, resourceId, audience, actions, expiresAt, limit, passphrase, guestId } = input
+
         if (!apps.includes(app)) return yield* new Missing()
         if (expiresAt <= now) return yield* new Invalid({ field: "expiresAt" })
         if (new Set(actions).size !== actions.length) return yield* new Invalid({ field: "actions" })
@@ -56,6 +64,7 @@ export const createShare = Effect.fnUntraced(
         if (guestId && !(yield* guestActive(guestId))) return yield* new Missing()
 
         const resourceType = input.resourceType ?? "text"
+
         if (input.live && ((!["file", "document"].includes(resourceType)) || input.indexPublic)) {
           return yield* new Invalid()
         }

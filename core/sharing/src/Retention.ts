@@ -8,7 +8,7 @@ import type { Prune } from "@envoyos/database/Retention"
 import { and, eq, exists, inArray, isNotNull, lt, lte, or } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
-import type { SqlError } from "effect/sql/SqlError"
+import type { SqlError } from "effect/sql"
 
 import { shares, shareSessions, shareUploads } from "./Schema.ts"
 
@@ -21,7 +21,7 @@ import { shares, shareSessions, shareUploads } from "./Schema.ts"
  * @category operations
  * @since 0.0.1
  */
-export const expireShares: Prune<EffectDrizzleQueryError | SqlError> = Effect.fn("Sharing.expire")(
+export const expireShares: Prune<EffectDrizzleQueryError | SqlError.SqlError> = Effect.fn("Sharing.expire")(
   function*(before, limit) {
     const db = yield* Database
 

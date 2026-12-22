@@ -15,19 +15,27 @@ import { Malformed } from "@envoyos/sdk/Errors"
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import * as Effect from "effect/Effect"
-import * as Schema from "effect/Schema"
+import { Effect, Schema } from "effect"
 import { argon2 } from "node:crypto"
 
 import { shares } from "../Schema.ts"
 
-/** @internal */
+/**
+ * A stored share row.
+ * @internal
+ */
 export type Share = typeof shares.$inferSelect
 
-/** @internal */
+/**
+ * Decodes the JSON file view a storage resolver returns.
+ * @internal
+ */
 export const decodeFile = Schema.decodeUnknownEffect(Schema.fromJsonString(SharedFile))
 
-/** @internal */
+/**
+ * Decodes the JSON document view an app returns and refuses unknown fields.
+ * @internal
+ */
 export const decodeDocument = Schema.decodeUnknownEffect(Schema.fromJsonString(DocumentView), {
   onExcessProperty: "error"
 })
@@ -63,7 +71,10 @@ export type Transact<E = never, R = never> = <A, E2, R2>(
   work: (resolve: Resolve) => Effect.Effect<A, E2, R2>
 ) => Effect.Effect<A, E | E2, R | Exclude<R2, RequestServices>>
 
-/** @internal */
+/**
+ * Derives the 32-byte Argon2id hash of a share passphrase outside any database transaction.
+ * @internal
+ */
 export const hashPassword = (message: string, nonce: string) =>
   Effect.callback<Buffer>((resume) => {
     argon2("argon2id", { message, nonce, tagLength: 32, memory: 19456, passes: 2, parallelism: 1 }, (error, key) => {
@@ -83,12 +94,15 @@ export const active = Effect.fnUntraced(function*(id: string) {
   const { now, installed, apps } = yield* RequestContext
 
   if (!Schema.is(ShareId)(id)) return undefined
+
   const [row] = yield* tx.select().from(shares)
     .where(and(eq(shares.id, id), isNull(shares.revokedAt), gt(shares.expiresAt, now)))
   if (!row) return undefined
+
   if (row.installationRevision !== null) {
     const client = installed?.find((entry) => entry.id === row.app)
     const capability = row.resourceType === "document" ? "sharing.documents" : "storage.objects.share"
+
     if (
       !client || client.restoring || client.revision !== row.installationRevision || !client.grants.includes(capability)
     ) return undefined
@@ -99,10 +113,14 @@ export const active = Effect.fnUntraced(function*(id: string) {
       return undefined
     }
   }
+
   return row
 })
 
-/** @internal */
+/**
+ * Builds the document descriptor a share grants, from the stored row or the creation request.
+ * @internal
+ */
 export const describe = (row: {
   app: string
   resourceName?: string | null

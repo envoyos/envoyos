@@ -60,6 +60,11 @@
       "types": "./dist/Passkeys.d.ts",
       "default": "./dist/Passkeys.js"
     },
+    "./Providers": {
+      "workspace-source": "./src/Providers.ts",
+      "types": "./dist/Providers.d.ts",
+      "default": "./dist/Providers.js"
+    },
     "./Settings": {
       "workspace-source": "./src/Settings.ts",
       "types": "./dist/Settings.d.ts",

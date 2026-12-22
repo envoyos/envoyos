@@ -9,7 +9,16 @@ import { Command } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 // None of these package scripts reads another's output.
-const steps = ["release:check", "format:check", "lint", "typecheck", "circular", "conventions", "test"] as const
+const steps = [
+  "release:check",
+  "format:check",
+  "lint",
+  "typecheck",
+  "circular",
+  "conventions",
+  "topology:check",
+  "test"
+] as const
 
 class CheckFailed extends Data.TaggedError("CheckFailed")<{ readonly steps: ReadonlyArray<string> }> {
   override get message() {
@@ -43,7 +52,7 @@ const run = Effect.fnUntraced(function*(step: string) {
  * @since 0.0.1
  */
 export const check = Command.make("check").pipe(
-  Command.withDescription("Run the format, lint, type, import, convention, release and test checks at once"),
+  Command.withDescription("Run the format, lint, type, import, convention, release, stack and test checks at once"),
   Command.withHandler(() =>
     Effect.gen(function*() {
       const results = yield* Effect.forEach(steps, run, { concurrency: "unbounded" })

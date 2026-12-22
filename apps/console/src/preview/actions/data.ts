@@ -75,9 +75,20 @@ export const failBackup = Store.defineAction(
       : Store.change(report(world, { snapshot_ms: world.now, snapshot_status: 0, snapshot_reason: reason }))
 )
 
+// A restore suspends the saved credentials it brought back, so the Credentials page shows one waiting.
+const suspendFirstCredential = (world: World): World => ({
+  ...world,
+  access: {
+    ...world.access,
+    credentials: world.access.credentials.map((credential, index) =>
+      index === 0 ? { ...credential, suspended: true } : credential
+    )
+  }
+})
+
 /**
- * Restore the latest point in an isolated rehearsal. The restore leaves agent, program and sync credentials
- * suspended until the owner resumes each service.
+ * Restore the latest point in an isolated rehearsal. The restore leaves agent, program and sync credentials, and
+ * the first saved credential, suspended until the owner resumes or rotates them.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -88,13 +99,13 @@ export const restorePoint = Store.defineAction(
     Object.keys(world.data.recovery).length === 0
       ? Result.fail(new Missing({}))
       : Store.change(withData(
-        report(world, {
+        suspendFirstCredential(report(world, {
           restore_ms: world.now,
           restore_last_ms: world.now,
           restore_status: 1,
           restore_reason: 0,
           restore_latest: 1
-        }),
+        })),
         {
           suspended: [
             { service: "agent", suspended: 2 },

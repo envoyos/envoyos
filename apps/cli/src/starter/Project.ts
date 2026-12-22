@@ -42,7 +42,9 @@ export function project(
       surfaces: [...browser ? ["web"] : [], ...tool ? [] : ["api"], ...jobs ? ["worker"] : []],
       capabilities: {
         required: tool ? [] : ["notes.read", "notes.write", ...jobs ? ["jobs.run"] : []],
-        optional: tool ? [] : ["telemetry.emit", "notifications.send", "sharing.documents"]
+        optional: tool
+          ? []
+          : ["telemetry.emit", "notifications.send", "sharing.documents", ...jobs ? ["mcp.tools"] : []]
       },
       ...tool ? {} : {
         notifications: ["review"],
@@ -170,7 +172,7 @@ For schema changes append version 2 in server/Migrations.ts and restart twice.
 Production runs migrations separately with node dist/server/Migrate.js. Sign in via /auth/login.
 ${
   jobs
-    ? "Installed owner deletes enqueue note.cleanup in the same transaction. Open Runs in Console for the history. Local and guest deletes clean up immediately.\n"
+    ? "Installed owner deletes enqueue note.cleanup in the same transaction. Open Runs in Console for the history. Local and guest deletes clean up immediately.\nGrant the optional mcp.tools capability to offer the search_notes tool to your MCP clients, such as Claude. The worker runs each call as a note.search job over your private notes.\n"
     : ""
 }`
 }

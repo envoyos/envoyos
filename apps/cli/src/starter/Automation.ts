@@ -1,5 +1,5 @@
 /**
- * Notes cleanup runs only after a soft delete commits.
+ * Notes cleanup runs only after a soft delete commits, and an MCP tool searches note titles on the worker.
  * @stability unstable
  * @since 0.0.1
  */
@@ -7,24 +7,43 @@ import { make } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
 /**
- * The manifest fields a background app adds: the `note.cleanup` job and the capability it needs.
+ * The manifest fields a background app adds: the `note.cleanup` job, and the `note.search` job behind the
+ * `search_notes` MCP tool. The tool appears to the owner's MCP clients once the owner grants `mcp.tools`.
  * @internal
  */
 export const automationManifest = {
-  jobs: [make({
-    name: "note.cleanup",
-    version: 1,
-    timeout: 60000,
-    attempts: 3,
-    concurrency: 1,
-    input: Schema.Struct({ id: Schema.String, workspace: Schema.String }),
-    output: Schema.Struct({ id: Schema.String }),
-    capabilities: ["notes.write"]
-  })]
+  jobs: [
+    make({
+      name: "note.cleanup",
+      version: 1,
+      timeout: 60000,
+      attempts: 3,
+      concurrency: 1,
+      input: Schema.Struct({ id: Schema.String, workspace: Schema.String }),
+      output: Schema.Struct({ id: Schema.String }),
+      capabilities: ["notes.write"]
+    }),
+    make({
+      name: "note.search",
+      version: 1,
+      timeout: 30000,
+      attempts: 1,
+      concurrency: 4,
+      input: Schema.Struct({ query: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)) }),
+      output: Schema.Struct({ notes: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String })) }),
+      capabilities: ["mcp.tools", "notes.read"]
+    })
+  ],
+  tools: [{
+    name: "search_notes",
+    job: "note.search",
+    description: "Find the owner's private notes whose title contains the query.",
+    risk: "read" as const
+  }]
 }
 
 /**
- * The generated `server/Automation.ts`, which enqueues and runs the Notes cleanup job.
+ * The generated `server/Automation.ts`, which enqueues and runs the Notes cleanup job and runs the search tool's job.
  * @internal
  */
 export const automationFiles = {
@@ -48,7 +67,20 @@ export const cleanup = Effect.fn("Notes.cleanup")(function*(id: string, workspac
   yield* sql\`DELETE FROM notes WHERE workspace = \${workspace} AND id = \${id} AND trashed\`
 })
 
+// Only the owner's MCP clients call tools, so the search reads the owner's private notes.
+export const search = Effect.fn("Notes.search")(function*(query: string) {
+  const sql = yield* SqlClient.SqlClient
+
+  return yield* sql<{ id: string; title: string }>\`
+    SELECT id, title FROM notes
+    WHERE workspace = '_private' AND NOT trashed AND strpos(lower(title), lower(\${query})) > 0
+    ORDER BY id DESC LIMIT 20
+  \`
+})
+
 const Input = Schema.Struct({ id: Schema.String.check(Schema.isUUID()), workspace: Schema.String })
+
+const Query = Schema.Struct({ query: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)) })
 
 const work = run(application, {
   "note.cleanup": (assignment) =>
@@ -58,6 +90,13 @@ const work = run(application, {
       yield* cleanup(id, workspace)
 
       return { id }
+    }),
+  "note.search": (assignment) =>
+    Effect.gen(function*() {
+      const { query } = yield* Schema.decodeUnknownEffect(Query)(assignment.input)
+      const notes = yield* search(query)
+
+      return { notes: notes.map(({ id, title }) => ({ id, title })) }
     })
 })
 

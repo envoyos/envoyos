@@ -192,7 +192,9 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
       const root = path.join(cwd, "notes")
       assert.isFalse(yield* fs.exists(path.join(root, "web")))
       assert.isTrue(yield* fs.exists(path.join(root, "server", "Automation.ts")))
-      assert.include(yield* fs.readFileString(path.join(root, "app.ts")), "jobs.run")
+      const manifest = yield* fs.readFileString(path.join(root, "app.ts"))
+      assert.include(manifest, "jobs.run")
+      assert.include(manifest, "\"search_notes\"")
       assert.notInclude(yield* fs.readFileString(path.join(root, "package.json")), "react")
 
       const file = path.join(root, "app.ts")

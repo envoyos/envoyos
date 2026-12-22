@@ -10,6 +10,7 @@ import { installation } from "@envoyos/react/Branding"
 import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
+import { useMediaQuery } from "@envoyos/ui/media-query"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { AsyncResult } from "effect/reactivity"
@@ -75,6 +76,7 @@ export function Workspace(
   )
   const collapsed = rail === "closed"
   const [mobile, setMobile] = useState(false)
+  const desktop = useMediaQuery("(min-width: 768px)")
   const [message, setMessage] = useState("")
   const launcher = useRef<LauncherHandle>(null)
   const intent = useRef<{ anchor: HTMLAnchorElement; timer: ReturnType<typeof setTimeout> }>(undefined)
@@ -135,22 +137,21 @@ export function Workspace(
   }, [page, name, detailRoute, route?.title, sectionTitle])
 
   useEffect(() => {
+    if (desktop) setMobile(false)
+  }, [desktop])
+
+  useEffect(() => {
     if (!mobile) return
 
-    const desktop = window.matchMedia("(min-width: 768px)")
-    const closeDrawer = () => setMobile(false)
-    desktop.addEventListener("change", closeDrawer)
-
     return () => {
-      desktop.removeEventListener("change", closeDrawer)
-      if (!desktop.matches && !launcher.current?.open) navigation.current?.focus()
+      if (!matchMedia("(min-width: 768px)").matches && !launcher.current?.open) navigation.current?.focus()
     }
   }, [mobile])
 
   const search = () => launcher.current?.showModal()
   useHotkey("Mod+K", search)
   useHotkey("Mod+B", () => {
-    if (window.matchMedia("(min-width: 768px)").matches) setRail(collapsed ? "open" : "closed")
+    if (desktop) setRail(collapsed ? "open" : "closed")
     else setMobile((visible) => !visible)
   })
 

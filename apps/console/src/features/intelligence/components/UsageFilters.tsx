@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
 import { SlidersHorizontalIcon, X } from "@envoyos/ui/icons"
-import { useEffect, useState } from "react"
+import { useMediaQuery } from "@envoyos/ui/media-query"
 
 import { dimensions, usageLabel } from "../model/spend.ts"
 
@@ -29,14 +29,7 @@ export function UsageFilters({ rows, names, filters, change }: {
   filters: Record<string, string | null | undefined>
   change: (key: string, value: string) => void
 }) {
-  const [narrow] = useState(() => matchMedia("(max-width: 639px)"))
-  const [compact, setCompact] = useState(narrow.matches)
-
-  useEffect(() => {
-    const update = () => setCompact(narrow.matches)
-    narrow.addEventListener("change", update)
-    return () => narrow.removeEventListener("change", update)
-  }, [narrow])
+  const compact = useMediaQuery("(max-width: 639px)")
 
   const label = (key: string, value: string) => key === "app" ? names.get(value) ?? value : usageLabel(key, value)
 

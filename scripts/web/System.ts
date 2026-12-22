@@ -65,12 +65,12 @@ const landings = {
     }
   ],
   console: [
-    { route: "before sign-in", document: "index.html", modules: [], bytes: 201728, files: 2 },
+    { route: "before sign-in", document: "index.html", modules: [], bytes: 202752, files: 2 },
     {
       route: "/",
       document: "index.html",
       modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 542720,
+      bytes: 544768,
       files: 13
     }
   ],

@@ -44,4 +44,20 @@ describe("Toaster", () => {
     await userEvent.click(document.querySelector<HTMLElement>("button[aria-label=Close]")!)
     await vi.waitFor(() => assert.isNull(document.querySelector("button[aria-label=Close]")))
   })
+
+  it("pops the icon in when a loading toast succeeds", async () => {
+    const toaster = await render()
+    const icon = () => document.querySelector<HTMLElement>("span[aria-hidden=true] > span")
+    let id = ""
+    await act(async () => {
+      id = toaster.loading("Saving")
+    })
+    const loading = getComputedStyle(icon()!).animationName
+
+    await act(async () => {
+      toaster.update(id, { title: "Saved", type: "success" })
+    })
+
+    assert.deepStrictEqual([loading, getComputedStyle(icon()!).animationName], ["none", "pop-in"])
+  })
 })

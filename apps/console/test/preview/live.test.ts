@@ -30,7 +30,7 @@ const invalidated = Effect.fnUntraced(function*(count: number, act: Effect.Effec
   yield* Deferred.await(ready)
   yield* act
 
-  return (yield* Fiber.join(messages)).flatMap(hintKeys)
+  return (yield* Fiber.join(messages)).flatMap((message) => "revoked" in message ? [] : hintKeys(message))
 })
 
 it.effect("a progressing run refreshes the run and the runs list", () =>

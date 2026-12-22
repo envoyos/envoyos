@@ -10,6 +10,7 @@ import { Console, Effect, FileSystem } from "effect"
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
+import { CliUsage } from "../Failure.ts"
 import { wallpaperPreview } from "../inline/WallpaperPreview.ts"
 import { project, revision } from "./Project.ts"
 
@@ -26,10 +27,12 @@ button,select{color:inherit;background:#333;border:0;padding:6px 12px;border-rad
 
 /** @internal */
 export const preview = Effect.fnUntraced(function*(directory: string, port: number) {
-  if (port < 1024 || port > 65535) return yield* Effect.fail("Choose a port from 1024 to 65535.")
+  if (port < 1024 || port > 65535) return yield* new CliUsage({ message: "Choose a port from 1024 to 65535." })
 
   const fs = yield* FileSystem.FileSystem
-  if ((yield* fs.lstat(directory)).type !== "Directory") return yield* Effect.fail("Choose a web wallpaper folder.")
+  if ((yield* fs.lstat(directory)).type !== "Directory") {
+    return yield* new CliUsage({ message: "Choose a web wallpaper folder." })
+  }
 
   const host = "127.0.0.1:" + port
   const headers = {
@@ -60,12 +63,14 @@ export const preview = Effect.fnUntraced(function*(directory: string, port: numb
     if (request.url !== "/project") return HttpServerResponse.empty({ status: 404 })
 
     const { manifest, files } = yield* project(directory)
-    if (!files || manifest?.type !== "web") return yield* Effect.fail("Use Home to preview this wallpaper type.")
+    if (!files || manifest?.type !== "web") {
+      return yield* new CliUsage({ message: "Use Home to preview this wallpaper type." })
+    }
 
     const assets = Object.entries(files).map(([key, value]) => [key, Buffer.from(value).toString("base64")])
 
     return HttpServerResponse.jsonUnsafe({ manifest, assets }, { headers })
-  }).pipe(Effect.catch((error) => Effect.succeed(HttpServerResponse.text(String(error), { status: 400, headers }))))
+  }).pipe(Effect.catch((error) => Effect.succeed(HttpServerResponse.text(error.message, { status: 400, headers }))))
 
   return yield* Effect.gen(function*() {
     yield* HttpServer.serveEffect(serve)

@@ -6,6 +6,7 @@
 import { Console, Effect, FileSystem, Path } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
+import { CliUsage } from "../Failure.ts"
 import { preview } from "./Preview.ts"
 import { create, project } from "./Project.ts"
 
@@ -42,7 +43,7 @@ export const wallpaper = Command.make("wallpaper").pipe(Command.withSubcommands(
       const target = output || root + ".envoywall"
 
       if ((yield* fs.lstat(root)).type !== "Directory") {
-        return yield* Effect.fail("Choose a wallpaper directory.")
+        return yield* new CliUsage({ message: "Choose a wallpaper directory." })
       }
 
       yield* fs.writeFile(target, bytes, { flag: "wx" })

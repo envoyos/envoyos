@@ -6,6 +6,8 @@
 import { Config, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { homedir } from "node:os"
 
+import { CliPrecondition, CliUsage } from "./Failure.ts"
+
 const contextName = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,259}$/))
 const addresses = Schema.Struct({
   active: Schema.NullOr(contextName),
@@ -21,7 +23,7 @@ const validate = (input: string) => {
   if (
     !url || url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" ||
     url.search || url.hash || !/^[a-z0-9][a-z0-9.-]*$/.test(url.hostname)
-  ) return Effect.fail(invalid)
+  ) return Effect.fail(new CliUsage({ message: invalid }))
 
   return Effect.succeed(url.origin)
 }
@@ -34,24 +36,32 @@ export const contexts = Effect.gen(function*() {
   const directory = path.join(config || path.join(homedir(), ".config"), "envoyos")
   const file = path.join(directory, "contexts.json")
   const current = (yield* fs.exists(file))
-    ? (yield* fs.readFileString(file).pipe(Effect.flatMap(parse), Effect.mapError(() => "Cannot read " + file)))
+    ? (yield* fs.readFileString(file).pipe(
+      Effect.flatMap(parse),
+      Effect.mapError(() =>
+        new CliPrecondition({
+          message: "Cannot read " + file + ".",
+          next: "Fix or remove the file, then add your contexts again."
+        })
+      )
+    ))
     : { active: null, entries: [] }
 
   const select = Effect.fnUntraced(function*(name: string) {
     const item = current.entries.find((entry) => entry.name === name)
-    if (!item) return yield* Effect.fail("Unknown context. Run envoyos context list.")
+    if (!item) return yield* new CliUsage({ message: "Unknown context. Run envoyos context list." })
 
     return yield* validate(item.origin)
   })
 
   const change = Effect.fnUntraced(function*(mode: "add" | "use" | "remove", name: string, input?: string) {
-    if (!Schema.is(contextName)(name)) return yield* Effect.fail("Invalid context name.")
+    if (!Schema.is(contextName)(name)) return yield* new CliUsage({ message: "Invalid context name." })
 
     const entries = current.entries.filter((entry) => entry.name !== name)
     let active = current.active
 
     if (mode === "add") {
-      if (entries.length !== current.entries.length) return yield* Effect.fail("Context already exists.")
+      if (entries.length !== current.entries.length) return yield* new CliUsage({ message: "Context already exists." })
 
       entries.push({ name, origin: yield* validate(input ?? "") })
       active = name
@@ -79,7 +89,7 @@ export const contexts = Effect.gen(function*() {
 
 /** @internal */
 export const resolveOrigin = Effect.fnUntraced(function*(context: string, input: string) {
-  if (input && context) return yield* Effect.fail("Supply either an origin or --context.")
+  if (input && context) return yield* new CliUsage({ message: "Supply either an origin or --context." })
   if (input) return yield* validate(input)
   if (context) return yield* (yield* contexts).select(context)
 
@@ -90,8 +100,13 @@ export const resolveOrigin = Effect.fnUntraced(function*(context: string, input:
   }
 
   const hostname = domain || (yield* Config.String("DOMAIN").pipe(Config.withDefault("")))
-  if (!hostname) return yield* Effect.fail("Run envoyos context add <name> <https://domain> or set OS_DOMAIN.")
-  if (!/^[a-z0-9.-]+$/i.test(hostname)) return yield* Effect.fail(invalid)
+  if (!hostname) {
+    return yield* new CliPrecondition({
+      message: "No installation is selected.",
+      next: "Run envoyos context add <name> <https://domain> or set OS_DOMAIN."
+    })
+  }
+  if (!/^[a-z0-9.-]+$/i.test(hostname)) return yield* new CliUsage({ message: invalid })
 
   const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
   const home = yield* Config.Literals(["", "home"], "OS_HOME_SUBDOMAIN").pipe(Config.withDefault(""))

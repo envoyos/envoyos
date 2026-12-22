@@ -7,6 +7,8 @@ import { Effect, Redacted, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { platform } from "node:os"
 
+import { CliPrecondition, CliUnavailable } from "./Failure.ts"
+
 const mac = platform() === "darwin"
 const keychain = mac ? "/usr/bin/security" : "/usr/bin/secret-tool"
 const unavailable = mac
@@ -26,7 +28,10 @@ const execute = Effect.fnUntraced(function*(args: Array<string>, input?: Redacte
     const code = yield* child.exitCode
 
     return { code, output: output.trim() }
-  })).pipe(Effect.timeout("30 seconds"), Effect.mapError(() => unavailable))
+  })).pipe(
+    Effect.timeout("30 seconds"),
+    Effect.mapError(() => new CliPrecondition({ message: "The keychain did not answer.", next: unavailable }))
+  )
 })
 
 const token = Schema.is(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)))
@@ -41,25 +46,42 @@ export const credential = (auth: string) => {
         : ["lookup", ...attributes]
     )
 
-    if (code || !token(output)) return yield* Effect.fail("Run envoyos login first. " + unavailable)
+    if (code || !token(output)) {
+      return yield* new CliPrecondition({
+        message: "This terminal has no saved credential for " + auth + ".",
+        next: "Run envoyos login. " + unavailable
+      })
+    }
 
     return Redacted.make(output)
   })
 
   const save = Effect.fnUntraced(function*(value: string) {
-    if (!token(value)) return yield* Effect.fail("Invalid device token.")
+    if (!token(value)) {
+      return yield* new CliUnavailable({ message: "The installation sent an invalid device token.", url: auth })
+    }
 
     // security -i accepts commands on stdin. Both origin and token have restricted alphabets.
     const { code } = mac
       ? yield* execute(["-i"], Redacted.make("add-generic-password -U " + attributes.join(" ") + " -w " + value + "\n"))
       : yield* execute(["store", "--label=EnvoyOS", ...attributes], Redacted.make(value))
 
-    if (code || Redacted.value(yield* read) !== value) return yield* Effect.fail(unavailable)
+    if (code || Redacted.value(yield* read) !== value) {
+      return yield* new CliPrecondition({
+        message: "Could not save the credential in the keychain.",
+        next: unavailable
+      })
+    }
   })
 
   const remove = Effect.gen(function*() {
     const { code } = yield* execute([mac ? "delete-generic-password" : "clear", ...attributes])
-    if (code) return yield* Effect.fail("Device revoked. Remove the old envoyos credential from your keyring.")
+    if (code) {
+      return yield* new CliPrecondition({
+        message: "Device revoked, but the local credential is still in the keyring.",
+        next: "Remove the old envoyos credential from your keyring."
+      })
+    }
   })
 
   return { read, save, remove }

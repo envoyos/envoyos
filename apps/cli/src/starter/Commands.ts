@@ -10,6 +10,7 @@ import { Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command, Flag, Prompt } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import { CliPrecondition, CliUsage } from "../Failure.ts"
 import { project } from "./Project.ts"
 
 /** @internal */
@@ -30,24 +31,24 @@ export const create = Effect.fn("Starter.create")(function*(options: {
     !Schema.is(applicationId)(app) || app.length > 59 || app.startsWith("pg-") ||
     ["alpha", "beta", "uikit", "favicon"].includes(app)
   ) {
-    return yield* Effect.fail(
-      "Use an unreserved application ID of 1–59 lowercase letters, digits or hyphens, starting with a letter."
-    )
+    return yield* new CliUsage({
+      message: "Use an unreserved application ID of 1–59 lowercase letters, digits or hyphens, starting with a letter."
+    })
   }
 
   if ([custom, headless, system].filter(Boolean).length > 1) {
-    return yield* Effect.fail("Choose one of --system, --custom or --headless.")
+    return yield* new CliUsage({ message: "Choose one of --system, --custom or --headless." })
   }
 
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  if (yield* fs.exists(app)) return yield* Effect.fail("Destination already exists: " + app)
+  if (yield* fs.exists(app)) return yield* new CliUsage({ message: "Destination already exists: " + app })
 
   const label = options.name ||
     app.replace(/(^|-)([a-z])/g, (_, prefix, letter) => (prefix ? " " : "") + letter.toUpperCase())
   const name = interactive ? yield* Prompt.String({ message: "Application name", default: label }) : label
   if (!Schema.is(Manifest.fields.name)(name) || /\p{Cc}/u.test(name)) {
-    return yield* Effect.fail("Choose a single-line application name of 1–128 characters.")
+    return yield* new CliUsage({ message: "Choose a single-line application name of 1–128 characters." })
   }
 
   const mode = headless ? "headless" : custom ? "custom" : interactive && !system
@@ -61,7 +62,7 @@ export const create = Effect.fn("Starter.create")(function*(options: {
     })
     : "system"
   if (mode === "headless" && options.profile === "static") {
-    return yield* Effect.fail("Static tools require a browser interface.")
+    return yield* new CliUsage({ message: "Static tools require a browser interface." })
   }
   const files = Object.entries(project(app, name, mode, options.profile))
 
@@ -82,7 +83,12 @@ export const create = Effect.fn("Starter.create")(function*(options: {
       stdout: "inherit",
       stderr: "inherit"
     }))
-    if (code !== 0) return yield* Effect.fail("Files created. Check registry access and run pnpm install inside " + app)
+    if (code !== 0) {
+      return yield* new CliPrecondition({
+        message: "Files created, but pnpm could not resolve the lockfile.",
+        next: "Check registry access and run pnpm install inside " + app + "."
+      })
+    }
   }
   yield* Console.log(`Created ${app} (${options.profile}, ${mode}).\n  cd ${app}\n  pnpm install\n  pnpm dev`)
 })
@@ -102,11 +108,19 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const pkg = yield* fs.readFileString("package.json").pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(metadata)),
-    Effect.mapError(() => "Run this command in an EnvoyOS application with build and check scripts.")
+    Effect.mapError(() =>
+      new CliPrecondition({
+        message: "This directory is not an EnvoyOS application.",
+        next: "Run this command in an application with build and check scripts."
+      })
+    )
   )
 
   if (!(yield* fs.exists("pnpm-lock.yaml"))) {
-    return yield* Effect.fail("Run pnpm install and commit pnpm-lock.yaml first.")
+    return yield* new CliPrecondition({
+      message: "pnpm-lock.yaml is missing.",
+      next: "Run pnpm install and commit pnpm-lock.yaml."
+    })
   }
 
   for (const script of release ? ["check", "build"] : ["build"]) {
@@ -114,7 +128,12 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
       stdout: "inherit",
       stderr: "inherit"
     }))
-    if (code !== 0) return yield* Effect.fail("pnpm " + script + " failed.")
+    if (code !== 0) {
+      return yield* new CliPrecondition({
+        message: "pnpm " + script + " failed.",
+        next: "Fix the errors above and run the command again."
+      })
+    }
   }
 
   const manifest = yield* spawner.string(ChildProcess.make("node", [
@@ -123,16 +142,32 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
     "import {application} from './dist/app.js'; console.log(JSON.stringify(application))"
   ], { stderr: "inherit" })).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest), { onExcessProperty: "error" })),
-    Effect.mapError(() => "dist/app.js must export a valid application.")
+    Effect.mapError(() =>
+      new CliPrecondition({
+        message: "dist/app.js does not export a valid application.",
+        next: "Check the application declaration in app.ts."
+      })
+    )
   )
 
-  if (!manifest.profile) return yield* Effect.fail("Declare the application profile in app.ts.")
+  if (!manifest.profile) {
+    return yield* new CliPrecondition({
+      message: "The application has no profile.",
+      next: "Declare the profile in app.ts."
+    })
+  }
   if (manifest.profile === "static") yield* staticFiles("dist/web")
   if (manifest.profile !== "static" && (!manifest.database || !pkg.dependencies["@envoyos/runtime"])) {
-    return yield* Effect.fail("Declare database reservations and issuer requirements in app.ts.")
+    return yield* new CliPrecondition({
+      message: "The application has no database reservations or issuer requirements.",
+      next: "Declare them in app.ts."
+    })
   }
   if (manifest.id !== pkg.name || manifest.version !== pkg.version) {
-    return yield* Effect.fail("The application ID and version must match package.json.")
+    return yield* new CliPrecondition({
+      message: "The application ID and version do not match package.json.",
+      next: "Make app.ts and package.json agree."
+    })
   }
 
   const files = ["dist/app.js"]
@@ -143,7 +178,10 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
   for (const file of files) {
     const info = (yield* fs.exists(file)) ? yield* fs.stat(file) : undefined
     if (info?.type !== "File" || !info.size) {
-      return yield* Effect.fail("Missing application artifact: " + file)
+      return yield* new CliPrecondition({
+        message: "Missing application artifact: " + file,
+        next: "Run envoyos app build and check its output."
+      })
     }
   }
 
@@ -162,7 +200,13 @@ export const author = Command.make("app").pipe(
       "release",
       { dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
       ({ dryRun }) =>
-        dryRun ? build(true) : Effect.fail("Only app release --dry-run is available. Nothing was published.")
+        Effect.gen(function*() {
+          if (!dryRun) {
+            return yield* new CliUsage({ message: "Only app release --dry-run is available. Nothing was published." })
+          }
+
+          return yield* build(true)
+        })
     ).pipe(
       Command.withDescription("Check release inputs with --dry-run. This never publishes.")
     )

@@ -7,8 +7,10 @@ import type { PackageError } from "@envoyos/protocol/Wallpaper"
 import { checkPath, maxBytes, maxEntries, pack, unpack } from "@envoyos/protocol/WallpaperArchive"
 import { ByteSize, Effect, FileSystem, Path, type Result } from "effect"
 
+import { CliUsage } from "../Failure.ts"
+
 const checked = <A>(result: Result.Result<A, PackageError>) =>
-  Effect.fromResult(result).pipe(Effect.mapError((error) => error.message))
+  Effect.fromResult(result).pipe(Effect.mapError((error) => new CliUsage({ message: error.message })))
 
 const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
   const fs = yield* FileSystem.FileSystem
@@ -18,13 +20,15 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
   const name = path.basename(root).replace(/\.(envoywall|zip)$/i, "")
 
   if (info.type === "File") {
-    if (ByteSize.toBigInt(info.size) > maxBytes) return yield* Effect.fail("Keep the archive under 64 MiB.")
+    if (ByteSize.toBigInt(info.size) > maxBytes) {
+      return yield* new CliUsage({ message: "Keep the archive under 64 MiB." })
+    }
 
     const bytes = yield* fs.readFile(root)
 
     return { root, bytes, ...yield* checked(unpack(bytes, name)) }
   }
-  if (info.type !== "Directory") return yield* Effect.fail("Choose a directory or wallpaper archive.")
+  if (info.type !== "Directory") return yield* new CliUsage({ message: "Choose a directory or wallpaper archive." })
 
   const files: Record<string, Uint8Array> = Object.create(null)
   const folders = [""]
@@ -46,10 +50,12 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
         folders.push(key + "/")
         continue
       }
-      if (stat.type !== "File") return yield* Effect.fail("Remove links and special files: " + key)
+      if (stat.type !== "File") return yield* new CliUsage({ message: "Remove links and special files: " + key })
 
       size += ByteSize.toNumberUnsafe(stat.size)
-      if (size > maxBytes || stamps.length >= maxEntries) return yield* Effect.fail("Use at most 256 files and 64 MiB.")
+      if (size > maxBytes || stamps.length >= maxEntries) {
+        return yield* new CliUsage({ message: "Use at most 256 files and 64 MiB." })
+      }
 
       stamps.push(key + ":" + String(stat.size) + ":" + (stat.mtime._tag === "Some" ? stat.mtime.value.getTime() : 0))
       if (!metadataOnly) files[key] = yield* fs.readFile(target)
@@ -67,7 +73,7 @@ const read = Effect.fnUntraced(function*(input: string, metadataOnly = false) {
 export const project = Effect.fnUntraced(function*(input: string) {
   const contents = yield* read(input)
 
-  if (!("manifest" in contents)) return yield* Effect.fail("Missing wallpaper metadata.")
+  if (!("manifest" in contents)) return yield* new CliUsage({ message: "Missing wallpaper metadata." })
 
   return contents
 })
@@ -84,7 +90,9 @@ export const create = Effect.fnUntraced(function*(directory: string) {
   const name = path.basename(path.resolve(directory))
   const id = /^\d/.test(name) ? "wall-" + name : name
 
-  if (!/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(id)) return yield* Effect.fail("Use a short folder name like forest-rain.")
+  if (!/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(id)) {
+    return yield* new CliUsage({ message: "Use a short folder name like forest-rain." })
+  }
 
   const manifest = {
     schemaVersion: 1,

@@ -102,6 +102,34 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
       assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
     }))
 
+  it.effect("prints a failed command as one sentence with its exit code", () =>
+    Effect.gen(function*() {
+      const { cwd } = yield* fixture
+      const cli = yield* Cli
+      const failure = Effect.fnUntraced(function*(args: ReadonlyArray<string>) {
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const child = yield* spawner.spawn(ChildProcess.make("node", [cli.entry, ...args], { cwd, stdin: "ignore" }))
+        const [stderr, exitCode] = yield* Effect.all(
+          [child.stderr.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
+          { concurrency: "unbounded" }
+        )
+
+        return { stderr: stderr.trimEnd(), exitCode }
+      }, Effect.scoped)
+
+      const usage = yield* failure(["create", "app", "console"])
+      assert.strictEqual(usage.exitCode, 2)
+      assert.match(usage.stderr, /^Use an unreserved application ID[^\n]*$/)
+      for (const trace of ["(#", "at ", "file://"]) assert.notInclude(usage.stderr, trace)
+
+      assert.include((yield* failure(["create", "app", "console", "--debug"])).stderr, "at ")
+
+      const host = yield* failure(["service", "--once"])
+      assert.notStrictEqual(host.exitCode, 0)
+      assert.notInclude(host.stderr, "\n")
+      assert.notInclude(host.stderr, "at ")
+    }))
+
   it.effect(
     "generates every profile so that it type-checks, is formatted and passes its preview checks",
     () =>

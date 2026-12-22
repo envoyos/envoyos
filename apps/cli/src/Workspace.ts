@@ -6,6 +6,7 @@
 import { Effect } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
+import { CliUsage } from "./Failure.ts"
 import { author, create } from "./starter/Commands.ts"
 
 /** @internal */
@@ -46,6 +47,7 @@ export const workspaceCommands = [
         Flag.withDescription("List proposed files without writing them.")
       )
     },
-    ({ kind, ...options }) => kind === "app" ? create(options) : Effect.fail("Expected create app <id>.")
+    ({ kind, ...options }) =>
+      kind === "app" ? create(options) : Effect.fail(new CliUsage({ message: "Expected create app <id>." }))
   ).pipe(Command.withDescription("Create an independent app."))
 ]

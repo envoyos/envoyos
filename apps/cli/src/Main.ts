@@ -8,14 +8,15 @@ import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node
 import { hostCommands, operator } from "@envoyos/host/Main"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { worker } from "@envoyos/worker/Command"
-import { ConfigProvider, Effect } from "effect"
-import { Command } from "effect/cli"
+import { ConfigProvider, Console, Effect } from "effect"
+import { Command, Flag, GlobalFlag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import process from "node:process"
 
 import { appCommands, remoteCommands } from "./Commands.ts"
+import { CliPrecondition, describeFailure } from "./Failure.ts"
 import { wallpaper } from "./wallpaper/Command.ts"
 import { workspaceCommands } from "./Workspace.ts"
 
@@ -25,18 +26,25 @@ declare const __INSTALL_SCRIPT__: string
 const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : platformVersion
 const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
   if (typeof __INSTALL_SCRIPT__ !== "string" || !__INSTALL_SCRIPT__) {
-    return yield* Effect.fail("Use your source checkout to update this development build.")
+    return yield* new CliPrecondition({
+      message: "This development build does not upgrade itself.",
+      next: "Pull and rebuild your source checkout."
+    })
   }
 
   // Previews are not marked as the latest GitHub release, so the stable download link cannot serve them.
   if (version.includes("-")) {
-    return yield* Effect.fail(
-      "Preview builds do not upgrade in place. Verify and install the next versioned download from GitHub Releases."
-    )
+    return yield* new CliPrecondition({
+      message: "Preview builds do not upgrade in place.",
+      next: "Verify and install the next versioned download from GitHub Releases."
+    })
   }
 
   if (process.execPath !== join(homedir(), ".local/bin/envoyos")) {
-    return yield* Effect.fail("Use brew upgrade envoyos or replace this binary from a verified GitHub release.")
+    return yield* new CliPrecondition({
+      message: "This binary was not installed with the curl installer.",
+      next: "Run brew upgrade envoyos, or replace this binary from a verified GitHub release."
+    })
   }
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -46,7 +54,12 @@ const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
       stderr: "inherit"
     })
   )
-  if (code !== 0) return yield* Effect.fail("CLI upgrade failed.")
+  if (code !== 0) {
+    return yield* new CliPrecondition({
+      message: "The CLI upgrade failed.",
+      next: "Check the installer output above and run envoyos upgrade again."
+    })
+  }
 })).pipe(Command.withDescription("Upgrade the curl installation to the latest stable CLI."))
 
 // The installed server owns the operator grammar, including all flags after the command.
@@ -63,12 +76,31 @@ const commands = [
   upgrade,
   ...workspaceCommands
 ] as const
-const cli = Command.make("envoyos").pipe(
-  Command.withDescription("Manage this host or connect to an EnvoyOS workspace."),
-  Command.withSubcommands(commands)
+const debug = GlobalFlag.Setting("debug")({
+  flag: Flag.Boolean("debug").pipe(
+    Flag.withDefault(false),
+    Flag.withDescription("Show the full cause and stack when a command fails.")
+  )
+})
+const cli = Command.withGlobalFlags(
+  Command.make("envoyos").pipe(
+    Command.withDescription("Manage this host or connect to an EnvoyOS workspace."),
+    Command.withSubcommands(commands)
+  ),
+  [debug]
 )
 
+const environment = ConfigProvider.layer(ConfigProvider.fromEnv())
+
+// The renderer runs outside every handler, so it reads --debug from the raw arguments.
+const verbose = args.includes("--debug")
+
 Command.runWith(cli, { version })(args[0] === "operator" ? ["operator"] : args).pipe(
-  Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp, ConfigProvider.layer(ConfigProvider.fromEnv())]),
-  NodeRuntime.runMain
+  Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp, environment]),
+  Effect.tapCause((cause) => {
+    const text = describeFailure(cause, verbose)
+
+    return text ? Console.error(text) : Effect.void
+  }),
+  NodeRuntime.runMain({ disableErrorReporting: true })
 )

@@ -9,6 +9,7 @@ import { Console, Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
 import { contexts } from "./Contexts.ts"
+import { CliUsage } from "./Failure.ts"
 import { remote } from "./Remote.ts"
 
 const json = Flag.Boolean("json").pipe(Flag.withDefault(false), Flag.withDescription("Write compact JSON for scripts."))
@@ -64,12 +65,14 @@ const grants = revocations.map(([resource, operation]) =>
     Command.withSubcommands([
       read("list", resource, "List " + resource + "."),
       Command.make("revoke", { ...target, id: Argument.String("id") }, (flags) => Effect.gen(function*() {
-        if (!Schema.is(Schema.String.check(Schema.isUUID()))(flags.id)) return yield* Effect.fail("Invalid grant ID.")
+        if (!Schema.is(Schema.String.check(Schema.isUUID()))(flags.id)) {
+          return yield* new CliUsage({ message: "Invalid grant ID." })
+        }
 
         const api = yield* remote(flags.context)
         const rows: ReadonlyArray<{ readonly id: string; readonly revision?: number }> = yield* api.read(resource)
         const grant = rows.find((row) => row.id === flags.id)
-        if (!grant) return yield* Effect.fail("Unknown grant.")
+        if (!grant) return yield* new CliUsage({ message: "Unknown grant. Run envoyos " + resource + " list." })
 
         const link = new URL(api.auth)
         link.searchParams.set("revoke", operation)
@@ -164,7 +167,7 @@ const inspect = Effect.fnUntraced(function*(context: string, id: string, compact
   const api = yield* remote(context)
   const apps = yield* api.read("apps")
   const selected = apps.find((item) => item.id === id)
-  if (!selected) return yield* Effect.fail("Unknown or disabled application.")
+  if (!selected) return yield* new CliUsage({ message: "Unknown or disabled application. Run envoyos apps list." })
 
   yield* print(selected, compact)
 })

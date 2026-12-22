@@ -11,8 +11,7 @@ import { HttpApiClient } from "effect/http-api"
 
 import { apiOrigin, resolveOrigin } from "./Contexts.ts"
 import { credential } from "./Credential.ts"
-
-const denied = "Denied. Check device approval or sign in again."
+import { CliDenied, CliPrecondition, CliUnavailable, CliUsage } from "./Failure.ts"
 
 /**
  * Validate the deployment before retrieving a bearer credential. Never follow redirects.
@@ -33,8 +32,11 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
         token ? HttpClient.mapRequest(client, HttpClientRequest.bearerToken(Redacted.value(token))) : client
     }).pipe(Effect.provide(FetchHttpClient.layer))
 
-  // `missing` names what a Missing answer means for this call, since the server sends no detail.
-  const send = <A, E extends { readonly _tag: string }>(effect: Effect.Effect<A, E>, missing?: string) =>
+  // `missing` says what a Missing answer means for this call, since the server sends no detail.
+  const send = <A, E extends { readonly _tag: string }>(
+    effect: Effect.Effect<A, E>,
+    missing = { message: "The service has no such record.", next: "Check the ID and try again." }
+  ) =>
     effect.pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.timeout("15 seconds"),
@@ -42,25 +44,28 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
         switch (error._tag) {
           case "Unauthorized":
           case "Forbidden":
-            return denied
+            return new CliDenied({
+              message: "The installation refused this terminal.",
+              next: "Pair this device again with envoyos login."
+            })
           case "RateLimited":
-            return "Too many requests. Wait a minute and try again."
+            return new CliUnavailable({ message: "Too many requests. Wait a minute and try again.", url: auth })
           case "Unavailable":
-            return "The service is busy. Try again in a moment."
+            return new CliUnavailable({ message: "The service is busy. Try again in a moment.", url: auth })
           case "Missing":
-            return missing ?? "The service has no such record."
+            return new CliPrecondition(missing)
           case "HttpClientError":
           case "TimeoutError":
-            return "Cannot reach " + auth
+            return new CliUnavailable({ message: "Cannot reach " + auth + ".", url: auth })
           default:
-            return "The service refused the request (" + error._tag + ")."
+            return new CliUnavailable({ message: "The service refused the request (" + error._tag + ").", url: auth })
         }
       })
     )
 
   const terminal = (command: unknown, token: Redacted.Redacted<string>) =>
     Schema.decodeUnknownEffect(TerminalCommand)(command).pipe(
-      Effect.mapError(() => "Unknown command."),
+      Effect.mapError(() => new CliUsage({ message: "Unknown command." })),
       Effect.flatMap((payload) => send(Effect.flatMap(client(token), (api) => api.terminal({ payload }))))
     )
 
@@ -76,14 +81,16 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
       yield* Effect.sleep("6 seconds")
       const result = yield* send(
         api.poll({ payload: { poll: challenge.poll } }),
-        "The pairing code expired or was already used. Run envoyos login again."
+        { message: "The pairing code expired or was already used.", next: "Run envoyos login again." }
       )
 
       if (result.status === "approved") {
         yield* credentials.save(result.token).pipe(
           Effect.catch((error) =>
             terminal({ command: "logout" }, Redacted.make(result.token)).pipe(
-              Effect.mapError(() => error + " Revoke the new terminal in Console."),
+              Effect.mapError(() =>
+                new CliPrecondition({ message: error.message, next: "Revoke the new terminal in Console." })
+              ),
               Effect.flatMap(() => Effect.fail(error))
             )
           )
@@ -94,7 +101,10 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
     }
   }).pipe(
     Effect.timeout("10 minutes"),
-    Effect.mapError((error) => typeof error === "string" ? error : "Pairing expired or unavailable.")
+    Effect.catchTag(
+      "TimeoutError",
+      () => Effect.fail(new CliPrecondition({ message: "Pairing expired.", next: "Run envoyos login again." }))
+    )
   )
 
   const read = Effect.fnUntraced(function*<Command extends typeof TerminalSubcommand.Type>(
@@ -104,7 +114,9 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
     const secret = yield* credentials.read
     const snapshot = yield* terminal({ command, options }, secret)
 
-    if (snapshot.command !== command) return yield* Effect.fail("The service answered a different command.")
+    if (snapshot.command !== command) {
+      return yield* new CliUnavailable({ message: "The installation answered a different command.", url: auth })
+    }
 
     // The check above pins the union member; TypeScript cannot narrow a union by a generic literal.
     return snapshot.data as Extract<typeof TerminalSnapshot.Type, { readonly command: Command }>["data"]
@@ -117,7 +129,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
 
     const revoked = yield* terminal({ command: "logout" }, secret).pipe(
       Effect.as(true),
-      Effect.catchIf((error) => error === denied, () => Effect.succeed(false))
+      Effect.catchTag("CliDenied", () => Effect.succeed(false))
     )
 
     yield* credentials.remove
@@ -132,8 +144,13 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
       const result = yield* Effect.tryPromise(async (signal) => {
         const response = await fetch(url, { signal, redirect: "error" })
         return { status: response.status, ok: response.ok, body: await response.text() }
-      }).pipe(Effect.timeout("5 seconds"), Effect.mapError(() => "Unavailable: " + url))
-      if (!result.ok) return yield* Effect.fail("Unhealthy: " + url + " (HTTP " + result.status + ")")
+      }).pipe(
+        Effect.timeout("5 seconds"),
+        Effect.mapError(() => new CliUnavailable({ message: "Cannot reach " + url + ".", url }))
+      )
+      if (!result.ok) {
+        return yield* new CliUnavailable({ message: url + " answered HTTP " + result.status + ".", url })
+      }
       return result.body
     })
     const html = yield* check(auth)

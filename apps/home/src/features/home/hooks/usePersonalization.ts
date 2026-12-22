@@ -16,15 +16,7 @@ import { useRotationSlot } from "../../wallpapers/hooks/useRotationSlot.ts"
 import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { picture } from "../model/artwork.ts"
-import {
-  defaultScene,
-  gallery,
-  lastPoster,
-  migrateScene,
-  rememberPoster,
-  rememberScene,
-  type Wallpaper
-} from "../model/gallery.ts"
+import { defaultScene, gallery, lastPoster, rememberPoster, rememberScene, type Wallpaper } from "../model/gallery.ts"
 import { useMotion } from "./useMotion.ts"
 
 /** @internal */
@@ -47,7 +39,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
   )
   const previewId = scenario === "gargantua" ? "horizon" : scenario === "kamakura" ? "garden" : scenario
   const [sample, setSample] = useState(gallery.find((scene) => scene.id === previewId)?.name)
-  const wall = sample ?? migrateScene(savedWall)
+  const wall = sample ?? savedWall
   const mode = sample ? "Fixed" : savedMode
 
   function setMode(next: string) {
@@ -82,12 +74,7 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
     const decoded = decodeRotation(rotationValue)
 
     return decoded._tag === "Some"
-      ? {
-        ...decoded.value,
-        dark: migrateScene(decoded.value.dark),
-        playlist: decoded.value.playlist.map(migrateScene),
-        schedule: decoded.value.schedule.map((slot) => ({ ...slot, entry: migrateScene(slot.entry) }))
-      }
+      ? decoded.value
       : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
   }, [rotationValue])
   const dark = resolved === "dark"

@@ -92,8 +92,7 @@ function HomeEntry({ fallback, onShown }: { fallback?: ReactNode; onShown: () =>
 }
 
 function HomeRoute() {
-  const selected = previewState("home", { ...scenarios, kyoto: scenarios.kamakura, horizon: scenarios.gargantua })
-  const scenario = selected === "kyoto" ? "kamakura" : selected === "horizon" ? "gargantua" : selected
+  const scenario = previewState("home", scenarios)
   const [shown, setShown] = useState(false)
   const show = useCallback(() => setShown(true), [])
 

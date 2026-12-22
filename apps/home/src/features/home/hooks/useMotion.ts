@@ -25,8 +25,7 @@ export function useMotion(scene: Wallpaper) {
 
     return saved._tag === "Some" ? saved.value : {}
   }, [value])
-  const previous = scene.id === "horizon" ? all["Event horizon"] : scene.id === "orbit" ? all["Far orbit"] : undefined
-  const current = all[scene.name] ?? previous ??
+  const current = all[scene.name] ??
     { paused: installation?.defaults?.wallpaperMotion === false, speed: 100, disabled: [] }
   const speed = Math.min(200, Math.max(25, current.speed))
 

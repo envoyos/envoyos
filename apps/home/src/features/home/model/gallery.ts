@@ -113,15 +113,3 @@ export function lastPoster(preview: boolean): Poster | undefined {
     return undefined
   }
 }
-
-/** @internal */
-export function migrateScene(name: string) {
-  if (name === "Far orbit") return gallery[1].name
-  if (name === "Event horizon") return gallery[2].name
-
-  if (name === "Alpine glow" || name === "Alpine Reverie" || name === "Moss garden" || name === "Kyoto crossing") {
-    return gallery[0].name
-  }
-
-  return name
-}

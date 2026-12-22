@@ -30,7 +30,7 @@ previewTest("metrics compare the same trace bucket and retain at least one serie
   await dashboards.getByRole("link", { name: "Tide" }).click()
   const app = page.getByRole("region", { name: "App dashboard" })
   await expect(app.getByRole("slider", { name: "Account sync time" })).toBeVisible()
-  await expect(app.getByText("Account syncs").locator("..")).toContainText("5")
+  await expect(app.getByText("Account syncs").locator("..")).toContainText("2")
   await expect(page.getByText("Worker slots")).toHaveCount(0)
   await dashboards.getByRole("link", { name: "Drive" }).click()
   await expect(app.getByRole("slider", { name: "Indexing time" })).toBeVisible()
@@ -88,7 +88,8 @@ previewTest("a trace's logs include other apps and the trace renders after reloa
   const inspector = waterfall.getByRole("complementary", { name: "Span inspector" })
 
   await inspector.getByRole("button", { name: "Logs", exact: true }).click()
-  await expect(inspector.getByRole("link", { name: /Generate thumbnails/ })).toBeVisible()
+  // Drive logged this line in Tide's account sync trace.
+  await expect(inspector.getByRole("link", { name: /Thumbnail generated/ })).toBeVisible()
   await expect(inspector.getByRole("link", { name: /All logs in trace/ })).not.toHaveAttribute("href", /app=/)
 
   await page.reload()

@@ -4,7 +4,7 @@ import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
 previewTest("Console keeps a changed deleted-files window in the preview", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/retention?preview")
+  await page.goto(origins.api.replace("api.", "console.") + "/retention?preview=household")
   const files = page.getByLabel("Deleted files", { exact: true })
   const range = page.locator("#retention-files-range")
 

@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test"
 
+import { previewAct } from "../fixtures/ConsolePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
@@ -7,7 +8,9 @@ import { policyTest } from "../fixtures/Policy.ts"
 const consoleOrigin = origins.api.replace("api.", "console.")
 
 previewTest("Console resumes one suspended service after the owner reviews it", async ({ page }) => {
-  await page.goto(consoleOrigin + "/backups?preview")
+  await page.goto(consoleOrigin + "/backups?preview=household")
+  // A restore suspends every service's credentials until the owner resumes them.
+  await previewAct(page, "Data", "Restore a point")
   const suspended = page.getByRole("region", { name: "Suspended credentials" })
   await expect(suspended).toContainText("Agent keys")
   await expect(suspended).toContainText("2 credentials suspended")
@@ -25,10 +28,11 @@ previewTest("Console resumes one suspended service after the owner reviews it", 
 })
 
 previewTest("Console rebuilds search documents only after confirming", async ({ page }) => {
-  await page.goto(consoleOrigin + "/cache?preview")
+  await page.goto(consoleOrigin + "/cache?preview=household")
   // The recorder treats a document load of /search as Core search, so open the screen inside the app.
   await page.getByRole("navigation", { name: "Data pages" }).getByRole("link", { name: "Search index" }).click()
-  const rebuilds = page.getByText("1,496 processed")
+  // One line per rebuild, each with its processed count.
+  const rebuilds = page.getByText(/^[\d,]+ processed$/)
   await expect(rebuilds).toHaveCount(1)
 
   await page.getByRole("button", { name: "Rebuild documents" }).click()

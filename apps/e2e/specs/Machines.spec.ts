@@ -58,7 +58,7 @@ policyTest("an unknown machine shows a not-found state and keeps the owner signe
 })
 
 previewTest("the machine preview shows the same not-found state for an unknown machine", async ({ page }) => {
-  await page.goto(consoleOrigin + "/machines/" + randomUUID() + "?preview")
+  await page.goto(consoleOrigin + "/machines/" + randomUUID() + "?preview=household")
   await expect(page.getByRole("heading", { name: "Machine not found" })).toBeVisible()
 
   await page.getByRole("link", { name: "Back to machines" }).click()

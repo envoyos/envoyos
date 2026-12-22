@@ -32,15 +32,19 @@ const chunkGroups = () => {
   ]
 }
 
+// The page and the preview bundle split routes the same way, so the preview also loads a page's code on demand.
+const router = () =>
+  tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false })
+
 export default defineConfig({
   envDir: false,
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
   plugins: [
     tailwindcss(),
-    tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
+    router(),
     viteReact(),
     // The preview's own bundle has no chunk groups: the page's groups never see its modules.
-    previewBundle({ entry: resolve(import.meta.dirname, "src/preview/root.tsx"), plugins: [viteReact()] })
+    previewBundle({ entry: resolve(import.meta.dirname, "src/preview/root.tsx"), plugins: [router(), viteReact()] })
   ],
   server: { host: "localhost", port: 4004, strictPort: true },
   build: {

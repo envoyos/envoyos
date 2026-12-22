@@ -10,8 +10,7 @@ import {
 import { cva, type VariantProps } from "class-variance-authority"
 import { AnimatePresence, motion, MotionConfig } from "motion/react"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass } from "./lib/display-types.ts"
+import { cn, type WithClass } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 import { Spinner } from "./spinner.tsx"
 

@@ -7,8 +7,7 @@ import {
 } from "@ui-sdk/react/collapsible"
 import { ChevronDownIcon } from "./icons.tsx"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass, WithNode } from "./lib/display-types.ts"
+import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
 
 export function Collapsible({
   className,

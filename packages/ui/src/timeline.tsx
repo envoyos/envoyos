@@ -11,8 +11,7 @@ import {
 } from "@ui-sdk/react/timeline"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass, WithNode } from "./lib/display-types.ts"
+import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
 
 export function Timeline({
   className,

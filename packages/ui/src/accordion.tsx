@@ -10,8 +10,7 @@ import {
 import { cva, type VariantProps } from "class-variance-authority"
 import { PlusIcon } from "./icons.tsx"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass, WithNode } from "./lib/display-types.ts"
+import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
 
 export const accordionVariants = cva("flex w-full flex-col", {
   variants: {

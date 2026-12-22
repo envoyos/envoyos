@@ -2,8 +2,7 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { Meter as MeterRoot, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass } from "./lib/display-types.ts"
+import { cn, type WithClass } from "./lib/cn.ts"
 
 export type MeterProps = WithClass<Omit<ComponentProps<typeof MeterRoot>, "children">> & {
   readonly label?: ReactNode

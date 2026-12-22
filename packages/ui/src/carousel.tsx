@@ -12,8 +12,7 @@ import {
 } from "@ui-sdk/react/carousel"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass, WithNode } from "./lib/display-types.ts"
+import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
 
 export function Carousel({ className, ...props }: WithClass<ComponentProps<typeof CarouselRoot>>) {
   return <CarouselRoot {...props} className={cn("group/carousel relative flex w-full flex-col gap-4", className)} />

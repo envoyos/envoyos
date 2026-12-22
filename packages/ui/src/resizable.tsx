@@ -6,8 +6,7 @@ import {
   ResizablePanel as ResizablePanelPrimitive
 } from "@ui-sdk/react/resizable"
 
-import { cn } from "./lib/cn.ts"
-import type { WithClass } from "./lib/display-types.ts"
+import { cn, type WithClass } from "./lib/cn.ts"
 
 export function Resizable({
   className,

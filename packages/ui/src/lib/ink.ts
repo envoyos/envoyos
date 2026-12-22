@@ -1,13 +1,9 @@
-import type { ReactNode } from "react"
-
-/** A ui-sdk part's props with `className` narrowed to a string, so it merges through `cn`. */
-export type WithClass<Props> = Omit<Props, "className"> & { readonly className?: string }
-
-/** As `WithClass`, with plain children for wrappers that place them inside their own markup. */
-export type WithNode<Props> = Omit<Props, "className" | "children"> & {
-  readonly className?: string
-  readonly children?: ReactNode
-}
+/**
+ * Colours for an account or a person: a stable fill from a name, and the text colour that reads on it.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 
 const PALETTE = [
   "#5f5de7",
@@ -20,7 +16,13 @@ const PALETTE = [
   "#955a2b"
 ] as const
 
-/** A stable colour for a name, so the same person always gets the same avatar. */
+/**
+ * A stable colour for a name, so the same person always gets the same avatar.
+ *
+ * @stability unstable
+ * @category display
+ * @since 0.0.1
+ */
 export function colorFor(seed: string): string {
   let hash = 0
   for (const char of seed) {
@@ -40,12 +42,22 @@ const luminance = (hex: string): number => {
 
 const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 
-/** Near-black text, tide's ink, for light fills. */
+/**
+ * Near-black text for light fills.
+ *
+ * @stability unstable
+ * @category display
+ * @since 0.0.1
+ */
 export const DARK_INK = "#171717"
 
 /**
  * The text colour that reads best on `fill` (`#rrggbb`): white, or near-black when that contrasts more, so an
  * account's own colour never leaves its initial under 4.5:1 where either can reach it. Other colour forms get white.
+ *
+ * @stability unstable
+ * @category display
+ * @since 0.0.1
  */
 export function inkOn(fill: string): string {
   if (!/^#[0-9a-f]{6}$/i.test(fill)) {
@@ -53,8 +65,4 @@ export function inkOn(fill: string): string {
   }
   const background = luminance(fill)
   return contrast(background, 1) >= contrast(background, luminance(DARK_INK)) ? "#ffffff" : DARK_INK
-}
-
-export function initialsOf(name: string): string {
-  return name.replace(/^@/, "").slice(0, 1).toUpperCase()
 }

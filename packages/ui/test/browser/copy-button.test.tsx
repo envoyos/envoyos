@@ -35,7 +35,9 @@ describe("CopyButton", () => {
   })
 
   it("says it couldn't copy when the clipboard refuses", async () => {
-    // The lane grants no clipboard permission, so the real write is refused.
+    // Whether Chromium refuses a real write depends on document focus, which other tests in the lane change.
+    // oxlint-disable-next-line landmines/no-test-doubles -- the refusal must not depend on focus.
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("Write refused", "NotAllowedError"))
     await press()
 
     assert.strictEqual(page.getByRole("status").element().textContent, "Couldn’t copy")

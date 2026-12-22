@@ -7,28 +7,17 @@ import type { Address, DomainStatus } from "@envoyos/protocol/Domains"
 import { Effect, FileSystem, Schema } from "effect"
 
 import { checkOrigin, render, workload } from "./AppCompose.ts"
-import { docker, type OperatorHost, operatorHost } from "./AppOperator.ts"
+import { type OperatorHost, operatorHost } from "./AppOperator.ts"
 import { start } from "./AppStartup.ts"
 import { active, root, summary } from "./AppState.ts"
+import { docker, psql } from "./Docker.ts"
 import { renderRoutes } from "./DomainProxy.ts"
 import { restart, write } from "./HostProviders.ts"
 import { write as save } from "./Installation.ts"
 import { managedLabel } from "./RouteProof.ts"
 
 const sql = Effect.fnUntraced(function*(host: OperatorHost, query: string) {
-  return yield* docker([
-    "exec",
-    "-i",
-    yield* host.postgres,
-    "psql",
-    "-XwqAt",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-U",
-    "postgres",
-    "-d",
-    "workspace"
-  ], query)
+  return yield* psql(yield* host.postgres, "workspace", query, { user: "postgres" })
 })
 
 /** @internal */

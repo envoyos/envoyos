@@ -7,9 +7,10 @@ import { Effect, FileSystem, Schedule, Schema } from "effect"
 import { randomBytes } from "node:crypto"
 
 import { type Deployment, resourceLimits } from "./AppCompose.ts"
-import { databaseName, docker } from "./AppOperator.ts"
+import { databaseName } from "./AppDatabase.ts"
 import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
+import { composeService, docker, psql } from "./Docker.ts"
 import { writeText } from "./Installation.ts"
 import { staticFiles } from "./StaticBundle.ts"
 
@@ -48,8 +49,7 @@ const probe = Effect.fnUntraced(function*(postgres: string, dir: string, app: De
   const name = databaseName(app.id)
   const role = "probe_" + randomBytes(12).toString("hex")
   const password = randomBytes(32).toString("hex")
-  const sql = (query: string) =>
-    docker(["exec", "-i", postgres, "psql", "-XwAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", name], query)
+  const sql = (query: string) => psql(postgres, name, query, { user: "postgres" })
   // No restored credentials, issuer, provider network, published ports or write grants.
   yield* Effect.acquireRelease(
     sql(`BEGIN;
@@ -114,22 +114,17 @@ export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, s
     return yield* Effect.fail("Recovery requires a private database network.")
   }
   const directory = (dokploy ? "" : "state/managed/") + "state/applications/" + project
-  const postgres = yield* docker([
-    "ps",
-    "-q",
-    "--filter",
-    "label=com.docker.compose.project=" + project,
-    "--filter",
-    "label=com.docker.compose.service=postgres"
-  ])
-  if (!/^[a-f0-9]{12}$/.test(postgres)) return yield* Effect.fail("Expected one recovered database.")
-  const result = yield* docker(
-    ["exec", "-i", postgres, "psql", "-XwAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "workspace"],
+  const postgres = yield* composeService(project, "postgres")
+  if (!/^[a-f0-9]{64}$/.test(postgres)) return yield* Effect.fail("Expected one recovered database.")
+  const result = yield* psql(
+    postgres,
+    "workspace",
     `SELECT current_setting('workspace.restored_from', true)
      WHERE current_setting('workspace.isolated_restore', true) = 'on';
      SELECT coalesce(jsonb_agg(json_build_object('id', id, 'digest', digest, 'publisher', publisher)
        ORDER BY (release->'manifest'->>'profile' = 'static') IS TRUE, slug), '[]')
-     FROM core.installations WHERE status = 'active';`
+     FROM core.installations WHERE status = 'active';`,
+    { user: "postgres" }
   )
   const [point, rows] = result.split("\n")
   if (point !== snapshot) return yield* Effect.fail("Expected the selected isolated recovery point.")

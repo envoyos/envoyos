@@ -6,7 +6,7 @@
 import { secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { docker } from "./AppOperator.ts"
+import { docker } from "./Docker.ts"
 import { download, installation, write, writeText } from "./Installation.ts"
 import { decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
@@ -181,11 +181,11 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
     if (!(yield* fs.exists("secrets/control_key"))) yield* writeText("secrets/control_key", secretHex(), 0o444)
     const current = { ...host.state.current, volume: freshVolume(host) }
     const db = yield* runtime(host, current)
-    yield* db.compose("config", "--quiet")
+    yield* db.compose(["config", "--quiet"])
     yield* Console.log("Restoring " + host.config.project + " into " + current.volume + ". Leave the old host offline.")
     yield* Effect.gen(function*() {
       if (archive) {
-        yield* db.compose(
+        yield* db.compose([
           "run",
           "--rm",
           "--no-deps",
@@ -197,7 +197,7 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
           "provision",
           "-ec",
           "test -z \"$(ls -A /archive)\"; cp -R /source/repository /archive/; chown -R postgres:postgres /archive; chmod 700 /archive"
-        )
+        ], { timeout: "2 hours" })
       }
       yield* recoverArchive(db, current.volume, input.snapshot, typeof kit !== "string" && !archive)
       if (input.owner) yield* enrollRecovery(db, input.snapshot, input.owner.username, input.owner.password)
@@ -205,7 +205,7 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
     }).pipe(Effect.onExit((exit) =>
       // The blank-host check above excludes every pre-existing volume in this namespace, so a failed run removes
       // only what it created and the retry starts from a blank host again.
-      db.compose("down", ...exit._tag === "Failure" ? ["--volumes"] : []).pipe(Effect.orDie)
+      db.compose(["down", ...exit._tag === "Failure" ? ["--volumes"] : []]).pipe(Effect.orDie)
     ))
   }))
   for (const name of (yield* fs.readDirectory(work)).filter((name) => name !== "state.json").concat("state.json")) {

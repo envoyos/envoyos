@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Config, Effect, Schedule } from "effect"
-import { docker } from "./AppOperator.ts"
+import { docker } from "./Docker.ts"
 
 // The host passes the signed release's pin to the agent, as it does for the Core images.
 const image = Config.NonEmptyString("VALKEY_IMAGE")
@@ -75,7 +75,7 @@ export const provisionCache = Effect.fnUntraced(function*(project: string, serve
       "-ec",
       "exec valkey-server - --maxmemory 64mb --maxmemory-policy allkeys-lru --save \"\" --appendonly no <<EOF\n" +
       "user default reset on #" + fingerprint + " ~* &* +@read +@write +@connection +@pubsub +@scripting\nEOF"
-    ]).pipe(Effect.timeout("60 seconds"))
+    ], { timeout: "60 seconds" })
   } else if ((yield* docker(["inspect", "--format", "{{.State.Running}}", name])) !== "true") {
     yield* docker(["start", name])
   }

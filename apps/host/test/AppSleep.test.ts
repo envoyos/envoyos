@@ -22,8 +22,11 @@ const minute = 60000
 
 // Log every docker call and answer like a host with one managed app and its database pool.
 const docker = (root: string, pool: number) => `#!/bin/sh
+# psql reads its SQL from stdin, so match on it too.
+request="$*"
+if [ "$2" = "-i" ]; then request="$request $(cat)"; fi
 printf '%s\\n' "$(echo "$*" | tr '\\n' ' ')" >>"${root}/calls"
-case "$*" in
+case "$request" in
   *service=edge*) echo ${edge} ;;
   *service=postgres*) echo ${postgres} ;;
   *service=server*) echo ${server} ;;
@@ -35,7 +38,6 @@ case "$*" in
   *_front*) echo '{"${edge}":{},"${container}":{}}' ;;
   *_private*) echo '{"${postgres}":{},"${container}":{}}' ;;
   *rolconnlimit*) echo ${pool} ;;
-  "exec -i ${edge}"*) cat >/dev/null ;;
 esac
 `
 

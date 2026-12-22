@@ -123,12 +123,12 @@ export const configure = Effect.fnUntraced(
     if (!host.state) return yield* Effect.fail("Run deploy first.")
     const before = yield* runtime(host, host.state.current)
     const after = yield* runtime(desired, host.state.current)
-    yield* after.compose("config", "--quiet")
+    yield* after.compose(["config", "--quiet"])
 
     yield* Effect.gen(function*() {
       yield* after.start
       if ((yield* fs.readFileString(".env")) !== input) return yield* Effect.fail(".env changed during apply.")
-      yield* after.compose("exec", "-T", "agent", "node", "/opt/agent.mjs", "invalidate-kit")
+      yield* after.compose(["exec", "-T", "agent", "node", "/opt/agent.mjs", "invalidate-kit"])
       yield* saveEnvironment(desired)
     }).pipe(Effect.onError(() => before.start.pipe(Effect.orDie)))
   }

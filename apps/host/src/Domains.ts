@@ -17,7 +17,8 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { Clock, Effect, FileSystem, Redacted, Schema } from "effect"
 import { isIP } from "node:net"
 
-import { docker, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
+import { composeService, docker } from "./Docker.ts"
 import { checkDns, cloudflare, DnsEdit, reconcileDns, reviewDns } from "./DomainDns.ts"
 import { certificates, renderRoutes, startConnector, stopConnector } from "./DomainProxy.ts"
 import { AppRoute, discardTrial, inventory, oldKeys, projectDomain, retire, switchRoutes } from "./DomainSwitch.ts"
@@ -311,14 +312,6 @@ export const recoverDomain = Effect.fnUntraced(function*(project: string) {
       (entry.status.stage === "verify" && entry.status.expires <= (yield* Clock.currentTimeMillis)))
   ) return
   yield* projectDomain(entry.status.before)
-  const server = yield* docker([
-    "ps",
-    "-aq",
-    "--no-trunc",
-    "--filter",
-    "label=com.docker.compose.project=" + project,
-    "--filter",
-    "label=com.docker.compose.service=server"
-  ])
+  const server = yield* composeService(project, "server", { all: true })
   if (/^[a-f0-9]{64}$/.test(server)) yield* docker(["start", server])
 })

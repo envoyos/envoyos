@@ -6,7 +6,8 @@
 import { Release } from "@envoyos/applications/Release"
 import { Clock, Effect, Schema } from "effect"
 import { randomBytes } from "node:crypto"
-import { applicationPrivileges, databaseName, docker } from "./AppOperator.ts"
+import { applicationPrivileges, databaseName } from "./AppDatabase.ts"
+import { docker } from "./Docker.ts"
 
 const reference = Schema.fromJsonString(Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
@@ -64,7 +65,10 @@ export const recoverApplication = Effect.fn("Applications.recover")(
 
     const exec = ["exec", "-i", "-u", "postgres", container]
     const query = (database: string, sql: string, user = "postgres") =>
-      docker([...exec, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", database], sql)
+      docker([...exec, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", database], {
+        input: sql,
+        timeout: "2 hours"
+      })
     const inspect = query(
       core,
       `SELECT json_build_object(

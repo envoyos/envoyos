@@ -24,12 +24,13 @@ import {
   Semaphore
 } from "effect"
 
-import { docker, operatorHost } from "./AppOperator.ts"
+import { operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
 import { catalog } from "./AppReview.ts"
 import { wakeSleeping } from "./AppSleep.ts"
 import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
+import { docker } from "./Docker.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { writeText } from "./Installation.ts"
@@ -220,7 +221,7 @@ const initial = Effect.gen(function*() {
                 : body.step === 2
                 ? "Checking the public address"
                 : "Activating the app"
-            )
+            ).pipe(Effect.mapError(() => "Cannot record the request progress."))
           }
           return yield* host.request(body)
         })

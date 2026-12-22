@@ -10,15 +10,25 @@
       "types": "./dist/Main.d.ts",
       "default": "./dist/Main.js"
     },
-    "./AppOperator": {
-      "workspace-source": "./src/AppOperator.ts",
-      "types": "./dist/AppOperator.d.ts",
-      "default": "./dist/AppOperator.js"
+    "./AppDatabase": {
+      "workspace-source": "./src/AppDatabase.ts",
+      "types": "./dist/AppDatabase.d.ts",
+      "default": "./dist/AppDatabase.js"
     },
     "./AppRoutes": {
       "workspace-source": "./src/AppRoutes.ts",
       "types": "./dist/AppRoutes.d.ts",
       "default": "./dist/AppRoutes.js"
+    },
+    "./Docker": {
+      "workspace-source": "./src/Docker.ts",
+      "types": "./dist/Docker.d.ts",
+      "default": "./dist/Docker.js"
+    },
+    "./HostError": {
+      "workspace-source": "./src/HostError.ts",
+      "types": "./dist/HostError.d.ts",
+      "default": "./dist/HostError.js"
     },
     "./Manifest": {
       "workspace-source": "./src/Manifest.ts",

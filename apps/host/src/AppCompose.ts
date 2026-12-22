@@ -8,8 +8,9 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Managed } from "@envoyos/protocol/Agent"
 import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Effect, FileSystem, Schema } from "effect"
-import { databaseName, docker } from "./AppOperator.ts"
+import { databaseName } from "./AppDatabase.ts"
 import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
+import { docker, psql } from "./Docker.ts"
 import { write, writeText } from "./Installation.ts"
 
 /** @internal */
@@ -179,9 +180,12 @@ export const render = Effect.fn("Applications.render")(
   }
 )
 
+// Covers `up --wait` with the longest startup wait (120 s) plus a first image pull, and `stop` with its grace.
 /** @internal */
 export const runCompose = (path: string, app: Deployment, ...args: Array<string>) =>
-  docker(["compose", "--env-file", path + "/app.env", "-f", path + "/compose.json", "-p", workload(app), ...args])
+  docker(["compose", "--env-file", path + "/app.env", "-f", path + "/compose.json", "-p", workload(app), ...args], {
+    timeout: "10 minutes"
+  })
 
 /** @internal */
 export const members = Effect.fnUntraced(function*(network: string, project: string) {
@@ -273,18 +277,9 @@ export const migrationSlot = Effect.fnUntraced(function*(postgres: string) {
   const slot = "envoyos-migration-" + cluster
   const occupied = docker(["ps", "-aq", "--filter", "name=^/" + slot + "$"])
   if (yield* occupied) return yield* Effect.fail(migrationBusy)
-  const fits = yield* docker([
-    "exec",
-    postgres,
-    "psql",
-    "-XwqAt",
-    "-U",
-    "postgres",
-    "-d",
-    "postgres",
-    "-c",
-    `SELECT available >= 0 FROM (${budgetSql}) AS capacity`
-  ])
+  const fits = yield* psql(postgres, "postgres", `SELECT available >= 0 FROM (${budgetSql}) AS capacity;\n`, {
+    user: "postgres"
+  })
   if (fits !== "t") return yield* Effect.fail("PostgreSQL is over budget. Reduce app pool limits before migrating.")
   return { slot, occupied }
 })
@@ -321,15 +316,14 @@ export const migrate = Effect.fn("Applications.migrate")(
       "node",
       app.image,
       "dist/server/Migrate.js"
-    ]).pipe(Effect.catch((error) => Effect.gen(function*() {
+    ], { timeout: "30 minutes" }).pipe(Effect.catch((error) => Effect.gen(function*() {
       // A second install can win between the advisory check and Docker's atomic name allocation.
       if (yield* occupied) return yield* Effect.fail(migrationBusy)
       return yield* Effect.fail(error)
     })))
-    yield* docker(
-      ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", name],
-      `REVOKE INSERT, UPDATE, DELETE ON public.app_migrations FROM ${name};\n`
-    )
+    yield* psql(postgres, name, `REVOKE INSERT, UPDATE, DELETE ON public.app_migrations FROM ${name};\n`, {
+      user: "postgres"
+    })
   },
   Effect.scoped
 )

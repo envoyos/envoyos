@@ -4,9 +4,10 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
+import { Console, type Duration, Effect, FileSystem, Path, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import { awaitDocker, docker } from "./Docker.ts"
 import { composeEnvironment } from "./Environment.ts"
 import { download, effectiveHome, type Host, type Slot } from "./Installation.ts"
 
@@ -80,7 +81,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     CLOUDFLARED_IMAGE: release.images.cloudflared,
     VALKEY_IMAGE: release.images.valkey
   }
-  const composeCommand = (args: Array<string>, inherit = false, input?: Redacted.Redacted<string>) =>
+  const composeCommand = (args: ReadonlyArray<string>, inherit = false, input?: Redacted.Redacted<string>) =>
     ChildProcess.make("docker", [
       "compose",
       "--project-directory",
@@ -99,17 +100,21 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       extendEnv: true,
       stdout: inherit ? "inherit" : "pipe",
       stderr: "inherit",
-      stdin: input ? Stream.make(Buffer.from(Redacted.value(input))) : "ignore"
+      stdin: input ? Stream.make(Buffer.from(Redacted.value(input))) : "ignore",
+      forceKillAfter: "5 seconds"
     })
-  const compose = Effect.fnUntraced(function*(...args: Array<string>) {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const code = yield* spawner.exitCode(composeCommand(args, true))
-    if (code !== 0) return yield* Effect.fail("docker failed with exit " + code)
-  })
-  const up = (...services: Array<string>) => compose("up", "-d", "--wait", "--wait-timeout", "120", ...services)
+  // Progress goes to the owner's terminal, so only the exit code is observed. Compose steps stop and start whole
+  // services, so the default deadline is longer than the transport's; archive and restore steps pass their own.
+  const compose = (args: ReadonlyArray<string>, options: { readonly timeout?: Duration.Input } = {}) =>
+    awaitDocker("compose " + (args[0] ?? ""), composeCommand(args, true), {
+      timeout: options.timeout ?? "10 minutes",
+      capture: false
+    }).pipe(Effect.asVoid)
+  const up = (...services: Array<string>) =>
+    compose(["up", "-d", "--wait", "--wait-timeout", "120", ...services], { timeout: "5 minutes" })
   const prepare = Effect.gen(function*() {
-    yield* compose("config", "--quiet")
-    yield* compose(
+    yield* compose(["config", "--quiet"])
+    yield* compose([
       "pull",
       "agent",
       "provision",
@@ -118,12 +123,12 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       "postgres",
       ...proxy,
       ...config.valkey ? ["valkey"] : []
-    )
+    ], { timeout: "10 minutes" })
   })
   // Local tags keep the active Core images through ordinary dangling-image cleanup.
   const retainImages = Effect.gen(function*() {
     for (const role of ["server", "web", "agent", "maintenance"] as const) {
-      yield* run("docker", [
+      yield* docker([
         "image",
         "tag",
         release.images[role],
@@ -134,7 +139,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
 
   const start = Effect.gen(function*() {
     yield* up("server", "edge", "agent", ...proxy)
-    yield* compose("up", "-d", "--no-deps", "backup")
+    yield* compose(["up", "-d", "--no-deps", "backup"])
     yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + effectiveHome(host))
   })
   const kit = Effect.gen(function*() {
@@ -165,7 +170,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     project: config.project,
     kit,
     checkPlatform: (version: string, freeze = false) =>
-      compose(
+      compose([
         "run",
         "--rm",
         "--no-deps",
@@ -177,15 +182,15 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
         "check-platform",
         version,
         ...freeze ? ["freeze"] : []
-      ),
+      ]),
     compose,
     composeCommand,
     up,
     prepare,
     retainImages,
     start,
-    stop: compose("stop", ...proxy, "agent", "backup", "edge", "server", "postgres"),
-    migrate: compose("run", "--rm", "-T", "migrate")
+    stop: compose(["stop", ...proxy, "agent", "backup", "edge", "server", "postgres"]),
+    migrate: compose(["run", "--rm", "-T", "migrate"], { timeout: "30 minutes" })
   }
 })
 

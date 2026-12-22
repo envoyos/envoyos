@@ -23,7 +23,7 @@ const state: State = {
 // The cold backup runs in the postgres container, which writes the archive into the mounted backup folder.
 const database = (fail: boolean) =>
   ({
-    compose: Effect.fnUntraced(function*(...args: Array<string>) {
+    compose: Effect.fnUntraced(function*(args: ReadonlyArray<string>) {
       const fs = yield* FileSystem.FileSystem
       const mount = args.find((arg) => arg.endsWith(":/snapshot"))!.slice(0, -":/snapshot".length)
 
@@ -151,7 +151,7 @@ it.effect("checks the release of every active app, not only the first", () =>
         "#!/bin/sh",
         "case \"$1\" in",
         "  network) echo true ;;",
-        "  ps) echo 0123456789ab ;;",
+        "  ps) echo " + "a".repeat(64) + " ;;",
         "  exec) cat >/dev/null; cat \"$(dirname \"$0\")/query\" ;;",
         "  create) echo probe ;;",
         "  cp) printf '<!doctype html><title>Tool</title>' >\"$3/index.html\"; echo cp >>\"$(dirname \"$0\")/probes\" ;;",

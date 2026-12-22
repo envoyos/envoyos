@@ -20,7 +20,7 @@ export const freshVolume = (host: Host) => host.config.project + "-" + randomByt
 export const capacity = Effect.fnUntraced(function*(db: Runtime) {
   const path = yield* Path.Path
   // Allow room for the cold archive and a complete second cluster even on a shared disk.
-  yield* db.compose(
+  yield* db.compose([
     "run",
     "--rm",
     "--no-deps",
@@ -41,7 +41,7 @@ export const capacity = Effect.fnUntraced(function*(db: Runtime) {
       "  if [ \"$free\" -lt \"$need\" ]; then echo \"Insufficient free space for the database copy and backup\" >&2; exit 1; fi",
       "done"
     ].join("\n")
-  )
+  ])
 })
 
 const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, restore: boolean) {
@@ -51,7 +51,7 @@ const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, rest
   const path = yield* Path.Path
   const mount = path.resolve("backups", directory)
   // The same pinned PostgreSQL image supplies tar, sha256sum and the correct numeric database owner.
-  yield* db.compose(
+  yield* db.compose([
     "run",
     "--rm",
     "--no-deps",
@@ -65,7 +65,7 @@ const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, rest
     "cd /snapshot; data=/var/lib/postgresql; " + (restore ?
       "test -z \"$(ls -A \"$data\")\"; sha256sum -c checksum; tar -xpf cluster.tar -C \"$data\"" :
       "test -n \"$(find \"$data\" -name PG_VERSION -print -quit)\"; test -z \"$(find \"$data\" -name postmaster.pid -print -quit)\"; tar -cpf cluster.tar -C \"$data\" .; sha256sum cluster.tar > checksum; sha256sum -c checksum; tar -tf cluster.tar >/dev/null")
-  )
+  ], { timeout: "2 hours" })
 })
 
 /** @internal */
@@ -140,7 +140,7 @@ export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) 
 /** Recover only on a blank host using the volume name from the matching encrypted kit. @internal */
 export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: string, id: string, remote = false) {
   if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Supply a full snapshot ID from archive list.")
-  yield* db.compose(
+  yield* db.compose([
     "run",
     "--rm",
     "-T",
@@ -150,10 +150,10 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
     "postgres",
     "-ec",
     "cd /var/lib/postgresql; test -z \"$(ls -A)\" || { echo \"Recovery needs an empty database volume.\" >&2; exit 1; }; mkdir 19; chown postgres:postgres 19"
-  )
+  ])
   const files = db.project + "_files"
   const manage = (script: string) =>
-    db.compose(
+    db.compose([
       "run",
       "--rm",
       "-T",
@@ -165,10 +165,10 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
       "postgres",
       "-ec",
       script
-    )
+    ], { timeout: "2 hours" })
 
   yield* manage("cd /restore-files; test -z \"$(ls -A)\"; chown postgres:postgres .; chmod 700 .")
-  yield* db.compose(
+  yield* db.compose([
     "run",
     "--rm",
     "-T",
@@ -184,13 +184,13 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
     "backup",
     "recover",
     id
-  )
+  ], { timeout: "2 hours" })
   yield* manage(
     "cd /restore-files; chown -R 1000:1000 .; find . -type d -exec chmod 0750 {} +; find . -type f -exec chmod 0640 {} +"
   )
   // Reapply volume permissions and verify the logins from the recovered kit before serving requests.
   yield* db.up("postgres")
-  yield* db.compose("run", "--rm", "-T", "provision")
+  yield* db.compose(["run", "--rm", "-T", "provision"])
   const fs = yield* FileSystem.FileSystem
   yield* fs.makeDirectory("state/managed", { recursive: true, mode: 0o700 })
   yield* writeText("state/managed/recovered", id)
@@ -242,7 +242,7 @@ export const enrollRecovery = Effect.fnUntraced(function*(
   yield* write("state/installation.json", { project: db.project, values })
   yield* writeText("state/managed/evidence/generation", randomUUID(), 0o644)
 
-  yield* db.compose(
+  yield* db.compose([
     "exec",
     "-T",
     "postgres",
@@ -256,7 +256,7 @@ export const enrollRecovery = Effect.fnUntraced(function*(
     "workspace",
     "-c",
     "BEGIN; ALTER DATABASE workspace RESET workspace.isolated_restore; ALTER DATABASE workspace RESET workspace.restored_from; COMMIT;"
-  )
+  ])
   yield* Console.log(
     "New owner verified. Reconnect services and repair apps individually. Save a new kit and snapshot."
   )
@@ -280,6 +280,6 @@ export const recoverOwner = Effect.gen(function*() {
   const db = yield* runtime(host, host.state.current)
   yield* db.up("postgres")
   yield* enrollRecovery(db, snapshot, username, password).pipe(
-    Effect.ensuring(db.compose("stop", "postgres").pipe(Effect.orDie))
+    Effect.ensuring(db.compose(["stop", "postgres"]).pipe(Effect.orDie))
   )
 })

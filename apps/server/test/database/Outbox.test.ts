@@ -11,7 +11,7 @@ import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
-import { databaseName, provision } from "../../../host/src/AppOperator.ts"
+import { databaseName, provision } from "@envoyos/host/AppDatabase"
 import { workerCluster } from "../setup/Postgres.ts"
 
 const database = Layer.unwrap(Effect.gen(function*() {

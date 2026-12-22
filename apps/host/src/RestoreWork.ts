@@ -6,14 +6,15 @@
 import { PendingIntent, RestorePlan, RestoreWork } from "@envoyos/protocol/AppRestore"
 import { Effect, Schema } from "effect"
 
-import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
+import { databaseName } from "./AppDatabase.ts"
+import type { OperatorHost } from "./AppOperator.ts"
+import { psql } from "./Docker.ts"
 
 const query = (postgres: string, id: string, statement: string) => {
   const db = databaseName(id)
-  return docker(
-    ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", db, "-d", db],
-    "SET statement_timeout='15s'; SET search_path=pg_catalog;\n" + statement + "\n"
-  )
+  return psql(postgres, db, "SET statement_timeout='15s'; SET search_path=pg_catalog;\n" + statement + "\n", {
+    user: db
+  })
 }
 
 const inventory = Effect.fnUntraced(function*(postgres: string, id: string) {

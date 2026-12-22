@@ -7,7 +7,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Effect, FileSystem } from "effect"
 
 import { type Deployment, workload } from "./AppCompose.ts"
-import { docker } from "./AppOperator.ts"
+import { docker } from "./Docker.ts"
 import { staticFiles } from "./StaticBundle.ts"
 
 const directory = (app: Deployment) => "/tmp/" + workload(app) + "-" + sha256Hex(app.image + ":" + app.version)
@@ -44,16 +44,18 @@ export const stageStatic = Effect.fn("Applications.stageStatic")(
     ).join("\n")
     yield* docker(
       ["exec", "-i", edge, "sh", "-es", "--", root],
-      [
-        "tmp=$(mktemp -d)",
-        "trap 'rm -rf \"$tmp\"' EXIT",
-        "cd \"$tmp\"",
-        "mkdir assets",
-        content,
-        "chmod 755 .",
-        "rm -rf \"$1\"",
-        "mv \"$tmp\" \"$1\""
-      ].join("\n") + "\n"
+      {
+        input: [
+          "tmp=$(mktemp -d)",
+          "trap 'rm -rf \"$tmp\"' EXIT",
+          "cd \"$tmp\"",
+          "mkdir assets",
+          content,
+          "chmod 755 .",
+          "rm -rf \"$1\"",
+          "mv \"$tmp\" \"$1\""
+        ].join("\n") + "\n"
+      }
     )
 
     const health = JSON.stringify({ format: 1, ready: true, id: app.slug, version: app.version })

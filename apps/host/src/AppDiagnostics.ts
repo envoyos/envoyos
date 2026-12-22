@@ -9,10 +9,11 @@ import { Clock, Effect, FileSystem, Schema } from "effect"
 
 import { type Deployment, resourceLimits } from "./AppCompose.ts"
 import { readLogs } from "./AppLogs.ts"
-import { docker, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { container } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active } from "./AppState.ts"
+import { docker } from "./Docker.ts"
 import { write } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 

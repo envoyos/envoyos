@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { docker } from "@envoyos/host/AppOperator"
+import { docker } from "@envoyos/host/Docker"
 import { Console, Effect, FileSystem, Stream } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"

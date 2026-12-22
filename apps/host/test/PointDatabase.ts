@@ -10,7 +10,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 
-import { checkUnused, databaseName, docker, dropDatabase, provision, updateConnections } from "../src/AppOperator.ts"
+import { checkUnused, databaseName, dropDatabase, provision, updateConnections } from "../src/AppDatabase.ts"
+import { docker, psql } from "../src/Docker.ts"
 import { previewSpace, replace, snapshot, storedPoints } from "../src/PointDatabase.ts"
 import { postgresImage } from "./fixtures/Images.ts"
 
@@ -40,8 +41,7 @@ const drill = Effect.gen(function*() {
     "for i in $(seq 1 40); do pg_isready -h 127.0.0.1 -U postgres && exit 0; sleep 1; done; exit 1"
   ])
 
-  const query = (name: string, statement: string, role = "postgres") =>
-    docker(["exec", "-i", pg, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", role, "-d", name], statement + "\n")
+  const query = (name: string, statement: string, role = "postgres") => psql(pg, name, statement + "\n", { user: role })
   const id = randomUUID()
   const point = randomUUID()
   const operation = randomUUID()

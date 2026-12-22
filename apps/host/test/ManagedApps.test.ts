@@ -35,8 +35,11 @@ const fakeDocker = (script: string) =>
   ).pipe(Layer.provideMerge(NodeServices.layer))
 
 const docker = (root: string, rows: string) => `#!/bin/sh
+# psql reads its SQL from stdin, so match on it too.
+request="$*"
+if [ "$4" = psql ]; then request="$request $(cat)"; fi
 printf '%s\\n' "$(echo "$*" | tr '\\n' ' ')" >>"${root}/calls"
-case "$*" in
+case "$request" in
   *service=edge*) echo ${edge} ;;
   *service=postgres*) echo ${postgres} ;;
   *service=server*) echo ${server} ;;

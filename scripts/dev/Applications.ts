@@ -5,7 +5,8 @@
  */
 import { Release } from "@envoyos/applications/Release"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
-import { databaseName, docker, provision } from "@envoyos/host/AppOperator"
+import { databaseName, provision } from "@envoyos/host/AppDatabase"
+import { docker, psql } from "@envoyos/host/Docker"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHmac } from "node:crypto"
@@ -141,19 +142,7 @@ export const localApplication = Effect.fnUntraced(function*(
 export type LocalApp = Effect.Success<ReturnType<typeof discover>>
 
 const sql = (project: string, database: string, query: string) =>
-  docker([
-    "exec",
-    "-i",
-    project + "-postgres-1",
-    "psql",
-    "-XwqAt",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-U",
-    "workspace",
-    "-d",
-    database
-  ], query)
+  psql(project + "-postgres-1", database, query, { user: "workspace" })
 
 /** @internal */
 export function databaseUrl(app: LocalApp, migration = false) {

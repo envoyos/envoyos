@@ -9,7 +9,7 @@ import { Effect, Layer, Redacted } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 
-import { databaseName, provision } from "../../../host/src/AppOperator.ts"
+import { databaseName, provision } from "@envoyos/host/AppDatabase"
 import { workerCluster } from "../setup/Postgres.ts"
 
 const database = Layer.unwrap(Effect.gen(function*() {

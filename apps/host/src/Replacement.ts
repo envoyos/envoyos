@@ -5,8 +5,8 @@
  */
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 
-import { docker } from "./AppOperator.ts"
 import { openKit } from "./BrowserKit.ts"
+import { docker } from "./Docker.ts"
 import { effectiveHome, installation } from "./Installation.ts"
 import { operate } from "./Lifecycle.ts"
 import { recoverKit, recoveryRelease, stageKit } from "./RecoverKit.ts"
@@ -134,6 +134,6 @@ export const replaceHost = Effect.fnUntraced(function*(
 
   // Keep the verified replacement intact but stop the project if public startup fails.
   yield* operate(host, { action: "start" }).pipe(
-    Effect.onError(() => db.compose("stop").pipe(Effect.orDie))
+    Effect.onError(() => db.compose(["stop"]).pipe(Effect.orDie))
   )
 })

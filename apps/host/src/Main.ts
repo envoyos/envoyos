@@ -41,7 +41,7 @@ export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(fu
 
   const db = yield* runtime(host, host.state.current)
 
-  return yield* db.compose("exec", "-T", "server", "node", "apps/server/bundle/Operator.js", ...args)
+  return yield* db.compose(["exec", "-T", "server", "node", "apps/server/bundle/Operator.js", ...args])
 }))
 
 const withConsoleKit = Effect.fnUntraced(function*<A, E, R>(
@@ -149,7 +149,9 @@ export const hostCommands = [
       const db = yield* runtime(host, host.state.current)
       const fields = ["ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]
         .flatMap((key) => ["-e", "RESTORE_OBJECT_" + key])
-      yield* db.compose("run", "--rm", "--no-deps", "-T", ...fields, "backup", "backup", "publish-files")
+      yield* db.compose(["run", "--rm", "--no-deps", "-T", ...fields, "backup", "backup", "publish-files"], {
+        timeout: "2 hours"
+      })
     }))),
     Command.make("export", {
       slug: Argument.String("slug"),

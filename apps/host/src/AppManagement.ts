@@ -5,8 +5,9 @@
  */
 import { Console, Effect, FileSystem, Schema } from "effect"
 import { checkOrigin, detach, runCompose } from "./AppCompose.ts"
+import { dropDatabase } from "./AppDatabase.ts"
 import { forgetVersion } from "./AppImages.ts"
-import { dropDatabase, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { purgePoints } from "./AppPoints.ts"
 import { route } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"

@@ -6,7 +6,8 @@
 import { Effect, Schema } from "effect"
 
 import { applicationProxy, type Deployment, members, workload } from "./AppCompose.ts"
-import { docker, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
+import { composeService, docker } from "./Docker.ts"
 import { managedLabel } from "./RouteProof.ts"
 import { removeStatic, stageStatic, staticReady } from "./StaticApp.ts"
 
@@ -16,16 +17,7 @@ export const reload =
 
 /** @internal */
 export const container = Effect.fnUntraced(function*(app: Deployment, all = false) {
-  const output = yield* docker([
-    "ps",
-    ...all ? ["-a"] : [],
-    "--filter",
-    "label=com.docker.compose.project=" + workload(app),
-    "--filter",
-    "label=com.docker.compose.service=app",
-    "--quiet",
-    "--no-trunc"
-  ])
+  const output = yield* composeService(workload(app), "app", { all })
   if (!/^[0-9a-f]{64}$/.test(output)) return yield* Effect.fail("Expected one application container.")
   return output
 })
@@ -42,7 +34,7 @@ const publish = Effect.fnUntraced(function*(edge: string, path: string, config: 
     " || { if test -f \"$1.previous\"; then mv \"$1.previous\" \"$1\"; else rm -f \"$1\"; fi; exit 1; }; rm -f \"$1.previous\"",
     "sh",
     path
-  ], config)
+  ], { input: config })
 })
 
 // Each installation has a separate internal bridge. A different bridge cannot use this virtual host.

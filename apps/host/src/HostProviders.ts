@@ -12,8 +12,9 @@ import {
 } from "@envoyos/protocol/HostProviders"
 import { Effect, FileSystem, Schedule, Schema } from "effect"
 
-import { docker, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
+import { composeService, docker } from "./Docker.ts"
 import { writeText } from "./Installation.ts"
 import { provisionCache, removeCache, verifyCache } from "./ManagedCache.ts"
 import { proveRoutes } from "./RouteProof.ts"
@@ -65,15 +66,7 @@ const edgeOrigin = Effect.fnUntraced(
     if (!force && ((yield* fs.exists(origin)) ? (yield* fs.readFileString(origin)) === desired : desired === null)) {
       return
     }
-    const edge = yield* docker([
-      "ps",
-      "--filter",
-      "label=com.docker.compose.project=" + project,
-      "--filter",
-      "label=com.docker.compose.service=edge",
-      "--quiet",
-      "--no-trunc"
-    ])
+    const edge = yield* composeService(project, "edge")
     if (!/^[a-f0-9]{64}$/.test(edge)) return yield* Effect.fail("The edge is unavailable.")
     yield* write(origin, desired)
     yield* docker(["exec", edge, "sh", "-ec", "node /etc/caddy/edge.mjs && " + reload])
@@ -105,16 +98,7 @@ export const recoverProviders = Effect.fnUntraced(function*(project: string) {
   yield* write(active, state.prior ? JSON.stringify(state.prior) : null)
   if (!state.restart) return yield* fs.remove(pending)
 
-  const server = yield* docker([
-    "ps",
-    "-a",
-    "--filter",
-    "label=com.docker.compose.project=" + project,
-    "--filter",
-    "label=com.docker.compose.service=server",
-    "--quiet",
-    "--no-trunc"
-  ])
+  const server = yield* composeService(project, "server", { all: true })
   if (!/^[a-f0-9]{64}$/.test(server)) return yield* Effect.fail("Expected one server for provider rollback.")
 
   if ((state.cacheChanged || state.reconcile) && state.prior?.cacheFingerprint) {
@@ -222,7 +206,7 @@ export const runConfiguration = Effect.fnUntraced(
     yield* progress("Validating settings")
     const ciphertext = yield* docker(
       ["exec", "-i", host.server, "node", "apps/server/bundle/ProviderProbe.js"],
-      JSON.stringify(request)
+      { input: JSON.stringify(request), timeout: "2 minutes" }
     ).pipe(
       Effect.mapError(() => "Validation failed. Check the settings, credentials and provider permissions.")
     )

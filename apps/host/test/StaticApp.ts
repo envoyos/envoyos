@@ -8,9 +8,10 @@ import { Config, Console, Effect } from "effect"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Deployment } from "../src/AppCompose.ts"
-import { docker, type OperatorHost } from "../src/AppOperator.ts"
+import type { OperatorHost } from "../src/AppOperator.ts"
 import { route } from "../src/AppRoutes.ts"
 import { start } from "../src/AppStartup.ts"
+import { docker } from "../src/Docker.ts"
 
 Effect.gen(function*() {
   const image = yield* Config.NonEmptyString("STATIC_IMAGE")

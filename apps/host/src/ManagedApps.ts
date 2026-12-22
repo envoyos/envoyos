@@ -9,11 +9,12 @@ import { Clock, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
+import { databaseName, updateConnections } from "./AppDatabase.ts"
 import { restartStopped } from "./AppDiagnostics.ts"
 import { fetchImage, previousVersion } from "./AppImages.ts"
 import { deployApplication } from "./AppLifecycle.ts"
 import { manageApplication } from "./AppManagement.ts"
-import { databaseName, docker, type OperatorHost, updateConnections } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { defaults, review } from "./AppReview.ts"
 import { container, route } from "./AppRoutes.ts"
@@ -23,6 +24,7 @@ import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { capacityCheck, type Usage } from "./DiagnosticsHost.ts"
+import { docker, psql } from "./Docker.ts"
 import { extendCertificates } from "./DomainProxy.ts"
 import { write, writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
@@ -127,7 +129,7 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   } else {
     if (action === "repair") {
       yield* fs.remove(path + "/restarts.json", { force: true })
-      yield* docker(["pull", app.image])
+      yield* docker(["pull", app.image], { timeout: "10 minutes" })
     }
     yield* start(host, dir, app)
     yield* checkOrigin(app)
@@ -199,8 +201,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
   const edge = yield* Effect.cached(
     Effect.flatMap(host.edge, (id) => docker(["inspect", "--format", "{{.Id}} {{.State.StartedAt}}", id]))
   )
-  const sql = (query: string) =>
-    docker(["exec", postgres, "psql", "-XwAt", "-U", "postgres", "-d", "postgres", "-c", query])
+  const sql = (query: string) => psql(postgres, "postgres", query + ";\n", { user: "postgres" })
   const slots = yield* sql(`SELECT available FROM (${budgetSql}) AS capacity`)
   const inspectionErrors: Array<string> = []
   const managed: Array<typeof Managed.Type> = []

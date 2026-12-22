@@ -7,8 +7,9 @@ import { type Address, hostsFor } from "@envoyos/protocol/Domains"
 import { Config, Effect, Redacted } from "effect"
 import { isIPv4 } from "node:net"
 
-import { docker, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
+import { docker } from "./Docker.ts"
 import { write } from "./HostProviders.ts"
 import { managedLabel } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
@@ -149,7 +150,7 @@ export const certificates = Effect.fnUntraced(
       file,
       "--adapter",
       "caddyfile"
-    ]).pipe(
+    ], { timeout: "10 minutes" }).pipe(
       Effect.mapError(() => "Could not bind the public listener. Check the server IPv4 address and ports 80 and 443.")
     )
   }
@@ -207,7 +208,7 @@ export const startConnector = Effect.fnUntraced(
       image,
       "-ec",
       "umask 077; cat >/key/token; chown 65532:65532 /key/token"
-    ], Redacted.value(token))
+    ], { input: Redacted.value(token) })
     yield* docker([
       "run",
       "-d",
@@ -226,6 +227,6 @@ export const startConnector = Effect.fnUntraced(
       "run",
       "--token-file",
       "/key/token"
-    ])
+    ], { timeout: "10 minutes" })
   }
 )

@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Clock, Console, Effect, FileSystem, Schema, Stream } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { Clock, Console, Effect, FileSystem, Schema } from "effect"
 
+import { composeService, docker } from "./Docker.ts"
 import { type Host, type State, volumeName, write } from "./Installation.ts"
 
 const retiredVolume = Schema.Struct({
@@ -57,18 +57,6 @@ export const removable = (
   ).map((row) => row.volume)
 }
 
-const docker = Effect.fnUntraced(function*(args: ReadonlyArray<string>) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const child = yield* spawner.spawn(ChildProcess.make("docker", args, { stdin: "ignore" }))
-  const [output, error] = yield* Effect.all([
-    Stream.mkString(Stream.decodeText(child.stdout)),
-    Stream.mkString(Stream.decodeText(child.stderr))
-  ], { concurrency: 2 })
-
-  if ((yield* child.exitCode) !== 0) return yield* Effect.fail(error.trim() || "docker " + args[0] + " failed.")
-  return output.trim()
-}, Effect.scoped)
-
 const readLedger = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(ledgerFile))) return { checkedAt: 0, volumes: [] as ReadonlyArray<Retired> }
@@ -111,14 +99,7 @@ const discover = Effect.fnUntraced(function*(project: string) {
 
 /** When the backup service last completed a checked backup, or null if it never has or is not running. */
 const lastBackup = Effect.fnUntraced(function*(project: string) {
-  const backup = yield* docker([
-    "ps",
-    "--quiet",
-    "--filter",
-    "label=com.docker.compose.project=" + project,
-    "--filter",
-    "label=com.docker.compose.service=backup"
-  ])
+  const backup = yield* composeService(project, "backup")
   if (!backup) return null
 
   const report = yield* docker([
@@ -152,7 +133,7 @@ const survey = Effect.fnUntraced(function*(project: string, state: State) {
 })
 
 const sizes = Effect.gen(function*() {
-  const output = yield* docker(["system", "df", "--verbose", "--format", "{{json .Volumes}}"])
+  const output = yield* docker(["system", "df", "--verbose", "--format", "{{json .Volumes}}"], { timeout: "2 minutes" })
   const volumes = yield* Schema.decodeUnknownEffect(
     Schema.fromJsonString(Schema.NullOr(Schema.Array(Schema.Struct({ Name: Schema.String, Size: Schema.String }))))
   )(output)
@@ -207,7 +188,7 @@ export const pruneVolumes = Effect.fnUntraced(function*(host: Host) {
     if (result._tag === "Success") {
       removed.push(volume)
       yield* Console.log("Removed database volume " + volume + ".")
-    } else failed.push(volume + ": " + result.failure)
+    } else failed.push(volume + ": " + result.failure.message)
   }
 
   yield* write(ledgerFile, { checkedAt: now, volumes: retired.filter((row) => !removed.includes(row.volume)) })

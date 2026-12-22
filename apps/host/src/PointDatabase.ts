@@ -8,13 +8,12 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Point, restoreBytes } from "@envoyos/protocol/AppPoints"
 import { Effect, Schema } from "effect"
 
-import { databaseName, docker } from "./AppOperator.ts"
+import { databaseName } from "./AppDatabase.ts"
+import { docker, psql } from "./Docker.ts"
 
+// A point copies a whole application database with CREATE DATABASE … TEMPLATE, so it gets the archive deadline.
 const sql = (postgres: string, statement: string) =>
-  docker(
-    ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
-    statement + "\n"
-  )
+  psql(postgres, "postgres", statement + "\n", { user: "postgres", timeout: "2 hours" })
 
 const copy = (id: string, point: string) => databaseName(id) + "_p" + sha256Hex(point).slice(0, 24)
 
@@ -121,7 +120,7 @@ COMMIT;`
       "seal",
       runtime + "_m",
       target
-    ])
+    ], { timeout: "2 hours" })
     yield* sql(postgres, `ALTER DATABASE ${target} ALLOW_CONNECTIONS false;`)
 
     if (!/^[a-f0-9]{64}  -$/.test(checksum)) return yield* Effect.fail("Failed to verify the application copy.")

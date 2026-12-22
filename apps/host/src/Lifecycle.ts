@@ -75,7 +75,7 @@ const launch = Effect.fnUntraced(
         yield* write("state.json", { current: copy.current, previous: null })
       } else {
         yield* db.up("postgres")
-        yield* db.compose("run", "--rm", "-T", "provision")
+        yield* db.compose(["run", "--rm", "-T", "provision"])
         yield* db.migrate
         yield* db.start
         yield* write("state.json", { current: target, previous: null })
@@ -285,7 +285,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
 
       yield* Effect.gen(function*() {
         yield* publish("Checking service health on version " + prior.version + ".", true)
-        yield* db.compose("stop", "agent")
+        yield* db.compose(["stop", "agent"])
         yield* old.start
         yield* write("state/failed-update.json", { version: db.release.version, at: yield* Clock.currentTimeMillis })
         yield* commitSlot(state, { current: target, previous: current })
@@ -302,10 +302,10 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       return
     case "stop":
       yield* stopApplications(host.config.project)
-      return yield* db.compose("stop")
+      return yield* db.compose(["stop"])
     case "restart":
       yield* stopApplications(host.config.project)
-      yield* db.compose("stop")
+      yield* db.compose(["stop"])
       yield* db.start
       yield* reconcileApplications(host)
       return yield* publish("Restarted.")
@@ -316,16 +316,18 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
     case "recover":
       return yield* recoverArchive(db, current.volume, request.id)
     case "archive":
-      return yield* db.compose("run", "--rm", "-T", "--no-deps", "backup", "backup", request.operation)
+      return yield* db.compose(["run", "--rm", "-T", "--no-deps", "backup", "backup", request.operation], {
+        timeout: "2 hours"
+      })
     case "kit":
       return yield* db.kit
     case "setup":
     case "bootstrap":
       // An older agent treats unknown arguments as a request to start another queue consumer.
-      yield* db.compose("exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable").pipe(
+      yield* db.compose(["exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable"]).pipe(
         Effect.mapError(() => "Use a running agent and Compose template from the matching EnvoyOS release.")
       )
-      return yield* db.compose(
+      return yield* db.compose([
         "exec",
         "-T",
         "agent",
@@ -333,11 +335,11 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         "/opt/agent.mjs",
         request.action,
         ...request.action === "setup" && request.reopen ? ["--reopen"] : []
-      )
+      ])
     case "doctor": {
-      yield* db.compose("config", "--quiet")
-      yield* db.compose("ps")
-      yield* db.compose("exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js")
+      yield* db.compose(["config", "--quiet"])
+      yield* db.compose(["ps"])
+      yield* db.compose(["exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js"])
       // Exercise the real loopback mapping, including older releases with a different edge image.
       const status = yield* Effect.callback<number, string>((resume, signal) => {
         const request = get({

@@ -40,6 +40,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@envoyos/host": "workspace:*",
     "@envoyos/runtime": "workspace:*",
     "@envoyos/testing": "workspace:*"
   }

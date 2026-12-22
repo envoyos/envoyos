@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { docker } from "@envoyos/host/AppOperator"
+import { docker } from "@envoyos/host/Docker"
 import { Config, Console, Effect, Redacted, Schedule, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createServer, isIPv4 } from "node:net"

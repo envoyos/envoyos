@@ -5,9 +5,11 @@
  */
 import { Effect, FileSystem, Schema } from "effect"
 import { attach, type Deployment, poolProblem, resourceLimits, runCompose } from "./AppCompose.ts"
-import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
+import { databaseName } from "./AppDatabase.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"
+import { psql } from "./Docker.ts"
 
 const compose = Schema.fromJsonString(Schema.Struct({
   services: Schema.Struct({ app: Schema.Struct({ environment: Schema.Struct({ DATABASE_POOL_MAX: Schema.String }) }) })
@@ -25,18 +27,12 @@ export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: str
   const issue = poolProblem(profile, expected)
   if (issue) return yield* Effect.fail(issue)
   const spec = yield* Schema.decodeUnknownEffect(compose)(yield* fs.readFileString(dir + "/compose.json"))
-  const actual = yield* docker([
-    "exec",
+  const actual = yield* psql(
     postgres,
-    "psql",
-    "-XwqAt",
-    "-U",
     "postgres",
-    "-d",
-    "postgres",
-    "-c",
-    "SELECT rolconnlimit FROM pg_roles WHERE rolcanlogin AND rolname='" + databaseName(app.id) + "'"
-  ])
+    "SELECT rolconnlimit FROM pg_roles WHERE rolcanlogin AND rolname='" + databaseName(app.id) + "';\n",
+    { user: "postgres" }
+  )
   if (actual !== String(expected) || spec.services.app.environment.DATABASE_POOL_MAX !== actual) {
     return yield* Effect.fail("Database limit mismatch. Restore the matching kit and PostgreSQL point before starting.")
   }

@@ -18,8 +18,9 @@ import {
   resourceLimits,
   runCompose
 } from "./AppCompose.ts"
+import { checkUnused, dropDatabase, provision, updateConnections } from "./AppDatabase.ts"
 import { forgetVersion, previousVersion, retainVersion } from "./AppImages.ts"
-import { checkUnused, dropDatabase, type OperatorHost, provision, updateConnections } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { beforeUpdate, rollbackUpdate } from "./AppPoints.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"

@@ -16,13 +16,15 @@ import {
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
 import { checkOrigin, composeFile, poolProblem, resourceLimits } from "./AppCompose.ts"
+import { databaseName, updateConnections } from "./AppDatabase.ts"
 import { inspectApp } from "./AppDiagnostics.ts"
-import { databaseName, docker, type OperatorHost, updateConnections } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { container } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
+import { docker, psql } from "./Docker.ts"
 import { write } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 
@@ -78,18 +80,7 @@ export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id:
 
   const bytes = current && !site ?
     Number(
-      yield* docker([
-        "exec",
-        postgres,
-        "psql",
-        "-XwAt",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "-c",
-        "SELECT pg_database_size('" + databaseName(id) + "')"
-      ])
+      yield* psql(postgres, "postgres", "SELECT pg_database_size('" + databaseName(id) + "');\n", { user: "postgres" })
     ) :
     0
   if (!Number.isSafeInteger(bytes) || bytes < 0) return yield* Effect.fail("Cannot measure the application database.")
@@ -170,8 +161,7 @@ const clients = "FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND backend_t
 
 // Aggregate only. Even a failed query must not expose current statements or application rows.
 const aggregate = (postgres: string, name: string, sql: string) => {
-  const command = ["exec", postgres, "psql", "-XwqAt", "-U", "postgres", "-d", name]
-  return docker([...command, "-c", "SET statement_timeout = '5s'; " + sql])
+  return psql(postgres, name, "SET statement_timeout = '5s';\n" + sql + ";\n", { user: "postgres" })
 }
 
 const connections = Effect.fnUntraced(function*(postgres: string) {

@@ -9,7 +9,8 @@ import { Config, Console, Effect, FileSystem, Schema } from "effect"
 
 import { randomUUID } from "node:crypto"
 
-import { docker, operatorHost } from "./AppOperator.ts"
+import { operatorHost } from "./AppOperator.ts"
+import { docker } from "./Docker.ts"
 import { settings } from "./Environment.ts"
 import { proveRoutes } from "./RouteProof.ts"
 

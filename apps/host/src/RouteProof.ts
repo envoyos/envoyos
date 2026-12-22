@@ -7,7 +7,8 @@ import { Release } from "@envoyos/applications/Release"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Effect, Schema } from "effect"
 
-import { docker, type OperatorHost } from "./AppOperator.ts"
+import type { OperatorHost } from "./AppOperator.ts"
+import { docker } from "./Docker.ts"
 
 // The temporary names resolve to the browser's loopback. Probe the TLS service on the
 // project network with the same Host, SNI and CA the browser will use.
@@ -55,11 +56,13 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
     "mkdir -p /tmp/checks/.well-known/envoyos && cat > \"$1\"",
     "sh",
     file
-  ], proof)
+  ], { input: proof })
 
   yield* Effect.forEach(names, (name) => {
     if (ca) {
-      return docker(["exec", "-i", edge, "node", "-e", localProbe, name, "/.well-known/envoyos/" + nonce], ca).pipe(
+      return docker(["exec", "-i", edge, "node", "-e", localProbe, name, "/.well-known/envoyos/" + nonce], {
+        input: ca
+      }).pipe(
         Effect.flatMap((body) => body === proof ? Effect.void : Effect.fail("Private HTTPS route failed for " + name))
       )
     }

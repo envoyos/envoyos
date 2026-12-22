@@ -13,18 +13,13 @@ import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
 import { attach, Deployment, detach, migrate, render } from "../src/AppCompose.ts"
-import {
-  databaseName,
-  docker,
-  dropDatabase,
-  type OperatorHost,
-  provision,
-  updateConnections
-} from "../src/AppOperator.ts"
+import { databaseName, dropDatabase, provision, updateConnections } from "../src/AppDatabase.ts"
+import type { OperatorHost } from "../src/AppOperator.ts"
 import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../src/AppPoints.ts"
 import { readSigned, signRelease } from "../src/AppRelease.ts"
 import { environment } from "../src/AppSettings.ts"
 import { recover } from "../src/AppState.ts"
+import { docker, psql } from "../src/Docker.ts"
 import { write, writeText } from "../src/Installation.ts"
 import { replace, storedPoints } from "../src/PointDatabase.ts"
 import { readRestore } from "../src/RestoreState.ts"
@@ -95,8 +90,7 @@ Effect.gen(function*() {
     "-ec",
     "for i in $(seq 1 40); do pg_isready -h 127.0.0.1 -U postgres && exit 0; sleep 1; done; exit 1"
   ])
-  const query = (name: string, statement: string, role = "postgres") =>
-    docker(["exec", "-i", pg, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", role, "-d", name], statement)
+  const query = (name: string, statement: string, role = "postgres") => psql(pg, name, statement, { user: role })
   yield* query(
     "postgres",
     "REVOKE CONNECT ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;"
@@ -169,7 +163,7 @@ Effect.gen(function*() {
     request: Effect.fnUntraced(function*(body: object) {
       const output = yield* docker(
         ["exec", "-i", server, "node", "apps/server/bundle/Operator.js", "applications"],
-        JSON.stringify(body) + "\n"
+        { input: JSON.stringify(body) + "\n", timeout: "2 minutes" }
       )
       if ("action" in body && body.action === "activateRestore" && loseActivation) {
         loseActivation = false

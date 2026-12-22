@@ -6,8 +6,8 @@
 import { Effect, FileSystem } from "effect"
 
 import { type Deployment, workload } from "./AppCompose.ts"
-import { docker } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
+import { docker } from "./Docker.ts"
 import { write } from "./Installation.ts"
 
 const inspect = (image: string) => docker(["image", "inspect", "--format", "{{.Size}}", image])
@@ -17,7 +17,7 @@ export const fetchImage = Effect.fnUntraced(function*(image: string) {
   // Digest references are immutable. A locally retained version must work during a registry outage.
   const size = Number(
     yield* inspect(image).pipe(Effect.catch(() =>
-      docker(["pull", image]).pipe(
+      docker(["pull", image], { timeout: "10 minutes" }).pipe(
         Effect.andThen(inspect(image)),
         Effect.mapError(() => "Image download failed. Verify registry access.")
       )

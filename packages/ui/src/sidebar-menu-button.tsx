@@ -12,8 +12,8 @@ import { motion, useReducedMotion } from "motion/react"
 
 import { CaretRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
-import { spring } from "./lib/motion.ts"
-import { INSTANT, useSidebar } from "./lib/sidebar-state.ts"
+import { INSTANT, spring } from "./lib/motion.ts"
+import { useSidebar } from "./lib/sidebar-state.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
 
 /**

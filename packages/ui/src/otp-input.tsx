@@ -5,7 +5,7 @@ import { stagger, useAnimate, useReducedMotion } from "motion/react"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
-import { ease } from "./lib/motion.ts"
+import { ease, SHAKE } from "./lib/motion.ts"
 
 // `aria-invalid` lands on the hidden input, not the root, so invalid styles key off `:has()`. Class
 // names stay literal so Tailwind finds them.
@@ -23,8 +23,6 @@ const SLOT = [
 ].join(" ")
 
 const BOUNCE = { y: [0, -10, 0] }
-const SHAKE = { x: [0, -4, 4, -3, 3, -1, 0] } as const
-const SHAKE_TIMING = { duration: 0.32, ease: ease.inOut } as const
 
 export type OTPInputProps = Omit<ComponentProps<typeof OTPInputRoot>, "className" | "children"> & {
   readonly className?: string
@@ -58,7 +56,7 @@ export function OTPInput({
     }
     trigger("error")
     if (!reduced && scope.current) {
-      void animate(scope.current, SHAKE, SHAKE_TIMING)
+      void animate(scope.current, { x: SHAKE.x }, SHAKE.transition)
     }
   }, [animate, invalid, reduced, scope, trigger])
 

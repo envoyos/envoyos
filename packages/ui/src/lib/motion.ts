@@ -32,6 +32,15 @@ export const transition = {
   fade: { duration: duration.fast, ease: "easeOut" }
 } as const satisfies Record<string, Transition>
 
+/** A transition that jumps straight to its end, for reduced motion. */
+export const INSTANT = { duration: 0 } as const satisfies Transition
+
+/** The horizontal offsets in pixels a field shakes through when it rejects input, and how long that takes. */
+export const SHAKE = {
+  x: [0, -4, 4, -3, 3, -1, 0],
+  transition: { duration: 0.32, ease: ease.inOut }
+} as const
+
 export function cssBezier(curve: Bezier): string {
   return `cubic-bezier(${curve.join(", ")})`
 }

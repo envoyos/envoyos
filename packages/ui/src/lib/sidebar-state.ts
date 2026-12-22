@@ -5,7 +5,6 @@ import { useMediaQuery } from "./media-query.ts"
 
 // Matches Tailwind's `md`: below it the sidebar is an off-canvas sheet.
 const MOBILE_QUERY = "(max-width: 767px)"
-export const INSTANT = { duration: 0 } as const
 
 /** Whether the viewport is below `md`, where the sidebar becomes a sheet. */
 export const useMobile = () => useMediaQuery(MOBILE_QUERY)

@@ -3,9 +3,8 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "reac
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react"
 
 import { cn } from "./lib/cn.ts"
-import { transition } from "./lib/motion.ts"
+import { INSTANT, transition } from "./lib/motion.ts"
 
-const INSTANT = { duration: 0 } as const
 /** Animates its own height to whatever its children measure, so a tray grows and shrinks between steps. */
 export function MorphHeight({
   children,

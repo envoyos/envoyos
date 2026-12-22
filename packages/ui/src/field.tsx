@@ -13,11 +13,14 @@ import { CircleAlertIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
-import { cssBezier, ease } from "./lib/motion.ts"
+import { cssBezier, ease, SHAKE } from "./lib/motion.ts"
 
 // The Web Animations API runs both effects, so a form does not load the motion library.
-const SHAKE: Array<Keyframe> = [0, -4, 4, -3, 3, -1, 0].map((x) => ({ transform: `translateX(${x}px)` }))
-const SHAKE_TIMING: KeyframeAnimationOptions = { duration: 320, easing: cssBezier(ease.inOut) }
+const SHAKE_FRAMES: Array<Keyframe> = SHAKE.x.map((x) => ({ transform: `translateX(${x}px)` }))
+const SHAKE_TIMING: KeyframeAnimationOptions = {
+  duration: SHAKE.transition.duration * 1000,
+  easing: cssBezier(SHAKE.transition.ease)
+}
 const ERROR_IN: Array<Keyframe> = [
   { opacity: 0, transform: "translateY(-4px)", filter: "blur(2px)" },
   { opacity: 1, transform: "translateY(0)", filter: "blur(0px)" }
@@ -56,7 +59,7 @@ export function Field({ className, invalid, ref, ...props }: FieldProps) {
     }
     trigger("error")
     if (!prefersReducedMotion()) {
-      scope.current?.animate(SHAKE, SHAKE_TIMING)
+      scope.current?.animate(SHAKE_FRAMES, SHAKE_TIMING)
     }
   }, [invalid, trigger])
 

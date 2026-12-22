@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { platformVersion } from "@envoyos/protocol/Version"
 
 /**
  * The generated local development and CI files: Docker, Compose, Git, pnpm and the release workflow.
@@ -24,13 +25,21 @@ export const developmentFiles = {
 PORT=4100
 # DATABASE_URL=postgresql://app:password@127.0.0.1:5432/app
 `,
-  ".github/workflows/release.yml": `name: Verify release
-on: [push, pull_request, workflow_dispatch]
-permissions:
-  contents: read
+  // A tag runs the same checks, then publishes. Only the release job can write, and only the release environment
+  // holds the publisher key.
+  ".github/workflows/release.yml": `name: Release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions: {}
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,6 +53,45 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - run: docker build -t local/application:check .
+  release:
+    if: github.ref_type == 'tag'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - run: pnpm install --frozen-lockfile
+      - name: Require the tag to match package.json
+        run: test "$GITHUB_REF_NAME" = "v$(jq -er .version package.json)"
+      # The installer verifies the CLI against the signed EnvoyOS checksums before installing it.
+      - name: Install the EnvoyOS CLI
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \\
+            https://github.com/envoyos/envoyos/releases/download/v${platformVersion}/install.sh -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Sign in to GitHub Container Registry
+        env:
+          TOKEN: \${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Push, sign and publish the release
+        env:
+          ENVOYOS_RELEASE_KEY: \${{ secrets.ENVOYOS_RELEASE_KEY }}
+          GH_TOKEN: \${{ github.token }}
+        run: envoyos app release --image "ghcr.io/\${GITHUB_REPOSITORY,,}" --repository "$GITHUB_REPOSITORY"
 `,
   ".gitignore": `node_modules/
 dist/

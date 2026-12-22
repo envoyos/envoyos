@@ -176,6 +176,8 @@ ${
 }
 Verify with pnpm check, envoyos app build and envoyos app release --dry-run.
 Build the image with docker build -t ${id}:local . after verification.
+To publish, create a key with envoyos app keygen outside this directory and store it as the ENVOYOS_RELEASE_KEY secret of a release environment.
+Pushing a v${decoded.version} tag then pushes the image to GHCR, signs it and publishes the release that hosts update from. Give hosts pull access to the image.
 `,
     ...browser ? webFiles(id, name, system, tool, jobs) : {}
   } satisfies Record<string, string>

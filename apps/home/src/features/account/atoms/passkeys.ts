@@ -35,6 +35,23 @@ const credentialJson = (credential: Credential | null) =>
     : Effect.fail(new PasskeyRequired())
 
 /**
+ * Whether WebAuthn JSON has the challenge that request options need. The browser parses the rest.
+ *
+ * @internal
+ */
+export const isRequestOptions = (options: unknown): options is PublicKeyCredentialRequestOptionsJSON =>
+  Predicate.hasProperty(options, "challenge") && typeof options.challenge === "string"
+
+/**
+ * Whether WebAuthn JSON has the fields that make it creation options. The browser parses the rest and throws on a
+ * malformed field, which fails the ceremony with `PasskeyRequired`.
+ *
+ * @internal
+ */
+export const isCreationOptions = (options: unknown): options is PublicKeyCredentialCreationOptionsJSON =>
+  isRequestOptions(options) && Predicate.hasProperty(options, "user") && Predicate.hasProperty(options, "rp")
+
+/**
  * Register a new passkey. A dismissed prompt fails with `CeremonyCancelled`, anything else the browser refuses with
  * `PasskeyRequired`.
  *
@@ -43,16 +60,13 @@ const credentialJson = (credential: Credential | null) =>
  * @since 0.0.1
  */
 export const createCredential = (options: Schema.Json) =>
-  Effect.tryPromise({
-    try: (signal) =>
-      navigator.credentials.create({
-        signal,
-        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
-          options as unknown as PublicKeyCredentialCreationOptionsJSON
-        )
-      }),
-    catch: refusal
-  }).pipe(Effect.flatMap(credentialJson))
+  isCreationOptions(options)
+    ? Effect.tryPromise({
+      try: (signal) =>
+        navigator.credentials.create({ signal, publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) }),
+      catch: refusal
+    }).pipe(Effect.flatMap(credentialJson))
+    : Effect.fail(new PasskeyRequired())
 
 /**
  * Sign a challenge with an existing passkey. A dismissed prompt fails with `CeremonyCancelled`, anything else the
@@ -63,16 +77,13 @@ export const createCredential = (options: Schema.Json) =>
  * @since 0.0.1
  */
 export const getAssertion = (options: Schema.Json) =>
-  Effect.tryPromise({
-    try: (signal) =>
-      navigator.credentials.get({
-        signal,
-        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
-          options as unknown as PublicKeyCredentialRequestOptionsJSON
-        )
-      }),
-    catch: refusal
-  }).pipe(Effect.flatMap(credentialJson))
+  isRequestOptions(options)
+    ? Effect.tryPromise({
+      try: (signal) =>
+        navigator.credentials.get({ signal, publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) }),
+      catch: refusal
+    }).pipe(Effect.flatMap(credentialJson))
+    : Effect.fail(new PasskeyRequired())
 
 /**
  * The browser's own passkey prompt.

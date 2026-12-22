@@ -1,3 +1,6 @@
+/**
+ * Tests how the widget board places and sizes widgets.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { arrange, createTile, intersects } from "../src/features/widgets/model/board.ts"

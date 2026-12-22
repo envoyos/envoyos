@@ -20,7 +20,10 @@ const opening = (
   </AccessPanel>
 )
 
-/** @internal */
+/**
+ * The account screen for the owner's setup state, or the preview scenario behind `?preview`.
+ * @internal
+ */
 export function SignIn({ scenario, localPreview }: { scenario: Scenario | null; localPreview: boolean }) {
   const profile = useOwner(!!scenario || localPreview, "auth")
   const setup = profile ? profile.setup !== "complete" : isSetupLink(location)

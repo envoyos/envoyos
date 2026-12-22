@@ -7,6 +7,7 @@ import type { Scene } from "@envoyos/protocol/WallpaperScene"
 import { useMediaQuery } from "@envoyos/ui/media-query"
 import * as Effect from "effect/Effect"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
+
 import { paintHills, paintScene } from "./Layers.ts"
 
 interface Props {
@@ -47,11 +48,16 @@ function decodeArtwork(blob: Blob) {
 
     if (scale === 1) return bitmap
 
+    const scaled = document.createElement("canvas")
+    const context = scaled.getContext("2d")
+
+    // Without a 2D context the full-size bitmap still draws, at the memory cost scaling avoids.
+    if (!context) return bitmap
+
     try {
-      const scaled = document.createElement("canvas")
       scaled.width = Math.max(1, Math.round(bitmap.width * scale))
       scaled.height = Math.max(1, Math.round(bitmap.height * scale))
-      scaled.getContext("2d")!.drawImage(bitmap, 0, 0, scaled.width, scaled.height)
+      context.drawImage(bitmap, 0, 0, scaled.width, scaled.height)
 
       return scaled
     } finally {

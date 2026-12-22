@@ -1,3 +1,6 @@
+/**
+ * Tests that Home windows stay inside the work area.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { dragBounds, frameBounds } from "../src/features/home/model/windowBounds.ts"

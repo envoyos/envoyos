@@ -19,6 +19,7 @@ import { KeyValueStore } from "effect/persistence"
 import type { AtomRegistry } from "effect/reactivity"
 
 import { credentialsAtom, identityTransportAtom } from "../features/account/atoms/identity.ts"
+import { isCreationOptions, isRequestOptions } from "../features/account/atoms/passkeys.ts"
 import { CeremonyCancelled, PasskeyRequired } from "../features/account/model/accountErrors.ts"
 import { accountActions } from "./actions/account.ts"
 import { activityActions } from "./actions/activity.ts"
@@ -106,17 +107,19 @@ export const install = Effect.fnUntraced(function*(registry: AtomRegistry.AtomRe
   registry.set(apiConnectionAtom, { _tag: "Preview", fetch })
   registry.set(liveSourceAtom, yield* Live.source)
   registry.set(identityTransportAtom, Endpoint.layerFetch(fetch))
+  const credentialJson = Effect.flatMap((credential: unknown) =>
+    Schema.decodeUnknownEffect(Schema.Json)(credential).pipe(Effect.mapError(() => new PasskeyRequired()))
+  )
+
   registry.set(credentialsAtom, {
     create: (options) =>
-      passkeys.create(options as unknown as PublicKeyCredentialCreationOptionsJSON).pipe(
-        Effect.map((credential) => credential as unknown as Schema.Json),
-        Effect.mapError(refused)
-      ),
+      isCreationOptions(options)
+        ? passkeys.create(options).pipe(Effect.mapError(refused), credentialJson)
+        : Effect.fail(new PasskeyRequired()),
     get: (options) =>
-      passkeys.get(options as unknown as PublicKeyCredentialRequestOptionsJSON).pipe(
-        Effect.map((credential) => credential as unknown as Schema.Json),
-        Effect.mapError(refused)
-      )
+      isRequestOptions(options)
+        ? passkeys.get(options).pipe(Effect.mapError(refused), credentialJson)
+        : Effect.fail(new PasskeyRequired())
   })
 
   return yield* PanelAtoms.connect({ areas: Network.areas(HomeApi, areaLabels), sessions })

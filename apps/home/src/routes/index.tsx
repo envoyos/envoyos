@@ -11,7 +11,6 @@ import { previewState } from "@envoyos/react-host/Preview"
 import { origins } from "@envoyos/react/Branding"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
-
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from "react"
 
 import { ClockFormat } from "../features/home/components/ClockFormat.tsx"
@@ -23,6 +22,7 @@ import { PreviewMount } from "../preview/mount.tsx"
 import { previewApp, type Scenario, scenarios } from "../preview/scenarios.ts"
 
 /**
+ * The `/` route: the desktop, the guest home or the preview.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

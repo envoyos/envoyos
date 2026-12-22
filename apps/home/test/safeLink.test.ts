@@ -1,3 +1,6 @@
+/**
+ * Tests which links a desktop shortcut may open.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { safeLink } from "../src/features/home/model/desktop.ts"

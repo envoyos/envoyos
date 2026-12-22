@@ -1,3 +1,6 @@
+/**
+ * Tests the wallpaper rotation schedule on the installation's wall clock.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { nextRotation, scheduled } from "../src/features/wallpapers/model/rotation.ts"

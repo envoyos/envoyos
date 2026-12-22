@@ -1,3 +1,6 @@
+/**
+ * Tests how the browser passkey prompt maps to account errors.
+ */
 import { afterEach, assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 

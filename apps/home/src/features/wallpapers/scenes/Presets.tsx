@@ -16,6 +16,7 @@ import {
   SunMoonIcon
 } from "@envoyos/ui/icons"
 import { useEffect, useRef } from "react"
+
 import { paintHills, paintScene } from "./Layers.ts"
 
 /** @internal */

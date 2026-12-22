@@ -1,3 +1,6 @@
+/**
+ * Tests the account form schemas and the messages they show.
+ */
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 

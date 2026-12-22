@@ -1,3 +1,6 @@
+/**
+ * Tests which account screen the owner profile and link select.
+ */
 import { assert, describe, it } from "@effect/vitest"
 
 import { AccountMode, modeOf, type OwnerProfile } from "../../src/features/account/model/accountMode.ts"

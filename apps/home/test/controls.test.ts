@@ -1,3 +1,6 @@
+/**
+ * Tests that saved wallpaper and widget settings must fit their declared controls.
+ */
 import { assert, it } from "@effect/vitest"
 import { controls, type Manifest } from "@envoyos/protocol/Wallpaper"
 

@@ -10,6 +10,7 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowUpIcon, CropIcon, EyeIcon, EyeOffIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Slider } from "@envoyos/ui/slider"
 import { useLayoutEffect, useRef } from "react"
+
 import { Choice } from "../../../components/Choice.tsx"
 import { labels, type Layer } from "./Presets.tsx"
 

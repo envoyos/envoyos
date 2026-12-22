@@ -1,3 +1,6 @@
+/**
+ * Tests the Home preview world: fixtures, pages, actions and sign-in.
+ */
 import { assert, it, vi } from "@effect/vitest"
 import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"

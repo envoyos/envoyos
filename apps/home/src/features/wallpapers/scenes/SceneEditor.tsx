@@ -14,6 +14,7 @@ import { ChevronDownIcon, ImageIcon, PaletteIcon, PauseIcon, PlayIcon } from "@e
 import { Input } from "@envoyos/ui/input"
 import { useTheme } from "@envoyos/ui/theme"
 import { useRef, useState } from "react"
+
 import { LayerControls, SceneControls } from "./Controls.tsx"
 import { Placement } from "./Placement.tsx"
 import { frame, type Layer, Presets, sunrise } from "./Presets.tsx"

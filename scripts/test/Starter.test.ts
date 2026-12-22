@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Path, Redacted } from "effect"
+import { Effect, FileSystem, Layer, Option, Path, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { staticFiles } from "../../apps/host/src/StaticBundle.ts"
@@ -21,6 +21,60 @@ const fixture = Effect.gen(function*() {
 
   return { fs, path, spawner, cwd, command, create }
 })
+
+const profiles = [
+  ["static", "--custom"],
+  ["static", "--system"],
+  ["data", "--custom"],
+  ["data", "--system"],
+  ["data", "--headless"],
+  ["background", "--custom"],
+  ["background", "--system"],
+  ["background", "--headless"]
+] as const
+
+// A generated app installs from the registry. The check links each dependency to the workspace copy instead, and
+// resolves `@envoyos/*` to its sources, so a template that drifts from the current packages fails here.
+const linkDependencies = Effect.fnUntraced(function*(root: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const manifest = JSON.parse(yield* fs.readFileString(path.join(root, "package.json")))
+  const names = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+
+  yield* Effect.forEach(names, (name) =>
+    Effect.gen(function*() {
+      const candidates = name.startsWith("@envoyos/")
+        ? [path.resolve("packages", name.slice("@envoyos/".length))]
+        : ["", "apps/console", "apps/cli", "packages/react"].map((owner) => path.resolve(owner, "node_modules", name))
+      const found = yield* Effect.findFirst(candidates, (candidate) => fs.exists(candidate))
+      assert.isTrue(Option.isSome(found), "No workspace copy of " + name)
+
+      const link = path.join(root, "node_modules", name)
+      yield* fs.makeDirectory(path.dirname(link), { recursive: true })
+      yield* fs.symlink(yield* fs.realPath(Option.getOrThrow(found)), link)
+    }))
+
+  yield* fs.writeFileString(
+    path.join(root, "tsconfig.check.json"),
+    JSON.stringify(
+      { extends: "./tsconfig.json", compilerOptions: { customConditions: ["workspace-source"] } },
+      null,
+      2
+    ) +
+      "\n"
+  )
+})
+
+const run = Effect.fnUntraced(function*(command: string, args: ReadonlyArray<string>, cwd: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(ChildProcess.make(command, args, { cwd, stdin: "ignore" }))
+  const [output, exitCode] = yield* Effect.all(
+    [child.all.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
+    { concurrency: "unbounded" }
+  )
+
+  return { output, exitCode }
+}, Effect.scoped)
 
 layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
   it.effect("previews without writing and rejects invalid app requests", () =>
@@ -43,6 +97,44 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
       for (const code of invalid) assert.notStrictEqual(code, 0)
       assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
     }))
+
+  it.effect("generates every profile so that it type-checks and is formatted", () =>
+    Effect.gen(function*() {
+      const { fs, path, spawner } = yield* fixture
+      const cli = yield* Cli
+      // dprint skips research/, so the apps live in the system temp directory with the repository's config.
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "envoyos-starter-" })
+      yield* fs.copyFile("dprint.json", path.join(directory, "dprint.json"))
+
+      const results = yield* Effect.forEach(profiles, ([profile, mode]) =>
+        Effect.gen(function*() {
+          const cwd = path.join(directory, profile + mode)
+          yield* fs.makeDirectory(cwd)
+          const created = yield* spawner.exitCode(
+            ChildProcess.make("node", [cli.entry, "create", "app", "notes", "--profile", profile, mode], {
+              cwd,
+              stdout: "ignore",
+              stderr: "ignore"
+            })
+          )
+          assert.strictEqual(created, 0, "create app notes --profile " + profile + " " + mode)
+
+          const root = path.join(cwd, "notes")
+          yield* linkDependencies(root)
+          const tsc = path.resolve("node_modules/.bin/tsc")
+          const { exitCode, output } = yield* run(tsc, ["--noEmit", "-p", "tsconfig.check.json"], root)
+
+          return { label: profile + " " + mode, exitCode, output }
+        }), { concurrency: 4 })
+
+      const format = yield* run(path.resolve("node_modules/.bin/dprint"), ["check", "--list-different"], directory)
+      const failures = results.filter(({ exitCode }) => exitCode !== 0)
+      assert.deepStrictEqual(
+        { types: failures.map(({ label, output }) => label + "\n" + output), format: format.output },
+        { types: [], format: "" }
+      )
+      assert.strictEqual(format.exitCode, 0)
+    }), 120_000)
 
   it.effect("creates a headless app without overwriting files or publishing implicitly", () =>
     Effect.gen(function*() {

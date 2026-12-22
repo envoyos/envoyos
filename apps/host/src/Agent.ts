@@ -344,4 +344,7 @@ const program = Effect.gen(function*() {
   return yield* new HostUsage({ message: "Unknown host agent command." })
 })
 
-program.pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)
+// The branches fail differently; one generator joins them into a single Effect type.
+Effect.gen(function*() {
+  return yield* program
+}).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

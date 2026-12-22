@@ -9,6 +9,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import type { Deployment } from "./AppCompose.ts"
 import { container } from "./AppRoutes.ts"
+import { CapacityExceeded, DockerFailed } from "./HostError.ts"
 
 const topics = [
   [/\b(migration|migrator)\b/i, "Migration"],
@@ -68,13 +69,25 @@ export const readLogs = Effect.fnUntraced(
 
     yield* Stream.runForEach(child.all, (chunk) => {
       bytes += chunk.length
-      if (bytes > 65536) return Effect.fail("Application log sample too large.")
+      if (bytes > 65536) {
+        return Effect.fail(
+          new CapacityExceeded({ message: "The application log sample is too large.", available: 65536 })
+        )
+      }
 
       chunks.push(chunk)
       return Effect.void
     })
 
-    if ((yield* child.exitCode) !== 0) return yield* Effect.fail("Application log sample unavailable.")
+    const exitCode = yield* child.exitCode
+    if (exitCode !== 0) {
+      return yield* new DockerFailed({
+        message: "The application log sample is unavailable.",
+        command: "logs --timestamps",
+        reason: "Exit",
+        exitCode
+      })
+    }
 
     return redactLogs(Buffer.concat(chunks).toString("utf8"))
   },

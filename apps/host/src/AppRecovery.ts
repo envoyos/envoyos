@@ -8,6 +8,7 @@ import { Clock, Effect, Schema } from "effect"
 import { randomBytes } from "node:crypto"
 import { applicationPrivileges, databaseName } from "./AppDatabase.ts"
 import { docker } from "./Docker.ts"
+import { HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 
 const reference = Schema.fromJsonString(Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
@@ -41,7 +42,7 @@ export const recoverApplication = Effect.fn("Applications.recover")(
     if (
       !Schema.is(Release.fields.manifest.fields.id)(slug) || !/^[a-z][a-z_0-9]{0,62}$/.test(core) ||
       !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(source)
-    ) return yield* Effect.fail("Invalid application, container or database name.")
+    ) return yield* new HostUsage({ message: "Supply a valid application, container and database name." })
 
     const container = yield* docker(["inspect", "--type", "container", "--format", "{{.Id}}", source])
     const networks = yield* docker([
@@ -59,7 +60,10 @@ export const recoverApplication = Effect.fn("Applications.recover")(
         network
       ])
       if (!isolation.startsWith("null ") && isolation !== "bridge true 1") {
-        return yield* Effect.fail("Disconnect all other clients and use an isolated PostgreSQL restore network.")
+        return yield* new RecoveryRefused({
+          message: "Disconnect all other clients and use an isolated PostgreSQL restore network.",
+          reason: "Unfenced"
+        })
       }
     }
 
@@ -87,7 +91,12 @@ export const recoverApplication = Effect.fn("Applications.recover")(
     )
     const before = yield* inspect
     const lock = yield* Schema.decodeUnknownEffect(reference)(before).pipe(
-      Effect.mapError(() => "Expected a prepared isolated restore and a quarantined application release.")
+      Effect.mapError(() =>
+        new RecoveryRefused({
+          message: "Expected a prepared isolated restore and a quarantined application release.",
+          reason: "Missing"
+        })
+      )
     )
     const runtime = databaseName(lock.id)
     const migrator = runtime + "_m"
@@ -107,10 +116,13 @@ export const recoverApplication = Effect.fn("Applications.recover")(
          AND (has_database_privilege('${runtime}',oid,'CONNECT') OR has_database_privilege('${migrator}',oid,'CONNECT')));\n`
     )
     if (permitted !== "1") {
-      return yield* Effect.fail("Restore refused. Check application ownership and database isolation.")
+      return yield* new RecoveryRefused({
+        message: "Restore refused. Check application ownership and database isolation.",
+        reason: "Unfenced"
+      })
     }
     const original = yield* query(runtime, contents, runtime)
-    if (!original) return yield* Effect.fail("No application tables to verify.")
+    if (!original) return yield* new HostStateInvalid({ message: "No application tables to verify." })
 
     yield* query(core, `CREATE DATABASE ${target} TEMPLATE template0 ALLOW_CONNECTIONS false;\n`)
     yield* Effect.gen(function*() {
@@ -138,7 +150,7 @@ pg_restore -w -U "$1" -d "$3" --no-owner --no-acl --single-transaction --strict-
         migrator,
         runtime,
         target
-      ])
+      ], { timeout: "2 hours" })
       yield* query(
         target,
         `DO $$ BEGIN
@@ -148,7 +160,7 @@ pg_restore -w -U "$1" -d "$3" --no-owner --no-acl --single-transaction --strict-
       END $$;\n`
       )
       if (original !== (yield* query(target, contents, runtime)) || before !== (yield* inspect)) {
-        return yield* Effect.fail("Application content or installation references changed.")
+        return yield* new ReviewChanged({ message: "Application content or installation references changed." })
       }
       yield* query(core, `ALTER DATABASE ${target} ALLOW_CONNECTIONS false;\n`)
     }).pipe(Effect.onExit((exit) =>

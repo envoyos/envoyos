@@ -178,6 +178,6 @@ it.effect("checks the release of every active app, not only the first", () =>
     assert.strictEqual(yield* fs.readFileString("probes"), "cp\ncp\n")
 
     yield* verify([first, { ...second, digest: "0".repeat(64) }]).pipe(
-      expectFailure("Application release mismatch. Restore the matching kit.")
+      expectFailure({ _tag: "ReleaseRejected", reason: "Mismatch" })
     )
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

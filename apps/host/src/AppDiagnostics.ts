@@ -14,6 +14,7 @@ import { container } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active } from "./AppState.ts"
 import { docker } from "./Docker.ts"
+import { HostStateInvalid, ReviewChanged } from "./HostError.ts"
 import { write } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 
@@ -21,9 +22,13 @@ const Attempts = Schema.Struct({ count: Schema.Int, next: Schema.Int })
 
 const attempts = Effect.fnUntraced(function*(path: string) {
   const fs = yield* FileSystem.FileSystem
+  const unreadable = () => new HostStateInvalid({ message: "Cannot read the app restart attempts.", file: path })
 
-  return (yield* fs.exists(path))
-    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Attempts))(yield* fs.readFileString(path))
+  return (yield* fs.exists(path).pipe(Effect.mapError(unreadable)))
+    ? yield* fs.readFileString(path).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Attempts))),
+      Effect.mapError(unreadable)
+    )
     : { count: 0, next: 0 }
 })
 
@@ -67,7 +72,7 @@ export const inspectApp = Effect.fnUntraced(function*(
   if (
     !current?.app.managed || current.app.project !== host.project || current.app.id !== app.id ||
     current.app.slug !== app.slug || current.app.static
-  ) return yield* Effect.fail("Application deployment changed.")
+  ) return yield* new ReviewChanged({ message: "The application deployment changed. Refresh and try again." })
 
   const profile = current.app.database
   const limits = yield* resourceLimits(path, profile)
@@ -79,7 +84,10 @@ export const inspectApp = Effect.fnUntraced(function*(
   const now = yield* Clock.currentTimeMillis
   const reason = diagnosis(sample, now)
 
-  if (app.status === "active" && !app.sleeping && !(yield* fs.exists(path + "/stopped"))) {
+  const stopped = yield* fs.exists(path + "/stopped").pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the app state.", file: path + "/stopped" }))
+  )
+  if (app.status === "active" && !app.sleeping && !stopped) {
     if (!app.running) {
       issues.set(
         "app." + app.slug,
@@ -95,7 +103,11 @@ export const inspectApp = Effect.fnUntraced(function*(
         "app." + app.slug,
         app.slug + " is running but its public health check failed. Check routes and logs."
       )
-    } else if (retry.count > 0 && now >= retry.next) yield* fs.remove(file, { force: true })
+    } else if (retry.count > 0 && now >= retry.next) {
+      yield* fs.remove(file, { force: true }).pipe(
+        Effect.mapError(() => new HostStateInvalid({ message: "Cannot reset the app restart attempts.", file }))
+      )
+    }
 
     if (app.running && sample && !reason) {
       if (sample.worker === "stopped" || sample.worker === "unavailable") {

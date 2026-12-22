@@ -10,6 +10,7 @@ import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"
 import { psql } from "./Docker.ts"
+import { DockerFailed, HostStateInvalid, ReleaseRejected } from "./HostError.ts"
 
 const compose = Schema.fromJsonString(Schema.Struct({
   services: Schema.Struct({ app: Schema.Struct({ environment: Schema.Struct({ DATABASE_POOL_MAX: Schema.String }) }) })
@@ -20,13 +21,20 @@ export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: str
   const fs = yield* FileSystem.FileSystem
   const { release } = yield* readSigned(dir + "/release.json")
   if (release.image !== app.image || release.manifest.id !== app.slug || release.version !== app.version) {
-    return yield* Effect.fail("Restore the deployment kit matching this application.")
+    return yield* new ReleaseRejected({
+      message: "Restore the deployment kit matching this application.",
+      reason: "Mismatch"
+    })
   }
   const profile = release.manifest.database
   const expected = staged ?? (yield* resourceLimits(dir + "/..", profile)).connections
   const issue = poolProblem(profile, expected)
-  if (issue) return yield* Effect.fail(issue)
-  const spec = yield* Schema.decodeUnknownEffect(compose)(yield* fs.readFileString(dir + "/compose.json"))
+  if (issue) return yield* issue
+  const file = dir + "/compose.json"
+  const spec = yield* fs.readFileString(file).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(compose)),
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the app Compose file.", file }))
+  )
   const actual = yield* psql(
     postgres,
     "postgres",
@@ -34,7 +42,10 @@ export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: str
     { user: "postgres" }
   )
   if (actual !== String(expected) || spec.services.app.environment.DATABASE_POOL_MAX !== actual) {
-    return yield* Effect.fail("Database limit mismatch. Restore the matching kit and PostgreSQL point before starting.")
+    return yield* new ReleaseRejected({
+      message: "Database limit mismatch. Restore the matching kit and PostgreSQL point before starting.",
+      reason: "Mismatch"
+    })
   }
 })
 
@@ -46,7 +57,14 @@ export const activate = Effect.fnUntraced(
     // Stop and disable remove the bridge. Compose can reuse a detached container with the same config.
     const recreate = app.managed ? ["--force-recreate"] : []
     yield* runCompose(dir, app, "up", "-d", ...recreate, "--wait", "--wait-timeout", String(seconds)).pipe(
-      Effect.mapError(() => "Startup failed. Check the runtime database, migration journal and issuer.")
+      Effect.mapError((error) =>
+        new DockerFailed({
+          message: "Startup failed. Check the runtime database, migration journal and issuer.",
+          command: error.command,
+          reason: error.reason,
+          exitCode: error.exitCode
+        })
+      )
     )
     if (app.managed) yield* route(host, app, pending ? "probe" : true)
   }

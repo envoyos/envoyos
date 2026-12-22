@@ -11,6 +11,7 @@ import { databaseName } from "./AppDatabase.ts"
 import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
 import { composeService, docker, psql } from "./Docker.ts"
+import { HostStateInvalid, RecoveryRefused, ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 import { staticFiles } from "./StaticBundle.ts"
 
@@ -100,22 +101,29 @@ PORT=4100
   )
   yield* docker(["exec", id, "node", "--input-type=module", "-e", check, app.slug, app.version]).pipe(
     Effect.retry({ times: 20, schedule: Schedule.spaced("1 second") }),
-    Effect.mapError(() => "The recovered application did not answer its private health check.")
+    Effect.mapError(() =>
+      new RemoteUnavailable({
+        message: "The recovered application did not answer its private health check.",
+        url: "http://127.0.0.1:4100/health"
+      })
+    )
   )
 }, Effect.scoped)
 
 /** @internal */
 export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, snapshot: string, dokploy = false) {
   if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !/^[a-f0-9]{64}$/.test(snapshot)) {
-    return yield* Effect.fail("Invalid recovery project or snapshot.")
+    return yield* new RecoveryRefused({ message: "Invalid recovery project or snapshot.", reason: "Mismatch" })
   }
   const network = project + (dokploy ? "_private" : "_database")
   if ((yield* docker(["network", "inspect", network, "--format", "{{.Internal}}"])) !== "true") {
-    return yield* Effect.fail("Recovery requires a private database network.")
+    return yield* new RecoveryRefused({ message: "Recovery requires a private database network.", reason: "Unfenced" })
   }
   const directory = (dokploy ? "" : "state/managed/") + "state/applications/" + project
   const postgres = yield* composeService(project, "postgres")
-  if (!/^[a-f0-9]{64}$/.test(postgres)) return yield* Effect.fail("Expected one recovered database.")
+  if (!/^[a-f0-9]{64}$/.test(postgres)) {
+    return yield* new HostStateInvalid({ message: "Expected one recovered database." })
+  }
   const result = yield* psql(
     postgres,
     "workspace",
@@ -127,7 +135,9 @@ export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, s
     { user: "postgres" }
   )
   const [point, rows] = result.split("\n")
-  if (point !== snapshot) return yield* Effect.fail("Expected the selected isolated recovery point.")
+  if (point !== snapshot) {
+    return yield* new RecoveryRefused({ message: "Expected the selected isolated recovery point.", reason: "Mismatch" })
+  }
 
   const verifyOne = Effect.fnUntraced(function*(row: typeof registrations.Type[number]) {
     const current = yield* active(directory + "/" + row.id)
@@ -139,11 +149,17 @@ export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, s
       release.image !== app.image || release.version !== app.version || release.manifest.id !== app.slug ||
       Boolean(app.static) !== (release.manifest.profile === "static")
     ) {
-      return yield* Effect.fail("Application release mismatch. Restore the matching kit.")
+      return yield* new ReleaseRejected({
+        message: "Application release mismatch. Restore the matching kit.",
+        reason: "Mismatch"
+      })
     }
     yield* (app.static ? staticProbe(app.image) : probe(postgres, dir, app, network))
   })
 
   // Sequential, because the probes share the restored cluster's connection budget.
-  yield* Effect.forEach(yield* Schema.decodeUnknownEffect(registrations)(rows), verifyOne, { discard: true })
+  const installed = yield* Schema.decodeUnknownEffect(registrations)(rows).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "The recovered cluster lists unreadable installations." }))
+  )
+  yield* Effect.forEach(installed, verifyOne, { discard: true })
 })

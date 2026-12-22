@@ -9,7 +9,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { presets } from "@envoyos/protocol/DiagnosticsHost"
 import { migration as outboxMigration } from "@envoyos/runtime/Outbox"
-import { Config, Console, Effect, FileSystem, Schema } from "effect"
+import { Config, Console, Effect, FileSystem, Predicate, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
 import { attach, Deployment, detach, migrate, render } from "../src/AppCompose.ts"
@@ -237,13 +237,11 @@ Effect.gen(function*() {
   const restore = { action: "restore", slug, id, revision: 1, point, confirm: slug } as const
   assert.equal(JSON.stringify(yield* points(host)).includes("TIDE_EXTENSION_ORIGIN"), false)
   assert.equal((yield* Effect.flip(replace(pg, other, point)))._tag, "RecoveryRefused")
-  assert.match(
-    String(yield* Effect.flip(runPoint(host, { ...restore, confirm: "other" }, randomUUID()))),
-    /Type the exact application name/
+  assert.ok(
+    Predicate.isTagged(yield* Effect.flip(runPoint(host, { ...restore, confirm: "other" }, randomUUID())), "HostUsage")
   )
-  assert.match(
-    String(yield* Effect.flip(runPoint(host, { ...restore, revision: 2 }, randomUUID()))),
-    /Refresh the active application/
+  assert.ok(
+    Predicate.isTagged(yield* Effect.flip(runPoint(host, { ...restore, revision: 2 }, randomUUID())), "ReviewChanged")
   )
   yield* writeText(dir + "/settings.env", managed)
   yield* query(db, "INSERT INTO rehearsal VALUES (2);", db)

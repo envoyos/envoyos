@@ -11,6 +11,7 @@ import { Effect, FileSystem, Schema } from "effect"
 import { databaseName } from "./AppDatabase.ts"
 import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
+import { CapacityExceeded, HostBusy, HostStateInvalid, ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 
 /** @internal */
@@ -68,17 +69,31 @@ export function workload(app: Deployment) {
 export const resourceLimits = Effect.fnUntraced(function*(path: string, profile?: Deployment["database"]) {
   const fs = yield* FileSystem.FileSystem
   const file = path + "/resources.json"
-  if (!(yield* fs.exists(file))) {
+  const unreadable = () => new HostStateInvalid({ message: "Cannot read the app resource limits.", file })
+  if (!(yield* fs.exists(file).pipe(Effect.mapError(unreadable)))) {
     return { ...presets.Standard, connections: profile?.recommended ?? presets.Standard.connections }
   }
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ResourceLimits))(yield* fs.readFileString(file))
+  return yield* fs.readFileString(file).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ResourceLimits))),
+    Effect.mapError(unreadable)
+  )
 })
 
 /** @internal */
 export function poolProblem(profile: Deployment["database"], connections: number) {
-  if (!profile) return "Review rejected. Choose a release with signed database requirements."
+  if (!profile) {
+    return new ReleaseRejected({
+      message: "Review rejected. Choose a release with signed database requirements.",
+      reason: "Version"
+    })
+  }
   if (connections < profile.minimum) {
-    return "Plan rejected. Raise the pool to at least " + profile.minimum + " connections before applying this release."
+    return new CapacityExceeded({
+      message: "Plan rejected. Raise the pool to at least " + profile.minimum +
+        " connections before applying this release.",
+      required: profile.minimum,
+      available: connections
+    })
   }
 }
 
@@ -86,7 +101,7 @@ export function poolProblem(profile: Deployment["database"], connections: number
 export const admitPool = Effect.fnUntraced(function*(path: string, profile: Deployment["database"]) {
   const limits = yield* resourceLimits(path, profile)
   const issue = poolProblem(profile, limits.connections)
-  if (issue) return yield* Effect.fail(issue)
+  if (issue) return yield* issue
   return limits
 })
 
@@ -190,9 +205,13 @@ export const runCompose = (path: string, app: Deployment, ...args: Array<string>
 /** @internal */
 export const members = Effect.fnUntraced(function*(network: string, project: string) {
   const owner = yield* docker(["network", "inspect", network, "--format", "{{index .Labels \"envoyos.project\"}}"])
-  if (owner !== project) return yield* Effect.fail("Another deployment owns this network.")
+  if (owner !== project) {
+    return yield* new HostStateInvalid({ message: "Another deployment owns the network " + network + "." })
+  }
   const internal = yield* docker(["network", "inspect", network, "--format", "{{.Internal}}"])
-  if (internal !== "true") return yield* Effect.fail("Expected an isolated application network.")
+  if (internal !== "true") {
+    return yield* new HostStateInvalid({ message: "Expected an isolated application network for " + network + "." })
+  }
   return yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
 })
 
@@ -205,7 +224,12 @@ export const attach = Effect.fn("Applications.attach")(function*(postgres: strin
   const attached = yield* members(network, app.project)
   if (
     !Object.hasOwn(
-      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)))(attached),
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)))(attached)
+        .pipe(
+          Effect.mapError(() =>
+            new HostStateInvalid({ message: "Docker listed unreadable members for " + network + "." })
+          )
+        ),
       postgres
     )
   ) {
@@ -224,15 +248,23 @@ export const detach = Effect.fn("Applications.detach")(function*(postgres: strin
 
 /** @internal */
 export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: Deployment) {
+  const url = app.origin + "/health"
   const response = yield* Effect.tryPromise({
     try: (signal) =>
-      fetch(app.origin + "/health", {
+      fetch(url, {
         redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
       }),
-    catch: () => "Check the application's DNS, TLS and reverse proxy."
+    catch: () =>
+      new RemoteUnavailable({ message: "The application did not answer. Check its DNS, TLS and reverse proxy.", url })
   })
-  if (!response.ok) return yield* Effect.fail("Application health check returned " + response.status)
+  if (!response.ok) {
+    return yield* new RemoteUnavailable({
+      message: "The application health check returned HTTP " + response.status + ".",
+      url,
+      status: response.status
+    })
+  }
   const body = yield* Effect.tryPromise({
     try: async () => {
       if (!response.body) return null
@@ -251,7 +283,7 @@ export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: 
       }
       return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown
     },
-    catch: () => "Invalid application health response."
+    catch: () => new RemoteUnavailable({ message: "The application returned an invalid health response.", url })
   })
   if (
     !Schema.is(
@@ -263,7 +295,10 @@ export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: 
       })
     )(body)
   ) {
-    return yield* Effect.fail("Unexpected identity or version at the application origin.")
+    return yield* new ReleaseRejected({
+      message: "Unexpected identity or version at the application origin.",
+      reason: "Mismatch"
+    })
   }
 })
 
@@ -273,14 +308,20 @@ const migrationBusy = "Another app is migrating on this cluster. Retry after it 
 export const migrationSlot = Effect.fnUntraced(function*(postgres: string) {
   // Docker retains the name if the host CLI dies while the runner is still using its connections.
   const cluster = yield* docker(["inspect", "--type", "container", "--format", "{{.Id}}", postgres])
-  if (!/^[a-f0-9]{64}$/.test(cluster)) return yield* Effect.fail("Cannot identify the PostgreSQL container.")
+  if (!/^[a-f0-9]{64}$/.test(cluster)) {
+    return yield* new HostStateInvalid({ message: "Cannot identify the PostgreSQL container." })
+  }
   const slot = "envoyos-migration-" + cluster
   const occupied = docker(["ps", "-aq", "--filter", "name=^/" + slot + "$"])
-  if (yield* occupied) return yield* Effect.fail(migrationBusy)
+  if (yield* occupied) return yield* new HostBusy({ message: migrationBusy, operation: "migrate" })
   const fits = yield* psql(postgres, "postgres", `SELECT available >= 0 FROM (${budgetSql}) AS capacity;\n`, {
     user: "postgres"
   })
-  if (fits !== "t") return yield* Effect.fail("PostgreSQL is over budget. Reduce app pool limits before migrating.")
+  if (fits !== "t") {
+    return yield* new CapacityExceeded({
+      message: "PostgreSQL is over budget. Reduce app pool limits before migrating."
+    })
+  }
   return { slot, occupied }
 })
 
@@ -318,8 +359,8 @@ export const migrate = Effect.fn("Applications.migrate")(
       "dist/server/Migrate.js"
     ], { timeout: "30 minutes" }).pipe(Effect.catch((error) => Effect.gen(function*() {
       // A second install can win between the advisory check and Docker's atomic name allocation.
-      if (yield* occupied) return yield* Effect.fail(migrationBusy)
-      return yield* Effect.fail(error)
+      if (yield* occupied) return yield* new HostBusy({ message: migrationBusy, operation: "migrate" })
+      return yield* error
     })))
     yield* psql(postgres, name, `REVOKE INSERT, UPDATE, DELETE ON public.app_migrations FROM ${name};\n`, {
       user: "postgres"

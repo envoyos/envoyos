@@ -8,6 +8,7 @@ import { Effect, FileSystem } from "effect"
 import { type Deployment, workload } from "./AppCompose.ts"
 import { readSigned } from "./AppRelease.ts"
 import { docker } from "./Docker.ts"
+import { HostStateInvalid, HostUsage, RemoteUnavailable, ReviewChanged } from "./HostError.ts"
 import { write } from "./Installation.ts"
 
 const inspect = (image: string) => docker(["image", "inspect", "--format", "{{.Size}}", image])
@@ -19,12 +20,14 @@ export const fetchImage = Effect.fnUntraced(function*(image: string) {
     yield* inspect(image).pipe(Effect.catch(() =>
       docker(["pull", image], { timeout: "10 minutes" }).pipe(
         Effect.andThen(inspect(image)),
-        Effect.mapError(() => "Image download failed. Verify registry access.")
+        Effect.mapError(() =>
+          new RemoteUnavailable({ message: "Image download failed. Verify registry access.", url: image })
+        )
       )
     ))
   )
   if (!Number.isSafeInteger(size) || size <= 0 || size > 2 * 1024 ** 3) {
-    return yield* Effect.fail("Choose an application image of at most 2 GiB.")
+    return yield* new HostUsage({ message: "Choose an application image of at most 2 GiB." })
   }
 })
 
@@ -36,7 +39,10 @@ export const retainVersion = Effect.fnUntraced(
     const { signed, release, digest } = yield* readSigned(previous.dir + "/release.json")
     const { app } = previous
     if (release.image !== app.image || release.manifest.id !== app.slug || release.version !== app.version) {
-      return yield* Effect.fail("Previous release does not match the installation.")
+      return yield* new HostStateInvalid({
+        message: "The previous release does not match the installation.",
+        file: previous.dir + "/release.json"
+      })
     }
 
     // A settings or permissions change must not displace the last distinct version.
@@ -50,7 +56,7 @@ export const retainVersion = Effect.fnUntraced(
     const id = yield* docker(["image", "ls", "--no-trunc", "--quiet", name])
     if (!id) yield* docker(["image", "tag", app.image, name])
     else if (id !== (yield* docker(["image", "inspect", "--format", "{{.Id}}", app.image]))) {
-      return yield* Effect.fail("The rollback image tag has changed.")
+      return yield* new ReviewChanged({ message: "The rollback image tag has changed." })
     }
     yield* write(dir + "/rollback.json", signed)
   }
@@ -60,10 +66,15 @@ export const retainVersion = Effect.fnUntraced(
 export const previousVersion = Effect.fnUntraced(function*(dir: string, app: Deployment) {
   const fs = yield* FileSystem.FileSystem
   const file = dir + "/rollback.json"
-  if (!(yield* fs.exists(file))) return
+  const exists = yield* fs.exists(file).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the rollback release.", file }))
+  )
+  if (!exists) return
 
   const prior = yield* readSigned(file)
-  if (prior.release.manifest.id !== app.slug) return yield* Effect.fail("Wrong rollback application.")
+  if (prior.release.manifest.id !== app.slug) {
+    return yield* new HostStateInvalid({ message: "The rollback release belongs to another application.", file })
+  }
 
   return prior
 })
@@ -77,7 +88,7 @@ export const forgetVersion = Effect.fnUntraced(function*(dir: string, app: Deplo
   const id = yield* docker(["image", "ls", "--no-trunc", "--quiet", name])
   if (!id) return
   const source = yield* docker(["image", "inspect", "--format", "{{.Id}}", previous.release.image])
-  if (id !== source) return yield* Effect.fail("The rollback image tag has changed.")
+  if (id !== source) return yield* new ReviewChanged({ message: "The rollback image tag has changed." })
 
   yield* docker(["image", "rm", name])
 })

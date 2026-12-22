@@ -7,6 +7,8 @@ import { secretHex } from "@envoyos/crypto/Random"
 import type { Review } from "@envoyos/protocol/Agent"
 import { Effect, FileSystem } from "effect"
 
+import { HostStateInvalid, HostUsage } from "./HostError.ts"
+
 type Fields = typeof Review.Type["fields"]
 
 /** @internal */
@@ -39,9 +41,12 @@ function valid(field: Fields[number], value: string) {
 export const saved = Effect.fnUntraced(function*(dir?: string) {
   const fs = yield* FileSystem.FileSystem
 
-  if (!dir || !(yield* fs.exists(dir + "/settings.env"))) return {}
+  if (!dir) return {}
+  const file = dir + "/settings.env"
+  const unreadable = () => new HostStateInvalid({ message: "Cannot read the app settings.", file })
+  if (!(yield* fs.exists(file).pipe(Effect.mapError(unreadable)))) return {}
 
-  const lines = (yield* fs.readFileString(dir + "/settings.env")).split("\n").filter(Boolean)
+  const lines = (yield* fs.readFileString(file).pipe(Effect.mapError(unreadable))).split("\n").filter(Boolean)
 
   return Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]))
 })
@@ -50,14 +55,14 @@ export const saved = Effect.fnUntraced(function*(dir?: string) {
 export const environment = Effect.fnUntraced(
   function*(fields: Fields, previous: Readonly<Record<string, string>>, values: Readonly<Record<string, string>>) {
     if (Object.keys(values).some((key) => !fields.some((field) => field.key === key))) {
-      return yield* Effect.fail("Unknown setting.")
+      return yield* new HostUsage({ message: "Choose settings this app declares." })
     }
 
     const lines = []
 
     for (const field of fields) {
       if ((field.generated || field.kind === "extension-origin") && Object.hasOwn(values, field.key)) {
-        return yield* Effect.fail("The host sets " + field.key + ".")
+        return yield* new HostUsage({ message: "The host sets " + field.key + "." })
       }
 
       const value = values[field.key] ?? previous[field.key] ??
@@ -68,7 +73,7 @@ export const environment = Effect.fnUntraced(
       if (
         !value || !valid(field, value) ||
         /^(?:NODE|LD|ENVOYOS|DATABASE|DOCKER|COMPOSE|BUN|NPM|DYLD|SSL|OPENSSL|HTTP|HTTPS|ALL|NO)_/.test(field.key)
-      ) return yield* Effect.fail("Check the value for " + field.key + ".")
+      ) return yield* new HostUsage({ message: "Check the value for " + field.key + "." })
 
       lines.push(field.key + "=" + value + "\n")
     }

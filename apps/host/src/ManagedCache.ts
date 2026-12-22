@@ -5,17 +5,24 @@
  */
 import { Config, Effect, Schedule } from "effect"
 import { docker } from "./Docker.ts"
+import { DockerFailed, HostStateInvalid } from "./HostError.ts"
 
 // The host passes the signed release's pin to the agent, as it does for the Core images.
-const image = Config.NonEmptyString("VALKEY_IMAGE")
+const image = Config.NonEmptyString("VALKEY_IMAGE").pipe(
+  Effect.mapError(() => new HostStateInvalid({ message: "The agent lacks the signed VALKEY_IMAGE pin." }))
+)
 
 const networkState = Effect.fnUntraced(function*(project: string) {
   const name = project + "_managed_cache"
   const label = "com.envoyos.cache=" + project
   const network = yield* docker(["network", "ls", "--filter", "label=" + label, "--format", "{{.Name}}"])
-  if (network && network !== name) return yield* Effect.fail("Ambiguous private cache network.")
+  if (network && network !== name) {
+    return yield* new HostStateInvalid({ message: "Another network carries the private cache label " + label + "." })
+  }
   const container = yield* docker(["ps", "-a", "--filter", "label=" + label, "--format", "{{.Names}}"])
-  if (container && container !== name) return yield* Effect.fail("Ambiguous private cache container.")
+  if (container && container !== name) {
+    return yield* new HostStateInvalid({ message: "Another container carries the private cache label " + label + "." })
+  }
   return { name, label, network, container }
 })
 
@@ -34,7 +41,7 @@ export const provisionCache = Effect.fnUntraced(function*(project: string, serve
   const { name, label, network, container } = yield* networkState(project)
   if (!network) yield* docker(["network", "create", "--internal", "--label", label, name])
   if ((yield* docker(["network", "inspect", "--format", "{{.Internal}}", name])) !== "true") {
-    return yield* Effect.fail("Expected an internal cache network.")
+    return yield* new HostStateInvalid({ message: "Expected an internal network for the private cache " + name + "." })
   }
   if (!container) {
     yield* docker([
@@ -86,7 +93,13 @@ export const provisionCache = Effect.fnUntraced(function*(project: string, serve
 export const verifyCache = Effect.fnUntraced(function*(server: string) {
   yield* docker(["exec", server, "node", "apps/server/bundle/ProviderProbe.js", "cache"]).pipe(
     Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 3 }),
-    Effect.timeout("15 seconds")
+    Effect.timeoutOrElse({
+      duration: "15 seconds",
+      orElse: () =>
+        Effect.fail(
+          new DockerFailed({ message: "The private cache probe timed out.", command: "exec", reason: "Timeout" })
+        )
+    })
   )
 })
 

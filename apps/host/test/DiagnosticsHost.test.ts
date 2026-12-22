@@ -74,8 +74,8 @@ it("rejects unsafe plans and contradictory signed reservations", () => {
   for (const change of [{ minimum: 2 }, { recommended: 4 }, { recommended: 65 }, { listeners: -1 }, { workflows: 4 }]) {
     assert.isFalse(Schema.is(Deployment.fields.database)({ ...profile, ...change }))
   }
-  assert.isString(poolProblem(undefined, 12))
-  for (const limit of [1, 2, 3, 4]) assert.isString(poolProblem(profile, limit))
+  assert.strictEqual(poolProblem(undefined, 12)?._tag, "ReleaseRejected")
+  for (const limit of [1, 2, 3, 4]) assert.strictEqual(poolProblem(profile, limit)?._tag, "CapacityExceeded")
   for (const limit of [5, 8, 12]) assert.isUndefined(poolProblem(profile, limit))
 })
 

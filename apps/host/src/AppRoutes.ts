@@ -8,6 +8,7 @@ import { Effect, Schema } from "effect"
 import { applicationProxy, type Deployment, members, workload } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { composeService, docker } from "./Docker.ts"
+import { HostStateInvalid } from "./HostError.ts"
 import { managedLabel } from "./RouteProof.ts"
 import { removeStatic, stageStatic, staticReady } from "./StaticApp.ts"
 
@@ -18,7 +19,9 @@ export const reload =
 /** @internal */
 export const container = Effect.fnUntraced(function*(app: Deployment, all = false) {
   const output = yield* composeService(workload(app), "app", { all })
-  if (!/^[0-9a-f]{64}$/.test(output)) return yield* Effect.fail("Expected one application container.")
+  if (!/^[0-9a-f]{64}$/.test(output)) {
+    return yield* new HostStateInvalid({ message: "Expected one container for " + app.slug + "." })
+  }
   return output
 })
 
@@ -73,7 +76,9 @@ export const route = Effect.fn("Host.route")(
   function*(host: OperatorHost, app: Deployment, enabled: boolean | "prepare" | "probe") {
     const label = managedLabel(host.domain, app.origin)
     if (!label || app.project !== host.project || !host.managed || !app.managed || app.issuer !== host.issuer) {
-      return yield* Effect.fail("Invalid managed origin.")
+      return yield* new HostStateInvalid({
+        message: "The managed origin " + app.origin + " does not belong to this host."
+      })
     }
     const edge = yield* host.edge
     const name = workload(app)
@@ -103,12 +108,16 @@ export const route = Effect.fn("Host.route")(
       Object.keys(
         yield* Schema.decodeUnknownEffect(
           Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json))
-        )(attached)
+        )(attached).pipe(
+          Effect.mapError(() =>
+            new HostStateInvalid({ message: "Docker listed unreadable members for " + network + "." })
+          )
+        )
       ) :
       []
     const others = ids.filter((id) => id !== edge)
     if (others.length > 1 || (others.length === 1 && others[0] !== (yield* container(app, true)))) {
-      return yield* Effect.fail("Unexpected routing network member.")
+      return yield* new HostStateInvalid({ message: "Unexpected member on the routing network " + network + "." })
     }
     if (!enabled) {
       yield* docker(["exec", edge, "sh", "-ec", "rm -f \"$1\" \"$2\"; " + reload, "sh", path, internal])
@@ -129,7 +138,9 @@ export const route = Effect.fn("Host.route")(
       "{{if .Internal}}{{(index .IPAM.Config 0).Subnet}}{{end}}"
     ])
     if (!/^([0-9]{1,3}\.){3}[0-9]{1,3}\/[0-9]{1,2}$/.test(subnet)) {
-      return yield* Effect.fail("Expected an internal application network with an IPv4 subnet.")
+      return yield* new HostStateInvalid({
+        message: "Expected an internal application network with an IPv4 subnet for " + network + "."
+      })
     }
     const address = app.id + ".issuer.invalid"
     if (!attached.includes(edge)) {

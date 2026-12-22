@@ -886,15 +886,15 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       yield* retainVersion(next, { app, dir }, update.digest)
       assert.strictEqual((yield* previousVersion(next, app))?.digest, signed.digest)
 
-      yield* environment(fields, {}, { NODE_OPTIONS: "bad" }).pipe(expectFailure("Unknown setting."))
+      yield* environment(fields, {}, { NODE_OPTIONS: "bad" }).pipe(expectFailure({ _tag: "HostUsage" }))
       yield* environment(fields, previous, { TIDE_AUDIT_IP_SALT: "" }).pipe(
-        expectFailure("The host sets TIDE_AUDIT_IP_SALT.")
+        expectFailure({ _tag: "HostUsage", message: "The host sets TIDE_AUDIT_IP_SALT." })
       )
       yield* environment(fields, previous, { TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "b".repeat(32) }).pipe(
-        expectFailure("The host sets TIDE_EXTENSION_ORIGIN.")
+        expectFailure({ _tag: "HostUsage", message: "The host sets TIDE_EXTENSION_ORIGIN." })
       )
       yield* environment([{ ...fields[0], extensionId: "b".repeat(32) }], previous, {}).pipe(
-        expectFailure("Check the value for TIDE_EXTENSION_ORIGIN.")
+        expectFailure({ _tag: "HostUsage", message: "Check the value for TIDE_EXTENSION_ORIGIN." })
       )
     }))
 

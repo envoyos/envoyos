@@ -9,6 +9,7 @@ import {
   type DomainRequest,
   DomainStatus,
   hostsFor,
+  nextDomainStage,
   pendingDomain,
   problem
 } from "@envoyos/protocol/Domains"
@@ -229,13 +230,14 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
     entry.status.revision !== input.revision || entry.decision !== "open"
   ) return yield* Effect.fail("This domain review has changed. Refresh Settings.")
   const { status } = entry
-  if (input.step === "cancel" || status.expires <= now) return yield* rollback(host, entry)
-  if (input.step === "confirm" && status.stage === "verify") {
+  const next = nextDomainStage(status, input.step, now)
+  if (next === "rolledBack") return yield* rollback(host, entry)
+  if (next === "confirmed") {
     yield* prove(host, status)
     yield* finish(host, yield* save({ ...entry, decision: "commit" }, { message: "Completing the move." }))
     return
   }
-  if (input.step === "activate" && status.stage === "ready") {
+  if (next === "verify") {
     yield* prove(host, status)
     if (!Schema.toEquivalence(Schema.Array(AppRoute))(yield* inventory(host), entry.apps)) {
       return yield* Effect.fail("Installed applications changed. Cancel and start again.")
@@ -261,10 +263,7 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
     })
     return
   }
-  if (
-    status.stage !== "verify" && status.stage !== "switching" && (input.step === "check" ||
-      (input.step === "approve" && status.changes.length && !status.approved))
-  ) return yield* check(host, entry, input.step === "approve")
+  if (next === "ready") return yield* check(host, entry, input.step === "approve")
   return yield* Effect.fail("This step is unavailable. Refresh Settings.")
 })
 

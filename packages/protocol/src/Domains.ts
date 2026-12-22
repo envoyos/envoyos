@@ -187,3 +187,48 @@ export function problem(before: Address, next: Address, labels: ReadonlyArray<st
 export function pendingDomain(status: DomainStatus | undefined) {
   return status && status.stage !== "confirmed" && status.stage !== "rolledBack" ? status : undefined
 }
+
+/**
+ * A step an owner sends for a move already staged: every `DomainRequest` step except `stage`.
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
+export type DomainStep = Exclude<DomainRequest, { readonly step: "stage" }>["step"]
+
+/**
+ * Where a move stands.
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
+export type DomainStage = DomainStatus["stage"]
+
+/**
+ * The stage `step` takes a pending move to at `now`, or `undefined` when the move refuses it. The host runs the
+ * work behind each answer and the Console preview rehearses it, so both follow the same rules:
+ *
+ * - `cancel`, or any step once the move expired, rolls it back.
+ * - `confirm` finishes a move waiting in `verify`.
+ * - `activate` switches a `ready` move and leaves it in `verify`.
+ * - `check`, and `approve` while proposed DNS changes wait for approval, run the DNS and HTTPS checks that end in
+ *   `ready`. A failed check keeps the stage it reached, and an automatic move whose records still need approval
+ *   stops in `dns`.
+ *
+ * ```ts
+ * import { nextDomainStage } from "@envoyos/protocol/Domains"
+ *
+ * if (nextDomainStage(status, "activate", Date.now()) === "verify") console.log("Ready to switch")
+ * ```
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
+export function nextDomainStage(status: DomainStatus, step: DomainStep, now: number): DomainStage | undefined {
+  if (!pendingDomain(status)) return
+  if (step === "cancel" || status.expires <= now) return "rolledBack"
+  if (step === "confirm") return status.stage === "verify" ? "confirmed" : undefined
+  if (step === "activate") return status.stage === "ready" ? "verify" : undefined
+  if (status.stage === "verify" || status.stage === "switching") return
+  if (step === "check" || (status.changes.length > 0 && !status.approved)) return "ready"
+}

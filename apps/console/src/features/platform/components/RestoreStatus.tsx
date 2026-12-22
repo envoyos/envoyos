@@ -5,9 +5,9 @@
  */
 import { restoreActive, type RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { bytes } from "../../../lib/collection.ts"
 import { humanize } from "../../../lib/humanize.ts"
 
 type Receipt = typeof RestoreReceipt.Type
@@ -33,6 +33,7 @@ export function RestoreStatus({ receipt, disabled, repair }: {
   disabled: boolean
   repair: () => void
 }) {
+  const format = useFormat()
   const { href } = useScreen()
   const { slug, stage, scheduled, removed, suppressed, uncertain, quarantined } = receipt
   const active = restoreActive(stage)
@@ -50,7 +51,7 @@ export function RestoreStatus({ receipt, disabled, repair }: {
           ? "Target generation " + receipt.candidate
           : "Generation " + receipt.generation + " → " + receipt.candidate}
         {receipt.requiredBytes > 0 && (
-          <span className="block">Allow {bytes(receipt.requiredBytes)} of free space.</span>
+          <span className="block">Allow {format.bytes(receipt.requiredBytes)} of free space.</span>
         )}
       </p>
       {(!active || scheduled + removed + suppressed > 0) && (

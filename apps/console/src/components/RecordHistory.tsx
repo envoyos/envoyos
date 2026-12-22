@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 
 import { useScreen } from "../hooks/useScreen.ts"
 import { type DisplayRecord, title } from "../lib/displayRecord.ts"
@@ -27,6 +28,7 @@ export function recordedHistory(entries: ReadonlyArray<DisplayRecord>) {
  * @since 0.0.1
  */
 export function RecordHistory({ entries }: { entries: ReadonlyArray<DisplayRecord> }) {
+  const format = useFormat()
   const { href } = useScreen()
   const history = recordedHistory(entries)
 
@@ -52,7 +54,9 @@ export function RecordHistory({ entries }: { entries: ReadonlyArray<DisplayRecor
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-medium">{String(heading)}</span>
                 <Status row={item} />
-                {typeof time === "number" && <time className="tabular-nums text-fg-muted">{display("at", time)}</time>}
+                {typeof time === "number" && (
+                  <time className="tabular-nums text-fg-muted">{display("at", time, format)}</time>
+                )}
               </div>
               <div className="flex flex-wrap gap-x-3 text-fg-muted">
                 {fields(item).filter(([key, value]) =>
@@ -61,7 +65,7 @@ export function RecordHistory({ entries }: { entries: ReadonlyArray<DisplayRecor
                     .includes(key)
                 ).map(([key, value]) => (
                   <span key={key} className="mt-1">
-                    <span>{humanize(key)}</span> {display(key, value)}
+                    <span>{humanize(key)}</span> {display(key, value, format)}
                   </span>
                 ))}
               </div>

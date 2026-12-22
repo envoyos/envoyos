@@ -54,7 +54,8 @@ function ShareActivity({ share }: { share: Share }) {
 }
 
 function ShareReview({ row }: { row: Share }) {
-  const { scope, recipient } = shareTerms(row)
+  const format = useFormat()
+  const { scope, recipient } = shareTerms(row, format)
   const status = row.status
 
   return (
@@ -91,8 +92,8 @@ function ShareReview({ row }: { row: Share }) {
  * @since 0.0.1
  */
 export function SharesScreen() {
-  const { view, href } = useScreen()
   const format = useFormat()
+  const { view, href } = useScreen()
 
   return (
     <QueryState atom={sharesAtom(view.before)} name="shares" pending={<AccessSkeleton />}>
@@ -116,7 +117,7 @@ export function SharesScreen() {
             }
           >
             {(row) => {
-              const { access, recipient } = shareTerms(row)
+              const { access, recipient } = shareTerms(row, format)
               const Icon = row.resource === "drop"
                 ? UploadIcon
                 : row.resource === "document"
@@ -185,8 +186,8 @@ export function SharesScreen() {
                       <StatusValue name={row.status} />
                       <span className="text-fg-muted">
                         {row.revoked !== null
-                          ? "Revoked " + display("revoked", row.revoked)
-                          : "Ends " + display("expires", row.expires)}
+                          ? "Revoked " + display("revoked", row.revoked, format)
+                          : "Ends " + display("expires", row.expires, format)}
                       </span>
                     </span>
                   </a>

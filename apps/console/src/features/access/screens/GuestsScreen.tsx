@@ -5,6 +5,7 @@
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { buttonVariants } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon, ClockIcon, UserPlusIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 
@@ -21,6 +22,7 @@ import { type Guest, guestState, isOngoing, needsReview } from "../model/access.
 import { guestList } from "../model/listings.ts"
 
 function Member({ row }: { row: Guest }) {
+  const format = useFormat()
   const now = Date.now()
   const state = guestState(row, now)
   const active = state === "Active"
@@ -59,7 +61,9 @@ function Member({ row }: { row: Guest }) {
                 {row.guest === null ? "Accept by" : isOngoing(row.expires) ? "Duration" : "Access ends"}
               </span>
               <span>
-                {row.guest === null ? display("redeemUntil", row.redeemUntil) : display("expires", row.expires)}
+                {row.guest === null
+                  ? display("redeemUntil", row.redeemUntil, format)
+                  : display("expires", row.expires, format)}
               </span>
             </span>
           </span>

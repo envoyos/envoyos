@@ -7,6 +7,7 @@ import type { Agent } from "@envoyos/protocol/Agent"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { CopyButton } from "@envoyos/ui/copy-button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import * as Icons from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { SearchField } from "@envoyos/ui/search-field"
@@ -111,6 +112,7 @@ function Inventory({ rows, host, loading = false }: {
   host?: typeof Agent.Type
   loading?: boolean
 }) {
+  const format = useFormat()
   const { href } = useScreen()
   const recheck = useAtomRefresh(infrastructureAtom)
   const checking = useAtomValue(infrastructureAtom).waiting
@@ -220,7 +222,7 @@ function Inventory({ rows, host, loading = false }: {
                 )}
                 {row.lastSuccess !== null && (
                   <span title={new Date(row.lastSuccess).toLocaleString()}>
-                    Last passed {display("checked", row.lastSuccess)}
+                    Last passed {display("checked", row.lastSuccess, format)}
                   </span>
                 )}
                 {apps && (

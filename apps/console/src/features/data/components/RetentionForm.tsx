@@ -93,9 +93,8 @@ function LastPass({ runs, category }: { runs: Status["runs"]; category: Run["cat
   return (
     <>
       <p className="text-fg-muted tabular-nums">
-        Last run {display("ranAt", pass.ranAt)}. {format.number(pass.deleted)} {pass.deleted === 1 ? "row" : "rows"}
-        {" "}
-        removed.
+        Last run {display("ranAt", pass.ranAt, format)}. {format.number(pass.deleted)}{" "}
+        {pass.deleted === 1 ? "row" : "rows"} removed.
       </p>
       <Unfinished runs={pass.unfinished} />
     </>

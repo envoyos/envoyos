@@ -1,4 +1,5 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 import { Fragment } from "react"
@@ -29,7 +30,8 @@ function groupRecords<Row>(
 }
 
 function Property<Row>({ row, column }: { row: Row; column: Column<Row> }) {
-  const value = caption(row, column)
+  const format = useFormat()
+  const value = caption(row, column, format)
   const custom = column.render?.(row, value)
   if (custom !== undefined) return custom
   if (value === "—") return <span>—</span>

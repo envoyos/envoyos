@@ -4,19 +4,20 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { StatusDistribution } from "@envoyos/ui/status-distribution"
 
 import { statusKind, StatusValue } from "../../../components/Status.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Conditions } from "../../../lib/collection.ts"
-import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import type { Run } from "../model/run.ts"
 import { pending } from "../model/runStatus.ts"
 
 function QueueAge({ runs }: { runs: ReadonlyArray<Run> }) {
   const { href } = useScreen()
   const now = useNow()
+  const format = useFormat()
 
   const waiting = runs.filter((run) => pending(run.status) && (run.due === undefined || run.due <= now))
   const oldest = waiting.toSorted((left, right) => left.created - right.created)[0]
@@ -31,7 +32,7 @@ function QueueAge({ runs }: { runs: ReadonlyArray<Run> }) {
     >
       Oldest pending
       <span className="font-medium tabular-nums text-fg">
-        {elapsedSeconds(Math.max(0, now - oldest.created) / 1000)}
+        {format.duration(now - oldest.created)}
       </span>
     </a>
   )

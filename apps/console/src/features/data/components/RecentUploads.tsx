@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { UploadIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
@@ -23,6 +24,7 @@ import { activityName } from "../model/uploadActivity.ts"
  * @since 0.0.1
  */
 export function RecentUploads({ scope }: { scope: string }) {
+  const format = useFormat()
   const { href } = useScreen()
   const atom = uploadsAtom("")
   const result = useAtomValue(atom)
@@ -59,7 +61,7 @@ export function RecentUploads({ scope }: { scope: string }) {
                 <a className="after:absolute after:inset-0" href={href("uploads", row.id)}>{activityName(row)}</a>
               </p>
               <p className="text-xs text-fg-muted">
-                {display("created", row.section === "Transfer" ? row.created : row.updated)}
+                {display("created", row.section === "Transfer" ? row.created : row.updated, format)}
               </p>
             </div>
             <StatusValue name={row.state} />

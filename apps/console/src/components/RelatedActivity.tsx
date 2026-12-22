@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { CalendarIcon, MonitorIcon, PlayIcon, type SystemIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { statusColor } from "@envoyos/ui/status"
@@ -108,6 +109,7 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
   retry: () => void
   id: string
 }) {
+  const format = useFormat()
   const section: Section = sections[page]
   const { Icon, time, Mark, strip = false, prefix = "" } = section
   const nameOf = section.name ?? title
@@ -167,7 +169,7 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
                   {row[time] != null && (
                     <p className="text-xs text-fg-muted">
                       {prefix}
-                      {display(time, row[time])}
+                      {display(time, row[time], format)}
                     </p>
                   )}
                 </div>

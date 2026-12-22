@@ -1,5 +1,6 @@
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { buttonVariants } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, RocketIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { useParams } from "@tanstack/react-router"
@@ -22,6 +23,7 @@ const links = [pageInfo("applications"), pageInfo("machines"), pageInfo("logs"),
  * @since 0.0.1
  */
 export function DeploymentScreen() {
+  const format = useFormat()
   const { href } = useScreen()
   const { deploymentId } = useParams({ from: "/_app/deployments/$deploymentId" })
   const deployments = Option.getOrElse(AsyncResult.value(useAtomValue(deploymentsAtom)), () => [])
@@ -43,7 +45,7 @@ export function DeploymentScreen() {
             </h3>
             {selected.updated !== undefined && (
               <p className="mt-1 text-xs text-fg-muted">
-                Updated {display("updated", selected.updated).replace(/^Today/, "today")}
+                Updated {display("updated", selected.updated, format).replace(/^Today/, "today")}
               </p>
             )}
           </div>

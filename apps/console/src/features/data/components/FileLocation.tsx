@@ -14,7 +14,6 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { bytes } from "../../../lib/collection.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { moveStorage, storagePlacementAtom } from "../atoms/storage.ts"
@@ -28,8 +27,8 @@ type Destination = "primary" | "local" | "release"
  * @since 0.0.1
  */
 export function FileLocation() {
-  const { href } = useScreen()
   const format = useFormat()
+  const { href } = useScreen()
   const result = useAtomValue(storagePlacementAtom)
   const refresh = useAtomRefresh(storagePlacementAtom)
   const move = useWrite(moveStorage)
@@ -78,7 +77,7 @@ export function FileLocation() {
         <p className="flex flex-wrap items-center gap-3 text-xs tabular-nums text-fg-muted" key={row.location}>
           <span className="font-medium text-fg">{location(row.location)}</span>
           <span>{row.files} {row.files === 1 ? "file" : "files"}</span>
-          <span>{bytes(row.bytes)}</span>
+          <span>{format.bytes(row.bytes)}</span>
         </p>
       ))}
       {moving && (

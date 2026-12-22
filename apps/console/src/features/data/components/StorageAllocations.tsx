@@ -10,7 +10,6 @@ import { ChevronRightIcon } from "@envoyos/ui/icons"
 
 import { StatGrid } from "../../../components/StatGrid.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { bytes } from "../../../lib/collection.ts"
 
 /**
  * Totals for the shown allocations, then one capacity bar per application.
@@ -19,8 +18,8 @@ import { bytes } from "../../../lib/collection.ts"
  * @since 0.0.1
  */
 export function StorageAllocations({ allocations }: { allocations: ReadonlyArray<typeof StorageAllocation.Type> }) {
-  const { href } = useScreen()
   const format = useFormat()
+  const { href } = useScreen()
   if (!allocations.length) return <p role="status" className="p-5 text-fg-muted">No storage allocations yet.</p>
 
   const total = (field: "bytes" | "reserved" | "retained" | "objects") =>
@@ -31,9 +30,9 @@ export function StorageAllocations({ allocations }: { allocations: ReadonlyArray
     <>
       <StatGrid
         items={[
-          { name: "Used", value: bytes(total("bytes")) },
-          { name: "Reserved", value: bytes(total("reserved")) },
-          { name: "Retained", value: bytes(total("retained")) },
+          { name: "Used", value: format.bytes(total("bytes")) },
+          { name: "Reserved", value: format.bytes(total("reserved")) },
+          { name: "Retained", value: format.bytes(total("retained")) },
           { name: "Objects", value: total("objects") }
         ]}
       />
@@ -67,14 +66,15 @@ export function StorageAllocations({ allocations }: { allocations: ReadonlyArray
                   {row.principals.map((person) => (
                     <p key={person.principal} className="mt-1 text-xs text-fg-muted font-normal whitespace-normal">
                       <span className="block font-medium wrap-anywhere">{person.principal}</span>
-                      {bytes(person.used)} used, {bytes(person.reserved)} reserved
+                      {format.bytes(person.used)} used, {format.bytes(person.reserved)} reserved
                     </p>
                   ))}
                 </div>
                 <div className="col-span-2 row-start-2 @min-[650px]:col-span-1 @min-[650px]:row-start-auto">
                   <div className="flex flex-wrap justify-between items-center gap-2 mb-2 text-xs tabular-nums">
                     <span>
-                      {bytes(used + reserved)} {limit > 0 && <span className="text-fg-muted">of {bytes(limit)}</span>}
+                      {format.bytes(used + reserved)}{" "}
+                      {limit > 0 && <span className="text-fg-muted">of {format.bytes(limit)}</span>}
                     </span>
                     <span className={limit && percent(used + reserved) >= 90 ? "text-warning-fg" : "text-fg-muted"}>
                       {limit ? Math.round(percent(used + reserved)) + "%" : "No allocation"}
@@ -86,8 +86,8 @@ export function StorageAllocations({ allocations }: { allocations: ReadonlyArray
                   </div>
                 </div>
                 <div className="hidden @min-[650px]:grid gap-1 text-right text-xs text-fg-muted tabular-nums">
-                  <span>{bytes(reserved)} reserved</span>
-                  <span>{bytes(row.retained)} retained</span>
+                  <span>{format.bytes(reserved)} reserved</span>
+                  <span>{format.bytes(row.retained)} retained</span>
                 </div>
                 <ChevronRightIcon className="text-icon-muted" size={14} />
               </a>

@@ -133,7 +133,7 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
   const rail = useRef<HTMLDivElement>(null)
   const lastRow = useRef<HTMLButtonElement | null>(null)
   const inspector = useRef<HTMLElement>(null)
-  const axis = useMemo(() => calendar(center, scale), [center, scale])
+  const axis = useMemo(() => calendar(center, scale, format), [center, scale, format])
   const today = axis.offset(now)
   const ticks = useMemo(() => legible(axis.ticks, today), [axis, today])
   const items: ReadonlyArray<Item<Row>> = keyedRows(rows).map(({ row, key }) => {

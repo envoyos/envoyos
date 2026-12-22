@@ -1,4 +1,5 @@
 import { AppIdentities, AppLabel } from "@envoyos/react-host/AppLabel"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { InfoIcon } from "@envoyos/ui/icons"
 import { Predicate } from "effect"
@@ -33,8 +34,9 @@ export function notificationTarget(resource: unknown) {
 
 /** @stability unstable */
 export function SampleStatus({ row, details }: { row: DisplayRecord; details?: string }) {
+  const format = useFormat()
   const label = typeof row.collectedAt === "number"
-    ? "Last updated " + display("at", row.collectedAt)
+    ? "Last updated " + display("at", row.collectedAt, format)
     : "Update time unavailable"
   return (
     <span className="inline-flex items-center gap-1">

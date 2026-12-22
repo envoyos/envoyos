@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { IllustrationPermissions } from "@envoyos/ui/illustrations/identity"
 import { IllustrationQueue } from "@envoyos/ui/illustrations/infrastructure"
 import { IllustrationProcessing } from "@envoyos/ui/illustrations/lifecycle"
@@ -94,7 +95,13 @@ export const approvalList: Listing<Approval> = {
   }
 }
 
-const scheduleColumn: Column<Schedule> = { id: "schedule", label: "Schedule", value: scheduleRule }
+// Filters and groups compare this text. A recurrence is a duration, which the owner's clock setting doesn't change.
+const recurrence = makeFormat(defaultFormatSettings)
+const scheduleColumn: Column<Schedule> = {
+  id: "schedule",
+  label: "Schedule",
+  value: (row) => scheduleRule(row, recurrence)
+}
 
 /**
  * The schedule list.

@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import {
   CalendarIcon,
   CheckCircle2,
@@ -48,6 +49,7 @@ interface Review {
 }
 
 function Release({ status }: { status: typeof installation.Type }) {
+  const format = useFormat()
   const { notify } = useScreen()
   const loading = useAtomValue(installationAtom).waiting
   const { submit, result, reset } = useWrite(requestRelease)
@@ -155,7 +157,7 @@ function Release({ status }: { status: typeof installation.Type }) {
             </div>
             <div>
               <dt>Last checked</dt>
-              <dd>{checkedAt ? display("checked", checkedAt) : "Never"}</dd>
+              <dd>{checkedAt ? display("checked", checkedAt, format) : "Never"}</dd>
             </div>
           </dl>
         </div>

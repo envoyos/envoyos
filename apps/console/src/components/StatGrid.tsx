@@ -1,3 +1,5 @@
+import { useFormat } from "@envoyos/ui/format-provider"
+
 import { useScreen } from "../hooks/useScreen.ts"
 import { type DisplayRecord, keyOf, title } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
@@ -5,6 +7,7 @@ import { SampleStatus } from "./RecordLinks.tsx"
 
 /** @stability unstable */
 export function StatGrid({ items: rows }: { items: ReadonlyArray<DisplayRecord> }) {
+  const format = useFormat()
   const { name } = useScreen()
   const items = rows.filter((row) => row.name !== "Last sample")
   if (!items.length) {
@@ -22,7 +25,7 @@ export function StatGrid({ items: rows }: { items: ReadonlyArray<DisplayRecord> 
               {row.freshness !== undefined && <SampleStatus row={row} />}
             </dt>
             <dd className="mt-2 wrap-anywhere text-xl tracking-tight font-medium tabular-nums">
-              {row.freshness === "unavailable" ? "—" : display(String(row.name), value)}
+              {row.freshness === "unavailable" ? "—" : display(String(row.name), value, format)}
             </dd>
             {row.freshness !== "unavailable" && typeof row.exactValue === "string" && (
               <dd className="mt-1 text-xs text-fg-muted tabular-nums">{row.exactValue}</dd>

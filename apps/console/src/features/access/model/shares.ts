@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Format } from "@envoyos/ui/format"
+
 import { display } from "../../../lib/displayValue.ts"
 import type { Share } from "./access.ts"
 
@@ -21,6 +23,6 @@ function recipient(share: Share) {
 }
 
 /** @internal */
-export function shareTerms(share: Share) {
-  return { scope: scope(share), access: display("actions", share.actions), recipient: recipient(share) }
+export function shareTerms(share: Share, format: Format) {
+  return { scope: scope(share), access: display("actions", share.actions, format), recipient: recipient(share) }
 }

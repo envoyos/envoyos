@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { useState } from "react"
 
 import { QueryState } from "../../../components/QueryState.tsx"
@@ -35,6 +36,7 @@ export function ErrorsScreen() {
 }
 
 function Errors({ errors: { summaries, reported, failures, unavailable } }: { errors: ErrorsPage }) {
+  const format = useFormat()
   const { view } = useScreen()
   const missing = unavailable.includes("Failed traces")
   const [operation, setOperation] = useState("")
@@ -58,7 +60,7 @@ function Errors({ errors: { summaries, reported, failures, unavailable } }: { er
               <p className="mt-1 text-lg font-medium tabular-nums wrap-anywhere">
                 {row.freshness === "unavailable"
                   ? <NotReported />
-                  : display(row.name, row.value)}
+                  : display(row.name, row.value, format)}
               </p>
               {row.freshness === "current" && (
                 <small className="text-fg-muted">{measurementScope(row, view.since)}</small>

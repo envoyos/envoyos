@@ -46,7 +46,8 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
   const timing = spanTiming(current, children)
   const related = parent ? [parent, ...children] : children
   const search = query.trim().toLowerCase()
-  const matches = (key: string, value: unknown) => (key + " " + display(key, value)).toLowerCase().includes(search)
+  const matches = (key: string, value: unknown) =>
+    (key + " " + display(key, value, format)).toLowerCase().includes(search)
   const attributes = fields(current).filter(([key, value]) => !["database", "id"].includes(key) && matches(key, value))
   const database = typeof current.database === "object" && current.database
     ? fields(current.database).filter(([key, value]) => matches("database " + key + " " + databaseLabels[key], value))
@@ -76,11 +77,11 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
         <dl className="grid grid-cols-2 gap-2">
           <div>
             <dt className="text-fg-muted">Start offset</dt>
-            <dd className="mt-1">{display("durationMs", Number(current.at) - start)}</dd>
+            <dd className="mt-1">{display("durationMs", Number(current.at) - start, format)}</dd>
           </div>
           <div>
             <dt className="text-fg-muted">Duration</dt>
-            <dd className="mt-1">{display("durationMs", current.durationMs)}</dd>
+            <dd className="mt-1">{display("durationMs", current.durationMs, format)}</dd>
           </div>
         </dl>
         {afterResponse && <p className="text-warning-fg">Started after the response</p>}
@@ -95,11 +96,11 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
             <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-fg-muted">
               <span>
                 <i className="inline-block mr-1 size-2 rounded-sm bg-sky-500" />Self{" "}
-                {display("durationMs", timing.self)}
+                {display("durationMs", timing.self, format)}
               </span>
               <span>
                 <i className="inline-block mr-1 size-2 rounded-sm bg-teal-500" />Children{" "}
-                {display("durationMs", timing.covered)}
+                {display("durationMs", timing.covered, format)}
               </span>
             </p>
           </div>
@@ -130,7 +131,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                 >
                   <span className="flex justify-between gap-2 text-fg-muted">
                     <span>{item === parent ? "Parent" : "Child"}</span>
-                    <span className="tabular-nums">{display("durationMs", item.durationMs)}</span>
+                    <span className="tabular-nums">{display("durationMs", item.durationMs, format)}</span>
                   </span>
                   {title(item)}
                   {!visible.includes(item) && <span className="text-fg-muted">Hidden by filter</span>}
@@ -156,7 +157,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                     {database.map(([key, value]) => (
                       <div key={key}>
                         <dt className="text-fg-muted">{databaseLabels[key] ?? humanize(key)}</dt>
-                        <dd className="mt-1 text-sm">{display(key, value)}</dd>
+                        <dd className="mt-1 text-sm">{display(key, value, format)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -183,7 +184,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                             ) :
                             /Id$|^(trace|parent|span)$/.test(key)
                             ? <Identifier value={String(value)} />
-                            : display(key, value)}
+                            : display(key, value, format)}
                         </dd>
                       </div>
                     ))}

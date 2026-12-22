@@ -5,12 +5,12 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { HistoryIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { display } from "../../../lib/displayValue.ts"
-import { attemptDuration } from "../../../lib/elapsed.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import type { Workload } from "../model/workload.ts"
 
@@ -21,6 +21,7 @@ import type { Workload } from "../model/workload.ts"
  * @since 0.0.1
  */
 export function WorkloadHistory({ runs, trace }: { runs: Workload["runs"]; trace: (id: string) => string }) {
+  const format = useFormat()
   const [failed, setFailed] = useState(false)
   if (!runs.length) return null
   const issues = runs.filter((item) => item.status === "failed" || item.status === "timed_out")
@@ -56,8 +57,10 @@ export function WorkloadHistory({ runs, trace }: { runs: Workload["runs"]; trace
                 <span className="truncate font-medium" title={item.name}>{humanize(item.name)}</span>
                 <StatusValue name={item.status} />
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted tabular-nums">
-                  <time dateTime={new Date(item.startedAt).toISOString()}>{display("startedAt", item.startedAt)}</time>
-                  {item.finishedAt !== null && <span>{attemptDuration(item.finishedAt - item.startedAt)}</span>}
+                  <time dateTime={new Date(item.startedAt).toISOString()}>
+                    {display("startedAt", item.startedAt, format)}
+                  </time>
+                  {item.finishedAt !== null && <span>{format.duration(item.finishedAt - item.startedAt)}</span>}
                 </div>
                 {item.trace && (
                   <a

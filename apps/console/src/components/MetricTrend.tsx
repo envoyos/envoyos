@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
@@ -29,6 +30,7 @@ export function MetricTrend({ row, since }: { row: DisplayRecord; since?: string
 }
 
 function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: number }) {
+  const format = useFormat()
   const [history, setHistory] = useState<ReadonlyArray<{ at: number; value: number }>>([])
   const [hover, setHover] = useState<number>()
   const preview = Array.isArray(row.readings)
@@ -66,8 +68,8 @@ function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: 
       onPointerLeave={() => setHover(undefined)}
     >
       <span className="sr-only">
-        {label} over {range}, ranging from {measurementValue(name, Math.min(...points))} to{" "}
-        {measurementValue(name, Math.max(...points))}
+        {label} over {range}, ranging from {measurementValue(name, Math.min(...points), format)} to{" "}
+        {measurementValue(name, Math.max(...points), format)}
       </span>
       <span aria-hidden="true">
         <Sparkline
@@ -85,7 +87,7 @@ function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: 
             className={"absolute bottom-full z-10 rounded-md border border-hairline bg-panel shadow-lg px-2 py-1 text-xs text-fg whitespace-nowrap " +
               (hover < points.length / 2 ? "left-0" : "right-0")}
           >
-            {measurementValue(name, points[hover])} at {time(hover)}
+            {measurementValue(name, points[hover], format)} at {time(hover)}
           </span>
         </span>
       )}

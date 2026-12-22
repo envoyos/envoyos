@@ -102,9 +102,11 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
       <header className="flex flex-wrap items-center gap-2 px-4 py-2 text-fg-muted text-xs border-b border-hairline [&_button]:min-h-7 [&_button]:hover:text-fg [&_button[aria-pressed=true]]:text-fg">
         <span className="text-fg font-medium">Waterfall</span>
         <span className="text-fg font-mono">
-          {rows.some((row) => typeof row.durationMs === "number") ? display("durationMs", total) : "Duration unknown"}
+          {rows.some((row) => typeof row.durationMs === "number")
+            ? display("durationMs", total, format)
+            : "Duration unknown"}
         </span>
-        {request && <span>HTTP request {display("durationMs", elapsed(request))}</span>}
+        {request && <span>HTTP request {display("durationMs", elapsed(request), format)}</span>}
         {!!later.length && <span>{later.length} started after response</span>}
         <span>{rows.length} {rows.length === 1 ? "span" : "spans"}</span>
         {skew && (
@@ -297,9 +299,9 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                         />
                       )}
                       <span
-                        title={title(row) + " starts at +" + display("durationMs", Number(row.at) - start) +
+                        title={title(row) + " starts at +" + display("durationMs", Number(row.at) - start, format) +
                           " and lasts " +
-                          display("durationMs", row.durationMs)}
+                          display("durationMs", row.durationMs, format)}
                         className={"absolute top-1/2 h-2.5 min-w-px -translate-y-1/2 rounded-[1px] " +
                           (error
                             ? "bg-danger"
@@ -314,7 +316,9 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                         }}
                       />
                     </span>
-                    <span className="text-right text-xs text-fg-muted">{display("durationMs", row.durationMs)}</span>
+                    <span className="text-right text-xs text-fg-muted">
+                      {display("durationMs", row.durationMs, format)}
+                    </span>
                   </button>
                 </div>
               )

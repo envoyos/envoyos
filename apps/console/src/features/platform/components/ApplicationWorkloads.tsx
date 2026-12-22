@@ -16,6 +16,7 @@ import {
 } from "@envoyos/ui/dialog"
 import { Empty } from "@envoyos/ui/empty"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { CalendarIcon, HardDriveIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -29,7 +30,6 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { bytes } from "../../../lib/collection.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
@@ -184,6 +184,7 @@ function QuotaDialog({ app, name, usage, close }: {
 }
 
 function StorageUsage({ app, name, usage }: { app: string; name: string; usage: Workload["storage"] }) {
+  const format = useFormat()
   const [editing, setEditing] = useState(false)
   const { limit, reserved, stored } = usage
   const used = stored + reserved
@@ -197,8 +198,8 @@ function StorageUsage({ app, name, usage }: { app: string; name: string; usage: 
     >
       <div className="grid min-h-[122px] content-between gap-3 p-4 tabular-nums">
         <div className="flex flex-wrap items-baseline gap-1.5">
-          <strong className="text-xl font-medium tracking-tight text-ink">{bytes(used)}</strong>
-          <span className="text-xs text-fg-muted">of {bytes(limit)}</span>
+          <strong className="text-xl font-medium tracking-tight text-ink">{format.bytes(used)}</strong>
+          <span className="text-xs text-fg-muted">of {format.bytes(limit)}</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-selected" aria-hidden>
           <div
@@ -207,8 +208,8 @@ function StorageUsage({ app, name, usage }: { app: string; name: string; usage: 
           />
         </div>
         <div className="flex flex-wrap justify-between gap-2 text-xs text-fg-muted">
-          <span>{available ? bytes(available) + " free" : limit ? "Storage full" : "Uploads disabled"}</span>
-          {reserved > 0 && <span>{bytes(reserved)} reserved</span>}
+          <span>{available ? format.bytes(available) + " free" : limit ? "Storage full" : "Uploads disabled"}</span>
+          {reserved > 0 && <span>{format.bytes(reserved)} reserved</span>}
         </div>
       </div>
       {editing && <QuotaDialog app={app} name={name} usage={usage} close={() => setEditing(false)} />}
@@ -217,6 +218,7 @@ function StorageUsage({ app, name, usage }: { app: string; name: string; usage: 
 }
 
 function Schedules({ app, workload, trace }: { app: string; workload: Workload; trace: (id: string) => string }) {
+  const format = useFormat()
   const { notify } = useScreen()
   const change = useWrite(setSchedule(app))
   const [saving, setSaving] = useState("")
@@ -238,7 +240,7 @@ function Schedules({ app, workload, trace }: { app: string; workload: Workload; 
                 <span className="text-xs text-fg-muted tabular-nums">
                   {job.nextRun === null
                     ? "Scheduled"
-                    : "Next run " + display("nextAt", job.nextRun).replace(/^Today /, "today ")}
+                    : "Next run " + display("nextAt", job.nextRun, format).replace(/^Today /, "today ")}
                 </span>
               )}
             </div>

@@ -8,7 +8,6 @@ import { useFormat } from "@envoyos/ui/format-provider"
 
 import { Breakdown } from "../../../components/Breakdown.tsx"
 import { StatGrid } from "../../../components/StatGrid.tsx"
-import { bytes } from "../../../lib/collection.ts"
 import { measurementName } from "../../observability/model/measurements.ts"
 
 const labels: Record<string, string> = {
@@ -44,7 +43,7 @@ export function DatabaseReadings({ summary }: { summary: typeof panelSummary.Typ
     scope,
     collectedAt,
     exactValue: name === "database_size_bytes" ? format.number(value) + " bytes" : undefined,
-    value: name === "database_size_bytes" ? bytes(value) : value
+    value: name === "database_size_bytes" ? format.bytes(value) : value
   }))
 
   return (

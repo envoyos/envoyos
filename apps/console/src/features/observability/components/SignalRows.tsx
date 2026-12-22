@@ -29,8 +29,8 @@ function operationName(route: string) {
  * @since 0.0.1
  */
 export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: "traces" | "logs" | "reports" }) {
-  const { view, href } = useScreen()
   const format = useFormat()
+  const { view, href } = useScreen()
   const traces = kind !== "logs"
   const reports = kind === "reports"
   const peak = Math.max(1, ...rows.map((row) => row.durationMs ?? 0))
@@ -90,7 +90,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
               </TableCell>
               <TableCell>
                 <span className="relative flex items-center gap-2 truncate text-fg-muted w-fit max-w-full">
-                  {row.app ? <AppLink app={row.app} /> : display("app", row.app)}
+                  {row.app ? <AppLink app={row.app} /> : display("app", row.app, format)}
                 </span>
               </TableCell>
               <TableCell>
@@ -116,7 +116,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
                               style={{ width: row.durationMs / peak * 100 + "%" }}
                             />
                           </span>
-                          {display("durationMs", row.durationMs)}
+                          {display("durationMs", row.durationMs, format)}
                         </span>
                       ) :
                       <span className="text-fg-muted">—</span>

@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import type { panelSummary, window } from "@envoyos/protocol/Telemetry"
+import type { Format } from "@envoyos/ui/format"
 
-import { bytes } from "../../../lib/collection.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { windowLabel } from "./window.ts"
@@ -52,18 +52,13 @@ export function measurementName(key: string) {
 }
 
 /** @stability unstable */
-export function measurementValue(key: string, value: unknown) {
-  if (typeof value !== "number") return display(key, value)
-  if (key.endsWith("_bytes")) return bytes(value)
-  if (key.endsWith("_percent")) return value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%"
+export function measurementValue(key: string, value: unknown, format: Format) {
+  if (typeof value !== "number") return display(key, value, format)
+  if (key.endsWith("_bytes")) return format.bytes(value)
+  if (key.endsWith("_percent")) return format.percent(value / 100)
   if (key === "up") return value === 1 ? "All online" : "Some offline"
-  if (key.endsWith("_seconds")) {
-    if (value >= 86400) return Math.floor(value / 86400) + "d " + Math.floor(value % 86400 / 3600) + "h"
-    if (value >= 3600) return Math.floor(value / 3600) + "h " + Math.floor(value % 3600 / 60) + "m"
-    if (value >= 60) return Math.floor(value / 60) + "m " + Math.floor(value % 60) + "s"
-    return value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + "s"
-  }
-  return display(key, value)
+  if (key.endsWith("_seconds")) return format.duration(value * 1000)
+  return display(key, value, format)
 }
 
 /**
@@ -113,12 +108,11 @@ export function metricLabel(name: string) {
  * @category presentation
  * @since 0.0.1
  */
-export function measurement(name: string, value: number | null) {
-  if (value === null) return display("", value)
-  if (name === "p95_seconds") return display("durationMs", value * 1000)
-  if (name.endsWith("_seconds")) return display("", value) + " s"
-  if (name === "Throughput") return display("", value) + "/s"
-  if (name === "Error ratio" || name.endsWith("_percent")) return display("", value) + "%"
+export function measurement(name: string, value: number | null, format: Format) {
+  if (value === null) return display("", value, format)
+  if (name.endsWith("_seconds")) return format.duration(value * 1000)
+  if (name === "Throughput") return format.number(value) + "/s"
+  if (name === "Error ratio" || name.endsWith("_percent")) return format.percent(value / 100)
 
-  return display("", value)
+  return format.number(value)
 }

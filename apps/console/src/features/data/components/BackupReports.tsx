@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
+
 import { StatusValue } from "../../../components/Status.tsx"
-import { bytes } from "../../../lib/collection.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { Readings } from "../../platform/components/Readings.tsx"
 import { backupOutcomeKinds, recoveryReports } from "../model/backupReports.ts"
@@ -18,6 +18,7 @@ import { backupOutcomeKinds, recoveryReports } from "../model/backupReports.ts"
  * @since 0.0.1
  */
 export function BackupReports({ summary }: { summary: Readonly<Record<string, number>> }) {
+  const format = useFormat()
   const external = recoveryReports(summary)
 
   return (
@@ -59,8 +60,10 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
                   <StatusValue name={outcome} kind={backupOutcomeKinds[outcome]} />
                 </dd>
                 <dd className="text-xs text-fg-muted">
-                  {at > 0 ? display("started", at) : ""}
-                  {!passed && last > 0 && <span className="block">Last passed on {display("started", last)}</span>}
+                  {at > 0 ? display("started", at, format) : ""}
+                  {!passed && last > 0 && (
+                    <span className="block">Last passed on {display("started", last, format)}</span>
+                  )}
                   {earlier && <span className="block">Earlier snapshot</span>}
                 </dd>
               </div>
@@ -72,11 +75,11 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
               <Readings
                 items={[
                   ["Files copied", Number.isFinite(copied) ? copied + " of " + expected : "Unknown"],
-                  ["File size", Number.isFinite(objectBytes) ? bytes(objectBytes) : "Unknown"],
+                  ["File size", Number.isFinite(objectBytes) ? format.bytes(objectBytes) : "Unknown"],
                   ["File inventory", listed ? "Included" : "Missing"],
-                  ["Changes since snapshot", elapsedSeconds(gap)],
-                  ["Local database copies", Number.isFinite(pointBytes) ? bytes(pointBytes) : "Unknown"],
-                  ["Last test restore", elapsedSeconds(duration)]
+                  ["Changes since snapshot", format.duration(gap * 1000)],
+                  ["Local database copies", Number.isFinite(pointBytes) ? format.bytes(pointBytes) : "Unknown"],
+                  ["Last test restore", format.duration(duration * 1000)]
                 ]}
               />
               {duration >= 0 && <p className="text-xs text-fg-muted">Restore time excludes host setup.</p>}
@@ -84,20 +87,23 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
           )}
           {inventory > 0 && (
             <div className="grid gap-2 border-t border-hairline pt-3 text-sm">
-              <p>{bytes(size)} in encrypted backups on {remote ? "S3-compatible storage" : "local disk"}.</p>
+              <p>{format.bytes(size)} in encrypted backups on {remote ? "S3-compatible storage" : "local disk"}.</p>
               {oldest > 0 && (
-                <p>Oldest off-site snapshot from {display("started", oldest)}. Recovery requires its matching kit.</p>
+                <p>
+                  Oldest off-site snapshot from{" "}
+                  {display("started", oldest, format)}. Recovery requires its matching kit.
+                </p>
               )}
               {!remote && !replicated && (
                 <p className="text-warning-fg">
                   The latest off-site copy is unverified. Losing this host could cost you data.
                 </p>
               )}
-              <p className="text-xs text-fg-muted">Database usage at {display("started", inventory)}</p>
+              <p className="text-xs text-fg-muted">Database usage at {display("started", inventory, format)}</p>
               {databases.map((db) => (
                 <div key={db.database} className="flex flex-wrap justify-between gap-2 tabular-nums">
                   <span className="mr-auto wrap-anywhere">{db.database}</span>
-                  <span>{bytes(db.bytes)}</span>
+                  <span>{format.bytes(db.bytes)}</span>
                   <span className="min-w-24 text-right">
                     {db.connections} {db.connections === 1 ? "connection" : "connections"}
                   </span>

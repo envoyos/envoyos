@@ -46,8 +46,8 @@ function ReadingSkeleton({ name }: { name: PanelName }) {
 }
 
 function ReadingCard({ name, reading }: { name: PanelName; reading: Reading }) {
-  const { view: { since }, href } = useScreen()
   const format = useFormat()
+  const { view: { since }, href } = useScreen()
   const target = pages.find(([key]) => key === name)?.[0] ?? "metrics"
   const values = "values" in reading && reading.values ? cardValues(name, reading.values) : []
   const available = values.length > 0 && reading.freshness !== "unavailable"
@@ -79,7 +79,7 @@ function ReadingCard({ name, reading }: { name: PanelName; reading: Reading }) {
                     : "tabular-nums text-fg"}
                   title={key.endsWith("_bytes") ? format.number(value) + " bytes" : undefined}
                 >
-                  {measurementValue(key, value)}
+                  {measurementValue(key, value, format)}
                 </dd>
               </div>
             ))}

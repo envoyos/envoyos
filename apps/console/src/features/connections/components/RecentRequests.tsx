@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ZapIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { AsyncResult } from "effect/reactivity"
@@ -24,6 +25,7 @@ import type { Execution } from "../model/toolOperation.ts"
  * @since 0.0.1
  */
 export function RecentRequests({ match }: { match: (execution: Execution) => boolean }) {
+  const format = useFormat()
   const { href } = useScreen()
   const result = useAtomValue(executionsAtom)
   const refresh = useAtomRefresh(executionsAtom)
@@ -63,7 +65,7 @@ export function RecentRequests({ match }: { match: (execution: Execution) => boo
                   {humanize(execution.operation)}
                 </a>
               </p>
-              <p className="text-xs text-fg-muted">{display("started", execution.started)}</p>
+              <p className="text-xs text-fg-muted">{display("started", execution.started, format)}</p>
             </div>
             <StatusValue name={execution.state} />
           </div>

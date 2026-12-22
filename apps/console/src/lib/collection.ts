@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Format } from "@envoyos/ui/format"
 import { Schema } from "effect"
 import type { ReactNode } from "react"
 import { display } from "./displayValue.ts"
@@ -31,8 +32,8 @@ export interface Column<Row> {
   readonly value: (row: Row) => string | number
   /** The cell. Without it, the cell shows the caption as a filter value. */
   readonly render?: ((row: Row, caption: string) => ReactNode) | undefined
-  /** The caption of a present value. Defaults to `display(id, value)`. */
-  readonly format?: ((value: string | number) => string) | undefined
+  /** The caption of a present value. Defaults to `display(id, value, format)`. */
+  readonly format?: ((value: string | number, format: Format, row: Row) => string) | undefined
   /** The sort key, when it differs from `value`. */
   readonly sort?: ((row: Row) => string | number) | undefined
   /** `false` keeps the column out of grouping, as for IDs and durations. */
@@ -161,16 +162,8 @@ export function orderRows<Row>(
 }
 
 /** @stability unstable */
-export function caption<Row>(row: Row, column: Column<Row>) {
+export function caption<Row>(row: Row, column: Column<Row>, format: Format) {
   const value = column.value(row)
   if (value === "") return "—"
-  return column.format ? column.format(value) : display(column.id, value)
-}
-
-/** @stability unstable */
-export function bytes(value: number) {
-  const unit = value >= 1e9 ? 3 : value >= 1e6 ? 2 : value >= 1000 ? 1 : 0
-
-  return (value / 1000 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " +
-    ["B", "KB", "MB", "GB"][unit]
+  return column.format ? column.format(value, format, row) : display(column.id, value, format)
 }

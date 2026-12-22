@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon, ClockIcon, KeyRoundIcon, LinkIcon, RotateCwIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -24,6 +25,7 @@ import { credentialList } from "../model/listings.ts"
  * @since 0.0.1
  */
 export function CredentialsScreen() {
+  const format = useFormat()
   const { view, href } = useScreen()
 
   return (
@@ -62,9 +64,9 @@ export function CredentialsScreen() {
               </header>
               <dl className="grid gap-4 rounded-lg bg-panel/60 p-4 @min-[610px]:grid-cols-3">
                 {([
-                  ["Created", KeyRoundIcon, display("created", row.createdAt)],
-                  ["Last rotated", RotateCwIcon, row.rotatedAt ? display("rotatedAt", row.rotatedAt) : "Never"],
-                  ["Last used", ClockIcon, row.lastUsedAt ? display("lastUse", row.lastUsedAt) : "Never"]
+                  ["Created", KeyRoundIcon, display("created", row.createdAt, format)],
+                  ["Last rotated", RotateCwIcon, row.rotatedAt ? display("rotatedAt", row.rotatedAt, format) : "Never"],
+                  ["Last used", ClockIcon, row.lastUsedAt ? display("lastUse", row.lastUsedAt, format) : "Never"]
                 ] as const).map(([label, Icon, value]) => (
                   <div className="grid gap-1.5" key={label}>
                     <dt className="flex items-center gap-1.5 text-xs text-fg-muted">

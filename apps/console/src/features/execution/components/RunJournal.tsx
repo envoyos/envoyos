@@ -6,6 +6,7 @@
 import type { journalResolution, runJournal } from "@envoyos/protocol/Workflows"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -87,6 +88,7 @@ function Steps({ run, journal, pending, updating = false }: {
   pending: boolean
   updating?: boolean
 }) {
+  const format = useFormat()
   const last = journal.steps.filter((step) => step.state === "completed")
     .sort((a, b) => b.updated - a.updated)[0]
   const uncertain = journal.steps.find((step) => step.state === "uncertain")
@@ -104,7 +106,7 @@ function Steps({ run, journal, pending, updating = false }: {
             Last completed <span title={last.name} className="text-fg">{humanize(last.name)}</span>
           </p>
         )}
-        {journal.nextRetry !== null && <p>Next retry {display("due", journal.nextRetry)}</p>}
+        {journal.nextRetry !== null && <p>Next retry {display("due", journal.nextRetry, format)}</p>}
         {!journal.steps.length && <p>No saved steps</p>}
       </div>
       <ol className="mt-3 divide-y divide-hairline empty:hidden">
@@ -114,8 +116,8 @@ function Steps({ run, journal, pending, updating = false }: {
               <p className="wrap-anywhere" title={step.name}>{humanize(step.name)}</p>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-fg-muted">
                 <span>{step.attempts === 1 ? "1 attempt" : step.attempts + " attempts"}</span>
-                <span>Updated {display("updated", step.updated)}</span>
-                {step.due !== null && <span>Due {display("due", step.due)}</span>}
+                <span>Updated {display("updated", step.updated, format)}</span>
+                {step.due !== null && <span>Due {display("due", step.due, format)}</span>}
               </div>
             </div>
             <StatusValue name={step.state} kind={stepStateKinds[step.state]} />

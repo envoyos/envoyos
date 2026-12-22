@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
@@ -21,6 +22,7 @@ import { RunActions } from "./RunActions.tsx"
  * @since 0.0.1
  */
 export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
+  const format = useFormat()
   const { href } = useScreen()
 
   return (
@@ -52,7 +54,7 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
                 <StatusValue name={run.status} kind={runStatusKinds[run.status]} />
               </TableCell>
               <TableCell label="Updated" className="tabular-nums text-fg-muted">
-                {display("updated", run.updated)}
+                {display("updated", run.updated, format)}
               </TableCell>
               <TableCell className="text-right">
                 <RunActions run={run} size="sm" />

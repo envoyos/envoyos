@@ -22,8 +22,8 @@ import { scheduleRule } from "../model/recordName.ts"
  * @since 0.0.1
  */
 export function ScheduleScreen() {
-  const { scheduleId } = useParams({ from: "/_app/schedules/$scheduleId" })
   const format = useFormat()
+  const { scheduleId } = useParams({ from: "/_app/schedules/$scheduleId" })
   const schedules = Option.getOrElse(AsyncResult.value(useAtomValue(schedulesAtom)), () => [])
   const row = schedules.find(({ id }) => id === scheduleId)
 
@@ -42,12 +42,12 @@ export function ScheduleScreen() {
         {next !== null && (
           <div className="grid gap-1.5">
             <dt className="text-xs text-fg-muted">Next run</dt>
-            <dd className="font-medium tabular-nums">{display("nextAt", next)}</dd>
+            <dd className="font-medium tabular-nums">{display("nextAt", next, format)}</dd>
           </div>
         )}
         <div className="grid gap-1.5">
           <dt className="text-xs text-fg-muted">Frequency</dt>
-          <dd className="font-medium">{scheduleRule(row) || "—"}</dd>
+          <dd className="font-medium">{scheduleRule(row, format) || "—"}</dd>
         </div>
       </dl>
       {!!row.skipReason && (
@@ -55,7 +55,7 @@ export function ScheduleScreen() {
           <span className="text-warning-fg">Skipped</span>
           {humanize(row.skipReason)}
           {!!row.lastSkippedAt && (
-            <time className="ml-auto tabular-nums text-fg-muted">{display("at", row.lastSkippedAt)}</time>
+            <time className="ml-auto tabular-nums text-fg-muted">{display("at", row.lastSkippedAt, format)}</time>
           )}
         </p>
       )}

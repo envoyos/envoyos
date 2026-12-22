@@ -55,7 +55,7 @@ export function SearchDocuments({ status }: { status: typeof SearchStatus.Type }
               key={job.updatedAt}
               className="grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 p-4 text-xs text-fg-muted @min-[670px]:grid-cols-[2fr_1fr_1fr_1fr]"
             >
-              <p>{display("updatedAt", job.updatedAt)}</p>
+              <p>{display("updatedAt", job.updatedAt, format)}</p>
               <StatusValue name={job.phase === "complete" ? "Completed" : job.phase} />
               <span className="tabular-nums">{format.number(job.processed)} processed</span>
               <span className={job.failed ? "text-danger" : ""}>{format.number(job.failed)} failed</span>

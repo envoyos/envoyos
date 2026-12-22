@@ -10,7 +10,7 @@ import { Schema } from "effect"
 import { lazy, Suspense } from "react"
 
 import { useScreen } from "../hooks/useScreen.ts"
-import { bytes, type Column } from "../lib/collection.ts"
+import type { Column } from "../lib/collection.ts"
 import { type DisplayRecord, state } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
 import { humanize } from "../lib/humanize.ts"
@@ -115,7 +115,7 @@ const columns = [
   field("durationMs", "Duration", { group: false }),
   field("progress", "Progress", {
     group: false,
-    format: (value) => value + "%",
+    format: (value, format) => typeof value === "number" ? format.percent(value / 100) : String(value),
     render: (row, caption) => {
       if (typeof row.progress !== "number") return
       const kind = statusKind(state(row))
@@ -143,12 +143,16 @@ const columns = [
       if (!row.freshness && typeof row.value !== "number" && !row.values) return ""
       if (row.freshness === "unavailable") return "—"
       if (row.values) {
-        return Object.entries(row.values).map(([name, value]) => humanize(name) + " " + display(name, value)).join(
+        return Object.entries(row.values).map(([name, value]) => humanize(name) + " " + String(value)).join(", ")
+      }
+      return row.value == null ? "" : typeof row.value === "number" ? row.value : String(row.value)
+    },
+    format: (value, format, row) =>
+      row.values
+        ? Object.entries(row.values).map(([name, item]) => humanize(name) + " " + display(name, item, format)).join(
           ", "
         )
-      }
-      return row.value == null ? "" : display("value", row.value)
-    },
+        : display("value", value, format),
     render: (row, caption) => (
       <span className="flex items-center gap-4 tabular-nums">
         {caption}
@@ -184,7 +188,7 @@ const columns = [
   field("clientName", "Client"),
   field("preference", "Preference"),
   field("capacity", "Slots"),
-  field("bytes", "Size", { format: (value) => typeof value === "number" ? bytes(value) : display("bytes", value) }),
+  field("bytes", "Size"),
   field("requests", "Requests"),
   field("tokens", "Tokens"),
   field("limit", "Limit"),

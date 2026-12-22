@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
 
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
@@ -44,6 +45,7 @@ export function InfrastructureScreen() {
 }
 
 function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since: View["since"] }) {
+  const format = useFormat()
   if (!rows.length) {
     return (
       <section className="grid min-h-[45vh] place-content-center justify-items-center gap-3">
@@ -65,13 +67,13 @@ function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since
         const [key, value] = values[0] ?? [row.name, row.value]
         const label = metricLabels.get(key) ?? measurementName(row.name)
         const unit = key.match(/\(([^)]+)\)$/)?.[1]
-        const amount = measurementValue(key, value) + (unit ? " " + unit : "")
+        const amount = measurementValue(key, value, format) + (unit ? " " + unit : "")
         const unavailable = row.freshness === "unavailable"
         const details = [
           measurementScope(row, since),
           ...unavailable
             ? []
-            : values.slice(1).map(([name, n]) => measurementName(name) + " " + measurementValue(name, n))
+            : values.slice(1).map(([name, n]) => measurementName(name) + " " + measurementValue(name, n, format))
         ].filter(Boolean).join(". ")
         return (
           <article key={row.name} className="flex min-w-0 flex-col rounded-xl border border-hairline bg-panel/40 p-4">

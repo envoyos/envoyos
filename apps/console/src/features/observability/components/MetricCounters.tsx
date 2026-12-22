@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Status } from "@envoyos/ui/status"
 
 import { StatusValue } from "../../../components/Status.tsx"
@@ -48,6 +49,7 @@ export function MetricCounters({ readings, sampled = false, truncated = false, u
   truncated?: boolean
   unavailable?: ReadonlyArray<string>
 }) {
+  const format = useFormat()
   if (!readings.length && !unavailable.length) return null
 
   return (
@@ -57,10 +59,10 @@ export function MetricCounters({ readings, sampled = false, truncated = false, u
         const value = row.value === null
           ? null
           : row.unit === "ms"
-          ? display("durationMs", row.value)
+          ? display("durationMs", row.value, format)
           : sampled
-          ? display("", row.value)
-          : measurement(row.name, row.value)
+          ? display("", row.value, format)
+          : measurement(row.name, row.value, format)
 
         return (
           <div key={row.name + (row.operation ?? "")} className="min-w-0" title={row.operation}>

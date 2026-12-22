@@ -5,16 +5,17 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useRouterState } from "@tanstack/react-router"
 import { humanize } from "../../../lib/humanize.ts"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { bytes } from "../../../lib/collection.ts"
 import { hostStatusAtom } from "../../platform/atoms/host.ts"
 
 /** @internal */
 export function ApplicationDatabases() {
+  const format = useFormat()
   const { href } = useScreen()
   const selected = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("database") })
   const result = useAtomValue(hostStatusAtom)
@@ -38,7 +39,7 @@ export function ApplicationDatabases() {
             className="flex items-center gap-3 px-4 py-3 hover:bg-hover"
           >
             <span className="min-w-0 flex-1 truncate" title={slug}>{humanize(slug)}</span>
-            <span className="text-fg-muted tabular-nums">{bytes(databaseBytes)}</span>
+            <span className="text-fg-muted tabular-nums">{format.bytes(databaseBytes)}</span>
             {selected && <span>Open app</span>}
           </a>
         ))}

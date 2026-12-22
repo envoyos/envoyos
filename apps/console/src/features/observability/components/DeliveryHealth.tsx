@@ -28,11 +28,13 @@ export function DeliveryHealth({ health }: { health: typeof delivery.Type }) {
       <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-hairline">
         <h2 className="font-medium text-[13px]">Monitoring delivery</h2>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-fg-muted tabular-nums">
-          <span>Redacted messages ({display("", counts.redacted_messages ?? 0)})</span>
+          <span>Redacted messages ({display("", counts.redacted_messages ?? 0, format)})</span>
           {!!counts.application_dropped && (
-            <span className="text-warning-fg">Throttled app metrics ({display("", counts.application_dropped)})</span>
+            <span className="text-warning-fg">
+              Throttled app metrics ({display("", counts.application_dropped, format)})
+            </span>
           )}
-          <span>Since {display("at", since)}</span>
+          <span>Since {display("at", since, format)}</span>
         </div>
       </header>
       <div

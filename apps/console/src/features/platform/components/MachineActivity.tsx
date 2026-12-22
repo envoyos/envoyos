@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon, HistoryIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 
@@ -11,7 +12,6 @@ import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { attemptDuration } from "../../../lib/elapsed.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import type { MachineInspection } from "../model/machine.ts"
 
@@ -22,6 +22,7 @@ import type { MachineInspection } from "../model/machine.ts"
  * @since 0.0.1
  */
 export function MachineActivity({ machine }: { machine: MachineInspection }) {
+  const format = useFormat()
   const { href } = useScreen()
   const { capacity: approved, advertised: reported, capabilities, attempts } = machine
   const expired = machine.expires !== null && machine.expires <= Date.now()
@@ -60,7 +61,7 @@ export function MachineActivity({ machine }: { machine: MachineInspection }) {
           <div className="flex flex-wrap items-center justify-between gap-2 @min-[540px]:grid">
             <dt className="text-xs text-fg-muted">Last heartbeat</dt>
             <dd className="tabular-nums">
-              {machine.heartbeat ? display("heartbeat", machine.heartbeat) : "No heartbeat yet"}
+              {machine.heartbeat ? display("heartbeat", machine.heartbeat, format) : "No heartbeat yet"}
             </dd>
           </div>
         </dl>
@@ -80,7 +81,7 @@ export function MachineActivity({ machine }: { machine: MachineInspection }) {
             {machine.expires !== null && (
               <>
                 <dt>{expired ? "Expired" : "Expires"}</dt>
-                <dd>{display("expires", machine.expires)}</dd>
+                <dd>{display("expires", machine.expires, format)}</dd>
               </>
             )}
           </dl>
@@ -96,9 +97,9 @@ export function MachineActivity({ machine }: { machine: MachineInspection }) {
               className={attemptRow + " focus-ring transition-colors duration-150 hover:bg-hover"}
             >
               <span title={item.job}>{humanize(item.job)}</span>
-              <time className={started}>{display("started", item.started)}</time>
+              <time className={started}>{display("started", item.started, format)}</time>
               <span className={duration}>
-                {item.finished !== null && attemptDuration(item.finished - item.started)}
+                {item.finished !== null && format.duration(item.finished - item.started)}
               </span>
               <StatusValue name={item.active ? "Active" : item.outcome ?? "Expired"} />
               <ChevronRightIcon size={14} className="hidden text-icon-muted @min-[540px]:block" />

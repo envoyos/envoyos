@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon, ClockIcon, SessionIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 
@@ -23,6 +24,7 @@ import { sessionList } from "../model/listings.ts"
  * @since 0.0.1
  */
 export function SessionsScreen() {
+  const format = useFormat()
   const { view, href } = useScreen()
 
   return (
@@ -62,13 +64,13 @@ export function SessionsScreen() {
                   <dt className="flex items-center gap-1.5 text-xs text-fg-muted">
                     <ShieldCheckIcon size={15} className="text-valid-solid" />Last verified
                   </dt>
-                  <dd className="tabular-nums">{display("verified", row.verified)}</dd>
+                  <dd className="tabular-nums">{display("verified", row.verified, format)}</dd>
                 </div>
                 <div className="grid gap-1.5">
                   <dt className="flex items-center gap-1.5 text-xs text-fg-muted">
                     <ClockIcon size={15} />Expires
                   </dt>
-                  <dd className="tabular-nums">{display("expires", row.expires)}</dd>
+                  <dd className="tabular-nums">{display("expires", row.expires, format)}</dd>
                 </div>
               </dl>
             </article>

@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -69,6 +70,7 @@ function WorkerActivity({ id }: { id: string }) {
  * @since 0.0.1
  */
 export function DeviceScreen() {
+  const format = useFormat()
   const screen = useScreen()
   const { deviceId } = useParams({ from: "/_app/devices/$deviceId" })
   const page = AsyncResult.value(useAtomValue(devicesAtom(screen.view.before)))
@@ -94,11 +96,11 @@ export function DeviceScreen() {
           </div>
           <div>
             <dt>Last used</dt>
-            <dd>{row.lastUse ? display("lastUse", row.lastUse) : "Never"}</dd>
+            <dd>{row.lastUse ? display("lastUse", row.lastUse, format) : "Never"}</dd>
           </div>
           <div>
             <dt>Access ends</dt>
-            <dd>{row.revoked ? "Revoked" : display("expires", row.expires)}</dd>
+            <dd>{row.revoked ? "Revoked" : display("expires", row.expires, format)}</dd>
           </div>
         </dl>
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs">

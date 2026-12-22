@@ -17,13 +17,14 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
 import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { bytes } from "../../../lib/collection.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { applicationAtom } from "../atoms/applications.ts"
@@ -39,12 +40,13 @@ type Selection =
 
 const reasons = { manual: "Manual", update: "Before update", safety: "Before restore" }
 
-function describe(point: typeof Point.Type) {
+function describe(point: typeof Point.Type, format: Format) {
   return reasons[point.reason] + " (" + new Date(point.at).toLocaleString() + ", version " + point.version + ", " +
-    bytes(point.bytes) + ")"
+    format.bytes(point.bytes) + ")"
 }
 
 function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, { action: "restore" }>) {
+  const format = useFormat()
   const installed = Option.getOrUndefined(AsyncResult.value(useAtomValue(applicationAtom(app.slug))))?.installation
   const limits = host.diagnostics?.apps.find((item) => item.id === app.id)?.limits
   const required = restoreBytes(app.databaseBytes, point.bytes)
@@ -52,16 +54,16 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
 
   return (
     <>
-      <strong>{describe(point)}</strong>
+      <strong>{describe(point, format)}</strong>
       <p>
         EnvoyOS saves a safety copy, then replaces this app’s database and settings. Later changes will disappear.
         External files and delivered messages stay unchanged.
       </p>
       <div className="grid gap-1 rounded-lg border border-hairline p-3">
-        <p>Allow {bytes(required)} of free space.</p>
+        <p>Allow {format.bytes(required)} of free space.</p>
         {free !== undefined && (
           <p className={free < required ? "text-warning-fg" : "text-fg-muted"}>
-            {bytes(free)} free at the last host check.
+            {format.bytes(free)} free at the last host check.
             {free < required && " Free more space before restoring."}
           </p>
         )}
@@ -183,6 +185,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
  * @since 0.0.1
  */
 export function AppPoints({ host, send, disabled }: Props) {
+  const format = useFormat()
   const [selection, choose] = useState<Selection>()
   const active = host.managed.filter((app) => !app.static && app.status === "active")
 
@@ -221,7 +224,7 @@ export function AppPoints({ host, send, disabled }: Props) {
                 </div>
                 {host.points?.filter((point) => point.id === app.id).map((point) => (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs" key={point.point}>
-                    <span>{describe(point)}</span>
+                    <span>{describe(point, format)}</span>
                     <Button
                       size="sm"
                       variant="ghost"

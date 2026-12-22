@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
@@ -24,6 +25,7 @@ import type { Signal } from "../model/signal.ts"
  * @since 0.0.1
  */
 export function TraceLogs({ current }: { current: Signal }) {
+  const format = useFormat()
   const { view, href } = useScreen()
   const trace = current.trace ?? view.id
   const atom = logsAtom({ since: view.since, trace })
@@ -84,7 +86,7 @@ export function TraceLogs({ current }: { current: Signal }) {
               >
                 <span className="mb-1 flex flex-wrap items-center justify-between gap-2 text-fg-muted">
                   <Status row={{ status: row.outcome }} />
-                  <span className="tabular-nums">{display("at", row.at)}</span>
+                  <span className="tabular-nums">{display("at", row.at, format)}</span>
                 </span>
                 {row.operation}
               </a>

@@ -49,8 +49,11 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
       ],
     ...(traces && durations.length
       ? [
-        ["Typical duration", display("durationMs", durations[Math.ceil(durations.length / 2) - 1])],
-        ["Trace duration, 95th percentile", display("durationMs", durations[Math.ceil(durations.length * .95) - 1])]
+        ["Typical duration", display("durationMs", durations[Math.ceil(durations.length / 2) - 1], format)],
+        [
+          "Trace duration, 95th percentile",
+          display("durationMs", durations[Math.ceil(durations.length * .95) - 1], format)
+        ]
       ]
       : [])
   ]
@@ -116,7 +119,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
                 aria-pressed={selected}
                 aria-label={clock(start) + ", " + count + " records, " + errors + " errors, " + warnings +
                   " warnings"}
-                title={traces && slowest ? "Longest span " + display("durationMs", slowest) : clock(start)}
+                title={traces && slowest ? "Longest span " + display("durationMs", slowest, format) : clock(start)}
                 tabIndex={index === tabStop ? 0 : -1}
                 onKeyDown={(event) => {
                   const keys = ["ArrowLeft", "ArrowRight", "Home", "End"]

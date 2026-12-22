@@ -30,7 +30,7 @@ function backup(summary: Readonly<Record<string, number>>, format: Format) {
   const now = Date.now()
   if (now - latest < 60_000) return "Just now"
 
-  return format.ago(latest, now)
+  return format.ago(Math.min(latest, now), now)
 }
 
 type Page = "applications" | "usage" | "backups"

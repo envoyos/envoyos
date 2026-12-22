@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { StatusMark } from "@envoyos/ui/status"
 import type { ReactNode } from "react"
 
@@ -21,6 +22,7 @@ export function TimelineStep({ name, outcome, at, children }: {
   at: unknown
   children?: ReactNode
 }) {
+  const format = useFormat()
   return (
     <li className="relative grid grid-cols-[14px_minmax(0,1fr)] items-start gap-2.5 pb-4 text-xs last:pb-0 before:absolute before:top-[19px] before:bottom-[3px] before:left-[6.5px] before:w-px before:bg-hairline last:before:hidden">
       <span className="grid h-4 place-items-center">
@@ -32,7 +34,7 @@ export function TimelineStep({ name, outcome, at, children }: {
         {children}
         {typeof at === "number" && (
           <time className="ml-auto tabular-nums text-fg-muted" title={new Date(at).toLocaleString()}>
-            {display("at", at).replace(/^Today at /, "")}
+            {display("at", at, format).replace(/^Today at /, "")}
           </time>
         )}
       </div>

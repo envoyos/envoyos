@@ -107,8 +107,8 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> })
 }
 
 function ChargeDialog({ request, close }: { request: Request; close: () => void }) {
-  const { notify } = useScreen()
   const format = useFormat()
+  const { notify } = useScreen()
   const settle = useWrite(settleCharge(request.id))
   const form = useForm({
     defaultValues: { cost: "" },

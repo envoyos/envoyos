@@ -75,8 +75,8 @@ export function MetricsScreen() {
 }
 
 function Metrics({ metrics }: { metrics: MetricsPage }) {
-  const { view, href } = useScreen()
   const format = useFormat()
+  const { view, href } = useScreen()
   const refresh = useAtomRefresh(metricsAtom(view.since, view.app))
   const { scopes, traffic, workers, samples, custom, panels, charts, delivery, truncated } = metrics
   const capacityMissing = metrics.unavailable.filter((name) => name === "Worker capacity")
@@ -127,12 +127,15 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
               <span className="col-span-3 text-xs text-fg-muted">No request totals</span> :
               (
                 <>
-                  <MetricReading name="Requests" value={measurement("requests", row.requests)} />
-                  <MetricReading name="Server errors" value={measurement("server_errors", row.errors ?? null)} />
+                  <MetricReading name="Requests" value={measurement("requests", row.requests, format)} />
+                  <MetricReading
+                    name="Server errors"
+                    value={measurement("server_errors", row.errors ?? null, format)}
+                  />
                   <MetricReading
                     name="Error rate"
                     value={row.errors !== undefined && row.requests > 0
-                      ? measurement("Error ratio", 100 * row.errors / row.requests)
+                      ? measurement("Error ratio", 100 * row.errors / row.requests, format)
                       : null}
                   />
                 </>

@@ -11,7 +11,6 @@ import { Predicate } from "effect"
 import { use } from "react"
 
 import { type Page, pageDefinitions } from "../features/shell/model/pages.ts"
-import { bytes } from "../lib/collection.ts"
 import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
 import { display, fields } from "../lib/displayValue.ts"
 import { humanize } from "../lib/humanize.ts"
@@ -64,8 +63,8 @@ export function RecordProperties(
     compact?: boolean
   }
 ) {
-  const apps = use(AppIdentities)
   const format = useFormat()
+  const apps = use(AppIdentities)
   const listed = shown
     ? shown.flatMap((key) => row[key] == null ? [] : [[key, row[key]] as [string, unknown]])
     : fields(row)
@@ -129,11 +128,11 @@ export function RecordProperties(
                       className="tabular-nums"
                       title={new Date(value).toLocaleString()}
                     >
-                      {display(key, value)}
+                      {display(key, value, format)}
                     </time>
                   )
                   : typeof value === "number" && (key === "bytes" || units[key] === "bytes")
-                  ? <span title={value.toLocaleString() + " bytes"}>{bytes(value)}</span>
+                  ? <span title={value.toLocaleString() + " bytes"}>{format.bytes(value)}</span>
                   : key === "provider" && typeof value === "string"
                   ? isAccountProvider(value) ? providerLabels.account[value] : humanize(value)
                   : typeof value === "string" && ["health", "state", "status", "decision"].includes(key)
@@ -142,7 +141,7 @@ export function RecordProperties(
                   ? <span title={value}>{humanize(value)}</span>
                   : typeof value === "number" && units[key] === "usd"
                   ? format.money(value, { exact: true })
-                  : display(key, value)}
+                  : display(key, value, format)}
               </dd>
             </div>
           )

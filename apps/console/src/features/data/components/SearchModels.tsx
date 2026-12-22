@@ -146,8 +146,8 @@ function activateFailure(tag: string | undefined) {
 }
 
 function ModelRow({ model, source }: { model: Model; source: SearchModelSource }) {
-  const { operator } = useScreen()
   const format = useFormat()
+  const { operator } = useScreen()
   const { result, submit } = useMutation({ atom: source.activate, registry: operator.runtime.registry })
   const ready = model.state === "building" && model.pending === 0
 
@@ -168,8 +168,8 @@ function ModelRow({ model, source }: { model: Model; source: SearchModelSource }
         {model.pending > 0 && <span>{format.number(model.pending)} queued</span>}
         <span>
           {model.activated === null
-            ? "Added " + display("createdAt", model.created)
-            : "Activated " + display("activatedAt", model.activated)}
+            ? "Added " + display("createdAt", model.created, format)
+            : "Activated " + display("activatedAt", model.activated, format)}
         </span>
       </div>
       {ready && (

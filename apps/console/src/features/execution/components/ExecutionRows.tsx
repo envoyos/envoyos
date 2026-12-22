@@ -46,8 +46,8 @@ export function ExecutionRows({ rows, kind, app }: {
   kind: "runs" | "schedules"
   app?: string | undefined
 }) {
-  const { href } = useScreen()
   const format = useFormat()
+  const { href } = useScreen()
   const [expanded, setExpanded] = useState(false)
   const schedule = kind === "schedules"
 
@@ -60,7 +60,7 @@ export function ExecutionRows({ rows, kind, app }: {
           <li key={id || index} className="relative flex items-center gap-3 px-4 py-3 hover:bg-hover">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
               <StatusValue name={state(row) || (schedule ? "" : "Submitted")} />
-              {schedule && <span className="font-medium">{scheduleRule(row)}</span>}
+              {schedule && <span className="font-medium">{scheduleRule(row, format)}</span>}
               {typeof row.app === "string" && row.app !== app && <AppLink app={row.app} />}
               {typeof at === "number" && !(schedule && (row.paused || row.deleted)) && (
                 <time
@@ -68,7 +68,7 @@ export function ExecutionRows({ rows, kind, app }: {
                   title={format.dateTime(at, { seconds: true })}
                 >
                   {schedule && "Next run "}
-                  {display("at", at)}
+                  {display("at", at, format)}
                 </time>
               )}
             </div>

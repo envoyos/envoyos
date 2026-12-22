@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useParams } from "@tanstack/react-router"
 
@@ -26,6 +27,7 @@ import { deviceList, deviceRecord } from "../model/listings.ts"
  * @since 0.0.1
  */
 export function DevicesScreen() {
+  const format = useFormat()
   const { view, href } = useScreen()
   const { deviceId } = useParams({ strict: false })
 
@@ -65,7 +67,9 @@ export function DevicesScreen() {
                   {deviceState(row, Date.now())
                     ? <StatusValue name={deviceState(row, Date.now())} />
                     : <span className="text-fg-muted">Last used</span>}
-                  <span className="tabular-nums">{row.lastUse ? display("lastUse", row.lastUse) : "Never used"}</span>
+                  <span className="tabular-nums">
+                    {row.lastUse ? display("lastUse", row.lastUse, format) : "Never used"}
+                  </span>
                 </span>
               </span>
               <ChevronRightIcon size={15} className="text-icon-muted" />

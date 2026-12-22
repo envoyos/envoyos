@@ -7,6 +7,7 @@ import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { StatusMark } from "@envoyos/ui/status"
@@ -93,6 +94,7 @@ export function Notification(
 }
 
 function Message({ item }: { item: Notice }) {
+  const format = useFormat()
   const { href } = useScreen()
   const [history, showHistory] = useState(false)
   const target = notificationTarget(item.resource)
@@ -103,7 +105,7 @@ function Message({ item }: { item: Notice }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
           <AppLabel app={item.app ?? "system"} />
           {item.updated !== undefined && (
-            <time dateTime={new Date(item.updated).toISOString()}>{display("updated", item.updated)}</time>
+            <time dateTime={new Date(item.updated).toISOString()}>{display("updated", item.updated, format)}</time>
           )}
         </div>
         <DialogTitle className="wrap-anywhere">{item.title}</DialogTitle>
@@ -168,10 +170,11 @@ function DeliveryHistory({ id }: { id: string }) {
 }
 
 function Delivery({ entry }: { entry: DeliveryRecord }) {
+  const format = useFormat()
   const state = entry.state ?? ""
   const due = state === "pending" && entry.due != null
   const when = due ? entry.due : entry.finished ?? entry.at
-  const fullTime = display("at", when)
+  const fullTime = display("at", when, format)
   const time = fullTime.replace(/^Today /, "").replace(/^Yesterday /, "yesterday ")
   const reason = entry.reason && !/^(ready|accepted|provider accepted)$/i.test(entry.reason)
     ? entry.reason :

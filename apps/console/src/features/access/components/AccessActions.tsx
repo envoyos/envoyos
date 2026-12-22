@@ -8,6 +8,7 @@ import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { useForm, useStore } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
@@ -70,6 +71,7 @@ function AccessConfirm({ id, action, request, disabled, close, children }: {
 }
 
 function GuestTerms({ guest }: { guest: Guest }) {
+  const format = useFormat()
   return (
     <>
       <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
@@ -80,7 +82,7 @@ function GuestTerms({ guest }: { guest: Guest }) {
         <dt>Role</dt>
         <dd>{humanize(guest.role)}</dd>
         <dt>Expires</dt>
-        <dd>{display("expires", guest.expires)}</dd>
+        <dd>{display("expires", guest.expires, format)}</dd>
       </dl>
     </>
   )
@@ -224,7 +226,8 @@ export function GuestMenu({ guest }: { guest: Guest }) {
 }
 
 function RevokeShare({ share, close }: { share: Share; close: () => void }) {
-  const { scope, access, recipient } = shareTerms(share)
+  const format = useFormat()
+  const { scope, access, recipient } = shareTerms(share, format)
 
   return (
     <AccessConfirm
@@ -244,7 +247,7 @@ function RevokeShare({ share, close }: { share: Share; close: () => void }) {
         <dt>Access</dt>
         <dd>{access}</dd>
         <dt>Expires</dt>
-        <dd>{display("expires", share.expires)}</dd>
+        <dd>{display("expires", share.expires, format)}</dd>
       </dl>
       <p>
         This stops new requests and ends viewer sessions. Downloaded copies remain with recipients. Direct download URLs

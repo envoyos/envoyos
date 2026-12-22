@@ -5,6 +5,7 @@
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import {
   ActivityIcon,
   ChevronRightIcon,
@@ -22,7 +23,6 @@ import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { bytes } from "../../../lib/collection.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { activityDetail, activityName, needsAttention, type Upload } from "../model/uploadActivity.ts"
 
@@ -54,6 +54,7 @@ function activity(row: Upload) {
  * @since 0.0.1
  */
 export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
+  const format = useFormat()
   const { href } = useScreen()
   const [filter, setFilter] = useState("All")
   const [search, setSearch] = useState("")
@@ -146,7 +147,7 @@ export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
                       <span className="grid min-w-0 gap-0.5">
                         <span className="truncate text-[13px] font-medium text-fg">{name}</span>
                         <span className="wrap-anywhere">
-                          {row.section === "Transfer" ? "Expires " + display("expires", row.expires) : detail}
+                          {row.section === "Transfer" ? "Expires " + display("expires", row.expires, format) : detail}
                         </span>
                       </span>
                     </span>
@@ -157,10 +158,10 @@ export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
                       <StatusValue name={row.state} />
                       {row.section === "Processing" && row.attempts > 1 && <span>{row.attempts} attempts</span>}
                     </span>
-                    <span className="text-end">{bytes(row.bytes)}</span>
+                    <span className="text-end">{format.bytes(row.bytes)}</span>
                     <span className="col-span-full @min-[840px]:col-span-1 @min-[840px]:text-end">
                       <span className="sr-only">{transfer ? "Created " : "Updated "}</span>
-                      {display("updated", row.section === "Transfer" ? row.created : row.updated)}
+                      {display("updated", row.section === "Transfer" ? row.created : row.updated, format)}
                     </span>
                     <ChevronRightIcon size={15} className="hidden text-icon rtl:rotate-180 @min-[840px]:block" />
                   </a>
@@ -178,7 +179,7 @@ export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
           )}
       </div>
       {transfers.length > 1 && reserved > 0 && (filter === "All" || filter === "Transfers") && (
-        <p className="text-xs text-fg-muted">{bytes(reserved)} reserved for pending uploads</p>
+        <p className="text-xs text-fg-muted">{format.bytes(reserved)} reserved for pending uploads</p>
       )}
     </section>
   )

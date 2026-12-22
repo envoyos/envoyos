@@ -52,13 +52,15 @@ const readInventory = Effect.fnUntraced(function*(path: string) {
   return yield* Schema.decodeUnknownEffect(inventory)(yield* fs.readFileString(path))
 })
 
-const matchingKit = Effect.fnUntraced(function*(dir: string, generation: string) {
+const matchingKit = Effect.fnUntraced(function*(directory: string, generation: string) {
   const fs = yield* FileSystem.FileSystem
+
   for (const file of ["generation", "saved"]) {
-    const path = join(dir, file)
+    const path = join(directory, file)
     const info = yield* fs.lstat(path)
     if (info.type !== "File" || info.size > 64 || (yield* fs.readFileString(path)).trim() !== generation) return false
   }
+
   return true
 })
 

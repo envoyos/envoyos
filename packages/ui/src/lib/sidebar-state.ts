@@ -92,6 +92,8 @@ export interface SidebarContextValue {
   readonly toggle: () => void
   /** Shared by every active pill in this sidebar, so the pill glides between items. */
   readonly pillId: string
+  /** ⌘B / Ctrl+B toggles the sidebar, so the trigger names it in its tooltip. */
+  readonly shortcut: boolean
 }
 
 /**

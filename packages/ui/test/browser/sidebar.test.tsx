@@ -2,7 +2,14 @@ import { afterEach, assert, describe, it } from "@effect/vitest"
 import { act } from "react"
 import { page, userEvent } from "vitest/browser"
 
-import { Sidebar, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider } from "../../src/sidebar.tsx"
+import {
+  Sidebar,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger
+} from "../../src/sidebar.tsx"
 import { mount, unmountAll } from "./mount.ts"
 
 // React flushes renders inside `act` only when told it runs under a test
@@ -68,5 +75,25 @@ describe("Sidebar", () => {
     await userEvent.keyboard("{ControlOrMeta>}b{/ControlOrMeta}")
 
     assert.deepStrictEqual([inEditor, state()], ["expanded", "collapsed"])
+  })
+
+  it("names Mod+B on the trigger only while the shortcut is on", async () => {
+    await page.viewport(1280, 800)
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <>
+          <SidebarProvider>
+            <SidebarTrigger aria-label="With shortcut" />
+          </SidebarProvider>
+          <SidebarProvider shortcut={false}>
+            <SidebarTrigger aria-label="Without shortcut" />
+          </SidebarProvider>
+        </>
+      )
+    )
+
+    const keys = (name: string) => page.getByRole("button", { name }).element().getAttribute("aria-keyshortcuts")
+
+    assert.deepStrictEqual([keys("With shortcut") !== null, keys("Without shortcut")], [true, null])
   })
 })

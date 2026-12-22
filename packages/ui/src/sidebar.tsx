@@ -122,9 +122,10 @@ export function SidebarProvider({
       isMobile,
       collapsed: !open && !isMobile,
       toggle,
-      pillId
+      pillId,
+      shortcut
     }),
-    [isMobile, open, openMobile, pillId, setOpen, toggle]
+    [isMobile, open, openMobile, pillId, setOpen, shortcut, toggle]
   )
   const sizes = useMemo(
     () => ({ "--sidebar-width": width, "--sidebar-rail-width": railWidth, ...style }) as CSSProperties,
@@ -269,7 +270,7 @@ export function SidebarInset({ className, ...props }: ComponentProps<"main">) {
 export type SidebarTriggerProps = Omit<ButtonProps, "children"> & { readonly children?: ReactNode }
 
 /**
- * Toggles the rail on desktop and opens the sheet on phones. Shows ⌘B in its tooltip.
+ * Toggles the rail on desktop and opens the sheet on phones. Its tooltip shows ⌘B when the provider's shortcut is on.
  * @category components
  * @stability unstable
  * @since 0.0.1
@@ -281,7 +282,7 @@ export function SidebarTrigger({
   children,
   ...props
 }: SidebarTriggerProps) {
-  const { toggle, isMobile, open, openMobile } = useSidebar()
+  const { toggle, isMobile, open, openMobile, shortcut } = useSidebar()
   const labels = useUiLabels()
   const press = useCallback<NonNullable<ButtonProps["onClick"]>>(
     (event, details) => {
@@ -306,9 +307,9 @@ export function SidebarTrigger({
     [children, expanded, labels, press, props, size, variant]
   )
   return (
-    <Tooltip shortcut="mod+b" disabled={isMobile}>
+    <Tooltip shortcut={shortcut ? "mod+b" : undefined} disabled={isMobile}>
       <TooltipTrigger render={renderButton} />
-      <TooltipContent showShortcut>{labels.toggleSidebar ?? "Toggle sidebar"}</TooltipContent>
+      <TooltipContent showShortcut={shortcut}>{labels.toggleSidebar ?? "Toggle sidebar"}</TooltipContent>
     </Tooltip>
   )
 }

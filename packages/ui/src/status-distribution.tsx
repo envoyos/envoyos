@@ -5,10 +5,9 @@
  */
 import { useState } from "react"
 
+import { useFormat } from "./format-provider.tsx"
 import { cn } from "./lib/cn.ts"
 import { statusColor, type StatusKind } from "./status.tsx"
-
-const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 })
 
 /**
  * A proportional bar with a keyboard-accessible filter legend.
@@ -24,6 +23,7 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
   selected: ReadonlyArray<string>
   toggle: (name: string) => void
 }) {
+  const format = useFormat()
   const [highlight, setHighlight] = useState("")
   const total = items.reduce((sum, item) => sum + item.count, 0)
   const Heading = `h${level}` as const
@@ -32,7 +32,7 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
     <section aria-label={label} className="rounded-xl border border-hairline bg-panel/40 px-4 pt-3 pb-2">
       <div className="flex items-baseline gap-2">
         <Heading className="font-medium">{label}</Heading>
-        <span className="text-xs tabular-nums text-fg-muted">{total.toLocaleString()} total</span>
+        <span className="text-xs tabular-nums text-fg-muted">{format.number(total)} total</span>
       </div>
       <div aria-hidden="true" className="my-3 flex gap-0.5 overflow-hidden rounded-md h-3">
         {items.map(({ name, kind, count }) => (
@@ -61,8 +61,8 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
           >
             <span className="size-2 rounded-sm" style={{ background: statusColor(kind) }} />
             <span className="first-letter:uppercase">{name.replaceAll("_", " ")}</span>
-            <strong className="font-medium">{count.toLocaleString()}</strong>
-            <span className="text-fg-muted">{percent.format(count / total)}</span>
+            <strong className="font-medium">{format.number(count)}</strong>
+            <span className="text-fg-muted">{format.percent(count / total)}</span>
           </button>
         ))}
       </div>

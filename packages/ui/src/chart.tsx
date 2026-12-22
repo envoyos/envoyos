@@ -26,8 +26,9 @@ import { tooltip } from "@tanstack/charts/tooltip"
 import { TextMorph } from "torph/react"
 
 import { Badge } from "./badge.tsx"
+import { useFormat } from "./format-provider.tsx"
 import { cn } from "./lib/cn.ts"
-import { compactNumber, type Point, smoothPath } from "./lib/data-chart.ts"
+import { type Point, smoothPath } from "./lib/data-chart.ts"
 import { cssBezier, ease } from "./lib/motion.ts"
 
 /**
@@ -176,10 +177,13 @@ export function Chart({
   label,
   description,
   height = 240,
-  format = compactNumber,
-  axisFormat = compactNumber,
+  format: ownFormat,
+  axisFormat: ownAxisFormat,
   className
 }: ChartProps) {
+  const { compact } = useFormat()
+  const format = ownFormat ?? compact
+  const axisFormat = ownAxisFormat ?? compact
   const definition = useMemo(() => {
     const rows = toRows(labels, series)
     const perSeries = series.map((entry) => rows.filter((row) => row.key === entry.key))

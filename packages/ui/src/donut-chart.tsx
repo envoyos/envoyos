@@ -13,9 +13,10 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { TextMorph } from "torph/react"
 
 import { CHART_COLORS, type ChartColor } from "./chart.tsx"
+import { useFormat } from "./format-provider.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
-import { compactNumber, percentShares } from "./lib/data-chart.ts"
+import { percentShares } from "./lib/data-chart.ts"
 import { cssBezier, ease, INSTANT } from "./lib/motion.ts"
 
 /**
@@ -150,11 +151,13 @@ export function DonutChart({
   centerLabel,
   size = 200,
   thickness = 22,
-  format = compactNumber,
+  format: ownFormat,
   legend = true,
   className
 }: DonutChartProps) {
   const labels = useUiLabels()
+  const { compact } = useFormat()
+  const format = ownFormat ?? compact
   const [hovered, setActive] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
@@ -365,10 +368,12 @@ export function RadialGauge({
   color = "accent",
   size = 168,
   thickness = 14,
-  format = compactNumber,
+  format: ownFormat,
   className
 }: RadialGaugeProps) {
   const reduced = useReducedMotion()
+  const { compact } = useFormat()
+  const format = ownFormat ?? compact
   const center = size / 2
   const outer = size / 2 - 2
   const inner = outer - thickness

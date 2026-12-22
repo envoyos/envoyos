@@ -20,6 +20,7 @@ import {
 import { MotionConfig } from "motion/react"
 
 import { Empty } from "../empty.tsx"
+import { useFormat } from "../format-provider.tsx"
 import { useHaptics } from "../haptics.tsx"
 import { useUiLabels } from "../labels.tsx"
 import { cn } from "../lib/cn.ts"
@@ -119,6 +120,7 @@ export function DataTable<TData extends RowData>({
 }: DataTableProps<TData>) {
   const haptic = useHaptics()
   const labels = useUiLabels()
+  const format = useFormat()
   const root = useRef<HTMLElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -406,9 +408,9 @@ export function DataTable<TData extends RowData>({
             (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-sm text-fg-muted tabular">
-                  {`${(start + 1).toLocaleString()}–${
-                    Math.min(start + page.pageSize, filteredCount).toLocaleString()
-                  } of ${filteredCount.toLocaleString()}`}
+                  {`${format.number(start + 1)}–${format.number(Math.min(start + page.pageSize, filteredCount))} of ${
+                    format.number(filteredCount)
+                  }`}
                 </span>
                 <Pagination
                   className="w-full @min-[520px]/grid:max-w-[336px] @min-[520px]/grid:justify-end"

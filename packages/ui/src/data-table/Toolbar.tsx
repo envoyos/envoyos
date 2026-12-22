@@ -16,6 +16,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from "../dropdown-menu.tsx"
+import { useFormat } from "../format-provider.tsx"
 import { Columns3Icon } from "../icons.tsx"
 import { Kbd } from "../kbd.tsx"
 import { useUiLabels } from "../labels.tsx"
@@ -68,6 +69,7 @@ export function Toolbar({
   readonly onColumnToggle: (checked: boolean, details: { readonly value: string }) => void
 }) {
   const labels = useUiLabels()
+  const format = useFormat()
   const placeholder = searchPlaceholder ?? labels.search ?? "Search"
 
   return (
@@ -88,7 +90,7 @@ export function Toolbar({
             <span className="px-1 text-sm text-fg-muted tabular">
               <TextMorph>
                 {labels.rowCount?.(filteredCount) ??
-                  filteredCount.toLocaleString() + (filteredCount === 1 ? " row" : " rows")}
+                  format.number(filteredCount) + (filteredCount === 1 ? " row" : " rows")}
               </TextMorph>
             </span>
           </>

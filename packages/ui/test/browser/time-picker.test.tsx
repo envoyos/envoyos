@@ -1,7 +1,9 @@
 import { afterEach, assert, describe, it } from "@effect/vitest"
 import { act } from "react"
-import { userEvent } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 
+import { FormatProvider } from "../../src/format-provider.tsx"
+import type { FormatSettings } from "../../src/format.ts"
 import { TimePicker } from "../../src/time-picker.tsx"
 import { mount, unmountAll } from "./mount.ts"
 
@@ -9,13 +11,16 @@ import { mount, unmountAll } from "./mount.ts"
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 afterEach(unmountAll)
 
-const open = async (value: number | null) => {
+const open = async (value: number | null, settings: FormatSettings = { hourCycle: "h23" }) => {
   await act(async () =>
     mount(document.createElement("div")).render(
-      <TimePicker aria-label="Time" value={value} onValueChange={() => {}} />
+      <FormatProvider settings={settings}>
+        <TimePicker aria-label="Time" value={value} onValueChange={() => {}} />
+      </FormatProvider>
     )
   )
-  await userEvent.click(document.querySelector<HTMLElement>("[aria-label=Time]")!)
+  // By role: the closed listbox is named by the trigger too, so a label locator can match both.
+  await userEvent.click(page.getByRole("combobox", { name: "Time" }))
   return Array.from(document.querySelectorAll<HTMLElement>("[role=option]"))
 }
 
@@ -30,5 +35,10 @@ describe("TimePicker", () => {
     const options = await open(9 * 60 + 7)
     const chosen = options.find((option) => option.textContent === "09:07")
     assert.strictEqual(chosen?.getAttribute("aria-selected"), "true")
+  })
+
+  it("names times on the clock the app's format provider sets", async () => {
+    const options = await open(null, { locale: "en-US", hourCycle: "h12" })
+    assert.isTrue(options.some((option) => option.textContent === "9:30 PM"))
   })
 })

@@ -23,6 +23,7 @@ import { homeAtom } from "../atoms/home.ts"
 import type { AccountHost } from "../features/account/hooks/useCeremony.ts"
 import type { OwnerProfile } from "../features/account/model/accountMode.ts"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
+import { ActivityScreen } from "../features/activity/screens/ActivityScreen.tsx"
 import { ClockFormat } from "../features/home/components/ClockFormat.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
@@ -206,6 +207,28 @@ export function IntentPreview({ scenario, id }: { readonly scenario: Scenario; r
       <tab.runtime.Boundary>
         <Preferences surface="home" preview theme={bindTheme}>
           <IntentScreen id={id} />
+        </Preferences>
+      </tab.runtime.Boundary>
+      <Panel preview={tab.panel} sections={sections} />
+    </>
+  )
+}
+
+/**
+ * The activity timeline of `scenario`, as the owner, beside the panel. It shares the desktop's tab, so a run from the
+ * palette and the events the world holds show here.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ActivityPreview({ scenario }: { readonly scenario: Scenario }) {
+  const tab = use(tabOf(scenario, "home"))
+
+  return (
+    <>
+      <tab.runtime.Boundary>
+        <Preferences surface="home" preview theme={bindTheme}>
+          <ActivityScreen desktop="/" />
         </Preferences>
       </tab.runtime.Boundary>
       <Panel preview={tab.panel} sections={sections} />

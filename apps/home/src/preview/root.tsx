@@ -1,13 +1,13 @@
 /**
- * The preview entry. It renders the page's preview, the desktop at `/`, the account flow at `/auth` or the intent
- * page at `/intent/<id>`, beside the panel. The page loads this module only behind `?preview`, through `mount.tsx`.
+ * The preview entry. It renders the page's preview, the desktop at `/`, the account flow at `/auth`, the intent
+ * page at `/intent/<id>` or the timeline at `/activity`, beside the panel. The page loads this module only behind `?preview`, through `mount.tsx`.
  * @stability unstable
  * @since 0.0.1
  */
 import { Suspense } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
-import { AccountPreview, DesktopPreview, IntentPreview } from "./entry.tsx"
+import { AccountPreview, ActivityPreview, DesktopPreview, IntentPreview } from "./entry.tsx"
 import type { Scenario } from "./scenarios.ts"
 
 /**
@@ -16,7 +16,7 @@ import type { Scenario } from "./scenarios.ts"
  * @category models
  * @since 0.0.1
  */
-export type Page = "home" | "auth" | "intent"
+export type Page = "home" | "auth" | "intent" | "activity"
 
 /**
  * Start the preview of `scenario` for `page` in `container`, and return its root. The build bundles this module on
@@ -34,6 +34,8 @@ export const start = (container: HTMLElement, scenario: Scenario, page: Page): R
         <AccountPreview scenario={scenario} /> :
         page === "intent" ?
         <IntentPreview scenario={scenario} id={location.pathname.split("/").pop() ?? ""} /> :
+        page === "activity" ?
+        <ActivityPreview scenario={scenario} /> :
         <DesktopPreview scenario={scenario} />}
     </Suspense>
   )

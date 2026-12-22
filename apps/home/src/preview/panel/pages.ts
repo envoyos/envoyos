@@ -22,6 +22,9 @@ export const pages: PageList<World> = (world) => [
       ...world.account.owner ?
         [{ label: "Desktop", path: "/", session: "owner", hint: "Set app states in Desktop." }] :
         [],
+      ...world.account.owner && world.shell.events.length > 0 ?
+        [{ label: "Activity", path: "/activity", session: "owner", hint: "Journal's events, newest first." }] :
+        [],
       ...world.account.guests.length > 0 ?
         [{ label: "Guest desktop", path: "/", session: "guest", hint: "Shows the apps the owner shares." }] :
         []

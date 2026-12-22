@@ -30,6 +30,7 @@ import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, shareTransfers, transfers } from "../modules/storage/http.ts"
 import { localTransfers } from "../modules/storage/LocalTransfers.ts"
 import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
+import { activityRoutes } from "../modules/system/Activity.ts"
 import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
@@ -117,6 +118,7 @@ const registry = (config: ServerConfig) => {
     ownerReferenceRoutes(ids),
     intentRoutes(ids),
     operationRoutes(ids),
+    activityRoutes(),
     ...ids.map((app) => workspace(ids, app)),
     shareTransfers(ids),
     ...ids.map((id) => transfers(ids, id)),

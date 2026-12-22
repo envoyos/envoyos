@@ -3,9 +3,11 @@
 @import "./kit-sources.css";
 
 @source "./";
-/* The palette loads on demand with a stylesheet of its own, so the landing leaves out its folder and the kit parts only
- * it renders. */
+/* The palette and the activity timeline load on demand with stylesheets of their own, so the landing leaves out their
+ * folders and the kit parts only they render. */
 @source not "./features/palette";
+@source not "./features/activity";
+@source not "../../../packages/ui/src/reference-chip.tsx";
 @source not "../../../packages/ui/src/command.tsx";
 @source not "../../../packages/ui/src/toast.tsx";
 

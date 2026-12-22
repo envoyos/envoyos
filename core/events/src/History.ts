@@ -5,14 +5,15 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
+import { and, desc, eq, exists, inArray, lt, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { EventError } from "./Events.ts"
-import { attempts, audit, deliveries, outbox, subscribers } from "./Schema.ts"
+import { attempts, audit, deliveries, outbox, publications, subscribers } from "./Schema.ts"
 
 /**
- * The filters a history read accepts. `before` is an event ID from an earlier page.
+ * The filters a history read accepts. `before` is an event ID from an earlier page. `published` keeps only the events
+ * installed apps published, leaving out the ones Core and database triggers raise.
  *
  * @stability unstable
  * @category models
@@ -22,6 +23,7 @@ export interface HistoryQuery {
   readonly app?: string
   readonly name?: string
   readonly before?: string
+  readonly published?: boolean
 }
 
 const pageSize = 100
@@ -59,6 +61,9 @@ const read = Effect.fnUntraced(function*(query: HistoryQuery, limit: number) {
     and(
       query.app ? eq(outbox.app, query.app) : undefined,
       query.name ? eq(outbox.name, query.name) : undefined,
+      query.published
+        ? exists(db.select({ event: publications.event }).from(publications).where(eq(publications.event, outbox.id)))
+        : undefined,
       cursor
         ? or(lt(outbox.occurred, cursor.occurred), and(eq(outbox.occurred, cursor.occurred), lt(outbox.id, cursor.id)))
         : undefined

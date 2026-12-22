@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from "./routes/__root"
 import { Route as AppRouteImport } from "./routes/_app"
 import { Route as AuthRouteImport } from "./routes/auth"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
+import { Route as AppActivityRouteImport } from "./routes/_app/activity"
 import { Route as AppIntentIntentIdRouteImport } from "./routes/_app/intent/$intentId"
 
 const AppRoute = AppRouteImport.update({
@@ -28,6 +29,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: "/",
   getParentRoute: () => AppRoute,
 } as any)
+const AppActivityRoute = AppActivityRouteImport.update({
+  id: "/activity",
+  path: "/activity",
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIntentIntentIdRoute = AppIntentIntentIdRouteImport.update({
   id: "/intent/$intentId",
   path: "/intent/$intentId",
@@ -37,10 +43,12 @@ const AppIntentIntentIdRoute = AppIntentIntentIdRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
   "/auth": typeof AuthRoute
+  "/activity": typeof AppActivityRoute
   "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRoutesByTo {
   "/auth": typeof AuthRoute
+  "/activity": typeof AppActivityRoute
   "/": typeof AppIndexRoute
   "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
@@ -48,15 +56,22 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/_app": typeof AppRouteWithChildren
   "/auth": typeof AuthRoute
+  "/_app/activity": typeof AppActivityRoute
   "/_app/": typeof AppIndexRoute
   "/_app/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/auth" | "/intent/$intentId"
+  fullPaths: "/" | "/auth" | "/activity" | "/intent/$intentId"
   fileRoutesByTo: FileRoutesByTo
-  to: "/auth" | "/" | "/intent/$intentId"
-  id: "__root__" | "/_app" | "/auth" | "/_app/" | "/_app/intent/$intentId"
+  to: "/auth" | "/activity" | "/" | "/intent/$intentId"
+  id:
+    | "__root__"
+    | "/_app"
+    | "/auth"
+    | "/_app/activity"
+    | "/_app/"
+    | "/_app/intent/$intentId"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +102,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    "/_app/activity": {
+      id: "/_app/activity"
+      path: "/activity"
+      fullPath: "/activity"
+      preLoaderRoute: typeof AppActivityRouteImport
+      parentRoute: typeof AppRoute
+    }
     "/_app/intent/$intentId": {
       id: "/_app/intent/$intentId"
       path: "/intent/$intentId"
@@ -98,11 +120,13 @@ declare module "@tanstack/react-router" {
 }
 
 interface AppRouteChildren {
+  AppActivityRoute: typeof AppActivityRoute
   AppIndexRoute: typeof AppIndexRoute
   AppIntentIntentIdRoute: typeof AppIntentIntentIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppActivityRoute: AppActivityRoute,
   AppIndexRoute: AppIndexRoute,
   AppIntentIntentIdRoute: AppIntentIntentIdRoute,
 }

@@ -6,6 +6,7 @@
 import { type Brand, type Branding, BrowserDefaults } from "@envoyos/sdk/Branding"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+
 import { applicationId } from "./Identifiers.ts"
 
 export type { Brand, Branding }

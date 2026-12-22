@@ -104,8 +104,9 @@ Effect.gen(function*() {
   }
 
   const source =
-    "/**\n * Platform release generated from the CLI package.\n * @stability unstable\n * @category constants\n * @since 0.0.1\n */\nexport const platformVersion = \"" +
-    version + "\"\n"
+    "/**\n * Platform release generated from the CLI package.\n * @stability unstable\n * @since 0.0.1\n */\n\n" +
+    "/**\n * The platform release every public package shares.\n * @stability unstable\n * @category constants\n" +
+    " * @since 0.0.1\n */\nexport const platformVersion = \"" + version + "\"\n"
   const path = "packages/protocol/src/Version.ts"
   if (write) yield* fs.writeFileString(path, source)
   if ((yield* fs.readFileString(path)) !== source) {

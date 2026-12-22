@@ -84,27 +84,31 @@ function shape(
 ): Result.Result<Schema.JsonObject, OpenApiError> {
   return Result.gen(function*() {
     if (depth > 10 || --budget.left < 0) return yield* invalid("SchemaSize")
-    const s = yield* resolve(doc, value)
-    const type = String(s.type ?? (s.properties ? "object" : ""))
-    if (![...fieldTypes, "array", "object"].includes(type) || s.oneOf || s.anyOf || s.allOf || s.not) {
+    const schema = yield* resolve(doc, value)
+    const type = String(schema.type ?? (schema.properties ? "object" : ""))
+    if (
+      ![...fieldTypes, "array", "object"].includes(type) || schema.oneOf || schema.anyOf || schema.allOf || schema.not
+    ) {
       return yield* invalid("SchemaType")
     }
     const out: Record<string, Schema.Json> = { type }
-    if (s.nullable === true) out.nullable = true
-    if (Array.isArray(s.enum) && s.enum.every((v) => v === null || typeof v !== "object")) out.enum = s.enum
-    for (const key of ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"]) {
-      if (typeof s[key] === "number") out[key] = s[key]
+    if (schema.nullable === true) out.nullable = true
+    if (Array.isArray(schema.enum) && schema.enum.every((v) => v === null || typeof v !== "object")) {
+      out.enum = schema.enum
     }
-    if (type === "array") out.items = yield* shape(doc, s.items, budget, depth + 1)
+    for (const key of ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"]) {
+      if (typeof schema[key] === "number") out[key] = schema[key]
+    }
+    if (type === "array") out.items = yield* shape(doc, schema.items, budget, depth + 1)
     if (type === "object") {
       const properties: Record<string, Schema.Json> = {}
-      for (const [key, v] of Object.entries(object(s.properties) ? s.properties : {})) {
+      for (const [key, property] of Object.entries(object(schema.properties) ? schema.properties : {})) {
         if (!safe(key)) return yield* invalid("FieldName")
-        properties[key] = yield* shape(doc, v, budget, depth + 1)
+        properties[key] = yield* shape(doc, property, budget, depth + 1)
       }
       out.properties = properties
-      out.additionalProperties = s.additionalProperties !== false
-      if (Array.isArray(s.required)) out.required = s.required
+      out.additionalProperties = schema.additionalProperties !== false
+      if (Array.isArray(schema.required)) out.required = schema.required
     }
     return out
   })
@@ -186,28 +190,28 @@ function compile(
     for (const source of [item.parameters, op.parameters]) {
       if (source === undefined) continue
       if (!Array.isArray(source)) return yield* invalid("Parameters")
-      for (const p of source) {
-        const field = yield* resolve(doc, p)
+      for (const parameter of source) {
+        const field = yield* resolve(doc, parameter)
         if (typeof field.name !== "string" || !safe(field.name) || !["path", "query"].includes(String(field.in))) {
           return yield* invalid("ParameterLocation")
         }
         fields.set(String(field.in) + "." + field.name, field)
       }
     }
-    for (const p of fields.values()) {
-      const name = String(p.name)
+    for (const parameter of fields.values()) {
+      const name = String(parameter.name)
       if (Object.hasOwn(properties, name) || name === "body") return yield* invalid("InputName")
-      const field = yield* shape(doc, p.schema, budget)
+      const field = yield* shape(doc, parameter.schema, budget)
       if (
         !fieldTypes.includes(String(field.type)) || field.nullable ||
-        p.style && p.style !== (p.in === "path" ? "simple" : "form")
+        parameter.style && parameter.style !== (parameter.in === "path" ? "simple" : "form")
       ) return yield* invalid("ParameterType")
       properties[name] = field
-      if (p.required === true || p.in === "path") required.push(name)
-      if (p.in === "path") params.push(name)
+      if (parameter.required === true || parameter.in === "path") required.push(name)
+      if (parameter.in === "path") params.push(name)
       else query.push(name)
     }
-    const remaining = params.reduce((p, key) => p.replaceAll("{" + key + "}", ""), path)
+    const remaining = params.reduce((template, key) => template.replaceAll("{" + key + "}", ""), path)
     if (/[{}]/.test(remaining) || params.some((name) => !path.includes("{" + name + "}"))) {
       return yield* invalid("Template")
     }
@@ -322,44 +326,44 @@ export function selectRoutes(input: typeof importApi.Type, oauth = false) {
     }
     return {
       origin,
-      routes: selected.map(({ oauth: scheme, ...r }) => ({
-        ...r,
-        id: "openapi." + input.namespace + "." + r.id,
+      routes: selected.map(({ oauth: scheme, ...route }) => ({
+        ...route,
+        id: "openapi." + input.namespace + "." + route.id,
         ...scheme && { oauth: { scheme: scheme.scheme, required: scheme.required } }
       }))
     }
   })
 }
 
-function accepts(field: Schema.JsonObject, v: Schema.Json): boolean {
-  if (v === null) return field.nullable === true
-  if (Array.isArray(field.enum) && !field.enum.includes(v)) return false
+function accepts(field: Schema.JsonObject, json: Schema.Json): boolean {
+  if (json === null) return field.nullable === true
+  if (Array.isArray(field.enum) && !field.enum.includes(json)) return false
   if (field.type === "object") {
-    if (!object(v) || !object(field.properties)) return false
+    if (!object(json) || !object(field.properties)) return false
     const properties = field.properties
-    if (Array.isArray(field.required) && field.required.some((k) => typeof k !== "string" || !Object.hasOwn(v, k))) {
+    if (Array.isArray(field.required) && field.required.some((k) => typeof k !== "string" || !Object.hasOwn(json, k))) {
       return false
     }
-    return Object.entries(v).every(([k, value]) =>
-      Object.hasOwn(properties, k)
-        ? object(properties[k]) && accepts(properties[k], value)
+    return Object.entries(json).every(([key, value]) =>
+      Object.hasOwn(properties, key)
+        ? object(properties[key]) && accepts(properties[key], value)
         : field.additionalProperties !== false
     )
   }
   if (field.type === "array") {
     const item = field.items
-    return Array.isArray(v) && object(item) && v.length >= Number(field.minItems ?? 0) &&
-      v.length <= Number(field.maxItems ?? Infinity) && v.every((x) => accepts(item, x))
+    return Array.isArray(json) && object(item) && json.length >= Number(field.minItems ?? 0) &&
+      json.length <= Number(field.maxItems ?? Infinity) && json.every((x) => accepts(item, x))
   }
-  if (typeof v === "number") {
-    return (field.type === "number" || field.type === "integer" && Number.isInteger(v)) && Number.isFinite(v) &&
-      v >= Number(field.minimum ?? -Infinity) && v <= Number(field.maximum ?? Infinity)
+  if (typeof json === "number") {
+    return (field.type === "number" || field.type === "integer" && Number.isInteger(json)) && Number.isFinite(json) &&
+      json >= Number(field.minimum ?? -Infinity) && json <= Number(field.maximum ?? Infinity)
   }
-  if (typeof v === "string") {
-    return field.type === "string" && v.length >= Number(field.minLength ?? 0) &&
-      v.length <= Number(field.maxLength ?? Infinity)
+  if (typeof json === "string") {
+    return field.type === "string" && json.length >= Number(field.minLength ?? 0) &&
+      json.length <= Number(field.maxLength ?? Infinity)
   }
-  return typeof v === "boolean" && field.type === "boolean"
+  return typeof json === "boolean" && field.type === "boolean"
 }
 
 /**

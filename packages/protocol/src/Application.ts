@@ -72,6 +72,7 @@ export const Application = Schema.Struct({
 })
 
 /**
+ * A registered application as the platform stores it.
  * @stability unstable
  * @category models
  * @since 0.0.1

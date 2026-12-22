@@ -9,8 +9,9 @@ import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { ScheduleRule } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
-export { Requirement, Setup } from "@envoyos/sdk/Connections"
 import { mailbox } from "./Notifications.ts"
+
+export { Requirement, Setup } from "@envoyos/sdk/Connections"
 
 const id = Uuid
 

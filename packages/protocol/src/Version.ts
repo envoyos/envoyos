@@ -1,6 +1,12 @@
 /**
  * Platform release generated from the CLI package.
  * @stability unstable
+ * @since 0.0.1
+ */
+
+/**
+ * The platform release every public package shares.
+ * @stability unstable
  * @category constants
  * @since 0.0.1
  */

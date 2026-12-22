@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { brandImageAt } from "@envoyos/sdk/Branding"
+
 import type { Brand, Branding } from "./Branding.ts"
 import { launch } from "./inline/Launch.ts"
 

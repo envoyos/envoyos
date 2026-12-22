@@ -13,6 +13,17 @@ it("gives OAuth endpoints a smaller budget than MCP calls", () => {
   assert.strictEqual(admit("POST", "/mcp", 0, "client"), 0)
 })
 
+it("keeps browser reports out of the write budget", () => {
+  const admit = admission()
+
+  for (let request = 0; request < 240; request++) {
+    assert.strictEqual(admit("POST", "/system/telemetry/browser", 0, "client"), 0)
+  }
+
+  assert.isAbove(admit("POST", "/system/telemetry/browser", 0, "client"), 0)
+  assert.strictEqual(admit("POST", "/system/search", 0, "client"), 0)
+})
+
 it("counts only the aggregate when another store keeps the client counters", () => {
   const limits = {
     worker: 1,

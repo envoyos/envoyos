@@ -23,7 +23,8 @@ export const rateLimitBuckets = [
   "webhooks",
   "mcp",
   "oauth",
-  "installed"
+  "installed",
+  "telemetry"
 ] as const
 
 const perMinute = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 }))

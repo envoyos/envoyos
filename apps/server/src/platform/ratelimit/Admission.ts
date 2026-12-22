@@ -24,7 +24,9 @@ const defaults = {
   webhooks: 120,
   mcp: 120,
   oauth: 30,
-  installed: 1200
+  installed: 1200,
+  // Each open tab reports every 5 seconds, so twenty tabs fit before reports are refused.
+  telemetry: 240
 } satisfies Record<typeof rateLimitBuckets[number], number>
 
 function bucket(method: string, path: string) {
@@ -33,6 +35,8 @@ function bucket(method: string, path: string) {
     (path === "/system/bootstrap/home" || path === "/system/bootstrap/console")
   ) return "bootstrap"
 
+  // Browser reports have their own budget, so open tabs never spend a person's write budget.
+  if (method === "POST" && path.endsWith("/telemetry/browser")) return "telemetry"
   if (path.startsWith("/webhooks/")) return "webhooks"
   if (path.startsWith("/oauth/")) return "oauth"
   if (path === "/mcp") return "mcp"

@@ -27,8 +27,8 @@ type RootProps = ComponentProps<typeof CalendarRoot>
 
 /**
  * Props for `Calendar`. Every other prop passes through to the calendar root.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type CalendarProps = Omit<RootProps, "className" | "children"> & {
@@ -127,8 +127,8 @@ const ENTER = { duration: 0.15, ease: ease.snappy } as const
 
 /**
  * Months slide in from the side you paged towards.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Calendar({

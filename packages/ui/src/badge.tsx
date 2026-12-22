@@ -11,8 +11,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Class names for `Badge`. `tone` defaults to `neutral` and `size` to `md`.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const badgeVariants = cva(
@@ -42,8 +42,8 @@ export const badgeVariants = cva(
 
 /**
  * Props for `Badge`. Set `dot` for a leading status dot, or `"pulse"` for one with a slow ping ring.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type BadgeProps =
@@ -57,8 +57,8 @@ export type BadgeProps =
 /**
  * Inline pill that labels a status or attribute. The dot is hidden from assistive technology, and the pulse stops
  * under reduced motion.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Badge({ className, tone, size, dot = false, children, ...props }: BadgeProps) {
@@ -83,8 +83,8 @@ export function Badge({ className, tone, size, dot = false, children, ...props }
 
 /**
  * Props for `BadgeCount`. `max` defaults to 99.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type BadgeCountProps = ComponentProps<"span"> & {
@@ -95,8 +95,8 @@ export type BadgeCountProps = ComponentProps<"span"> & {
 
 /**
  * A count bubble for tabs, nav items and avatars.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BadgeCount({ count, max = 99, className, ...props }: BadgeCountProps) {

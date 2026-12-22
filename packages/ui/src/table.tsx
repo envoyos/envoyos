@@ -22,8 +22,8 @@ const insetFocus = "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]"
 /**
  * An inset grouped list: a heading, then one card of 56px rows with a title, a value and a chevron, as in a settings
  * screen. Use `ItemGroup` instead when rows carry their own actions or descriptions.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function GroupedList({
@@ -44,8 +44,8 @@ export function GroupedList({
 
 /**
  * Props for `GroupedListRow`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type GroupedListRowProps = Omit<ComponentProps<"li">, "title"> & {
@@ -59,8 +59,8 @@ export type GroupedListRowProps = Omit<ComponentProps<"li">, "title"> & {
 
 /**
  * One row of a `GroupedList`: optional media, a title, a value and trailing content. With `onPress` it is a button and shows a chevron.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function GroupedListRow({
@@ -107,16 +107,16 @@ export function GroupedListRow({
 
 /**
  * How a `Table` behaves in a narrow container: `scroll` or `stack`.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type TableLayout = "scroll" | "stack"
 
 /**
  * Props for `Table`. Every `table` prop passes through to the table element.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TableProps = ComponentProps<"table"> & {
@@ -145,8 +145,8 @@ const STACK = cn(
 
 /**
  * A table inside a scrolling card. The card responds to its own width, not the viewport's.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Table({ className, layout = "scroll", containerClassName, ...props }: TableProps) {
@@ -173,8 +173,8 @@ export function Table({ className, layout = "scroll", containerClassName, ...pro
 
 /**
  * Sticks to the top of the card while rows scroll under it; give the card a max height to see it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
@@ -188,8 +188,8 @@ export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
 
 /**
  * The table's body. The last row has no bottom border.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
@@ -198,8 +198,8 @@ export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
 
 /**
  * A body row tints on hover; `data-selected` or `aria-selected` marks it chosen.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableRow({ className, ...props }: ComponentProps<"tr">) {
@@ -217,16 +217,16 @@ export function TableRow({ className, ...props }: ComponentProps<"tr">) {
 
 /**
  * The sort state of a column, as in `aria-sort`.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type SortDirection = "ascending" | "descending" | "none"
 
 /**
  * Props for `TableHead`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TableHeadProps = ComponentProps<"th"> & {
@@ -239,8 +239,8 @@ export type TableHeadProps = ComponentProps<"th"> & {
 
 /**
  * A column header. With `onSort` its content is a button, and `sort` sets `aria-sort` and the arrow direction.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableHead({ className, sort, onSort, numeric = false, children, ...props }: TableHeadProps) {
@@ -281,8 +281,8 @@ export function TableHead({ className, sort, onSort, numeric = false, children, 
 
 /**
  * Props for `TableCell`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TableCellProps = ComponentProps<"td"> & {
@@ -294,8 +294,8 @@ export type TableCellProps = ComponentProps<"td"> & {
 
 /**
  * A body cell. Its `label` is the column name shown beside the value in a stacked table.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableCell({ className, numeric = false, label, ...props }: TableCellProps) {
@@ -314,8 +314,8 @@ export function TableCell({ className, numeric = false, label, ...props }: Table
 
 /**
  * Aave's two-line number: the value over a muted line, like an amount over its dollar worth.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableValue({
@@ -337,8 +337,8 @@ export function TableValue({
 
 /**
  * A caption shown below the table.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TableCaption({ className, ...props }: ComponentProps<"caption">) {

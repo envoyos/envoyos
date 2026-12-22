@@ -32,8 +32,8 @@ const OPTIONS = [
 
 /**
  * Light, dark or follow the system, as a segmented control.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export function ThemeSwitch({ className, labels = false }: { readonly className?: string; readonly labels?: boolean }) {

@@ -16,8 +16,8 @@ import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**
  * Root that holds the open state of one trigger and its panel. It lays out its children in a column.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Collapsible({
@@ -29,8 +29,8 @@ export function Collapsible({
 
 /**
  * Props for `CollapsibleTrigger`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type CollapsibleTriggerProps =
@@ -44,8 +44,8 @@ export type CollapsibleTriggerProps =
 
 /**
  * The button that toggles the panel. It shows a chevron that flips when open unless `chevron` is `false`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CollapsibleTrigger({
@@ -78,8 +78,8 @@ export function CollapsibleTrigger({
 
 /**
  * `className` styles the animated panel; `panelClassName` styles the box inside it that holds the content.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CollapsiblePanel({

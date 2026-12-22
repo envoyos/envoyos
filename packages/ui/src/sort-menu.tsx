@@ -18,8 +18,8 @@ import { ArrowDownUpIcon } from "./icons.tsx"
 
 /**
  * Props for `SortMenu`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export interface SortMenuProps<A extends string> {
@@ -35,8 +35,8 @@ export interface SortMenuProps<A extends string> {
 /**
  * How a list is ordered: a small quiet button with the sort icon and the order in use, opening a menu of the orders
  * with the one in use checked.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SortMenu<A extends string>(

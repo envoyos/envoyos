@@ -15,8 +15,8 @@ const folder = "M9 23q0-5 5-5h24l9 10h35q5 0 5 5v41q0 5-5 5H14q-5 0-5-5ZM9 38h78
 
 /**
  * Folders, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationFolders(props: IllustrationProps) {
@@ -31,8 +31,8 @@ export function IllustrationFolders(props: IllustrationProps) {
 
 /**
  * Photos, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationPhotos(props: IllustrationProps) {
@@ -50,8 +50,8 @@ export function IllustrationPhotos(props: IllustrationProps) {
 
 /**
  * Video, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationVideo(props: IllustrationProps) {
@@ -66,8 +66,8 @@ export function IllustrationVideo(props: IllustrationProps) {
 
 /**
  * Audio, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationAudio(props: IllustrationProps) {
@@ -82,8 +82,8 @@ export function IllustrationAudio(props: IllustrationProps) {
 
 /**
  * Sharing, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSharing(props: IllustrationProps) {
@@ -102,8 +102,8 @@ export function IllustrationSharing(props: IllustrationProps) {
 
 /**
  * Uploads, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationUploads(props: IllustrationProps) {
@@ -116,8 +116,8 @@ export function IllustrationUploads(props: IllustrationProps) {
 
 /**
  * Downloads, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationDownloads(props: IllustrationProps) {
@@ -130,8 +130,8 @@ export function IllustrationDownloads(props: IllustrationProps) {
 
 /**
  * Notes, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationNotes(props: IllustrationProps) {
@@ -145,8 +145,8 @@ export function IllustrationNotes(props: IllustrationProps) {
 
 /**
  * Sheets, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSheets(props: IllustrationProps) {
@@ -162,8 +162,8 @@ export function IllustrationSheets(props: IllustrationProps) {
 
 /**
  * Slides, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSlides(props: IllustrationProps) {
@@ -176,8 +176,8 @@ export function IllustrationSlides(props: IllustrationProps) {
 
 /**
  * Sites, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSites(props: IllustrationProps) {
@@ -192,8 +192,8 @@ export function IllustrationSites(props: IllustrationProps) {
 
 /**
  * Archive, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationArchive(props: IllustrationProps) {

@@ -12,16 +12,16 @@ const MOBILE_QUERY = "(max-width: 767px)"
 
 /**
  * Whether the viewport is below `md`, where the sidebar becomes a sheet.
- * @category hooks
  * @stability unstable
+ * @category hooks
  * @since 0.0.1
  */
 export const useMobile = () => useMediaQuery(MOBILE_QUERY)
 
 /**
  * Reads the persisted open state from `localStorage` under `key`. It returns `fallback` for a null key, a missing entry or blocked storage.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export function readStored(key: string | null, fallback: boolean): boolean {
@@ -37,8 +37,8 @@ export function readStored(key: string | null, fallback: boolean): boolean {
 
 /**
  * Persists the open state to `localStorage` under `key`. It does nothing for a null key or blocked storage.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export function writeStored(key: string | null, open: boolean): void {
@@ -52,8 +52,8 @@ export function writeStored(key: string | null, open: boolean): void {
 
 /**
  * Open state for a group or item: controlled when `open` is passed, otherwise its own.
- * @category hooks
  * @stability unstable
+ * @category hooks
  * @since 0.0.1
  */
 export function useOpenState(
@@ -74,8 +74,8 @@ export function useOpenState(
 
 /**
  * What `useSidebar` returns: desktop and phone open state, whether the rail is collapsed, and a toggle.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface SidebarContextValue {
@@ -98,16 +98,16 @@ export interface SidebarContextValue {
 
 /**
  * Carries `SidebarContextValue` from the sidebar provider to its parts. It is `null` outside one.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export const SidebarContext = createContext<SidebarContextValue | null>(null)
 
 /**
  * Reads the sidebar's state. It throws outside a `SidebarProvider`.
- * @category hooks
  * @stability unstable
+ * @category hooks
  * @since 0.0.1
  */
 export function useSidebar(): SidebarContextValue {

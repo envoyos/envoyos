@@ -24,8 +24,8 @@ export { SidebarMenuButton, type SidebarMenuButtonProps } from "./sidebar-menu-b
 
 /**
  * The list that holds the sidebar's items.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
@@ -40,8 +40,8 @@ export function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
 
 /**
  * Props for `SidebarMenuItem`. Set `collapsible` to let the item show and hide a `SidebarMenuSub`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarMenuItemProps = ComponentProps<"li"> & {
@@ -55,8 +55,8 @@ export type SidebarMenuItemProps = ComponentProps<"li"> & {
 /**
  * One row of the menu. A collapsible item hides its sub-items in the rail; pressing it there
  * expands the sidebar with the item open.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuItem({
@@ -96,8 +96,8 @@ export function SidebarMenuItem({
 
 /**
  * Props for `SidebarMenuAction`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarMenuActionProps = ComponentProps<"button"> & {
@@ -107,8 +107,8 @@ export type SidebarMenuActionProps = ComponentProps<"button"> & {
 
 /**
  * An icon button at the end of a row, like a "⋯" menu. Give it an `aria-label`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuAction({
@@ -136,8 +136,8 @@ export function SidebarMenuAction({
 
 /**
  * Props for `SidebarMenuBadge`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarMenuBadgeProps = ComponentProps<"span"> & {
@@ -147,8 +147,8 @@ export type SidebarMenuBadgeProps = ComponentProps<"span"> & {
 
 /**
  * A small count at the end of a row. It ignores pointer events and is hidden in the icon rail.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuBadge({ variant = "count", className, ...props }: SidebarMenuBadgeProps) {
@@ -168,8 +168,8 @@ export function SidebarMenuBadge({ variant = "count", className, ...props }: Sid
 
 /**
  * A loading row: an icon square and a bar of varying width.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuSkeleton({
@@ -200,8 +200,8 @@ const subList =
 
 /**
  * The nested list under an item. Inside a collapsible item it opens and closes with it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
@@ -212,8 +212,8 @@ export function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
 
 /**
  * One entry in a `SidebarMenuSub`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuSubItem({ className, ...props }: ComponentProps<"li">) {
@@ -222,8 +222,8 @@ export function SidebarMenuSubItem({ className, ...props }: ComponentProps<"li">
 
 /**
  * Props for `SidebarMenuSubButton`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarMenuSubButtonProps = Omit<ComponentProps<"a">, "children"> & {
@@ -236,8 +236,8 @@ export type SidebarMenuSubButtonProps = Omit<ComponentProps<"a">, "children"> & 
 
 /**
  * A sub-item's link. Shares the active pill with the menu buttons, so it glides across levels.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarMenuSubButton({

@@ -18,8 +18,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 /**
  * How the tab list looks: `underline` draws a bar under the selected tab, and `pill` draws a rounded pill behind
  * it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TabsVariant = "underline" | "pill"
@@ -28,8 +28,8 @@ const VariantContext = createContext<TabsVariant>("underline")
 
 /**
  * The tabs root. It stacks the list above the panels.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Tabs({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsRoot>>) {
@@ -38,8 +38,8 @@ export function Tabs({ className, ...props }: ClassNameProp<ComponentProps<typeo
 
 /**
  * Props for `TabsList`. `variant` defaults to `underline` and applies to every `TabsTab` inside.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TabsListProps = ClassNameProp<Omit<ComponentProps<typeof TabsListPrimitive>, "children">> & {
@@ -50,8 +50,8 @@ export type TabsListProps = ClassNameProp<Omit<ComponentProps<typeof TabsListPri
 /**
  * The indicator reads the selected tab's box from ui-sdk's `--active-tab-*` variables, so it glides on
  * the swift curve instead of jumping.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TabsList({ className, variant = "underline", children, ...props }: TabsListProps) {
@@ -84,8 +84,8 @@ export function TabsList({ className, variant = "underline", children, ...props 
 /**
  * One tab in a `TabsList`. It takes its look from the list's `variant`. Give each a unique `value` that matches
  * its `TabsPanel`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<typeof TabsTabPrimitive>>) {
@@ -110,8 +110,8 @@ export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<ty
 /**
  * A wrapper that stacks every panel in one grid cell, so the container keeps the size of the tallest panel when
  * you switch tabs.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TabsPanels({
@@ -126,8 +126,8 @@ export function TabsPanels({
 
 /**
  * The content for one tab. Its `value` matches a `TabsTab`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TabsPanel({

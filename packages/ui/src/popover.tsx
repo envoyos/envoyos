@@ -27,16 +27,16 @@ type ButtonLook = VariantProps<typeof buttonVariants>
 
 /**
  * Props for `Popover`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type PopoverProps = ComponentProps<typeof PopoverRoot>
 
 /**
  * Becomes a swipeable sheet on small touch screens unless `presentation` says otherwise.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Popover({ presentation = "auto", ...props }: PopoverProps) {
@@ -45,8 +45,8 @@ export function Popover({ presentation = "auto", ...props }: PopoverProps) {
 
 /**
  * Props for `PopoverTrigger`. The button look props apply unless `render` or `bare` is set.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type PopoverTriggerProps =
@@ -64,8 +64,8 @@ export type PopoverTriggerProps =
 /**
  * Opens the popover. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PopoverTrigger({
@@ -91,8 +91,8 @@ export function PopoverTrigger({
 /**
  * Props for `PopoverContent`. `arrow` points the panel at its trigger, and `showClose` adds a close button. Both
  * default to `false`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type PopoverContentProps =
@@ -110,8 +110,8 @@ export type PopoverContentProps =
 /**
  * The floating panel. It keeps 12px from the viewport edges, and on small touch screens it becomes a bottom sheet
  * when the popover presents as one.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PopoverContent({
@@ -154,8 +154,8 @@ export function PopoverContent({
 
 /**
  * An arrow that points the panel at its trigger. `PopoverContent` renders it for `arrow`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PopoverArrow({ className }: { readonly className?: string }) {
@@ -173,8 +173,8 @@ export function PopoverArrow({ className }: { readonly className?: string }) {
 
 /**
  * The popover's heading. It names the panel for assistive technology.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PopoverTitle({
@@ -191,8 +191,8 @@ export function PopoverTitle({
 
 /**
  * Supporting text under the title. It describes the panel for assistive technology.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PopoverDescription({
@@ -209,8 +209,8 @@ export function PopoverDescription({
 
 /**
  * Props for `PopoverClose`. The button look props apply unless `render` is set.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type PopoverCloseProps =
@@ -221,8 +221,8 @@ export type PopoverCloseProps =
 /**
  * Closes the popover. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PopoverClose({

@@ -48,8 +48,8 @@ const thumb = cva(
 
 /**
  * Props for `Switch`. `size` defaults to `md`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SwitchProps =
@@ -60,8 +60,8 @@ export type SwitchProps =
 /**
  * A toggle track with a sliding thumb. Changing it plays a selection haptic before `onCheckedChange`. It mirrors
  * in right-to-left text.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Switch({ className, size, onCheckedChange, ...props }: SwitchProps) {

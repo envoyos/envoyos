@@ -20,16 +20,16 @@ const layouts = [
 
 /**
  * A collection layout.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ViewLayout = typeof layouts[number][0]
 
 /**
  * Pick the table, board or timeline layout. Board and Timeline turn off when the collection has no field for them.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function LayoutPicker(
@@ -78,8 +78,8 @@ export function LayoutPicker(
 
 /**
  * Toggle which properties a collection shows. `hidden` holds the values of the properties turned off.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PropertyPicker(
@@ -115,8 +115,8 @@ export function PropertyPicker(
 
 /**
  * The lower section of the display options, below a rule.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DisplayProperties({ children }: { readonly children: ReactNode }) {
@@ -129,8 +129,8 @@ export function DisplayProperties({ children }: { readonly children: ReactNode }
 
 /**
  * The display options button and popover. A dot on the button and a Reset button show while `changed`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DisplayMenu(

@@ -13,8 +13,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
 
 /**
  * Props for `IconButton`: a `Button`'s, less its size, variant and shape.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type IconButtonProps = Omit<ButtonProps, "aria-label" | "size" | "variant" | "shape" | "onClick"> & {
@@ -28,8 +28,8 @@ export type IconButtonProps = Omit<ButtonProps, "aria-label" | "size" | "variant
 /**
  * A `Button size="icon"` with a tooltip that repeats its accessible name, so pointer hints and keyboard names stay in
  * sync. It takes the kit focus ring and haptics from `Button`; the icon keeps the size it is given.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function IconButton(

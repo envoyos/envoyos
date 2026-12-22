@@ -29,8 +29,8 @@ const RangeContext = createContext(false)
 
 /**
  * Props for `DatePicker`. `mode="range"` selects a range.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type DatePickerProps = ClassNameProp<Omit<RootProps, "children">> & {
@@ -39,8 +39,8 @@ export type DatePickerProps = ClassNameProp<Omit<RootProps, "children">> & {
 
 /**
  * The field shell: inputs, then the clear and calendar buttons. The calendar anchors to the whole shell.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePicker(props: DatePickerProps) {
@@ -76,8 +76,8 @@ function DatePickerField({ className, onValueChange, children, ...props }: DateP
 
 /**
  * A text input for typing a date. Use two inside a range picker, with `DatePickerSeparator` between.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePickerInput({
@@ -97,8 +97,8 @@ export function DatePickerInput({
 
 /**
  * A dash between the start and end inputs of a range. It is hidden from screen readers.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePickerSeparator() {
@@ -114,8 +114,8 @@ const iconButton =
 
 /**
  * An icon button that opens the calendar. Its label defaults to the `chooseDate` label, "Choose date".
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePickerTrigger({
@@ -141,8 +141,8 @@ export function DatePickerTrigger({
 /**
  * An icon button that clears the value. It stays invisible while the field is empty, and its label defaults to the
  * `clearDate` label, "Clear date".
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePickerClear({
@@ -167,8 +167,8 @@ export function DatePickerClear({
 
 /**
  * Props for `DatePickerContent`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type DatePickerContentProps =
@@ -182,8 +182,8 @@ export type DatePickerContentProps =
 
 /**
  * The popup with the calendar, anchored to the whole field and aligned to its start. In a range picker the calendar selects a range. `presets` sits beside it, or above it on narrow screens.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePickerContent({
@@ -223,8 +223,8 @@ export function DatePickerContent({
 
 /**
  * A button in the presets column that sets a ready-made date or range. It shows a selected style while its value is chosen.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DatePickerPreset({

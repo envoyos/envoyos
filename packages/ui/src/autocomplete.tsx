@@ -37,8 +37,8 @@ import {
 
 /**
  * The suggestions anchor to the whole field shell, not the inner input, so they match its width.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const Autocomplete = ((props: ComponentProps<typeof AutocompleteRoot>) => (
@@ -48,16 +48,16 @@ export const Autocomplete = ((props: ComponentProps<typeof AutocompleteRoot>) =>
 )) as typeof AutocompleteRoot
 /**
  * Scrollable list that holds the items. Re-exported from the UI SDK without extra styling.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const AutocompleteList = AutocompleteListPrimitive
 
 /**
  * Visible label for the input.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteLabel({
@@ -74,8 +74,8 @@ export function AutocompleteLabel({
 
 /**
  * Props for `AutocompleteInput`. `search` and `clearable` both default to `true`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AutocompleteInputProps = ClassNameProp<ComponentProps<typeof AutocompleteInputPrimitive>> & {
@@ -90,8 +90,8 @@ export type AutocompleteInputProps = ClassNameProp<ComponentProps<typeof Autocom
 /**
  * Text field shell with an optional leading search icon and a clear button. The clear button is labeled "Clear",
  * or the `clear` label, and shows only when there is text. The popup anchors to this shell.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteInput({
@@ -137,8 +137,8 @@ export function AutocompleteInput({
 
 /**
  * Popup that holds the suggestions. It anchors to the field shell when one exists, so it matches the field width.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteContent({
@@ -164,8 +164,8 @@ export function AutocompleteContent({
 
 /**
  * Props for `AutocompleteItem`. `icon` leads the row and `hint` trails it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AutocompleteItemProps =
@@ -182,8 +182,8 @@ export type AutocompleteItemProps =
 /**
  * One suggestion row. Matched text from the filter is shown in bold, long text truncates, and a press plays the
  * selection haptic.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteItem({
@@ -214,8 +214,8 @@ export function AutocompleteItem({
 
 /**
  * Groups related suggestions under one label.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteGroup({
@@ -227,8 +227,8 @@ export function AutocompleteGroup({
 
 /**
  * Heading for an `AutocompleteGroup`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteGroupLabel({
@@ -240,8 +240,8 @@ export function AutocompleteGroupLabel({
 
 /**
  * Message shown when no suggestion matches.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AutocompleteEmpty({

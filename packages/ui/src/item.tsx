@@ -20,8 +20,8 @@ const hoverLayer =
 /**
  * Class names for `Item`. `variant` defaults to `plain`, `size` to `md`, and `interactive` to `false`. Interactive
  * rows get a hover and pressed layer and a focus ring.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const itemVariants = cva(
@@ -51,8 +51,8 @@ export const itemVariants = cva(
 
 /**
  * Props for `Item`. `media` leads the row and `actions` trails it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ItemProps =
@@ -68,8 +68,8 @@ export type ItemProps =
 
 /**
  * A row with media, a title, a line under it and actions: accounts, people, posts.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Item({
@@ -101,8 +101,8 @@ export function Item({
 
 /**
  * Joins `Item` rows into one card with hairline dividers between them.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ItemGroup({ className, ...props }: ComponentProps<"div">) {
@@ -122,8 +122,8 @@ export function ItemGroup({ className, ...props }: ComponentProps<"div">) {
 /**
  * The item's title as a real link that covers the whole row, so the row is one tab stop that opens
  * with Enter. Actions stay above it and keep their own clicks.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ItemLink({ className, children, ...props }: ComponentProps<"a">) {

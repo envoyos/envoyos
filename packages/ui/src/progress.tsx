@@ -47,8 +47,8 @@ const indicatorVariants = cva(
 /**
  * Props for `Progress`. `size` is `sm`, `md` or `lg` and defaults to `md`. `tone` defaults to `accent`. `label`
  * names the bar, and `showValue` adds the formatted value beside it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ProgressProps =
@@ -65,8 +65,8 @@ export type ProgressProps =
  * `value={null}` is indeterminate: a short bar sweeps the track until a number arrives. `tone` sets the fill:
  * `accent` (default) and `ink` for a running task, which turn green when complete; `valid` for done;
  * `danger` for a failed task and `neutral` for a canceled one, which keep their colour at 100%.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Progress({
@@ -101,16 +101,16 @@ export function Progress({
 
 /**
  * Where a step is: waiting to start, running, finished, or failed.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type StepStatus = "pending" | "active" | "done" | "error"
 
 /**
  * One row of `ProgressSteps`. `id` keys the row, and `status` picks its icon and its screen reader text.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface Step {
@@ -184,8 +184,8 @@ const STATUS_TEXT = {
 
 /**
  * The "Going live" checklist: each row moves from ring to spinner to a check that pops in.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ProgressSteps({

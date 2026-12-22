@@ -9,8 +9,8 @@ type Bezier = readonly [number, number, number, number]
 
 /**
  * The `--ease-*` token curves for motion and torph, plus `sheet`, which only scripted drawers use.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const ease = {
@@ -23,8 +23,8 @@ export const ease = {
 
 /**
  * Durations in seconds, from `instant` to `slow`.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const duration = {
@@ -38,8 +38,8 @@ export const duration = {
 /**
  * Spring transitions for `motion`. `snappy` and `layout` are stiff and settle fast, `smooth` is softer, and
  * `bouncy` overshoots.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const spring = {
@@ -51,8 +51,8 @@ export const spring = {
 
 /**
  * Ready-made tween transitions: `morph` for size changes, `swift` for small moves, and `fade` for opacity.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const transition = {
@@ -63,16 +63,16 @@ export const transition = {
 
 /**
  * A transition that jumps straight to its end, for reduced motion.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const INSTANT = { duration: 0 } as const satisfies Transition
 
 /**
  * The horizontal offsets in pixels a field shakes through when it rejects input, and how long that takes.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const SHAKE = {
@@ -82,8 +82,8 @@ export const SHAKE = {
 
 /**
  * Formats an easing curve as a CSS `cubic-bezier()` string, for the Web Animations API and CSS values.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export function cssBezier(curve: Bezier): string {

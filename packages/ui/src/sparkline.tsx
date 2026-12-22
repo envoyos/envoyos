@@ -11,8 +11,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Props for `Sparkline`.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type SparklineProps = {
@@ -27,8 +27,8 @@ export type SparklineProps = {
 /**
  * A small area line, 40px tall and as wide as its container. Fewer than two finite values draw an empty surface of
  * the same size, so a loading or empty trend doesn't shift the layout and callers need no guard.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Sparkline({ values, color, label, className }: SparklineProps) {

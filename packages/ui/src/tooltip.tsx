@@ -19,16 +19,16 @@ import { POPUP_OFFSET, tooltipSurface } from "./lib/overlays-styles.ts"
 
 /**
  * Props for `Tooltip`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TooltipProps = ComponentProps<typeof TooltipRoot>
 
 /**
  * Root that holds the open state. It opens after 450ms and closes after 80ms, unless `delay` or `closeDelay` say otherwise.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Tooltip({ delay = 450, closeDelay = 80, ...props }: TooltipProps) {
@@ -37,8 +37,8 @@ export function Tooltip({ delay = 450, closeDelay = 80, ...props }: TooltipProps
 
 /**
  * Props for `TooltipTrigger`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TooltipTriggerProps =
@@ -52,8 +52,8 @@ export type TooltipTriggerProps =
 
 /**
  * The element the tooltip describes. It gets the kit focus ring.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TooltipTrigger({ className, ...props }: TooltipTriggerProps) {
@@ -62,8 +62,8 @@ export function TooltipTrigger({ className, ...props }: TooltipTriggerProps) {
 
 /**
  * Props for `TooltipContent`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TooltipContentProps =
@@ -81,8 +81,8 @@ export type TooltipContentProps =
 
 /**
  * The tooltip bubble, 260px wide at most. `arrow` adds a pointer to the trigger, and `showShortcut` adds the shortcut set on `Tooltip`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TooltipContent({

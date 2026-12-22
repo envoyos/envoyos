@@ -10,8 +10,8 @@ const credential = "M10 17h76v59H10zM10 29h76M17 23h10"
 
 /**
  * Passkeys, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationPasskeys(props: IllustrationProps) {
@@ -26,8 +26,8 @@ export function IllustrationPasskeys(props: IllustrationProps) {
 
 /**
  * Sessions, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSessions(props: IllustrationProps) {
@@ -43,8 +43,8 @@ export function IllustrationSessions(props: IllustrationProps) {
 
 /**
  * Permissions, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationPermissions(props: IllustrationProps) {
@@ -59,8 +59,8 @@ export function IllustrationPermissions(props: IllustrationProps) {
 
 /**
  * Secrets, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSecrets(props: IllustrationProps) {
@@ -77,8 +77,8 @@ export function IllustrationSecrets(props: IllustrationProps) {
 
 /**
  * Verified, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationVerified(props: IllustrationProps) {
@@ -93,8 +93,8 @@ export function IllustrationVerified(props: IllustrationProps) {
 
 /**
  * Invites, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationInvites(props: IllustrationProps) {
@@ -109,8 +109,8 @@ export function IllustrationInvites(props: IllustrationProps) {
 
 /**
  * Audit, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationAudit(props: IllustrationProps) {
@@ -125,8 +125,8 @@ export function IllustrationAudit(props: IllustrationProps) {
 
 /**
  * Encryption, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationEncryption(props: IllustrationProps) {
@@ -144,8 +144,8 @@ export function IllustrationEncryption(props: IllustrationProps) {
 
 /**
  * Recovery, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationRecovery(props: IllustrationProps) {
@@ -160,8 +160,8 @@ export function IllustrationRecovery(props: IllustrationProps) {
 
 /**
  * Firewall, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationFirewall(props: IllustrationProps) {
@@ -176,8 +176,8 @@ export function IllustrationFirewall(props: IllustrationProps) {
 
 /**
  * Tokens, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationTokens(props: IllustrationProps) {
@@ -196,8 +196,8 @@ export function IllustrationTokens(props: IllustrationProps) {
 
 /**
  * People, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationPeople(props: IllustrationProps) {

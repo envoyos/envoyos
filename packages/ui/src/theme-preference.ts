@@ -9,16 +9,16 @@ import { useSyncExternalStore } from "react"
 
 /**
  * What the owner chose: a fixed theme, or follow the system.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export type ThemePreference = "light" | "dark" | "system"
 
 /**
  * Where one theme store keeps its choice.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export interface ThemeStoreOptions {
@@ -30,8 +30,8 @@ export interface ThemeStoreOptions {
 
 /**
  * The preference, the theme showing and a setter, as one component reads them.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export interface ThemeState {
@@ -43,8 +43,8 @@ export interface ThemeState {
 /**
  * One document's theme: a single source every subscriber shares. `themeBootScript` in `@envoyos/ui/theme-boot` paints
  * the same choice before the first frame.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export interface ThemeStore {
@@ -72,8 +72,8 @@ export interface ThemeStore {
 
 /**
  * The media query the store and the boot script read to follow the system.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const DARK_QUERY = "(prefers-color-scheme: dark)"
@@ -84,8 +84,8 @@ const isPreference = (value: unknown): value is ThemePreference =>
 /**
  * Create one theme store. Call it once per document at module scope: every `useTheme` reads the same source, and the
  * media and storage listeners exist only while at least one subscriber does.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore => {
@@ -226,8 +226,8 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
 
 /**
  * The storage keys the platform apps share.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const workspaceTheme: ThemeStoreOptions = { storageKey: "workspace-theme" }
@@ -236,32 +236,32 @@ const platform = createThemeStore(workspaceTheme)
 
 /**
  * The platform apps' theme store, keyed `workspace-theme`.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const themeStore: ThemeStore = platform
 
 /**
  * The platform store's `useTheme`.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const useTheme = platform.useTheme
 
 /**
  * The platform store's `bindTheme`.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const bindTheme = platform.bindTheme
 
 /**
  * The platform store's `initializeTheme`.
- * @category theme
  * @stability unstable
+ * @category theme
  * @since 0.0.1
  */
 export const initializeTheme = platform.initializeTheme

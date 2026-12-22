@@ -11,8 +11,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * Props for `Separator`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SeparatorProps = ClassNameProp<ComponentProps<typeof SeparatorPrimitive>> & {
@@ -23,8 +23,8 @@ export type SeparatorProps = ClassNameProp<ComponentProps<typeof SeparatorPrimit
 /**
  * A hairline rule. With `label` on a horizontal separator it draws a rule on each side of the text. A vertical
  * separator ignores `label`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Separator({ className, label, orientation, ...props }: SeparatorProps) {

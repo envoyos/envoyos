@@ -34,8 +34,8 @@ const REVEAL = {
 
 /**
  * Skullet measures the real component rendered with sample data and draws bars in its shape.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SkeletonProvider({

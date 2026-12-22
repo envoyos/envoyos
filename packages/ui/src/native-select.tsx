@@ -26,8 +26,8 @@ const CHEVRON = {
 /**
  * Props for `NativeSelect`. `size` is `sm`, `md` or `lg` and defaults to `md`. `multiple` is not supported. Every
  * other prop passes through to the `select`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type NativeSelectProps = Omit<ComponentProps<"select">, "size" | "multiple"> & {
@@ -38,8 +38,8 @@ export type NativeSelectProps = Omit<ComponentProps<"select">, "size" | "multipl
  * The browser's own `<select>` in the field style: the phone's native picker, no JavaScript list,
  * and it submits with a form like any input. Inside a `Field` it takes the field's label,
  * description, error and disabled state. Use `Select` when options need icons or search.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NativeSelect({ size = "md", className, ...props }: NativeSelectProps) {
@@ -79,16 +79,16 @@ export function NativeSelect({ size = "md", className, ...props }: NativeSelectP
 
 /**
  * Props for `NativeSelectOption`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type NativeSelectOptionProps = ComponentProps<"option">
 
 /**
  * An option in a `NativeSelect`. It is a plain `option`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NativeSelectOption(props: NativeSelectOptionProps) {
@@ -97,16 +97,16 @@ export function NativeSelectOption(props: NativeSelectOptionProps) {
 
 /**
  * Props for `NativeSelectGroup`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type NativeSelectGroupProps = ComponentProps<"optgroup">
 
 /**
  * A labeled group of options in a `NativeSelect`. It is a plain `optgroup`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NativeSelectGroup(props: NativeSelectGroupProps) {

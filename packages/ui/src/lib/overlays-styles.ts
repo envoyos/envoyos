@@ -1,7 +1,13 @@
 /**
- * Keep the popup anchored to its trigger during scale transitions.
- * @category overlays
+ * Class strings shared by the kit's popups, menus, dialogs, sheets and tooltips.
  * @stability unstable
+ * @since 0.0.1
+ */
+
+/**
+ * Keep the popup anchored to its trigger during scale transitions.
+ * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const popupMotion =
@@ -9,8 +15,8 @@ export const popupMotion =
 
 /**
  * Menus and list popups: the in-theme surface with an inset matching the separator bleed.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const menuSurface =
@@ -18,24 +24,24 @@ export const menuSurface =
 
 /**
  * Popovers and hover cards: the same surface, sized by their content.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const floatingSurface = `popup-surface z-50 bg-popover text-fg shadow-popover outline-none ${popupMotion}`
 
 /**
  * One grey step off the page with a ring, so it reads in both themes without inverting.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const tooltipSurface = `z-50 bg-tooltip text-tooltip-fg shadow-popover outline-none ${popupMotion}`
 
 /**
  * A popup that becomes a bottom sheet on phones: full width, top corners only, clear of the home bar.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const sheetPresentation =
@@ -43,8 +49,8 @@ export const sheetPresentation =
 
 /**
  * Use larger targets for touch without changing desktop menu density.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const menuItem =
@@ -52,32 +58,32 @@ export const menuItem =
 
 /**
  * Small heading over a group of items.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const menuLabel = "px-2.5 pt-2 pb-1 text-[12px] leading-4 font-medium text-fg-subtle"
 
 /**
  * Full-bleed hairline between groups.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const menuSeparator = "-mx-1.5 my-1.5 h-[0.5px] bg-hairline"
 
 /**
  * A shortcut hint inside an item, like ⌘K.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const shortcutText = "ms-auto ps-5 font-sans text-[13px] font-normal tracking-[0.02em] text-fg-subtle tabular"
 
 /**
  * The dimmed scrim behind a dialog or drawer. It fades in and out, without a transition for reduced motion.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const backdrop =
@@ -85,8 +91,8 @@ export const backdrop =
 
 /**
  * The centered panel of a dialog. It is at most 400px wide and fits within the viewport height.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const dialogSurface =
@@ -94,8 +100,8 @@ export const dialogSurface =
 
 /**
  * Drawers and sheets: the same surface as a dialog; the drawer itself moves them.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const sheetSurface =
@@ -103,8 +109,8 @@ export const sheetSurface =
 
 /**
  * The close button pinned to the top right corner of a dialog or sheet.
- * @category overlays
  * @stability unstable
+ * @category overlays
  * @since 0.0.1
  */
 export const iconCloseButton =

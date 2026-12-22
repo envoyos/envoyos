@@ -60,8 +60,8 @@ function measure(parent: Element, length: string): number {
 /**
  * Props for `SidebarProvider`. `defaultOpen` and `shortcut` default to `true`, `width` to 244px and `railWidth` to
  * 64px. `storageKey` defaults to `null`, so the state is not stored.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarProviderProps = ComponentProps<"div"> & {
@@ -87,8 +87,8 @@ export type SidebarProviderProps = ComponentProps<"div"> & {
 /**
  * Holds the sidebar's state and lays the page out as sidebar + inset. Wrap the whole app in it so
  * `SidebarTrigger` and `useSidebar` work anywhere.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarProvider({
@@ -168,8 +168,8 @@ export function SidebarProvider({
 
 /**
  * Props for `Sidebar`. `side` defaults to `left` and `collapsible` to `icon`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarProps = ComponentProps<"nav"> & {
@@ -187,8 +187,8 @@ export type SidebarProps = ComponentProps<"nav"> & {
  * The panel itself, a `nav` landmark. On desktop it sits beside the inset and collapses to an icon rail or out of
  * view; dragging its edge resizes it live and settles open or closed at the halfway point. Below `md` it becomes an
  * off-canvas sheet that slides in from its side.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Sidebar({
@@ -346,8 +346,8 @@ export function Sidebar({
 
 /**
  * The page beside the sidebar.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarInset({ className, ...props }: ComponentProps<"main">) {
@@ -362,16 +362,16 @@ export function SidebarInset({ className, ...props }: ComponentProps<"main">) {
 
 /**
  * Props for `SidebarTrigger`. The default icon is a panel glyph.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarTriggerProps = Omit<ButtonProps, "children"> & { readonly children?: ReactNode }
 
 /**
  * Toggles the rail on desktop and opens the sheet on phones. Its tooltip shows ⌘B when the provider's shortcut is on.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarTrigger({
@@ -415,8 +415,8 @@ export function SidebarTrigger({
 
 /**
  * Top section of a sidebar. It does not scroll.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
@@ -431,8 +431,8 @@ export function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * Bottom section of a sidebar, pinned below the content and set off by a hairline.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
@@ -450,8 +450,8 @@ export function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * The scrolling middle. It tells motion it scrolls, so the active pill measures correctly.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarContent({
@@ -476,8 +476,8 @@ export function SidebarContent({
 
 /**
  * A divider between groups in a sidebar.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarSeparator({ className, ...props }: ComponentProps<"hr">) {
@@ -492,8 +492,8 @@ export function SidebarSeparator({ className, ...props }: ComponentProps<"hr">) 
 
 /**
  * Props for `SidebarSearch`. `end` shows a hint such as a shortcut and hides in the rail.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarSearchProps = Omit<ComponentProps<"input">, "size"> & {
@@ -504,8 +504,8 @@ export type SidebarSearchProps = Omit<ComponentProps<"input">, "size"> & {
 /**
  * A search field for filtering the sidebar. In the icon rail it shrinks to its icon; focusing it
  * there expands the sidebar first, so you can type straight away.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarSearch({

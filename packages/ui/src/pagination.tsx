@@ -27,8 +27,8 @@ type RootProps = ComponentProps<typeof PaginationRoot>
 /**
  * Props for `Pagination`. `labels` shows the words "Previous" and "Next" beside the arrows, and defaults to
  * `false`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type PaginationProps = Omit<RootProps, "className" | "children"> & {
@@ -63,8 +63,8 @@ function renderLinkContent(state: { readonly page: number; readonly current: boo
 
 /**
  * The current page's pill slides to the page you pick.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Pagination({ className, labels = false, onPageChange, ...props }: PaginationProps) {

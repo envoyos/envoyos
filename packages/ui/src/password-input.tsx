@@ -29,8 +29,8 @@ const SIZES = {
 
 /**
  * Props for `PasswordInput`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type PasswordInputProps = ClassNameProp<ComponentProps<typeof PasswordInputRoot>> & {
@@ -46,8 +46,8 @@ export type PasswordInputProps = ClassNameProp<ComponentProps<typeof PasswordInp
 /**
  * The eye crossfades and the field flips type; Caps Lock shows a quiet badge while focused, which the input names in
  * its description so screen readers hear it too.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function PasswordInput({

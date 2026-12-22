@@ -28,24 +28,24 @@ import { ease } from "./lib/motion.ts"
 
 /**
  * The form's values by field name. A name submitted more than once, like a checkbox group, is a list.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type FormValues = Readonly<Record<string, FormDataEntryValue | ReadonlyArray<FormDataEntryValue>>>
 
 /**
  * A message per field name; `undefined` means the field is fine.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type FormFieldErrors = Readonly<Record<string, string | undefined>>
 
 /**
  * What a submit handler can return when the server says no.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface FormIssues {
@@ -65,8 +65,8 @@ const FormContext = createContext<FormState | null>(null)
 
 /**
  * The form's errors and pending state, for parts of your own.
- * @category hooks
  * @stability unstable
+ * @category hooks
  * @since 0.0.1
  */
 export function useForm(): FormState {
@@ -123,8 +123,8 @@ function controlOf(form: HTMLFormElement, name: string): HTMLElement | null {
 
 /**
  * Props for `Form`. Every `form` prop passes through except `onSubmit`, which receives the values.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type FormProps = Omit<ComponentProps<"form">, "onSubmit"> & {
@@ -144,8 +144,8 @@ export type FormProps = Omit<ComponentProps<"form">, "onSubmit"> & {
 /**
  * A form without a form library: native constraints plus your `validate`, errors on each
  * `FormField`, a summary, and focus moved to the first invalid field. Editing a field clears its error.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Form({ validate, onSubmit, onInput, onChange, onReset, className, children, ...props }: FormProps) {
@@ -282,8 +282,8 @@ const FieldNameContext = createContext<string>("")
 
 /**
  * Props for `FormField`. `name` is required and ties the field to its error.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type FormFieldProps = Omit<FieldProps, "name" | "invalid"> & { readonly name: string }
@@ -291,8 +291,8 @@ export type FormFieldProps = Omit<FieldProps, "name" | "invalid"> & { readonly n
 /**
  * A `Field` wired to the form: its control gets `aria-invalid` and is described by the error, and
  * the field shakes once when an error arrives. Put a `FormFieldError` inside.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FormField({ name, ...props }: FormFieldProps) {
@@ -311,8 +311,8 @@ export function FormField({ name, ...props }: FormFieldProps) {
 
 /**
  * The field's message from the form, under its control.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FormFieldError({ className }: { readonly className?: string }) {
@@ -327,16 +327,16 @@ export function FormFieldError({ className }: { readonly className?: string }) {
 
 /**
  * Props for `FormSubmit`. Every `Button` prop passes through except `type` and `loading`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type FormSubmitProps = Omit<ButtonProps, "type" | "loading">
 
 /**
  * The submit button. It shows the spinner while `onSubmit` is pending, keeping its width.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FormSubmit(props: FormSubmitProps) {
@@ -356,8 +356,8 @@ const SUMMARY_STILL = { initial: false, transition: { duration: 0 } } as const
 
 /**
  * Props for `FormSummary`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type FormSummaryProps = {
@@ -375,8 +375,8 @@ function defaultTitle(count: number): ReactNode {
 /**
  * Every problem in one place, announced as it appears: the form's own error, then each field's
  * message as a button that takes you to the field.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FormSummary({ className, minErrors = 2, title = defaultTitle }: FormSummaryProps) {

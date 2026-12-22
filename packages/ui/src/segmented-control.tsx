@@ -33,8 +33,8 @@ const root = cva(
 /**
  * Props for `SegmentedControl`. `size` is `sm`, `md` or `lg` and defaults to `md`. `block` stretches it to the
  * full width. Changing the value fires a selection haptic.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SegmentedControlProps =
@@ -48,8 +48,8 @@ export type SegmentedControlProps =
 /**
  * The raised pill (white in light, a step lighter in dark) glides to the checked item using the indicator's measured position, so it lands on
  * items of any width.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SegmentedControl({
@@ -81,8 +81,8 @@ export function SegmentedControl({
 
 /**
  * One option in a `SegmentedControl`. Give each a unique `value`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SegmentedControlItem({

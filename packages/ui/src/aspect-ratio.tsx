@@ -9,8 +9,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Props for `AspectRatio`. Every `div` prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AspectRatioProps = ComponentProps<"div"> & {
@@ -20,8 +20,8 @@ export type AspectRatioProps = ComponentProps<"div"> & {
 
 /**
  * A full-width box that holds `ratio` (1 by default) and clips its content. Direct children are stretched to fill it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AspectRatio({ ratio = 1, className, style, ...props }: AspectRatioProps) {

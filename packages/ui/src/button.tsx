@@ -15,8 +15,8 @@ import { Spinner } from "./spinner.tsx"
 /**
  * Class names for the button. `variant` defaults to `primary`, `size` to `md`, `shape` to `pill`, and `block` to
  * `false`. Sizes below `lg` keep a 44px hit area on touch screens. The `unstyled` variant adds no visual styling.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const buttonVariants = cva(
@@ -77,8 +77,8 @@ export const buttonVariants = cva(
 
 /**
  * Props for `Button`. Every other prop passes through to the underlying button.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ButtonProps =
@@ -99,8 +99,8 @@ export type ButtonProps =
  *
  * A press returning a Promise keeps the button pending: the label fades out under a spinner, so the
  * width never jumps.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Button({

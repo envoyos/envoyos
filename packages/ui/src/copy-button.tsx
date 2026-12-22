@@ -14,8 +14,8 @@ const RESET_AFTER = 1500
 
 /**
  * Props for `CopyButton`. Every other `Button` prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type CopyButtonProps = Omit<ButtonProps, "children" | "onClick" | "value"> & {
@@ -38,8 +38,8 @@ export type CopyButtonProps = Omit<ButtonProps, "children" | "onClick" | "value"
 /**
  * Copy `value` on press. The button shows `copiedLabel` or `failedLabel`, announces it through a status region, and
  * returns to `label` after 1.5 seconds. It renders the button and its status region as siblings.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CopyButton({

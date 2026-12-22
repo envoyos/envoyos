@@ -12,8 +12,8 @@ const node = "M-13-7 0-14 13-7V7L0 14-13 7ZM-13-7 0 0 13-7M0 0V14"
 
 /**
  * Servers, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationServers(props: IllustrationProps) {
@@ -27,8 +27,8 @@ export function IllustrationServers(props: IllustrationProps) {
 
 /**
  * Compute, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationCompute(props: IllustrationProps) {
@@ -44,8 +44,8 @@ export function IllustrationCompute(props: IllustrationProps) {
 
 /**
  * Containers, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationContainers(props: IllustrationProps) {
@@ -61,8 +61,8 @@ export function IllustrationContainers(props: IllustrationProps) {
 
 /**
  * Network, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationNetwork(props: IllustrationProps) {
@@ -80,8 +80,8 @@ export function IllustrationNetwork(props: IllustrationProps) {
 
 /**
  * Domains, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationDomains(props: IllustrationProps) {
@@ -97,8 +97,8 @@ export function IllustrationDomains(props: IllustrationProps) {
 
 /**
  * Cache, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationCache(props: IllustrationProps) {
@@ -114,8 +114,8 @@ export function IllustrationCache(props: IllustrationProps) {
 
 /**
  * Queue, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationQueue(props: IllustrationProps) {
@@ -137,8 +137,8 @@ export function IllustrationQueue(props: IllustrationProps) {
 
 /**
  * Volumes, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationVolumes(props: IllustrationProps) {
@@ -152,8 +152,8 @@ export function IllustrationVolumes(props: IllustrationProps) {
 
 /**
  * Replicas, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationReplicas(props: IllustrationProps) {
@@ -172,8 +172,8 @@ export function IllustrationReplicas(props: IllustrationProps) {
 
 /**
  * Regions, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationRegions(props: IllustrationProps) {
@@ -189,8 +189,8 @@ export function IllustrationRegions(props: IllustrationProps) {
 
 /**
  * Routing, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationRouting(props: IllustrationProps) {
@@ -206,8 +206,8 @@ export function IllustrationRouting(props: IllustrationProps) {
 
 /**
  * Bandwidth, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationBandwidth(props: IllustrationProps) {

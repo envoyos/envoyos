@@ -19,8 +19,8 @@ import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**
  * Class names for the accordion root. `variant` is `cards` (default), `grouped` or `plain`.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const accordionVariants = cva("flex w-full flex-col", {
@@ -38,8 +38,8 @@ export const accordionVariants = cva("flex w-full flex-col", {
 
 /**
  * Props for `Accordion`. `variant` picks the look and defaults to `cards`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AccordionProps =
@@ -49,8 +49,8 @@ export type AccordionProps =
 /**
  * Stack of collapsible items. It writes the variant to `data-variant` so items, triggers and panels restyle
  * themselves to match.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Accordion({ className, variant, ...props }: AccordionProps) {
@@ -65,8 +65,8 @@ export function Accordion({ className, variant, ...props }: AccordionProps) {
 
 /**
  * One collapsible section. Its fill and dividers follow the parent `Accordion` variant.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AccordionItem({
@@ -89,8 +89,8 @@ export function AccordionItem({
 
 /**
  * Props for `AccordionTrigger`. `icon` replaces the default plus.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AccordionTriggerProps = WithNode<ComponentProps<typeof AccordionTriggerPrimitive>> & {
@@ -99,8 +99,8 @@ export type AccordionTriggerProps = WithNode<ComponentProps<typeof AccordionTrig
 
 /**
  * The plus rotates in place to keep both states aligned.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AccordionTrigger({ className, children, icon, ...props }: AccordionTriggerProps) {
@@ -133,8 +133,8 @@ export function AccordionTrigger({ className, children, icon, ...props }: Accord
 
 /**
  * `className` styles the animated panel; `panelClassName` styles the padded box inside it that holds the content.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AccordionPanel({

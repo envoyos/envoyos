@@ -33,16 +33,16 @@ import { cssBezier, ease } from "./lib/motion.ts"
 
 /**
  * A named series color. Each name maps to a theme color through `CHART_COLORS`.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export type ChartColor = "accent" | "sky" | "leaf" | "sun" | "ember" | "ink"
 
 /**
  * The CSS color value for each `ChartColor`, as theme variables, so a chart follows the active theme.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export const CHART_COLORS: Record<ChartColor, string> = {
@@ -66,8 +66,8 @@ const DOT_CLASS: Record<ChartColor, string> = {
 /**
  * One data series. `values` lines up with the chart's `labels` by index, and a missing value is drawn as 0.
  * `color` defaults to `accent`.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export interface ChartSeries {
@@ -146,8 +146,8 @@ const SURFACE =
  * Props for `Chart`. `label` is required and names the chart for screen readers. `height` is in pixels and
  * defaults to 240. `format` formats tooltip values and `axisFormat` formats axis ticks. Both default to compact
  * numbers.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export type ChartProps = {
@@ -166,8 +166,8 @@ export type ChartProps = {
 
 /**
  * Area, line and bar charts on TanStack Charts, on a hairline grid. A tooltip in the page theme follows focus.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function Chart({
@@ -375,16 +375,16 @@ function ColorDot({ color }: { readonly color: string }) {
 /**
  * The direction of a change. `ChartCard` shows its delta badge in the live tone for `up`, danger for `down` and
  * neutral for `flat`.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type Trend = "up" | "down" | "flat"
 
 /**
  * Props for `ChartCard`. `trend` defaults to `up`. `delta` is optional; the badge shows only when it is set.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export type ChartCardProps = {
@@ -400,8 +400,8 @@ export type ChartCardProps = {
 
 /**
  * Title, a big figure that morphs when the range changes, a delta badge and the chart.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function ChartCard({

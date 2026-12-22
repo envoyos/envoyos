@@ -11,8 +11,8 @@ import { statusColor, type StatusKind } from "./status.tsx"
 
 /**
  * A proportional bar with a keyboard-accessible filter legend.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export function StatusDistribution({ label, items, selected, toggle, level = 3 }: {

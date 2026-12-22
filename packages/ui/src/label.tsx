@@ -11,16 +11,16 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * Props for `Label`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type LabelProps = ClassNameProp<ComponentProps<typeof LabelPrimitive>>
 
 /**
  * Names any control by `htmlFor`, including groups and sliders, and moves focus into it on press.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Label({ className, ...props }: LabelProps) {

@@ -115,8 +115,8 @@ export function dataTableColumns<TData extends RowData>(): ColumnHelper<DataTabl
 /**
  * The table's debounced search, for `Highlight`.
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export const QueryContext = createContext("")
@@ -150,8 +150,8 @@ export function Highlight({ text }: { readonly text: string }) {
 /**
  * A header of any column in a DataTable, with `unknown` cell values.
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type AnyHeader<TData extends RowData> = Header<DataTableFeatures, TData, unknown>
@@ -203,8 +203,8 @@ function SelectRow<TData extends RowData>({
 /**
  * Builds the checkbox column. The header selects every row on the current page, and each row checkbox is named from `rowLabel` for screen readers. The column can't be sorted, hidden or searched.
  * @internal
- * @category constructors
  * @stability unstable
+ * @category constructors
  * @since 0.0.1
  */
 export function selectionColumn<TData extends RowData>(rowLabel: (row: TData) => string) {
@@ -225,8 +225,8 @@ const ARROW_IDLE = { rotate: 0, opacity: 0 } as const
 /**
  * A button around a header's content that toggles its sort. The arrow rotates for descending and hides while unsorted.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SortableHeader<TData extends RowData>({
@@ -261,8 +261,8 @@ export function SortableHeader<TData extends RowData>({
 /**
  * A column's name for menus and phone cards: its string header, or its id in words.
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["column"]): string {
@@ -276,8 +276,8 @@ export function columnLabel<TData extends RowData>(column: AnyHeader<TData>["col
 /**
  * A column's header cell: its sort button when it sorts, and on phones a chip in the sort bar.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function HeaderCell<TData extends RowData>({ header }: { readonly header: AnyHeader<TData> }) {

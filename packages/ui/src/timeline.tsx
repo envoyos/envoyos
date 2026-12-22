@@ -20,8 +20,8 @@ import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**
  * The list of events. It stacks `TimelineItem`s in a column.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Timeline({
@@ -38,8 +38,8 @@ export function Timeline({
 
 /**
  * Each event rises in a beat after the one above it, using the item's own index.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TimelineItem({
@@ -78,8 +78,8 @@ const markerVariants = cva(
 
 /**
  * Props for `TimelineMarker`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TimelineMarkerProps =
@@ -89,8 +89,8 @@ export type TimelineMarkerProps =
 
 /**
  * The round marker at the start of an event. `tone` colors it, and `dot` draws a small dot that highlights when the item is current.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TimelineMarker({ className, tone, ...props }: TimelineMarkerProps) {
@@ -99,8 +99,8 @@ export function TimelineMarker({ className, tone, ...props }: TimelineMarkerProp
 
 /**
  * The line from one marker to the next. It is hidden on the last item and turns green when the step is complete.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TimelineConnector({
@@ -120,8 +120,8 @@ export function TimelineConnector({
 
 /**
  * The event's title.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TimelineTitle({
@@ -141,8 +141,8 @@ export function TimelineTitle({
 
 /**
  * The event's time, at the trailing edge of the first row.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TimelineTime({
@@ -162,8 +162,8 @@ export function TimelineTime({
 
 /**
  * Longer text under the title.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TimelineDescription({

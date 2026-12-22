@@ -12,8 +12,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 /**
  * Props for `Meter`. `value` is required and `min` and `max` default to 0 and 100. `warnAt` and `dangerAt` are
  * fractions of the range, and they default to 0.75 and 0.9. `showValue` defaults to `true`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type MeterProps = ClassNameProp<Omit<ComponentProps<typeof MeterRoot>, "children">> & {
@@ -26,8 +26,8 @@ export type MeterProps = ClassNameProp<Omit<ComponentProps<typeof MeterRoot>, "c
 
 /**
  * A reading, not a task: storage used, quota left, backup age. Colour follows the thresholds.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Meter({

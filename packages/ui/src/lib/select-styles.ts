@@ -11,8 +11,8 @@ import { menuLabel, menuSeparator, menuSurface, sheetPresentation } from "./over
  * Shared by Select, Combobox, Autocomplete and Date Picker so every list popup reads like a menu: the
  * same in-theme surface and 100ms pop. It is exactly as wide as its field (long options truncate),
  * never wider than the room beside it; pass a `w-*` class for a wider list.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listPopup = [
@@ -26,8 +26,8 @@ export const listPopup = [
 
 /**
  * One selectable row in a list popup.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listItem = [
@@ -38,8 +38,8 @@ export const listItem = [
 
 /**
  * The check on a selected row: a plain check, like a menu's radio item.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listCheck =
@@ -47,32 +47,32 @@ export const listCheck =
 
 /**
  * The icon slot before an item's text.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listItemIcon = "grid size-5 shrink-0 place-items-center text-icon-strong [&_svg]:size-4"
 
 /**
  * The heading over a group of list items.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listGroupLabel = menuLabel
 
 /**
  * A hairline between groups of list items.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listSeparator = menuSeparator
 
 /**
  * The message shown when a list has no options. It hides itself when empty.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const listEmpty = "px-2.5 py-6 text-center text-sm text-fg-subtle empty:hidden"
@@ -85,16 +85,16 @@ export const listEmpty = "px-2.5 py-6 text-center text-sm text-fg-subtle empty:h
  */
 /**
  * The hover tint for a field. It skips a field that has focus, so a resting pointer does not keep it tinted.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const fieldHover = "hover:not-focus-within:bg-[color-mix(in_srgb,var(--color-field),var(--color-ink)_3%)]"
 
 /**
  * For a shell wrapping an input.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const fieldFocusWithin = [
@@ -109,8 +109,8 @@ export const fieldFocusWithin = [
 
 /**
  * Class names for a field-like trigger button. `size` is `sm`, `md` or `lg` and defaults to `md`.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const fieldTrigger = cva(

@@ -41,8 +41,8 @@ const enterError = (element: HTMLSpanElement | null) => {
 
 /**
  * Props for `Field`. `invalid` marks the field as failing validation.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type FieldProps = ClassNameProp<ComponentProps<typeof FieldPrimitive>>
@@ -50,8 +50,8 @@ export type FieldProps = ClassNameProp<ComponentProps<typeof FieldPrimitive>>
 /**
  * Label, control, description and error in a column. Turning `invalid` on shakes the field and
  * buzzes an error haptic, once per change.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Field({ className, invalid, ref, ...props }: FieldProps) {
@@ -89,8 +89,8 @@ export function Field({ className, invalid, ref, ...props }: FieldProps) {
 
 /**
  * Label for the field's control. It dims when the field is disabled.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FieldLabel({
@@ -110,8 +110,8 @@ export function FieldLabel({
 
 /**
  * Helper text under the control, linked to it for assistive technology.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FieldDescription({
@@ -132,8 +132,8 @@ export function FieldDescription({
 /**
  * Error message for the field. It shows `children`, or the validation message when there are none, and fades in
  * unless the user prefers reduced motion.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FieldError({
@@ -168,8 +168,8 @@ export function FieldError({
 
 /**
  * Groups related fields in a `fieldset`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FieldSet({
@@ -181,8 +181,8 @@ export function FieldSet({
 
 /**
  * Caption for a `FieldSet`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FieldLegend({
@@ -199,8 +199,8 @@ export function FieldLegend({
 
 /**
  * Stacks fields with space between them.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FieldGroup({

@@ -66,8 +66,8 @@ function Row({ value, label, hint, move, children }: {
 
 /**
  * Limit dragging to the handle so controls inside a row stay interactive.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ReorderList({ label, values, change, name, children }: ListProps) {

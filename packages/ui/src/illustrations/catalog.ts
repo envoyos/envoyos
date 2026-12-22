@@ -98,8 +98,8 @@ import {
 
 /**
  * Drawings by group, then by their stable name.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export const catalog = {
@@ -195,8 +195,8 @@ export const catalog = {
 
 /**
  * The stable name of any drawing in the catalog.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export type IllustrationName = { [Group in keyof typeof catalog]: keyof (typeof catalog)[Group] }[keyof typeof catalog]

@@ -11,8 +11,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Class names for `Kbd`. `variant` defaults to `cap` and `size` to `md`. Use `dark` on an `ink` fill.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const kbdVariants = cva(
@@ -38,16 +38,16 @@ export const kbdVariants = cva(
 
 /**
  * Props for `Kbd`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type KbdProps = ComponentProps<"kbd"> & VariantProps<typeof kbdVariants>
 
 /**
  * A key cap: a hairline and a 1.5px bottom edge, so it sits on the page like a real key.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Kbd({ className, variant, size, ...props }: KbdProps) {
@@ -56,8 +56,8 @@ export function Kbd({ className, variant, size, ...props }: KbdProps) {
 
 /**
  * Lays several `Kbd` keys out in a row, such as a chord.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function KbdGroup({ className, ...props }: ComponentProps<"kbd">) {

@@ -22,8 +22,8 @@ import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 
 /**
  * One viewport holds every panel and morphs its size between them, like ConnectKit's modal.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NavigationMenu({
@@ -55,8 +55,8 @@ export function NavigationMenu({
 /**
  * The row of top-level items. It wraps onto more lines when it runs out of width, and holds the indicator that
  * follows the active item.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NavigationMenuList({
@@ -84,8 +84,8 @@ export function NavigationMenuList({
 
 /**
  * One top-level entry, holding a trigger with its panel or a plain link.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const NavigationMenuItem = NavigationMenuItemPrimitive
@@ -95,8 +95,8 @@ const topLevel =
 
 /**
  * A top-level button that opens a panel. Its chevron flips while the panel is open.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NavigationMenuTrigger({
@@ -119,8 +119,8 @@ export function NavigationMenuTrigger({
 
 /**
  * A plain link at the top level, beside the triggers.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NavigationMenuTopLink({
@@ -132,8 +132,8 @@ export function NavigationMenuTopLink({
 
 /**
  * The panel that opens under a trigger. It renders inside the shared viewport.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NavigationMenuContent({
@@ -157,8 +157,8 @@ export function NavigationMenuContent({
 
 /**
  * Props for `NavigationMenuLink`. `title` is required. `description` and `icon` are optional.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type NavigationMenuLinkProps =
@@ -173,8 +173,8 @@ export type NavigationMenuLinkProps =
 
 /**
  * A rich link inside a panel: icon tile, title and one line under it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NavigationMenuLink({

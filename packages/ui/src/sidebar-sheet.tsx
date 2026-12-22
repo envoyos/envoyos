@@ -13,8 +13,8 @@ import { useSidebar } from "./lib/sidebar-state.ts"
 /**
  * Props for `SidebarSheet`: the `nav` props `Sidebar` passes through, its side and its accessible name.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SidebarSheetProps = ComponentProps<"nav"> & {
@@ -25,8 +25,8 @@ export type SidebarSheetProps = ComponentProps<"nav"> & {
 /**
  * The phone sheet that holds the sidebar's content. It opens and closes with `openMobile`.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarSheet({ side, label, className, children, ...props }: SidebarSheetProps) {

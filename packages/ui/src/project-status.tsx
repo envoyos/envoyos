@@ -21,8 +21,8 @@ const colors = {
 
 /**
  * A project's state. The check and cross are transparent so the parent surface shows through.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export function ProjectStatus({ kind }: { readonly kind: keyof typeof colors }) {

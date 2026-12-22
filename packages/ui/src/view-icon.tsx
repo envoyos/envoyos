@@ -48,16 +48,16 @@ const symbols = {
 
 /**
  * The name of every view icon.
- * @category icons
  * @stability unstable
+ * @category icons
  * @since 0.0.1
  */
 export const viewIcons = Object.keys(symbols) as ReadonlyArray<keyof typeof symbols>
 
 /**
  * Compact filled symbols for collection toolbars and filter menus. Decorative: name the control that holds it.
- * @category icons
  * @stability unstable
+ * @category icons
  * @since 0.0.1
  */
 export function ViewIcon({ name, size = 16 }: { readonly name: keyof typeof symbols; readonly size?: number }) {

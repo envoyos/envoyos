@@ -39,8 +39,8 @@ export {
 
 /**
  * Props for `ContextMenuTrigger`. Every other prop passes through to the trigger area.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ContextMenuTriggerProps =
@@ -54,8 +54,8 @@ export type ContextMenuTriggerProps =
 
 /**
  * The area that opens the menu on right-click or long press. Focusable, so Shift+F10 opens it too.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ContextMenuTrigger({ className, tabIndex = 0, ...props }: ContextMenuTriggerProps) {
@@ -73,8 +73,8 @@ export function ContextMenuTrigger({ className, tabIndex = 0, ...props }: Contex
 
 /**
  * Opens at the pointer, so no offset from a trigger.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ContextMenuContent({

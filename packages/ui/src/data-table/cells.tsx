@@ -13,8 +13,8 @@ import { SkeletonBox } from "../skeleton.tsx"
  * How a cell sits in a phone card: the selection checkbox pinned top left, the first column as the
  * card's title, every other column as a label and value line.
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type CellRole = "select" | "title" | "field"
@@ -22,8 +22,8 @@ export type CellRole = "select" | "title" | "field"
 /**
  * Picks the `CellRole` for a column: `select` for the selection column, `title` for the title column, else `field`.
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export function cellRole(columnId: string, titleId: string | undefined): CellRole {
@@ -33,8 +33,8 @@ export function cellRole(columnId: string, titleId: string | undefined): CellRol
 /**
  * Class names for each `CellRole`, covering both the desktop cell and the phone card line.
  * @internal
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const CELL_ROLE: Record<CellRole, string> = {
@@ -52,8 +52,8 @@ export const CELL_ROLE: Record<CellRole, string> = {
 /**
  * A body `td` that carries the column label in `data-label`, which a phone card shows before the value.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BodyCell({
@@ -75,8 +75,8 @@ export function BodyCell({
 /**
  * Class names that turn a body row into a card below 640px.
  * @internal
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const ROW =
@@ -84,8 +84,8 @@ export const ROW =
 /**
  * Room on the left of a phone card for the pinned checkbox.
  * @internal
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const SELECTABLE_ROW = "@max-[640px]/grid:pl-13"
@@ -93,8 +93,8 @@ export const SELECTABLE_ROW = "@max-[640px]/grid:pl-13"
 /**
  * Class names shared by every body cell: row height, padding and the divider between rows.
  * @internal
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const CELL =
@@ -105,8 +105,8 @@ const SKELETON_WIDTHS = ["62%", "48%", "70%", "40%", "56%", "66%"] as const
 /**
  * Six placeholder rows shaped like the real ones, while the first page loads.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SkeletonRows({

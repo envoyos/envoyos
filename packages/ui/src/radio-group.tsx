@@ -12,16 +12,16 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * Props for `RadioGroup`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type RadioGroupProps = ClassNameProp<ComponentProps<typeof RadioGroupPrimitive>>
 
 /**
  * Stacks radios in a column. Changing the value plays a selection haptic before `onValueChange`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function RadioGroup({ className, onValueChange, ...props }: RadioGroupProps) {
@@ -40,8 +40,8 @@ const DOT =
 
 /**
  * Props for `Radio`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type RadioProps = Omit<ComponentProps<typeof RadioPrimitive>, "className" | "children"> & {
@@ -50,8 +50,8 @@ export type RadioProps = Omit<ComponentProps<typeof RadioPrimitive>, "className"
 
 /**
  * The dot overshoots in from nothing. Wrap it in a `Label` with its text.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Radio({ className, ...props }: RadioProps) {
@@ -74,8 +74,8 @@ export function Radio({ className, ...props }: RadioProps) {
 
 /**
  * Props for `RadioCard`. `icon` leads the row and `trailing` ends it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type RadioCardProps = RadioProps & {
@@ -88,8 +88,8 @@ export type RadioCardProps = RadioProps & {
 
 /**
  * A whole row that picks, like a network list. The ring settles on the checked card.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function RadioCard({

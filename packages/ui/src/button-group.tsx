@@ -9,8 +9,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Props for `ButtonGroup`. `orientation` defaults to `horizontal` and `attached` to `true`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ButtonGroupProps = ComponentProps<"fieldset"> & {
@@ -22,8 +22,8 @@ export type ButtonGroupProps = ComponentProps<"fieldset"> & {
 /**
  * Joins buttons into one control: inner corners square off and neighbours share a hairline, so
  * the group reads as a single shape.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ButtonGroup({
@@ -59,8 +59,8 @@ export function ButtonGroup({
 
 /**
  * A thin divider for groups whose buttons share a fill, like two secondary buttons.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ButtonGroupSeparator({ className, ...props }: ComponentProps<"span">) {
@@ -78,8 +78,8 @@ export function ButtonGroupSeparator({ className, ...props }: ComponentProps<"sp
 
 /**
  * Static text segment styled to sit beside the buttons in a group.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ButtonGroupText({ className, ...props }: ComponentProps<"span">) {

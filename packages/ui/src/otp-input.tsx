@@ -32,8 +32,8 @@ const BOUNCE = { y: [0, -10, 0] }
 /**
  * Props for `OTPInput`. `groups` sets the slots per group and defaults to `[3, 3]`. The code length is the sum of
  * the groups. The input defaults to numeric digits.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type OTPInputProps = Omit<ComponentProps<typeof OTPInputRoot>, "className" | "children"> & {
@@ -47,8 +47,8 @@ const DEFAULT_GROUPS = [3, 3] as const
 /**
  * One native input behind the slots, so paste, autofill and undo just work. A full code hops the
  * slots in a wave and buzzes success; turning `aria-invalid` on shakes the row and buzzes an error.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function OTPInput({

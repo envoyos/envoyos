@@ -15,8 +15,8 @@ const rays = "M48 5v9M48 82v9M5 48h9M82 48h9M17 17l7 7M72 72l7 7M17 79l7-7M72 24
 
 /**
  * Welcome, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationWelcome(props: IllustrationProps) {
@@ -30,8 +30,8 @@ export function IllustrationWelcome(props: IllustrationProps) {
 
 /**
  * Setup, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSetup(props: IllustrationProps) {
@@ -50,8 +50,8 @@ export function IllustrationSetup(props: IllustrationProps) {
 
 /**
  * Migration, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationMigration(props: IllustrationProps) {
@@ -64,8 +64,8 @@ export function IllustrationMigration(props: IllustrationProps) {
 
 /**
  * Sync, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSync(props: IllustrationProps) {
@@ -80,8 +80,8 @@ export function IllustrationSync(props: IllustrationProps) {
 
 /**
  * Processing, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationProcessing(props: IllustrationProps) {
@@ -97,8 +97,8 @@ export function IllustrationProcessing(props: IllustrationProps) {
 
 /**
  * Complete, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationComplete(props: IllustrationProps) {
@@ -114,8 +114,8 @@ export function IllustrationComplete(props: IllustrationProps) {
 
 /**
  * Maintenance, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationMaintenance(props: IllustrationProps) {
@@ -128,8 +128,8 @@ export function IllustrationMaintenance(props: IllustrationProps) {
 
 /**
  * Offline, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationOffline(props: IllustrationProps) {
@@ -146,8 +146,8 @@ export function IllustrationOffline(props: IllustrationProps) {
 
 /**
  * Paused, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationPaused(props: IllustrationProps) {
@@ -162,8 +162,8 @@ export function IllustrationPaused(props: IllustrationProps) {
 
 /**
  * Failed, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationFailed(props: IllustrationProps) {
@@ -177,8 +177,8 @@ export function IllustrationFailed(props: IllustrationProps) {
 
 /**
  * Quota, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationQuota(props: IllustrationProps) {
@@ -193,8 +193,8 @@ export function IllustrationQuota(props: IllustrationProps) {
 
 /**
  * Billing, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationBilling(props: IllustrationProps) {

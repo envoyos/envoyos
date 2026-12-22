@@ -15,8 +15,8 @@ import { colorFor, inkOn } from "./lib/ink.ts"
 /**
  * Class names for the avatar surface. `size` runs from `xs` to `xl` and defaults to `md`. `shape` is `circle`
  * (default) or `square`.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const avatarVariants = cva(
@@ -41,8 +41,8 @@ export const avatarVariants = cva(
 
 /**
  * Props for `Avatar`. Every other prop passes through to the root element.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AvatarProps =
@@ -62,8 +62,8 @@ export type AvatarProps =
 /**
  * Shows the image once it loads; until then, or if it fails, the initial on a colour picked from the name. Either
  * one is an image named after the person, unless `decorative`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Avatar({
@@ -109,8 +109,8 @@ export function Avatar({
 
 /**
  * Props for `AvatarGroup`. Every other prop passes through to the wrapping `div`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AvatarGroupProps = ComponentProps<"div"> & {
@@ -122,8 +122,8 @@ export type AvatarGroupProps = ComponentProps<"div"> & {
 /**
  * Overlapping avatars, each ringed in the surface colour so the overlap reads as layers. The ring reads
  * `--surface`, which cards and lists set to their own colour, and falls back to the page.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AvatarGroup({

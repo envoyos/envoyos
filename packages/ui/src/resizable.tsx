@@ -15,8 +15,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * Root that lays its panels out side by side, or stacked when its orientation is vertical. It fills its parent.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Resizable({
@@ -36,8 +36,8 @@ export function Resizable({
 
 /**
  * One panel in a `Resizable` group. It clips its content.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ResizablePanel({
@@ -49,8 +49,8 @@ export function ResizablePanel({
 
 /**
  * A hairline with a grip that appears on hover and turns accent while dragging.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ResizableHandle({

@@ -8,8 +8,8 @@ import { createContext, type ReactNode, use, useMemo, useState } from "react"
 
 /**
  * The field shell a popup anchors to. `field` is `null` until the shell mounts.
- * @category popups
  * @stability unstable
+ * @category popups
  * @since 0.0.1
  */
 export interface FieldAnchor {
@@ -23,8 +23,8 @@ const FieldAnchorContext = createContext<FieldAnchor | null>(null)
 /**
  * Holds one field shell for the tree below it. Put it around a picker's root; the shell takes `setField` as its ref
  * and the popup passes `field` as its anchor.
- * @category popups
  * @stability unstable
+ * @category popups
  * @since 0.0.1
  */
 export function FieldAnchorProvider({ children }: { readonly children: ReactNode }) {
@@ -36,8 +36,8 @@ export function FieldAnchorProvider({ children }: { readonly children: ReactNode
 
 /**
  * The nearest `FieldAnchorProvider`'s shell, or `null` outside one, in which case the popup keeps its default anchor.
- * @category popups
  * @stability unstable
+ * @category popups
  * @since 0.0.1
  */
 export function useFieldAnchor(): FieldAnchor | null {

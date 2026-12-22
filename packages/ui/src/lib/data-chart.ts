@@ -2,7 +2,13 @@
  * Pure geometry and number helpers shared by the charts.
  * @stability unstable
  * @since 0.0.1
+ */
+
+/**
+ * A point in the SVG coordinates of a chart.
+ * @stability unstable
  * @category charts
+ * @since 0.0.1
  */
 export interface Point {
   readonly x: number
@@ -12,8 +18,8 @@ export interface Point {
 /**
  * Rounds a maximum up to 1, 2, 2.5 or 5 times a power of ten so gridlines land on even numbers. An empty,
  * zero or non-finite series gets `steps`, so the axis still draws one unit per gridline.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function niceMax(value: number, steps = 4): number {
@@ -28,8 +34,8 @@ export function niceMax(value: number, steps = 4): number {
 
 /**
  * Evenly spaced axis values from 0 to `max`, `steps + 1` of them.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function ticks(max: number, steps = 4): ReadonlyArray<number> {
@@ -114,8 +120,8 @@ export function percentShares(values: ReadonlyArray<number>): ReadonlyArray<numb
 
 /**
  * Every nth label, so an axis never shows more than `max`.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function sparseLabels(count: number, max: number): ReadonlySet<number> {

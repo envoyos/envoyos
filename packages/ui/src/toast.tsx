@@ -151,8 +151,8 @@ function renderToast(data: ToastData<ReactNode>) {
 
 /**
  * Props for `Toaster`. `side` defaults to `bottom`, `align` to `end`, `maxVisible` to 3 and `expanded` to `true`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ToasterProps = Omit<ComponentProps<typeof ToastRegion>, "children" | "className"> & {
@@ -161,8 +161,8 @@ export type ToasterProps = Omit<ComponentProps<typeof ToastRegion>, "children" |
 
 /**
  * Mount once. Keep stacked messages apart so wider ones remain readable.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Toaster({

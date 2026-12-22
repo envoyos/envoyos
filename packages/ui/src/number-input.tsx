@@ -33,8 +33,8 @@ const STEP_SIZE = { sm: "size-5", md: "size-6 pointer-coarse:size-9", lg: "size-
 
 /**
  * Props for `NumberInput`. `size` is `md` by default.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type NumberInputProps =
@@ -57,8 +57,8 @@ export type NumberInputProps =
 /**
  * Steppers repeat while held, the wheel steps while focused, and the unit scrubs on drag. The unit also describes
  * the input, so "4" reads as "4, seats". Accessible-name and description props land on the input, not the wrapper.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NumberInput({

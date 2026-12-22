@@ -22,8 +22,8 @@ import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**
  * The carousel root. It lays out the viewport and the controls row in a column.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Carousel({ className, ...props }: ClassNameProp<ComponentProps<typeof CarouselRoot>>) {
@@ -32,8 +32,8 @@ export function Carousel({ className, ...props }: ClassNameProp<ComponentProps<t
 
 /**
  * The scrolling window over the slides. It hides overflow and shows a grabbing cursor while dragging.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselViewport({
@@ -53,8 +53,8 @@ export function CarouselViewport({
 
 /**
  * The track that holds the slides. It runs horizontally, or vertically when the carousel is vertical.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselContent({
@@ -76,8 +76,8 @@ export function CarouselContent({
  *
  * The depth is drawn on an inner frame, never the slide: a scaled slide shrinks the viewport's
  * scroll width, so the last page could never be reached and the slides would jitter against the end.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselItem({
@@ -105,8 +105,8 @@ const ARROW =
 /**
  * The arrow that goes to the previous page. It dims at the start instead of disappearing, and is named "Previous"
  * unless `labels.previous` is set.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselPrevious({
@@ -125,8 +125,8 @@ export function CarouselPrevious({
 /**
  * The arrow that goes to the next page. It dims at the end instead of disappearing, and is named "Next" unless
  * `labels.next` is set.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselNext({
@@ -144,8 +144,8 @@ export function CarouselNext({
 
 /**
  * The row under the slides: Previous, the dots and Next, spread across the carousel's width.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselControls(
@@ -156,8 +156,8 @@ export function CarouselControls(
 
 /**
  * Dots that stretch into a pill for the current page.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CarouselDots({

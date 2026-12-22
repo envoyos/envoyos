@@ -15,8 +15,8 @@ const pane = (
 
 /**
  * Monitoring, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationMonitoring(props: IllustrationProps) {
@@ -31,8 +31,8 @@ export function IllustrationMonitoring(props: IllustrationProps) {
 
 /**
  * Metrics, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationMetrics(props: IllustrationProps) {
@@ -48,8 +48,8 @@ export function IllustrationMetrics(props: IllustrationProps) {
 
 /**
  * Traces, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationTraces(props: IllustrationProps) {
@@ -63,8 +63,8 @@ export function IllustrationTraces(props: IllustrationProps) {
 
 /**
  * Alerts, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationAlerts(props: IllustrationProps) {
@@ -80,8 +80,8 @@ export function IllustrationAlerts(props: IllustrationProps) {
 
 /**
  * Incidents, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationIncidents(props: IllustrationProps) {
@@ -95,8 +95,8 @@ export function IllustrationIncidents(props: IllustrationProps) {
 
 /**
  * Uptime, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationUptime(props: IllustrationProps) {
@@ -112,8 +112,8 @@ export function IllustrationUptime(props: IllustrationProps) {
 
 /**
  * Latency, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationLatency(props: IllustrationProps) {
@@ -128,8 +128,8 @@ export function IllustrationLatency(props: IllustrationProps) {
 
 /**
  * Events, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationEvents(props: IllustrationProps) {
@@ -147,8 +147,8 @@ export function IllustrationEvents(props: IllustrationProps) {
 
 /**
  * Schedules, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSchedules(props: IllustrationProps) {
@@ -163,8 +163,8 @@ export function IllustrationSchedules(props: IllustrationProps) {
 
 /**
  * Releases, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationReleases(props: IllustrationProps) {
@@ -178,8 +178,8 @@ export function IllustrationReleases(props: IllustrationProps) {
 
 /**
  * Rollback, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationRollback(props: IllustrationProps) {
@@ -193,8 +193,8 @@ export function IllustrationRollback(props: IllustrationProps) {
 
 /**
  * Builds, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationBuilds(props: IllustrationProps) {

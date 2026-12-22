@@ -130,8 +130,8 @@ export function SidebarGroupAction({ className, type = "button", ...props }: Com
  * The open and close motion of a group's content and an item's sub-list.
  *
  * @internal
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const panel =

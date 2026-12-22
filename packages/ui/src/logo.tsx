@@ -56,8 +56,8 @@ const LOCKUP_SIZES = {
 
 /**
  * The mark paired with the lowercase wordmark.
- * @category brand
  * @stability unstable
+ * @category brand
  * @since 0.0.1
  */
 export function Lockup({

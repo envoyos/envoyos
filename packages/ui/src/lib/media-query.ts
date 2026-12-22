@@ -10,8 +10,8 @@ const serverSnapshot = () => false
 
 /**
  * Whether `query` matches, re-rendering when it changes. It reads `false` during server rendering.
- * @category hooks
  * @stability unstable
+ * @category hooks
  * @since 0.0.1
  */
 export function useMediaQuery(query: string): boolean {

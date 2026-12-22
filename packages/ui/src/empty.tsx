@@ -9,8 +9,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * An icon in a soft circle: what an empty state is about, at a glance.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function EmptyIcon({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
@@ -29,8 +29,8 @@ export function EmptyIcon({ children, className }: { readonly children: ReactNod
 
 /**
  * Supply a drawing for a full page or an icon for a compact placeholder.
- * @category feedback
  * @stability unstable
+ * @category feedback
  * @since 0.0.1
  */
 export type EmptyProps = Omit<ComponentProps<"div">, "title"> & {
@@ -47,8 +47,8 @@ export type EmptyProps = Omit<ComponentProps<"div">, "title"> & {
 
 /**
  * Pairs a title with a short explanation and optional actions.
- * @category feedback
  * @stability unstable
+ * @category feedback
  * @since 0.0.1
  */
 export function Empty({

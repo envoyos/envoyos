@@ -17,8 +17,8 @@ import { ease } from "./lib/motion.ts"
 /**
  * Each variant also names its colour as `--surface`, so children that ring themselves in the surface
  * (a stacked avatar) match it.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const cardVariants = cva("relative flex flex-col rounded-xl text-fg", {
@@ -43,8 +43,8 @@ type CardLook = Omit<VariantProps<typeof cardVariants>, "interactive">
 /**
  * A static card is a `div`. An interactive one must render a link or a button, so a keyboard reaches
  * it and a screen reader announces what it does.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type CardProps =
@@ -76,8 +76,8 @@ export function Card({ className, variant, interactive = false, render, ...props
 
 /**
  * Top section of a card. Stacks the title and description.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CardHeader({ className, ...props }: ComponentProps<"div">) {
@@ -86,16 +86,16 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * Props for `CardTitle`. `level` picks the heading element and defaults to 3.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type CardTitleProps = ComponentProps<"h3"> & { readonly level?: 2 | 3 | 4 }
 
 /**
  * Heading for a card. Renders `h2`, `h3` or `h4` per `level`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CardTitle({ className, children, level = 3, ...props }: CardTitleProps) {
@@ -112,8 +112,8 @@ export function CardTitle({ className, children, level = 3, ...props }: CardTitl
 
 /**
  * Supporting text under the title, in a muted color.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CardDescription({ className, ...props }: ComponentProps<"p">) {
@@ -122,8 +122,8 @@ export function CardDescription({ className, ...props }: ComponentProps<"p">) {
 
 /**
  * Main body of a card, padded to line up with the header and footer.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CardContent({ className, ...props }: ComponentProps<"div">) {
@@ -132,8 +132,8 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * Bottom row of a card for actions. Lays children out in a row.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function CardFooter({ className, ...props }: ComponentProps<"div">) {
@@ -159,8 +159,8 @@ const SHINE = { duration: 0.25, delay: 0.05, ease: ease.snappy } as const
 
 /**
  * Props for `NameCard`. `countLabel` defaults to the `members` UI label.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type NameCardProps = {
@@ -178,8 +178,8 @@ export type NameCardProps = {
 
 /**
  * An account as an object: the hero of an account page and the deck on the account picker.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function NameCard({

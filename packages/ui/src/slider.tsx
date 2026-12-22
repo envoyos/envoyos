@@ -22,8 +22,8 @@ const BUBBLE = [
 
 /**
  * Props for `Slider`. Pass an array as `value` or `defaultValue` for a range, with one thumb per entry.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SliderProps = Omit<ComponentProps<typeof SliderRoot>, "className" | "children"> & {
@@ -40,8 +40,8 @@ const plain = (value: number) => String(value)
 
 /**
  * The thumb grows while dragged and a bubble with the value rides above it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Slider({

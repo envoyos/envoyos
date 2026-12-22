@@ -7,8 +7,8 @@ import { CopyButton } from "./copy-button.tsx"
 
 /**
  * A long identifier, truncated, with its full value in the title and a button that copies it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Identifier({ value, href }: { readonly value: string; readonly href?: string | undefined }) {

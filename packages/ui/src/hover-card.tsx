@@ -18,16 +18,16 @@ import { floatingSurface, HOVER_OFFSET } from "./lib/overlays-styles.ts"
 
 /**
  * Props for `HoverCard`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type HoverCardProps = ComponentProps<typeof HoverCardRoot>
 
 /**
  * Root that holds the open state. It opens after 500ms of hover and closes 150ms after the pointer leaves, unless `delay` or `closeDelay` say otherwise.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function HoverCard({ delay = 500, closeDelay = 150, ...props }: HoverCardProps) {
@@ -36,8 +36,8 @@ export function HoverCard({ delay = 500, closeDelay = 150, ...props }: HoverCard
 
 /**
  * Props for `HoverCardTrigger`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type HoverCardTriggerProps =
@@ -51,8 +51,8 @@ export type HoverCardTriggerProps =
 
 /**
  * The element that opens the card, styled as an underlined link.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function HoverCardTrigger({ className, ...props }: HoverCardTriggerProps) {
@@ -69,8 +69,8 @@ export function HoverCardTrigger({ className, ...props }: HoverCardTriggerProps)
 
 /**
  * Props for `HoverCardContent`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type HoverCardContentProps =
@@ -86,8 +86,8 @@ export type HoverCardContentProps =
 
 /**
  * The card, 300px wide at most and kept inside the viewport with 12px of padding. `arrow` adds a pointer to the trigger.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function HoverCardContent({

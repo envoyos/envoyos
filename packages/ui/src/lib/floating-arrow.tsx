@@ -12,8 +12,8 @@ const SHAPES = {
 /**
  * The arrow's glyph, filled with `currentColor`. Put it inside a ui-sdk `*Arrow` part, which places and rotates it;
  * set the part's text colour to the popup's surface. `sm` suits tooltips, `md` popovers and hover cards.
- * @category popups
  * @stability unstable
+ * @category popups
  * @since 0.0.1
  */
 export function FloatingArrow({ size = "md" }: { readonly size?: keyof typeof SHAPES }) {

@@ -16,8 +16,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
  * since the page colour would read as a hole). The ring follows the text control's
  * `:focus-visible`, so a focused clear or reveal button inside a group keeps its own ring instead.
  * `aria-invalid` on the control, or on a control inside the group, tints it red.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const fieldSurface = cva(
@@ -59,8 +59,8 @@ type Size = NonNullable<VariantProps<typeof fieldSurface>["size"]>
 
 /**
  * Props for `Input`. Every primitive prop passes through except `className` and `size`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type InputProps = Omit<ComponentProps<typeof InputPrimitive>, "className" | "size"> & {
@@ -70,8 +70,8 @@ export type InputProps = Omit<ComponentProps<typeof InputPrimitive>, "className"
 
 /**
  * A single-line text field in the shared field surface. `size` is `md` by default.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Input({ className, size = "md", ...props }: InputProps) {
@@ -90,8 +90,8 @@ export function Input({ className, size = "md", ...props }: InputProps) {
 
 /**
  * Props for `InputGroup`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type InputGroupProps = ClassNameProp<ComponentProps<typeof InputGroupPrimitive>> & {
@@ -100,8 +100,8 @@ export type InputGroupProps = ClassNameProp<ComponentProps<typeof InputGroupPrim
 
 /**
  * Text, icons or buttons beside an input. Put a bare `InputGroupInput` inside.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function InputGroup({ className, size = "md", ...props }: InputGroupProps) {
@@ -121,8 +121,8 @@ export function InputGroup({ className, size = "md", ...props }: InputGroupProps
 
 /**
  * The bare input inside an `InputGroup`. It fills the space the addons leave.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function InputGroupInput({
@@ -142,8 +142,8 @@ export function InputGroupInput({
 
 /**
  * Quiet text beside the value, like the `@` before a handle.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function InputAddon({ className, ...props }: ComponentProps<"span">) {
@@ -161,8 +161,8 @@ export function InputAddon({ className, ...props }: ComponentProps<"span">) {
 
 /**
  * A leading icon for an `InputGroup`. It is hidden from screen readers and darkens when the group has focus.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function InputIcon({

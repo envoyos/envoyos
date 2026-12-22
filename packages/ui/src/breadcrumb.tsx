@@ -13,8 +13,8 @@ import { cn } from "./lib/cn.ts"
 /**
  * The `nav` landmark that wraps a breadcrumb trail. It is labeled "Breadcrumb", or the `breadcrumb` label, unless you
  * pass `aria-label`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Breadcrumb({ "aria-label": label, ...props }: ComponentProps<"nav">) {
@@ -25,8 +25,8 @@ export function Breadcrumb({ "aria-label": label, ...props }: ComponentProps<"na
 
 /**
  * The ordered list of trail items. It wraps onto more lines when the trail is wider than its container.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
@@ -43,8 +43,8 @@ export function BreadcrumbList({ className, ...props }: ComponentProps<"ol">) {
 
 /**
  * One level of the trail, holding a link or the current page. Pair each with a `BreadcrumbSeparator`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BreadcrumbItem({ className, ...props }: ComponentProps<"li">) {
@@ -53,8 +53,8 @@ export function BreadcrumbItem({ className, ...props }: ComponentProps<"li">) {
 
 /**
  * A link to an ancestor level. Long text truncates with an ellipsis at 15rem.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BreadcrumbLink({ className, children, ...props }: ComponentProps<"a">) {
@@ -73,8 +73,8 @@ export function BreadcrumbLink({ className, children, ...props }: ComponentProps
 
 /**
  * The current page, marked `aria-current="page"`. Long text truncates with an ellipsis at 15rem.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BreadcrumbPage({ className, ...props }: ComponentProps<"span">) {
@@ -83,8 +83,8 @@ export function BreadcrumbPage({ className, ...props }: ComponentProps<"span">) 
 
 /**
  * A list item between levels, hidden from assistive technology. It shows a chevron unless you pass `children`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BreadcrumbSeparator({
@@ -107,8 +107,8 @@ export function BreadcrumbSeparator({
 
 /**
  * Stands in for collapsed middle levels. Wrap it in a menu trigger to reveal them.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function BreadcrumbEllipsis({ className, ...props }: ComponentProps<"span">) {

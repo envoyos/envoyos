@@ -9,8 +9,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Leave the file list under browser control so a caller can clear a selection through the ref.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FileInput({ className, ...props }: Omit<ComponentProps<"input">, "type" | "value" | "defaultValue">) {

@@ -9,8 +9,8 @@ import { WebHaptics } from "web-haptics"
 
 /**
  * Light and selection are single taps; the rest are web-haptics presets.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type HapticKind = "light" | "selection" | "success" | "nudge" | "error"
@@ -31,8 +31,8 @@ const HapticsContext = createContext<Trigger>(NOOP)
 
 /**
  * One shared WebHaptics instance; components call `useHaptics()` and stay silent without it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function HapticsProvider({
@@ -69,8 +69,8 @@ export function HapticsProvider({
 /**
  * Returns a function that plays a haptic of the given kind, `light` by default. It does nothing outside a
  * `HapticsProvider`, when the provider is disabled, or on devices without haptics.
- * @category hooks
  * @stability unstable
+ * @category hooks
  * @since 0.0.1
  */
 export function useHaptics(): Trigger {

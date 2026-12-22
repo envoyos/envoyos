@@ -68,8 +68,8 @@ const joined = [
 /**
  * Props for `ToggleGroup`. `variant`, `size` and `tone` default to `ghost`, `md` and `accent`. Changing the value
  * fires a selection haptic.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ToggleGroupProps = ClassNameProp<ComponentProps<typeof ToggleGroupPrimitive>> & {
@@ -82,8 +82,8 @@ export type ToggleGroupProps = ClassNameProp<ComponentProps<typeof ToggleGroupPr
 /**
  * Toggles that share one value: one pressed at a time, or several with `multiple`. One tab stop,
  * arrow keys between them. Variant, size and tone reach every `ToggleGroupItem` inside.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToggleGroup({
@@ -110,8 +110,8 @@ export function ToggleGroup({
 
 /**
  * Props for `ToggleGroupItem`. `value` is required. `tone` overrides the group's tone for this item.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ToggleGroupItemProps =
@@ -124,8 +124,8 @@ export type ToggleGroupItemProps =
 
 /**
  * One toggle in the group. An icon-only item needs an `aria-label`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToggleGroupItem({ className, tone, ...props }: ToggleGroupItemProps) {

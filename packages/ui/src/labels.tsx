@@ -9,8 +9,8 @@ import { createContext, type ReactNode, use, useMemo } from "react"
 /**
  * Every string the kit writes on its own, with its English default. A function field builds its text from a value
  * the kit knows, such as a row's label or a count.
- * @category labels
  * @stability unstable
+ * @category labels
  * @since 0.0.1
  */
 export interface UiLabels {
@@ -169,8 +169,8 @@ const UiLabelsContext = createContext<Partial<UiLabels>>({})
  * Replaces some or all of the kit's text below it. Fields it leaves out keep the nearest outer provider's text, or
  * the English default. A caller's own `aria-label` or label prop still wins over both. Pass a stable `labels`
  * object, such as a module constant, so the components below do not re-render on every render of the provider.
- * @category labels
  * @stability unstable
+ * @category labels
  * @since 0.0.1
  */
 export function UiLabelsProvider({ labels, children }: {
@@ -186,8 +186,8 @@ export function UiLabelsProvider({ labels, children }: {
 /**
  * The labels the nearest providers set for the calling component. A missing field means the component uses its
  * English default, listed on `UiLabels`.
- * @category labels
  * @stability unstable
+ * @category labels
  * @since 0.0.1
  */
 export function useUiLabels(): Partial<UiLabels> {

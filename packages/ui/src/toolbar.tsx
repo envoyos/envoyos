@@ -19,8 +19,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * A row of controls that share arrow-key navigation.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Toolbar({ className, ...props }: ClassNameProp<ComponentProps<typeof ToolbarRoot>>) {
@@ -40,8 +40,8 @@ const item =
 
 /**
  * A button that joins the toolbar's arrow-key navigation.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToolbarButton({
@@ -53,8 +53,8 @@ export function ToolbarButton({
 
 /**
  * A link that joins the toolbar's arrow-key navigation.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToolbarLink({
@@ -66,8 +66,8 @@ export function ToolbarLink({
 
 /**
  * A toggle that joins the toolbar's arrow-key navigation; pressed, it holds the selected layer.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToolbarToggle({ className, ...props }: ClassNameProp<ComponentProps<typeof Toggle>>) {
@@ -85,8 +85,8 @@ export function ToolbarToggle({ className, ...props }: ClassNameProp<ComponentPr
 
 /**
  * Groups related toolbar controls. Lays them out in a row, or a column when vertical.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToolbarGroup({
@@ -103,8 +103,8 @@ export function ToolbarGroup({
 
 /**
  * A divider between toolbar controls.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToolbarSeparator({
@@ -124,8 +124,8 @@ export function ToolbarSeparator({
 
 /**
  * A text input that joins the toolbar's arrow-key navigation.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToolbarInput({

@@ -15,8 +15,8 @@ const tray =
 
 /**
  * Projects, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationProjects(props: IllustrationProps) {
@@ -38,8 +38,8 @@ export function IllustrationProjects(props: IllustrationProps) {
 
 /**
  * Documents, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationDocuments(props: IllustrationProps) {
@@ -61,8 +61,8 @@ export function IllustrationDocuments(props: IllustrationProps) {
 
 /**
  * Views, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationViews(props: IllustrationProps) {
@@ -87,8 +87,8 @@ export function IllustrationViews(props: IllustrationProps) {
 
 /**
  * Storage, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationStorage(props: IllustrationProps) {
@@ -104,8 +104,8 @@ export function IllustrationStorage(props: IllustrationProps) {
 
 /**
  * Inbox, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationInbox(props: IllustrationProps) {
@@ -121,8 +121,8 @@ export function IllustrationInbox(props: IllustrationProps) {
 
 /**
  * Activity, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationActivity(props: IllustrationProps) {
@@ -142,8 +142,8 @@ export function IllustrationActivity(props: IllustrationProps) {
 
 /**
  * Search, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationSearch(props: IllustrationProps) {
@@ -157,8 +157,8 @@ export function IllustrationSearch(props: IllustrationProps) {
 
 /**
  * Deployments, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationDeployments(props: IllustrationProps) {
@@ -176,8 +176,8 @@ export function IllustrationDeployments(props: IllustrationProps) {
 
 /**
  * Workflows, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationWorkflows(props: IllustrationProps) {
@@ -193,8 +193,8 @@ export function IllustrationWorkflows(props: IllustrationProps) {
 
 /**
  * Access, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationAccess(props: IllustrationProps) {
@@ -209,8 +209,8 @@ export function IllustrationAccess(props: IllustrationProps) {
 
 /**
  * Logs, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationLogs(props: IllustrationProps) {
@@ -229,8 +229,8 @@ export function IllustrationLogs(props: IllustrationProps) {
 
 /**
  * Connections, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationConnections(props: IllustrationProps) {
@@ -244,8 +244,8 @@ export function IllustrationConnections(props: IllustrationProps) {
 
 /**
  * Analytics, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationAnalytics(props: IllustrationProps) {
@@ -260,8 +260,8 @@ export function IllustrationAnalytics(props: IllustrationProps) {
 
 /**
  * Backups, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationBackups(props: IllustrationProps) {
@@ -282,8 +282,8 @@ export function IllustrationBackups(props: IllustrationProps) {
 
 /**
  * Calendar, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationCalendar(props: IllustrationProps) {
@@ -298,8 +298,8 @@ export function IllustrationCalendar(props: IllustrationProps) {
 
 /**
  * Terminal, drawn on the `Illustration` frame.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function IllustrationTerminal(props: IllustrationProps) {

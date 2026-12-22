@@ -27,8 +27,8 @@ const trigger =
 
 /**
  * One choice in a view or filter menu. `value` is the id the caller stores; `label` is what the reader sees and hears.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export interface MenuOption {
@@ -46,8 +46,8 @@ interface ChoiceProps {
 
 /**
  * Options for values that are already the words a reader sees, such as "24h" or an operation name.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const plainOptions = (values: ReadonlyArray<string>): ReadonlyArray<MenuOption> =>
@@ -61,8 +61,8 @@ const optionOf = (options: ReadonlyArray<MenuOption>, value: string): MenuOption
 
 /**
  * Props for `ViewMenu`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export interface ViewMenuProps extends ChoiceProps {
@@ -74,8 +74,8 @@ export interface ViewMenuProps extends ChoiceProps {
 
 /**
  * Show the active option beside its trigger. The trigger is named by the menu label and the option's label.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ViewMenu(
@@ -121,8 +121,8 @@ export function ViewMenu(
 
 /**
  * Props for `FilterChoices`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export interface FilterChoicesProps extends ChoiceProps {
@@ -137,8 +137,8 @@ export interface FilterChoicesProps extends ChoiceProps {
 
 /**
  * Add `value` to a selection, or take it out when it is already there.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function toggleFilter(values: ReadonlyArray<string>, value: string) {
@@ -147,8 +147,8 @@ export function toggleFilter(values: ReadonlyArray<string>, value: string) {
 
 /**
  * A menu that picks any number of options. With nothing picked, the trigger shows `all`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FilterMenu(props: FilterChoicesProps & { readonly all: string }) {
@@ -180,8 +180,8 @@ export function FilterMenu(props: FilterChoicesProps & { readonly all: string })
 
 /**
  * The searchable checkbox list inside a filter menu, for callers that build their own menu around it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FilterChoices(
@@ -238,8 +238,8 @@ export function FilterChoices(
 /**
  * How filter menus open at this width: as a sheet on narrow screens, where the field menu, date field and range
  * picker have no room side by side.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function useFilterPresentation() {
@@ -250,16 +250,16 @@ const segment = "inline-flex min-w-0 items-center gap-1 px-1.5 hover:bg-hover fo
 
 /**
  * The class of a filter editing surface, for menus that sit beside a FilterChip.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const filterSurface = "w-[181px] min-w-0 [&_[role^=menuitem]]:rounded-md"
 
 /**
  * An applied filter: its field, an is or is-not switch, a summary that opens the editor, and a remove button.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FilterChip(
@@ -325,8 +325,8 @@ export function FilterChip(
 }
 /**
  * The class of a round collection toolbar button, such as the filter and display triggers.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const toolButton =
@@ -334,8 +334,8 @@ export const toolButton =
 
 /**
  * The button that opens the field list for a new filter. `secondary` is the small plus after existing chips.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function AddFilterMenu({ children, secondary = false, title, ...state }: {
@@ -367,8 +367,8 @@ export function AddFilterMenu({ children, secondary = false, title, ...state }: 
 
 /**
  * Show a sample beside the total, keeping the chip width bounded.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function FilterSummary({ values, plural, renderMark }: {

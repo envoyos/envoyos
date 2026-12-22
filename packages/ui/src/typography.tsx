@@ -11,8 +11,8 @@ import { cn } from "./lib/cn.ts"
  * Text styles on the kit's type scale. Headings use Inter with tighter tracking as they grow; body text
  * is Inter at 16/26. Each style is a class string too, so markup you don't render yourself,
  * like Markdown, can wear it through `Prose`.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const typography = {
@@ -36,8 +36,8 @@ export const typography = {
 
 /**
  * A `h1` in the `h1` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyH1({ className, children, ...props }: ComponentProps<"h1">) {
@@ -50,8 +50,8 @@ export function TypographyH1({ className, children, ...props }: ComponentProps<"
 
 /**
  * A `h2` in the `h2` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyH2({ className, children, ...props }: ComponentProps<"h2">) {
@@ -64,8 +64,8 @@ export function TypographyH2({ className, children, ...props }: ComponentProps<"
 
 /**
  * A `h3` in the `h3` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyH3({ className, children, ...props }: ComponentProps<"h3">) {
@@ -78,8 +78,8 @@ export function TypographyH3({ className, children, ...props }: ComponentProps<"
 
 /**
  * A `h4` in the `h4` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyH4({ className, children, ...props }: ComponentProps<"h4">) {
@@ -92,8 +92,8 @@ export function TypographyH4({ className, children, ...props }: ComponentProps<"
 
 /**
  * An intro `p`, larger and muted. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyLead({ className, ...props }: ComponentProps<"p">) {
@@ -102,8 +102,8 @@ export function TypographyLead({ className, ...props }: ComponentProps<"p">) {
 
 /**
  * A `p` in the `p` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyP({ className, ...props }: ComponentProps<"p">) {
@@ -112,8 +112,8 @@ export function TypographyP({ className, ...props }: ComponentProps<"p">) {
 
 /**
  * A `div` in the `large` text style, for a short emphasized line. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyLarge({ className, ...props }: ComponentProps<"div">) {
@@ -122,8 +122,8 @@ export function TypographyLarge({ className, ...props }: ComponentProps<"div">) 
 
 /**
  * A `small` in the `small` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographySmall({ className, ...props }: ComponentProps<"small">) {
@@ -132,8 +132,8 @@ export function TypographySmall({ className, ...props }: ComponentProps<"small">
 
 /**
  * A `p` in the `muted` text style, for secondary text. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyMuted({ className, ...props }: ComponentProps<"p">) {
@@ -142,8 +142,8 @@ export function TypographyMuted({ className, ...props }: ComponentProps<"p">) {
 
 /**
  * A `blockquote` in the `blockquote` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyBlockquote({ className, ...props }: ComponentProps<"blockquote">) {
@@ -152,8 +152,8 @@ export function TypographyBlockquote({ className, ...props }: ComponentProps<"bl
 
 /**
  * A bulleted `ul` in the `list` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyList({ className, ...props }: ComponentProps<"ul">) {
@@ -162,8 +162,8 @@ export function TypographyList({ className, ...props }: ComponentProps<"ul">) {
 
 /**
  * A numbered `ol` in the `list` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyOrderedList({ className, ...props }: ComponentProps<"ol">) {
@@ -172,8 +172,8 @@ export function TypographyOrderedList({ className, ...props }: ComponentProps<"o
 
 /**
  * A `code` in the `code` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyInlineCode({ className, ...props }: ComponentProps<"code">) {
@@ -182,8 +182,8 @@ export function TypographyInlineCode({ className, ...props }: ComponentProps<"co
 
 /**
  * An `a` in the `link` text style. Every other prop passes through.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function TypographyLink({ className, children, ...props }: ComponentProps<"a">) {
@@ -198,8 +198,8 @@ export function TypographyLink({ className, children, ...props }: ComponentProps
  * Styles plain HTML inside it, like rendered Markdown: headings, paragraphs, lists, quotes, code,
  * rules and tables, with rhythm between blocks. Tables scroll sideways inside a `<div>` wrapper
  * when they're wider than the column.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Prose({ className, ...props }: ComponentProps<"div">) {

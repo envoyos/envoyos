@@ -12,8 +12,8 @@ import { INSTANT, transition } from "./lib/motion.ts"
 
 /**
  * Animates its own height to whatever its children measure, so a tray grows and shrinks between steps.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function MorphHeight({
@@ -69,8 +69,8 @@ const swap: Variants = {
 
 /**
  * Use a negative direction for back navigation.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function MorphSwap({

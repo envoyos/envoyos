@@ -12,8 +12,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * Props for `Textarea`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type TextareaProps = ClassNameProp<ComponentProps<typeof TextareaPrimitive>> & {
@@ -23,8 +23,8 @@ export type TextareaProps = ClassNameProp<ComponentProps<typeof TextareaPrimitiv
 
 /**
  * Grows with its text by default, between three lines and 240px, then scrolls.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Textarea({ className, autoResize = true, size = "md", ...props }: TextareaProps) {

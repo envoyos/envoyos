@@ -19,8 +19,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
  * Props for `ScrollArea`. `children` is required. `orientation` is `vertical`, `horizontal` or `both` and defaults
  * to `vertical`. `fade` defaults to `true`. `viewportClassName` styles the scrolling viewport. `type` defaults to
  * `hover`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ScrollAreaProps = ClassNameProp<Omit<ComponentProps<typeof ScrollAreaRoot>, "children">> & {
@@ -38,8 +38,8 @@ const THUMB = "relative flex-1 rounded-full bg-ink/22 transition-colors hover:bg
 
 /**
  * Thin overlay scrollbars that appear while you scroll or hover, then fade.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ScrollArea({

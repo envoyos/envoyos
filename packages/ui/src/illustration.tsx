@@ -10,8 +10,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Props every drawing accepts. Size and colour come from `className`; the stroke follows `currentColor`.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export interface IllustrationProps {
@@ -22,8 +22,8 @@ export interface IllustrationProps {
  * Decorative 96-unit artwork frame with the shared stroke gradient. Children are the drawing's shapes, and shapes that
  * cover others fill with `--surface` so they match the card or dialog behind them. The adjacent heading supplies the
  * accessible name.
- * @category illustrations
  * @stability unstable
+ * @category illustrations
  * @since 0.0.1
  */
 export function Illustration({ children, className }: IllustrationProps & { readonly children: ReactNode }) {

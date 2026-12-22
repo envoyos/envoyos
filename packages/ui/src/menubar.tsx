@@ -27,16 +27,16 @@ export {
 
 /**
  * Props for `Menubar`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type MenubarProps = ClassNameProp<ComponentProps<typeof MenubarPrimitive>>
 
 /**
  * The bar that holds the menus. Arrow keys move between its triggers. It lays out vertically when its orientation is vertical.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Menubar({ className, ...props }: MenubarProps) {
@@ -53,16 +53,16 @@ export function Menubar({ className, ...props }: MenubarProps) {
 
 /**
  * Props for `MenubarTrigger`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type MenubarTriggerProps = ClassNameProp<ComponentProps<typeof MenuTrigger>>
 
 /**
  * A button in the bar that opens one menu.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function MenubarTrigger({ className, ...props }: MenubarTriggerProps) {

@@ -15,8 +15,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 /**
  * A round button that clears the input. Its label defaults to "Clear".
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function InputClear({
@@ -43,8 +43,8 @@ export function InputClear({
 
 /**
  * Keep the clear affordance and leading icon inside the field's focus ring.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SearchField({ className, leading, trailing, ...props }: ComponentProps<typeof InputGroupInput> & {

@@ -26,8 +26,8 @@ import { Spinner } from "../spinner.tsx"
 /**
  * A column the columns menu can show or hide.
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface ToolbarColumn {
@@ -40,8 +40,8 @@ export interface ToolbarColumn {
  * Search field, row count, caller controls and the columns menu. The search field and count render only when
  * `searchable` is set, and the columns menu only when `hideable` has entries.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Toolbar({

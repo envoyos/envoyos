@@ -22,8 +22,8 @@ import { cssBezier, ease, INSTANT } from "./lib/motion.ts"
 /**
  * One slice of a donut. `value` sets its share of the total. `color` defaults to the next chart color in order, so
  * an uncolored donut is never one solid ring. `icon` shows before the label in the legend.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export interface DonutSegment {
@@ -120,8 +120,8 @@ function fadedPaint(color: string): string {
  * Props for `DonutChart`. `label` is required and names the chart for screen readers. `size` and `thickness` are
  * in pixels and default to 200 and 22. `format` formats values and defaults to compact numbers. `legend` defaults
  * to `true`.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export type DonutChartProps = {
@@ -141,8 +141,8 @@ export type DonutChartProps = {
 /**
  * A TanStack Charts ring: the hovered or focused one lifts out and the rest fade,
  * and the centre switches to its value. Legend rows drive the same highlight.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function DonutChart({
@@ -334,8 +334,8 @@ function LegendRow({
 /**
  * Props for `RadialGauge`. `value` is clamped between 0 and `max`, which defaults to 100. `label` is required and
  * names the gauge for screen readers. `size` and `thickness` are in pixels and default to 168 and 14.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export type RadialGaugeProps = {
@@ -356,8 +356,8 @@ const GAUGE_TO = 135
 
 /**
  * A 270° ring that fills with an overshoot and settles.
- * @category charts
  * @stability unstable
+ * @category charts
  * @since 0.0.1
  */
 export function RadialGauge({

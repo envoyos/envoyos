@@ -12,8 +12,8 @@ import { cn } from "./lib/cn.ts"
 
 /**
  * Class names for `Alert`. `tone` picks the tint and icon color, and defaults to `neutral`.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const alertVariants = cva(
@@ -48,8 +48,8 @@ const ICONS: Record<Tone, typeof InfoIcon> = {
 
 /**
  * Props for `Alert`. Every `div` prop passes through except `title`, which takes a node.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type AlertProps =
@@ -71,8 +71,8 @@ export type AlertProps =
 /**
  * A message about the page. Text already on the page when it loads is read in order, so the alert is
  * only a live region when `announce` says it arrives later.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Alert({ tone, title, icon, action, announce = false, className, children, ...props }: AlertProps) {

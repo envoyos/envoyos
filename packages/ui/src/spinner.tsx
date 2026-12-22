@@ -10,8 +10,8 @@ import { cn } from "./lib/cn.ts"
 /**
  * Props for `Spinner`. `size` is the width and height in pixels and defaults to 16. `label` names it for assistive
  * technology. Without a `label` the spinner is hidden from assistive technology.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type SpinnerProps = Omit<ComponentProps<"svg">, "children"> & {
@@ -22,8 +22,8 @@ export type SpinnerProps = Omit<ComponentProps<"svg">, "children"> & {
 
 /**
  * ConnectKit's ring: a faint track and a quarter arc, rotating at a constant speed.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Spinner({ size = 16, label, className, ...props }: SpinnerProps) {

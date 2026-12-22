@@ -14,8 +14,8 @@ import { type ClassNameProp, cn } from "./lib/cn.ts"
 /**
  * Class names for `Toggle`. `variant` defaults to `ghost`, `size` to `md` and `tone` to `accent`. `tone` colors
  * the icon of a `fill` toggle only.
- * @category styling
  * @stability unstable
+ * @category styling
  * @since 0.0.1
  */
 export const toggleVariants = cva(
@@ -66,8 +66,8 @@ export const toggleVariants = cva(
 
 /**
  * Props for `Toggle`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type ToggleProps =
@@ -77,8 +77,8 @@ export type ToggleProps =
 
 /**
  * A button that stays pressed until pressed again. Changing it plays a selection haptic before `onPressedChange`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Toggle({ className, variant, size, tone, onPressedChange, ...props }: ToggleProps) {
@@ -94,8 +94,8 @@ export function Toggle({ className, variant, size, tone, onPressedChange, ...pro
 
 /**
  * Wrapper for the icon inside a `Toggle`, for swapping icons by pressed state.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ToggleIcon({

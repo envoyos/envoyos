@@ -21,8 +21,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 
 /**
  * A preset color and the name screen readers hear for it.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface ColorSwatch {
@@ -52,8 +52,8 @@ const CHANNELS = [
 
 /**
  * Props for `ColorPicker`.
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface ColorPickerProps {
@@ -71,8 +71,8 @@ export interface ColorPickerProps {
 /**
  * The trigger shows the current color. The hex field reads any CSS color on Enter or blur, and a preset shows as
  * chosen whatever case or notation the value uses.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ColorPicker(

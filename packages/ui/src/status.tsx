@@ -31,40 +31,40 @@ const states = {
 
 /**
  * Every state a mark can draw. `online`, `away` and `offline` are presence, drawn as a dot.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export type StatusKind = keyof typeof states
 
 /**
  * Every status kind, in display order.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export const statusKinds = Object.keys(states) as ReadonlyArray<StatusKind>
 
 /**
  * The badge tone that matches a status kind.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export type StatusTone = (typeof states)[StatusKind][1]
 
 /**
  * The badge tone for a kind, so a `Badge` beside a status mark uses the same colour.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export const toneOf = (kind: StatusKind): StatusTone => states[kind][1]
 
 /**
  * The CSS colour of a kind, `var(--status-<token>)`, for bars and charts that cannot take a class.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export const statusColor = (kind: StatusKind): string => `var(--status-${states[kind][2]})`
@@ -115,8 +115,8 @@ const known: Readonly<Record<string, StatusKind>> = Object.fromEntries(
  * The kind for a state's text. Only exact known values match, ignoring case, spaces and hyphens (`Timed out` is
  * `timed_out`); anything else is `neutral`, so a new state never borrows a misleading colour. Prefer an exhaustive
  * `Record` over your own literal type; use this for free text.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export const statusKindOf = (value: string): StatusKind =>
@@ -124,8 +124,8 @@ export const statusKindOf = (value: string): StatusKind =>
 
 /**
  * Use beside a status label or in a group of selected states.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export function StatusMark({ kind }: { readonly kind: StatusKind }) {
@@ -160,8 +160,8 @@ export function StatusMark({ kind }: { readonly kind: StatusKind }) {
 
 /**
  * Pair each state with a visible label so color is never the only cue.
- * @category status
  * @stability unstable
+ * @category status
  * @since 0.0.1
  */
 export function Status(

@@ -49,8 +49,8 @@ const WheelExpansionContext = createContext<WheelExpansion | null>(null)
 
 /**
  * Props for `Drawer`. They match the UI SDK drawer.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type DrawerProps = ComponentProps<typeof DrawerRoot>
@@ -59,8 +59,8 @@ export type DrawerProps = ComponentProps<typeof DrawerRoot>
  * `expandOnScroll` only follows touch and pointer drags, so a mouse wheel over a sheet resting at a
  * smaller snap point would do nothing while the rest of its content sits below the screen. The
  * drawer gets a controller (yours, or its own) so the content can grow it on a wheel, too.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function Drawer(props: DrawerProps) {
@@ -83,8 +83,8 @@ export function Drawer(props: DrawerProps) {
 
 /**
  * Props for `DrawerTrigger`. Button look props apply only when `render` is not set.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type DrawerTriggerProps =
@@ -95,8 +95,8 @@ export type DrawerTriggerProps =
 /**
  * Opens the drawer. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerTrigger({
@@ -117,8 +117,8 @@ export function DrawerTrigger({
 
 /**
  * Props for `DrawerContent`. `grip` defaults to `true` and `showClose` to `false`.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type DrawerContentProps =
@@ -136,8 +136,8 @@ export type DrawerContentProps =
 
 /**
  * The drawer positions and moves the sheet; this only gives it a size, surface and corners.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerContent({
@@ -204,8 +204,8 @@ export function DrawerContent({
 
 /**
  * A grabber that is also a button: press to step through snap points, arrows to move one.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerHandle({
@@ -227,8 +227,8 @@ export function DrawerHandle({
 
 /**
  * Top section of a drawer. Stacks the title and description.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerHeader({ className, ...props }: ComponentProps<"div">) {
@@ -237,8 +237,8 @@ export function DrawerHeader({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * Accessible name of the drawer.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerTitle({
@@ -255,8 +255,8 @@ export function DrawerTitle({
 
 /**
  * Accessible description of the drawer.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerDescription({
@@ -274,8 +274,8 @@ export function DrawerDescription({
 /**
  * A scroll container clips whatever paints outside its box, so the body keeps 4px of room on top
  * (taken back from the header with a negative margin) for a first row's ring or a focus ring.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerBody({ className, ...props }: ComponentProps<"div">) {
@@ -289,8 +289,8 @@ export function DrawerBody({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * Action row at the bottom of a drawer. It stacks its children and pins to the bottom of the surface.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerFooter({ className, ...props }: ComponentProps<"div">) {
@@ -299,8 +299,8 @@ export function DrawerFooter({ className, ...props }: ComponentProps<"div">) {
 
 /**
  * Props for `DrawerClose`. Button look props apply only when `render` is not set.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export type DrawerCloseProps =
@@ -311,8 +311,8 @@ export type DrawerCloseProps =
 /**
  * Closes the drawer. With `render`, the rendered element keeps its own look; `variant`, `size`, `shape`
  * and `block` apply only without it.
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function DrawerClose({

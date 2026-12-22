@@ -20,8 +20,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
  * What a row's button needs from its item: whether it toggles a sub-list, and how to open the rail.
  *
  * @internal
- * @category models
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export interface ItemState {
@@ -32,8 +32,8 @@ export interface ItemState {
 /**
  * Context that tells a menu button whether its item toggles a sub-list, and how to open the rail.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export const ItemContext = createContext<ItemState>({ collapsible: false, expand: () => undefined })
@@ -60,8 +60,8 @@ const MENU_SIZES = {
  * The background pill behind the active row. It shares a layout id across rows so it glides between them, and
  * jumps without animation under reduced motion.
  * @internal
- * @category components
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function ActivePill({ pillId }: { readonly pillId: string }) {

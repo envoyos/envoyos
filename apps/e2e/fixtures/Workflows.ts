@@ -37,7 +37,7 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
   expect(pending).toMatchObject({ run: id, target })
 
   const inbox = system + "/notifications"
-  const approvals = async () => (await request.get(inbox + "?category=approval")).json()
+  const approvals = async () => (await (await request.get(inbox + "?category=approval")).json()).items
 
   expect((await guest.request.get(inbox)).status()).toBe(403)
 

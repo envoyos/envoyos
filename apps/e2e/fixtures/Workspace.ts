@@ -96,7 +96,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
     items: [{ title: "private automobile", link: "/alpha/demo" }]
   })
 
-  const events = await (await request.get(system + "/events?app=alpha&name=demo.resource.created")).json()
+  const { items: events } = await (await request.get(system + "/events?app=alpha&name=demo.resource.created")).json()
   expect(events).toMatchObject([{ app: "alpha", name: "demo.resource.created" }])
   const replay = system + "/events/" + events[0].id + "/replay"
   const decision = { action: "rebuild", reason: "Restore demo search" }

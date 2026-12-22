@@ -4,6 +4,10 @@ import { closePanel, openPanel } from "../fixtures/ConsolePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
+const home = origins.api.replace("api.", "")
+const consoleOrigin = origins.api.replace("api.", "console.")
+const share = origins.api.replace("api.", "share.")
+
 for (
   const { app, url } of [
     { app: "alpha", url: origins.api + "/alpha/example" },
@@ -32,7 +36,6 @@ for (
 }
 
 test("Home serves one entry and protects the sign-in route", async ({ request }) => {
-  const home = origins.api.replace("api.", "")
   const response = await request.get(home + "/auth")
   expect(response.headers()["cache-control"]).toContain("no-store")
   expect(response.headers()["referrer-policy"]).toBe("no-referrer")
@@ -40,7 +43,7 @@ test("Home serves one entry and protects the sign-in route", async ({ request })
   expect(desktop.headers()["content-security-policy"]).toContain("frame-ancestors 'none'")
   expect(desktop.headers()["content-security-policy"]).toMatch(/script-src 'self'( 'sha256-[\w+/=]+')*;/)
   expect(response.headers()["content-security-policy"]).toContain("default-src 'none'")
-  const consoleSite = await request.get(origins.api.replace("api.", "console.") + "/")
+  const consoleSite = await request.get(consoleOrigin + "/")
   expect(consoleSite.headers()["content-security-policy"]).toMatch(/script-src 'self'( 'sha256-[\w+/=]+')*;/)
   expect(consoleSite.headers()["content-security-policy"]).toContain("frame-ancestors 'none'")
   // `/auth` has its own document so it can preload the sign-in chunks. It differs from `/` only in those links.
@@ -63,9 +66,8 @@ test("Home serves one entry and protects the sign-in route", async ({ request })
 })
 
 test("the static host has no API proxy or fallback for missing assets", async ({ request }) => {
-  const home = origins.api.replace("api.", "")
   for (
-    const [host, page, id] of [[home, "/auth", "auth"], [origins.api.replace("api.", "share."), "/", "share"]] as const
+    const [host, page, id] of [[home, "/auth", "auth"], [share, "/", "share"]] as const
   ) {
     const response = await request.get(host + page)
     expect(response.status()).toBe(200)
@@ -88,7 +90,7 @@ test("Scalar renders the central contract", async ({ page }) => {
 })
 
 previewTest("Console loads a sidebar destination while the pointer rests on it", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/?preview")
+  await page.goto(consoleOrigin + "/?preview")
   const data = page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link", {
     name: "Data",
     exact: true
@@ -106,7 +108,7 @@ previewTest("Console loads a sidebar destination while the pointer rests on it",
 })
 
 previewTest("Console gives the overview one URL", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/overview?preview")
+  await page.goto(consoleOrigin + "/overview?preview")
 
   await expect(page).toHaveURL(/\/\?preview/)
   await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
@@ -117,7 +119,7 @@ previewTest("the Console 404 link navigates without loading a new document", asy
   page.on("request", (request) => {
     if (request.resourceType() === "document") documents.push(request.url())
   })
-  await page.goto(origins.api.replace("api.", "console.") + "/missing?preview")
+  await page.goto(consoleOrigin + "/missing?preview")
   // The unknown page renders inside the shell, so the navigation is already there.
   await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
   await expect(page.getByRole("heading", { name: "This page doesn’t exist." })).toBeVisible()
@@ -128,7 +130,7 @@ previewTest("the Console 404 link navigates without loading a new document", asy
 })
 
 previewTest("shows a missing run inside the shell with a way back", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/runs/does-not-exist?preview=household")
+  await page.goto(consoleOrigin + "/runs/does-not-exist?preview=household")
 
   await expect(page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link").first()).toBeVisible()
   await expect(page.getByRole("heading", { name: "We couldn’t find this run" })).toBeVisible()
@@ -137,7 +139,7 @@ previewTest("shows a missing run inside the shell with a way back", async ({ pag
 })
 
 previewTest("offers a retry when the workspace is slow to open", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview=household")
+  await page.goto(consoleOrigin + "/runs?preview=household")
   const panel = await openPanel(page, "Network")
   await panel.getByRole("combobox", { name: "Runs and jobs" }).selectOption("loading")
   await closePanel(page)
@@ -166,7 +168,7 @@ previewTest("offers a retry when the workspace is slow to open", async ({ page }
 
 previewTest("opens mobile navigation as a dialog", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview=household")
+  await page.goto(consoleOrigin + "/runs?preview=household")
   const open = page.getByRole("button", { name: "Open navigation" })
   await open.click()
 
@@ -186,7 +188,7 @@ previewTest("opens mobile navigation as a dialog", async ({ page }) => {
 })
 
 previewTest("names the command palette", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/?preview=household")
+  await page.goto(consoleOrigin + "/?preview=household")
   await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
   await page.keyboard.press("ControlOrMeta+k")
 

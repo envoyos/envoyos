@@ -13,6 +13,7 @@ import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
+const homePage = origins.api.replace("api.", "")
 const home = "https://home.invalid"
 const input = { api: "https://api.home.invalid", home, scripts: [] }
 
@@ -143,7 +144,6 @@ previewTest(
       "outside.invalid",
       "the package navigates its frame on purpose and the frame policy blocks it"
     )
-    const homePage = origins.api.replace("api.", "")
     const notice = "This widget tried to leave its frame, so Home turned it off."
     const widget = "<script type=\"module\">location.href = \"https://outside.invalid/leak\"</script>"
     const outside: Array<string> = []
@@ -174,7 +174,6 @@ previewTest(
 )
 
 previewTest("Home paints the last wallpaper before its pack list loads", async ({ page }) => {
-  const homePage = origins.api.replace("api.", "")
   const wallpaper = page.locator("[data-desktop] [data-scene] img")
 
   await page.goto(homePage + "/?preview=owner")
@@ -193,7 +192,6 @@ previewTest("Home paints the last wallpaper before its pack list loads", async (
 })
 
 previewTest("a wallpaper playlist advances at its slot boundary", async ({ page }) => {
-  const homePage = origins.api.replace("api.", "")
   const time = new Date("2026-12-22T09:00:00Z").getTime()
   const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=="
 

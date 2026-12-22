@@ -30,12 +30,12 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { agentsAtom } from "../atoms/agents.ts"
 import { budgetsAtom, saveBudget } from "../atoms/budgets.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { budgetForm, type BudgetFormValues } from "../model/budgetForm.ts"
-import { providerName } from "../model/providerName.ts"
 import { roleTitle } from "../model/roles.ts"
 import { samePolicy } from "../model/spend.ts"
 
@@ -50,7 +50,7 @@ function scopeValue(name: string, value: string, labels: Map<string, string>) {
       )}
       <span className={["provider", "app", "period"].includes(name) ? "truncate capitalize" : "truncate"}>
         {name === "provider" && value
-          ? providerName(value)
+          ? providerLabel("model", value)
           : name === "app" && value
           ? (labels.get(value) ?? appName(value))
           : name === "role" && value

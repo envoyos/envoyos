@@ -35,7 +35,7 @@ function Property<Row>({ row, column }: { row: Row; column: Column<Row> }) {
   if (value === "—") return <span>—</span>
   return (
     <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate" title={value}>
-      <FilterValue label={column.label} value={value} />
+      <FilterValue field={column} value={value} />
     </span>
   )
 }
@@ -130,7 +130,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
               {key
                 ? dimension.id === "app"
                   ? <AppLink app={key} />
-                  : <FilterValue label={dimension.label} value={key} />
+                  : <FilterValue field={dimension} value={key} />
                 : "No " + dimension.label.toLowerCase()}
               <span className="text-fg-muted tabular-nums">{items.length}</span>
             </h3>
@@ -192,7 +192,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
                       <h4 className="flex gap-2 items-center px-1 pt-2 text-xs text-fg-muted">
                         {lane.id === "app" && groupName ? <AppLink app={groupName} /> : (
                           <FilterValue
-                            label={lane.label}
+                            field={lane}
                             value={groupName || "No " + lane.label.toLowerCase()}
                           />
                         )}

@@ -7,46 +7,69 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/se
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
-/** @internal */
-export function Choice({ label, options, value, change, disabled = false, loading = false }: {
-  label: string
-  options: ReadonlyArray<string | { id: string; name: string; icon?: ReactNode }>
-  value: string
-  change: (value: string) => void
-  disabled?: boolean
-  loading?: boolean
-}) {
+/**
+ * A select of stable values. `render` draws an option's id in the trigger and the list, in place of its name and icon.
+ * An empty string is a real option when `options` lists it; otherwise an empty value shows the placeholder.
+ * @internal
+ */
+export function Choice(
+  { label, labelHidden = false, options, value, change, render, disabled = false, loading = false }: {
+    label: string
+    /** The trigger keeps `label` as its accessible name, for a choice whose caller shows its own heading. */
+    labelHidden?: boolean
+    options: ReadonlyArray<string | { id: string; name: string; icon?: ReactNode }>
+    value: string
+    change: (value: string) => void
+    render?: (id: string) => ReactNode
+    disabled?: boolean
+    loading?: boolean
+  }
+) {
   const choices = options.map((option) => typeof option === "string" ? { id: option, name: option } : option)
   const selected = choices.find((item) => item.id === value)
+  const draw = (item: { id: string; name: string; icon?: ReactNode }) =>
+    render ? render(item.id) : (
+      <>
+        {item.icon}
+        <span className="wrap-anywhere">{item.name}</span>
+      </>
+    )
+  const select = (
+    <Select<string>
+      disabled={loading || disabled || choices.length === 0}
+      value={selected ? value : null}
+      onValueChange={(option) => {
+        if (option !== null) change(option)
+      }}
+    >
+      <SelectTrigger className="h-8 w-full" aria-label={label} aria-busy={loading}>
+        {!render && selected?.icon}
+        <span className="min-w-0 flex-1 truncate text-left">
+          {loading
+            ? <SkeletonBox width="60%" height={12} />
+            : selected
+            ? render ? render(selected.id) : selected.name
+            : choices.length
+            ? "Choose…"
+            : "None available"}
+        </span>
+      </SelectTrigger>
+      <SelectContent>
+        {choices.map((item) => (
+          <SelectItem key={item.id} value={item.id}>
+            <span className="flex min-w-0 items-center gap-2">{draw(item)}</span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+
+  if (labelHidden) return select
+
   return (
     <div className="grid min-w-0 gap-1.5">
       <span>{label}</span>
-      <Select<string>
-        disabled={loading || disabled || choices.length === 0}
-        value={value || null}
-        onValueChange={(option) => {
-          if (option) change(option)
-        }}
-      >
-        <SelectTrigger className="h-8 w-full" aria-label={label} aria-busy={loading}>
-          {selected?.icon}
-          <span className="min-w-0 flex-1 truncate text-left">
-            {loading
-              ? <SkeletonBox width="60%" height={12} />
-              : selected?.name ?? (choices.length ? "Choose…" : "None available")}
-          </span>
-        </SelectTrigger>
-        <SelectContent>
-          {choices.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              <span className="flex min-w-0 items-center gap-2">
-                {item.icon}
-                <span className="wrap-anywhere">{item.name}</span>
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {select}
     </div>
   )
 }

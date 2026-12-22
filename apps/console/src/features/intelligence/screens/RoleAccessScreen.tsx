@@ -5,6 +5,7 @@
  */
 import type { budget } from "@envoyos/protocol/ai/Budgets"
 import { type profile, workloads } from "@envoyos/protocol/ai/Profiles"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"
@@ -13,6 +14,7 @@ import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -22,7 +24,7 @@ import { profilesAtom } from "../atoms/profiles.ts"
 import { rolesAtom } from "../atoms/roles.ts"
 import { Assignment } from "../components/Assignment.tsx"
 import { AssignmentSkeleton, RoleAccessSkeleton } from "../components/RoleAccessSkeleton.tsx"
-import { Choice, RoleSetup } from "../components/RoleSetup.tsx"
+import { RoleSetup } from "../components/RoleSetup.tsx"
 
 const roleNames = Schema.decodeUnknownOption(Schema.Array(Schema.String))
 
@@ -101,10 +103,14 @@ function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type>
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-36 max-w-56 flex-1">
           <Choice
-            apps={applications}
+            labelHidden
             label="Application"
             options={apps}
             value={app}
+            render={(id) => {
+              const item = applications.find((application) => application.id === id)
+              return item?.installation ? item.name : <AppLabel app={id} />
+            }}
             change={(value) => router.history.push(href("ai-access") + "&app=" + encodeURIComponent(value))}
           />
         </div>

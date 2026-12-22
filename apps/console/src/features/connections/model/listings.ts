@@ -42,7 +42,7 @@ export type OperationRow = ToolOperation & { readonly access: string }
 export const accountList: Listing<Account> = {
   columns: standardColumns<Account>([
     "status",
-    "provider",
+    "accountProvider",
     "environment"
   ]),
   link: opens("accounts"),
@@ -62,7 +62,7 @@ export const bindingList: Listing<BindingRow> = {
   columns: standardColumns<BindingRow>([
     "status",
     "app",
-    "provider",
+    "accountProvider",
     "kind",
     "environment",
     "expires",
@@ -87,7 +87,7 @@ export const bindingList: Listing<BindingRow> = {
 export const operationList: Listing<OperationRow> = {
   columns: standardColumns<OperationRow>([
     "status",
-    "provider",
+    "accountProvider",
     "risk",
     "access",
     "target"
@@ -134,7 +134,7 @@ export const webhookList: Listing<Webhook> = {
   columns: standardColumns<Webhook>([
     "status",
     "app",
-    "provider",
+    "accountProvider",
     "rejected",
     "version"
   ]),

@@ -6,7 +6,7 @@
 import type { budget } from "@envoyos/protocol/ai/Budgets"
 
 import { humanize } from "../../../lib/humanize.ts"
-import { providerName } from "./providerName.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
 
@@ -93,7 +93,7 @@ export function samePolicy(a: Scope, b: Scope) {
 
 /** @internal */
 export function usageLabel(dimension: string, value: string) {
-  if (dimension === "provider") return providerName(value)
+  if (dimension === "provider") return providerLabel("model", value)
   if (dimension === "role") return humanize(value)
   return value
 }

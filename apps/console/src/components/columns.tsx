@@ -75,6 +75,8 @@ const columns = [
     render: (row) => typeof row.app === "string" ? <AppLink app={row.app} /> : undefined
   }),
   field("provider", "Provider"),
+  // Accounts, bindings, operations and webhooks name an account's provider, which reads differently from a model's.
+  { ...field("provider", "Provider"), id: "accountProvider" },
   field("risk", "Risk"),
   field("dependents", "Used by"),
   field("rejected", "Rejected"),
@@ -270,6 +272,7 @@ export type StandardColumn = typeof columns[number]["id"]
 // Columns computed from several fields. `status` reads whichever state field a row has.
 type Computed<Row> =
   | "status"
+  | (Extract<keyof Row, "provider"> extends never ? never : "accountProvider")
   | (Extract<keyof Row, "value" | "values" | "freshness"> extends never ? never : "measurement")
 
 const byId = new Map<string, Column<DisplayRecord>>(columns.map((column) => [column.id, column]))

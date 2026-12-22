@@ -21,8 +21,8 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { providerLabels } from "../../../lib/providers.ts"
 import { registrationsAtom } from "../../connections/atoms/accounts.ts"
-import { accountProviders } from "../../connections/model/accountProviders.ts"
 import { hostStatusAtom } from "../../platform/atoms/host.ts"
 import type { Page } from "../../shell/model/pages.ts"
 import { infrastructureAtom, type ServiceCheck } from "../atoms/services.ts"
@@ -308,7 +308,7 @@ function OAuthClients() {
             <li key={row.provider} className="flex flex-wrap items-center gap-3 p-4">
               <ProviderMark provider={row.provider} />
               <div className="grid min-w-0 flex-1 basis-44 gap-1">
-                <h3 className="font-medium text-ink">{accountProviders[row.provider]}</h3>
+                <h3 className="font-medium text-ink">{providerLabels.account[row.provider]}</h3>
                 <div className="flex items-center gap-2">
                   <code className="select-all text-xs text-fg-muted wrap-anywhere">{row.callback}</code>
                   <CopyButton
@@ -317,7 +317,7 @@ function OAuthClients() {
                     shape="rounded"
                     className="text-fg-muted hover:text-ink"
                     value={row.callback}
-                    label={"Copy callback for " + accountProviders[row.provider]}
+                    label={"Copy callback for " + providerLabels.account[row.provider]}
                   />
                 </div>
               </div>

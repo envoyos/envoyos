@@ -7,7 +7,7 @@
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectEmpty, SelectItem, SelectSearch, SelectTrigger } from "@envoyos/ui/select"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { providerName } from "../model/providerName.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 
 type Option = { id: string; provider: string; name: string; enabled: boolean }
 
@@ -35,7 +35,7 @@ export function ProviderPicker(
         </span>
         <span className="truncate">{item.name}</span>
         {item.id !== item.provider && (
-          <span className="truncate text-xs text-fg-muted">{providerName(item.provider)}</span>
+          <span className="truncate text-xs text-fg-muted">{providerLabel("model", item.provider)}</span>
         )}
         {!item.enabled && <span className="text-xs text-fg-muted">Disabled</span>}
       </span>

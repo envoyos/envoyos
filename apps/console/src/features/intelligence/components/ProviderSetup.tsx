@@ -24,15 +24,15 @@ import { useForm } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
 import { type ReactNode, useState } from "react"
 
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { addConnection, testConnection, updateConnection } from "../atoms/providers.ts"
 import { addProviderForm, rotateProviderForm } from "../model/providerForm.ts"
-import { providerName } from "../model/providerName.ts"
 import { ProviderPicker } from "./ModelPicker.tsx"
-import { RowMenu } from "../../../components/RowMenu.tsx"
 
 type Connection = typeof connection.Type
 
@@ -198,7 +198,7 @@ function AddProviderDialog({ close }: { close: () => void }) {
                 change={field.handleChange}
                 options={providers.literals.filter((id) => id !== "ollama").map((id) => ({
                   id,
-                  name: providerName(id),
+                  name: providerLabel("model", id),
                   provider: id,
                   enabled: true
                 }))}
@@ -257,7 +257,7 @@ function RotateDialog({ connection, close }: { connection: Connection; close: ()
   return (
     <ProviderDialog
       title={titles.rotate}
-      description={connection.name + " (" + providerName(connection.provider) + ")"}
+      description={connection.name + " (" + providerLabel("model", connection.provider) + ")"}
       pending={update.pending}
       close={close}
     >
@@ -297,7 +297,7 @@ function ToggleDialog({ connection, enabled, close }: { connection: Connection; 
   return (
     <ProviderDialog
       title={title}
-      description={connection.name + " (" + providerName(connection.provider) + ")"}
+      description={connection.name + " (" + providerLabel("model", connection.provider) + ")"}
       pending={update.pending}
       close={close}
     >
@@ -340,7 +340,7 @@ function TestDialog({ connection, close }: { connection: Connection; close: () =
   return (
     <ProviderDialog
       title={titles.test}
-      description={connection.name + " (" + providerName(connection.provider) + ")"}
+      description={connection.name + " (" + providerLabel("model", connection.provider) + ")"}
       pending={test.pending}
       close={close}
     >

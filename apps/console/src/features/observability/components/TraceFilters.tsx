@@ -11,6 +11,7 @@ import type { View } from "../../../lib/routeView.ts"
 
 const modes = { slow: "Slow", failures: "Failed" }
 const allApps = "All applications"
+const appField = { id: "app", label: "Application" }
 
 /**
  * Keep both filters in the URL for trace detail navigation.
@@ -26,13 +27,13 @@ export function TraceFilters({ view, traces, update }: {
   const { identities } = useInstalledApps()
   const apps = new Set(["system", ...[...identities.values()].map(({ slug }) => slug)])
   const selected = view.app?.split(",") ?? []
-  const appOptions = useFilterOptions("Application")
+  const appOptions = useFilterOptions(appField)
   for (const app of selected) apps.add(app)
 
   return (
     <>
       <FilterMenu
-        renderOption={renderFilterOption("Application")}
+        renderOption={renderFilterOption(appField)}
         label="Application"
         all={allApps}
         value={selected}

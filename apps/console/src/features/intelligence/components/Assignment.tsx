@@ -9,22 +9,39 @@ import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { useForm, useStore } from "@tanstack/react-form"
 import { Exit, Option, Schema } from "effect"
 import { useState } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { assignRole } from "../atoms/profiles.ts"
-import { providerName } from "../model/providerName.ts"
 import { roleAssignmentForm, roleNeeds } from "../model/roleAssignmentForm.ts"
 import { type DeclaredRole, roleTitle } from "../model/roles.ts"
 import { usd } from "../model/spend.ts"
 import { ModelTest } from "./ModelTest.tsx"
-import { Choice } from "./RoleSetup.tsx"
+
+// A profile option: its provider, name and model, or "Unassigned" for the empty choice.
+function profileOption(profiles: ReadonlyArray<typeof profile.Type>, id: string) {
+  const item = profiles.find((candidate) => candidate.name === id)
+  if (!item) return id || "Unassigned"
+
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="shrink-0 [&>*]:size-3.5">
+        <ProviderMark provider={item.provider} />
+      </span>
+      <span className="truncate">{id}</span>
+      <span className="hidden min-w-0 truncate text-xs text-fg-muted @min-[850px]:block">{item.model}</span>
+    </span>
+  )
+}
 
 /** @internal */
 export function Assignment(
@@ -153,9 +170,10 @@ export function Assignment(
       <div className="col-span-full min-w-0 @min-[680px]:col-span-1">
         <Choice
           disabled={assign.pending}
+          labelHidden
           label={draft ? "New role profile" : role + " profile"}
           value={name}
-          profiles={profiles}
+          render={(id) => profileOption(profiles, id)}
           options={["", ...options]}
           change={(value) => {
             if (value !== name) choose(value, "")
@@ -212,9 +230,10 @@ export function Assignment(
             <span className="text-fg-muted">Fallback profile</span>
             <Choice
               disabled={assign.pending}
+              labelHidden
               label={(role || "New role") + " fallback"}
               value={fallback}
-              profiles={profiles}
+              render={(id) => profileOption(profiles, id)}
               options={["", ...options.filter((option) => option !== name)]}
               change={(value) => {
                 if (value === fallback) return
@@ -238,7 +257,7 @@ export function Assignment(
                 />
                 Allow external processing by {[...new Set(
                   [primary, alternate].flatMap((item) =>
-                    item && item.provider !== "ollama" ? [providerName(item.provider)] : []
+                    item && item.provider !== "ollama" ? [providerLabel("model", item.provider)] : []
                   )
                 )].join(" and ")}
               </label>

@@ -9,7 +9,6 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
 
-import { accountProviders, isAccountProvider } from "../features/connections/model/accountProviders.ts"
 import { usd } from "../features/intelligence/model/spend.ts"
 import { type Page, pageDefinitions } from "../features/shell/model/pages.ts"
 import { bytes } from "../lib/collection.ts"
@@ -17,6 +16,7 @@ import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
 import { display, fields } from "../lib/displayValue.ts"
 import { humanize } from "../lib/humanize.ts"
 import type { Href } from "../lib/listing.ts"
+import { isAccountProvider, providerLabels } from "../lib/providers.ts"
 import { StatusValue } from "./Status.tsx"
 
 /** @internal */
@@ -134,7 +134,7 @@ export function RecordProperties(
                   : typeof value === "number" && (key === "bytes" || units[key] === "bytes")
                   ? <span title={value.toLocaleString() + " bytes"}>{bytes(value)}</span>
                   : key === "provider" && typeof value === "string"
-                  ? isAccountProvider(value) ? accountProviders[value] : humanize(value)
+                  ? isAccountProvider(value) ? providerLabels.account[value] : humanize(value)
                   : typeof value === "string" && ["health", "state", "status", "decision"].includes(key)
                   ? <StatusValue name={value} />
                   : typeof value === "string" && ["kind", "role", "section", "resource"].includes(key)

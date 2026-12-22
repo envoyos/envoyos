@@ -30,9 +30,9 @@ import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { settleCharge } from "../atoms/usage.ts"
 import { chargeReviewForm } from "../model/chargeReviewForm.ts"
-import { providerName } from "../model/providerName.ts"
 import { usd } from "../model/spend.ts"
 
 type Request = typeof RequestRecord.Type
@@ -143,7 +143,7 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
                 <div className="grid min-w-0 gap-1">
                   <span className="font-medium wrap-anywhere">{request.model}</span>
                   <span className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
-                    <span>{providerName(request.provider)}</span>
+                    <span>{providerLabel("model", request.provider)}</span>
                     <span>{display("started", request.started)}</span>
                   </span>
                 </div>

@@ -31,11 +31,11 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { connectPosthog, connectWorkspace, oauthConsent, registrationsAtom, saveToken } from "../atoms/accounts.ts"
 import { operationsAtom } from "../atoms/tools.ts"
 import type { Account } from "../model/account.ts"
 import { AccountFormValues, oauthAccountForm, posthogForm, tokenAccountForm } from "../model/accountForm.ts"
-import { providerLabel } from "../model/accountProviders.ts"
 import { rememberSetup } from "../model/setupReturn.ts"
 import { AccountMark } from "./AccountMark.tsx"
 import { OpenApiDialog } from "./OpenApiDialog.tsx"
@@ -204,7 +204,7 @@ function ProviderDialog(
               label="Provider"
               options={[...tokenProvider.literals, "google", "posthog", "workspace", "openapi"].map((id) => ({
                 id,
-                name: providerLabel(id),
+                name: providerLabel("account", id),
                 icon: <AccountMark provider={id} />
               }))}
               value={provider}
@@ -344,7 +344,7 @@ function ProviderDialog(
               loading={write.pending}
               disabled={write.pending || !method || provider === "google" && !operations.length}
             >
-              {oauth ? "Continue to " + providerLabel(provider) : current ? "Rotate key" : "Connect"}
+              {oauth ? "Continue to " + providerLabel("account", provider) : current ? "Rotate key" : "Connect"}
             </Button>
           </DialogFooter>
         </form>

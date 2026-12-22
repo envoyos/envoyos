@@ -33,7 +33,7 @@ function FieldIcon({ column }: { column: Facts }) {
     ? AlignLeftIcon
     : column.id === "app"
     ? LayoutGridIcon
-    : column.id === "provider"
+    : column.id === "provider" || column.id === "accountProvider"
     ? PlugIcon
     : column.id === "id"
     ? HashIcon
@@ -71,7 +71,7 @@ function Values({ column, props, edit = false }: { column: Facts; props: Props; 
   const [to, setTo] = useState(range?.[1] ?? "")
   const presentation = useFilterPresentation()
   const [phrase, setPhrase] = useState(value[0] ?? "")
-  const options = useFilterOptions(column.label)
+  const options = useFilterOptions(column)
   if (column.id === "text") {
     return (
       <>
@@ -85,7 +85,7 @@ function Values({ column, props, edit = false }: { column: Facts; props: Props; 
   return (
     <>
       <FilterChoices
-        renderOption={renderFilterOption(column.label)}
+        renderOption={renderFilterOption(column)}
         selectedFirst={edit}
         label={column.label}
         options={options(column.date ? periods : column.options)}
@@ -198,7 +198,7 @@ function Picker({ props }: { props: Props }) {
             key={column.id + ":" + item}
             onSelect={() => update(props, column.id, toggleFilter(values, item))}
           >
-            <FilterValue label={column.label} value={item} />
+            <FilterValue field={column} value={item} />
             <span className="ml-auto text-xs text-fg-muted">{column.label}</span>
             {values.includes(item) && <CheckIcon />}
           </DropdownMenuItem>
@@ -227,7 +227,7 @@ function Summary({ column, rule }: { column: Facts; rule: Rule }) {
     if (column.date && value.includes("/")) {
       return <span>{value.split("/").map((v) => v || "Any date").join(" to ")}</span>
     }
-    return <FilterValue label={column.label} value={value} />
+    return <FilterValue field={column} value={value} />
   }
   const plural = column.id === "status"
     ? "statuses"

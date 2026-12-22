@@ -7,8 +7,8 @@ import { useState } from "react"
 
 import { FolderIcon, SearchIcon } from "@envoyos/ui/icons"
 import { InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
-import { InputClear } from "@envoyos/ui/search-field"
 import { Item, ItemGroup } from "@envoyos/ui/item"
+import { InputClear } from "@envoyos/ui/search-field"
 
 const PROJECTS = [
   { id: "prj_1", name: "Website", description: "Marketing site and docs", members: 6 },

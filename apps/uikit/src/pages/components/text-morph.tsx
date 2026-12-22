@@ -19,7 +19,7 @@ const PROPS = [
     name: "duration",
     type: "number",
     default: "200",
-    description: "Milliseconds, duration.morph by default. Ignored with a spring."
+    description: "Milliseconds, duration.reveal by default. Ignored with a spring."
   },
   {
     name: "ease",

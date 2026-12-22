@@ -70,6 +70,17 @@ export const modelName = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za
 export const operationName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,47}$/))
 
 /**
+ * One version of one provided operation. Versions start at 1.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const OperationVersion = Schema.Struct({
+  name: operationName,
+  version: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
+})
+
+/**
  * Safe public name shared by release defaults, owner overrides and operator locks.
  * @stability unstable
  * @category schemas

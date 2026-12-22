@@ -11,7 +11,7 @@ import { Digest } from "effect/crypto"
 
 import { capability } from "./Capability.ts"
 import { Publication } from "./Events.ts"
-import { applicationId, displayName, operationName, RunId, Uuid } from "./Identifiers.ts"
+import { applicationId, displayName, operationName, OperationVersion, RunId, Uuid } from "./Identifiers.ts"
 import { type Declaration, make as job } from "./Jobs.ts"
 import { resourceName } from "./Resource.ts"
 
@@ -39,14 +39,6 @@ export const Audience = Schema.Literals(["apps", "mcp", "agents", "automations",
  * @since 0.0.1
  */
 export type Audience = typeof Audience.Type
-
-/**
- * One version of one provided operation.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const OperationVersion = Schema.Struct({ name: operationName, version })
 
 /**
  * A provided operation. `job` names an on-demand entry in `jobs`, whose input and output are the contract. A

@@ -98,6 +98,15 @@ export type ObjectId = typeof ObjectId.Type;
 export declare const OperationId: Schema.String;
 ```
 
+## const OperationVersion (unstable)
+
+```ts
+export declare const OperationVersion: Schema.Struct<{
+    readonly name: Schema.String;
+    readonly version: Schema.Int;
+}>;
+```
+
 ## const OwnerId (unstable)
 
 ```ts

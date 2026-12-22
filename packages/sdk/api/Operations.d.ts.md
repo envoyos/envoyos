@@ -93,15 +93,6 @@ export type EventDelivery = typeof EventDelivery.Type;
 type Job = typeof Declaration.Type;
 ```
 
-## const OperationVersion (unstable)
-
-```ts
-export declare const OperationVersion: Schema.Struct<{
-    readonly name: Schema.String;
-    readonly version: Schema.Int;
-}>;
-```
-
 ## const Provided (unstable)
 
 ```ts

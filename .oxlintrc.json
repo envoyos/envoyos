@@ -217,7 +217,6 @@
         "apps/home/src/features/home/paint/player.ts",
         "fixtures/apps/*/main.ts",
         "scripts/perf/*.mjs",
-        "scripts/distribution/Bundle.ts",
         "apps/e2e/fixtures/Environment.ts",
         "apps/e2e/perf/run.ts",
         "apps/e2e/perf/enroll.ts",

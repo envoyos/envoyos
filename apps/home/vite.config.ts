@@ -106,6 +106,9 @@ export default defineConfig({
       plugins: [tailwindcss(), viteReact()]
     })
   ],
+  // The default scan reads every HTML file, and the widget example's import of `@envoyos/widget` fails it. Vite then
+  // finds dependencies as pages load and reloads Home after each one, mid-journey.
+  optimizeDeps: { entries: ["index.html"] },
   server: { host: "localhost", port: 4001, strictPort: true },
   worker: { format: "es" },
   build: { outDir: "dist/web", emptyOutDir: true }

@@ -32,7 +32,15 @@ export default defineConfig({
       ...["unit", "integration", "e2e"].map((lane) =>
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),
-      project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"], ["packages/ui/test/browser/**"]),
+      project(
+        "packages",
+        ["{packages,core}/**/test/**/*.test.{ts,tsx}"],
+        [
+          "packages/ui/test/browser/**",
+          // These need the PostgreSQL clusters of `pnpm test:database`.
+          "packages/runtime/test/database/**"
+        ]
+      ),
       // Kit components render in headless Chromium with the kit's Tailwind build, so tests can read real CSS,
       // focus and accessibility state.
       {

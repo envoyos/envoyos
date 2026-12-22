@@ -1499,12 +1499,14 @@ policyTest("Console repairs the exact blocked restore even when the app inventor
     }
 
     const history = requests.length
-      ? [{ id, at, owner, action: "repairRestore tide", phase: "complete", message: "Recovered" }]
+      ? [{ id, at, owner, action: "repairRestore tide", phase: "complete", message: "Recovered", claimed: false }]
       : []
     return route.fulfill({
       headers,
       json: {
         at,
+        offline: false,
+        checkedAt: at,
         history,
         domain: "os.localhost",
         capacity: 5,

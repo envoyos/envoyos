@@ -16,15 +16,19 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
-import { Option } from "effect"
+import { useForm } from "@tanstack/react-form"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { bytes } from "../../../lib/collection.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { applicationAtom } from "../atoms/applications.ts"
 import { restoring } from "../model/installation.ts"
+import { pointConfirmForm } from "../model/pointConfirmForm.ts"
 import { RestoreStatus } from "./RestoreStatus.tsx"
 
 type Props = { host: typeof Agent.Type; disabled: boolean; send: (request: typeof Request.Type) => void }
@@ -80,7 +84,6 @@ function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, 
 
 function PointDialog({ host, disabled, send, selection, close }: Props & { selection: Selection; close: () => void }) {
   const { id, revision, slug } = selection.app
-  const [confirm, setConfirm] = useState("")
   const repair = selection.action === "repairRestore"
   const snapshot = selection.action === "snapshot"
   const current = repair
@@ -90,6 +93,19 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
         !row.static && row.id === id && row.revision === revision && row.status === "active"
       ) &&
       (snapshot || host.points?.some((row) => row.id === id && row.point === selection.point.point))
+  const form = useForm({
+    defaultValues: { confirm: "" },
+    validators: snapshot ? {} : { onChange: Schema.toStandardSchemaV1(pointConfirmForm(slug)) },
+    onSubmit: () => {
+      if (disabled || !current) return
+
+      const target = { slug, id, revision }
+      if (repair) send({ action: "repairRestore", ...target, ticket: selection.app.ticket, confirm: slug })
+      else if (snapshot) send({ action: "snapshot", ...target })
+      else send({ action: "restore", ...target, point: selection.point.point, confirm: slug })
+      close()
+    }
+  })
 
   return (
     <Dialog
@@ -113,14 +129,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            if (disabled || !current) return
-            if (!snapshot && confirm !== slug) return
-
-            const target = { slug, id, revision }
-            if (repair) send({ action: "repairRestore", ...target, ticket: selection.app.ticket, confirm: slug })
-            else if (snapshot) send({ action: "snapshot", ...target })
-            else send({ action: "restore", ...target, point: selection.point.point, confirm: slug })
-            close()
+            void form.handleSubmit()
           }}
         >
           <DialogBody className="grid grid-cols-1 gap-3 text-sm">
@@ -131,23 +140,33 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
                   {selection.action === "restore" && <Preview host={host} {...selection} />}
                   {repair && <p className="break-all">Operation {selection.app.ticket}</p>}
                   {!snapshot && (
-                    <label className="grid gap-1">
-                      Type {slug} to confirm
-                      <Input
-                        value={confirm}
-                        onChange={(event) => setConfirm(event.target.value)}
-                        autoComplete="off"
-                        spellCheck={false}
-                        autoCapitalize="none"
-                      />
-                    </label>
+                    <form.Field name="confirm">
+                      {(field) => {
+                        const error = fieldError(field.state.meta)
+
+                        return (
+                          <Field invalid={!!error}>
+                            <FieldLabel>Type {slug} to confirm</FieldLabel>
+                            <Input
+                              value={field.state.value}
+                              onBlur={field.handleBlur}
+                              onChange={(event) => field.handleChange(event.currentTarget.value)}
+                              autoComplete="off"
+                              spellCheck={false}
+                              autoCapitalize="none"
+                            />
+                            {error && <FieldError role="alert">{error}</FieldError>}
+                          </Field>
+                        )
+                      }}
+                    </form.Field>
                   )}
                 </>
               )}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={disabled || !current || (!snapshot && confirm !== slug)}>
+            <Button type="submit" disabled={disabled || !current}>
               {repair ? "Retry recovery" : snapshot ? "Create point" : "Restore application"}
             </Button>
           </DialogFooter>

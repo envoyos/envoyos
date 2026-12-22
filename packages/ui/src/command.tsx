@@ -1,4 +1,11 @@
-import type { ComponentProps, ReactNode } from "react"
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useState
+} from "react"
 
 import {
   Command as CommandPrimitive,
@@ -16,16 +23,40 @@ import { DialogShortcut } from "@ui-sdk/react/dialog"
 import { SearchIcon } from "./icons.tsx"
 
 import { Dialog, DialogContent, type DialogProps, DialogTitle, DialogTrigger } from "./dialog.tsx"
+import { Kbd } from "./kbd.tsx"
 import { cn } from "./lib/cn.ts"
 
 export { createCommandController } from "@ui-sdk/react/command"
 
 type Styled<T> = Omit<T, "className"> & { readonly className?: string }
 
-export function Command({ className, ...props }: Styled<ComponentProps<typeof CommandPrimitive>>) {
+type Modality = "keyboard" | "pointer"
+
+/**
+ * Tracks whether the keyboard or the pointer moves the highlight, so items ring the keyboard highlight only. Palettes
+ * open from a shortcut, so the keyboard comes first.
+ */
+export function Command({
+  className,
+  onKeyDownCapture,
+  onPointerMoveCapture,
+  ...props
+}: Styled<ComponentProps<typeof CommandPrimitive>>) {
+  const [modality, setModality] = useState<Modality>("keyboard")
+  const keyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    setModality("keyboard")
+    onKeyDownCapture?.(event)
+  }, [onKeyDownCapture])
+  const pointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    setModality("pointer")
+    onPointerMoveCapture?.(event)
+  }, [onPointerMoveCapture])
   return (
     <CommandPrimitive
       {...props}
+      data-modality={modality}
+      onKeyDownCapture={keyDown}
+      onPointerMoveCapture={pointerMove}
       className={cn("flex min-h-0 w-full flex-col overflow-hidden text-fg", className)}
     />
   )
@@ -128,7 +159,7 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
       {...(shortcut === undefined ? {} : { shortcut })}
       className={cn(
         "group/item flex min-h-9 pointer-coarse:min-h-11 my-0.5 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-[13px] font-normal text-fg outline-none select-none transition-[background-color] duration-150 data-highlighted:duration-0",
-        "data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60",
+        "data-highlighted:bg-hover in-data-[modality=keyboard]:data-highlighted:shadow-[inset_0_0_0_2px_var(--color-focus)] active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60",
         "[&_mark]:bg-transparent [&_mark]:text-accent [&_svg]:size-4 [&_svg]:shrink-0",
         className
       )}
@@ -150,14 +181,6 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
   )
 }
 
-function Key({ children }: { readonly children: ReactNode }) {
-  return (
-    <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-[5px] bg-popover px-1 font-sans text-[11px] font-medium text-fg-muted shadow-hairline">
-      {children}
-    </kbd>
-  )
-}
-
 /** Keyboard hints along the bottom of a palette. */
 export function CommandFooter({ className }: { readonly className?: string }) {
   return (
@@ -168,16 +191,16 @@ export function CommandFooter({ className }: { readonly className?: string }) {
       )}
     >
       <span className="flex items-center gap-1.5">
-        <Key>↑</Key>
-        <Key>↓</Key>
+        <Kbd size="sm">↑</Kbd>
+        <Kbd size="sm">↓</Kbd>
         Navigate
       </span>
       <span className="flex items-center gap-1.5">
-        <Key>↵</Key>
+        <Kbd size="sm">↵</Kbd>
         Open
       </span>
       <span className="ms-auto flex items-center gap-1.5">
-        <Key>esc</Key>
+        <Kbd size="sm">esc</Kbd>
         Close
       </span>
     </div>

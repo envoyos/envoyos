@@ -13,6 +13,7 @@ import {
   PlusIcon,
   ShareIcon
 } from "@envoyos/ui/icons"
+import { statusKindOf, toneOf } from "@envoyos/ui/status"
 import { toast } from "@envoyos/ui/toast"
 import {
   Toolbar,
@@ -52,8 +53,6 @@ const PROPS = [
     description: "Holds the pressed layer while on; joins arrow-key navigation."
   }
 ] as const
-
-const STATUS_TONE = { active: "live", paused: "paused", archived: "neutral" } as const
 
 function ProjectsToolbar() {
   const [view, setView] = useState<"list" | "grid">("list")
@@ -160,7 +159,7 @@ function ProjectsToolbar() {
                     ? "flex items-center justify-between gap-2"
                     : "ms-auto flex items-center gap-3"}
                 >
-                  <Badge size="sm" tone={STATUS_TONE[project.status]} className="capitalize">
+                  <Badge size="sm" tone={toneOf(statusKindOf(project.status))} className="capitalize">
                     {project.status}
                   </Badge>
                   <span className="text-[13px] text-fg-subtle">{project.updated}</span>

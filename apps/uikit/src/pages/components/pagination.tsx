@@ -3,6 +3,7 @@ import { useState } from "react"
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Pagination } from "@envoyos/ui/pagination"
+import { toneOf } from "@envoyos/ui/status"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
@@ -53,8 +54,6 @@ const PROPS = [
 const PAGE_SIZE = 4
 const PAGES = Math.ceil(TEAM.length / PAGE_SIZE)
 
-const STATUS_TONE = { online: "live", away: "paused", offline: "neutral" } as const
-
 function Controlled() {
   const [page, setPage] = useState(1)
   const members = TEAM.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
@@ -71,7 +70,7 @@ function Controlled() {
               <span className="truncate text-sm font-medium">{member.name}</span>
               <span className="truncate text-[13px] text-fg-muted">{member.role}</span>
             </span>
-            <Badge size="sm" tone={STATUS_TONE[member.status]} className="ms-auto capitalize">
+            <Badge size="sm" tone={toneOf(member.status)} className="ms-auto capitalize">
               {member.status}
             </Badge>
           </li>

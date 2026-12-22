@@ -24,6 +24,10 @@
   --color-ink-hover: #303135;
   /* Text and icons on an `ink` fill. */
   --color-on-ink: #ffffff;
+  /* Text and glyphs on a solid accent, status or overlay fill, in both themes. */
+  --color-on-solid: #ffffff;
+  /* Danger text on the dark overlay, such as a bulk action bar; danger-fg is too dark there. */
+  --color-danger-on-overlay: #ff9d98;
   --color-fg: lch(19.588% 1.25 282);
   --color-fg-muted: lch(37.776% 1.25 282);
   --color-fg-subtle: lch(39.176% 1.25 282);
@@ -191,6 +195,25 @@
   --elevation-overlay: 0 9px 48px #00000014, 0 6px 24px #0000001a, 0 1px 1px #0000000a;
   --elevation-menu: 0 0 0 .5px var(--color-hairline), 0 6px 18px #00000005, 0 3px 9px #0000000a, 0 1px 1px #0000000a;
   --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+
+/*
+ * One colour per status, read by status marks, bars and project marks. Solid kinds carry an on-solid glyph, so each
+ * keeps 3:1 against white. An app restyles every status at once by redefining these.
+ */
+:where(:root) {
+  --status-success: var(--color-valid-solid);
+  --status-running: var(--color-accent);
+  --status-completed: var(--color-accent-solid);
+  --status-waiting: #a66f00;
+  --status-warning: var(--color-warning-solid);
+  --status-danger: var(--color-danger-solid);
+  --status-paused: #c25a12;
+  --status-neutral: var(--color-icon);
+  --status-planned: #737780;
+  --status-progress: #ac7200;
+  --status-backlog: #f2994a;
+  --status-canceled: #8a8f98;
 }
 
 @layer base {

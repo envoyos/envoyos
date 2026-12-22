@@ -102,7 +102,7 @@ export function DataTableAction({
         // `sr-only` can't do for a bare text child.
         "@max-[640px]/grid:size-9 @max-[640px]/grid:justify-center @max-[640px]/grid:gap-0 @max-[640px]/grid:px-0 @max-[640px]/grid:text-[0px]",
         // The bar is dark in both themes, so danger needs its own light red here.
-        tone === "danger" ? "text-[#ff9d98]" : "text-white"
+        tone === "danger" ? "text-danger-on-overlay" : "text-on-solid"
       )}
     >
       {children}

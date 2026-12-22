@@ -13,6 +13,7 @@ import {
 } from "@envoyos/ui/icons"
 import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
+import { statusKindOf, toneOf } from "@envoyos/ui/status"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar, PROJECTS, TEAM } from "../../docs/samples/team.ts"
@@ -118,8 +119,6 @@ function Tabs() {
 
 const STATUSES = ["all", "active", "paused", "archived"] as const
 
-const STATUS_TONE = { active: "live", paused: "paused", archived: "neutral" } as const
-
 function StatusFilter() {
   const [status, setStatus] = useState<string>("all")
   const change = useCallback((next: string | null) => setStatus(next ?? "all"), [])
@@ -139,7 +138,7 @@ function StatusFilter() {
             <li key={project.id} className="flex h-12 items-center gap-3 px-4">
               <FolderIcon aria-hidden="true" className="size-[18px] shrink-0 text-icon" />
               <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{project.name}</span>
-              <Badge size="sm" tone={STATUS_TONE[project.status]} className="capitalize">
+              <Badge size="sm" tone={toneOf(statusKindOf(project.status))} className="capitalize">
                 {project.status}
               </Badge>
             </li>

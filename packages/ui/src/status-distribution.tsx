@@ -1,19 +1,21 @@
+/**
+ * A status breakdown as one proportional bar with a legend that filters.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useState } from "react"
-import type { StatusKind } from "./status.tsx"
 
-const colors: Partial<Record<StatusKind, string>> = {
-  completed: "bg-accent-solid",
-  success: "bg-valid-solid",
-  running: "bg-sky-500",
-  backlog: "bg-amber-500",
-  waiting: "bg-amber-500",
-  paused: "bg-orange-500",
-  failed: "bg-danger-solid",
-  warning: "bg-warning-solid"
-}
+import { cn } from "./lib/cn.ts"
+import { statusColor, type StatusKind } from "./status.tsx"
+
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 })
 
-/** A proportional bar with a keyboard-accessible filter legend. */
+/**
+ * A proportional bar with a keyboard-accessible filter legend.
+ * @category status
+ * @stability unstable
+ * @since 0.0.1
+ */
 export function StatusDistribution({ label, items, selected, toggle, level = 3 }: {
   label: string
   /** The label's heading level in the page outline. */
@@ -36,9 +38,11 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
         {items.map(({ name, kind, count }) => (
           <span
             key={name}
-            style={{ flex: count }}
-            className={"rounded-[2px] transition-opacity " + (colors[kind] ?? "bg-icon-muted") +
-              ((highlight ? highlight !== name : selected.length && !selected.includes(name)) ? " opacity-35" : "")}
+            style={{ flex: count, background: statusColor(kind) }}
+            className={cn(
+              "rounded-[2px] transition-opacity",
+              (highlight ? highlight !== name : selected.length && !selected.includes(name)) && "opacity-35"
+            )}
           />
         ))}
       </div>
@@ -55,7 +59,7 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
             onClick={() => toggle(name)}
             className="focus-ring flex items-center gap-2 rounded-md px-2 h-7 text-xs tabular-nums hover:bg-hover aria-pressed:bg-selected"
           >
-            <span className={"size-2 rounded-sm " + (colors[kind] ?? "bg-icon-muted")} />
+            <span className="size-2 rounded-sm" style={{ background: statusColor(kind) }} />
             <span className="first-letter:uppercase">{name.replaceAll("_", " ")}</span>
             <strong className="font-medium">{count.toLocaleString()}</strong>
             <span className="text-fg-muted">{percent.format(count / total)}</span>

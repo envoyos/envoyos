@@ -20,6 +20,7 @@ import {
   ShieldCheckIcon,
   UserMinusIcon
 } from "@envoyos/ui/icons"
+import { toneOf } from "@envoyos/ui/status"
 import {
   GroupedList,
   GroupedListRow,
@@ -83,11 +84,7 @@ const COMPARE: Record<Key, (a: Row, b: Row) => number> = {
   active: (a, b) => a.lastActiveDays - b.lastActiveDays
 }
 
-const PRESENCE: Record<Member["status"], { readonly label: string; readonly tone: "live" | "paused" | "neutral" }> = {
-  online: { label: "Online", tone: "live" },
-  away: { label: "Away", tone: "paused" },
-  offline: { label: "Offline", tone: "neutral" }
-}
+const PRESENCE: Record<Member["status"], string> = { online: "Online", away: "Away", offline: "Offline" }
 
 const tasksDetail = (member: Row) => `${member.tasks} open ${member.tasks === 1 ? "task" : "tasks"}`
 
@@ -103,10 +100,9 @@ function MemberCell({ member }: { readonly member: Row }) {
 }
 
 function PresenceBadge({ member }: { readonly member: Row }) {
-  const presence = PRESENCE[member.status]
   return (
-    <Badge tone={presence.tone} size="sm">
-      {presence.label}
+    <Badge tone={toneOf(member.status)} size="sm">
+      {PRESENCE[member.status]}
     </Badge>
   )
 }

@@ -3,6 +3,7 @@ import { useCallback, useState } from "react"
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { ScrollArea } from "@envoyos/ui/scroll-area"
+import { toneOf } from "@envoyos/ui/status"
 import { Toggle } from "@envoyos/ui/toggle"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
@@ -30,11 +31,7 @@ const CHIPS = [
   "People"
 ]
 
-const PRESENCE: Record<Member["status"], { readonly label: string; readonly tone: "live" | "paused" | "neutral" }> = {
-  online: { label: "Online", tone: "live" },
-  away: { label: "Away", tone: "paused" },
-  offline: { label: "Offline", tone: "neutral" }
-}
+const PRESENCE: Record<Member["status"], string> = { online: "Online", away: "Away", offline: "Offline" }
 
 function TeamChip({
   team,
@@ -123,8 +120,8 @@ export default function ScrollAreaPage() {
                     <span className="truncate font-medium">{person.name}</span>
                     <span className="truncate text-xs text-fg-muted">{person.role}</span>
                   </span>
-                  <Badge tone={PRESENCE[person.status].tone} dot>
-                    {PRESENCE[person.status].label}
+                  <Badge tone={toneOf(person.status)} dot>
+                    {PRESENCE[person.status]}
                   </Badge>
                 </li>
               ))}

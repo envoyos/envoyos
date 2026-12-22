@@ -1,7 +1,5 @@
 /* Surface-local contrast for controls rendered in portals and cards. */
 .dark {
-  --project-planned: #d7d8db;
-  --project-progress: lch(80% 90 85);
   --control-rest: lch(10.149% .689 272);
   --control-over: lch(14.777% 1.075 272);
   --control-down: lch(18.634% 1.075 272);

@@ -83,6 +83,11 @@
   --color-chart-2: #d95926;
   --color-chart-3: #56c4b2;
 
+  --status-waiting: #c98a1a;
+  --status-paused: #d96a2b;
+  --status-planned: #d7d8db;
+  --status-progress: lch(80% 90 85);
+
   --elevation-hairline: 0 0 0 1px var(--color-border);
   --elevation-control: 0 .5px 1px 1px #0000004d;
   --elevation-card: 0 0 0 .5px var(--color-control-border), var(--elevation-control);

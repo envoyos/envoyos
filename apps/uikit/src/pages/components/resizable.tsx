@@ -5,6 +5,7 @@ import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { FolderIcon, PlayIcon, TerminalIcon } from "@envoyos/ui/icons"
 import { Resizable, ResizableHandle, ResizablePanel } from "@envoyos/ui/resizable"
+import { statusKindOf, toneOf } from "@envoyos/ui/status"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, type Project, PROJECTS, TEAM } from "../../docs/samples/team.ts"
@@ -19,8 +20,6 @@ export const meta: PageMeta = {
 }
 
 const LISTED = PROJECTS.slice(0, 5)
-
-const STATUS_TONE = { active: "live", paused: "paused", archived: "neutral" } as const
 
 function ProjectButton({
   project,
@@ -64,7 +63,7 @@ function Workspace() {
         <div className="flex h-full min-w-0 flex-col gap-3 overflow-auto bg-bg-2/50 p-4 wrap-anywhere">
           <div className="flex items-center justify-between gap-3">
             <span className="truncate text-[17px] font-semibold">{project.name}</span>
-            <Badge tone={STATUS_TONE[project.status]} dot>
+            <Badge tone={toneOf(statusKindOf(project.status))} dot>
               {project.status === "active" ? "Active" : project.status === "paused" ? "Paused" : "Archived"}
             </Badge>
           </div>

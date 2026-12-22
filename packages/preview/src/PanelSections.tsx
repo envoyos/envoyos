@@ -19,10 +19,10 @@ import {
   stateAtom,
   switchAtom
 } from "./PanelAtoms.ts"
-import { Choice, Group, type Option, Row } from "./PanelControls.tsx"
+import { Choice, type ChoiceOption, Group, Row } from "./PanelControls.tsx"
 import * as Settings from "./Settings.ts"
 
-const networkModes: ReadonlyArray<Option<Settings.NetworkMode>> = [
+const networkModes: ReadonlyArray<ChoiceOption<Settings.NetworkMode>> = [
   { value: "normal", label: "Normal" },
   { value: "slow", label: "Slow" },
   { value: "loading", label: "Loading" },
@@ -31,14 +31,14 @@ const networkModes: ReadonlyArray<Option<Settings.NetworkMode>> = [
   { value: "denied", label: "Denied" }
 ]
 
-const liveModes: ReadonlyArray<Option<Settings.LiveMode>> = [
+const liveModes: ReadonlyArray<ChoiceOption<Settings.LiveMode>> = [
   { value: "connected", label: "Live" },
   { value: "dropped", label: "Dropped" },
   { value: "outdated", label: "Outdated" },
   { value: "signedOut", label: "Signed out" }
 ]
 
-const passkeyModes: ReadonlyArray<Option<Settings.PasskeyMode>> = [
+const passkeyModes: ReadonlyArray<ChoiceOption<Settings.PasskeyMode>> = [
   { value: "approve", label: "Approve" },
   { value: "cancel", label: "Cancel" },
   { value: "unsupported", label: "This browser can't use passkeys" },

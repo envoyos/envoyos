@@ -8,7 +8,7 @@ import { useAtom } from "@effect/atom-react"
 import { Button } from "@envoyos/ui/button"
 import { NativeSelect, NativeSelectOption } from "@envoyos/ui/native-select"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
-import * as Opt from "effect/Option"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, useId } from "react"
@@ -61,7 +61,7 @@ export function Row({ label, children }: { readonly label: ReactNode; readonly c
  * @category models
  * @since 0.0.1
  */
-export interface Option<A extends string> {
+export interface ChoiceOption<A extends string> {
   readonly value: A
   readonly label: string
 }
@@ -75,7 +75,7 @@ export interface Option<A extends string> {
 export function Choice<A extends string>({ label, value, options, onChange }: {
   readonly label: string
   readonly value: A
-  readonly options: ReadonlyArray<Option<A>>
+  readonly options: ReadonlyArray<ChoiceOption<A>>
   readonly onChange: (value: A) => void
 }) {
   if (options.length > 4) {
@@ -148,7 +148,7 @@ export function Act({ entry, children, tone = "default" }: {
   readonly tone?: "default" | "danger"
 }) {
   const [result, dispatch] = useAtom(dispatchAtom(JSON.stringify(entry)))
-  const refused = Opt.getOrUndefined(AsyncResult.error(result))
+  const refused = Option.getOrUndefined(AsyncResult.error(result))
 
   return (
     <span className="inline-grid gap-1">

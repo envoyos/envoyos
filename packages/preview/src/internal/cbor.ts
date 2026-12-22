@@ -1,6 +1,7 @@
 /**
  * The CBOR subset a "none" attestation needs (RFC 8949): integers, text, bytes and maps, written in the order given.
  * The COSE key and the attestation object are built in canonical order, so no sorting is needed.
+ * @stability unstable
  * @since 0.0.1
  */
 

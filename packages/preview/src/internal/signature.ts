@@ -1,6 +1,7 @@
 /**
  * WebCrypto signs ECDSA as raw r || s; WebAuthn carries the signature as DER. S is made low (s <= n / 2), as
  * verifiers that refuse malleable signatures require; ECDSA accepts either half.
+ * @stability unstable
  * @since 0.0.1
  */
 import { concat } from "./cbor.ts"

@@ -9,8 +9,8 @@ import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
 import { IconButton } from "@envoyos/ui/icon-button"
-import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
-import { useMediaQuery } from "@envoyos/ui/media-query"
+import { PanelLeftIcon } from "@envoyos/ui/icons"
+import { SidebarProvider } from "@envoyos/ui/sidebar"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { AsyncResult } from "effect/reactivity"
@@ -24,7 +24,7 @@ import { ScreenContext } from "../../../providers/ScreenContext.tsx"
 import { unreadAtom } from "../../activity/atoms/inbox.ts"
 import { providersAtom } from "../../intelligence/atoms/providers.ts"
 import { LiveUpdates } from "../components/LiveUpdates.tsx"
-import { Navigation } from "../components/Navigation.tsx"
+import { Navigation, OpenNavigation } from "../components/Navigation.tsx"
 import { PageActions } from "../components/PageActions.tsx"
 import { SectionHeading } from "../components/SectionHeading.tsx"
 import { SectionTabs } from "../components/SectionTabs.tsx"
@@ -78,12 +78,9 @@ export function Workspace(
     installation?.defaults?.sidebar ?? "open"
   )
   const collapsed = rail === "closed"
-  const [mobile, setMobile] = useState(false)
-  const desktop = useMediaQuery("(min-width: 768px)")
   const [toasting, setToasting] = useState(false)
   const launcher = useRef<LauncherHandle>(null)
   const intent = useRef<{ anchor: HTMLAnchorElement; timer: ReturnType<typeof setTimeout> }>(undefined)
-  const navigation = useRef<HTMLButtonElement>(null)
   const prior = useRef<HTMLElement | null>(null)
 
   const href = linksFor(view, params, scenario)
@@ -139,24 +136,8 @@ export function Workspace(
     document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", description)
   }, [page, name, detailRoute, route?.title, sectionTitle])
 
-  useEffect(() => {
-    if (desktop) setMobile(false)
-  }, [desktop])
-
-  useEffect(() => {
-    if (!mobile) return
-
-    return () => {
-      if (!matchMedia("(min-width: 768px)").matches && !launcher.current?.open) navigation.current?.focus()
-    }
-  }, [mobile])
-
   const search = () => launcher.current?.showModal()
   useHotkey("Mod+K", search)
-  useHotkey("Mod+B", () => {
-    if (desktop) setRail(collapsed ? "open" : "closed")
-    else setMobile((visible) => !visible)
-  })
 
   const notify = useCallback((message: string) => {
     setToasting(true)
@@ -175,8 +156,10 @@ export function Workspace(
       }}
     >
       <AppIdentities value={identities}>
-        <div
-          className="flex h-dvh overflow-hidden bg-sidebar text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer"
+        <SidebarProvider
+          open={!collapsed}
+          onOpenChange={(open) => setRail(open ? "open" : "closed")}
+          className="h-dvh overflow-hidden text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer"
           onKeyDown={(event) => {
             if (
               event.defaultPrevented || document.querySelector("dialog[open]") ||
@@ -184,10 +167,7 @@ export function Workspace(
             ) {
               return
             }
-            if (event.key === "Escape" && !launcher.current?.open) {
-              if (mobile) setMobile(false)
-              else if (id) close()
-            }
+            if (event.key === "Escape" && !launcher.current?.open && id) close()
           }}
           onPointerOver={(event) => {
             const anchor = internalAnchor(event.target)
@@ -215,7 +195,6 @@ export function Workspace(
             ) return
             event.preventDefault()
             if (anchor.hasAttribute("data-record")) prior.current = anchor
-            setMobile(false)
             launcher.current?.close()
             router.history.push(anchor.pathname + anchor.search + anchor.hash)
           }}
@@ -224,9 +203,6 @@ export function Workspace(
           <Navigation
             sidebar={sidebar}
             collapsed={collapsed}
-            setCollapsed={(closed) => setRail(closed ? "closed" : "open")}
-            open={mobile}
-            close={() => setMobile(false)}
             page={page}
             href={href}
             search={search}
@@ -239,18 +215,9 @@ export function Workspace(
           <main
             data-collapsed={collapsed}
             className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2 md:mr-2 md:data-[collapsed=true]:ml-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
-            inert={mobile}
           >
             <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-hairline pl-[22px] pr-4 py-1 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate">
-              <IconButton
-                className="md:hidden"
-                ref={navigation}
-                aria-expanded={mobile}
-                aria-label="Open navigation"
-                onClick={() => setMobile(true)}
-              >
-                <MenuIcon size={17} />
-              </IconButton>
+              <OpenNavigation />
               <IconButton
                 className="hidden md:grid"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -313,7 +280,7 @@ export function Workspace(
               <Toaster className="data-[side=bottom]:bottom-16" />
             </Suspense>
           )}
-        </div>
+        </SidebarProvider>
       </AppIdentities>
     </ScreenContext>
   )

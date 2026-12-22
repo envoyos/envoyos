@@ -161,6 +161,7 @@
 @source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
 @source "../../../packages/ui/src/lib/select-styles.ts";
+@source "../../../packages/ui/src/lib/sidebar-state.ts";
 @source "../../../packages/ui/src/logo.tsx";
 @source "../../../packages/ui/src/morph.tsx";
 @source "../../../packages/ui/src/native-select.tsx";
@@ -173,6 +174,11 @@
 @source "../../../packages/ui/src/segmented-control.tsx";
 @source "../../../packages/ui/src/select.tsx";
 @source "../../../packages/ui/src/sheet.tsx";
+@source "../../../packages/ui/src/sidebar-group.tsx";
+@source "../../../packages/ui/src/sidebar-menu-button.tsx";
+@source "../../../packages/ui/src/sidebar-menu.tsx";
+@source "../../../packages/ui/src/sidebar-sheet.tsx";
+@source "../../../packages/ui/src/sidebar.tsx";
 @source "../../../packages/ui/src/skeleton.tsx";
 @source "../../../packages/ui/src/sparkline.tsx";
 @source "../../../packages/ui/src/spinner.tsx";

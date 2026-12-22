@@ -96,4 +96,54 @@ describe("Sidebar", () => {
 
     assert.deepStrictEqual([keys("With shortcut") !== null, keys("Without shortcut")], [true, null])
   })
+
+  describe("off canvas", () => {
+    const renderOffCanvas = async (defaultOpen: boolean) => {
+      await page.viewport(1280, 800)
+      const host = document.createElement("div")
+      await act(async () =>
+        mount(host).render(
+          <SidebarProvider defaultOpen={defaultOpen} shortcut={false}>
+            <Sidebar collapsible="offcanvas" label="Workspace">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>
+                    <span>Inbox</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </Sidebar>
+          </SidebarProvider>
+        )
+      )
+      const nav = host.querySelector<HTMLElement>("[data-slot=sidebar]")!
+      const edge = host.querySelector<HTMLElement>("[data-slot=sidebar-edge]")!
+      const root = host.querySelector<HTMLElement>("[data-slot=sidebar-root]")!
+
+      return { nav, edge, root }
+    }
+
+    // Playwright's real mouse, so the edge can capture the pointer. Drop positions are relative to the page.
+    const drag = (edge: HTMLElement, x: number) =>
+      userEvent.dragAndDrop(edge, document.documentElement, { targetPosition: { x, y: 200 } })
+
+    it("hides the whole panel when collapsed", async () => {
+      const { nav, root } = await renderOffCanvas(false)
+
+      assert.deepStrictEqual(
+        [getComputedStyle(nav).visibility, root.firstElementChild!.getBoundingClientRect().width],
+        ["hidden", 0]
+      )
+    })
+
+    it("settles a dragged edge open or closed at the halfway point", async () => {
+      const { edge, root } = await renderOffCanvas(true)
+
+      await drag(edge, 100)
+      const afterClose = root.getAttribute("data-state")
+      await drag(edge, 200)
+
+      assert.deepStrictEqual([afterClose, root.getAttribute("data-state")], ["collapsed", "expanded"])
+    })
+  })
 })

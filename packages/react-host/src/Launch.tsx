@@ -40,7 +40,11 @@ export function retainOnOutage<A, E>(source: Atom.Atom<AsyncResult.AsyncResult<A
   return Atom.transform(source, (get, atom) => {
     const result = get(atom)
     if (result._tag !== "Failure") return result
-    const error = Option.getOrUndefined(Cause.findErrorOption(result.cause))
+    // AtomHttpApi queries die with client errors, so a lost connection may arrive as a defect instead of a failure.
+    const error =
+      result.cause.reasons.flatMap((reason) =>
+        Cause.isFailReason(reason) ? [reason.error] : Cause.isDieReason(reason) ? [reason.defect] : []
+      )[0]
     // HttpApiClient reports undeclared gateway statuses as response decoding failures.
     const transient = HttpClient.isTransientError(error) ||
       (HttpClientError.isHttpClientError(error) && error.response && HttpClient.isTransientResponse(error.response)) ||

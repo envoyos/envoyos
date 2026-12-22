@@ -237,7 +237,7 @@ export function CommandDialog({
       >
         <SearchIcon aria-hidden="true" />
         {/* The label gives way (with an ellipsis) so the shortcut always stays inside the trigger. */}
-        <span className="min-w-0 flex-1 truncate text-start">{trigger ?? labels.search ?? "Search" + "…"}</span>
+        <span className="min-w-0 flex-1 truncate text-start">{trigger ?? (labels.search === undefined ? "Search…" : labels.search + "…")}</span>
         <DialogShortcut className="shrink-0 rounded-[6px] bg-popover px-1.5 py-0.5 text-[12px] font-medium text-fg-muted shadow-hairline tabular" />
       </DialogTrigger>
       <DialogContent

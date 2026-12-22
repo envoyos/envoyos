@@ -26,7 +26,7 @@ export default defineConfig({
     projects: [
       project("scripts", [
         "scripts/test/**/*.test.ts",
-        "apps/e2e/perf/*.test.ts",
+        "apps/e2e/{fixtures,perf}/*.test.ts",
         "apps/uikit/src/test/unit/*.test.ts"
       ]),
       ...["unit", "integration", "e2e"].map((lane) =>

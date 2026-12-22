@@ -32,7 +32,21 @@ const fixtureVector = (text, size) => {
   return length ? vector.map((value) => value / length) : vector.map((_, index) => index === 0 ? 1 : 0)
 }
 
-createServer((request, response) => {
+// A body that is not JSON answers 400 and leaves the receiver running for the next request.
+const parse = (bytes) => {
+  try {
+    return { ok: true, value: JSON.parse(Buffer.concat(bytes).toString()) }
+  } catch {
+    return { ok: false }
+  }
+}
+
+const malformed = (response) => {
+  response.writeHead(400, { "content-type": "application/json" })
+  response.end(JSON.stringify({ error: "The request body is not JSON." }))
+}
+
+const server = createServer((request, response) => {
   const bytes = []
 
   request.on("data", (chunk) => bytes.push(chunk))
@@ -66,16 +80,20 @@ createServer((request, response) => {
         })
       }
       if (request.url === "/revoke") return reply({})
+      const book = request.method === "POST" && request.url === "/v1/books" ? parse(bytes) : undefined
+      if (book && !book.ok) return malformed(response)
+
       const valid = request.headers["x-library-key"] &&
-        (request.method === "GET" && request.url === "/v1/books?query=ocean" ||
-          request.method === "POST" && request.url === "/v1/books" &&
-            JSON.parse(Buffer.concat(bytes).toString()).title === "Ocean")
+        (request.method === "GET" && request.url === "/v1/books?query=ocean" || book?.value?.title === "Ocean")
       response.writeHead(valid ? 200 : 400, { "content-type": "application/json" })
       response.end(JSON.stringify({ title: "Ocean" }))
       return
     }
 
-    const { model, stream, response_format, input, dimensions } = JSON.parse(Buffer.concat(bytes).toString())
+    const body = parse(bytes)
+    if (!body.ok || typeof body.value !== "object" || body.value === null) return malformed(response)
+
+    const { model, stream, response_format, input, dimensions } = body.value
 
     // Model names choose failures: `busy` answers 429, `down` 503, `embed-short` drops one vector and `embed-long`
     // returns vectors one element longer than requested.
@@ -114,4 +132,9 @@ createServer((request, response) => {
     response.writeHead(200, { "content-type": "application/json" })
     response.end(JSON.stringify({ choices: [{ message: { content } }], usage }))
   })
-}).listen(4992, "127.0.0.1")
+})
+
+// `node ModelReceiver.mjs [port]` listens on 4992 by default. Port 0 picks a free port, and the bound port is printed.
+server.listen(Number(process.argv[2] ?? 4992), "127.0.0.1", () => {
+  process.stdout.write(server.address().port + "\n")
+})

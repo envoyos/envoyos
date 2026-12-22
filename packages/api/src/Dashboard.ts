@@ -111,7 +111,7 @@ const page = <S extends Schema.Top>(item: S) => Schema.Struct({ items: Schema.Ar
 /**
  * Fixed projections only. Each inventory field is selected explicitly by the server.
  * @stability unstable
- * @category contracts
+ * @category groups
  * @since 0.0.1
  */
 export const dashboard = HttpApiGroup.make("dashboard").add(

@@ -94,7 +94,7 @@ const transfers = <const Id extends string>(id: Id) =>
  * Creates the reservation, upload and verification contract for one application. Only the owner may call it.
  *
  * @stability unstable
- * @category operations
+ * @category constructors
  * @since 0.0.1
  */
 export const storageGroup = <const App extends string>(app: App) =>
@@ -108,7 +108,7 @@ export const storageGroup = <const App extends string>(app: App) =>
  * collection link may read what it grants. Any other object answers `Missing`.
  *
  * @stability unstable
- * @category operations
+ * @category groups
  * @since 0.0.1
  */
 export const shareStorage = transfers("shareStorage").middleware(ShareGrant).annotate(

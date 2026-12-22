@@ -56,7 +56,7 @@ export const OverviewSummary = Schema.Struct({
 /**
  * Startup state for Home and Console. A guest may read the Home surface and only the owner the Console surface.
  * @stability unstable
- * @category contracts
+ * @category groups
  * @since 0.0.1
  */
 export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
@@ -70,7 +70,7 @@ export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
 /**
  * The Console overview's AI spend and backup readings in one owner read.
  * @stability unstable
- * @category contracts
+ * @category groups
  * @since 0.0.1
  */
 export const overview = HttpApiGroup.make("overview").add(

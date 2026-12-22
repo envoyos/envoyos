@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { browserGroup, shareBrowserGroup } from "@envoyos/api/BrowserTelemetry"
+import { browserGroup, shareBrowser } from "@envoyos/api/BrowserTelemetry"
 import { durationBoundaries, type Observation } from "@envoyos/protocol/BrowserTelemetry"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Conflict, RateLimited } from "@envoyos/sdk/Errors"
@@ -125,7 +125,7 @@ export const browserTelemetry = (app: string, revision: string) => {
  * @since 0.0.1
  */
 export const shareTelemetry = () => {
-  const group = shareBrowserGroup
+  const group = shareBrowser
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),

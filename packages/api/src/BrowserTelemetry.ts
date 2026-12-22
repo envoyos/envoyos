@@ -40,7 +40,7 @@ export const browserGroup = <const App extends string>(app: App) =>
  * @category groups
  * @since 0.0.1
  */
-export const shareBrowserGroup = HttpApiGroup.make("share:browser").add(
+export const shareBrowser = HttpApiGroup.make("share:browser").add(
   HttpApiEndpoint.post("report", "/telemetry/browser", {
     payload: Batch,
     success: Schema.Struct({ accepted: Schema.Int }),

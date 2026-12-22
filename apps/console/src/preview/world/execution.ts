@@ -14,6 +14,7 @@ import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
 import type { Served } from "../served.ts"
 import { automationInventory } from "./automations.ts"
+import { deliveryJob } from "./links.ts"
 
 /**
  * A run, as `execution.inspect` serves it.
@@ -237,27 +238,48 @@ export const makeRun = (options: {
   }
 }
 
+// Journal receives Tide's person updates. Three deliveries completed and the newest failed, so its app page offers a
+// retry.
+const subscriptionRunsOf = (apps: ReadonlyArray<CastApp>, now: number): ReadonlyArray<Run> => {
+  const journal = apps.find((app) => app.slug === "journal")
+  if (!journal || !apps.some((app) => app.slug === "tide")) return []
+
+  return Array.from({ length: 4 }, (_, index) =>
+    makeRun({
+      id: previewId("run", 90_000 + index),
+      app: journal.id,
+      job: deliveryJob(journal.slug, "person.updated"),
+      status: index === 0 ? "failed" : "completed",
+      created: now - (index * 45 + 15) * minute,
+      now,
+      failure: "The job failed. Check the app's logs."
+    }))
+}
+
 const runsOf = (cast: Cast, now: number): ReadonlyArray<Run> => {
   const apps = cast.platform.apps.filter((app) => app.status === "active")
   if (apps.length === 0) return []
 
-  return Array.from({ length: cast.execution.runs }, (_, index) => {
-    const app = apps[index % apps.length]
-    const names = jobsOf(app)
+  return [
+    ...Array.from({ length: cast.execution.runs }, (_, index) => {
+      const app = apps[index % apps.length]
+      const names = jobsOf(app)
 
-    return makeRun({
-      id: previewId("run", index),
-      app: app.id,
-      job: names[Math.floor(index / apps.length) % names.length],
-      status: statusAt(index),
-      created: now - (index * 4 + 2) * minute,
-      now,
-      failure: failures[index % failures.length],
-      journaled: index % 5 === 4,
-      // Every sixth run was called by the next app, as a provided operation would be.
-      ...(index % 6 === 1 && apps.length > 1 && { caller: apps[(index + 1) % apps.length] })
-    })
-  })
+      return makeRun({
+        id: previewId("run", index),
+        app: app.id,
+        job: names[Math.floor(index / apps.length) % names.length],
+        status: statusAt(index),
+        created: now - (index * 4 + 2) * minute,
+        now,
+        failure: failures[index % failures.length],
+        journaled: index % 5 === 4,
+        // Every sixth run was called by the next app, as a provided operation would be.
+        ...(index % 6 === 1 && apps.length > 1 && { caller: apps[(index + 1) % apps.length] })
+      })
+    }),
+    ...subscriptionRunsOf(apps, now)
+  ]
 }
 
 /**
@@ -366,7 +388,7 @@ const schedulesOf = (cast: Cast, now: number): ReadonlyArray<Schedule> =>
   )
 
 // The server's event consumers, by the ids it registers them under.
-const subscriberIds = ["live", "search", "webhooks", "inbox"] as const
+const subscriberIds = ["live", "search", "webhooks", "inbox", "apps"] as const
 
 // The events an app publishes, by slug. Platform events come from the system app.
 const eventNames: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>> = {

@@ -7,7 +7,7 @@
 import type { Change as InstallationChange, Installed, LinkChange } from "@envoyos/api/Installations"
 import * as Store from "@envoyos/preview/Store"
 import type { HostReceipt, Managed, Review } from "@envoyos/protocol/Agent"
-import { Conflict, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
@@ -372,8 +372,9 @@ export const withReviewedLinks = (world: World, review: typeof Review.Type): Wor
 }
 
 /**
- * Revoke, confirm or switch the mode of the link `link`, seen from the app page of installation `id`. A stale
- * revision, a revoked link or an unchanged mode fails `Conflict`. Confirming needs the provider installed and active.
+ * Revoke, confirm or switch the mode of the link `link`, seen from the app page of installation `id`. Only an
+ * operation can ask and only an event subscription can pause, so another mode fails `Invalid`. A stale revision, a
+ * revoked link or an unchanged mode fails `Conflict`. Confirming needs the provider installed and active.
  * @stability unstable
  * @category transitions
  * @since 0.0.1
@@ -383,11 +384,14 @@ export const changeLink = (
   id: string,
   linkId: string,
   request: typeof LinkChange.Type
-): Result.Result<Store.Change<World>, Missing | Conflict> => {
+): Result.Result<Store.Change<World>, Missing | Conflict | Invalid> => {
   const app = world.platform.installed.find((item) => item.id === id)
   const link = app &&
     world.platform.links.find((row) => row.id === linkId && (row.caller.id === id || row.provider.slug === app.slug))
   if (!app || !link) return Result.fail(new Missing({}))
+
+  const modes = link.kind === "operation" ? ["allow", "ask"] : link.kind === "events" ? ["allow", "paused"] : []
+  if (request.action === "mode" && !modes.includes(request.mode)) return Result.fail(new Invalid({ field: "mode" }))
 
   const provider = world.platform.installed.find((item) => item.slug === link.provider.slug)
   if (

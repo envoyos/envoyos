@@ -93,7 +93,7 @@ const entries: ReadonlyArray<Store.Entry> = [
   // Domain B: execution, activity, access and data. Runs 0 to 6 are running, failed, completed, waiting for
   // approval, reconciling, queued and waiting for capacity.
   Execution.requestApproval(),
-  Execution.rejectRun(previewId("approval", 1_000_003), digest(run(1_000_040))),
+  Execution.rejectRun(previewId("approval", 1_000_003), digest(run(1_000_044))),
   Execution.approveRun(previewId("approval", 0), digest(run(3))),
   Execution.setRunStatus(run(2), "failed"),
   Execution.advanceRun(run(0)),

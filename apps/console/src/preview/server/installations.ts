@@ -20,7 +20,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { nextReceipt } from "../actions/installations.ts"
 import { changeApp, changeAppLink, submitHostRequest } from "../actions/platform.ts"
 import { previewId } from "../ids.ts"
-import { shownLink } from "../world/links.ts"
+import { shownLink, withDeliveries } from "../world/links.ts"
 import type { World } from "../world/World.ts"
 import { written } from "./written.ts"
 
@@ -131,14 +131,14 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       return auditFor(current, params.id)
     }),
     appLinks: Effect.fnUntraced(function*({ params }) {
-      const { platform } = yield* world
+      const { platform, execution } = yield* world
       const app = platform.installed.find((item) => item.id === params.id)
       if (!app) return yield* new Missing({})
 
       const shown = platform.links.map((link) => shownLink(link, platform.installed))
 
       return {
-        uses: shown.filter((link) => link.caller.id === app.id),
+        uses: shown.filter((link) => link.caller.id === app.id).map((link) => withDeliveries(link, execution.runs)),
         provides: shown.filter((link) => link.provider.slug === app.slug)
       }
     }),

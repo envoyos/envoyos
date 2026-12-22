@@ -8,6 +8,7 @@ import type { AppLink, Installed } from "@envoyos/api/Installations"
 import type { Link, ReviewedUse } from "@envoyos/protocol/Agent"
 
 import { previewId } from "../ids.ts"
+import type { Run } from "./execution.ts"
 import { catalogApps } from "./host.ts"
 
 type Row = typeof AppLink.Type
@@ -21,8 +22,8 @@ type Row = typeof AppLink.Type
 export type DeclaredUse = Omit<typeof ReviewedUse.Type, "providerName" | "selected" | "available" | "mode">
 
 /**
- * What each catalog app uses from other apps. Tide needs Drive and may search Photos. Journal needs Tide's people
- * and may log meals in Recipes, which asks the owner on every call.
+ * What each catalog app uses from other apps. Tide needs Drive and may search Photos. Journal needs Tide's people,
+ * receives Tide's person updates and may log meals in Recipes, which asks the owner on every call.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
@@ -51,6 +52,14 @@ export const usesOf: Readonly<Record<string, ReadonlyArray<DeclaredUse>>> = {
       required: true,
       title: "Find a person",
       risk: "read"
+    },
+    {
+      provider: "tide",
+      kind: "events",
+      name: "person.updated",
+      version: 1,
+      purpose: "Update entries when a person changes",
+      required: true
     },
     {
       provider: "recipes",
@@ -146,5 +155,38 @@ export const shownLink = (link: Row, installed: ReadonlyArray<typeof Installed.T
     ...link,
     provider: { ...link.provider, installed: !!provider, ...provider && { name: provider.name } },
     status: link.status === "granted" && !running ? "unavailable" : link.status
+  }
+}
+
+/**
+ * The job a preview app runs for each delivery of `topic`. Production names it in the app's manifest.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const deliveryJob = (caller: string, topic: string) => caller + "." + topic
+
+/**
+ * An event subscription with its deliveries, as the caller's app page lists it: the delivery runs that completed,
+ * and the failed ones the owner has not retried yet, newest first and at most 20.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const withDeliveries = (link: Row, runs: ReadonlyArray<Run>): Row => {
+  if (link.kind !== "events") return link
+
+  const job = deliveryJob(link.caller.slug, link.name)
+  const own = runs.filter((run) => run.app === link.caller.id && run.job === job)
+  const failed = own.filter((run) =>
+    (run.status === "failed" || run.status === "timed_out") && !runs.some((other) => other.parent === run.id)
+  ).sort((left, right) => right.updated - left.updated).slice(0, 20)
+
+  return {
+    ...link,
+    deliveries: {
+      delivered: own.filter((run) => run.status === "completed").length,
+      failed: failed.map((run) => ({ run: run.id, at: run.updated }))
+    }
   }
 }

@@ -1,10 +1,11 @@
 /**
- * An installation's connections to other apps, both ways, with the owner's revoke, mode and confirm actions.
+ * An installation's connections to other apps, both ways, with the owner's revoke, mode and confirm actions, and its
+ * event subscriptions with their deliveries.
  * @stability unstable
  * @since 0.0.1
  */
 import type { AppLink, AppLinks as Links } from "@envoyos/api/Installations"
-import type { InstallationId } from "@envoyos/sdk/Identifiers"
+import type { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
@@ -16,7 +17,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { appLinksAtom, changeAppLink } from "../atoms/links.ts"
+import { appLinksAtom, changeAppLink, retryDelivery } from "../atoms/links.ts"
 
 type Link = typeof AppLink.Type
 
@@ -126,6 +127,119 @@ function Row({ installation, link, side }: { installation: InstallationId; link:
   )
 }
 
+function FailedDelivery({ run, at }: { run: RunId; at: number }) {
+  const { notify, href } = useScreen()
+  const format = useFormat()
+  const write = useWrite(retryDelivery(run))
+
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <a className="hover:underline" href={href("runs", run)}>Failed delivery</a>
+      <span className="mr-auto text-fg-muted">{format.when(at, Date.now())}</span>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={write.pending}
+        onClick={() =>
+          void write.submit().then((exit) => {
+            if (exit._tag === "Success") notify("Delivery started again")
+          })}
+      >
+        Retry
+      </Button>
+      {write.failure && <p role="alert" className="basis-full text-danger-fg">{failureMessage(write.result)}</p>}
+    </li>
+  )
+}
+
+function Subscription({ installation, link }: { installation: InstallationId; link: Link }) {
+  const { notify } = useScreen()
+  const format = useFormat()
+  const write = useWrite(changeAppLink(installation))
+
+  const paused = link.mode === "paused"
+  const [label, kind] = link.status === "granted" && paused ? ["Paused", "waiting"] as const : statuses[link.status]
+  const live = link.status !== "revoked"
+  const delivered = link.deliveries?.delivered ?? 0
+  const failed = link.deliveries?.failed ?? []
+  const send = (change: Parameters<typeof write.submit>[0]["change"], done: string) =>
+    void write.submit({ link: link.id, change }).then((exit) => {
+      if (exit._tag === "Success") notify(done)
+    })
+
+  return (
+    <li className="grid min-w-0 gap-2 p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="mr-auto min-w-0 wrap-anywhere">
+          <span className="block font-medium">{link.name} (v{link.version})</span>
+          <span className="block text-xs text-fg-muted">
+            From {link.provider.name}. {delivered === 1 ? "1 event delivered" : delivered + " events delivered"}
+          </span>
+        </span>
+        <StatusValue name={label} kind={kind} />
+      </div>
+      {link.purpose && <p className="text-xs text-fg-muted wrap-anywhere">{link.purpose}</p>}
+      {live && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs">
+            <Switch
+              aria-label={"Pause " + link.name + " from " + link.provider.name}
+              checked={paused}
+              disabled={write.pending || link.status === "pending"}
+              onCheckedChange={(pause) =>
+                send(
+                  { action: "mode", mode: pause ? "paused" : "allow", revision: link.revision },
+                  pause ? "Subscription paused" : "Subscription resumed"
+                )}
+            />
+            Pause deliveries
+          </label>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={write.pending}
+            aria-label={"Revoke " + link.name + " from " + link.provider.name}
+            onClick={() => send({ action: "revoke", revision: link.revision }, "Subscription revoked")}
+          >
+            Revoke
+          </Button>
+        </div>
+      )}
+      {!live && link.revokedAt !== null && (
+        <p className="text-xs text-fg-muted">Revoked {format.when(link.revokedAt, Date.now())}</p>
+      )}
+      {failed.length > 0 && (
+        <ul className="grid gap-1" aria-label={"Failed deliveries of " + link.name}>
+          {failed.map((item) => <FailedDelivery key={item.run} run={item.run} at={item.at} />)}
+        </ul>
+      )}
+      {write.failure && <p role="alert" className="text-xs text-danger-fg">{failureMessage(write.result)}</p>}
+    </li>
+  )
+}
+
+function Subscriptions({ installation, links }: { installation: InstallationId; links: ReadonlyArray<Link> }) {
+  return (
+    <section className="grid min-w-0 gap-2" aria-label="Subscriptions">
+      <h3 className="font-medium">Subscriptions</h3>
+      <p className="text-xs text-fg-muted">
+        Events from other apps that this app receives. A paused subscription gets no deliveries until you resume it.
+      </p>
+      {links.length
+        ? (
+          <ul className="divide-y divide-hairline rounded-lg border border-hairline">
+            {links.map((link) => <Subscription key={link.id} installation={installation} link={link} />)}
+          </ul>
+        )
+        : (
+          <p className="rounded-lg border border-hairline p-4 text-fg-muted">
+            This app receives no events from other apps.
+          </p>
+        )}
+    </section>
+  )
+}
+
 function Group(
   { installation, links, side, title, empty }: {
     installation: InstallationId
@@ -154,11 +268,12 @@ function Connections({ installation, links }: { installation: InstallationId; li
     <div className="grid min-w-0 gap-5">
       <Group
         installation={installation}
-        links={links.uses}
+        links={links.uses.filter((link) => link.kind !== "events")}
         side="uses"
         title="Uses other apps"
         empty="This app uses no other apps."
       />
+      <Subscriptions installation={installation} links={links.uses.filter((link) => link.kind === "events")} />
       <Group
         installation={installation}
         links={links.provides}
@@ -171,9 +286,10 @@ function Connections({ installation, links }: { installation: InstallationId; li
 }
 
 /**
- * The "Connections to other apps" panel of one installation: what it uses from other apps and what other apps use
- * from it. Revoking or switching to "Ask each time" takes effect on the next call. Confirming a pending connection
- * and switching back to "Allow" need a recent sign-in.
+ * The "Connections to other apps" panel of one installation: what it uses from other apps, the events it subscribes
+ * to and what other apps use from it. Revoking, switching to "Ask each time" or pausing takes effect on the next call
+ * or delivery. Confirming a pending connection, switching back to "Allow" and resuming a subscription need a recent
+ * sign-in. Each subscription shows its delivered count and the failed deliveries the owner can retry.
  * @stability unstable
  * @category components
  * @since 0.0.1

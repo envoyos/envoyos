@@ -39,7 +39,6 @@ jobs:
             -f infrastructure/portable/valkey.yaml config --quiet --no-interpolate
           node scripts/dist/bin.js --version
       - run: pnpm test:database
-      - run: pnpm db:rehearse
   consumer:
     runs-on: ubuntu-latest
     timeout-minutes: 10

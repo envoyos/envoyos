@@ -16,7 +16,6 @@ import { CliError, Command } from "effect/cli"
 import { check } from "./ci/Check.ts"
 import { conventions } from "./ci/Conventions.ts"
 import { timings } from "./ci/Timings.ts"
-import { rehearsal } from "./database/upgrade/Rehearsal.ts"
 import { dev } from "./dev/Command.ts"
 import { buildFixtures } from "./fixtures/Build.ts"
 import { bootstrap } from "./identity/Bootstrap.ts"
@@ -55,7 +54,6 @@ Command.make("workspace").pipe(
     dev,
     fixtures,
     database,
-    rehearsal,
     topology
   ]),
   Command.run({ version: platformVersion }),

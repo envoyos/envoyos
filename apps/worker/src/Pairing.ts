@@ -47,6 +47,7 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
 
   const { auth, server } = yield* hosts
   const client = yield* HttpApiClient.fromGroup(identityDevice, { baseUrl: new URL(auth).origin })
+
   // Only a failed or busy transport is worth another try. A refusal or an unknown pairing stops at once.
   const send = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
@@ -69,6 +70,7 @@ export const pair = Effect.fnUntraced(function*(app: string, label: string) {
   const request = yield* send(
     client.pair({ payload: { app, label, kind: "worker", actions: ["execute"] } })
   )
+
   yield* Console.log("Approve the worker code", request.code, "for", app, "as", label)
 
   while ((yield* Clock.currentTimeMillis) < request.pairUntil) {

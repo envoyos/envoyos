@@ -110,10 +110,10 @@ function CreateFlow({ close }: { close: () => void }) {
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open && !save.pending) close()
       }}
     >
-      <DialogContent className="sm:w-[540px]">
+      <DialogContent className="sm:w-[540px]" showClose={!save.pending}>
         <DialogHeader>
           <DialogTitle>Save request</DialogTitle>
           <DialogDescription>
@@ -215,15 +215,17 @@ function CreateFlow({ close }: { close: () => void }) {
               </label>
             )}
           </form.Field>
-          {AsyncResult.isFailure(receipts) && <p role="alert">Couldn’t load recent calls. Refresh to try again.</p>}
+          {AsyncResult.isFailure(receipts) && (
+            <p role="alert" className="text-danger">Couldn’t load recent calls. Refresh the page to try again.</p>
+          )}
           {save.result._tag === "Failure" && (
-            <p role="alert">
+            <p role="alert" className="text-danger">
               {failureMessage(save.result) ?? "Couldn’t save. Verify access and use calls with current inputs."}
             </p>
           )}
         </DialogBody>
         <DialogFooter>
-          <DialogClose>Cancel</DialogClose>
+          <DialogClose disabled={save.pending}>Cancel</DialogClose>
           <form.Subscribe
             selector={(state) => !state.values.name.trim() || !state.values.background || !state.values.receipts.length}
           >
@@ -314,7 +316,7 @@ function FlowCard({ flow }: { flow: Flow }) {
           </Confirm>
         )}
         {!remove && control.result._tag === "Failure" && (
-          <p role="alert">
+          <p role="alert" className="text-danger">
             {failureMessage(control.result) ?? "Couldn’t update this request. Try again."}
           </p>
         )}

@@ -103,8 +103,8 @@ function Resume({ execution }: { execution: Execution }) {
         Run approved request
       </Button>
       {resume.result._tag === "Failure" && (
-        <p role="alert">
-          {failureMessage(resume.result) ?? "Refresh history and check access before trying again."}
+        <p role="alert" className="text-danger">
+          {failureMessage(resume.result) ?? "Couldn’t run this request. Refresh the history and try again."}
         </p>
       )}
     </>

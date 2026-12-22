@@ -104,11 +104,10 @@ export function Workspace(
   useEffect(() => () => clearTimeout(intent.current?.timer), [])
 
   const detailRoute = !!id && !!route?.detailPage
-  // Usage filters its daily totals by app in place, so a changed app keeps the chosen metric and grouping.
-  const scopedApp = page === "usage" ? "" : view.app ?? ""
-  // Other details open over their inert list, which stays mounted so Escape returns focus to the record and the grid
-  // keeps its layout. Traces and applications replace the list.
-  const replacesList = page === "traces" || page === "applications"
+  const scopedApp = pageDefinitions[page].appInPlace ? "" : view.app ?? ""
+  // Most details open over their inert list, which stays mounted so Escape returns focus to the record and the grid
+  // keeps its layout.
+  const replacesList = !!pageDefinitions[page].recordReplacesList
   const heading = detailRoute && route?.recordHeading ? id : undefined
   const area = workspaceArea(page, params)
   const currentPin = favorite(view, params, heading)

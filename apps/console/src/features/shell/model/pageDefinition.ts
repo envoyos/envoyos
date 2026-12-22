@@ -61,6 +61,10 @@ export interface PageDefinition<P extends string = string> {
    * slugs; `intelligence` accepts one app slug or installation ID.
    */
   readonly apps?: "telemetry" | "intelligence"
+  /** The page filters by app in place, so a changed `?app=` keeps the screen and its chosen metric. */
+  readonly appInPlace?: true
+  /** An open record replaces the list instead of opening over it. */
+  readonly recordReplacesList?: true
   /** The open record is an app, so links to `telemetry` pages filter by it. */
   readonly appRecord?: true
   /** Search parameters the page reads into its view. */

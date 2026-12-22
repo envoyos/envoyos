@@ -15,6 +15,7 @@ import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
  */
 export const platformPages = {
   applications: {
+    recordReplacesList: true,
     label: "Applications",
     icon: LayoutGridIcon,
     section: "Applications",

@@ -15,6 +15,7 @@ import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
  */
 export const intelligencePages = {
   usage: {
+    appInPlace: true,
     label: "Usage",
     icon: ChartLineIcon,
     section: "Intelligence",

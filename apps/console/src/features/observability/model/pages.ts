@@ -27,6 +27,7 @@ export const observabilityPages = {
     keep: ["q", "level", "trace"]
   },
   traces: {
+    recordReplacesList: true,
     label: "Traces",
     icon: GitMergeIcon,
     section: "Observability",

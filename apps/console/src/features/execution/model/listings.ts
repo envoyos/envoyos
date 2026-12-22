@@ -6,7 +6,6 @@
 import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { IllustrationPermissions } from "@envoyos/ui/illustrations/identity"
 import { IllustrationQueue } from "@envoyos/ui/illustrations/infrastructure"
-import { IllustrationProcessing } from "@envoyos/ui/illustrations/lifecycle"
 import { IllustrationEvents, IllustrationSchedules } from "@envoyos/ui/illustrations/operations"
 import { IllustrationWorkflows } from "@envoyos/ui/illustrations/workspace"
 
@@ -33,7 +32,7 @@ export const runList: Listing<Run> = {
   columns: sharedColumns,
   name: executionName,
   link: opens("runs"),
-  empty: { artwork: IllustrationProcessing, guidance: "Start a workflow to see its attempts and results here." }
+  empty: { artwork: IllustrationWorkflows, guidance: "Runs appear when an app starts a workflow." }
 }
 
 /**
@@ -130,7 +129,11 @@ export const workflowList: Listing<Job> = {
   columns: sharedColumns,
   name: executionName,
   link: opens("workflows"),
-  empty: { artwork: IllustrationWorkflows, guidance: "Installed apps register workflows when they start." }
+  empty: {
+    artwork: IllustrationWorkflows,
+    guidance: "Installed apps register workflows when they start.",
+    action: { label: "Add an app", page: "applications" }
+  }
 }
 
 /**

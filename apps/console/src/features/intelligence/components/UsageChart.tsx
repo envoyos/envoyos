@@ -4,14 +4,16 @@
  * @since 0.0.1
  */
 import type { CostRow } from "@envoyos/protocol/AIBudgets"
-import { Button } from "@envoyos/ui/button"
+import { Button, buttonVariants } from "@envoyos/ui/button"
 import { Chart, type ChartColor } from "@envoyos/ui/chart"
+import { Empty } from "@envoyos/ui/empty"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { makeFormat } from "@envoyos/ui/format"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ChevronRightIcon } from "@envoyos/ui/icons"
+import { ChartLineIcon, ChevronRightIcon } from "@envoyos/ui/icons"
 import { type ReactNode, useMemo, useState } from "react"
 
+import { useScreen } from "../../../hooks/useScreen.ts"
 import { rangeStart, type UsageRange, usageRanges } from "../atoms/usage.ts"
 import { type dimensions, usageLabel } from "../model/spend.ts"
 
@@ -50,8 +52,10 @@ const rangeLabel = (days: number) => days + " days"
  * @since 0.0.1
  */
 export function UsageChart(
-  { rows, days, changeDays, children, dimension, names, filters, performance }: {
+  { rows, days, changeDays, children, dimension, names, filters, filtered, performance }: {
     filters: ReactNode
+    /** A filter is active, so no rows does not mean no usage. */
+    filtered: boolean
     rows: ReadonlyArray<CostLine>
     days: UsageRange
     changeDays: (days: UsageRange) => void
@@ -64,6 +68,7 @@ export function UsageChart(
   const format = useFormat()
   // Usage rows are UTC days, so their labels must not shift into the viewer's zone.
   const utc = useMemo(() => makeFormat({ ...format.settings, timeZone: "UTC" }), [format.settings])
+  const { href } = useScreen()
   const [metric, setMetric] = useState<Metric>("cost")
   const [details, setDetails] = useState(false)
   const length = days
@@ -126,7 +131,21 @@ export function UsageChart(
             onValueChange={(value) => changeDays(usageRanges.find((range) => String(range) === value) ?? 30)}
           />
         </header>
-        {!summary.length ?
+        {!rows.length && !filtered ?
+          (
+            <Empty
+              className="min-h-52 justify-center rounded-xl border border-hairline"
+              icon={<ChartLineIcon />}
+              title="No AI usage yet"
+              description="Usage appears after an app or agent calls a model."
+              actions={
+                <a className={buttonVariants({ variant: "primary", size: "sm" })} href={href("providers")}>
+                  Add a provider
+                </a>
+              }
+            />
+          ) :
+          !summary.length ?
           (
             <p className="grid min-h-52 place-items-center rounded-xl border border-hairline p-4 text-center text-fg-muted">
               No usage in this period. Try a longer date range or clear a filter.

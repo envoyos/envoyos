@@ -5,7 +5,6 @@
  */
 import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
-import { Empty } from "@envoyos/ui/empty"
 import { Identifier } from "@envoyos/ui/identifier"
 import { IllustrationSearch } from "@envoyos/ui/illustrations/workspace"
 import { SearchField } from "@envoyos/ui/search-field"
@@ -21,6 +20,7 @@ import type { Listing } from "../lib/listing.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { DisplayOptions, tableDefaults } from "./DisplayOptions.tsx"
+import { EmptyState } from "./EmptyState.tsx"
 import { RecordLayouts } from "./RecordLayouts.tsx"
 
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
@@ -174,34 +174,34 @@ export function Collection<Row extends DisplayRecord>(
       <FilterBar {...props} />
       {records.length === 0 ?
         (
-          <div className="grid min-h-[min(45dvh,24rem)] place-items-center">
-            <Empty
-              level={2}
-              illustration={filtered ? <IllustrationSearch /> : <Artwork />}
-              title={filtered
-                ? "No matches"
-                : view.before
-                ? "No older records"
-                : listing.empty.title ?? "No " + name.toLowerCase() + " yet"}
-              description={guidance}
-              actions={filtered ?
-                (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      clearRange?.()
-                      setTerm("")
-                      change(empty)
-                    }}
-                  >
-                    Clear filters
-                  </Button>
-                ) :
-                view.before && (
-                  <a href={href(page, "", "")} className="text-xs text-accent hover:underline">Return to latest</a>
-                )}
-            />
-          </div>
+          <EmptyState
+            illustration={filtered ? <IllustrationSearch /> : <Artwork />}
+            title={filtered
+              ? "No matches"
+              : view.before
+              ? "No older records"
+              : listing.empty.title ?? "No " + name.toLowerCase() + " yet"}
+            body={guidance}
+            action={guidance && listing.empty.action
+              ? { label: listing.empty.action.label, href: href(listing.empty.action.page) }
+              : undefined}
+            actions={filtered ?
+              (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    clearRange?.()
+                    setTerm("")
+                    change(empty)
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) :
+              view.before ?
+              <a href={href(page, "", "")} className="text-xs text-accent hover:underline">Return to latest</a> :
+              undefined}
+          />
         ) :
         (
           <>

@@ -57,6 +57,8 @@ export interface Listing<Row> {
     readonly title?: string | undefined
     /** Shown only before any filter or cursor applies. */
     readonly guidance?: string | undefined
+    /** The page where the owner adds what this list shows, shown only with the guidance. */
+    readonly action?: { readonly label: string; readonly page: Page } | undefined
   }
 }
 

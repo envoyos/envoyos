@@ -7,7 +7,9 @@ import type { StorageAllocation } from "@envoyos/api/Dashboard"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
+import { IllustrationStorage } from "@envoyos/ui/illustrations/workspace"
 
+import { EmptyState } from "../../../components/EmptyState.tsx"
 import { StatGrid } from "../../../components/StatGrid.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
@@ -20,7 +22,16 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 export function StorageAllocations({ allocations }: { allocations: ReadonlyArray<typeof StorageAllocation.Type> }) {
   const format = useFormat()
   const { href } = useScreen()
-  if (!allocations.length) return <p role="status" className="p-5 text-fg-muted">No storage allocations yet.</p>
+  if (!allocations.length) {
+    return (
+      <EmptyState
+        illustration={<IllustrationStorage />}
+        title="No storage in use yet"
+        body="Apps get storage when you install them."
+        action={{ label: "Add an app", href: href("applications") }}
+      />
+    )
+  }
 
   const total = (field: "bytes" | "reserved" | "retained" | "objects") =>
     allocations.reduce((value, row) => value + row[field], 0)

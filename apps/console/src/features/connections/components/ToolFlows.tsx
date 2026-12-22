@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Empty } from "@envoyos/ui/empty"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ClockIcon, PlusIcon } from "@envoyos/ui/icons"
@@ -351,7 +352,17 @@ export function ToolFlows() {
       </div>
       {creating && <CreateFlow close={() => create(false)} />}
       {AsyncResult.isSuccess(list) ?
-        list.value.map((flow) => <FlowCard key={flow.id} flow={flow} />) :
+        list.value.length ?
+          list.value.map((flow) => <FlowCard key={flow.id} flow={flow} />) :
+          (
+            <Empty
+              className="rounded-xl border border-hairline py-6"
+              icon={<ClockIcon />}
+              title="No saved requests"
+              description="Save Console calls as a request to run them again or on a schedule."
+              actions={<Button onClick={() => create(true)}>New request</Button>}
+            />
+          ) :
         AsyncResult.isFailure(list) ?
         (
           <div role="alert" className="flex flex-wrap items-center gap-2">

@@ -134,6 +134,7 @@ export function UsageScreen() {
               names={names}
               dimension={dimensions.find((key) => groups[key] === group) ?? "app"}
               performance={<Performance days={days} />}
+              filtered={Object.values(filters).some(Boolean)}
               filters={(lines.length > 0 || Object.values(filters).some(Boolean)) && (
                 <UsageFilters filters={filters} rows={lines} names={names} change={changeFilter} />
               )}

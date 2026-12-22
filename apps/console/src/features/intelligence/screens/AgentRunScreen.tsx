@@ -35,7 +35,9 @@ export function AgentRunScreen() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <a className="hover:underline" href={screen.href("agents")}>Agents</a>
               <span className="flex items-center gap-3">
-                <span className="text-fg-muted">{run.calls} tool calls</span>
+                <span className="text-fg-muted">
+                  {format.number(run.calls)} {run.calls === 1 ? "tool call" : "tool calls"}
+                </span>
                 <StopRun run={run} />
               </span>
             </div>

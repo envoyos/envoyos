@@ -76,7 +76,7 @@ export function McpClientSetup({ request }: { request: string }) {
     >
       <form.Subscribe selector={(state) => state.values.selected}>
         {(keys) => {
-          const { available, selected, items, limit } = consentSelection(context, keys)
+          const { available, selected, grants, items, limit } = consentSelection(context, keys)
           const writes = items.filter((item) => item.write).length
 
           return (
@@ -172,7 +172,10 @@ export function McpClientSetup({ request }: { request: string }) {
               <header className="sticky bottom-0 z-10 rounded-b-2xl border-t border-hairline bg-panel px-3 py-3 @min-[480px]:px-6">
                 <div className="flex w-full flex-wrap items-center justify-end gap-2">
                   <span role="status" className="mr-auto min-w-0 text-xs text-fg-muted tabular-nums">
-                    <span>{selected.size} selected</span>{" "}
+                    <span>
+                      {selected.size} selected.
+                      {grants.length > 0 && " Connected tools also share reports and a summary prompt."}
+                    </span>{" "}
                     {writes > 0 && (
                       <span className="block text-warning-fg @min-[380px]:ml-2 @min-[380px]:inline">
                         {writes} write {writes === 1 ? "tool" : "tools"}

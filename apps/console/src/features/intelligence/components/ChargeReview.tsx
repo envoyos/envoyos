@@ -28,7 +28,6 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { display } from "../../../lib/displayValue.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
@@ -90,7 +89,7 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> })
                     <DropdownMenuItem key={row.id} onSelect={() => setSelected(row)}>
                       <span className="mr-auto grid min-w-0 gap-1 wrap-anywhere">
                         <span>{row.model}</span>
-                        <span className="text-xs text-fg-muted">{display("started", row.started)}</span>
+                        <span className="text-xs text-fg-muted">{format.when(row.started, Date.now())}</span>
                       </span>
                       <span className="shrink-0 text-xs tabular-nums">
                         {format.money(row.reserved, { exact: true })} held
@@ -148,10 +147,8 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
                 </div>
                 <div className="grid min-w-0 gap-1">
                   <span className="font-medium wrap-anywhere">{request.model}</span>
-                  <span className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
-                    <span>{providerLabel("model", request.provider)}</span>
-                    <span>{display("started", request.started)}</span>
-                  </span>
+                  <span className="text-xs text-fg-muted">{providerLabel("model", request.provider)}</span>
+                  <span className="text-xs text-fg-muted">{format.when(request.started, Date.now())}</span>
                 </div>
               </div>
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-2.5 text-xs">

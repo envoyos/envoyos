@@ -27,6 +27,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { testModel } from "../atoms/roles.ts"
 import { examplePrompts, modelTestForm, type TestMode } from "../model/modelTestForm.ts"
 
@@ -118,7 +119,8 @@ function ModelTestDialog({ app, role, model, mode, close }: {
         <DialogHeader>
           <DialogTitle>Test {role}</DialogTitle>
           <DialogDescription>
-            {mode === "embedding" ? "Embed" : "Send"} a prompt once to {model.provider} /{" "}
+            {mode === "embedding" ? "Embed" : "Send"} a prompt once to {providerLabel("model", model.provider)}, model
+            {" "}
             {model.model}. No app data or fallback models are used.
           </DialogDescription>
         </DialogHeader>

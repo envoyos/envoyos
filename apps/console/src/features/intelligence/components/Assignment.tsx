@@ -247,7 +247,7 @@ export function Assignment(
             <div className="flex flex-wrap gap-x-2 gap-y-1">
               <span className="text-fg-muted">Data access</span>
               <span>{privacy}</span>
-              {fallbackPrivacy && fallbackPrivacy !== privacy && <span>Fallback: {fallbackPrivacy}</span>}
+              {fallbackPrivacy && fallbackPrivacy !== privacy && <span>Fallback privacy: {fallbackPrivacy}</span>}
             </div>
             {remote && (
               <label className="flex cursor-pointer items-start gap-2">

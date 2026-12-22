@@ -13,6 +13,9 @@ import { mountUploads } from "./Uploads.ts"
 /**
  * Show a fixture page that stopped on a failure in its status line, so a browser test fails on that state instead of
  * waiting for content that never comes. Interruption on page exit is not a failure.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
  */
 export const showFailure = <A, E, R>(page: Effect.Effect<A, E, R>) =>
   page.pipe(Effect.catchCauseIf((cause) => !Cause.hasInterruptsOnly(cause), () =>
@@ -22,6 +25,13 @@ export const showFailure = <A, E, R>(page: Effect.Effect<A, E, R>) =>
       status.dataset.state = "error"
     })))
 
+/**
+ * Run the request monitor page: check the API, follow the details route and mount the live or upload views that the
+ * query asks for. Ends when the page is hidden for good.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const connect = Effect.fn("Fixture.connect")(
   function*(
     id: string,

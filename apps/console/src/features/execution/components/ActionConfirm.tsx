@@ -19,8 +19,10 @@ import type { RecordAction } from "../../../lib/recordAction.ts"
  * @category components
  * @since 0.0.1
  */
-export function ActionConfirm<I, A, E>({ action, write, input, done, cancel, disabled, children }: {
+export function ActionConfirm<I, A, E>({ action, title, write, input, done, cancel, disabled, children }: {
   action: Pick<RecordAction<never>, "label" | "danger">
+  /** Defaults to the action's label as a question, such as "Retry run?". */
+  title?: string
   write: ReturnType<typeof useWrite<I, A, E>>
   input: I
   done: (value: A) => void
@@ -32,7 +34,7 @@ export function ActionConfirm<I, A, E>({ action, write, input, done, cancel, dis
 
   return (
     <Confirm
-      title={action.label + "?"}
+      title={title ?? action.label + "?"}
       action={action.label}
       danger={action.danger}
       pending={write.pending}

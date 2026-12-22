@@ -25,8 +25,20 @@ const awaiting = (run: AutomationRun) => run.state === "approval"
  * @since 0.0.1
  */
 export const automationActions = {
-  approve: { label: "Approve", receipt: "Request approved", danger: false, available: awaiting },
-  reject: { label: "Reject", receipt: "Request rejected", danger: true, available: awaiting },
+  approve: {
+    label: "Approve",
+    question: "Approve this step?",
+    receipt: "Step approved",
+    danger: false,
+    available: awaiting
+  },
+  reject: {
+    label: "Reject",
+    question: "Reject this step?",
+    receipt: "Step rejected",
+    danger: true,
+    available: awaiting
+  },
   replay: {
     label: "Retry step",
     receipt: "Step retry requested",

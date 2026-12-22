@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { AgentSummary } from "@envoyos/api/Agents"
+import { appName } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
@@ -15,6 +16,7 @@ import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { Confirm } from "../../../components/Confirm.tsx"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -30,25 +32,51 @@ type Agent = typeof AgentSummary.Type
 export function AgentControl({ app, paused }: { app?: string; paused: boolean }) {
   const { notify } = useScreen()
   const pause = useWrite(pauseAgents)
+  const [confirming, setConfirming] = useState(false)
+  const scope = app ? "Agents for " + appName(app) : "All agents"
+  // Pausing every agent stops work across the workspace, so it asks first. Resuming and one app's pause act at once.
+  const asks = !app && !paused
+  const submit = () =>
+    pause.submit({ ...(app && { app }), paused: !paused }).then((exit) => {
+      if (!Exit.isSuccess(exit)) return
+      setConfirming(false)
+      notify(scope + (paused ? " resumed" : " paused"))
+    })
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
         size="sm"
         variant={paused ? "primary" : "secondary"}
-        loading={pause.pending}
+        loading={pause.pending && !confirming}
         disabled={pause.pending}
-        onClick={() =>
-          void pause.submit({ ...(app && { app }), paused: !paused }).then((exit) => {
-            if (Exit.isSuccess(exit)) notify("Agent access updated")
-          })}
+        onClick={() => {
+          if (!asks) return void submit()
+          pause.reset()
+          setConfirming(true)
+        }}
       >
         {paused ? "Resume" : "Pause"} {app ? "app agents" : "all agents"}
       </Button>
-      {pause.failure && (
+      {pause.failure && !confirming && (
         <span role="alert" className="text-xs text-danger">
           {failureMessage(pause.result) ?? "Couldn’t update agent access. Try again."}
         </span>
+      )}
+      {confirming && (
+        <Confirm
+          title="Pause all agents?"
+          action="Pause agents"
+          danger
+          pending={pause.pending}
+          failure={AsyncResult.isFailure(pause.result) && !pause.pending
+            ? failureMessage(pause.result) ?? "Couldn’t pause agents. Try again."
+            : undefined}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void submit()}
+        >
+          <p>Agents stop starting new work. Running steps finish. You can resume at any time.</p>
+        </Confirm>
       )}
     </div>
   )

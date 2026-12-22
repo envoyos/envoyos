@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Change, Inventory, Step } from "@envoyos/protocol/Automation"
+import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRight, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
@@ -32,6 +33,30 @@ function stepName(step: typeof Step.Type) {
   }[step._tag]
 }
 
+// What the decision lets run: the next step's app, operation and inputs.
+function StepDigest({ step }: { step: typeof Step.Type }) {
+  const inputs = step._tag === "job" || step._tag === "connection" ? Object.entries(step.mapping) : []
+
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
+      {step._tag === "job" && (
+        <>
+          <dt>App</dt>
+          <dd>{step.app}</dd>
+        </>
+      )}
+      <dt>Next step</dt>
+      <dd>{stepName(step)}</dd>
+      {inputs.map(([name, value]) => (
+        <div key={name} className="contents">
+          <dt>{humanize(name)}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 /**
  * Approve and reject confirm first, as on the Approvals page. A rule changed since the run disables its actions.
  * @stability unstable
@@ -50,9 +75,13 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
   const [open, setOpen] = useState(false)
   const [confirming, confirm] = useState<"approve" | "reject">()
   const current = rule?.revision === run.revision ? rule : undefined
-  const expired = run.state === "approval" && run.due <= Date.now()
+  // The deadline passes while the page is open, so the check follows a clock instead of the render time.
+  const now = useNow(60_000)
+  const expired = run.state === "approval" && run.due <= now.getTime()
   const disabled = busy || !current || current.paused || expired
   const steps = current?.definition.steps
+  // The step the decision releases or stops: the one after the approval step.
+  const next = steps?.[run.step + 1]
   const close = () => confirm(undefined)
 
   return (
@@ -97,6 +126,7 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
         {confirming && (
           <ActionConfirm
             action={automationActions[confirming]}
+            title={automationActions[confirming].question}
             write={decide}
             input={{ _tag: "decide", id: run.id, step: run.step, approve: confirming === "approve" }}
             cancel={close}
@@ -106,6 +136,7 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
             }}
           >
             <p>{rule?.definition.name ?? "Removed automation"}</p>
+            {next && <StepDigest step={next} />}
           </ActionConfirm>
         )}
       </div>

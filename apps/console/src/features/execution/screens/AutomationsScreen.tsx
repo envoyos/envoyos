@@ -4,9 +4,9 @@
  * @since 0.0.1
  */
 import type { Change, Inventory, Rule } from "@envoyos/protocol/Automation"
-import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { HistoryIcon, PauseIcon, PlayIcon, PlusIcon, RefreshCwIcon, Workflow } from "@envoyos/ui/icons"
+import { Empty } from "@envoyos/ui/empty"
+import { HistoryIcon, PauseIcon, PlayIcon, PlusIcon, Workflow } from "@envoyos/ui/icons"
 import { Exit } from "effect"
 import { useState } from "react"
 
@@ -19,6 +19,7 @@ import { automationsAtom, changeRule } from "../atoms/automations.ts"
 import { AutomationRun } from "../components/AutomationRun.tsx"
 import { AutomationsSkeleton } from "../components/AutomationsSkeleton.tsx"
 import { RuleEditor } from "../components/RuleEditor.tsx"
+import { automationActions } from "../model/automationActions.ts"
 
 /**
  * Rules and their recent runs. A failed refresh keeps the last inventory, so an open editor keeps its draft.
@@ -36,7 +37,6 @@ export function AutomationsScreen() {
 
 function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
   const { notify, href } = useScreen()
-  const refresh = useAtomRefresh(automationsAtom)
   const mutation = useWrite(changeRule)
   const [editor, edit] = useState<typeof Inventory.Type.definitions[number] | "new">()
   const [error, setError] = useState("")
@@ -59,7 +59,15 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
       }
       edit(undefined)
       check(undefined)
-      notify(row._tag === "save" ? "Automation saved" : "Automation updated")
+      notify(
+        row._tag === "save"
+          ? "Automation saved"
+          : row._tag === "replay"
+          ? automationActions.replay.receipt
+          : row._tag === "pause"
+          ? row.paused ? "Automation paused" : "Automation resumed"
+          : "Automation updated"
+      )
       return exit
     })
   }
@@ -157,13 +165,26 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
           <ApplicationPanel
             icon={HistoryIcon}
             title="Recent runs"
-            action={
-              <Button variant="ghost" size="sm" onClick={refresh}>
-                <RefreshCwIcon />Refresh
-              </Button>
-            }
           >
-            {!runs.length && <p className="p-4 text-fg-muted">No runs yet</p>}
+            {!runs.length && (
+              <Empty
+                icon={<HistoryIcon />}
+                title="No automation runs yet"
+                description="Runs appear when an event matches one of your rules."
+                actions={hasEvents && (
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setError("")
+                      edit("new")
+                    }}
+                  >
+                    <PlusIcon />New automation
+                  </Button>
+                )}
+              />
+            )}
             <ul className="divide-y divide-hairline">
               {runs.map((run) => (
                 <AutomationRun

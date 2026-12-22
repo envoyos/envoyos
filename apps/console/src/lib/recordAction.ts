@@ -22,6 +22,8 @@
  */
 export interface RecordAction<Row> {
   readonly label: string
+  /** The confirmation's title. Defaults to the label as a question. */
+  readonly question?: string
   readonly receipt: string
   readonly danger: boolean
   readonly available: (row: Row) => boolean

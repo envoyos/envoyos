@@ -7,6 +7,8 @@
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
+import { PageColumn } from "../../../components/PageHeader.tsx"
+
 function Rows({ count, height }: { count: number; height: number }) {
   return (
     <div className="grid divide-y divide-hairline rounded-xl border border-hairline">
@@ -24,15 +26,11 @@ function Rows({ count, height }: { count: number; height: number }) {
   )
 }
 
-function Page({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+function Page({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div
-      role="status"
-      aria-label={"Loading " + label}
-      className={(wide ? "max-w-5xl" : "max-w-[1040px]") + " mx-auto grid gap-5 px-4 pt-6 pb-20 @min-[720px]:px-8"}
-    >
+    <PageColumn kind="panels" role="status" aria-label={"Loading " + label} className="grid gap-5 pb-16">
       {children}
-    </div>
+    </PageColumn>
   )
 }
 
@@ -80,7 +78,7 @@ export function DeliveryRulesSkeleton() {
  */
 export function ServicesSkeleton() {
   return (
-    <Page label="services" wide>
+    <Page label="services">
       <div className="flex items-center justify-between">
         <SkeletonBox width={140} height={16} />
         <SkeletonBox width={110} height={28} />

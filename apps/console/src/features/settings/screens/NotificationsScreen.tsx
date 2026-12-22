@@ -29,6 +29,7 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
 import { Confirm } from "../../../components/Confirm.tsx"
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -254,12 +255,9 @@ export function NotificationsScreen() {
   return (
     <QueryState atom={channelsAtom} name="delivery channels" pending={<NotificationsSkeleton />}>
       {(channels) => (
-        <section className="mx-auto grid max-w-4xl gap-6 px-4 pt-6 pb-20 @min-[720px]:px-8 @min-[720px]:pt-9">
+        <PageColumn kind="panels" className="grid gap-6 pb-16">
           <section className="grid gap-3">
-            <header className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-medium text-ink">Delivery channels</h2>
-              <ConnectTelegram />
-            </header>
+            <PageHeader title="Delivery channels" actions={<ConnectTelegram />} />
             <div className="rounded-xl border border-hairline divide-y divide-hairline">
               <a href={href("inbox")} className="focus-ring flex items-center gap-3 rounded-t-xl p-4 hover:bg-hover">
                 <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-solid/10 text-accent">
@@ -282,7 +280,7 @@ export function NotificationsScreen() {
           </section>
           <DeliverySummary verified={verifiedKinds(channels)} />
           <DeliveryCheck />
-        </section>
+        </PageColumn>
       )}
     </QueryState>
   )

@@ -29,6 +29,7 @@ import {
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useState } from "react"
 
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
@@ -93,14 +94,16 @@ function Release({ status }: { status: typeof installation.Type }) {
   const state = available ? "Update available" : checkedAt ? "No update available" : "Ready to check"
 
   return (
-    <div className="mx-auto grid max-w-[900px] gap-6 px-3 pt-3 pb-16 @min-[720px]:px-[22px] @min-[720px]:pt-5">
+    <PageColumn kind="panels" className="grid gap-6 pb-16">
       <section className="grid min-w-0 gap-3">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-ink">System updates</h2>
-          <Button variant="secondary" disabled={busy} onClick={() => send({ action: "check" })}>
-            <RefreshCwIcon size={14} /> Check for updates
-          </Button>
-        </header>
+        <PageHeader
+          title="System updates"
+          actions={
+            <Button variant="secondary" disabled={busy} onClick={() => send({ action: "check" })}>
+              <RefreshCwIcon size={14} /> Check for updates
+            </Button>
+          }
+        />
         <div className="grid overflow-hidden rounded-xl border border-hairline @min-[670px]:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="grid min-w-0 content-center justify-items-start gap-4 p-5 wrap-anywhere @min-[670px]:p-6">
             <div className="flex items-center gap-3">
@@ -309,7 +312,7 @@ function Release({ status }: { status: typeof installation.Type }) {
           </DialogContent>
         </Dialog>
       )}
-    </div>
+    </PageColumn>
   )
 }
 
@@ -333,7 +336,7 @@ function PlatformUpdates() {
 
 function HostManaged() {
   return (
-    <div className="mx-auto grid max-w-[900px] gap-6 px-3 py-5 @min-[720px]:px-[22px]">
+    <PageColumn kind="panels" className="grid gap-6 pb-16">
       <section className="grid justify-items-center gap-2 rounded-xl border border-hairline px-4 py-10 text-center">
         <ServerIcon size={24} className="mb-2 text-fg-muted" />
         <h2 className="font-medium">Updates are managed on the host</h2>
@@ -342,6 +345,6 @@ function HostManaged() {
         </p>
       </section>
       <InstalledReleases />
-    </div>
+    </PageColumn>
   )
 }

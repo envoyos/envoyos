@@ -21,6 +21,7 @@ import {
 import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
 
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
@@ -84,8 +85,18 @@ export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
   const active = filters.find(({ name }) => filter === name) ?? filters[0]
 
   return (
-    <section aria-label="Upload activity" className="grid min-w-0 gap-3 px-3 py-4 @min-[720px]:px-[22px]">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <PageColumn kind="list" role="region" aria-label="Upload activity" className="grid gap-3 pb-4">
+      <PageHeader
+        actions={
+          <SearchField
+            className="w-full @min-[840px]:w-60"
+            value={search}
+            onValueChange={setSearch}
+            aria-label="Search uploads"
+            placeholder="Search uploads"
+          />
+        }
+      >
         <div
           role="group"
           aria-label="Filter uploads"
@@ -106,14 +117,7 @@ export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
             </Button>
           ))}
         </div>
-        <SearchField
-          className="w-full @min-[840px]:w-60"
-          value={search}
-          onValueChange={setSearch}
-          aria-label="Search uploads"
-          placeholder="Search uploads"
-        />
-      </header>
+      </PageHeader>
       <div className="min-w-0 overflow-hidden rounded-xl border border-hairline">
         {active.items.length > 0 ?
           (
@@ -181,6 +185,6 @@ export function UploadActivityList({ rows }: { rows: ReadonlyArray<Upload> }) {
       {transfers.length > 1 && reserved > 0 && (filter === "All" || filter === "Transfers") && (
         <p className="text-xs text-fg-muted">{format.bytes(reserved)} reserved for pending uploads</p>
       )}
-    </section>
+    </PageColumn>
   )
 }

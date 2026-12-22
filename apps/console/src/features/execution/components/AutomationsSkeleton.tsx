@@ -2,20 +2,20 @@ import { Button } from "@envoyos/ui/button"
 import { HistoryIcon, PlusIcon, Workflow } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 
 /** @internal */
 export function AutomationsSkeleton() {
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 p-3 @min-[720px]:p-[22px]">
-      <ApplicationPanel
-        icon={Workflow}
-        title="Rules"
-        action={
+    <PageColumn kind="panels" className="grid gap-4 pb-16">
+      <PageHeader
+        actions={
           <Button disabled>
             <PlusIcon />New automation
           </Button>
         }
-      >
+      />
+      <ApplicationPanel icon={Workflow} title="Rules">
         <Skeleton loading label="Loading rules">
           <div className="flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="mr-auto">
@@ -33,6 +33,6 @@ export function AutomationsSkeleton() {
           </div>
         </Skeleton>
       </ApplicationPanel>
-    </div>
+    </PageColumn>
   )
 }

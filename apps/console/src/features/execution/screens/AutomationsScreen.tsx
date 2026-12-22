@@ -11,6 +11,7 @@ import { Exit } from "effect"
 import { useState } from "react"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -75,8 +76,8 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
 
   if (editor) {
     return (
-      <div className="mx-auto grid w-full max-w-[720px] gap-4 p-3 @min-[720px]:p-[22px]">
-        <h2 className="text-[15px] font-semibold">{editor === "new" ? "New automation" : "Edit automation"}</h2>
+      <PageColumn kind="form" className="grid gap-4 pb-16">
+        <PageHeader title={editor === "new" ? "New automation" : "Edit automation"} />
         <RuleEditor
           apps={inventory.apps}
           initial={editor === "new" ? undefined : editor}
@@ -90,7 +91,7 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
           error={error}
           busy={busy}
         />
-      </div>
+      </PageColumn>
     )
   }
 
@@ -98,12 +99,9 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
   const hasEvents = apps.some((app) => app.events.length > 0)
   const runs = [...recent].sort((a, b) => Number(b.state === "approval") - Number(a.state === "approval"))
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 p-3 @min-[720px]:p-[22px]">
-      {error && <p role="alert" className="text-danger-fg">{error}</p>}
-      <ApplicationPanel
-        icon={Workflow}
-        title="Rules"
-        action={
+    <PageColumn kind="panels" className="grid gap-4 pb-16">
+      <PageHeader
+        actions={
           <Button
             disabled={!hasEvents || busy}
             onClick={() => {
@@ -114,7 +112,9 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
             <PlusIcon />New automation
           </Button>
         }
-      >
+      />
+      {error && <p role="alert" className="text-danger-fg">{error}</p>}
+      <ApplicationPanel icon={Workflow} title="Rules">
         {!definitions.length && (
           <p className="p-6 text-center text-fg-muted">
             {hasEvents ?
@@ -200,6 +200,6 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
           </ApplicationPanel>
         ) :
         null}
-    </div>
+    </PageColumn>
   )
 }

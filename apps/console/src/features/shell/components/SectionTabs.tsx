@@ -3,15 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { lazy, type RefObject, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import type { Screen } from "../../../providers/ScreenContext.tsx"
 import { type Page, pageDefinitions } from "../model/pages.ts"
 import { pageInfo, sectionOf, settingsPages } from "../model/sidebar.ts"
-
-const ModelSetup = lazy(() =>
-  import("../../intelligence/components/ModelSetup.tsx").then(({ ModelSetup }) => ({ default: ModelSetup }))
-)
 
 type Tab = readonly [label: string, href: string, active: boolean]
 
@@ -78,9 +74,6 @@ function Links({ label, tabs, compact = false }: {
   )
 }
 
-// A view's own action beside its secondary tabs.
-const viewActions: Partial<Record<Page, typeof ModelSetup>> = { models: ModelSetup }
-
 /** @internal */
 export function SectionTabs({ page, href, params }: {
   page: Page
@@ -106,13 +99,12 @@ export function SectionTabs({ page, href, params }: {
     }
   }
   const secondary = group.flatMap(([key]) => pageDefinitions[key].tab === main ? [key] : [])
-  const Action = viewActions[page]
 
   return (
     <>
       <Links label={section === "Inbox" ? "Inbox views" : section + " pages"} tabs={tabs} />
       {!!secondary.length && (
-        <div className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 md:mx-[22px]">
+        <div className="mx-3 mt-3 shrink-0 md:mx-[22px]">
           <Links
             label={pageInfo(main)[1] + " views"}
             compact
@@ -122,11 +114,6 @@ export function SectionTabs({ page, href, params }: {
               key === page
             ])}
           />
-          {Action && (
-            <Suspense fallback={null}>
-              <Action />
-            </Suspense>
-          )}
         </div>
       )}
     </>

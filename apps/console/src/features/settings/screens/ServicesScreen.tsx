@@ -17,6 +17,7 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useRef, useState } from "react"
 
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -154,18 +155,22 @@ function Inventory({ rows, host, loading = false }: {
 
   return (
     <section className="grid min-w-0 gap-4">
-      <header className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-sm font-medium text-ink">Shared services</h2>
-        <a
-          className="focus-ring inline-flex items-center gap-1.5 px-2 text-xs text-fg-muted hover:text-ink"
-          href="#service-settings"
-        >
-          <Icons.SettingsIcon size={14} /> Service settings
-        </a>
-        <Button variant="secondary" disabled={checking} onClick={recheck}>
-          <Icons.RefreshCwIcon size={14} /> Check again
-        </Button>
-      </header>
+      <PageHeader
+        title="Shared services"
+        actions={
+          <>
+            <a
+              className="focus-ring inline-flex items-center gap-1.5 px-2 text-xs text-fg-muted hover:text-ink"
+              href="#service-settings"
+            >
+              <Icons.SettingsIcon size={14} /> Service settings
+            </a>
+            <Button variant="secondary" disabled={checking} onClick={recheck}>
+              <Icons.RefreshCwIcon size={14} /> Check again
+            </Button>
+          </>
+        }
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Service status" className="flex flex-wrap gap-1">
           {options.map(({ name, items }) =>
@@ -344,13 +349,13 @@ export function ServicesScreen() {
   return (
     <QueryState atom={infrastructureAtom} name="services" pending={<ServicesSkeleton />}>
       {(rows) => (
-        <section className="mx-auto grid max-w-5xl gap-7 px-3 pt-3 pb-16 @min-[720px]:px-[22px] @min-[720px]:pt-5">
+        <PageColumn kind="panels" className="grid gap-7 pb-16">
           <LiveInventory rows={rows} />
           <OAuthClients />
           <div id="service-settings" className="grid gap-3 scroll-mt-4">
             <HostSettings services checks={rows} />
           </div>
-        </section>
+        </PageColumn>
       )}
     </QueryState>
   )

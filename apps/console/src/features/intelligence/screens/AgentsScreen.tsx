@@ -9,6 +9,7 @@ import { PlusIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { humanize } from "../../../lib/humanize.ts"
@@ -56,13 +57,20 @@ export function AgentsScreen() {
               }}
               rows={rows}
               header={
-                <header className="mx-3 mt-4 flex flex-wrap items-center justify-end gap-2 @min-[720px]:mx-[22px]">
-                  {paused && <p className="mr-auto text-xs text-warning-fg">All agent runs are paused.</p>}
-                  <AgentControl paused={paused} />
-                  <Button size="sm" onClick={() => setCreating(true)}>
-                    <PlusIcon />New agent
-                  </Button>
-                </header>
+                <PageColumn kind="list">
+                  <PageHeader
+                    actions={
+                      <>
+                        <AgentControl paused={paused} />
+                        <Button size="sm" onClick={() => setCreating(true)}>
+                          <PlusIcon />New agent
+                        </Button>
+                      </>
+                    }
+                  >
+                    {paused && <p className="text-xs text-warning-fg">All agent runs are paused.</p>}
+                  </PageHeader>
+                </PageColumn>
               }
             />
           )

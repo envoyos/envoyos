@@ -11,6 +11,7 @@ import { BellIcon, ChevronRightIcon, PlugIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
@@ -49,7 +50,7 @@ export function SettingsScreen() {
   ] as const
 
   return (
-    <section className="mx-auto grid max-w-[1040px] gap-6 px-4 pt-6 pb-20 @min-[720px]:px-8 @min-[720px]:pt-9">
+    <PageColumn kind="panels" className="grid gap-6 pb-16">
       {view.area === "domains" ?
         <HostSettings /> :
         (
@@ -88,7 +89,7 @@ export function SettingsScreen() {
             </nav>
           </div>
         )}
-    </section>
+    </PageColumn>
   )
 }
 
@@ -108,21 +109,22 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
   const saved = rules.filter((item) => item.rule !== null)
   const defaults = saved.find((item) => item.app === "*" && item.category === "*")
   return (
-    <section className="mx-auto grid max-w-3xl gap-3 p-3 @min-[720px]:px-[22px] @min-[720px]:py-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid gap-1">
-          <h2 className="font-medium text-ink">Delivery rules</h2>
-          <a className="text-xs text-fg-muted hover:text-ink hover:underline" href={href("notifications")}>
-            Manage channels
-          </a>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => setEditing({ quiet: true, initial: defaults })}>
-            Quiet hours
-          </Button>
-          <Button onClick={() => setEditing({ quiet: false })}>Add rule</Button>
-        </div>
-      </header>
+    <PageColumn kind="panels" className="grid gap-3 pb-16">
+      <PageHeader
+        title="Delivery rules"
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setEditing({ quiet: true, initial: defaults })}>
+              Quiet hours
+            </Button>
+            <Button onClick={() => setEditing({ quiet: false })}>Add rule</Button>
+          </>
+        }
+      >
+        <a className="text-xs text-fg-muted hover:text-ink hover:underline" href={href("notifications")}>
+          Manage channels
+        </a>
+      </PageHeader>
       {destinations._tag === "Failure" && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-warning-fg">
           Couldn’t verify delivery channels.
@@ -213,6 +215,6 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
         />
       )}
       {clearing && <ClearRule {...clearing} close={() => setClearing(undefined)} />}
-    </section>
+    </PageColumn>
   )
 }

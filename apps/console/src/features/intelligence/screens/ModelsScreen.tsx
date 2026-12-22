@@ -5,6 +5,7 @@
  */
 import { Collection } from "../../../components/Collection.tsx"
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { ModelSetup } from "../components/ModelSetup.tsx"
@@ -34,17 +35,22 @@ export function ModelsScreen() {
         const byName = new Map(profiles.map((profile) => [profile.name, profile]))
 
         return (
-          <Collection
-            listing={{
-              ...profileList,
-              actions: (row) => {
-                const profile = byName.get(String(row.name))
+          <>
+            <PageColumn kind="list">
+              <PageHeader actions={<ModelSetup />} />
+            </PageColumn>
+            <Collection
+              listing={{
+                ...profileList,
+                actions: (row) => {
+                  const profile = byName.get(String(row.name))
 
-                return profile && <ModelSetup profile={profile} />
-              }
-            }}
-            rows={rows}
-          />
+                  return profile && <ModelSetup profile={profile} />
+                }
+              }}
+              rows={rows}
+            />
+          </>
         )
       }}
     </QueryState>

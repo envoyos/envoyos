@@ -28,6 +28,7 @@ import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { Confirm } from "../../../components/Confirm.tsx"
+import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
@@ -341,15 +342,19 @@ export function ToolFlows() {
   const [creating, create] = useState(false)
 
   return (
-    <section className="mx-3 mt-4 mb-4 grid gap-2 @min-[720px]:mx-[22px]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-medium">
-          <ClockIcon className="size-4 text-fg-muted" />Saved requests
-        </h2>
-        <Button variant="secondary" onClick={() => create(true)}>
-          <PlusIcon />New request
-        </Button>
-      </div>
+    <PageColumn kind="list" className="mb-4 grid gap-2">
+      <PageHeader
+        title={
+          <>
+            <ClockIcon className="size-4 text-fg-muted" />Saved requests
+          </>
+        }
+        actions={
+          <Button variant="secondary" onClick={() => create(true)}>
+            <PlusIcon />New request
+          </Button>
+        }
+      />
       {creating && <CreateFlow close={() => create(false)} />}
       {AsyncResult.isSuccess(list) ?
         list.value.length ?
@@ -371,6 +376,6 @@ export function ToolFlows() {
           </div>
         ) :
         <p role="status">Loading saved requests…</p>}
-    </section>
+    </PageColumn>
   )
 }

@@ -63,9 +63,11 @@ export function HostControls({ status, services, checks, host, offline, refresh,
   const [busy, wait] = useState(false)
   const [error, report] = useState("")
   const [pending, track] = useState<{ id: string; at: number }>()
+  // Older receipts stay in Revision history, so a failure from an earlier visit is not announced again.
+  const [opened] = useState(() => host?.at ?? Date.now())
 
   const receipt = host?.history.find((item) =>
-    pending ? item.id === pending.id : item.action.startsWith("configuration ")
+    pending ? item.id === pending.id : item.action.startsWith("configuration ") && item.at >= opened
   )
   const running = host?.history[0]?.phase === "running"
   const missing = pending && !receipt && host && host.at - pending.at > 90000

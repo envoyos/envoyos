@@ -3,7 +3,7 @@ import { expect } from "@playwright/test"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
-const consoleOrigin = origins.api.replace("api.", "console.")
+const consoleOrigin = origins.console
 
 previewTest("Console keeps a changed deleted-files window in the preview", async ({ page }) => {
   await page.goto(consoleOrigin + "/retention?preview=household")

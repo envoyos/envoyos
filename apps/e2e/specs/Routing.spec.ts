@@ -4,9 +4,9 @@ import { closePanel, openPanel } from "../fixtures/ConsolePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
-const home = origins.api.replace("api.", "")
-const consoleOrigin = origins.api.replace("api.", "console.")
-const share = origins.api.replace("api.", "share.")
+const home = origins.home
+const consoleOrigin = origins.console
+const share = origins.share
 
 for (
   const { app, url } of [

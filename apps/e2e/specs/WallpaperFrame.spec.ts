@@ -13,7 +13,7 @@ import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
-const homePage = origins.api.replace("api.", "")
+const homePage = origins.home
 const home = "https://home.invalid"
 const input = { api: "https://api.home.invalid", home, scripts: [] }
 

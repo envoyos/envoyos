@@ -30,9 +30,9 @@ const corePaths = [
 ]
 
 // Origins that only serve live data. A navigation to one of them never makes it the page origin.
-const services = new Set([origins.api, origins.api.replace("api.", "storage.")])
+const services = new Set([origins.api, origins.storage])
 
-const stack = new URL(origins.api.replace("api.", ""))
+const stack = new URL(origins.home)
 
 // With `TEST_PREVIEW_DEV`, the apps' Vite dev servers are stack sites too.
 const devSites = new Set(environment.previewDev ? Object.values(previewOrigins) : [])

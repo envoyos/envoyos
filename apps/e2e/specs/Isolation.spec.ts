@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test"
 import { recordLiveRequests } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
-const consoleOrigin = origins.api.replace("api.", "console.")
+const consoleOrigin = origins.console
 
 // Console's policy refuses the WebSocket probe. This spec checks the recorder, so it bypasses the page policy.
 test.use({ serviceWorkers: "block", bypassCSP: true })

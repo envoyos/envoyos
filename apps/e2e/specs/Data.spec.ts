@@ -5,7 +5,7 @@ import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 
-const consoleOrigin = origins.api.replace("api.", "console.")
+const consoleOrigin = origins.console
 
 previewTest("Console resumes one suspended service after the owner reviews it", async ({ page }) => {
   await page.goto(consoleOrigin + "/backups?preview=household")

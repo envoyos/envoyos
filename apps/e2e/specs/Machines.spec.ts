@@ -5,7 +5,7 @@ import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 
-const consoleOrigin = origins.api.replace("api.", "console.")
+const consoleOrigin = origins.console
 
 policyTest("an unknown machine shows a not-found state and keeps the owner signed in", async ({ page }) => {
   const headers = { "access-control-allow-origin": consoleOrigin, "access-control-allow-credentials": "true" }

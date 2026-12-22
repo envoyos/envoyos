@@ -3,7 +3,7 @@ import { expect } from "@playwright/test"
 import { origins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 
-const home = origins.api.replace("api.", "")
+const home = origins.home
 
 // The identity limits are 30 attempts a minute per client and cannot be lowered for one test, and exhausting them
 // would refuse every other spec from this machine. So the spec answers the ceremony itself, with the bodies the

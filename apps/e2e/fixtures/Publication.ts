@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
 import { origins } from "./Origins.ts"
+import { rebuildIndex } from "./Search.ts"
 
 export async function publicationJourney(page: Page, visitor: Page, auth: string, share: string, resourceId: string) {
   const headers = { origin: auth }
@@ -23,20 +24,8 @@ export async function publicationJourney(page: Page, visitor: Page, auth: string
   }
   const revoke = async (id: string) =>
     expect((await page.request.post(auth + "/identity/share-revoke", { headers, data: { id } })).status()).toBe(200)
-  const system = origins.api + "/system"
-  const { csrf } = await (await page.request.get(system + "/session")).json()
-  const rebuild = async () => {
-    // Publishing may advance the index during a rebuild. A conflict leaves its cursor resumable.
-    await expect.poll(async () => {
-      const response = await page.request.post(system + "/search/rebuild", {
-        headers: { origin: origins.api, "x-csrf": csrf },
-        data: { steps: 20 }
-      })
-      if (response.status() === 409) return "busy"
-      expect(response.status()).toBe(200)
-      return (await response.json()).phase
-    }).toBe("complete")
-  }
+  const { csrf } = await (await page.request.get(origins.api + "/system/session")).json()
+  const rebuild = () => rebuildIndex(page.request, csrf)
   const query = async () => {
     const result = await visitor.request.post(share + "/search", {
       headers: { origin: share },

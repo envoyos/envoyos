@@ -4,6 +4,7 @@ import { environment } from "./Environment.ts"
 import { intelligenceJourney } from "./Intelligence.ts"
 import { observeSettings } from "./Live.ts"
 import { origins } from "./Origins.ts"
+import { rebuildIndex } from "./Search.ts"
 import { searchModelJourney } from "./SearchModels.ts"
 import { workflowJourney } from "./Workflows.ts"
 
@@ -108,11 +109,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   })
   expect(denied.status()).toBe(401)
 
-  const rebuild = await request.post(system + "/search/rebuild", {
-    headers: admin,
-    data: { steps: 20 }
-  })
-  expect(await rebuild.json()).toMatchObject({ phase: "complete", failed: 0 })
+  expect(await rebuildIndex(request, session.csrf)).toMatchObject({ phase: "complete", failed: 0 })
   const global = await request.post(system + "/search", { headers: admin, data: { query: "shared" } })
   expect(await global.json()).toMatchObject({ items: [{ app: "alpha", title: "Shared only on request" }] })
   expect((await (await query(guest, "shared")).json()).count).toBe(0)

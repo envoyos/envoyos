@@ -38,7 +38,13 @@ import { canUseAccounts, serviceAppsAtom } from "../atoms/apps.ts"
 import { assignBinding, discoverTargets } from "../atoms/bindings.ts"
 import { operationsAtom } from "../atoms/tools.ts"
 import type { Binding } from "../model/binding.ts"
-import { bindingForm, BindingFormValues, type BindingSelection, listText } from "../model/bindingForm.ts"
+import {
+  bindingFields,
+  bindingForm,
+  type BindingFormValues,
+  type BindingSelection,
+  listText
+} from "../model/bindingForm.ts"
 import { AccountMark } from "./AccountMark.tsx"
 import { BindingLimits } from "./BindingLimits.tsx"
 
@@ -200,8 +206,6 @@ export function BindingDialog(
 
   // A setup ticket fixes the slot; a slot that takes several accounts gets one per account.
   const slotOf = (typed: string) => needed ? needed.slot + (needed.multiple ? "." + account : "") : typed
-  const chosenSelection = selection(slotOf(needed?.slot ?? current?.slot ?? ""))
-  const schema = chosenSelection ? bindingForm(chosenSelection, Date.now()) : BindingFormValues
   const form = useForm({
     defaultValues: {
       slot: needed?.slot ?? current?.slot ?? "",
@@ -211,7 +215,7 @@ export function BindingDialog(
       destinations: listText(policy?.destinations),
       expiresAt: policy?.expiresAt === undefined ? "" : String(policy.expiresAt)
     } satisfies BindingFormValues,
-    validators: { onChange: Schema.toStandardSchemaV1(schema) },
+    validators: { onChange: Schema.toStandardSchemaV1(bindingFields(Date.now())) },
     onSubmit: ({ value }) => {
       const values = { ...value, slot: slotOf(value.slot) }
       const chosen = selection(values.slot)

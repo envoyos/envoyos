@@ -91,6 +91,23 @@ export interface BindingSelection {
   readonly revision?: number | undefined
 }
 
+/**
+ * The dialog's text fields, checked as the owner types. The app, account, target and operations are chosen outside
+ * them, so their checks wait for `bindingForm` on submit and never block a field that shows no error.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const bindingFields = (now: number) =>
+  Schema.Struct({
+    slot,
+    daily,
+    inputFields: fields,
+    outputFields: fields,
+    destinations,
+    expiresAt: expiresAt(now)
+  })
+
 const list = (text: string) => text.trim() === "-" ? [] : Schema.decodeSync(CommaList)(text)
 
 /**
@@ -108,14 +125,7 @@ const list = (text: string) => text.trim() === "-" ? [] : Schema.decodeSync(Comm
  * @since 0.0.1
  */
 export const bindingForm = (selection: BindingSelection, now: number) =>
-  Schema.Struct({
-    slot,
-    daily,
-    inputFields: fields,
-    outputFields: fields,
-    destinations,
-    expiresAt: expiresAt(now)
-  }).pipe(
+  bindingFields(now).pipe(
     Schema.decodeTo(bind, {
       decode: SchemaGetter.transform((values) => {
         const policy = {

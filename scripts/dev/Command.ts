@@ -39,7 +39,7 @@ const compose = Effect.fn("Dev.compose")(function*(
   const api = action === "up" ? yield* address(settings.DEV_API_PORT) : undefined
   const apps = yield* Effect.forEach(
     paths,
-    (root, i) => discover(root, project + "-source-" + i, settings.HTTPS_PORT, settings.DEV_VAULT_KEY)
+    (root, index) => discover(root, project + "-source-" + index, settings.HTTPS_PORT, settings.DEV_VAULT_KEY)
   )
   if (new Set(apps.map((app) => app.slug)).size !== apps.length) {
     return yield* new DevUsage({

@@ -153,7 +153,7 @@ export const verifySchema = verify(application.id, steps)
 
   yield* serve(Effect.fnUntraced(function*(request) {
     assert.equal((yield* request("get", "workspace")).compact, true)
-    for (let i = 0; i < 20; i++) yield* request("post", "notes", { ...edit, operation: randomUUID() })
+    for (let note = 0; note < 20; note++) yield* request("post", "notes", { ...edit, operation: randomUUID() })
     const page = yield* request("get", "notes")
     assert.equal(page.items.length, 20)
     assert.ok(page.next)

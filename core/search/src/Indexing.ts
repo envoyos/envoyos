@@ -1,6 +1,6 @@
 /**
- * Per-document index writes: revision guards for out-of-order updates and deletions, embedding queue entries and
- * per-app cache generations.
+ * Per-document index writes: revision guards for out-of-order updates and deletions, links, embedding queue entries
+ * and per-app cache generations.
  *
  * @stability unstable
  * @since 0.0.1
@@ -11,11 +11,12 @@ import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { fingerprint, normalizeRecord, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
-import { documents, embeddingQueue, generations, models } from "./Schema.ts"
+import { documents, embeddingQueue, generations, links, models } from "./Schema.ts"
 
 /**
  * Applies a record and preserves deletion markers against older revisions. Content is normalized first, so only an
- * invalid `id`, `owner` or `revision` fails `InvalidRecord`, before any SQL runs.
+ * invalid `id`, `owner`, `revision` or link fails `InvalidRecord`, before any SQL runs. A changed write replaces the
+ * document's links with the record's, and a deletion removes them.
  *
  * The write locks its app's cache generation row and then its own document, with a transaction advisory lock, so
  * writers in different apps never wait on each other. The revision guard, not a global lock, stops a stale row from
@@ -80,6 +81,20 @@ export const write = Effect.fnUntraced(
       target: [documents.app, documents.kind, documents.id],
       set: incoming
     })
+
+    // The links belong to the revision just stored, so an older revision that lost the guard cannot bring one back.
+    yield* tx.delete(links).where(and(eq(links.app, key.app), eq(links.kind, key.kind), eq(links.id, key.id)))
+    const targets = deleted ? [] : row.links ?? []
+    if (targets.length) {
+      yield* tx.insert(links).values(targets.map(({ relation, target }) => ({
+        ...key,
+        relation,
+        targetApp: target.app,
+        targetKind: target.kind,
+        targetId: target.id,
+        owner: row.owner
+      }))).onConflictDoNothing()
+    }
 
     const queued = and(
       eq(embeddingQueue.app, key.app),

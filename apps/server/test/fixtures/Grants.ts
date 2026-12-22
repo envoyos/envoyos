@@ -105,6 +105,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "search.embedding_queue": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "search.embeddings": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "search.generations": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+  "search.links": ["SELECT", "INSERT", "DELETE"],
   "search.models": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "search.rebuilds": ["SELECT", "INSERT", "UPDATE"],
   "storage.blobs": ["SELECT", "INSERT", "UPDATE", "DELETE"],

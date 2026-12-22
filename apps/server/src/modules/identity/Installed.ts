@@ -27,6 +27,7 @@ import { context } from "../../platform/http/Request.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
+import { installedBacklinks } from "../workspace/Links.ts"
 import { AccessRevocations } from "./AccessRevocations.ts"
 import { sign } from "./Decision.ts"
 import { availability } from "./Discovery.ts"
@@ -248,6 +249,8 @@ const authorize = Effect.fnUntraced(
       ? yield* current(documentOperation(client, request.resource, request.payload, origins.share))
       : request.operation === "search.index"
       ? yield* current(project(client, request.resource, request.payload))
+      : request.operation === "links.read"
+      ? yield* current(installedBacklinks(client, request.resource, request.payload))
       : request.operation.startsWith("storage.")
       ? yield* current(storageOperation(client, request.operation, request.resource, request.payload))
       : yield* new Invalid({ field: "operation" })

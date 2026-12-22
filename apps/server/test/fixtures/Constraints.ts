@@ -38,6 +38,7 @@ export const openColumns: Readonly<Record<string, string>> = {
   "search.documents.kind": "each app names its own kinds",
   "search.embedding_queue.kind": "each app names its own kinds",
   "search.embeddings.kind": "each app names its own kinds",
+  "search.links.kind": "each app names its own kinds",
   "storage.moves.destination": "a provider location name",
   "storage.moves.source": "a provider location name",
   "webhooks.endpoints.destination": "a URL",

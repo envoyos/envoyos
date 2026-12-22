@@ -33,19 +33,23 @@ export const project = Effect.fn("Installed.project")(
 
     const tx = yield* CurrentTransaction
     if (yield* blocked(tx, "search", [row.id])) return false
-    const { id, revision, title, text, deleted, path } = payload
+    const { id, revision, title, text, deleted, path, links } = payload
     const content = row.grants.includes("search.content")
     yield* write(
       tx,
       { app: row.id, kind },
-      { id, revision, title, text: content ? text : "", deleted, owner: actor.id },
+      { id, revision, title, text: content ? text : "", deleted, owner: actor.id, ...(links ? { links } : {}) },
       { path: deleted ? "" : path, semantic: content && row.grants.includes("search.semantic") }
     )
     return true
   }
 )
 
-const allowed = and(
+/**
+ * Installations that may index search now: active, healthy, granted `search.index` and not blocked.
+ * @internal
+ */
+export const indexable = and(
   eq(installations.status, "active"),
   eq(installations.healthy, true),
   sql`${installations.grants} @> '["search.index"]'::jsonb and not exists (select 1 from ${blockedCapabilities} where ${blockedCapabilities.app}=${installations.id}::text and ${blockedCapabilities.capability}='search')`
@@ -58,7 +62,7 @@ const allowed = and(
 export const searchGrants = Effect.fnUntraced(function*() {
   const tx = yield* CurrentTransaction
   return yield* tx.select({ id: installations.id, revision: installations.revision }).from(installations).where(
-    allowed
+    indexable
   ).orderBy(
     installations.id
   )
@@ -75,7 +79,7 @@ export const installedProviders = Effect.gen(function*() {
     revision: installations.revision,
     origin: installations.origin,
     release: installations.release
-  }).from(installations).where(allowed).orderBy(installations.id)
+  }).from(installations).where(indexable).orderBy(installations.id)
   return rows.flatMap((row) => (row.release.manifest.resources ?? []).map(({ name: kind }): Provider => {
     const app = row.id
     const scope = and(eq(documents.app, app), eq(documents.kind, kind), eq(documents.deleted, false))
@@ -107,7 +111,7 @@ export const installedProviders = Effect.gen(function*() {
         ).where(
           and(
             scope,
-            allowed,
+            indexable,
             eq(installations.revision, row.revision),
             inArray(documents.id, ids),
             eq(documents.owner, viewer.owner)

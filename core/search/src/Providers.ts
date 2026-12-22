@@ -14,7 +14,7 @@ const path = Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z
 const content = Schema.String.check(Schema.makeFilter((value) => !value.includes("\0")))
 
 /**
- * Schema for a provider revision, including deletions.
+ * Schema for a provider revision, including deletions. `links` replaces the links of the earlier revision.
  *
  * @stability unstable
  * @category schemas
@@ -26,7 +26,13 @@ export const RecordInput = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   title: content.check(Schema.isMaxLength(1024)),
   text: content.check(Schema.isMaxLength(65536)),
-  deleted: Schema.optionalKey(Schema.Boolean)
+  deleted: Schema.optionalKey(Schema.Boolean),
+  links: Schema.optionalKey(
+    Schema.Array(Schema.Struct({
+      relation: key,
+      target: Schema.Struct({ app: key, kind: key, id: Schema.NonEmptyString.check(Schema.isMaxLength(256)) })
+    })).check(Schema.isMaxLength(256))
+  )
 })
 
 /**

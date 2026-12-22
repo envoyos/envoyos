@@ -1,5 +1,5 @@
 /**
- * Revisioned documents, deletion markers, embedding models and their queued and stored vectors.
+ * Revisioned documents, deletion markers, links between records, embedding models and their queued and stored vectors.
  *
  * @stability unstable
  * @since 0.0.1
@@ -63,6 +63,29 @@ export const documents = searchSchema.table("documents", {
   index("search_scope").on(r.owner, r.app, r.kind),
   index("search_terms").using("gin", sql`to_tsvector('english', ${r.title} || ' ' || ${r.body})`),
   index("search_title").using("gin", sql`${r.title} gin_trgm_ops`)
+])
+
+/**
+ * The links of each document's current revision, from its source `(app, kind, id)` to a target reference. `target_app`
+ * is the target's manifest id, so a link survives the target's reinstall. A write replaces a document's rows under its
+ * revision guard, and a deletion marker keeps none.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const links = searchSchema.table("links", {
+  ...key(),
+  relation: text().notNull(),
+  targetApp: text("target_app").notNull(),
+  targetKind: text("target_kind").notNull(),
+  targetId: text("target_id").notNull(),
+  owner: text().notNull()
+}, (r) => [
+  primaryKey({ columns: [r.app, r.kind, r.id, r.relation, r.targetApp, r.targetKind, r.targetId, r.owner] }),
+  index("links_target").on(r.targetApp, r.targetKind, r.targetId, r.owner),
+  foreignKey({ columns: [r.app, r.kind, r.id], foreignColumns: [documents.app, documents.kind, documents.id] })
+    .onDelete("cascade")
 ])
 
 /**

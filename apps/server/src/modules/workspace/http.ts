@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { links } from "@envoyos/api/Links"
 import { SessionActor } from "@envoyos/api/Security"
 import { publicSearch, systemSettings, workspaceGroup, workspaceSearch } from "@envoyos/api/Settings"
 import { workspaceMaintenance } from "@envoyos/api/Workspace"
@@ -12,7 +13,8 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
-import { Conflict, Forbidden, FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import { parse } from "@envoyos/sdk/Resource"
 import { search } from "@envoyos/search/Documents"
 import { activate, add, coverage } from "@envoyos/search/Models"
 import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
@@ -20,7 +22,7 @@ import { flags as evaluateFlags, publicSearchEnabled } from "@envoyos/settings/F
 import { read } from "@envoyos/settings/Settings"
 import { reset, write } from "@envoyos/settings/Writes"
 import { desc } from "drizzle-orm"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { HttpEffect, HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -33,6 +35,7 @@ import * as WorkspaceFailure from "./Failure.ts"
 import { infrastructure } from "./Infrastructure.ts"
 import { installationStatus, requestInstallationChange } from "./Installation.ts"
 import { installedProviders, rebuildSources, searchGrants } from "./InstalledSearch.ts"
+import { backlinks } from "./Links.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 import { changeCapability, changeQuota, changeSchedule, workloads } from "./Workloads.ts"
@@ -208,6 +211,32 @@ export const ownerSearch = (apps: ReadonlyArray<string>) => {
   )
 
   return { group, layer }
+}
+
+/**
+ * Builds the owner's backlinks for Home.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const ownerLinks = (apps: ReadonlyArray<string>) => {
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(links),
+    "links",
+    (handlers) =>
+      handlers.handle(
+        "backlinks",
+        Effect.fnUntraced(function*({ query }) {
+          const target = parse(query.ref)
+          if (Option.isNone(target)) return yield* new Invalid({ field: "ref" })
+
+          return yield* transact(apps, backlinks(target.value, query))
+        }, searchFailure)
+      )
+  )
+
+  return { group: links, layer }
 }
 
 /**

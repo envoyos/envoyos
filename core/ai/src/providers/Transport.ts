@@ -130,9 +130,26 @@ const refusal = (status: number): AIError["reason"] => {
 }
 
 /**
+ * The streaming options of {@link dispatch}. `idle` is the longest wait, in milliseconds, for the response headers and
+ * for each later chunk.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Streaming {
+  readonly onText: (text: string) => Effect.Effect<void>
+  readonly idle: number
+}
+
+// The prompt may have reached the provider, so a stall is `Unknown`, never a free `Unavailable`.
+const stalled = (idle: number) => reject("Unknown", "The provider sent nothing for " + idle / 1000 + " seconds.")
+
+/**
  * Consume one complete JSON response or one ordered stream of SSE records.
  * Fails with `Unavailable` only when the provider provably did no work, so a fallback cannot duplicate a charge.
- * A refused request carries the provider's sanitized explanation as `detail`.
+ * A refused request carries the provider's sanitized explanation as `detail`. A stream fails with `Unknown` when it
+ * waits longer than `idle` for the headers or for a chunk. The caller bounds the whole call.
  * `usage` holds the billable counts reported so far, also when the response is then rejected or cut off.
  *
  * @stability unstable
@@ -145,10 +162,15 @@ export const dispatch = Effect.fnUntraced(
     input: GatewayRequest,
     checks: Effect.Success<ReturnType<typeof validators>>,
     usage: Ref.Ref<Counts | undefined>,
-    onText?: ((text: string) => Effect.Effect<void>) | undefined
+    streaming?: Streaming | undefined
   ) {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
-    const response = yield* client.execute(request)
+    const response = yield* streaming ?
+      client.execute(request).pipe(Effect.timeoutOrElse({
+        duration: streaming.idle,
+        orElse: () => Effect.fail(stalled(streaming.idle))
+      })) :
+      client.execute(request)
 
     if (response.status < 200 || response.status >= 300) {
       const prompts = [input.prompt, ...input.batch?.inputs ?? []]
@@ -156,13 +178,16 @@ export const dispatch = Effect.fnUntraced(
       return yield* reject(refusal(response.status), yield* explain(response, [...credentials(request), ...prompts]))
     }
 
-    const output = collector(input, checks, Boolean(onText))
+    const output = collector(input, checks, Boolean(streaming))
     const bytes = bounded(response.stream)
     const accept = (raw: string) =>
       output.accept(raw).pipe(Effect.ensuring(Effect.suspend(() => Ref.set(usage, output.usage()))))
 
-    if (onText) {
+    if (streaming) {
+      const { onText, idle } = streaming
+
       yield* bytes.pipe(
+        Stream.timeoutOrElse({ duration: idle, orElse: () => Stream.fail(stalled(idle)) }),
         Stream.decodeText(),
         Stream.splitLines,
         Stream.runForEach(Effect.fnUntraced(function*(line) {
@@ -185,7 +210,8 @@ export const dispatch = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-  // A generation can wait minutes for its first byte. The gateway bounds it with the profile's timeout.
+  // A generation can wait minutes for its first byte. The gateway bounds it: the profile's timeout for one reply, the
+  // idle timeout and an overall ceiling for a stream.
   Effect.provideService(ResponseTimeout, "10 minutes"),
   Effect.mapError((error) => error instanceof AIError ? error : reject(unsent(error) ? "Unavailable" : "Unknown")),
   outside("ai.dispatch")

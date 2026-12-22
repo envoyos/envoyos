@@ -47,7 +47,7 @@ export const fixtureVector = (text: string, size: number) => {
 
 /**
  * A loopback provider. Model names choose failures: `missing` answers 404 with an OpenAI error body, `busy` answers
- * 429, `down` answers 503, `embed-short` returns one
+ * 429, `down` answers 503, `steady` streams four chunks 150 ms apart, `embed-short` returns one
  * vector fewer than its inputs and `embed-long` returns vectors one element longer than requested. `embeddings` lists
  * the inputs and requested size of every embedding call.
  *
@@ -95,6 +95,27 @@ export const receiver = Effect.gen(function*() {
 
       if (stream) {
         response.writeHead(200, { "content-type": "text/event-stream" })
+
+        // Four chunks 150 ms apart: slower in total than a short timeout, but never silent for long.
+        if (model === "steady") {
+          let sent = 0
+          const tick = setInterval(() => {
+            sent += 1
+
+            if (sent <= 4) {
+              response.write("data: {\"choices\":[{\"delta\":{\"content\":\"Part\"}}]}\n\n")
+              return
+            }
+
+            clearInterval(tick)
+            response.end(
+              "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":4}}\n\ndata: [DONE]\n\n"
+            )
+          }, 150)
+
+          response.on("close", () => clearInterval(tick))
+          return
+        }
 
         // A metered stream reports its usage first, as Anthropic's message_start does, and then stops sending.
         if (model === "metered") {

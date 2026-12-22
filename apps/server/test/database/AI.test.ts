@@ -777,6 +777,37 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       }).pipe(Effect.provide([runtime, services]))
     }))
 
+  it.effect("bounds a stream by its silences, so a steady stream outlasts the timeout and a stalled one settles", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        // Real time: the fixture sends on wall-clock timers.
+        yield* Models.configure(actor, { ...profile, model: "steady", timeoutMs: 400 })
+
+        const steady = yield* stream(actor, "alpha", prompt()).pipe(Stream.runCollect)
+
+        assert.deepEqual(steady.map((event) => event.type), ["started", "text", "text", "text", "text", "completed"])
+
+        // The metered stream reports 5 input and 1 output tokens, then goes silent.
+        yield* Models.configure(actor, { ...profile, revision: 1, model: "metered", timeoutMs: 400 })
+
+        const stalled = yield* stream(actor, "alpha", prompt()).pipe(Stream.runCollect)
+
+        assert.deepInclude(stalled.at(-1), {
+          type: "failed",
+          reason: "Unknown",
+          charge: "settled",
+          detail: "The provider sent nothing for 0.4 seconds."
+        })
+        assert.containsSubset((yield* Budgets.usage(actor)).find((row) => row.model === "metered"), {
+          reason: "Unknown",
+          cost: 6
+        })
+      }).pipe(Effect.provide([runtime, services]), TestClock.withLive)
+    }))
+
   it.effect("rechecks source authorization after ranking and switches only complete model indexes", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

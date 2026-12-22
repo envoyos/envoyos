@@ -182,10 +182,11 @@ const run = Effect.fnUntraced(function*(
 
   const usage = yield* Ref.make<Counts | undefined>(undefined)
 
-  return yield* dispatch(request, input, checks, usage, stream ? () => Effect.void : undefined).pipe(
-    Effect.provideService(FetchHttpClient.Fetch, forward),
-    Effect.provide(settings)
-  )
+  return yield* dispatch(request, input, checks, usage, stream ? { onText: () => Effect.void, idle: 10000 } : undefined)
+    .pipe(
+      Effect.provideService(FetchHttpClient.Fetch, forward),
+      Effect.provide(settings)
+    )
 })
 
 layer(receiver)("Model adapters", (it) => {

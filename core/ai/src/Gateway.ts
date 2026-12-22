@@ -41,6 +41,9 @@ const settle = (...input: Parameters<typeof finish>) =>
 
 type Candidate = { readonly profile: Profile; readonly input: GatewayRequest }
 
+// The longest a stream may run, in milliseconds: the largest profile timeout. Charge reviews wait past it.
+const ceiling = 600000
+
 // Try each candidate in order. Only a failure that provably billed nothing moves on, so fallback never charges twice.
 const attempt = Effect.fnUntraced(function*(
   principal: Principal,
@@ -102,9 +105,17 @@ const attempt = Effect.fnUntraced(function*(
         }) :
         undefined
 
+      // A stream may run long while it keeps sending, so its profile timeout bounds each silence instead.
+      const limit = profile.timeoutMs ?? 60000
+      const streaming = onText && { onText, idle: limit }
+      const total = streaming ? ceiling : limit
+
       const response = yield* Effect.exit(restore(
-        dispatch(prepared.success, input, checks, usage, onText).pipe(
-          Effect.timeout(profile.timeoutMs ?? 60000),
+        dispatch(prepared.success, input, checks, usage, streaming).pipe(
+          Effect.timeoutOrElse({
+            duration: total,
+            orElse: () => Effect.fail(reject("Unknown", "The reply took longer than " + total / 1000 + " seconds."))
+          }),
           Effect.withSpan("AI.dispatch", {
             kind: "client",
             attributes: { app, provider: profile.provider, attempt: index, operation: row.id, revision: row.revision }

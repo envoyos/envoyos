@@ -3,17 +3,19 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { DeploymentRequest, HostStatus, Managed, Request, Review } from "@envoyos/protocol/Agent"
+import type { HostStatus, Managed, Request, Review } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import { useForm } from "@tanstack/react-form"
 import { useRouteContext } from "@tanstack/react-router"
-import { Option } from "effect"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
@@ -21,10 +23,13 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { applicationsAtom } from "../atoms/applications.ts"
 import { hostStatusAtom, manageHost } from "../atoms/host.ts"
+import { type HostAction, hostActionDescriptions, hostActionLabels } from "../model/hostActions.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
+import { slugConfirmForm } from "../model/slugConfirmForm.ts"
 import { SettingsForm } from "./ApplicationSettings.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
@@ -36,20 +41,6 @@ type App = typeof Managed.Type
 type Plan = typeof Review.Type
 type Command = typeof Request.Type
 type Send = (request: Command) => void
-type HostAction = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline">
-const labels = {
-  start: "Start",
-  stop: "Pause",
-  restart: "Restart",
-  repair: "Repair",
-  enable: "Enable",
-  disable: "Disable",
-  remove: "Uninstall",
-  purge: "Delete permanently",
-  configure: "Save settings",
-  export: "Export database"
-}
-
 function ActionDialog({ app, action, send, disabled, close }: {
   app: App
   action: HostAction
@@ -57,18 +48,28 @@ function ActionDialog({ app, action, send, disabled, close }: {
   disabled: boolean
   close: () => void
 }) {
-  const [confirm, setConfirm] = useState("")
   const { id, slug, revision } = app
   const target = { id, slug, revision }
+  const purge = useForm({
+    defaultValues: { confirm: "" },
+    validators: action === "purge" ? { onChange: Schema.toStandardSchemaV1(slugConfirmForm(slug)) } : {},
+    onSubmit: () => {
+      if (disabled) return
+
+      if (action === "purge") send({ ...target, action, confirm: slug })
+      else if (action !== "configure") send({ ...target, action })
+      close()
+    }
+  })
   const header = (
     <DialogHeader>
-      <DialogTitle>{labels[action]} ({humanize(slug)})</DialogTitle>
+      <DialogTitle>{hostActionLabels[action]} ({humanize(slug)})</DialogTitle>
     </DialogHeader>
   )
-  const footer = (ready: boolean) => (
+  const footer = (
     <DialogFooter>
       <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-      <Button type="submit" disabled={disabled || !ready}>{labels[action]}</Button>
+      <Button type="submit" disabled={disabled}>{hostActionLabels[action]}</Button>
     </DialogFooter>
   )
 
@@ -83,13 +84,13 @@ function ActionDialog({ app, action, send, disabled, close }: {
           close()
         }}
       >
-        {({ inputs, canSubmit }) => (
+        {({ inputs }) => (
           <>
             {header}
             <DialogBody>
               <div className="grid gap-3 text-sm">{inputs}</div>
             </DialogBody>
-            {footer(canSubmit)}
+            {footer}
           </>
         )}
       </SettingsForm>
@@ -98,50 +99,41 @@ function ActionDialog({ app, action, send, disabled, close }: {
 
   return (
     <form
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        if (disabled) return
-        if (action === "purge") {
-          if (confirm !== slug) return
-          send({ ...target, action, confirm: slug })
-        } else send({ ...target, action })
-        close()
+        void purge.handleSubmit()
       }}
     >
       {header}
       <DialogBody>
         <div className="grid gap-3 text-sm">
-          {action === "purge" ?
-            (
-              <label>
-                {"This permanently deletes " +
-                  (app.static
-                    ? "the host files."
-                    : "the database, app recovery points and host files. Core retires this app's files and cancels pending uploads. Backups remain.")}
-                {" "}
-                Type {slug} to confirm.<Input value={confirm} onChange={(event) => setConfirm(event.target.value)} />
-              </label>
-            ) :
-            action === "remove" ?
-            app.static
-              ? "Remove the static site from the edge."
-              : "Remove the container and revoke grants. Keep the database and stored files for reinstall." :
-            action === "disable" ?
-            app.static
-              ? "Stop serving the static site."
-              : "Revoke access, stop the app and remove its route. The database stays in place." :
-            action === "export" ?
-            "Create a private database download for 15 minutes. Stored files are separate." :
-            action === "repair"
-            ? "Pull the approved image again and check the route and health."
-            : action === "restart"
-            ? "Restart the current version with its saved settings. No update or migration will run."
-            : action === "stop"
-            ? "Pause this workload and close its route. Keep the installation and its permissions."
-            : app.origin}
+          <p>{hostActionDescriptions[action](app)}</p>
+          {action === "purge" && (
+            <purge.Field name="confirm">
+              {(field) => {
+                const error = fieldError(field.state.meta)
+
+                return (
+                  <Field invalid={!!error}>
+                    <FieldLabel>Type {slug} to confirm</FieldLabel>
+                    <Input
+                      value={field.state.value}
+                      autoComplete="off"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
+                    {error && <FieldError role="alert">{error}</FieldError>}
+                  </Field>
+                )
+              }}
+            </purge.Field>
+          )}
         </div>
       </DialogBody>
-      {footer(action !== "purge" || confirm === slug)}
+      {footer}
     </form>
   )
 }
@@ -183,7 +175,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
       <div className="flex flex-wrap gap-2">
         {actions.filter((item) => !app.static || item !== "export").map((item) => (
           <Button key={item} size="sm" variant="secondary" disabled={disabled} onClick={() => choose(item)}>
-            {item === "configure" ? "Settings" : labels[item]}
+            {item === "configure" ? "Settings" : hostActionLabels[item]}
           </Button>
         ))}
         {app.exportUntil > Date.now() && (

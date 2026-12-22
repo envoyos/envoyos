@@ -29,7 +29,7 @@ import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { applicationAtom } from "../atoms/applications.ts"
 import { restoring } from "../model/installation.ts"
-import { pointConfirmForm } from "../model/pointConfirmForm.ts"
+import { slugConfirmForm } from "../model/slugConfirmForm.ts"
 import { RestoreStatus } from "./RestoreStatus.tsx"
 
 type Props = { host: typeof Agent.Type; disabled: boolean; send: (request: typeof Request.Type) => void }
@@ -102,7 +102,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
       (snapshot || host.points?.some((row) => row.id === id && row.point === selection.point.point))
   const form = useForm({
     defaultValues: { confirm: "" },
-    validators: snapshot ? {} : { onChange: Schema.toStandardSchemaV1(pointConfirmForm(slug)) },
+    validators: snapshot ? {} : { onChange: Schema.toStandardSchemaV1(slugConfirmForm(slug)) },
     onSubmit: () => {
       if (disabled || !current) return
 

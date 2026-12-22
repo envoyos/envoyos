@@ -12,7 +12,7 @@ export type MeterProps = WithClass<Omit<ComponentProps<typeof MeterRoot>, "child
   readonly dangerAt?: number
 }
 
-/** A reading, not a task: reply budget used, posts left, capture age. Colour follows the thresholds. */
+/** A reading, not a task: storage used, quota left, backup age. Colour follows the thresholds. */
 export function Meter({
   label,
   showValue = true,

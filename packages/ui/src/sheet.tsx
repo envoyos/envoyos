@@ -16,7 +16,7 @@ import {
 import { cn } from "./lib/cn.ts"
 
 /**
- * Sheet is shadcn's name for a side panel. tide's Drawer already is one (any edge, drag to dismiss,
+ * Sheet is shadcn's name for a side panel. The kit's Drawer already is one (any edge, drag to dismiss,
  * stacking, focus trap), so Sheet only changes the defaults to suit panels: it opens from the right,
  * has a close button and no grabber, and its sides come in widths.
  */

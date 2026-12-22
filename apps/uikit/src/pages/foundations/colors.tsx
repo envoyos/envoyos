@@ -55,7 +55,7 @@ const LINES = [
 ]
 
 const SOFT = [
-  colorToken("Beige", "--color-beige"),
+  colorToken("Flat surface", "--color-surface-flat"),
   colorToken("Pill", "--color-pill"),
   colorToken("Outline", "--color-outline")
 ]

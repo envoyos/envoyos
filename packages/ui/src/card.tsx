@@ -17,7 +17,7 @@ export const cardVariants = cva("relative flex flex-col rounded-xl text-fg", {
     variant: {
       elevated: "panel-surface bg-panel shadow-card [--surface:var(--color-panel)]",
       outline: "bg-bg shadow-hairline [--surface:var(--color-bg)]",
-      flat: "bg-beige [--surface:var(--color-beige)]",
+      flat: "bg-surface-flat [--surface:var(--color-surface-flat)]",
       field: "bg-field [--surface:var(--color-field)]"
     },
     interactive: {

@@ -114,7 +114,7 @@ export function InputAddon({ className, ...props }: ComponentProps<"span">) {
     <span
       {...props}
       className={cn(
-        // Pulled toward a neighbouring input so `https://` and `tide.so` read as one value.
+        // Pulled toward a neighbouring input so `https://` and `example.com` read as one value.
         "shrink-0 whitespace-nowrap text-fg-subtle select-none first:ps-1 last:pe-1 [&:has(+input)]:-me-1.5 [input+&]:-ms-1.5",
         className
       )}

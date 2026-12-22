@@ -15,7 +15,7 @@ import { cn, type WithClass, type WithNode } from "./lib/cn.ts"
 export const accordionVariants = cva("flex w-full flex-col", {
   variants: {
     variant: {
-      /** FAQ style: each item a beige pill that warms when open. */
+      /** FAQ style: each item a flat pill that darkens a step when open. */
       cards: "gap-2.5",
       /** Settings style: one card, rows divided; a step above the page in dark. */
       grouped: "overflow-hidden rounded-xl panel-surface bg-panel shadow-card [--surface:var(--color-panel)]",
@@ -48,7 +48,7 @@ export function AccordionItem({
       {...props}
       className={cn(
         "transition-colors duration-200",
-        "group-data-[variant=cards]/accordion:rounded-xl group-data-[variant=cards]/accordion:bg-beige group-data-[variant=cards]/accordion:data-open:bg-pill",
+        "group-data-[variant=cards]/accordion:rounded-xl group-data-[variant=cards]/accordion:bg-surface-flat group-data-[variant=cards]/accordion:data-open:bg-pill",
         "group-data-[variant=grouped]/accordion:[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]",
         "group-data-[variant=plain]/accordion:border-b group-data-[variant=plain]/accordion:border-hairline",
         className

@@ -21,7 +21,7 @@ export const toggleVariants = cva(
           "bg-action shadow-hairline hover:bg-control-hover data-pressed:bg-accent-50 data-pressed:text-accent-700 data-pressed:shadow-[inset_0_0_0_1px_var(--color-accent-200)]",
         solid: "data-pressed:bg-ink data-pressed:text-on-ink data-pressed:hover:bg-ink-hover",
         /*
-         * The icon is the state: outlined when off, filled in the tone when on, the way X's like works.
+         * The icon is the state: outlined when off, filled in the tone when on, like a favourite.
          * The icon sinks while held and springs back with an overshoot only when the press turns it on,
          * a transition rather than a keyframe so a toggle that mounts pressed doesn't pop.
          */

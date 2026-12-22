@@ -54,7 +54,7 @@
   --color-hover: rgb(0 0 0 / 0.05);
   --color-pressed: rgb(0 0 0 / 0.1);
 
-  --color-beige: #f8f8fa;
+  --color-surface-flat: #f8f8fa;
   --color-pill: #f1f1f2;
   --color-pill-hover: #e8e8ea;
   --color-outline: #777a87;
@@ -91,7 +91,6 @@
   --color-info-tint: #e8f4ff;
   --color-info-solid: #0b6fd6;
 
-  --color-x-link: #0f6fb3;
 
   --color-sky: #4dafff;
   --color-leaf: #44c67f;
@@ -325,5 +324,4 @@
   --color-accent-800: color-mix(in srgb, var(--swatch) 36%, var(--color-fg));
   --color-accent-solid: color-mix(in srgb, var(--swatch) 52%, black);
   --color-accent-solid-hover: color-mix(in srgb, var(--swatch) 44%, black);
-  --color-x-link: var(--color-accent-700);
 }

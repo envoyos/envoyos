@@ -64,7 +64,7 @@ export interface TimePickerProps {
   readonly className?: string
 }
 
-// A bar as long as `share` of its track: the same mark as the schedule dialog's best times.
+// A bar as long as `share` of its track, so an option can show how good a time is at a glance.
 function Shade({ share }: { readonly share: number }) {
   const fill = useMemo(() => ({ width: `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%` }), [share])
   return (

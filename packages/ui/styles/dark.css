@@ -44,7 +44,7 @@
   --color-hover: rgb(255 255 255 / 0.06);
   --color-pressed: rgb(255 255 255 / 0.1);
 
-  --color-beige: #18191d;
+  --color-surface-flat: #18191d;
   --color-pill: #1c1d20;
   --color-pill-hover: #28292b;
   --color-outline: #737684;
@@ -79,7 +79,6 @@
   --color-info-fg: #a9e2fb;
   --color-info-tint: rgb(64 156 255 / 0.15);
   --color-info-solid: #1f78dd;
-  --color-x-link: #1d9bf0;
   --color-chart-1: #9099ff;
   --color-chart-2: #d95926;
   --color-chart-3: #56c4b2;

@@ -24,7 +24,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_DIR: research/scratchpad/distribution
+  # Git and the Docker build context both ignore dist/, so the release files never reach a commit or an image.
+  RELEASE_DIR: dist/release
   RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
   TAP: ${{ vars.HOMEBREW_TAP || 'envoy1084/homebrew-tap' }}
 

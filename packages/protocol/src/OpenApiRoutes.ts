@@ -7,7 +7,8 @@ import { Result, Schema } from "effect"
 
 import type { ImportApi, Route } from "./OpenApi.ts"
 
-const object = (v: unknown): v is Schema.JsonObject => !!v && typeof v === "object" && !Array.isArray(v)
+const object = (value: unknown): value is Schema.JsonObject =>
+  !!value && typeof value === "object" && !Array.isArray(value)
 const safe = (name: string) =>
   /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,95}$/.test(name) && !Object.hasOwn(Object.prototype, name) && name !== "prototype"
 const methods = Schema.is(Schema.Literals(["GET", "POST", "PUT", "PATCH", "DELETE"]))
@@ -93,7 +94,7 @@ function shape(
     }
     const out: Record<string, Schema.Json> = { type }
     if (schema.nullable === true) out.nullable = true
-    if (Array.isArray(schema.enum) && schema.enum.every((v) => v === null || typeof v !== "object")) {
+    if (Array.isArray(schema.enum) && schema.enum.every((entry) => entry === null || typeof entry !== "object")) {
       out.enum = schema.enum
     }
     for (const key of ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"]) {
@@ -130,7 +131,8 @@ function authHeader(doc: Schema.JsonObject, security: unknown): Result.Result<st
     const scheme = yield* resolve(doc, schemes[names[0]])
     if (scheme.type === "oauth2" || scheme.type === "openIdConnect") {
       const required = security[0][names[0]]
-      const valid = (s: unknown): s is string => typeof s === "string" && /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/.test(s)
+      const valid = (scope: unknown): scope is string =>
+        typeof scope === "string" && /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/.test(scope)
       if (!Array.isArray(required) || required.length > 256 || !required.every(valid)) {
         return yield* invalid("Scopes")
       }
@@ -176,7 +178,7 @@ function compile(
     if (item.servers || op.servers) return yield* invalid("ServerOverride")
     if (
       !/^\/[a-zA-Z0-9._~{}:/-]*$/.test(path) || path.includes("//") ||
-      path.split("/").some((p) => p === "." || p === "..")
+      path.split("/").some((segment) => segment === "." || segment === "..")
     ) return yield* invalid("Path")
     const id = String(
       op.operationId ?? method.toLowerCase() + "_" + path.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "")
@@ -314,14 +316,17 @@ export function selectRoutes(input: typeof ImportApi.Type, oauth = false) {
     const selected = routes.filter((route) => input.selected.includes(route.id))
     if (
       !selected.length || selected.length !== input.selected.length ||
-      new Set(selected.map((r) => r.auth).filter(Boolean)).size > 1
+      new Set(selected.map((route) => route.auth).filter(Boolean)).size > 1
     ) return yield* invalid("Selection")
     if (oauth) {
       if (
-        input.key || !selected.some((r) => r.auth === "Authorization") ||
-        new Set(selected.flatMap((r) => r.oauth ? [r.oauth.scheme] : [])).size > 1
+        input.key || !selected.some((route) => route.auth === "Authorization") ||
+        new Set(selected.flatMap((route) => route.oauth ? [route.oauth.scheme] : [])).size > 1
       ) return yield* invalid("OAuthScheme")
-    } else if (selected.some((r) => r.oauth || !!r.auth && !input.key) || input.key && !selected.some((r) => r.auth)) {
+    } else if (
+      selected.some((route) => route.oauth || !!route.auth && !input.key) ||
+      input.key && !selected.some((route) => route.auth)
+    ) {
       return yield* invalid("Credential")
     }
     return {
@@ -341,7 +346,10 @@ function accepts(field: Schema.JsonObject, json: Schema.Json): boolean {
   if (field.type === "object") {
     if (!object(json) || !object(field.properties)) return false
     const properties = field.properties
-    if (Array.isArray(field.required) && field.required.some((k) => typeof k !== "string" || !Object.hasOwn(json, k))) {
+    if (
+      Array.isArray(field.required) &&
+      field.required.some((key) => typeof key !== "string" || !Object.hasOwn(json, key))
+    ) {
       return false
     }
     return Object.entries(json).every(([key, value]) =>
@@ -353,7 +361,7 @@ function accepts(field: Schema.JsonObject, json: Schema.Json): boolean {
   if (field.type === "array") {
     const item = field.items
     return Array.isArray(json) && object(item) && json.length >= Number(field.minItems ?? 0) &&
-      json.length <= Number(field.maxItems ?? Infinity) && json.every((x) => accepts(item, x))
+      json.length <= Number(field.maxItems ?? Infinity) && json.every((element) => accepts(item, element))
   }
   if (typeof json === "number") {
     return (field.type === "number" || field.type === "integer" && Number.isInteger(json)) && Number.isFinite(json) &&

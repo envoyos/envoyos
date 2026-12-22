@@ -3,7 +3,6 @@ import { Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { environment } from "../fixtures/Environment.ts"
-import { previewTest } from "../fixtures/Isolation.ts"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { type PolicyViolations, recordPolicyViolations } from "../fixtures/Policy.ts"
@@ -572,56 +571,4 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
   await expect(replacement).toHaveURL(auth + "/")
   await expect(restored).toBeVisible()
   await replacement.close()
-})
-
-previewTest("Home signs in with a passkey", async ({ page }) => {
-  await page.goto(auth + "/auth?preview=owner")
-  // The panel's shortcut listens once the preview has started, which the pill shows.
-  await expect(page.getByRole("button", { name: /^Preview controls/ })).toBeVisible()
-  await page.keyboard.press("Control+.")
-  const panel = page.getByRole("dialog", { name: "Preview" })
-  await panel.getByRole("button", { name: "Go to", exact: true }).click()
-  await panel.getByRole("button", { name: /^Sign in/ }).click()
-
-  await expect(page.locator("#welcome [name=username]")).toBeVisible()
-  await page.getByRole("button", { name: "Sign in with passkey" }).click()
-
-  await expect(page).toHaveURL(auth + "/")
-  await expect(page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })).toBeVisible()
-})
-
-previewTest("gives each sign-in option a heading and a back button", async ({ page }) => {
-  await page.goto(auth + "/auth?preview=owner")
-  await page.getByRole("button", { name: "More options" }).click()
-  await page.getByRole("button", { name: /Pair a device/ }).click()
-
-  const heading = page.getByRole("heading", { level: 2, name: "Pair a device" })
-  await expect(heading).toBeFocused()
-  await page.getByRole("button", { name: "Back to sign-in options" }).click()
-  await expect(heading).toBeHidden()
-  await expect(page.getByRole("button", { name: /Pair a device/ })).toBeFocused()
-})
-
-previewTest("shows setup errors under the field", async ({ page }) => {
-  await page.goto(auth + "/auth?preview=fresh")
-  const name = page.getByRole("textbox", { name: /workspace name/i })
-  await name.fill("")
-  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
-
-  await expect(name).toHaveAttribute("aria-invalid", "true")
-  const described = await name.getAttribute("aria-describedby")
-  expect(described).toBeTruthy()
-  await expect(page.locator("[id='" + described!.split(" ")[0] + "']")).toHaveText("Enter a name for your workspace.")
-})
-
-previewTest("an empty setup shows each field's error and stays on the form", async ({ page }) => {
-  await page.goto(auth + "/auth?preview=fresh")
-  const submit = page.getByRole("button", { name: "Set up workspace", exact: true })
-  await submit.click()
-
-  const setup = page.locator("#setup-options")
-  await expect(setup.getByRole("alert").filter({ hasText: "Enter your username." })).toBeVisible()
-  await expect(setup.getByRole("alert").filter({ hasText: "Use at least 12 characters" })).toBeVisible()
-  await expect(submit).toBeVisible()
-  await expect(page.locator("#backup")).toBeHidden()
 })

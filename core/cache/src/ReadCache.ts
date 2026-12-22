@@ -58,9 +58,11 @@ const make = Effect.gen(function*() {
 
   const prefix = (operation: Operation, app: string) =>
     "workspace:" + environment + ":" + encodeURIComponent(app) + ":" + operation + ":v1:"
+
   const stats = Effect.gen(function*() {
     const size = (yield* Cache.size(caches.settings)) + (yield* Cache.size(caches.search)) +
       (yield* Cache.size(caches["search.query-vector"]))
+
     return {
       profile,
       ...counts,
@@ -83,6 +85,7 @@ const make = Effect.gen(function*() {
       }),
       1
     )
+
     yield* Metric.update(
       Metric.gauge("platform_cache_hit_percent"),
       100 * (counts.hits + counts.remoteHits) / (counts.hits + counts.misses)
@@ -99,6 +102,7 @@ const make = Effect.gen(function*() {
       const policy = policies[operation]
 
       if (!(yield* Cache.has(cache, key)) && (yield* Cache.size(cache)) >= policy.capacity) counts.evictions++
+
       const cell = yield* Cache.get(cache, key)
       if (cell.loading) counts.waits++
 
@@ -108,6 +112,7 @@ const make = Effect.gen(function*() {
       const fill = Effect.gen(function*() {
         counts.misses++
         cell.loading = true
+
         const raw = remote ? yield* remote.get(key).pipe(Effect.catch(remoteFailure)) : undefined
         if (raw !== null && raw !== undefined) {
           const now = yield* Clock.currentTimeMillis
@@ -148,6 +153,7 @@ const make = Effect.gen(function*() {
             Effect.catch(remoteFailure)
           )
         }
+
         return value
       }).pipe(Effect.ensuring(Effect.sync(() => {
         cell.loading = false
@@ -161,6 +167,7 @@ const make = Effect.gen(function*() {
           // The key covers the operation and arguments, so every reader of this cell passes the same schema.
           return cell.stored.value as A
         }
+
         return yield* fill
       }))
     }

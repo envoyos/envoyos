@@ -6,7 +6,7 @@
  */
 import * as NodeRedis from "@effect/platform-node/NodeRedis"
 import { Context, Deferred, Effect, Exit, Layer, Metric, Option, Redacted, Ref, Schedule, Schema, Scope } from "effect"
-import * as Redis from "effect/persistence/Redis"
+import { Redis } from "effect/persistence"
 
 /**
  * A missing value in the configured Valkey secret.
@@ -33,13 +33,16 @@ export class CacheUnavailable extends Schema.TaggedError<CacheUnavailable>()("Ca
  * command never waits for a connection attempt. `ready` waits for the first open connection, for one-shot probes.
  * After that, a `PING` every 5 seconds sets `platform_cache_remote_connected` to 1 or 0.
  *
- * @internal
+ * @stability unstable
+ * @category resource management
+ * @since 0.0.1
  */
 export const connectWith = Effect.fnUntraced(function*<E>(layer: Layer.Layer<Redis.Redis, E>) {
   const parent = yield* Effect.scope
   const client = yield* Ref.make(Option.none<Redis.Redis["Service"]>())
   const ready = yield* Deferred.make<void>()
   const connected = Metric.gauge("platform_cache_remote_connected")
+
   yield* Metric.update(connected, 0)
 
   const open = Effect.gen(function*() {
@@ -88,7 +91,7 @@ export const connectWith = Effect.fnUntraced(function*<E>(layer: Layer.Layer<Red
     subscribe: (channel: string) =>
       Effect.flatMap(current, (redis) => redis.subscribe(channel)).pipe(Effect.timeout("150 millis")),
     get: (key: string) => send("GET", key),
-    put: (key: string, value: string, ms: number) => send("SET", key, value, "PX", String(ms))
+    put: (key: string, value: string, millis: number) => send("SET", key, value, "PX", String(millis))
   }
 })
 
@@ -107,6 +110,7 @@ export const connect = Effect.fnUntraced(function*(settings: {
 }) {
   const { host, port } = settings
   const secret = settings.password
+
   if (Redacted.value(secret).length === 0) return yield* new EmptyPassword()
 
   // An unavailable cache must not hold up server startup or queue commands during recovery.

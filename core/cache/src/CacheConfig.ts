@@ -22,6 +22,7 @@ export const cacheConfig = Effect.gen(function*() {
     Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,64}$/)),
     "CACHE_ENV"
   ).pipe(Config.withDefault("development"))
+
   return { profile, environment }
 })
 
@@ -30,9 +31,11 @@ const valkeyConnection = Effect.gen(function*() {
   const host = yield* Config.String("VALKEY_HOST").pipe(Config.withDefault("127.0.0.1"))
   const port = yield* Config.Port("VALKEY_PORT").pipe(Config.withDefault(6379))
   const path = yield* Config.option(Config.String("VALKEY_PASSWORD_FILE"))
+
   if (Option.isNone(path)) return { host, port, password: yield* Config.Redacted("VALKEY_PASSWORD") }
 
   const fs = yield* FileSystem.FileSystem
+
   return { host, port, password: Redacted.make((yield* fs.readFileString(path.value)).trimEnd()) }
 })
 

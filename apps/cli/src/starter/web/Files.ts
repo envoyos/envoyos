@@ -86,7 +86,7 @@ export function webFiles(
 ): Record<string, string> {
   const shell = {
     "web/index.html": document(name),
-    "web/vite.config.ts": viteConfig(tool),
+    "web/vite.config.ts": viteConfig(tool, system),
     "web/src/style.css": style(system)
   }
 

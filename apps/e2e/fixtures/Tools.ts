@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { expect, type Page } from "@playwright/test"
+import { expect, type Page, type Request } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 
 /** @internal */
@@ -95,20 +95,26 @@ export async function toolsJourney(page: Page, origin: string, preview: boolean)
 /** @internal */
 export async function apiOAuthJourney(page: Page, origin: string, preview: boolean) {
   const host = "https://library.example.com"
+  // The handler only answers. Each sign-in is checked after the route fulfils it, so a wrong value fails at its
+  // assertion in `expectSignIn`, not as a locator timeout.
   let signIns = 0
+  const nextSignIn = () => page.waitForRequest((request) => request.url().startsWith(host + "/authorize"))
+  const expectSignIn = async (request: Request) => {
+    const fields = new URL(request.url()).searchParams
+    expect(fields.get("code_challenge_method")).toBe("S256")
+    expect(fields.get("scope")).toContain("books.read")
+    const client = await page.request.get(fields.get("client_id")!)
+    expect((await client.json()).redirect_uris).toEqual([fields.get("redirect_uri")])
+  }
   if (!preview) {
-    await page.route(host + "/authorize**", async (route) => {
+    await page.route(host + "/authorize**", (route) => {
       const fields = new URL(route.request().url()).searchParams
-      const callback = new URL(fields.get("redirect_uri")!)
-      expect(fields.get("code_challenge_method")).toBe("S256")
-      expect(fields.get("scope")).toContain("books.read")
-      const client = await page.request.get(fields.get("client_id")!)
-      expect((await client.json()).redirect_uris).toEqual([callback.href])
-      callback.searchParams.set("state", fields.get("state")!)
+      const callback = new URL(fields.get("redirect_uri") ?? host)
+      callback.searchParams.set("state", fields.get("state") ?? "")
       callback.searchParams.set("code", randomUUID())
       callback.searchParams.set("iss", host)
       signIns++
-      await route.fulfill({ status: 302, headers: { location: callback.href } })
+      return route.fulfill({ status: 302, headers: { location: callback.href } })
     })
   }
   await page.setViewportSize({ width: 390, height: 844 })
@@ -143,7 +149,9 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
   await expect(dialog.getByRole("checkbox", { name: /books.read/ })).toBeDisabled()
   await dialog.getByRole("checkbox", { name: "offline_access" }).click()
   await expect(dialog.getByRole("combobox", { name: "OAuth client" })).toContainText("metadata")
+  const firstSignIn = preview ? undefined : nextSignIn()
   await dialog.getByRole("button", { name: "Continue to sign in" }).click()
+  if (firstSignIn) await expectSignIn(await firstSignIn)
   await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
   if (preview) {
     await page.getByRole("button", { name: "Grant app access" }).click()
@@ -151,7 +159,9 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
     return
   }
   await page.getByRole("link", { name: "Reading", exact: true }).click()
+  const secondSignIn = nextSignIn()
   await page.getByRole("button", { name: "Reconnect account" }).click()
+  await expectSignIn(await secondSignIn)
   await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
   expect(signIns).toBe(2)
 }

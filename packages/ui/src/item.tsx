@@ -11,27 +11,31 @@ import { cn } from "./lib/cn.ts"
 const hoverLayer =
   "hover:bg-[linear-gradient(var(--color-hover),var(--color-hover))] active:bg-[linear-gradient(var(--color-pressed),var(--color-pressed))]"
 
-export const itemVariants = cva("group/item relative flex w-full items-center gap-3 text-left", {
-  variants: {
-    variant: {
-      plain: "rounded-md",
-      outline: "rounded-xl shadow-hairline",
-      card: "rounded-xl bg-bg shadow-card [--surface:var(--color-bg)] dark:bg-bg-2 dark:[--surface:var(--color-bg-2)]",
-      muted: "rounded-xl bg-field [--surface:var(--color-field)]"
+// An ItemLink covers the row and draws no outline of its own, so the row rings it, interactive or not.
+export const itemVariants = cva(
+  "group/item relative flex w-full items-center gap-3 text-left has-[[data-slot=item-link]:focus-visible]:shadow-focus",
+  {
+    variants: {
+      variant: {
+        plain: "rounded-md",
+        outline: "rounded-xl shadow-hairline",
+        card:
+          "rounded-xl bg-bg shadow-card [--surface:var(--color-bg)] dark:bg-bg-2 dark:[--surface:var(--color-bg-2)]",
+        muted: "rounded-xl bg-field [--surface:var(--color-field)]"
+      },
+      size: {
+        sm: "min-h-12 px-3 py-2",
+        md: "min-h-14 px-4 py-3",
+        lg: "min-h-[72px] px-4 py-4"
+      },
+      interactive: {
+        true: `cursor-pointer outline-none transition-shadow duration-150 focus-ring ${hoverLayer}`,
+        false: ""
+      }
     },
-    size: {
-      sm: "min-h-12 px-3 py-2",
-      md: "min-h-14 px-4 py-3",
-      lg: "min-h-[72px] px-4 py-4"
-    },
-    interactive: {
-      true:
-        `cursor-pointer outline-none transition-shadow duration-150 focus-ring has-[[data-slot=item-link]:focus-visible]:shadow-focus ${hoverLayer}`,
-      false: ""
-    }
-  },
-  defaultVariants: { variant: "plain", size: "md", interactive: false }
-})
+    defaultVariants: { variant: "plain", size: "md", interactive: false }
+  }
+)
 
 export type ItemProps =
   & Omit<ComponentProps<"div">, "title">

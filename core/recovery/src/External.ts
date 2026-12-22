@@ -81,6 +81,8 @@ const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: 
 /**
  * Distinguish absent (-1), failing (0), fresh (1) and stale (2) observations.
  * Only timestamps, counts and numeric verdicts cross the owner API boundary.
+ * Without a managed archive, the Core repository also reports `offsite_status`: 1 when the repository itself is
+ * remote, otherwise -1, so a host-only backup never reads as healthy.
  *
  * @stability unstable
  * @category queries
@@ -110,6 +112,9 @@ export const externalReports = Effect.gen(function*() {
         values[prefix + "database_" + db.name + "_connections"] = db.connections
       }
     }
+    // A managed archive proves its off-site copy with the replica stage instead.
+    if (name === "core" && !managed) values[prefix + "offsite_status"] = info?.remote === 1 ? 1 : -1
+
     let current: string | undefined
     const stages = ["snapshot", "check", "restore"]
     if (managed && name === "core") stages.push("replica")

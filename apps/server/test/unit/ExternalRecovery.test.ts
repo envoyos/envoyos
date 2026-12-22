@@ -115,3 +115,26 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     yield* fs.writeFileString(root + "/core/restore.json", "invalid")
     assert.strictEqual((yield* status).external_core_restore_status, 0)
   }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("reports a missing off-site copy until the Core repository is remote", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const status = externalReports.pipe(Effect.provide(RecoveryConfig.layer.pipe(Layer.provide(ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ BACKUP_REPORT_DIR: root, BACKUP_REPORTS: "core" })
+    )))))
+    const now = 1797265551000
+    const inventory = (remote: number) => JSON.stringify({ at: now, bytes: 256, remote, databases: [] })
+    yield* TestClock.setTime(now)
+    yield* fs.makeDirectory(root + "/core")
+    yield* fs.writeFileString(root + "/core/inventory.json", inventory(0))
+
+    const local = yield* status
+
+    assert.strictEqual(local.external_core_offsite_status, -1)
+    assert.notProperty(local, "external_core_replica_status")
+
+    yield* fs.writeFileString(root + "/core/inventory.json", inventory(1))
+
+    assert.strictEqual((yield* status).external_core_offsite_status, 1)
+  }).pipe(Effect.provide(NodeServices.layer)))

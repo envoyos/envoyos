@@ -57,6 +57,7 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
       ["check", "Repository check"],
       ["restore", "Isolated restore"],
       ...values.has(prefix + "replica_status") ? [["replica", "Off-site copy"]] : [],
+      ...values.has(prefix + "offsite_status") ? [["offsite", "Off-site copy"]] : [],
       ...values.has(prefix + "kit_status") ? [["kit", "Matching kit"], ["objects", "Object copies"]] : []
     ].map(([kind, label]) => {
       const status = values.get(prefix + kind + "_status")
@@ -76,6 +77,8 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
             "Choose Test recovery to rehearse the latest backup." :
             kind === "replica" ?
             "Check the backup bucket in Services and retry the off-site copy." :
+            kind === "offsite" ?
+            "Backups stay on this host, so losing it loses your data. Add a backup bucket in Services." :
             kind === "check"
             ? "Choose Check archive to verify the latest backup."
             : "Choose Back up now and check the result."),
@@ -92,6 +95,7 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
         earlier: kind === "restore" && status === 1 && values.get(prefix + "restore_latest") === 0
       }
     })
+    const next = checks.find((check) => !check.passed)
     const inventory = Number(values.get(prefix + "inventory_ms"))
     const databases = Array.from(values.keys()).flatMap((key) => {
       const field = String(key)
@@ -118,7 +122,8 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
       objectBytes: Number(values.get(prefix + "object_bytes")),
       pointBytes: Number(values.get(prefix + "point_bytes")),
       duration: Number(values.get(prefix + "restore_seconds")),
-      action: checks.find((check) => !check.passed)?.action,
+      action: next?.action,
+      services: next?.kind === "replica" || next?.kind === "offsite",
       size: Number(values.get(prefix + "repository_bytes")),
       replicated: values.get(prefix + "replica_status") === 1,
       oldest: Number(values.get(prefix + "oldest_ms")),

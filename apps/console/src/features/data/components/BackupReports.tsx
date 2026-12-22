@@ -6,6 +6,7 @@
 import { useFormat } from "@envoyos/ui/format-provider"
 
 import { StatusValue } from "../../../components/Status.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { Readings } from "../../platform/components/Readings.tsx"
@@ -19,6 +20,7 @@ import { backupOutcomeKinds, recoveryReports } from "../model/backupReports.ts"
  */
 export function BackupReports({ summary }: { summary: Readonly<Record<string, number>> }) {
   const format = useFormat()
+  const { href } = useScreen()
   const external = recoveryReports(summary)
 
   return (
@@ -45,7 +47,8 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
           objectBytes,
           pointBytes,
           duration,
-          action
+          action,
+          services
         }
       ) => (
         <section key={name} className="grid gap-3 rounded-lg border border-hairline p-4">
@@ -69,7 +72,17 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
               </div>
             ))}
           </dl>
-          {action && <p className="text-sm text-warning-fg">{action}</p>}
+          {action && (
+            <p className="text-sm text-warning-fg">
+              {action}
+              {services && (
+                <>
+                  {" "}
+                  <a className="underline" href={href("services")}>Open Services</a>
+                </>
+              )}
+            </p>
+          )}
           {expected >= 0 && (
             <div className="border-t border-hairline pt-1">
               <Readings
@@ -94,7 +107,7 @@ export function BackupReports({ summary }: { summary: Readonly<Record<string, nu
                   {display("started", oldest, format)}. Recovery requires its matching kit.
                 </p>
               )}
-              {!remote && !replicated && (
+              {!remote && !replicated && checks.some((check) => check.kind === "replica") && (
                 <p className="text-warning-fg">
                   The latest off-site copy is unverified. Losing this host could cost you data.
                 </p>

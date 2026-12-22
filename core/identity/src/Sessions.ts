@@ -129,7 +129,7 @@ export const resolve = Effect.fnUntraced(function*(token: string | undefined, ap
  * @category constructors
  * @since 0.0.1
  */
-export const beginFlow = Effect.fn("Sessions.begin")(
+export const beginFlow = Effect.fn("Sessions.beginFlow")(
   function*(app: string, callback: string, challenge?: string) {
     const tx = yield* CurrentTransaction
     const { now } = yield* RequestContext
@@ -158,7 +158,7 @@ export const beginFlow = Effect.fn("Sessions.begin")(
  * @category mutations
  * @since 0.0.1
  */
-export const issueCode = Effect.fn("Sessions.authorize")(function*(state: string, family: string) {
+export const issueCode = Effect.fn("Sessions.issueCode")(function*(state: string, family: string) {
   const tx = yield* CurrentTransaction
   const { now } = yield* RequestContext
 

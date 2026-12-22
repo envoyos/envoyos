@@ -92,7 +92,7 @@ export const guestActive = Effect.fnUntraced(function*(id: string) {
  * @category mutations
  * @since 0.0.1
  */
-export const claimInvitation = Effect.fn("Invitations.claim")(
+export const claimInvitation = Effect.fn("Invitations.claimInvitation")(
   function*(invitationDigest: string, guestId: string) {
     const tx = yield* CurrentTransaction
     const actor = yield* CurrentActor
@@ -149,7 +149,7 @@ export const demoAllowed = Effect.fnUntraced(function*(id: string, app: string) 
  * @category mutations
  * @since 0.0.1
  */
-export const invite = Effect.fn("Invitations.create")(function*(input: unknown) {
+export const invite = Effect.fn("Invitations.invite")(function*(input: unknown) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const request = yield* RequestContext

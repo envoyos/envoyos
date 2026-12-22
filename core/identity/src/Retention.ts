@@ -79,7 +79,7 @@ const pruneCodes = Effect.fnUntraced(function*(tx: Transaction, before: number, 
  * @category operations
  * @since 0.0.1
  */
-export const pruneExpired: Prune<EffectDrizzleQueryError | SqlError> = Effect.fn("Identity.pruneExpired")(
+export const pruneExpired: Prune<EffectDrizzleQueryError | SqlError> = Effect.fn("Retention.pruneExpired")(
   function*(before, limit) {
     const db = yield* Database
 

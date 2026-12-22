@@ -155,7 +155,7 @@ const finish = Effect.fnUntraced(
  * @category running
  * @since 0.0.1
  */
-export const beginCeremony = Effect.fn("Passkeys.begin")(
+export const beginCeremony = Effect.fn("Passkeys.beginCeremony")(
   (input: unknown, expect?: Actor["kind"]) => begin(input, expect)
 )
 
@@ -179,7 +179,7 @@ const lockedOwner = Effect.fnUntraced(function*() {
  * @category running
  * @since 0.0.1
  */
-export const finishCeremony = Effect.fn("Passkeys.finish")(
+export const finishCeremony = Effect.fn("Passkeys.finishCeremony")(
   function*(input: unknown, expect?: Actor["kind"]) {
     return yield* finish(input, yield* lockedOwner(), expect)
   }
@@ -193,7 +193,7 @@ export const finishCeremony = Effect.fn("Passkeys.finish")(
  * @category running
  * @since 0.0.1
  */
-export const replaceRecoveryCodes = Effect.fn("Passkeys.codes")(function*() {
+export const replaceRecoveryCodes = Effect.fn("Passkeys.replaceRecoveryCodes")(function*() {
   const installation = yield* lockedOwner()
   yield* requireFreshOwner(installation.id)
 

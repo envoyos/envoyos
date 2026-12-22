@@ -53,10 +53,14 @@ type Props = {
 // banner without losing the edit.
 type Drafts = { readonly runtime?: number | undefined; readonly services?: number | undefined }
 
-/** @internal */
+/**
+ * Edits the host's runtime settings as drafts, reviews them against the applied revision and tracks the host receipt.
+ * @internal
+ */
 export function HostControls({ status, services, checks, host, offline, refresh, verify, plan, submit }: Props) {
   const { revision, history = [] } = status
   const format = useFormat()
+
   const current = status.runtime ?? runtimeDefaults
   const [drafts, setDrafts] = useState<Drafts>({})
   const [reviewing, show] = useState<{ edit: Edit; operation: string; proposal?: Plan }>()
@@ -102,6 +106,7 @@ export function HostControls({ status, services, checks, host, offline, refresh,
   useEffect(() => {
     const clear = () => show(undefined)
     window.addEventListener("pagehide", clear)
+
     return () => window.removeEventListener("pagehide", clear)
   }, [])
 
@@ -119,6 +124,7 @@ export function HostControls({ status, services, checks, host, offline, refresh,
 
   function confirm() {
     if (!reviewing?.proposal) return
+
     const { operation, proposal, edit } = reviewing
     wait(true)
 
@@ -127,6 +133,7 @@ export function HostControls({ status, services, checks, host, offline, refresh,
       if (!accepted) {
         report("Couldn’t confirm submission. Check host activity before retrying.")
         show((open) => open?.operation === operation ? { edit, operation } : open)
+
         return
       }
 

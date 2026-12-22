@@ -6,7 +6,6 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { CopyButton } from "@envoyos/ui/copy-button"
 import { CodeXmlIcon, HouseIcon, LayoutDashboardIcon, PlugIcon, Share2Icon } from "@envoyos/ui/icons"
-
 import type { ReactNode } from "react"
 
 import type { WorkspaceAddress } from "../model/domain.ts"
@@ -47,7 +46,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** @internal */
+/**
+ * Lists the hostnames of the system services and installed apps, each with a copy button.
+ * @internal
+ */
 export function DomainAddresses(
   { workspace, apps }: { workspace: ReadonlyArray<WorkspaceAddress>; apps: ReadonlyArray<string> }
 ) {
@@ -57,6 +59,7 @@ export function DomainAddresses(
         <Group title="Workspace addresses">
           {workspace.map(({ label, host }) => {
             const Icon = icons[label]
+
             return (
               <Address
                 key={host}

@@ -132,12 +132,14 @@ function DeliveryCheck() {
 
 function ChannelIcon({ kind }: { kind: Channel["kind"] }) {
   const Icon = kind === "email" ? MailIcon : kind === "telegram" ? SendIcon : MessageCircleIcon
+
   return <Icon size={18} />
 }
 
 function DisableChannel({ channel, close }: { channel: Channel; close: () => void }) {
   const { notify } = useScreen()
   const disable = useWrite(disableChannel(channel.id))
+
   const action = channelActions.disable
 
   return (
@@ -198,6 +200,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
 function ConnectTelegram() {
   const { result, submit, reset } = useWrite(inviteTelegram)
   const format = useFormat()
+
   const invite = result._tag === "Success" ? result.value : undefined
 
   return (
@@ -245,6 +248,7 @@ function ConnectTelegram() {
 }
 
 /**
+ * The delivery channels, with the Inbox first, and the rules that route alerts to them.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -292,6 +296,7 @@ function SummaryCards({ preference, verified, edit }: {
   edit: () => void
 }) {
   const format = useFormat()
+
   const quiet = preference?.quiet
   const missing = preference?.channels.filter((channel) => !verified.has(channel)) ?? []
 
@@ -365,6 +370,7 @@ function DeliverySummary({ verified }: { verified: ReadonlySet<string> }) {
       >
         {(saved) => {
           const defaults = saved.find((row) => row.app === "*" && row.category === "*")
+
           return (
             <SummaryCards
               preference={defaults?.rule ?? undefined}

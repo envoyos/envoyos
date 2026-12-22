@@ -45,8 +45,10 @@ function ExportStatus() {
   }
   const { counts, provider } = result.value
   if (provider === "local") return <p>Local diagnostics only. Nothing goes to a collector.</p>
+
   const exported = (counts.logs_exported ?? 0) + (counts.traces_exported ?? 0) + (counts.metrics_exported ?? 0)
   const dropped = (counts.logs_dropped ?? 0) + (counts.traces_dropped ?? 0) + (counts.metrics_dropped ?? 0)
+
   return (
     <p>
       Since startup, {format.number(exported)} exported and{" "}
@@ -56,9 +58,10 @@ function ExportStatus() {
   )
 }
 
-type Values = typeof ServiceLimitsForm.Encoded
-
-/** @internal */
+/**
+ * Edits the host's service limits and sends the change through the host review.
+ * @internal
+ */
 export function ServiceLimits({ status, disabled, draft, edited, discard, compare, review }: {
   status: typeof HostProviders.Type
   disabled: boolean
@@ -93,6 +96,7 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
     <form.Field name={name}>
       {(field) => {
         const error = fieldError(field.state.meta)
+
         return (
           <Field className="grid gap-1" invalid={!!error}>
             <FieldLabel>{label}</FieldLabel>
@@ -131,7 +135,10 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
               value={field.state.value}
               disabled={disabled}
               onChange={(event) => {
-                field.handleChange(event.target.value as Values["cache"])
+                const cache = event.target.value
+                if (!Schema.is(ServiceLimitsForm.fields.cache)(cache)) return
+
+                field.handleChange(cache)
                 edited()
               }}
             >

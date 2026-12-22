@@ -16,11 +16,22 @@ import { type ReactNode, useState } from "react"
 
 import { fieldError } from "../../../lib/fieldError.ts"
 import type { DomainHost } from "../model/domain.ts"
-import { domainAddress, domainForm, domainRequest, domainValues, managesDns } from "../model/domainForm.ts"
+import {
+  domainAddress,
+  domainForm,
+  domainRequest,
+  DomainValues,
+  domainValues,
+  managesDns
+} from "../model/domainForm.ts"
 
-/** @internal */
+/**
+ * The DNS records `address` needs for the hostnames in `labels`.
+ * @internal
+ */
 export function Records({ address, labels }: { address: Address; labels: ReadonlyArray<string> }) {
   const names = hostsFor(address, labels)
+
   return (
     <div className="grid gap-2 text-xs">
       <h4 className="font-medium text-ink">DNS records</h4>
@@ -64,25 +75,32 @@ export function Records({ address, labels }: { address: Address; labels: Readonl
   )
 }
 
-/** @internal */
+/**
+ * Proposes a new domain for the host and shows the DNS records to create before the move starts.
+ * @internal
+ */
 export function DomainDraft(
-  { host, busy, submit }: {
+  { host, setup, busy, submit }: {
     host: DomainHost
+    /** How the host was installed. A host without one can't change its domain. */
+    setup: NonNullable<DomainHost["setup"]>
     busy: boolean
     /** Resolves `true` once the host accepted the step. */
     submit: (request: DomainRequest) => Promise<boolean>
   }
 ) {
-  const home = host.setup!.hosts[0]!
+  // A host always reports its home host first. Without one the domain itself is home.
+  const home = setup.hosts[0] ?? host.domain
   const current = {
     domain: host.domain,
     subdomain: home !== host.domain,
-    wildcard: host.setup?.routing === "wildcard"
+    wildcard: setup.routing === "wildcard"
   }
-  const labels = host.managed.map((app) => new URL(app.origin).hostname.split(".")[0]!)
-  const initial = domainValues(host.setup?.method === "portable" ? "managed" : "proxy")
+  const labels = host.managed.map((app) => new URL(app.origin).hostname.split(".")[0] ?? "")
+  const initial = domainValues(setup.method === "portable" ? "managed" : "proxy")
   // Made once when review starts and kept across retries, so the host records one move.
   const [operation, setOperation] = useState<string>()
+
   const schema = domainForm(current, labels)
 
   const form = useForm({
@@ -90,20 +108,25 @@ export function DomainDraft(
     validators: { onChange: Schema.toStandardSchemaV1(schema), onSubmit: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value, formApi }) => {
       if (busy) return
+
       if (value.step === "draft") {
         setOperation(crypto.randomUUID())
         formApi.setFieldValue("step", "review")
+
         return
       }
+
       const request = domainRequest(value, {
         operation: operation ?? crypto.randomUUID(),
         current,
         home,
         labels
       })
+
       return submit(request).then((accepted) => {
         // A failure keeps the draft, the secrets and the operation id for the retry.
         if (!accepted) return
+
         setOperation(undefined)
         formApi.reset(initial)
       })
@@ -117,6 +140,7 @@ export function DomainDraft(
     <form.Field name={name}>
       {(field) => {
         const error = fieldError(field.state.meta)
+
         return (
           <Field className="grid gap-1" invalid={!!error}>
             <FieldLabel>{label}</FieldLabel>
@@ -171,7 +195,10 @@ export function DomainDraft(
                       Connection
                       <NativeSelect
                         value={field.state.value}
-                        onChange={(event) => field.handleChange(event.target.value as Address["transport"])}
+                        onChange={(event) => {
+                          const transport = event.target.value
+                          if (Schema.is(DomainValues.fields.transport)(transport)) field.handleChange(transport)
+                        }}
                       >
                         {host.setup?.method === "portable" && <option value="managed">Managed HTTPS</option>}
                         <option value="proxy">Existing HTTPS proxy</option>

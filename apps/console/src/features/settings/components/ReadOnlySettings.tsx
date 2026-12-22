@@ -14,11 +14,15 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import type { WorkspaceAddress } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
 
-/** @internal */
+/**
+ * The public addresses Console can show while the host agent can't report its settings.
+ * @internal
+ */
 export function ReadOnlySettings(
   { services = false, refresh, failed = false }: { services?: boolean; refresh?: () => void; failed?: boolean }
 ) {
   const { view } = useScreen()
+
   const installed = use(AppIdentities)
   const addresses = origins("app")
   const hostname = (url: string) => new URL(url).hostname

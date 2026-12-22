@@ -38,6 +38,7 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
   const [queued, queue] = useState<{ readonly id: string; readonly checkedAt: number }>()
   const result = useAtomValue(hostStatusAtom)
   const refresh = useAtomRefresh(hostStatusAtom)
+
   const host = Option.getOrUndefined(AsyncResult.value(result))
   // Wait until the host records the request, or until the server clock passes the pickup window.
   const waiting = queued && host && !host.history.some((row) => row.id === queued.id) &&
@@ -58,6 +59,7 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
         </Skeleton>
       )
     }
+
     return (
       <Skeleton loading label="Loading host settings">
         <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
@@ -101,6 +103,7 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
         plan={(payload, receive) => {
           void planning.submit(payload).then((exit) => {
             if (exit._tag === "Success") return receive(exit.value)
+
             refresh()
             receive()
           })

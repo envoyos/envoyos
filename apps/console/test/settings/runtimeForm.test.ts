@@ -1,3 +1,6 @@
+/**
+ * Tests the host runtime settings form.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

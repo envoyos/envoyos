@@ -5,7 +5,10 @@
  */
 import type { Agent } from "@envoyos/protocol/Agent"
 
-/** @internal */
+/**
+ * The host report fields the domain screens read.
+ * @internal
+ */
 export type DomainHost = Pick<typeof Agent.Type, "setup" | "domain" | "domainChange" | "history"> & {
   managed: ReadonlyArray<{ origin: string }>
   /** Server time of the report, in Unix milliseconds. */

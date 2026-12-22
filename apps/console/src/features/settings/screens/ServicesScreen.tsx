@@ -286,6 +286,7 @@ function Inventory({ rows, host, loading = false }: {
 
 function LiveInventory({ rows }: { rows: ReadonlyArray<ServiceCheck> }) {
   const result = useAtomValue(hostStatusAtom)
+
   const host = Option.getOrUndefined(AsyncResult.value(result))
 
   return <Inventory rows={rows} loading={result._tag === "Initial"} {...host ? { host } : {}} />

@@ -31,7 +31,10 @@ const stages = {
   rolledBack: "Restored"
 }
 
-/** @internal */
+/**
+ * The host's current domain and the progress of a domain move, with the next step the owner can take.
+ * @internal
+ */
 export function DomainSettings(
   { host, refresh, offline }: { host: DomainHost; refresh: () => void; offline: boolean }
 ) {
@@ -42,6 +45,7 @@ export function DomainSettings(
   const [queued, queue] = useState<{ readonly id: string; readonly checkedAt: number }>()
   const [sending, send] = useState(false)
   const [error, report] = useState("")
+
   const status = host.domainChange
   const pending = pendingDomain(status)
   const receipt = queued && host.history.find((row) => row.id === queued.id)
@@ -56,6 +60,7 @@ export function DomainSettings(
   function submit(payload: DomainRequest): Promise<boolean> {
     send(true)
     report("")
+
     return change.submit(payload).then((exit) => {
       send(false)
       refresh()
@@ -63,10 +68,12 @@ export function DomainSettings(
         report(
           failureMessage(AsyncResult.fromExit(exit)) ?? "Couldn’t start this step. Refresh the plan and try again."
         )
+
         return false
       }
       queue({ id: exit.value.id, checkedAt: host.checkedAt ?? 0 })
       edit(false)
+
       return true
     })
   }
@@ -160,7 +167,7 @@ export function DomainSettings(
             </>
           ) :
           editing ?
-          <DomainDraft host={host} busy={busy} submit={submit} /> :
+          <DomainDraft host={host} setup={host.setup} busy={busy} submit={submit} /> :
           status && (
             <>
               <p>{status.message}</p>

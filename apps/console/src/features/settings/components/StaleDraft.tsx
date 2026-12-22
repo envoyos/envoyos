@@ -5,7 +5,10 @@
  */
 import { Button } from "@envoyos/ui/button"
 
-/** @internal */
+/**
+ * Tells the owner that another settings revision was applied while they edited, and offers `compare`.
+ * @internal
+ */
 export function StaleDraft({ revision, compare }: { revision: number; compare: () => void }) {
   return (
     <p role="alert">

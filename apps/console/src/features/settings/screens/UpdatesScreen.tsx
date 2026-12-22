@@ -59,6 +59,7 @@ function Release({ status }: { status: typeof installation.Type }) {
   const { available, approval, version, migrations, pending, checkedAt, scheduled, rollback } = status
   const [hour, setHour] = useState(3)
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+
   const zones = Array.from(new Set(["UTC", zone, ...Intl.supportedValuesOf("timeZone")]))
   const busy = loading || result.waiting || pending
   const failed = result._tag === "Failure" && !result.waiting
@@ -316,7 +317,12 @@ function Release({ status }: { status: typeof installation.Type }) {
   )
 }
 
-/** @internal */
+/**
+ * The host release and its updates, followed by the update policy and versions of each app.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function UpdatesScreen() {
   return (
     <>

@@ -39,19 +39,22 @@ function ClockField({ label, value, change }: { label: string; value: string; ch
         {(["hour", "minute"] as const).map((part, index) => (
           <Select<string>
             key={part}
-            value={value.split(":")[index]!}
+            value={value.split(":")[index] ?? ""}
             onValueChange={(next) => {
               if (next === null) return
+
               const parts = value.split(":")
               parts[index] = next
+
               change(parts.join(":"))
             }}
           >
             {index === 1 && <span aria-hidden="true">:</span>}
             <SelectTrigger aria-label={label + " " + part} className="w-full min-w-0 tabular-nums" />
             <SelectContent>
-              {Array.from({ length: index === 0 ? 24 : 60 }, (_, n) => {
-                const number = String(n).padStart(2, "0")
+              {Array.from({ length: index === 0 ? 24 : 60 }, (_, step) => {
+                const number = String(step).padStart(2, "0")
+
                 return <SelectItem key={number} value={number}>{number}</SelectItem>
               })}
             </SelectContent>
@@ -78,8 +81,9 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
   close: () => void
 }) {
   const { notify } = useScreen()
-  const defaults = deliveryRuleValues(initial, quiet, Intl.DateTimeFormat().resolvedOptions().timeZone)
   const save = useWrite(saveRule(initial ? scopeKey(initial) : quiet ? "*/*" : "new"))
+
+  const defaults = deliveryRuleValues(initial, quiet, Intl.DateTimeFormat().resolvedOptions().timeZone)
   // Editing keeps the scope, so only a new rule can collide with a saved one.
   const schema = useMemo(() => deliveryRuleForm(initial || quiet ? undefined : existing), [initial, quiet, existing])
   const form = useForm({
@@ -93,6 +97,7 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
         close()
       })
   })
+
   const pending = save.pending
 
   return (
@@ -167,6 +172,7 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                   <div className="flex flex-wrap gap-1.5">
                     {channelKind.literals.map((kind) => {
                       const enabled = field.state.value.includes(kind)
+
                       return (
                         <Button
                           key={kind}

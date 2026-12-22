@@ -11,10 +11,14 @@ import { clearRule, scopeKey } from "../atoms/delivery.ts"
 import type { Preference } from "../model/deliveryRuleForm.ts"
 import { ruleActions } from "../model/settingsActions.ts"
 
-/** @internal */
+/**
+ * Confirms and removes one delivery rule.
+ * @internal
+ */
 export function ClearRule({ rule, name, close }: { rule: Preference; name: string; close: () => void }) {
   const { notify } = useScreen()
   const clear = useWrite(clearRule(scopeKey(rule)))
+
   const defaults = rule.app === "*" && rule.category === "*"
 
   return (

@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * Whether a provider check failed, as opposed to a provider that is off.
+ * @internal
+ */
 export function providerNeedsAttention(check: { readonly status?: unknown }) {
   return check.status === "Invalid" || check.status === "Unavailable" || check.status === "Incomplete"
 }

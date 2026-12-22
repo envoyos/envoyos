@@ -13,7 +13,10 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { installedAppsAtom } from "../atoms/installation.ts"
 
-/** @internal */
+/**
+ * Lists the installed app releases with a link to each app.
+ * @internal
+ */
 export function InstalledReleases() {
   const { href } = useScreen()
   const result = useAtomValue(installedAppsAtom)

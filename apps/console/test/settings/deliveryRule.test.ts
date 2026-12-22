@@ -1,3 +1,6 @@
+/**
+ * Tests the notification delivery rule form.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

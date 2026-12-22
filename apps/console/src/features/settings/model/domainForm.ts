@@ -117,11 +117,13 @@ export const domainForm = (current: CurrentAddress, labels: ReadonlyArray<string
     Schema.makeFilter((values) => values.target.trim() !== "" || { path: ["target"], issue: "Enter a DNS target." }),
     Schema.makeFilter((values) => {
       if (values.domain.trim() === "" || values.target.trim() === "") return true
+
       const issue = problem(
         { ...current, target: "existing", transport: values.transport },
         domainAddress(values),
         labels
       )
+
       return !issue || { path: ["domain"], issue }
     }),
     Schema.makeFilter((values) =>

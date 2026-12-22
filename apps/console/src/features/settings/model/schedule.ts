@@ -20,5 +20,5 @@ export const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday",
  * @since 0.0.1
  */
 export function channelLabel(kind: ChannelKind) {
-  return kind === "sms" ? "SMS" : kind[0]!.toUpperCase() + kind.slice(1)
+  return kind === "sms" ? "SMS" : kind.charAt(0).toUpperCase() + kind.slice(1)
 }

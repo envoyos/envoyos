@@ -102,12 +102,16 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
   const retryApps = useAtomRefresh(installedAppsAtom)
   const destinations = useAtomValue(channelsAtom)
   const retryChannels = useAtomRefresh(channelsAtom)
+
   const verified = destinations._tag === "Success" ? verifiedKinds(destinations.value) : undefined
   const apps = new Map([["*", "All applications"]])
-  if (result._tag === "Success") { for (const app of result.value) apps.set(app.id, app.name) }
+  if (result._tag === "Success") {
+    for (const app of result.value) apps.set(app.id, app.name)
+  }
 
   const saved = rules.filter((item) => item.rule !== null)
   const defaults = saved.find((item) => item.app === "*" && item.category === "*")
+
   return (
     <PageColumn kind="panels" className="grid gap-3 pb-16">
       <PageHeader
@@ -144,6 +148,7 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
       )}
       {saved.map((item) => {
         if (!item.rule) return null
+
         const { channels, quiet, timezone, digest, dailyLimit, urgentBypass } = item.rule
         const name = (item.category === "*" ? "All categories" : humanize(item.category)) + " for " +
           (item.app === "*" ? "all applications" : apps.get(item.app) ?? item.app)
@@ -160,6 +165,7 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
           ],
           ["Limit per 24 hours", dailyLimit === undefined ? "Unlimited" : format.number(dailyLimit)]
         ]
+
         return (
           <article
             key={JSON.stringify([item.app, item.category])}

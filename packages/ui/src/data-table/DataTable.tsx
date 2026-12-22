@@ -24,7 +24,7 @@ import { useUiLabels } from "../labels.tsx"
 import { cn } from "../lib/cn.ts"
 import { Pagination } from "../pagination.tsx"
 import { BulkBar } from "./BulkBar.tsx"
-import { BodyCell, CELL, CELL_ROLE, cellRole, ROW, SELECTABLE_ROW, SkeletonRows } from "./cells.tsx"
+import { BodyRow, SkeletonRows } from "./cells.tsx"
 import {
   columnLabel,
   type DataTableColumns,
@@ -345,40 +345,15 @@ export function DataTable<TData extends RowData>({
                       <>
                         {virtual && padTop > 0 ? <tr aria-hidden="true" style={padTopStyle} /> : null}
                         {rendered.map(({ row, index }) => (
-                          <tr
+                          <BodyRow
                             key={row.id}
-                            role="row"
-                            ref={measure}
-                            data-index={index}
-                            data-row-index={index}
-                            data-selected={row.getIsSelected() || undefined}
-                            data-focused={index === focused || undefined}
-                            tabIndex={index === focused ? 0 : -1}
-                            className={cn(
-                              ROW,
-                              selectable && SELECTABLE_ROW,
-                              "group/row outline-none transition-colors duration-100 hover:bg-hover data-focused:bg-hover data-selected:bg-accent-50 data-selected:hover:bg-accent-100/70"
-                            )}
-                          >
-                            {row.getVisibleCells().map((cell, cellIndex) => {
-                              const role = cellRole(cell.column.id, titleId)
-                              return (
-                                <BodyCell
-                                  key={cell.id}
-                                  label={role === "field" ? columnLabel(cell.column) : undefined}
-                                  className={cn(
-                                    CELL,
-                                    CELL_ROLE[role],
-                                    // The focused row's accent bar; phones show focus with the row fill alone.
-                                    cellIndex === 0 &&
-                                      "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-accent before:opacity-0 before:transition-opacity group-data-focused/row:before:opacity-100 @max-[640px]/grid:before:hidden"
-                                  )}
-                                >
-                                  <table.FlexRender cell={cell} />
-                                </BodyCell>
-                              )
-                            })}
-                          </tr>
+                            row={row}
+                            index={index}
+                            focused={index === focused}
+                            selectable={selectable}
+                            titleId={titleId}
+                            measure={measure}
+                          />
                         ))}
                         {virtual && padBottom > 0 ? <tr aria-hidden="true" style={padBottomStyle} /> : null}
                       </>

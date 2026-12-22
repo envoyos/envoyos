@@ -1,13 +1,15 @@
 /**
- * How DataTable cells sit in a desktop row and in a phone card, and the loading rows that hold their place.
+ * How DataTable rows and cells sit in a desktop table and in a phone card, and the loading rows that hold their place.
  *
  * @stability unstable
  * @since 0.0.1
  */
+import { FlexRender, type RowData } from "@tanstack/react-table"
 import type { ReactNode } from "react"
 
 import { cn } from "../lib/cn.ts"
 import { SkeletonBox } from "../skeleton.tsx"
+import { columnLabel, type DataTableRow } from "./columns.tsx"
 
 /**
  * How a cell sits in a phone card: the selection checkbox pinned top left, the first column as the
@@ -140,4 +142,59 @@ export function SkeletonRows({
       })}
     </tr>
   ))
+}
+
+/**
+ * One body row: a desktop table row or a phone card. The focused row takes the roving tab stop and shows the accent
+ * bar on its first cell.
+ * @internal
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function BodyRow<TData extends RowData>({ row, index, focused, selectable, titleId, measure }: {
+  readonly row: DataTableRow<TData>
+  readonly index: number
+  readonly focused: boolean
+  readonly selectable: boolean
+  readonly titleId: string | undefined
+  /** Measures the row's height for virtual scroll. */
+  readonly measure: ((element: HTMLTableRowElement | null) => void) | undefined
+}) {
+  return (
+    <tr
+      role="row"
+      ref={measure}
+      data-index={index}
+      data-row-index={index}
+      data-selected={row.getIsSelected() || undefined}
+      data-focused={focused || undefined}
+      tabIndex={focused ? 0 : -1}
+      className={cn(
+        ROW,
+        selectable && SELECTABLE_ROW,
+        "group/row outline-none transition-colors duration-100 hover:bg-hover data-focused:bg-hover data-selected:bg-accent-50 data-selected:hover:bg-accent-100/70"
+      )}
+    >
+      {row.getVisibleCells().map((cell, cellIndex) => {
+        const role = cellRole(cell.column.id, titleId)
+
+        return (
+          <BodyCell
+            key={cell.id}
+            label={role === "field" ? columnLabel(cell.column) : undefined}
+            className={cn(
+              CELL,
+              CELL_ROLE[role],
+              // The focused row's accent bar; phones show focus with the row fill alone.
+              cellIndex === 0 &&
+                "relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-accent before:opacity-0 before:transition-opacity group-data-focused/row:before:opacity-100 @max-[640px]/grid:before:hidden"
+            )}
+          >
+            <FlexRender cell={cell} />
+          </BodyCell>
+        )
+      })}
+    </tr>
+  )
 }

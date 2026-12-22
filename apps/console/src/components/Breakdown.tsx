@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 
 /**
  * Keep empty or incomplete measurements out of the chart.
@@ -11,6 +12,7 @@
  * @since 0.0.1
  */
 export function Breakdown({ label, groups }: { label: string; groups: ReadonlyArray<readonly [string, number]> }) {
+  const format = useFormat()
   const total = groups.reduce((sum, [, count]) => sum + count, 0)
 
   if (!total || groups.some(([, count]) => !Number.isFinite(count) || count < 0)) return null
@@ -38,7 +40,7 @@ export function Breakdown({ label, groups }: { label: string; groups: ReadonlyAr
               {name}
             </dt>
             <dd className="tabular-nums font-medium">
-              {count.toLocaleString()} <span className="ml-1 text-fg-muted">{(count / total * 100).toFixed(1)}%</span>
+              {format.number(count)} <span className="ml-1 text-fg-muted">{format.percent(count / total)}</span>
             </dd>
           </div>
         ))}

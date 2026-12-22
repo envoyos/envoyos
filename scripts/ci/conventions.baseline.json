@@ -110,10 +110,6 @@
     "packages/ui/src/toast.tsx": 1
   },
   "local-formatter": {
-    "apps/console/src/components/Breakdown.tsx": 1,
-    "apps/console/src/components/MetricTrend.tsx": 1,
-    "apps/console/src/components/RecordProperties.tsx": 2,
-    "apps/console/src/components/TimelineStep.tsx": 1,
     "apps/home/src/features/wallpapers/model/rotation.ts": 1
   },
   "tsdoc-export": {

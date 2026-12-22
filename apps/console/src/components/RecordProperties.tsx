@@ -126,13 +126,13 @@ export function RecordProperties(
                     <time
                       dateTime={new Date(value).toISOString()}
                       className="tabular-nums"
-                      title={new Date(value).toLocaleString()}
+                      title={format.dateTime(value, { seconds: true })}
                     >
                       {display(key, value, format)}
                     </time>
                   )
                   : typeof value === "number" && (key === "bytes" || units[key] === "bytes")
-                  ? <span title={value.toLocaleString() + " bytes"}>{format.bytes(value)}</span>
+                  ? <span title={format.number(value) + " bytes"}>{format.bytes(value)}</span>
                   : key === "provider" && typeof value === "string"
                   ? isAccountProvider(value) ? providerLabels.account[value] : humanize(value)
                   : typeof value === "string" && ["health", "state", "status", "decision"].includes(key)

@@ -33,7 +33,7 @@ export function TimelineStep({ name, outcome, at, children }: {
         {outcome && outcome.toLowerCase() !== name.toLowerCase() && <span className="text-fg-muted">{outcome}</span>}
         {children}
         {typeof at === "number" && (
-          <time className="ml-auto tabular-nums text-fg-muted" title={new Date(at).toLocaleString()}>
+          <time className="ml-auto tabular-nums text-fg-muted" title={format.dateTime(at, { seconds: true })}>
             {display("at", at, format).replace(/^Today at /, "")}
           </time>
         )}

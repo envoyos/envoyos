@@ -54,7 +54,7 @@ function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: 
   }
 
   const time = (index: number) =>
-    history[index] ? new Date(history[index].at).toLocaleTimeString() : "Sample " + (index + 1)
+    history[index] ? format.time(history[index].at, { seconds: true }) : "Sample " + (index + 1)
   const range = preview ? points.length + " readings" : time(0) + " – " + time(points.length - 1)
   const label = measurementName(name)
 

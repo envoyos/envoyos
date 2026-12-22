@@ -45,7 +45,9 @@ const program = Effect.gen(function*() {
         Layer.launch,
         Effect.forkScoped
       )
+      // The server answers 503 while it listens but has no routes yet.
       const index = yield* client.get(baseUrl + "/").pipe(
+        Effect.filterOrFail((response) => response.status !== 503),
         Effect.retry({ times: 50, schedule: Schedule.spaced("100 millis") })
       )
       assert.equal(index.headers["cache-control"], "no-cache")
@@ -76,9 +78,8 @@ const program = Effect.gen(function*() {
   }))
 
   yield* serve(Effect.fnUntraced(function*(request) {
-    const bootstrap = yield* request("get", "bootstrap")
-    assert.deepEqual(bootstrap.notes, { items: [first], next: null })
-    assert.equal(bootstrap.compact, true)
+    assert.deepEqual(yield* request("get", "notes"), { items: [first], next: null })
+    assert.equal((yield* request("get", "workspace")).compact, true)
     assert.deepEqual(yield* request("post", "notes", edit), first)
     yield* request("post", "notes", { ...edit, title: "different" }, 409)
     const updated = yield* request("put", "notes/" + first.id, { ...edit, operation: randomUUID(), title: "Updated" })
@@ -151,7 +152,7 @@ export const verifySchema = verify(application.id, steps)
   yield* verify(application.id, revision)
 
   yield* serve(Effect.fnUntraced(function*(request) {
-    assert.equal((yield* request("get", "bootstrap")).compact, true)
+    assert.equal((yield* request("get", "workspace")).compact, true)
     for (let i = 0; i < 20; i++) yield* request("post", "notes", { ...edit, operation: randomUUID() })
     const page = yield* request("get", "notes")
     assert.equal(page.items.length, 20)
@@ -174,11 +175,12 @@ export const verifySchema = verify(application.id, steps)
   assert.equal((yield* Effect.flip(Sync.push("kanban", "alex", changed))).reason, "ReusedOperation")
   const stale = { ...changed, operation: randomUUID() }
   assert.equal((yield* Sync.push("kanban", "alex", stale))._tag, "Conflict")
-  const reset = yield* Sync.pull("kanban", "alex", { device: laptop, cursor: board.cursor }, 0)
+  const reset = yield* Sync.pull("kanban", "alex", { device: laptop, cursor: board.cursor }, { window: 0 })
   assert.equal(reset.reset, true)
   assert.deepEqual(reset.documents, [{ id, revision: 1, value: card.value }])
   assert.equal((yield* Effect.flip(Sync.push("kanban", "bob", card))).reason, "UnknownDevice")
-  const deletion = { ...stale, base: receipt.revision }
+  // A conflicting operation ID stays a conflict, so the retry on the current head needs a new one.
+  const deletion = { ...stale, operation: randomUUID(), base: receipt.revision }
   const removed = yield* Sync.push("kanban", "alex", deletion)
   const delta = yield* Sync.pull("kanban", "alex", { device: laptop, cursor: reset.cursor })
   assert.deepEqual(delta.documents, [{ id, revision: removed.revision, value: null }])

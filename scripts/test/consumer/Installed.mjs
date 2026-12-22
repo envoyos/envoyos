@@ -1,12 +1,13 @@
 import { installed } from "@envoyos/runtime/Installed"
 import { pack, plan } from "@envoyos/runtime/Portability"
 import { discover } from "@envoyos/sdk/Application"
+import { decisionDomain } from "@envoyos/sdk/Installation"
 import { fixtures } from "@envoyos/testing/Fixtures"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter } from "effect/http"
 import { SqlClient } from "effect/sql"
 import assert from "node:assert/strict"
-import { createHash, randomBytes, randomUUID } from "node:crypto"
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
 
 import { application } from "./app.ts"
 import { routes } from "./server/Notes.ts"
@@ -19,7 +20,13 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const actor = randomUUID()
   const origin = "https://notes.example.test"
   const issuer = "https://api.example.test"
-  const token = randomBytes(32).toString("base64url")
+  // Core pushes a revocation when a grant or session changes. The walkthrough signs in again instead, with a new session
+  // token, so the next request authorizes afresh without racing the push.
+  let token
+  const signIn = () => {
+    token = randomBytes(32).toString("base64url")
+  }
+  signIn()
   const credential = randomBytes(32).toString("base64url")
   const category = "review"
   const operation = "notifications.send"
@@ -30,20 +37,33 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const shareId = randomUUID()
   const urlForRecipient = "https://share.example.test/#" + shareId + ".example"
   let published
+  const binding = { installation, origin, issuer, application: application.id }
+  const decisionKey = createHash("sha256").update(credential).digest("base64url")
+  const declared = [...application.capabilities.required, ...application.capabilities.optional]
   const fetch = async (url, init) => {
     const req = new Request(url, init)
     assert.equal(req.headers.get("authorization"), "Bearer " + credential)
     const input = await req.json()
+    // The revocation watch stays silent and telemetry is not inspected, so neither ever answers.
+    if (input._tag === "Watch" || input._tag === "Telemetry") return new Promise(() => {})
     assert.equal(input.token, token)
     if (revoked) return new Response(null, { status: 401 })
-    const reply = (value) =>
-      Response.json({ installation, origin, issuer, application: application.id, _tag: input._tag, ...value })
-    if (input._tag === "Session") {
-      return reply({ ...identity, csrf: "proof", revision: 1, name: "Notes" })
-    }
-    if (input._tag === "Check") {
-      const allowed = !identity.grant || identity.grant.actions.includes(input.operation)
-      return reply({ decision: allowed ? "allow" : "deny", reason: "scope", source: "policy" })
+    const reply = (value) => Response.json({ ...binding, _tag: input._tag, ...value })
+    if (input._tag === "Authorize") {
+      const operations = declared.filter((name) => !identity.grant || identity.grant.actions.includes(name)).sort()
+      const body = JSON.stringify({
+        ...binding,
+        ...identity,
+        token: createHash("sha256").update(token).digest("base64url"),
+        csrf: "proof",
+        revision: 1,
+        name: "Notes",
+        operations,
+        issued: Date.now(),
+        ttl: 15000
+      })
+      const proof = createHmac("sha256", decisionKey).update(decisionDomain + body).digest("base64url")
+      return reply({ body, proof })
     }
     if (input.operation === "sharing.documents") {
       assert.equal(input.resource, "note")
@@ -198,6 +218,7 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
     expires: Date.now() + 7 * 86400000
   }
   identity = { actor: { kind: "guest", id: randomUUID(), fresh: true }, grant }
+  signIn()
   state = "Available"
   assert.deepEqual(yield* request("archive"), [shared])
   yield* request(path, undefined, 403)
@@ -216,16 +237,18 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   assert.deepEqual(yield* request("notes", draft), contribution)
   grant.revision++
   grant.actions = ["notes.read"]
+  signIn()
   yield* request("notes", draft, 403)
   yield* request("preferences", { compact: true }, 200, "PUT")
-  const limited = yield* request("bootstrap")
+  const limited = yield* request("workspace")
   assert.equal(limited.writable, false)
   assert.equal(limited.compact, true)
-  assert.equal(limited.notes.items.length, 2)
+  assert.equal((yield* request("notes")).items.length, 2)
 
   const id = randomUUID()
   const trial = { ...grant, id, workspace: "test-" + id, tester: true, actions: ["notes.read", "notes.write"] }
   identity = { actor: { kind: "guest", id: randomUUID(), fresh: true }, grant: trial }
+  signIn()
   const seed = yield* request("archive")
   assert.deepEqual(seed.map((row) => row.title), ["Sample itinerary"])
   yield* request("archive?workspace=family", undefined, 403)
@@ -234,6 +257,7 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   yield* request("preferences", { compact: true }, 200, "PUT")
   assert.equal((yield* request("archive")).length, 2)
   trial.expires = Date.now() - 1
+  signIn()
   yield* request("archive", undefined, 403)
   const sql = yield* SqlClient.SqlClient
   yield* sql`UPDATE trials SET expires=0 WHERE workspace=${trial.workspace}`
@@ -242,10 +266,10 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
     assert.deepEqual(yield* sql`SELECT workspace FROM ${sql(table)} WHERE workspace=${trial.workspace}`, [])
   }
   identity = owner
+  signIn()
   yield* request("archive?workspace=" + trial.workspace, undefined, 403)
-  const family = yield* request("bootstrap?workspace=family")
-  assert.equal(family.compact, false)
-  assert.equal(family.notes.items.length, 2)
+  assert.equal((yield* request("workspace?workspace=family")).compact, false)
+  assert.equal((yield* request("notes?workspace=family")).items.length, 2)
   assert.deepEqual(yield* request("archive"), [note])
   yield* request(path + "/" + shareId, undefined, 200, "DELETE")
   assert.deepEqual((yield* request(path)).shares, [])
@@ -253,5 +277,6 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   yield* request("notes/" + removed.id, undefined, 200, "DELETE")
   assert.equal(yield* resolveNote("note", removed.id), undefined)
   revoked = true
+  signIn()
   yield* request("archive", undefined, 401)
 }))

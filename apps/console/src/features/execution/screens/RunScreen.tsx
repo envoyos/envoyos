@@ -29,7 +29,7 @@ export function RunScreen() {
   const link = buttonVariants({ variant: "secondary", size: "sm" })
 
   return (
-    <QueryState atom={runAtom(runId)} name="this run" pending={<ExecutionSkeleton />}>
+    <QueryState atom={runAtom(runId)} name="run" pending={<ExecutionSkeleton />}>
       {(run) => (
         <Inspector
           {...screen}

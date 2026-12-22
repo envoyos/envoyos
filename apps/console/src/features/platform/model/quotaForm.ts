@@ -5,21 +5,28 @@
  */
 import { Schema, SchemaGetter } from "effect"
 
-const decimal = /^\d+(?:\.\d{1,9})?$/
+const decimal = /^\d+(?:\.\d+)?$/
+// The page shows sizes in multiples of 1024, so a gigabyte here is 1024³ bytes.
+const gigabyte = 1024 ** 3
+// Ten decimal places resolve a twentieth of a byte, so a limit shown this way decodes back to the same bytes.
+const places = 1e10
 
 /**
- * Bytes as gigabytes with up to nine decimal places and no trailing zeros, so the value round-trips exactly.
+ * Bytes as gigabytes of 1024³ bytes, the unit the page shows sizes in, with no trailing zeros. The value decodes back
+ * to the same bytes.
  * @stability unstable
  * @category formatting
  * @since 0.0.1
  */
 export function gigabytes(value: number) {
-  return Math.floor(value / 1e9) + ("." + String(value % 1e9).padStart(9, "0")).replace(/\.?0+$/, "")
+  const fraction = Math.round((value % gigabyte) / gigabyte * places)
+  const whole = Math.floor(value / gigabyte) + (fraction === places ? 1 : 0)
+  return (whole + "." + String(fraction % places).padStart(10, "0")).replace(/\.?0+$/, "")
 }
 
 function toBytes(text: string) {
   const [whole, fraction = ""] = text.trim().split(".")
-  return Number(whole + fraction.padEnd(9, "0"))
+  return Number(whole) * gigabyte + Math.round(Number("0." + fraction) * gigabyte)
 }
 
 /**
@@ -34,7 +41,7 @@ export function quotaForm(minimum: number, minimumLabel: string) {
     limit: Schema.String.check(
       Schema.makeFilter((text) =>
         (decimal.test(text.trim()) && Number.isSafeInteger(toBytes(text))) ||
-        "Enter a valid limit in GB with up to nine decimal places."
+        "Enter a limit in GB, such as 5.25."
       ),
       Schema.makeFilter((text) =>
         !decimal.test(text.trim()) || toBytes(text) >= minimum ||

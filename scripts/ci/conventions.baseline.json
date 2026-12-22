@@ -114,7 +114,6 @@
     "apps/console/src/components/Breakdown.tsx": 1,
     "apps/console/src/components/MetricTrend.tsx": 1,
     "apps/console/src/components/RecordProperties.tsx": 2,
-    "apps/console/src/components/RecordTimeline.tsx": 3,
     "apps/console/src/components/TimelineStep.tsx": 1,
     "apps/console/src/features/connections/components/ToolFlows.tsx": 3,
     "apps/console/src/features/connections/screens/WebhookScreen.tsx": 1,

@@ -13,7 +13,7 @@ git init -q -b main
 git config user.name 'Release test'
 git config user.email 'release@example.invalid'
 printf '%s\n' '{"name":"@envoyos/workspace","version":"0.0.1","private":true,"workspaces":["apps/*","packages/*"]}' >package.json
-for path in apps/cli packages/sdk packages/runtime packages/testing packages/ui packages/react packages/protocol; do
+for path in apps/cli packages/sdk packages/runtime packages/testing packages/ui packages/react packages/preview packages/protocol; do
   mkdir -p "$path"
   jq '{name,private,version:"0.0.1",dependencies:(.dependencies // {} | with_entries(select(.key == "@envoyos/sdk")))}' \
     "$root/$path/package.json" > "$path/package.json"

@@ -1,3 +1,6 @@
+/**
+ * How expectFailure matches, rejects and passes through failures.
+ */
 import { assert, describe, it } from "@effect/vitest"
 import { Cause, Data, Effect, Exit } from "effect"
 

@@ -13,7 +13,7 @@ import { useLayoutEffect, useMemo, useState } from "react"
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
 import { usePacks } from "../../wallpapers/hooks/usePacks.ts"
 import { useRotationSlot } from "../../wallpapers/hooks/useRotationSlot.ts"
-import { decodeRotation, playlistEntry, scheduled } from "../../wallpapers/model/rotation.ts"
+import { decodeRotation, playlistEntry, scheduled, wallClock } from "../../wallpapers/model/rotation.ts"
 import { useSound } from "../../wallpapers/sound/Playback.tsx"
 import { picture } from "../model/artwork.ts"
 import { defaultScene, gallery, lastPoster, rememberPoster, rememberScene, type Wallpaper } from "../model/gallery.ts"
@@ -100,17 +100,18 @@ export function usePersonalization(preview: boolean, scenario?: string | null) {
       ...mode === "Schedule" ? rotation.schedule.map((slot) => slot.at) : [],
       ...library.items.flatMap((item) => item.manifest.schedule?.map((frame) => frame.at) ?? [])
     ],
-    daily: mode === "Daily"
+    daily: mode === "Daily",
+    timeZone: installation?.timeZone
   })
 
   const playlist = rotation.playlist.filter((id) => available.includes(id))
   const step = Math.max(0, Math.floor((now.getTime() - rotation.start) / (rotation.interval * 60000)))
   const requested = mode === "Schedule" ?
-    scheduled(rotation.schedule, now) ?? wall
+    scheduled(rotation.schedule, now, installation?.timeZone) ?? wall
     : mode === "Playlist" && playlist.length ?
     playlistEntry(playlist, step, rotation.random, rotation.start) ?? wall
     : mode === "Daily" ?
-    available[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % available.length]!
+    available[wallClock(now, installation?.timeZone).days % available.length]!
     : mode === "Adaptive" && dark
     ? rotation.dark
     : wall

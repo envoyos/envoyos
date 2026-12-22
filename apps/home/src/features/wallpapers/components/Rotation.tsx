@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { ClockIcon, XIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
@@ -18,6 +19,9 @@ const intervals = [1, 5, 15, 30, 60, 180, 360, 1440].map((minutes) => ({
   value: String(minutes),
   label: minutes < 60 ? minutes + " min" : minutes / 60 + " h"
 }))
+
+// The zone the desktop clock shows. Schedules and daily changes follow it.
+const timeZoneName = (installation?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone).replaceAll("_", " ")
 
 /** @internal */
 export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: ReadonlyArray<Card> }) {
@@ -167,11 +171,11 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
             </div>
           ))}
           <p className="text-xs text-fg-muted">
-            Repeats each day in local time. The last wallpaper stays up until the next change.
+            Repeats each day in {timeZoneName}. The last wallpaper stays up until the next change.
           </p>
         </>
       )}
-      {mode === "Daily" && <p>Rotate through wallpapers on this device at midnight each day.</p>}
+      {mode === "Daily" && <p>Rotate through wallpapers at midnight in {timeZoneName} each day.</p>}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-hairline pt-4">
         {p.mode !== "Fixed" && (
           <Button

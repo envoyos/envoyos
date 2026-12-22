@@ -1,5 +1,5 @@
 /**
- * Resolve local clock slots and deterministic playlist positions across reloads.
+ * Resolve wall clock slots and deterministic playlist positions across reloads.
  * @stability unstable
  * @since 0.0.1
  */
@@ -18,25 +18,71 @@ export const decodeRotation = Schema.decodeUnknownOption(Schema.fromJsonString(S
   dark: Schema.String
 })))
 
+/**
+ * The wall clock at `now` in `timeZone`, the installation's zone that the desktop clock also uses. Without a zone
+ * the device's zone applies, as it does for the clock.
+ * @internal
+ */
+export function wallClock(now: Date, timeZone?: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric"
+    }).formatToParts(now).map((part) => [part.type, Number(part.value)])
+  )
+  const year = parts.year!
+  const month = parts.month!
+  const day = parts.day!
+  const hour = parts.hour!
+  const minute = parts.minute!
+
+  return {
+    year,
+    month,
+    day,
+    clock: String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0"),
+    /** Days since 1970-01-01 on the wall calendar. */
+    days: Math.floor(Date.UTC(year, month - 1, day) / 86400000),
+    /** How far the zone's wall clock runs ahead of UTC, in milliseconds. */
+    offset: Date.UTC(year, month - 1, day, hour, minute, parts.second!) - Math.floor(now.getTime() / 1000) * 1000
+  }
+}
+
+// The instant the wall clock in `timeZone` reads the given date and time. Two passes settle a daylight saving change.
+function instant(year: number, month: number, day: number, minutes: number, timeZone?: string) {
+  const wall = Date.UTC(year, month - 1, day, 0, minutes)
+  let at = wall - wallClock(new Date(wall), timeZone).offset
+
+  at = wall - wallClock(new Date(at), timeZone).offset
+
+  return at
+}
+
 /** @internal */
-export function scheduled(slots: ReadonlyArray<typeof slot.Type>, now: Date) {
-  const clock = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0")
+export function scheduled(slots: ReadonlyArray<typeof slot.Type>, now: Date, timeZone?: string) {
+  const { clock } = wallClock(now, timeZone)
   const sorted = [...slots].sort((a, b) => a.at.localeCompare(b.at))
 
   return (sorted.findLast((item) => item.at <= clock) ?? sorted.at(-1))?.entry
 }
 
 /** @internal */
-export function frame(manifest: Manifest, dark: boolean, now: Date) {
+export function frame(manifest: Manifest, dark: boolean, now: Date, timeZone?: string) {
   if (dark && manifest.dark) return manifest.dark
 
-  return scheduled(manifest.schedule ?? [], now) ?? manifest.entry
+  return scheduled(manifest.schedule ?? [], now, timeZone) ?? manifest.entry
 }
 
 /**
  * The next moment a rotation can show a different entry, in Unix milliseconds, or `Infinity` when none can.
- * `interval` is the playlist length of one entry in minutes from `start`. `times` are local `HH:MM` slots. A daily
- * rotation changes at local midnight.
+ * `interval` is the playlist length of one entry in minutes from `start`. `times` are `HH:MM` slots on the wall clock
+ * of `timeZone`. A daily rotation changes at midnight in that zone.
  * @internal
  */
 export function nextRotation(now: Date, rule: {
@@ -44,8 +90,10 @@ export function nextRotation(now: Date, rule: {
   readonly start: number
   readonly times: ReadonlyArray<string>
   readonly daily: boolean
+  readonly timeZone?: string | undefined
 }) {
   const at = now.getTime()
+  const today = wallClock(now, rule.timeZone)
   const boundaries: Array<number> = []
 
   if (rule.interval) {
@@ -56,14 +104,14 @@ export function nextRotation(now: Date, rule: {
 
   for (const time of rule.times) {
     const [hours = 0, minutes = 0] = time.split(":").map(Number)
-    const next = new Date(now)
+    const next = instant(today.year, today.month, today.day, hours * 60 + minutes, rule.timeZone)
 
-    next.setHours(hours, minutes, 0, 0)
-    if (next.getTime() <= at) next.setDate(next.getDate() + 1)
-    boundaries.push(next.getTime())
+    boundaries.push(
+      next > at ? next : instant(today.year, today.month, today.day + 1, hours * 60 + minutes, rule.timeZone)
+    )
   }
 
-  if (rule.daily) boundaries.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime())
+  if (rule.daily) boundaries.push(instant(today.year, today.month, today.day + 1, 0, rule.timeZone))
 
   return Math.min(Infinity, ...boundaries)
 }

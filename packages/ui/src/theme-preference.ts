@@ -230,7 +230,7 @@ export const createThemeStore = ({ storageKey }: ThemeStoreOptions): ThemeStore 
  * @stability unstable
  * @since 0.0.1
  */
-export const workspaceTheme: ThemeStoreOptions = { storageKey: "workspace-theme", accentKey: "workspace-accent" }
+export const workspaceTheme: ThemeStoreOptions = { storageKey: "workspace-theme" }
 
 const platform = createThemeStore(workspaceTheme)
 

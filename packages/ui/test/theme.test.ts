@@ -18,16 +18,12 @@ const boot = (input: { readonly stored?: string; readonly defaultTheme?: string;
     () => ({ matches: input.systemDark })
   )
 
-  return { dark: classes.has("dark"), scheme: root.style.colorScheme, accent: root.dataset.accent }
+  return { dark: classes.has("dark"), scheme: root.style.colorScheme }
 }
 
 describe("themeBootScript", () => {
   it("uses the installation default when nothing is stored", () => {
-    assert.deepStrictEqual(boot({ defaultTheme: "dark", systemDark: false }), {
-      dark: true,
-      scheme: "dark",
-      accent: "blue"
-    })
+    assert.deepStrictEqual(boot({ defaultTheme: "dark", systemDark: false }), { dark: true, scheme: "dark" })
   })
 
   it("prefers the stored choice over the installation default", () => {

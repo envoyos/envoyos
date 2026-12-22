@@ -15,15 +15,16 @@ import { DARK_QUERY, type ThemeStoreOptions, workspaceTheme } from "./theme-pref
  * @since 0.0.1
  */
 export const themeBootScript = ({ storageKey, accentKey }: ThemeStoreOptions = workspaceTheme): string => {
+  // Every byte here ships in each document, so the script is written minified.
   const accent = accentKey === undefined
     ? ""
     : `r.dataset.accent=localStorage.getItem(${JSON.stringify(accentKey)})||"blue";`
 
-  return `(()=>{try{var r=document.documentElement;${accent}var p=localStorage.getItem(${
+  return `(()=>{try{var r=document.documentElement,p=localStorage.getItem(${
     JSON.stringify(storageKey)
-  });if(p!=="light"&&p!=="dark"&&p!=="system")p=r.dataset.defaultTheme;var d=p==="dark"||(p!=="light"&&matchMedia(${
+  }),d;${accent}p=="light"||p=="dark"||p=="system"||(p=r.dataset.defaultTheme);d=p=="dark"||p!="light"&&matchMedia(${
     JSON.stringify(DARK_QUERY)
-  }).matches);r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light"}catch(e){}})()`
+  }).matches;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light"}catch(e){}})()`
 }
 
 /**

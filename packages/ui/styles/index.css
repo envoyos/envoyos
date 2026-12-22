@@ -95,6 +95,24 @@
   --color-info-tint: #e8f4ff;
   --color-info-solid: #0b6fd6;
 
+  /*
+   * One colour per status, read by status marks, bars and project marks. Solid kinds carry an on-solid glyph, so each
+   * keeps 3:1 against white. An app restyles every status at once by redefining these. Theme variables reach the CSS
+   * only where a page uses them, and light-dark() keeps the dark values out of dark.css for the same reason.
+   */
+  --status-success: var(--color-valid-solid);
+  --status-running: var(--color-accent);
+  --status-completed: var(--color-accent-solid);
+  --status-waiting: light-dark(#a66f00, #c98a1a);
+  --status-warning: var(--color-warning-solid);
+  --status-danger: var(--color-danger-solid);
+  --status-paused: light-dark(#c25a12, #d96a2b);
+  --status-neutral: var(--color-icon);
+  --status-planned: light-dark(#737780, #d7d8db);
+  --status-progress: light-dark(#ac7200, lch(80% 90 85));
+  --status-backlog: #f2994a;
+  --status-canceled: #8a8f98;
+
 
   --color-sky: #4dafff;
   --color-leaf: #44c67f;
@@ -195,25 +213,6 @@
   --elevation-overlay: 0 9px 48px #00000014, 0 6px 24px #0000001a, 0 1px 1px #0000000a;
   --elevation-menu: 0 0 0 .5px var(--color-hairline), 0 6px 18px #00000005, 0 3px 9px #0000000a, 0 1px 1px #0000000a;
   --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-}
-
-/*
- * One colour per status, read by status marks, bars and project marks. Solid kinds carry an on-solid glyph, so each
- * keeps 3:1 against white. An app restyles every status at once by redefining these.
- */
-:where(:root) {
-  --status-success: var(--color-valid-solid);
-  --status-running: var(--color-accent);
-  --status-completed: var(--color-accent-solid);
-  --status-waiting: #a66f00;
-  --status-warning: var(--color-warning-solid);
-  --status-danger: var(--color-danger-solid);
-  --status-paused: #c25a12;
-  --status-neutral: var(--color-icon);
-  --status-planned: #737780;
-  --status-progress: #ac7200;
-  --status-backlog: #f2994a;
-  --status-canceled: #8a8f98;
 }
 
 @layer base {

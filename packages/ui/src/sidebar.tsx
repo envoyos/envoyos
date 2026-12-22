@@ -1,6 +1,6 @@
 /**
  * Collapsible sidebar layout: provider, panel, inset, trigger and parts. Collapses to an icon rail on desktop and
- * becomes a sheet on phones.
+ * becomes a sheet on phones, loaded only there.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,7 +8,9 @@ import {
   type ComponentProps,
   type CSSProperties,
   type FocusEvent,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useId,
   useMemo,
@@ -22,7 +24,6 @@ import { motion } from "motion/react"
 import { PanelLeftIcon, SearchIcon } from "./icons.tsx"
 
 import { Button, type ButtonProps } from "./button.tsx"
-import { Drawer, DrawerContent, DrawerTitle } from "./drawer.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import {
@@ -37,6 +38,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
 
 export { type SidebarContextValue, useSidebar } from "./lib/sidebar-state.ts"
 export * from "./sidebar-menu.tsx"
+
+// Phones get the drawer in its own chunk, so a desktop page never loads the drawer and its gestures.
+const SidebarSheet = lazy(() => import("./sidebar-sheet.tsx").then(({ SidebarSheet }) => ({ default: SidebarSheet })))
 
 /**
  * Props for `SidebarProvider`. `defaultOpen` and `shortcut` default to `true`, `width` to 244px and `railWidth` to
@@ -177,32 +181,15 @@ export function Sidebar({
 }: SidebarProps) {
   const labels = useUiLabels()
   const label = ownLabel ?? labels.navigation ?? "Navigation"
-  const { isMobile, openMobile, setOpenMobile, collapsed, toggle } = useSidebar()
-  const changeMobile = useCallback((next: boolean) => setOpenMobile(next), [setOpenMobile])
+  const { isMobile, collapsed, toggle } = useSidebar()
 
   if (isMobile) {
     return (
-      <Drawer side={side} open={openMobile} onOpenChange={changeMobile}>
-        <DrawerContent
-          grip={false}
-          className="data-[side=left]:w-[min(300px,86vw)] data-[side=right]:w-[min(300px,86vw)]"
-        >
-          <DrawerTitle className="sr-only">{label}</DrawerTitle>
-          <nav
-            aria-label={label}
-            {...props}
-            data-slot="sidebar"
-            data-state="expanded"
-            data-mobile=""
-            className={cn(
-              "group/sidebar flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-fg",
-              className
-            )}
-          >
-            {children}
-          </nav>
-        </DrawerContent>
-      </Drawer>
+      <Suspense fallback={null}>
+        <SidebarSheet {...props} side={side} label={label} className={className}>
+          {children}
+        </SidebarSheet>
+      </Suspense>
     )
   }
 

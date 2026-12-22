@@ -9,13 +9,13 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from "./routes/__root"
-import { Route as IndexRouteImport } from "./routes/index"
+import { Route as AppRouteImport } from "./routes/_app"
 import { Route as AuthRouteImport } from "./routes/auth"
+import { Route as AppIndexRouteImport } from "./routes/_app/index"
 import { Route as AppIntentIntentIdRouteImport } from "./routes/_app/intent/$intentId"
 
-const IndexRoute = IndexRouteImport.update({
-  id: "/",
-  path: "/",
+const AppRoute = AppRouteImport.update({
+  id: "/_app",
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -23,49 +23,54 @@ const AuthRoute = AuthRouteImport.update({
   path: "/auth",
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIntentIntentIdRoute = AppIntentIntentIdRouteImport.update({
-  id: "/_app/intent/$intentId",
+  id: "/intent/$intentId",
   path: "/intent/$intentId",
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  "/": typeof IndexRoute
+  "/": typeof AppIndexRoute
   "/auth": typeof AuthRoute
   "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRoutesByTo {
-  "/": typeof IndexRoute
   "/auth": typeof AuthRoute
+  "/": typeof AppIndexRoute
   "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  "/": typeof IndexRoute
+  "/_app": typeof AppRouteWithChildren
   "/auth": typeof AuthRoute
+  "/_app/": typeof AppIndexRoute
   "/_app/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths: "/" | "/auth" | "/intent/$intentId"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/auth" | "/intent/$intentId"
-  id: "__root__" | "/" | "/auth" | "/_app/intent/$intentId"
+  to: "/auth" | "/" | "/intent/$intentId"
+  id: "__root__" | "/_app" | "/auth" | "/_app/" | "/_app/intent/$intentId"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
-  AppIntentIntentIdRoute: typeof AppIntentIntentIdRoute
 }
 
 declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    "/": {
-      id: "/"
-      path: "/"
+    "/_app": {
+      id: "/_app"
+      path: ""
       fullPath: "/"
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/auth": {
@@ -75,20 +80,38 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    "/_app/": {
+      id: "/_app/"
+      path: "/"
+      fullPath: "/"
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     "/_app/intent/$intentId": {
       id: "/_app/intent/$intentId"
       path: "/intent/$intentId"
       fullPath: "/intent/$intentId"
       preLoaderRoute: typeof AppIntentIntentIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
-const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AuthRoute: AuthRoute,
+interface AppRouteChildren {
+  AppIndexRoute: typeof AppIndexRoute
+  AppIntentIntentIdRoute: typeof AppIntentIntentIdRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppIndexRoute: AppIndexRoute,
   AppIntentIntentIdRoute: AppIntentIntentIdRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+const rootRouteChildren: RootRouteChildren = {
+  AppRoute: AppRouteWithChildren,
+  AuthRoute: AuthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

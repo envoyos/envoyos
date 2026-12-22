@@ -1,6 +1,7 @@
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, FileSystem, Layer, Schedule, Stream } from "effect"
 import { FetchHttpClient, HttpBody, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
@@ -287,3 +288,41 @@ it.effect("serves a local storage download with nosniff", () =>
     assert.strictEqual(download.headers["x-content-type-options"], "nosniff")
     assert.strictEqual(yield* download.text, "one")
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])))
+
+it.effect("accepts anonymous share telemetry only on the share host, within the telemetry budget", () =>
+  Effect.gen(function*() {
+    const client = yield* http("", undefined, "all", { RATE_LIMIT_CLIENT: "cloudflare", RATE_LIMIT_TELEMETRY_RPM: "2" })
+    const share = "share." + domain
+    const event = { _tag: "error", type: "TypeError", location: { file: "index-a1b2c3d4.js", line: 1, column: 1 } }
+    const report = (body: unknown, host = share, ip = "192.0.2.1") =>
+      client.post("/telemetry/browser", {
+        headers: { host, origin: "https://" + host, "cf-connecting-ip": ip },
+        body: HttpBody.text(JSON.stringify(body), "application/json")
+      })
+
+    const accepted = yield* report({ revision: platformVersion, events: [event] })
+    assert.strictEqual(accepted.status, 200)
+    assert.deepStrictEqual(yield* accepted.json, { accepted: 1 })
+
+    const unknown = yield* report({ revision: platformVersion, events: [{ ...event, message: "private" }] })
+    assert.strictEqual(unknown.status, 400)
+    assert.notInclude(yield* unknown.text, "private")
+    assert.strictEqual((yield* report({ revision: platformVersion, events: [event] })).status, 429)
+
+    assert.strictEqual((yield* report({ revision: "stale", events: [event] }, share, "192.0.2.2")).status, 409)
+    assert.strictEqual(
+      (yield* report(
+        { revision: platformVersion, events: Array.from({ length: 17 }, () => event) },
+        share,
+        "192.0.2.2"
+      ))
+        .status,
+      400
+    )
+    assert.strictEqual((yield* report({ revision: platformVersion, events: [event] }, api, "192.0.2.3")).status, 403)
+    const padding = "x".repeat(16 * 1024)
+    assert.strictEqual(
+      (yield* report({ revision: platformVersion, events: [event], padding }, share, "192.0.2.3")).status,
+      413
+    )
+  }))

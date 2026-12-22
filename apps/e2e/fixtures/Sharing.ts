@@ -59,6 +59,18 @@ export async function recipientJourney(
   await expect(visitor.locator("#preview")).toHaveText(data.message)
   await expect(visitor).toHaveURL(share + "/")
 
+  // Recipients have no session, yet their errors still reach the share host without the message.
+  const observation = visitor.waitForResponse((reply) =>
+    reply.url() === share + "/telemetry/browser" && Boolean(reply.request().postData()?.includes("TypeError"))
+  )
+  const marker = randomUUID()
+  await visitor.evaluate((secret) => {
+    window.dispatchEvent(new ErrorEvent("error", { error: new TypeError(secret), message: secret }))
+  }, marker)
+  const report = await observation
+  expect(report.status()).toBe(200)
+  expect(report.request().postData()).not.toContain(marker)
+
   await visitor.goto("about:blank")
   await documentReview(visitor, share)
   await visitor.close()

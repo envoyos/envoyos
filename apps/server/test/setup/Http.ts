@@ -34,6 +34,7 @@ export const http = Effect.fnUntraced(
       RATE_LIMIT_CLIENT?: string
       RATE_LIMIT_WEBHOOKS_RPM?: string
       RATE_LIMIT_SECURITY_RPM?: string
+      RATE_LIMIT_TELEMETRY_RPM?: string
       RATE_LIMIT_PROVIDER?: string
       HTTP_BODY_BUDGET_BYTES?: string
       FIXTURES?: string

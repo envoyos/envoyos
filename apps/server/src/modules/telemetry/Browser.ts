@@ -1,11 +1,12 @@
 /**
- * Accept only session-bound, release-matched browser measurements.
+ * Accept release-matched browser measurements: session-bound for apps, anonymous for share recipients.
  *
  * @stability unstable
  * @since 0.0.1
  */
-import { browserGroup } from "@envoyos/api/BrowserTelemetry"
+import { browserGroup, shareBrowserGroup } from "@envoyos/api/BrowserTelemetry"
 import { durationBoundaries, type observation } from "@envoyos/protocol/BrowserTelemetry"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Conflict, RateLimited } from "@envoyos/sdk/Errors"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import { Clock, Effect, Metric, Option } from "effect"
@@ -106,6 +107,35 @@ export const browserTelemetry = (app: string, revision: string) => {
           remaining -= payload.events.length
 
           yield* Effect.forEach(payload.events, (event) => observe(app, event), { discard: true })
+
+          return { accepted: payload.events.length }
+        })
+      })
+  )
+
+  return { group, layer }
+}
+
+/**
+ * Accept share-host observations without a session. The share bundle reports the platform version as its revision,
+ * because the edge image carries no deployment revision. Origin policy keeps the route on the share host.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const shareTelemetry = () => {
+  const group = shareBrowserGroup
+
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(group),
+    group.identifier,
+    (handlers) =>
+      handlers.handleAll({
+        report: Effect.fnUntraced(function*({ payload }) {
+          if (payload.revision !== platformVersion) return yield* new Conflict()
+
+          yield* Effect.forEach(payload.events, (event) => observe("share", event), { discard: true })
 
           return { accepted: payload.events.length }
         })

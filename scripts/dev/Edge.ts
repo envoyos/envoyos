@@ -130,7 +130,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
   import security
   header Content-Security-Policy "{$CSP_SHARE}"
   header Referrer-Policy no-referrer
-  @services path /identity/* /login /callback /storage/* /search
+  @services path /identity/* /login /callback /storage/* /search /telemetry/browser
   handle @services {
     reverse_proxy {$API_UPSTREAM}
   }

@@ -142,7 +142,7 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
     const paths = site === "home"
       ? "/auth/authorize /identity/*"
       : site === "share"
-      ? "/identity/* /login /callback /storage/* /search"
+      ? "/identity/* /login /callback /storage/* /search /telemetry/browser"
       : ""
 
     // Vite's preamble and hot reload run inline scripts, so only frame-ancestors is enforced here.

@@ -5,18 +5,23 @@
  * @since 0.0.1
  */
 import { identity } from "@envoyos/react-host/IdentityMark"
-import { Effect, type Layer } from "effect"
+import * as Requests from "@envoyos/telemetry-browser/Requests"
+import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom } from "effect/reactivity"
 
 /**
- * The HTTP client share requests go through. Live it is `fetch`. A preview sets `Endpoint.layerFetch` with its
- * in-page fetch on its own registry, so a preview never reaches the API.
+ * The HTTP client share requests go through. Live it is `fetch`, recording each request for browser telemetry. A
+ * preview sets `Endpoint.layerFetch` with its in-page fetch on its own registry, so a preview never reaches the API.
  * @stability unstable
  * @category services
  * @since 0.0.1
  */
-export const shareTransportAtom = Atom.make<Layer.Layer<HttpClient.HttpClient>>(FetchHttpClient.layer).pipe(
+export const shareTransportAtom = Atom.make<Layer.Layer<HttpClient.HttpClient>>(
+  Layer.effect(HttpClient.HttpClient, Effect.map(HttpClient.HttpClient, Requests.observe(Requests.page))).pipe(
+    Layer.provide(FetchHttpClient.layer)
+  )
+).pipe(
   Atom.keepAlive
 )
 

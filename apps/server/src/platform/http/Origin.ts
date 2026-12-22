@@ -78,10 +78,13 @@ export function origins(config: ServerConfig) {
       return host === home
         ? path === "/auth/authorize"
         : path === "/search" || path.startsWith("/storage/") ||
-          path === "/login" || path === "/callback"
+          path === "/login" || path === "/callback" || path === "/telemetry/browser"
     }
 
-    if (path === "/search" || path.startsWith("/storage/") || path.startsWith("/identity/")) return false
+    if (
+      path === "/search" || path.startsWith("/storage/") || path.startsWith("/identity/") ||
+      path === "/telemetry/browser"
+    ) return false
     if (path.startsWith("/worker/") || path.startsWith("/webhooks/")) return host === api && origin === undefined
 
     const endpoint = endpoints.get(path.split("/")[1])

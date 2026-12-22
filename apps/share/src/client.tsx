@@ -4,6 +4,8 @@
  * @since 0.0.1
  */
 import "./styles.css"
+import { platformVersion } from "@envoyos/protocol/Version"
+import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { previewState } from "@envoyos/react-host/Preview"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
 import { createRoot } from "react-dom/client"
@@ -20,7 +22,13 @@ const state = previewState("share", scenarios)
 function LiveShare({ fragment }: { fragment: string }) {
   const view = useShareState(fragment)
 
-  return <ShareScreen {...view} />
+  // Recipients have no session, and the edge image has no deployment revision, so report the platform version.
+  return (
+    <>
+      <ShareScreen {...view} />
+      <BrowserTelemetry origin={location.origin} prefix="" revision={platformVersion} />
+    </>
+  )
 }
 
 if (state) {

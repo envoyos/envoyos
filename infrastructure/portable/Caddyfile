@@ -205,7 +205,7 @@ http://:8080 {
 http://share.{$DOMAIN}:8080 {
 	import ownership
 	import security
-	@services path /identity/* /login /callback /storage/* /search
+	@services path /identity/* /login /callback /storage/* /search /telemetry/browser
 	handle @services {
 		header Cache-Control "private, no-store" {
 			defer

@@ -639,6 +639,9 @@ importers:
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@envoyos/telemetry-browser':
+        specifier: workspace:*
+        version: link:../../packages/telemetry-browser
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui

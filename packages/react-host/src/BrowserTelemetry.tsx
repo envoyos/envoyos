@@ -1,5 +1,5 @@
 /**
- * Start browser telemetry for a signed-in Console or Home after the app has mounted.
+ * Start browser telemetry for a signed-in Console or Home, or a Share recipient, after the app has mounted.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,14 +9,22 @@ import { Effect } from "effect"
 import { useMemo } from "react"
 
 /**
- * Report page performance, errors and the API request histograms to `origin`'s system telemetry endpoint. The
- * telemetry code loads with a dynamic import, so it stays off the landing. Render it only in live mode: preview never
- * reports. A new session proof or release restarts it, and unmounting stops it.
+ * Report page performance, errors and the API request histograms to `origin + prefix + "/telemetry/browser"`. The
+ * prefix defaults to the system endpoint. Share recipients have no session: they pass no `csrf` and an empty prefix.
+ * The telemetry code loads with a dynamic import, so it stays off the landing. Render it only in live mode: preview
+ * never reports. A new session proof or release restarts it, and unmounting stops it.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function BrowserTelemetry({ origin, csrf, revision }: { origin: string; csrf: string; revision: string }) {
+export function BrowserTelemetry(
+  { origin, csrf, revision, prefix = "/system" }: {
+    origin: string
+    csrf?: string | undefined
+    revision: string
+    prefix?: string
+  }
+) {
   const telemetry = useMemo(
     () =>
       httpRuntime.atom(Effect.gen(function*() {
@@ -27,10 +35,10 @@ export function BrowserTelemetry({ origin, csrf, revision }: { origin: string; c
           ])
         )
 
-        yield* install(new URL(origin + "/system"), revision, Effect.succeed({ csrf }), page)
+        yield* install(new URL(origin + prefix), revision, Effect.succeed({ csrf }), page)
         return yield* Effect.never
       })),
-    [csrf, origin, revision]
+    [csrf, origin, prefix, revision]
   )
 
   useAtomMount(telemetry)

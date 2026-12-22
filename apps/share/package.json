@@ -15,6 +15,7 @@
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react-host": "workspace:*",
     "@envoyos/sdk": "workspace:*",
+    "@envoyos/telemetry-browser": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tanstack/react-form": "catalog:",
     "@types/react": "19.3.3",

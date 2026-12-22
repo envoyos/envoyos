@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { observation } from "@envoyos/protocol/BrowserTelemetry"
-import { Effect, FiberSet, Schema } from "effect"
+import { Effect, FiberSet, identity, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { observeErrors } from "./Errors.ts"
@@ -18,7 +18,7 @@ const valid = Schema.is(observation)
 /**
  * Install once per app scope. Request durations come from `requests`, which the app's API client records into with
  * `Requests.observe`; every 5 seconds the samples become one `requests` histogram per route and status class. Pass
- * the error callback to React.
+ * the error callback to React. A session without a CSRF proof, as on the share host, reports without the header.
  *
  * @stability unstable
  * @category operations
@@ -27,7 +27,7 @@ const valid = Schema.is(observation)
 export const install = Effect.fnUntraced(function*<E>(
   base: URL,
   revision: string,
-  session: Effect.Effect<{ readonly csrf: string }, E>,
+  session: Effect.Effect<{ readonly csrf?: string | undefined }, E>,
   requests: Samples
 ) {
   const transport = HttpClient.withScope(yield* HttpClient.HttpClient)
@@ -35,6 +35,7 @@ export const install = Effect.fnUntraced(function*<E>(
   const listeners = new AbortController()
   const { signal } = listeners
   const pending: Array<typeof observation.Type> = []
+  let ready = false
   let csrf: string | undefined
   let busy = false
   let disabled = false
@@ -42,9 +43,9 @@ export const install = Effect.fnUntraced(function*<E>(
   let resume = 0
 
   const send = Effect.fnUntraced(
-    function*(proof: string, events: Array<typeof observation.Type>) {
-      const request = HttpClientRequest.post(base.href + "/telemetry/browser").pipe(
-        HttpClientRequest.setHeader("x-csrf", proof),
+    function*(proof: string | undefined, events: Array<typeof observation.Type>) {
+      const request = HttpClientRequest.post(base.href.replace(/\/$/, "") + "/telemetry/browser").pipe(
+        proof ? HttpClientRequest.setHeader("x-csrf", proof) : identity,
         HttpClientRequest.bodyJsonUnsafe({ revision, events })
       )
 
@@ -62,7 +63,7 @@ export const install = Effect.fnUntraced(function*<E>(
   )
 
   function flush() {
-    if (!csrf || busy || disabled || !pending.length || signal.aborted || performance.now() < resume) return
+    if (!ready || busy || disabled || !pending.length || signal.aborted || performance.now() < resume) return
 
     const events = pending.splice(0, 16)
 
@@ -106,6 +107,7 @@ export const install = Effect.fnUntraced(function*<E>(
     listeners.abort()
     window.clearInterval(timer)
     pending.length = 0
+    ready = false
     csrf = undefined
   }))
 
@@ -117,8 +119,9 @@ export const install = Effect.fnUntraced(function*<E>(
   }, { signal })
 
   run(session.pipe(Effect.match({
-    onSuccess: (identity) => {
-      csrf = identity.csrf
+    onSuccess: (proof) => {
+      csrf = proof.csrf
+      ready = true
       flush()
     },
     onFailure: () => {

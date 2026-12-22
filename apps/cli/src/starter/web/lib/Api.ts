@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `lib/api.ts`, the app's API client.
+ * @internal
+ */
 export const api = `import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom, AtomHttpApi } from "effect/reactivity"

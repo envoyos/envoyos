@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/actions/sharing.ts`.
+ * @internal
+ */
 export const sharingActions = `import * as Store from "@envoyos/preview/Store"
 import { Missing } from "@envoyos/sdk/Errors"
 import type { DocumentShares } from "@envoyos/sdk/Sharing"

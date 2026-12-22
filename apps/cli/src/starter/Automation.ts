@@ -6,7 +6,10 @@
 import { make } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
-/** @internal */
+/**
+ * The manifest fields a background app adds: the `note.cleanup` job and the capability it needs.
+ * @internal
+ */
 export const automationManifest = {
   jobs: [make({
     name: "note.cleanup",
@@ -20,7 +23,10 @@ export const automationManifest = {
   })]
 }
 
-/** @internal */
+/**
+ * The generated `server/Automation.ts`, which enqueues and runs the Notes cleanup job.
+ * @internal
+ */
 export const automationFiles = {
   "server/Automation.ts": `import { OutboxError } from "@envoyos/runtime/Outbox"
 import { dispatchOutbox, run, WorkerError } from "@envoyos/runtime/Worker"

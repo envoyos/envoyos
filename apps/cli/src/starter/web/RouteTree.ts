@@ -5,7 +5,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `web/src/routeTree.gen.ts`, before the router plugin regenerates it.
+ * @internal
+ */
 export const routeTree = `/* eslint-disable */
 
 // @ts-nocheck

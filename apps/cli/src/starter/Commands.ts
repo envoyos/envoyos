@@ -13,7 +13,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { CliPrecondition, CliUsage } from "../Failure.ts"
 import { project } from "./Project.ts"
 
-/** @internal */
+/**
+ * Generates a new application directory from the starter, prompting for the name and interface when interactive.
+ * @internal
+ */
 export const create = Effect.fn("Starter.create")(function*(options: {
   profile: "data" | "static" | "background"
   app: string
@@ -190,7 +193,10 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
   yield* Console.log(JSON.stringify({ dryRun: release, manifest, files }, null, 2))
 })
 
-/** @internal */
+/**
+ * The `app` command group that builds, releases and dry-runs an independent application.
+ * @internal
+ */
 export const author = Command.make("app").pipe(
   Command.withDescription("Build or verify an independent application in the current directory."),
   Command.withSubcommands([

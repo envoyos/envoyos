@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `web/index.html`, titled with the app's name.
+ * @internal
+ */
 export const document = (name: string) => {
   const title = name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 

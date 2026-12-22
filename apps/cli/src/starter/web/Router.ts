@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `web/src/router.tsx`.
+ * @internal
+ */
 export const router = `import { createRouter } from "@tanstack/react-router"
 import type { AtomRegistry } from "effect/reactivity"
 

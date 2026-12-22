@@ -4,12 +4,18 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `model/count.ts` of the word counter.
+ * @internal
+ */
 export const count = `// Runs of whitespace separate words. Text with no letters counts as no words.
 export const count = (text: string) => text.match(/\\S+/gu)?.length ?? 0
 `
 
-/** @internal */
+/**
+ * The generated `test/Count.test.ts` for the word counter.
+ * @internal
+ */
 export const countTest = `import { expect, it } from "vitest"
 
 import { count } from "../web/src/features/count/model/count.ts"

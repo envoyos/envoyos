@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/actions/notes.ts`.
+ * @internal
+ */
 export const notesActions = `import * as Store from "@envoyos/preview/Store"
 import { Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"

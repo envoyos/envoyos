@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `server/Failures.ts`, which passes declared failures through and answers the rest as Unavailable.
+ * @internal
+ */
 export const failures = `import { AccessDenied } from "@envoyos/sdk/Access"
 import { Conflict, Forbidden, Missing, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect, Schema } from "effect"

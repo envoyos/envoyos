@@ -5,7 +5,10 @@
  */
 import { button, imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `NoteList.tsx` of the notes feature. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const noteList = (system: boolean) => {
   const { external, local } = button(system, "../../../")
 

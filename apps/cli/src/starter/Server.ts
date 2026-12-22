@@ -11,7 +11,10 @@ import { notes } from "./server/Notes.ts"
 import { sharing } from "./server/Sharing.ts"
 import { workspace } from "./server/Workspace.ts"
 
-/** @internal */
+/**
+ * The generated server, shared contract and API test files. With `jobs`, Notes enqueues its cleanup job.
+ * @internal
+ */
 export const serverFiles = (jobs: boolean) => ({
   "server/Main.ts": main(jobs),
   "server/Migrate.ts": migrate,

@@ -24,7 +24,10 @@ import { world } from "./world/World.ts"
 
 const root = "web/src/preview/"
 
-/** @internal */
+/**
+ * Every preview file of a data app, keyed by path, plus its browser test.
+ * @internal
+ */
 export const previewFiles: Record<string, string> = {
   [root + "install.ts"]: install,
   [root + "cast.ts"]: cast,

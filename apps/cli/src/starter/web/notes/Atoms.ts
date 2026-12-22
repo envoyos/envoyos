@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `atoms/notes.ts` of the notes feature.
+ * @internal
+ */
 export const notesAtoms = `import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 

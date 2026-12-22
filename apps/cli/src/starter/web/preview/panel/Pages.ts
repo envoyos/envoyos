@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/panel/pages.ts`.
+ * @internal
+ */
 export const pages = `import type { PageList } from "@envoyos/preview/Pages"
 
 import { sharedList } from "../cast.ts"

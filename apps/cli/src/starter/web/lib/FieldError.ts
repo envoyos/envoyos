@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `lib/fieldError.ts`.
+ * @internal
+ */
 export const fieldError = `import { Predicate } from "effect"
 
 export interface FieldMeta {

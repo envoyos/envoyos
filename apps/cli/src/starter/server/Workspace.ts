@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `server/Workspace.ts`, which resolves the request's workspace and its operation scope.
+ * @internal
+ */
 export const workspace = `import { InstalledSession } from "@envoyos/runtime/Installed"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { Clock, Effect, Option } from "effect"

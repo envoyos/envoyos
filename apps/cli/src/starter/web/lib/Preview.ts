@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `lib/preview.ts`, keyed by the app's id.
+ * @internal
+ */
 export const previewGate = (id: string) => `const key = ${JSON.stringify("preview:" + id)}
 
 const loopback = (hostname: string) =>

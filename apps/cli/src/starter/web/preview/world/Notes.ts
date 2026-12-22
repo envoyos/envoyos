@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/world/notes.ts`.
+ * @internal
+ */
 export const notesWorld = `import type { Availability } from "@envoyos/sdk/Capability"
 
 import type { Note } from "../../../../shared/Api.ts"

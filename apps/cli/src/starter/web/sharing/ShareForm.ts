@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `model/shareForm.ts` of the sharing feature.
+ * @internal
+ */
 export const shareForm = `import { DocumentGrant } from "@envoyos/sdk/Sharing"
 import { Schema } from "effect"
 

@@ -5,7 +5,10 @@
  */
 import { button, imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `ShareEditor.tsx` of the sharing feature. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const shareEditor = (system: boolean) => {
   const { external, local } = button(system, "../../../")
 

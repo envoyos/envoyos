@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `server/Migrations.ts`. With `jobs`, it adds the trashed column and the job outbox.
+ * @internal
+ */
 export const migrations = (jobs: boolean) => `import { migrate, verify } from "@envoyos/runtime/Database"
 ${jobs ? "import { migration as outbox } from \"@envoyos/runtime/Outbox\"\n" : ""}
 import { application } from "../app.ts"

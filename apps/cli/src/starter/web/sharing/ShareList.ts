@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `ShareList.tsx` of the sharing feature.
+ * @internal
+ */
 export const shareList = `import type { DocumentShares } from "@envoyos/sdk/Sharing"
 
 import { ConfirmButton } from "../../../components/ConfirmButton.tsx"

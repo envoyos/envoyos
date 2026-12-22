@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `web/src/style.css`. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const style = (system: boolean) =>
   system
     ? `@import "@envoyos/ui/system.css";

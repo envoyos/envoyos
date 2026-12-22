@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `shared/Api.ts`, the Notes contract the server and browser share.
+ * @internal
+ */
 export const api = `import { Availability } from "@envoyos/sdk/Capability"
 import { Conflict, Forbidden, Missing, Unavailable } from "@envoyos/sdk/Errors"
 import { OperationId } from "@envoyos/sdk/Identifiers"
@@ -85,7 +88,10 @@ export const Api = HttpApi.make(application.id).add(
 )
 `
 
-/** @internal */
+/**
+ * The generated `test/Api.test.ts`, which checks the shared Notes schemas.
+ * @internal
+ */
 export const apiTest = `import { Schema } from "effect"
 import { expect, it } from "vitest"
 

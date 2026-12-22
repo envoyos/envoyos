@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated shared `hooks/useWrite.ts`.
+ * @internal
+ */
 export const useWrite = `import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import type { Exit } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"

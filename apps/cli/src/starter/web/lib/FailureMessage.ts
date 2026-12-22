@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `lib/failureMessage.ts`.
+ * @internal
+ */
 export const failureMessage = `import { Cause, Option, Predicate } from "effect"
 
 const messages: Record<string, string> = {

@@ -6,7 +6,10 @@
  */
 import { imports } from "./Imports.ts"
 
-/** @internal */
+/**
+ * The generated `web/vite.config.ts`. With `tool`, it builds one screen without the router plugin.
+ * @internal
+ */
 export const viteConfig = (tool: boolean, system: boolean) =>
   imports([
     !tool && "import { assetDelivery } from \"@envoyos/runtime/Server\"",

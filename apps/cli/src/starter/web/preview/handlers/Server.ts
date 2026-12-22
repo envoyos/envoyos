@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/handlers/server.ts`.
+ * @internal
+ */
 export const server = `import type * as Testing from "@envoyos/preview/Testing"
 import { Layer } from "effect"
 import type { HttpApi } from "effect/http-api"

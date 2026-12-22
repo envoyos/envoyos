@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `model/workspaceForm.ts` of the notes feature.
+ * @internal
+ */
 export const workspaceForm = `import { Schema } from "effect"
 
 // The same names the Console invitation accepts. Names that start with test- belong to testers.

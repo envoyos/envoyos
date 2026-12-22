@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/panel/PreviewPanel.tsx`.
+ * @internal
+ */
 export const previewPanel = `import { Pages } from "@envoyos/preview/Pages"
 import { Panel, type Section } from "@envoyos/preview/Panel"
 import type { Preview } from "@envoyos/preview/PanelAtoms"

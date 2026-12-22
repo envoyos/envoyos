@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated local development and CI files: Docker, Compose, Git, pnpm and the release workflow.
+ * @internal
+ */
 export const developmentFiles = {
   ".dockerignore": `*
 !package.json
@@ -100,7 +103,10 @@ minimumReleaseAgeExclude:
 `
 }
 
-/** @internal */
+/**
+ * The generated `Dev.ts`, which starts local Postgres and the app. With `headless`, it starts only the API.
+ * @internal
+ */
 export const development = (headless: boolean) =>
   `import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Config, ConfigProvider, Console, Effect, FileSystem, Option, Redacted } from "effect"

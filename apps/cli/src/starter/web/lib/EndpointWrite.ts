@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `lib/endpointWrite.ts`.
+ * @internal
+ */
 export const endpointWrite = `import { Effect, Schema } from "effect"
 import { HttpClientError } from "effect/http"
 import { Reactivity } from "effect/reactivity"

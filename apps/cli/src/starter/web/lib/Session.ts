@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `lib/session.ts`.
+ * @internal
+ */
 export const session = `import { BrowserSession } from "@envoyos/sdk/Installation"
 import { Effect, Schema, Stream } from "effect"
 import { HttpClient } from "effect/http"

@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/panel/NotesSection.tsx`.
+ * @internal
+ */
 export const notesSection = `import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { dispatchAtom, stateAtom, worldOf } from "@envoyos/preview/PanelAtoms"
 import { Act, Choice, Group, RecordPicker } from "@envoyos/preview/PanelControls"

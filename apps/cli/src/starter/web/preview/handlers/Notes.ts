@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/handlers/notes.ts`.
+ * @internal
+ */
 export const notesHandlers = `import * as Store from "@envoyos/preview/Store"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"

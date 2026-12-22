@@ -5,7 +5,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/install.ts`, which activates the preview.
+ * @internal
+ */
 export const install = `import * as Activation from "@envoyos/preview/Activation"
 import * as Live from "@envoyos/preview/Live"
 import * as Network from "@envoyos/preview/Network"

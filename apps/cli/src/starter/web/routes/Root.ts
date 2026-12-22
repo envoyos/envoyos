@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `routes/__root.tsx`.
+ * @internal
+ */
 export const rootRoute =
   `import { createRootRouteWithContext, Outlet, retainSearchParams } from "@tanstack/react-router"
 import { Schema } from "effect"

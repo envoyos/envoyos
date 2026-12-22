@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `atoms/sharing.ts` of the sharing feature.
+ * @internal
+ */
 export const sharingAtoms = `import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 

@@ -17,7 +17,10 @@ const json = (value: object) => JSON.stringify(value, null, 2) + "\n"
 const sorted = (record: Record<string, string>) =>
   Object.fromEntries(Object.entries(record).sort(([left], [right]) => left < right ? -1 : 1))
 
-/** @internal */
+/**
+ * Every file of a generated application, keyed by path, for one interface mode and profile.
+ * @internal
+ */
 export function project(
   id: string,
   name: string,

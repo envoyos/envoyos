@@ -76,7 +76,10 @@ export const webDependencies = (system: boolean, tool: boolean) => ({
   }
 })
 
-/** @internal */
+/**
+ * Every browser file of a generated app, keyed by path. With `tool`, only the one-screen word counter.
+ * @internal
+ */
 export function webFiles(
   id: string,
   name: string,

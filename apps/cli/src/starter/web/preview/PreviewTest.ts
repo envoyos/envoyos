@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `test/Preview.test.ts`.
+ * @internal
+ */
 export const previewTest = `import type { Page } from "@envoyos/preview/Pages"
 import * as Testing from "@envoyos/preview/Testing"
 import * as Transport from "@envoyos/preview/Transport"

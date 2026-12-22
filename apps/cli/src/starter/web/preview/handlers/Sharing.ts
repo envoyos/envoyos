@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/handlers/sharing.ts`.
+ * @internal
+ */
 export const sharingHandlers = `import * as Store from "@envoyos/preview/Store"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"

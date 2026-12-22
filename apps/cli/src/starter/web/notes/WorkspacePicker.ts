@@ -5,7 +5,10 @@
  */
 import { button, imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `WorkspacePicker.tsx` of the notes feature. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const workspacePicker = (system: boolean) => {
   const { external, local } = button(system, "../../../")
 

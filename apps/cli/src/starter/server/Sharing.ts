@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `server/Sharing.ts`, the document sharing handlers. With `jobs`, it skips trashed notes.
+ * @internal
+ */
 export const sharing = (jobs: boolean) => `import { InstalledSession } from "@envoyos/runtime/Installed"
 import { listDocuments, publishDocument, revokeDocument } from "@envoyos/runtime/Sharing"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"

@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/handlers/access.ts`.
+ * @internal
+ */
 export const access = `import * as Store from "@envoyos/preview/Store"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"

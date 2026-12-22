@@ -5,6 +5,9 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/panel/panel.css`.
+ * @internal
+ */
 export const panelStyle = `@import "@envoyos/preview/panel.css";
 `

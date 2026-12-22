@@ -5,7 +5,10 @@
  */
 import { imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated shared `TextField.tsx`. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const textField = (system: boolean) =>
   imports(
     [

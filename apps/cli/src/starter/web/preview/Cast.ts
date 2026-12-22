@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/cast.ts`, the preview's scenarios.
+ * @internal
+ */
 export const cast = `export const scenarios = { empty: "Fresh install", typical: "Typical notebook" } as const
 
 export type Scenario = keyof typeof scenarios

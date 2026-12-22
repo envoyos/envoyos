@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated plain `Button.tsx` a custom app uses in place of the kit's button.
+ * @internal
+ */
 export const plainButton = `import type { ComponentProps } from "react"
 
 const variants = {

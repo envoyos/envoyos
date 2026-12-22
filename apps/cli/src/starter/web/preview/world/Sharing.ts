@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/world/sharing.ts`.
+ * @internal
+ */
 export const sharingWorld = `import type { DocumentShares } from "@envoyos/sdk/Sharing"
 
 import { type Cast, recordId } from "../cast.ts"

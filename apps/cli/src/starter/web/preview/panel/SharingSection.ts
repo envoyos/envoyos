@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/panel/SharingSection.tsx`.
+ * @internal
+ */
 export const sharingSection = `import { useAtomValue } from "@effect/atom-react"
 import { stateAtom, worldOf } from "@envoyos/preview/PanelAtoms"
 import { Act, Group, RecordPicker } from "@envoyos/preview/PanelControls"

@@ -6,7 +6,10 @@
  */
 import { imports } from "./Imports.ts"
 
-/** @internal */
+/**
+ * The generated `web/src/client.tsx` of a data app. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const client = (id: string, system: boolean) =>
   imports(
     [

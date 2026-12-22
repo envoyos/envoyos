@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `server/Main.ts`, which serves the API. With `jobs`, it also runs the worker.
+ * @internal
+ */
 export const main = (jobs: boolean) => `import { NodeRuntime } from "@effect/platform-node"
 import { database } from "@envoyos/runtime/Database"
 import { installed } from "@envoyos/runtime/Installed"
@@ -81,7 +84,10 @@ const program = Effect.gen(function*() {
 program.pipe(Effect.scoped, Effect.provide([database, FetchHttpClient.layer]), NodeRuntime.runMain)
 `
 
-/** @internal */
+/**
+ * The generated `server/Migrate.ts`, which applies the app's migrations.
+ * @internal
+ */
 export const migrate = `import { NodeRuntime } from "@effect/platform-node"
 import { database } from "@envoyos/runtime/Database"
 import { Effect } from "effect"

@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `preview/world/world.ts`.
+ * @internal
+ */
 export const world = `import type { Cast } from "../cast.ts"
 import { makeNotes, type NotesSlice } from "./notes.ts"
 import { makeSharing, type SharingSlice } from "./sharing.ts"

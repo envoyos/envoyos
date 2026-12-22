@@ -5,7 +5,10 @@
  */
 import { button, imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `NoteScreen.tsx` of the notes feature. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const noteScreen = (system: boolean) => {
   const { external, local } = button(system, "../../../")
 

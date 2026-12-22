@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `model/noteForm.ts` of the notes feature.
+ * @internal
+ */
 export const noteForm = `import { NoteDraft } from "../../../../../shared/Api.ts"
 
 // The editor validates with the server's own rules.

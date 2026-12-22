@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `routes/_app/notes/$noteId.tsx`.
+ * @internal
+ */
 export const noteRoute = `import { createFileRoute } from "@tanstack/react-router"
 
 import { noteAtom, workspaceAtom } from "../../../features/notes/atoms/notes.ts"

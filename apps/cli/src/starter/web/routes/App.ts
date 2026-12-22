@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `routes/_app.tsx`, the signed-in layout named after the app.
+ * @internal
+ */
 export const appRoute = (name: string) => `import { createFileRoute, Link, Outlet } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_app")({ component: AppLayout })

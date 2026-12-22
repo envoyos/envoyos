@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `NotesScreen.tsx` of the notes feature.
+ * @internal
+ */
 export const notesScreen = `import { QueryResult } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 

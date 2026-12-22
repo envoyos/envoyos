@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The generated `server/Notes.ts`, the Notes handlers. With `jobs`, a delete trashes the note and enqueues its cleanup.
+ * @internal
+ */
 export const notes = (jobs: boolean) => {
   // A background app soft-deletes, so every read skips notes waiting for cleanup.
   const live = jobs ? " AND NOT trashed" : ""

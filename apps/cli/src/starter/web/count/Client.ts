@@ -5,7 +5,10 @@
  */
 import { imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `web/src/client.tsx` of the one-screen word counter. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const countClient = (name: string, system: boolean) =>
   imports(
     [

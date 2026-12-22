@@ -5,7 +5,10 @@
  */
 import { imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated shared `CheckboxField.tsx`. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const checkboxField = (system: boolean) =>
   imports(
     [

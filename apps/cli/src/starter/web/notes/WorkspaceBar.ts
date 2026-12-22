@@ -5,7 +5,11 @@
  */
 import { button, imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `WorkspaceBar.tsx` of the notes feature. With `system`, it uses the `@envoyos/ui` kit. With `jobs`,
+ * it links the owner to Console runs.
+ * @internal
+ */
 export const workspaceBar = (system: boolean, jobs: boolean) => {
   const { external, local } = button(system, "../../../")
 

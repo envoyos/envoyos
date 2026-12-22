@@ -5,7 +5,10 @@
  */
 import { button, imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated shared `LoadFailure.tsx`. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const loadFailure = (system: boolean) => {
   const { external, local } = button(system, "./")
 

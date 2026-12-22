@@ -5,7 +5,10 @@
  */
 import { imports } from "../Imports.ts"
 
-/** @internal */
+/**
+ * The generated `CountScreen.tsx` of the word counter. With `system`, it uses the `@envoyos/ui` kit.
+ * @internal
+ */
 export const countScreen = (system: boolean) =>
   imports(
     [

@@ -1,4 +1,10 @@
 /**
+ * The File input page of the UI kit catalog. The browser's file chooser, for upload buttons, picture labels and drop
+ * zones.
+ * @stability unstable
+ * @since 0.0.1
+ */
+/**
  * The File input catalog page.
  * @stability unstable
  * @since 0.0.1
@@ -13,6 +19,12 @@ import type { PageMeta } from "../../registry.ts"
  * Where the File input page sits in the catalog.
  * @stability unstable
  * @category catalog
+ * @since 0.0.1
+ */
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export const meta: PageMeta = {
@@ -47,6 +59,12 @@ const PROPS = [
  * The File input page: examples, props and accessibility notes.
  * @stability unstable
  * @category catalog
+ * @since 0.0.1
+ */
+/**
+ * Renders the File input page.
+ * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export default function FileInputPage() {

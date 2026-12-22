@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
@@ -12,6 +10,7 @@ import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@envoyos/ui/popover"
 import { Switch } from "@envoyos/ui/switch"
+import { useState } from "react"
 
 function NoteControls({ surface }: { readonly surface: string }) {
   const [title, setTitle] = useState("Release notes")

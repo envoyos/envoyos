@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { FolderIcon } from "@envoyos/ui/icons"
 import { MorphHeight } from "@envoyos/ui/morph"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { Status, statusKindOf } from "@envoyos/ui/status"
+import { useState } from "react"
 
 const PROJECTS = [
   { id: "prj_1", name: "Website", status: "active" },

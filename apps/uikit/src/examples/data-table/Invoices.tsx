@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { createContext, use, useMemo, useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { DataTable, DataTableAction, dataTableColumns, type DataTableRow, Highlight } from "@envoyos/ui/data-table"
 import {
@@ -30,6 +28,7 @@ import {
 import { Status, type StatusKind } from "@envoyos/ui/status"
 import { toast } from "@envoyos/ui/toast"
 import { ViewIcon } from "@envoyos/ui/view-icon"
+import { createContext, use, useMemo, useState } from "react"
 
 type InvoiceStatus = "paid" | "pending" | "failed" | "refunded"
 
@@ -308,6 +307,7 @@ export default function Invoices() {
             ])
         }
       })
+
       return
     }
 

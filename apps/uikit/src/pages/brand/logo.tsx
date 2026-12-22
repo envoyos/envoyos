@@ -1,15 +1,25 @@
 /**
+ * The Logo page of the UI kit catalog. The workspace mark on light and dark surfaces.
+ * @stability unstable
+ * @since 0.0.1
+ */
+/**
  * Preview and download the workspace mark.
  * @stability unstable
  * @since 0.0.1
  */
-import { useRef } from "react"
-
 import { Download } from "@envoyos/ui/icons"
 import { BrandMark, Lockup } from "@envoyos/ui/logo"
+import { useRef } from "react"
 
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Logo",
   group: "Logo",
@@ -17,6 +27,12 @@ export const meta: PageMeta = {
   lead: "The workspace mark on light and dark surfaces."
 }
 
+/**
+ * Renders the Logo page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function LogoPage() {
   const artwork = useRef<SVGSVGElement>(null)
 

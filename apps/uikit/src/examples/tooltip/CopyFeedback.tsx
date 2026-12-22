@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useEffect, useState } from "react"
-
 import { buttonVariants } from "@envoyos/ui/button"
 import { CheckIcon, CopyIcon } from "@envoyos/ui/icons"
 import { TextMorph } from "@envoyos/ui/text-morph"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
+import { useEffect, useState } from "react"
 
 const LINK = "https://app.example.com/p/website"
 
@@ -27,6 +26,7 @@ export default function CopyFeedback() {
     if (state === "idle") return
 
     const timer = setTimeout(() => setState("idle"), 1500)
+
     return () => clearTimeout(timer)
   }, [state])
 

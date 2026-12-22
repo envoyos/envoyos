@@ -1,9 +1,20 @@
+/**
+ * The Alert page of the UI kit catalog. An inline banner for something to know before acting.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import LongContent, { source as longContentSource } from "../../examples/alert/LongContent.tsx?example"
 import Tones, { source as tonesSource } from "../../examples/alert/Tones.tsx?example"
 import WithAction, { source as withActionSource } from "../../examples/alert/WithAction.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Alert",
   group: "Feedback",
@@ -29,6 +40,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Alert page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function AlertPage() {
   return (
     <>

@@ -1,3 +1,8 @@
+/**
+ * The Card page of the UI kit catalog. A surface that groups related content.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Interactive, { source as interactiveSource } from "../../examples/card/Interactive.tsx?example"
 import NameCards, { source as nameCardsSource } from "../../examples/card/NameCards.tsx?example"
@@ -7,6 +12,12 @@ import Surfaces, { source as surfacesSource } from "../../examples/card/Surfaces
 import WithActions, { source as withActionsSource } from "../../examples/card/WithActions.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Card",
   group: "Display",
@@ -50,6 +61,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Card page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function CardPage() {
   return (
     <>

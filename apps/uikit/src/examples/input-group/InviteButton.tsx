@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type FormEvent, useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
@@ -13,6 +11,7 @@ import { MailIcon, XIcon } from "@envoyos/ui/icons"
 import { InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
 import { Item, ItemGroup } from "@envoyos/ui/item"
 import { toast } from "@envoyos/ui/toast"
+import { type FormEvent, useState } from "react"
 
 interface Person {
   readonly name: string
@@ -42,11 +41,13 @@ export default function InviteButton() {
     const address = email.trim().toLowerCase()
     if (address === "") {
       setError("Enter an email address")
+
       return
     }
 
     if (people.some((person) => person.email === address)) {
       setError(`${address} is already on the team`)
+
       return
     }
 

@@ -1,3 +1,8 @@
+/**
+ * The Slider page of the UI kit catalog. Pick a number or range by dragging.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Controlled, { source as controlledSource } from "../../examples/slider/Controlled.tsx?example"
 import Disabled, { source as disabledSource } from "../../examples/slider/Disabled.tsx?example"
@@ -5,6 +10,12 @@ import PriceRange, { source as priceRangeSource } from "../../examples/slider/Pr
 import TaxRate, { source as taxRateSource } from "../../examples/slider/TaxRate.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Slider",
   group: "Forms",
@@ -34,6 +45,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Slider page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SliderPage() {
   return (
     <>

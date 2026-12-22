@@ -1,3 +1,8 @@
+/**
+ * The Input group page of the UI kit catalog. Icons, text and buttons inside one input.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import IconClear, { source as iconClearSource } from "../../examples/input-group/IconClear.tsx?example"
 import InviteButton, { source as inviteButtonSource } from "../../examples/input-group/InviteButton.tsx?example"
@@ -7,6 +12,12 @@ import States, { source as statesSource } from "../../examples/input-group/State
 import Suffix, { source as suffixSource } from "../../examples/input-group/Suffix.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Input group",
   group: "Forms",
@@ -40,6 +51,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Input group page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function InputGroupPage() {
   return (
     <>

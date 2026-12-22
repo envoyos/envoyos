@@ -1,3 +1,8 @@
+/**
+ * The Data table page of the UI kit catalog. Sort, search, select and page through rows.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Kbd } from "@envoyos/ui/kbd"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
@@ -8,6 +13,12 @@ import Loading, { source as loadingSource } from "../../examples/data-table/Load
 import VirtualRows, { source as virtualRowsSource } from "../../examples/data-table/VirtualRows.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Data table",
   group: "Data",
@@ -91,6 +102,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Data table page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function DataTablePage() {
   return (
     <>

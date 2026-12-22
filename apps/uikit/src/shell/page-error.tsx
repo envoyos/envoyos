@@ -3,11 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ReactNode } from "react"
-
-import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router"
-
 import { buttonVariants } from "@envoyos/ui/button"
+import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router"
+import type { ReactNode } from "react"
 
 const HOME = <Link to="/" className={buttonVariants({ variant: "secondary" })}>Back to the overview</Link>
 

@@ -1,16 +1,27 @@
-import { Link, Outlet, useMatch, useRouterState } from "@tanstack/react-router"
-import { lazy, Suspense, useEffect } from "react"
-
+/**
+ * The catalog's app shell: sidebar, page outlet, toaster and the isolated example preview.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { HapticsProvider } from "@envoyos/ui/haptics"
 import { ArrowUpRightIcon, ChevronRight, MenuIcon } from "@envoyos/ui/icons"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@envoyos/ui/sidebar"
 import { Toaster } from "@envoyos/ui/toast"
+import { Link, Outlet, useMatch, useRouterState } from "@tanstack/react-router"
 import { MotionConfig } from "motion/react"
+import { lazy, Suspense, useEffect } from "react"
 
 import { KitSidebar } from "./sidebar.tsx"
 
 const Preview = lazy(() => import("../preview/Preview.tsx"))
 
+/**
+ * Lays out the sidebar and the current page, and sets the document title. A `preview` search parameter renders
+ * the page's examples alone instead.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function Shell() {
   const location = useRouterState({ select: (state) => state.location })
   // The page route's loader resolved the page; the shell reads it instead of parsing the path again.

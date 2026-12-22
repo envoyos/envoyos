@@ -1,11 +1,21 @@
-import { useReducedMotion } from "motion/react"
-
+/**
+ * The Motion page of the UI kit catalog. Respond immediately to input. Keep controls in place as their state changes.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { duration } from "@envoyos/ui/lib/motion"
+import { useReducedMotion } from "motion/react"
 
 import { Preview, Section } from "../../docs/kit.tsx"
 import Interaction, { source as interactionSource } from "../../examples/motion/Interaction.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Motion",
   group: "Motion",
@@ -36,6 +46,12 @@ const TIMINGS = [
   }
 ] as const
 
+/**
+ * Renders the Motion page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function MotionPage() {
   const reduced = useReducedMotion()
 

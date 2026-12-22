@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Field, FieldDescription, FieldLabel } from "@envoyos/ui/field"
 import { Slider } from "@envoyos/ui/slider"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const PRICES = [49, 120, 180, 240, 310, 420, 499, 560, 640, 799, 880, 950] as const
 

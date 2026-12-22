@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useEffect, useRef, useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
 import { RefreshCwIcon } from "@envoyos/ui/icons"
 import { Skeleton, SkeletonProvider } from "@envoyos/ui/skeleton"
+import { useEffect, useRef, useState } from "react"
 
 interface Person {
   readonly name: string
@@ -46,6 +45,7 @@ export default function Measured() {
   // The first load starts on mount, so the card opens on its skeleton.
   useEffect(() => {
     timer.current = window.setTimeout(() => setPerson(MIRA), 1400)
+
     return () => window.clearTimeout(timer.current)
   }, [])
 

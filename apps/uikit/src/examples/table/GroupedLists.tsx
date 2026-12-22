@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { BellIcon, GlobeIcon, LanguagesIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Status } from "@envoyos/ui/status"
 import { GroupedList, GroupedListRow } from "@envoyos/ui/table"
+import { useState } from "react"
 
 const LANGUAGES = ["English", "Deutsch", "Français", "日本語"] as const
 

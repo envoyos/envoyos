@@ -1,9 +1,20 @@
+/**
+ * The Navigation menu page of the UI kit catalog. Site navigation with panels that morph between triggers.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import SiteNavigation, {
   source as siteNavigationSource
 } from "../../examples/navigation-menu/SiteNavigation.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Navigation menu",
   group: "Navigation",
@@ -33,6 +44,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Navigation menu page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function NavigationMenuPage() {
   return (
     <>

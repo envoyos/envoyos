@@ -1,9 +1,20 @@
+/**
+ * The Number input page of the UI kit catalog. A number field with steppers and scrubbing.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import DecimalSteps, { source as decimalStepsSource } from "../../examples/number-input/DecimalSteps.tsx?example"
 import States, { source as statesSource } from "../../examples/number-input/States.tsx?example"
 import WholeNumbers, { source as wholeNumbersSource } from "../../examples/number-input/WholeNumbers.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Number input",
   group: "Forms",
@@ -38,6 +49,12 @@ const PROPS = [
   { name: "unit", type: "string", description: "Text after the number; drag it to scrub." }
 ] as const
 
+/**
+ * Renders the Number input page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function NumberInputPage() {
   return (
     <>

@@ -3,14 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar, AvatarGroup } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { Card } from "@envoyos/ui/card"
 import { CalendarIcon, CheckIcon, PlusIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const YOU = "Ana Silva"
 

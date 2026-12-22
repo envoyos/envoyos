@@ -1,7 +1,18 @@
+/**
+ * The Menubar page of the UI kit catalog. A row of menus, navigated with arrow keys.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import ProjectWindow, { source as projectWindowSource } from "../../examples/menubar/ProjectWindow.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Menubar",
   group: "Menus",
@@ -26,6 +37,12 @@ const PROPS = [
   { name: "disabled", type: "boolean", default: "false", description: "Disable every trigger." }
 ] as const
 
+/**
+ * Renders the Menubar page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function MenubarPage() {
   return (
     <>

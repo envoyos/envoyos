@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { ButtonGroup } from "@envoyos/ui/button-group"
 import { RotateCcwIcon, ZoomInIcon, ZoomOutIcon } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 const ZOOM_LEVELS = [50, 75, 100, 125, 150, 200] as const
 

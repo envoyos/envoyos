@@ -1,9 +1,20 @@
+/**
+ * The Timeline page of the UI kit catalog. A vertical feed of events.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Activity, { source as activitySource } from "../../examples/timeline/Activity.tsx?example"
 import Setup, { source as setupSource } from "../../examples/timeline/Setup.tsx?example"
 import Tones, { source as tonesSource } from "../../examples/timeline/Tones.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Timeline",
   group: "Display",
@@ -34,6 +45,12 @@ const PROPS = [
   { name: "dateTime", type: "string", description: "TimelineTime: machine-readable date." }
 ] as const
 
+/**
+ * Renders the Timeline page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TimelinePage() {
   return (
     <>

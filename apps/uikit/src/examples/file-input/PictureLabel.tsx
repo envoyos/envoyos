@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ChangeEvent, useEffect, useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { FileInput } from "@envoyos/ui/file-input"
 import { Label } from "@envoyos/ui/label"
+import { type ChangeEvent, useEffect, useState } from "react"
 
 /**
  * A label styled as a button, with the file input laid invisibly over it.

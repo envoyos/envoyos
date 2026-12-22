@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Field, FieldDescription, FieldLabel } from "@envoyos/ui/field"
 import { NumberInput } from "@envoyos/ui/number-input"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 // The unit is part of the format, so it reads with the number ("2.50 hr") instead of beside the stepper.
 const HOURS = {

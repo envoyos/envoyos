@@ -1,9 +1,20 @@
+/**
+ * The Sidebar page of the UI kit catalog. App navigation that collapses to an icon rail.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import AppSidebar, { source as appSidebarSource } from "../../examples/sidebar/AppSidebar.tsx?example"
 import IconRail, { source as iconRailSource } from "../../examples/sidebar/IconRail.tsx?example"
 import Loading, { source as loadingSource } from "../../examples/sidebar/Loading.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Sidebar",
   group: "Navigation",
@@ -91,6 +102,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Sidebar page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SidebarPage() {
   return (
     <>

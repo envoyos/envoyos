@@ -1,3 +1,8 @@
+/**
+ * The Kbd page of the UI kit catalog. A key cap for shortcuts.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Kbd } from "@envoyos/ui/kbd"
 
 import { Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
@@ -7,6 +12,12 @@ import LiveKeys, { source as liveKeysSource } from "../../examples/kbd/LiveKeys.
 import ShortcutList, { source as shortcutListSource } from "../../examples/kbd/ShortcutList.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Kbd",
   group: "Actions",
@@ -30,6 +41,12 @@ const PROPS = [
   { name: "KbdGroup", type: "component", description: "Spaces a combination of keys." }
 ] as const
 
+/**
+ * Renders the Kbd page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function KbdPage() {
   return (
     <>

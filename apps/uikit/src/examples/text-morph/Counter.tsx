@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const SPRING = { stiffness: 260, damping: 22 } as const
 

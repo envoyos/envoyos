@@ -1,7 +1,19 @@
+/**
+ * The Radius and depth page of the UI kit catalog. Corners grow with the size of the thing. Depth comes from a
+ * hairline plus a long, faint blur, never a hard drop shadow.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, Section } from "../../docs/kit.tsx"
 import FocusRing, { source as focusRingSource } from "../../examples/radius/FocusRing.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Radius and depth",
   group: "Basics",
@@ -34,6 +46,12 @@ const SHADOWS = [
   { token: "shadow-menu", use: "Menus, selects and toasts", className: "shadow-menu" }
 ] as const
 
+/**
+ * Renders the Radius and depth page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function RadiusPage() {
   return (
     <>

@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useEffect, useRef, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { RotateCcwIcon } from "@envoyos/ui/icons"
 import { ProgressSteps, type Step, type StepStatus } from "@envoyos/ui/progress"
 import { toast } from "@envoyos/ui/toast"
+import { useEffect, useRef, useState } from "react"
 
 const STEPS = [
   { id: "install", label: "Install dependencies", meta: "318 packages" },

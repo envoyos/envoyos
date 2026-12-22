@@ -1,8 +1,19 @@
+/**
+ * The Toolbar page of the UI kit catalog. A strip of related controls with one tab stop.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import ProjectsToolbar, { source as projectsToolbarSource } from "../../examples/toolbar/ProjectsToolbar.tsx?example"
 import Vertical, { source as verticalSource } from "../../examples/toolbar/Vertical.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Toolbar",
   group: "Navigation",
@@ -27,6 +38,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Toolbar page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ToolbarPage() {
   return (
     <>

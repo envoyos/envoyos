@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { DonutChart } from "@envoyos/ui/donut-chart"
 import { GlobeIcon, LinkIcon, MailIcon, SearchIcon, Share2Icon } from "@envoyos/ui/icons"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
+import { useState } from "react"
 
 const RANGES = {
   "7d": { label: "7 days", visits: [4_048, 3_483, 2_190, 820, 682] },

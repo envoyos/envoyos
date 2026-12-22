@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { SortMenu } from "@envoyos/ui/sort-menu"
+import { useState } from "react"
 
 type Order = "expiring" | "newest" | "oldest"
 

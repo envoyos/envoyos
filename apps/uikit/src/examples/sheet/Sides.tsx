@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Field, FieldDescription, FieldLabel } from "@envoyos/ui/field"
 import { FolderIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
@@ -21,6 +19,7 @@ import {
 } from "@envoyos/ui/sheet"
 import { Textarea } from "@envoyos/ui/textarea"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 interface Project {
   readonly name: string

@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ChangeEvent, useRef, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
 import { UploadIcon } from "@envoyos/ui/icons"
+import { type ChangeEvent, useRef, useState } from "react"
 
 const MAX_FILES = 4
 

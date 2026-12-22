@@ -1,5 +1,9 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
-
+/**
+ * The Spacing and sizing page of the UI kit catalog. A 4px grid, and one height scale every control reads: 24, 32 and
+ * 40px, growing to 44px on touch screens.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect, NativeSelectOption } from "@envoyos/ui/native-select"
@@ -8,10 +12,17 @@ import { PasswordInput } from "@envoyos/ui/password-input"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { Select, SelectTrigger } from "@envoyos/ui/select"
 import { Toggle } from "@envoyos/ui/toggle"
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 
 import { Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Spacing and sizing",
   group: "Basics",
@@ -83,6 +94,7 @@ function TokenValue({ name }: { readonly name: string }) {
   useLayoutEffect(() => {
     setValue(getComputedStyle(document.documentElement).getPropertyValue("--control-" + name).trim())
   }, [name])
+
   return <>{value}</>
 }
 
@@ -95,8 +107,10 @@ function Measured({ children }: { readonly children: ReactNode }) {
     if (!control) return
     const observer = new ResizeObserver(() => setHeight(control.getBoundingClientRect().height))
     observer.observe(control)
+
     return () => observer.disconnect()
   }, [])
+
   return (
     <div className="flex flex-col items-start gap-1.5">
       <span ref={box} className="flex w-40">{children}</span>
@@ -105,6 +119,12 @@ function Measured({ children }: { readonly children: ReactNode }) {
   )
 }
 
+/**
+ * Renders the Spacing and sizing page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SpacingPage() {
   return (
     <>

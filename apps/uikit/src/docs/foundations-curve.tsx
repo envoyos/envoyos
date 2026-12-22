@@ -1,7 +1,11 @@
-import { useCallback, useMemo, useState } from "react"
-
+/**
+ * A card that plots a cubic-bézier easing curve and plays it on a track.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { CopyButton } from "@envoyos/ui/copy-button"
 import { cssBezier } from "@envoyos/ui/lib/motion"
+import { useCallback, useMemo, useState } from "react"
 
 import { curveReach, Track } from "./foundations-track.tsx"
 
@@ -19,6 +23,12 @@ function point(x: number, y: number): string {
   return `${(PAD + x * (SIZE - PAD * 2)).toFixed(1)} ${yOf(y).toFixed(1)}`
 }
 
+/**
+ * Plots an easing curve, plays it over `duration` on a track and copies its CSS value.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function CurveCard({
   name,
   curve,

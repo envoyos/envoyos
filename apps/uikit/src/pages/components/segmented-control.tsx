@@ -1,3 +1,8 @@
+/**
+ * The Segmented control page of the UI kit catalog. Pick one option from a short row.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Disabled, { source as disabledSource } from "../../examples/segmented-control/Disabled.tsx?example"
 import Sizes, { source as sizesSource } from "../../examples/segmented-control/Sizes.tsx?example"
@@ -7,6 +12,12 @@ import SwitchingViews, {
 } from "../../examples/segmented-control/SwitchingViews.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Segmented control",
   group: "Forms",
@@ -42,6 +53,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Segmented control page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SegmentedControlPage() {
   return (
     <>

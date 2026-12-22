@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar, AvatarGroup } from "@envoyos/ui/avatar"
 import { FolderIcon } from "@envoyos/ui/icons"
 import { Resizable, ResizableHandle, ResizablePanel } from "@envoyos/ui/resizable"
 import { Status, statusKindOf } from "@envoyos/ui/status"
+import { useState } from "react"
 
 const PROJECTS = [
   {

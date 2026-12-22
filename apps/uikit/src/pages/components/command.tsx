@@ -1,8 +1,19 @@
+/**
+ * The Command page of the UI kit catalog. A searchable palette of commands.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Inline, { source as inlineSource } from "../../examples/command/Inline.tsx?example"
 import Palette, { source as paletteSource } from "../../examples/command/Palette.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Command",
   group: "Menus",
@@ -52,6 +63,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Command page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function CommandPage() {
   return (
     <>

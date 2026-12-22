@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { ButtonGroup } from "@envoyos/ui/button-group"
 import {
@@ -17,6 +15,7 @@ import {
 } from "@envoyos/ui/dropdown-menu"
 import { ChevronDownIcon, CombineIcon, GitCommitVerticalIcon, GitMergeIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const METHODS = {
   merge: {

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +39,7 @@ import {
   MenubarTrigger
 } from "@envoyos/ui/menubar"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const RECENT = [
   { id: "website", name: "Website" },
@@ -90,6 +89,7 @@ export default function ProjectWindow() {
     const recent = RECENT.find((item) => item.id === value)
     if (recent) {
       setProject(recent.name)
+
       return
     }
 

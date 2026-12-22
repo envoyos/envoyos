@@ -1,9 +1,20 @@
+/**
+ * The Checkbox page of the UI kit catalog. Toggles one option, or a group.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import ParentGroup, { source as parentGroupSource } from "../../examples/checkbox/ParentGroup.tsx?example"
 import States, { source as statesSource } from "../../examples/checkbox/States.tsx?example"
 import WithLabel, { source as withLabelSource } from "../../examples/checkbox/WithLabel.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Checkbox",
   group: "Forms",
@@ -37,6 +48,12 @@ const PROPS = [
   { name: "name / value", type: "string", description: "What it submits while checked." }
 ] as const
 
+/**
+ * Renders the Checkbox page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function CheckboxPage() {
   return (
     <>

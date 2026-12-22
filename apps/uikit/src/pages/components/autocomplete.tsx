@@ -1,3 +1,8 @@
+/**
+ * The Autocomplete page of the UI kit catalog. Free text with suggestions.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/autocomplete/Basic.tsx?example"
 import Groups, { source as groupsSource } from "../../examples/autocomplete/Groups.tsx?example"
@@ -6,6 +11,12 @@ import ManySuggestions, {
 } from "../../examples/autocomplete/ManySuggestions.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Autocomplete",
   group: "Forms",
@@ -51,6 +62,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Autocomplete page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function AutocompletePage() {
   return (
     <>

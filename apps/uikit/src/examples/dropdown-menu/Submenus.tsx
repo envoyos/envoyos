@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +17,7 @@ import {
 } from "@envoyos/ui/dropdown-menu"
 import { EllipsisIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, SunMoonIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const APPEARANCES = { system: "System", light: "Light", dark: "Dark" } as const
 

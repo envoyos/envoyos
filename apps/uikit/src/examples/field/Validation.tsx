@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type FormEvent, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { CircleCheckIcon, GlobeIcon, PlusIcon } from "@envoyos/ui/icons"
 import { InputAddon, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { type FormEvent, useState } from "react"
 
 // Addresses already in use, so claiming one again fails.
 const TAKEN = new Set(["acme", "globex", "initech"])
@@ -33,11 +32,13 @@ export default function Validation() {
     const address = slug.trim().toLowerCase()
     if (address === "") {
       setError("Choose an address first")
+
       return
     }
 
     if (!ADDRESS.test(address)) {
       setError("Use 3 to 32 lowercase letters, numbers or hyphens")
+
       return
     }
 
@@ -48,6 +49,7 @@ export default function Validation() {
 
       if (TAKEN.has(address)) {
         setError(`${address}.app.dev is already taken`)
+
         return
       }
 

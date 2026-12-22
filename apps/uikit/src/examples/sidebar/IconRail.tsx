@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { FolderIcon, InboxIcon, LayoutDashboardIcon, SettingsIcon, UsersIcon } from "@envoyos/ui/icons"
 import {
   Sidebar,
@@ -20,6 +18,7 @@ import {
   SidebarProvider,
   SidebarTrigger
 } from "@envoyos/ui/sidebar"
+import { useState } from "react"
 
 const ITEMS = [
   { id: "dashboard", name: "Dashboard", Icon: LayoutDashboardIcon },

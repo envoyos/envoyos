@@ -1,7 +1,19 @@
+/**
+ * The Typography page of the UI kit catalog. Inter for interface text and headings, bundled with the kit. JetBrains
+ * Mono for code and identifiers where installed, otherwise the system monospace.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, Section } from "../../docs/kit.tsx"
 import Numbers, { source as numbersSource } from "../../examples/type-scale/Numbers.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Typography",
   group: "Basics",
@@ -74,6 +86,12 @@ const SCALE = [
   }
 ] as const
 
+/**
+ * Renders the Typography page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TypographyPage() {
   return (
     <>

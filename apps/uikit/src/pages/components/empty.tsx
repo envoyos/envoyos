@@ -1,9 +1,20 @@
+/**
+ * The Empty page of the UI kit catalog. Shows the next step when there is nothing yet.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Compact, { source as compactSource } from "../../examples/empty/Compact.tsx?example"
 import WithActions, { source as withActionsSource } from "../../examples/empty/WithActions.tsx?example"
 import WithIcon, { source as withIconSource } from "../../examples/empty/WithIcon.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Empty",
   group: "Feedback",
@@ -23,6 +34,12 @@ const PROPS = [
   { name: "actions", type: "ReactNode", description: "The next step." }
 ] as const
 
+/**
+ * Renders the Empty page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function EmptyPage() {
   return (
     <>

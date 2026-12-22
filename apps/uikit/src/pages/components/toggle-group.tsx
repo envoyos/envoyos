@@ -1,3 +1,8 @@
+/**
+ * The Toggle group page of the UI kit catalog. Toggles that share one value.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Multiple, { source as multipleSource } from "../../examples/toggle-group/Multiple.tsx?example"
 import Reactions, { source as reactionsSource } from "../../examples/toggle-group/Reactions.tsx?example"
@@ -10,6 +15,12 @@ import VerticalAndDisabled, {
 import ViewSwitch, { source as viewSwitchSource } from "../../examples/toggle-group/ViewSwitch.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Toggle group",
   group: "Forms",
@@ -55,6 +66,12 @@ const PROPS = [
   { name: "deselectable", type: "boolean", description: "Whether pressing the only pressed item releases it." }
 ] as const
 
+/**
+ * Renders the Toggle group page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ToggleGroupPage() {
   return (
     <>

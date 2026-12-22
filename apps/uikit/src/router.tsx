@@ -1,3 +1,8 @@
+/**
+ * The catalog's routes: home, one route per page by section and slug, and the not-found page.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { createRootRoute, createRoute, createRouter, notFound } from "@tanstack/react-router"
 
 import { PageFrame } from "./docs/page-frame.tsx"
@@ -18,16 +23,24 @@ const pageRoute = createRoute({
     if (!page) {
       throw notFound()
     }
+
     return { page }
   },
   // One page that throws while rendering shows an error in place of that page; the sidebar keeps working.
   errorComponent: PageError,
   component: function PageRoute() {
     const { page } = pageRoute.useLoaderData()
+
     return <PageFrame page={page} />
   }
 })
 
+/**
+ * The catalog router. It preloads routes on intent and scrolls the sidebar inset back to the top on navigation.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export const router = createRouter({
   routeTree: rootRoute.addChildren([homeRoute, pageRoute]),
   defaultPreload: "intent",

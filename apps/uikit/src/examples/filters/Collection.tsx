@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { DisplayMenu, DisplayProperties, LayoutPicker, PropertyPicker, type ViewLayout } from "@envoyos/ui/display-menu"
 import { DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@envoyos/ui/dropdown-menu"
 import {
@@ -18,6 +16,7 @@ import {
 } from "@envoyos/ui/filter-menu"
 import { Status, type StatusKind, StatusMark } from "@envoyos/ui/status"
 import { ViewIcon } from "@envoyos/ui/view-icon"
+import { useState } from "react"
 
 const STATUSES = {
   progress: "In progress",

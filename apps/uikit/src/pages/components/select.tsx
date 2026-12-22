@@ -1,3 +1,8 @@
+/**
+ * The Select page of the UI kit catalog. Pick one or more values from a list.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/select/Basic.tsx?example"
 import Groups, { source as groupsSource } from "../../examples/select/Groups.tsx?example"
@@ -7,6 +12,12 @@ import Sizes, { source as sizesSource } from "../../examples/select/Sizes.tsx?ex
 import States, { source as statesSource } from "../../examples/select/States.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Select",
   group: "Forms",
@@ -53,6 +64,12 @@ const PROPS = [
   { name: "disabled", type: "boolean", description: "On Select or a SelectItem." }
 ] as const
 
+/**
+ * Renders the Select page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SelectPage() {
   return (
     <>

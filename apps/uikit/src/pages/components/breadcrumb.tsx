@@ -1,3 +1,8 @@
+/**
+ * The Breadcrumb page of the UI kit catalog. Shows where you are in a tree of pages.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Collapsed, { source as collapsedSource } from "../../examples/breadcrumb/Collapsed.tsx?example"
 import CustomSeparator, { source as customSeparatorSource } from "../../examples/breadcrumb/CustomSeparator.tsx?example"
@@ -5,6 +10,12 @@ import FileBrowser, { source as fileBrowserSource } from "../../examples/breadcr
 import LongNames, { source as longNamesSource } from "../../examples/breadcrumb/LongNames.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Breadcrumb",
   group: "Navigation",
@@ -24,7 +35,13 @@ const PROPS = [
   { name: "BreadcrumbEllipsis", type: "span", description: "Stands in for collapsed levels." }
 ] as const
 
-export default function BreadcrumbDocs() {
+/**
+ * Renders the Breadcrumb page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export default function BreadcrumbPage() {
   return (
     <>
       <Section title="Basic">

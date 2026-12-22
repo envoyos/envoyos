@@ -1,12 +1,21 @@
-import { useMemo } from "react"
-
+/**
+ * A track that plays a transition, and the measure of how far an easing curve overshoots.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { cn } from "@envoyos/ui/lib/cn"
 import { motion, type Transition } from "motion/react"
+import { useMemo } from "react"
 
 const START = { x: "0%" } as const
 const END = { x: "100%" } as const
 
-/** How far a cubic-bézier curve dips below its start and runs past its end, as fractions of the distance. */
+/**
+ * How far a cubic-bézier curve dips below its start and runs past its end, as fractions of the distance.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export function curveReach(curve: readonly [number, number, number, number]): {
   readonly before: number
   readonly after: number
@@ -20,6 +29,7 @@ export function curveReach(curve: readonly [number, number, number, number]): {
     before = Math.max(before, -y)
     after = Math.max(after, y - 1)
   }
+
   return { before, after }
 }
 
@@ -29,6 +39,9 @@ export function curveReach(curve: readonly [number, number, number, number]): {
  * curve or spring that runs past an end gets that much room on that side, so its extreme touches
  * the end instead of leaving the track. `replay` starts every mount from the start, for one-shot
  * demos remounted with a key.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export function Track({
   on,
@@ -50,11 +63,13 @@ export function Track({
   // The ball (20px) moves inside 6px padding, so its path is the track width minus 32px.
   const span = useMemo(() => {
     const scale = 1 / (1 + before + after)
+
     return {
       left: `calc(6px + (100% - 32px) * ${before * scale})`,
       width: `calc((100% - 32px) * ${scale})`
     }
   }, [before, after])
+
   return (
     <span className={cn("relative block h-8 rounded-full", className)}>
       <motion.span

@@ -1,9 +1,20 @@
+/**
+ * The Typography page of the UI kit catalog. Headings, body text and prose styles.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import ProseSummary, { source as proseSummarySource } from "../../examples/typography/ProseSummary.tsx?example"
 import QuotesAndLists, { source as quotesAndListsSource } from "../../examples/typography/QuotesAndLists.tsx?example"
 import Scale, { source as scaleSource } from "../../examples/typography/Scale.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Typography",
   group: "Display",
@@ -27,6 +38,12 @@ const ROWS = [
   { name: "code", type: "0.875em", default: "500", description: "Monospace on a tinted field." }
 ] as const
 
+/**
+ * Renders the Typography page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TypographyPage() {
   return (
     <>

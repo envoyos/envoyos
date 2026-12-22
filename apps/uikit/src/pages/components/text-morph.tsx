@@ -1,3 +1,8 @@
+/**
+ * The Text morph page of the UI kit catalog. Animates text changes letter by letter.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Counter, { source as counterSource } from "../../examples/text-morph/Counter.tsx?example"
 import HeightAndSwap, { source as heightAndSwapSource } from "../../examples/text-morph/HeightAndSwap.tsx?example"
@@ -5,6 +10,12 @@ import Labels, { source as labelsSource } from "../../examples/text-morph/Labels
 import StatusText, { source as statusTextSource } from "../../examples/text-morph/StatusText.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Text morph",
   group: "Display",
@@ -36,6 +47,12 @@ const PROPS = [
   { name: "as", type: "string", default: "\"span\"", description: "Element to render." }
 ] as const
 
+/**
+ * Renders the Text morph page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TextMorphPage() {
   return (
     <>

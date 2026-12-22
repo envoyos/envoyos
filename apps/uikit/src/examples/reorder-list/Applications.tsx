@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { AppLabel, appName } from "@envoyos/react-host/AppLabel"
 import { ReorderList } from "@envoyos/ui/reorder-list"
+import { useState } from "react"
 
 const apps = ["journal", "library", "drive", "photos", "analytics"]
 

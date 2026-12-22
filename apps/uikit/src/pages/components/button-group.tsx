@@ -1,3 +1,8 @@
+/**
+ * The Button group page of the UI kit catalog. Buttons joined into one control.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/button-group/Basic.tsx?example"
 import DeployButton, { source as deployButtonSource } from "../../examples/button-group/DeployButton.tsx?example"
@@ -9,6 +14,12 @@ import Vertical, { source as verticalSource } from "../../examples/button-group/
 import WeekPager, { source as weekPagerSource } from "../../examples/button-group/WeekPager.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Button group",
   group: "Actions",
@@ -41,6 +52,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Button group page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ButtonGroupPage() {
   return (
     <>

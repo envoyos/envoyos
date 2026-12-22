@@ -1,3 +1,8 @@
+/**
+ * The Radio group page of the UI kit catalog. Pick one option from a list.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/radio-group/Basic.tsx?example"
 import Cards, { source as cardsSource } from "../../examples/radio-group/Cards.tsx?example"
@@ -5,6 +10,12 @@ import States, { source as statesSource } from "../../examples/radio-group/State
 import Trailing, { source as trailingSource } from "../../examples/radio-group/Trailing.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Radio group",
   group: "Forms",
@@ -33,6 +44,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Radio group page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function RadioGroupPage() {
   return (
     <>

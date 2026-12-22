@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { HeartIcon, StarIcon } from "@envoyos/ui/icons"
 import { Toggle, ToggleIcon } from "@envoyos/ui/toggle"
+import { useState } from "react"
 
 const PROJECTS = [
   { id: "prj_1", name: "Website", description: "Marketing site and docs", starred: true },

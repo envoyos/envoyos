@@ -55,6 +55,7 @@ function save(values: FormValues) {
     if (TAKEN.has(slug)) return { fields: { slug: "That address is already in use." } }
 
     toast.success(`Created ${slug}`)
+
     return undefined
   })
 }

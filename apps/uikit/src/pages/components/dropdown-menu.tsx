@@ -1,3 +1,8 @@
+/**
+ * The Dropdown menu page of the UI kit catalog. A menu of actions that opens from a trigger.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import AccountMenu, { source as accountMenuSource } from "../../examples/dropdown-menu/AccountMenu.tsx?example"
 import Actions, { source as actionsSource } from "../../examples/dropdown-menu/Actions.tsx?example"
@@ -10,6 +15,12 @@ import LongMenu, { source as longMenuSource } from "../../examples/dropdown-menu
 import Submenus, { source as submenusSource } from "../../examples/dropdown-menu/Submenus.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Dropdown menu",
   group: "Menus",
@@ -65,6 +76,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Dropdown menu page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function DropdownMenuPage() {
   return (
     <>

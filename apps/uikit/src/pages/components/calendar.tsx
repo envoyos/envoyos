@@ -1,9 +1,20 @@
+/**
+ * The Calendar page of the UI kit catalog. Pick a day or a range.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Limits, { source as limitsSource } from "../../examples/calendar/Limits.tsx?example"
 import Range, { source as rangeSource } from "../../examples/calendar/Range.tsx?example"
 import Single, { source as singleSource } from "../../examples/calendar/Single.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Calendar",
   group: "Forms",
@@ -49,6 +60,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Calendar page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function CalendarPage() {
   return (
     <>

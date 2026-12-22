@@ -1,9 +1,20 @@
+/**
+ * The Accordion page of the UI kit catalog. Stacked panels that open one at a time or together.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Cards, { source as cardsSource } from "../../examples/accordion/Cards.tsx?example"
 import Grouped, { source as groupedSource } from "../../examples/accordion/Grouped.tsx?example"
 import Plain, { source as plainSource } from "../../examples/accordion/Plain.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Accordion",
   group: "Display",
@@ -36,6 +47,12 @@ const PROPS = [
   { name: "icon", type: "ReactNode", description: "AccordionTrigger: replaces the plus." }
 ] as const
 
+/**
+ * Renders the Accordion page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function AccordionPage() {
   return (
     <>

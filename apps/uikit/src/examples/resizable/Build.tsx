@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { PlayIcon, TerminalIcon } from "@envoyos/ui/icons"
 import { Resizable, ResizableHandle, ResizablePanel } from "@envoyos/ui/resizable"
+import { useState } from "react"
 
 const BUILD_LOG = [
   "Resolving 318 modules",

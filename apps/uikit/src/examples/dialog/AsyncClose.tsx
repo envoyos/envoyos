@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   Dialog,
   DialogClose,
@@ -17,6 +15,7 @@ import {
 } from "@envoyos/ui/dialog"
 import { CreditCardIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const PRICES = { Pro: "$20", Team: "$40" } as const
 

@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { NameCard } from "@envoyos/ui/card"
+import { useState } from "react"
 
 /**
  * A name card that flips up with a shine, replayed on demand.

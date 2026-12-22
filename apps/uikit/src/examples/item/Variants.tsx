@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { MouseEvent } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Item, ItemLink } from "@envoyos/ui/item"
 import { toast } from "@envoyos/ui/toast"
+import type { MouseEvent } from "react"
 
 const VARIANTS = ["plain", "outline", "card", "muted"] as const
 

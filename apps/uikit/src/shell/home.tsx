@@ -4,12 +4,11 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Link } from "@tanstack/react-router"
-
 import { buttonVariants } from "@envoyos/ui/button"
 import { ImageIcon, LayersIcon, PaletteIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import { BrandMark } from "@envoyos/ui/logo"
+import { Link } from "@tanstack/react-router"
 
 import { PageLink } from "../docs/page-link.tsx"
 import { groupsOf, PAGES } from "../registry.ts"
@@ -47,8 +46,8 @@ function Samples() {
 
 /**
  * Overview links stay in the catalog so switching examples preserves the active theme.
- * @category navigation
  * @stability unstable
+ * @category navigation
  * @since 0.0.1
  */
 export function Home() {

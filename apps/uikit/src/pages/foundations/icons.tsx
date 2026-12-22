@@ -1,11 +1,21 @@
-import { useRef, useState } from "react"
-
+/**
+ * The Icons page of the UI kit catalog. Drawn on a 20px grid. Select a glyph to see its import and compare sizes.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import * as glyphs from "@envoyos/ui/icons"
 import { SearchField } from "@envoyos/ui/search-field"
+import { useRef, useState } from "react"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Icons",
   group: "Basics",
@@ -17,6 +27,12 @@ const icons = Object.entries(glyphs).filter((entry): entry is [string, glyphs.Sy
   typeof entry[1] === "function"
 ).filter(([name]) => !name.endsWith("Icon") || !(name.slice(0, -4) in glyphs))
 
+/**
+ * Renders the Icons page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function IconsPage() {
   const [query, setQuery] = useState("")
   const sample = useRef<HTMLDivElement>(null)

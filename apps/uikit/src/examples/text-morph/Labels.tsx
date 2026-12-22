@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const LABELS = ["Continue", "Confirm", "Confirm the order", "Done"] as const
 

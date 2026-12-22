@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
 import {
@@ -24,6 +22,7 @@ import {
   TimelineTime,
   TimelineTitle
 } from "@envoyos/ui/timeline"
+import { useState } from "react"
 
 // The fixture's clock, so the relative times stay true to the dates below. An app passes Date.now().
 const NOW = Date.parse("2026-12-07T14:32:00Z")

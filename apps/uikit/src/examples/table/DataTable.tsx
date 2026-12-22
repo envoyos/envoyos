@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +37,7 @@ import {
   TableValue
 } from "@envoyos/ui/table"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 interface Member {
   readonly name: string
@@ -121,7 +120,10 @@ function RowActions({ member, onRemove }: { readonly member: Member; readonly on
  * @since 0.0.1
  */
 export default function DataTable() {
-  const [sort, setSort] = useState<{ key: Key; direction: SortDirection }>({ key: "projects", direction: "descending" })
+  const [sort, setSort] = useState<{ readonly key: Key; readonly direction: SortDirection }>({
+    key: "projects",
+    direction: "descending"
+  })
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(["tomas"]))
   const [members, setMembers] = useState(MEMBERS)
 

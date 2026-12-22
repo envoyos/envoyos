@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,6 +62,7 @@ import {
   SidebarTrigger
 } from "@envoyos/ui/sidebar"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const COMPANIES = ["Acme Inc.", "Globex", "Initech"]
 
@@ -119,6 +118,7 @@ export default function AppSidebar() {
   const switchCompany = (value: string) => {
     if (value === "new") {
       toast("Opened the new workspace form")
+
       return
     }
 
@@ -133,6 +133,7 @@ export default function AppSidebar() {
   const runAccount = (value: string) => {
     if (value === "signout") {
       toast("Signed out")
+
       return
     }
 

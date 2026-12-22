@@ -1,11 +1,21 @@
-import { useState } from "react"
-
+/**
+ * The Haptics page of the UI kit catalog. Five vibration patterns for phones that support them.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
+import { useState } from "react"
 
 import { Note, Preview, Section } from "../../docs/kit.tsx"
 import Setup, { source as setupSource } from "../../examples/haptics/Setup.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Haptics",
   group: "Motion",
@@ -34,6 +44,12 @@ const KINDS = [
   { name: "error", type: "preset", source: "Field error" }
 ] as const
 
+/**
+ * Renders the Haptics page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function HapticsPage() {
   const [selected, setSelected] = useState<(typeof KINDS)[number]["name"] | null>(null)
 

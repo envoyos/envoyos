@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar, AvatarGroup } from "@envoyos/ui/avatar"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -21,6 +19,7 @@ import {
 import { UsersIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const TEAM = [
   { name: "Ana Silva", username: "ana", role: "Owner" },

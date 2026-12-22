@@ -1,11 +1,16 @@
-import { type ComponentType, useRef, useState } from "react"
-
+/**
+ * The Illustrations page of the UI kit catalog. Choose a drawing to see how it fits a workspace, setup flow or system
+ * message.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Empty } from "@envoyos/ui/empty"
 import type { IllustrationProps } from "@envoyos/ui/illustration"
 import { catalog, type IllustrationName } from "@envoyos/ui/illustrations/catalog"
 import { Meter } from "@envoyos/ui/meter"
 import { Progress } from "@envoyos/ui/progress"
 import { SearchField } from "@envoyos/ui/search-field"
+import { type ComponentType, useRef, useState } from "react"
 
 import { CodeBlock, Preview, Section } from "../../docs/kit.tsx"
 import Compact, { source as compactSource } from "../../examples/illustrations/Compact.tsx?example"
@@ -14,6 +19,12 @@ import WithMeter, { source as withMeterSource } from "../../examples/illustratio
 import WithProgress, { source as withProgressSource } from "../../examples/illustrations/WithProgress.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Illustrations",
   group: "Basics",
@@ -109,7 +120,7 @@ const examples: Record<IllustrationName, string> = {
   Billing: "Review this month’s usage before downloading the invoice."
 }
 
-const readings: Partial<Record<IllustrationName, { label: string; value: number }>> = {
+const readings: Partial<Record<IllustrationName, { readonly label: string; readonly value: number }>> = {
   Quota: { label: "Storage used", value: 82 },
   Compute: { label: "CPU usage", value: 24 },
   Bandwidth: { label: "Monthly transfer", value: 59 },
@@ -128,6 +139,12 @@ const tasks: Partial<Record<IllustrationName, string>> = {
   Setup: "Setting up workspace"
 }
 
+/**
+ * Renders the Illustrations page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function IllustrationPage() {
   const sample = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")

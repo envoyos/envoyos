@@ -1,9 +1,20 @@
+/**
+ * The Donut and gauge page of the UI kit catalog. Parts of a whole, and progress toward a cap.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Gauges, { source as gaugesSource } from "../../examples/donut-chart/Gauges.tsx?example"
 import TrafficSources, { source as trafficSourcesSource } from "../../examples/donut-chart/TrafficSources.tsx?example"
 import WithoutLegend, { source as withoutLegendSource } from "../../examples/donut-chart/WithoutLegend.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Donut and gauge",
   group: "Data",
@@ -48,6 +59,12 @@ const GAUGE_PROPS = [
   { name: "color", type: "ChartColor", default: "\"accent\"", description: "Ring color." }
 ] as const
 
+/**
+ * Renders the Donut and gauge page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function DonutChartPage() {
   return (
     <>

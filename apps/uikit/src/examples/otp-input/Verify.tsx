@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useEffect, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { RotateCwIcon } from "@envoyos/ui/icons"
@@ -13,6 +11,7 @@ import { Spinner } from "@envoyos/ui/spinner"
 import { StatusMark } from "@envoyos/ui/status"
 import { TextMorph } from "@envoyos/ui/text-morph"
 import { toast } from "@envoyos/ui/toast"
+import { useEffect, useState } from "react"
 
 const EMAIL = "ana@example.com"
 
@@ -42,6 +41,7 @@ export default function Verify() {
 
     // Stands in for the request that checks the code.
     const timer = setTimeout(() => setStatus(code === "000000" ? "wrong" : "verified"), 700)
+
     return () => clearTimeout(timer)
   }, [code, status])
 
@@ -49,6 +49,7 @@ export default function Verify() {
     if (wait === 0) return
 
     const timer = setTimeout(() => setWait((seconds) => seconds - 1), 1000)
+
     return () => clearTimeout(timer)
   }, [wait])
 

@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { CheckIcon, RotateCcwIcon } from "@envoyos/ui/icons"
 import { Timeline, TimelineConnector, TimelineItem, TimelineMarker, TimelineTitle } from "@envoyos/ui/timeline"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const STEPS = ["Create your workspace", "Invite your team", "Connect a payment method"] as const
 

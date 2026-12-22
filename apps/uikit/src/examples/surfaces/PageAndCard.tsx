@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { Card } from "@envoyos/ui/card"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -12,6 +10,7 @@ import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
+import { useState } from "react"
 
 const DEFAULT_TITLE = "Release notes"
 

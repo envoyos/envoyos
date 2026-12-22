@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@envoyos/ui/command"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const TEAM = [
   { name: "Ana Silva", email: "ana@example.com" },

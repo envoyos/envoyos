@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type FormEvent, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -22,6 +20,7 @@ import { FolderIcon, PencilIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect, NativeSelectOption } from "@envoyos/ui/native-select"
 import { toast } from "@envoyos/ui/toast"
+import { type FormEvent, useState } from "react"
 
 const VISIBILITY = ["Private", "Team", "Public"]
 

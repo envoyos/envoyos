@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { AspectRatio } from "@envoyos/ui/aspect-ratio"
 import { Badge } from "@envoyos/ui/badge"
 import { ImageIcon, MusicIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 /**
  * A square cover, a 4:3 photo and a 16:9 video that hold their shape at any width.

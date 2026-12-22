@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { IconButton } from "@envoyos/ui/icon-button"
 import { SearchIcon, SettingsIcon, StarIcon } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 /**
  * Toolbar actions with tooltips, a toggle and a disabled button.

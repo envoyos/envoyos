@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useId, useState } from "react"
-
 import { Label } from "@envoyos/ui/label"
 import { Slider } from "@envoyos/ui/slider"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useId, useState } from "react"
 
 const dollars = (value: number) => `$${value}`
 

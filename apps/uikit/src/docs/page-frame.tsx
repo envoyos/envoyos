@@ -27,9 +27,11 @@ function docsOf(name: string): string {
   if (site !== undefined) return site
   if (FONTS.has(name)) return `https://fonts.google.com/specimen/${name.replaceAll(" ", "+")}`
   if (name === "@ui-sdk/react") return "https://ui-sdk.dev/docs"
+
   if (name.startsWith("@ui-sdk/react/")) {
     return `https://ui-sdk.dev/docs/react/components/${name.slice("@ui-sdk/react/".length)}`
   }
+
   return `https://www.npmjs.com/package/${name}`
 }
 

@@ -1,3 +1,8 @@
+/**
+ * The Drawer page of the UI kit catalog. A sheet that slides in from an edge and rests at snap points.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import BottomSheet, { source as bottomSheetSource } from "../../examples/drawer/BottomSheet.tsx?example"
 import FromLeft, { source as fromLeftSource } from "../../examples/drawer/FromLeft.tsx?example"
@@ -6,6 +11,12 @@ import FromTop, { source as fromTopSource } from "../../examples/drawer/FromTop.
 import SnapPoints, { source as snapPointsSource } from "../../examples/drawer/SnapPoints.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Drawer",
   group: "Overlays",
@@ -52,6 +63,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Drawer page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function DrawerPage() {
   return (
     <>

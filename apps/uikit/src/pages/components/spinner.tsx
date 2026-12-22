@@ -1,8 +1,19 @@
+/**
+ * The Spinner page of the UI kit catalog. Shows that something is loading.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import InContext, { source as inContextSource } from "../../examples/spinner/InContext.tsx?example"
 import Sizes, { source as sizesSource } from "../../examples/spinner/Sizes.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Spinner",
   group: "Feedback",
@@ -19,6 +30,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Spinner page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SpinnerPage() {
   return (
     <>

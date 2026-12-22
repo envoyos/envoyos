@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { LayoutGridIcon, ListIcon } from "@envoyos/ui/icons"
 import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
+import { useState } from "react"
 
 const PROJECTS = [
   { id: "prj_1", name: "Website", description: "Marketing site and docs", owner: "Jonah Pierce", members: 6 },

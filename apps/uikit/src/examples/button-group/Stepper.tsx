@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { ButtonGroup, ButtonGroupText } from "@envoyos/ui/button-group"
 import { MinusIcon, PlusIcon } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 const SEAT_PRICE = 12
 

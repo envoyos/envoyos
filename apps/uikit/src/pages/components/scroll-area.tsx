@@ -1,8 +1,19 @@
+/**
+ * The Scroll area page of the UI kit catalog. Custom scrollbars that fade when idle.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Horizontal, { source as horizontalSource } from "../../examples/scroll-area/Horizontal.tsx?example"
 import Vertical, { source as verticalSource } from "../../examples/scroll-area/Vertical.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Scroll area",
   group: "Layout",
@@ -38,6 +49,12 @@ const PROPS = [
   { name: "viewportClassName", type: "string", description: "Classes for the scrolling element." }
 ] as const
 
+/**
+ * Renders the Scroll area page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ScrollAreaPage() {
   return (
     <>

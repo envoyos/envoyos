@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +14,7 @@ import {
 } from "@envoyos/ui/dropdown-menu"
 import { BuildingIcon, CheckIcon, ChevronsUpDownIcon, PlusIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const WORKSPACES = [
   "Acme",
@@ -44,6 +43,7 @@ export default function LongMenu() {
   const chooseWorkspace = (value: string) => {
     if (value === "add") {
       toast("Opened the new workspace form")
+
       return
     }
 

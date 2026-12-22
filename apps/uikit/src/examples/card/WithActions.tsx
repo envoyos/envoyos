@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +19,7 @@ import { Button } from "@envoyos/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@envoyos/ui/card"
 import { CreditCardIcon, SparklesIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 /**
  * A plan card that upgrades with a pending button and asks before it cancels.

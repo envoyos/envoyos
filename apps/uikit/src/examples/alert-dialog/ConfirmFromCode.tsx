@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +18,7 @@ import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
 import { Trash2Icon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const MEMBERS = [
   { name: "Mira Okafor", username: "mira", role: "Designer" },

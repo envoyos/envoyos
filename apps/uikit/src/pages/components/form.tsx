@@ -1,3 +1,8 @@
+/**
+ * The Form page of the UI kit catalog. Validation, field errors, a summary and a pending submit button.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import CreateProject, { source as createProjectSource } from "../../examples/form/CreateProject.tsx?example"
 import FormError, { source as formErrorSource } from "../../examples/form/FormError.tsx?example"
@@ -5,6 +10,12 @@ import InviteForm, { source as inviteFormSource } from "../../examples/form/Invi
 import NativeChecks, { source as nativeChecksSource } from "../../examples/form/NativeChecks.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Form",
   group: "Forms",
@@ -36,6 +47,12 @@ const PROPS = [
   { name: "useForm()", type: "{ errors, formError, pending, focusField }", description: "For parts of your own." }
 ] as const
 
+/**
+ * Renders the Form page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function FormPage() {
   return (
     <>

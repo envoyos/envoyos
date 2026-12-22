@@ -16,7 +16,14 @@ import { useState } from "react"
 
 import type { DocPage } from "../registry.ts"
 
-export default function Preview({ page }: { page: DocPage }) {
+/**
+ * Renders a page's examples alone. The `preview` search parameter starts them inside a card, a dialog, a dialog
+ * over a card or a popover.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export default function Preview({ page }: { readonly page: DocPage }) {
   const route = useRouterState({ select: (state) => state.location })
   const initial = new URLSearchParams(route.searchStr).get("preview")
   const [card, setCard] = useState(initial === "card" || initial === "nested")
@@ -28,6 +35,7 @@ export default function Preview({ page }: { page: DocPage }) {
     </div>
   )
   const content = card ? <Card className="min-w-0 p-3 sm:p-5">{examples}</Card> : examples
+
   return (
     <MotionConfig reducedMotion="user">
       <HapticsProvider>

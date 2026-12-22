@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useEffect, useRef, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { UploadIcon, XIcon } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
 import { toast } from "@envoyos/ui/toast"
+import { useEffect, useRef, useState } from "react"
 
 /**
  * An upload whose bar fills as files are sent, with a cancel button.

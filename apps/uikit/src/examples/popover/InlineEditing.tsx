@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { UsersIcon } from "@envoyos/ui/icons"
 import { NumberInput } from "@envoyos/ui/number-input"
 import {
@@ -16,6 +14,7 @@ import {
   PopoverTrigger
 } from "@envoyos/ui/popover"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const SEAT_PRICE = 12
 

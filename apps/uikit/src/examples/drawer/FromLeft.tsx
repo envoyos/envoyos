@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   Drawer,
   DrawerBody,
@@ -16,6 +14,7 @@ import {
   DrawerTrigger
 } from "@envoyos/ui/drawer"
 import { CheckIcon, FolderIcon } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 const PROJECTS = [
   { name: "Website", description: "Marketing site and docs" },

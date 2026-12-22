@@ -1,9 +1,20 @@
+/**
+ * The Skeleton page of the UI kit catalog. Loading placeholders drawn from the real component.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Boxes, { source as boxesSource } from "../../examples/skeleton/Boxes.tsx?example"
 import Measured, { source as measuredSource } from "../../examples/skeleton/Measured.tsx?example"
 import Suspended, { source as suspendedSource } from "../../examples/skeleton/Suspended.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Skeleton",
   group: "Feedback",
@@ -34,6 +45,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Skeleton page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SkeletonPage() {
   return (
     <>

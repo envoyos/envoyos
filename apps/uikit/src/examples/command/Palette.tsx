@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import {
   Command,
@@ -20,6 +18,7 @@ import {
 } from "@envoyos/ui/command"
 import { CopyIcon, PlusIcon, SettingsIcon, UserPlusIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const TEAM = [
   { name: "Ana Silva", role: "Owner", email: "ana@example.com" },
@@ -45,6 +44,7 @@ export default function Palette() {
     const member = TEAM.find((person) => person.name === value)
     if (member) {
       toast(`Opened ${member.name}'s profile`, { description: member.email })
+
       return
     }
 

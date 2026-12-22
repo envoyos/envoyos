@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type MouseEvent, useState } from "react"
-
 import { DownloadIcon, PauseIcon, PlayIcon, ShareIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
 import { Toolbar, ToolbarButton, ToolbarLink, ToolbarSeparator, ToolbarToggle } from "@envoyos/ui/toolbar"
+import { type MouseEvent, useState } from "react"
 
 const LINK = "https://app.example.com/p/website"
 

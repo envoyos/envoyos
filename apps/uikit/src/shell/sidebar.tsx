@@ -1,7 +1,8 @@
-import { type ChangeEvent, type ComponentType, useCallback, useDeferredValue, useMemo, useState } from "react"
-
-import { Link, useRouterState } from "@tanstack/react-router"
-
+/**
+ * The catalog sidebar: section links and a search that filters pages by title.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   CircleDotIcon,
   CompassIcon,
@@ -39,6 +40,8 @@ import {
   useSidebar
 } from "@envoyos/ui/sidebar"
 import { type ThemePreference, ThemeSwitch, useTheme } from "@envoyos/ui/theme"
+import { Link, useRouterState } from "@tanstack/react-router"
+import { type ChangeEvent, type ComponentType, useCallback, useDeferredValue, useMemo, useState } from "react"
 
 import { type DocPage, groupsOf, SECTIONS } from "../registry.ts"
 import { Logo } from "./logo.tsx"
@@ -64,6 +67,7 @@ function hrefOf(page: DocPage): string {
 
 function usePageLink(page: DocPage) {
   const params = useMemo(() => ({ section: page.section, slug: page.slug }), [page.section, page.slug])
+
   return useCallback(
     (props: Record<string, unknown>) => <Link {...props} to="/$section/$slug" params={params} />,
     [params]
@@ -72,6 +76,7 @@ function usePageLink(page: DocPage) {
 
 function PageItem({ page, active }: { readonly page: DocPage; readonly active: boolean }) {
   const renderLink = usePageLink(page)
+
   return (
     <SidebarMenuSubItem>
       <SidebarMenuSubButton render={renderLink} isActive={active}>
@@ -87,6 +92,7 @@ function SinglePageGroup(
 ) {
   const renderLink = usePageLink(page)
   const Icon = GROUP_ICONS[group] ?? CircleDotIcon
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton render={renderLink} tooltip={page.meta.title} isActive={active}>
@@ -150,6 +156,7 @@ function RailThemeButton() {
   const Icon = THEME_ICONS[preference]
   const next = useCallback(() => setPreference(NEXT_THEME[preference]), [preference, setPreference])
   const label = `Theme: ${THEME_NAMES[preference]}`
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -165,6 +172,12 @@ function RailThemeButton() {
   )
 }
 
+/**
+ * The catalog sidebar, with each section's pages in their groups and a search that filters them by title.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function KitSidebar() {
   const [query, setQuery] = useState("")
   const deferred = useDeferredValue(query.trim().toLowerCase())

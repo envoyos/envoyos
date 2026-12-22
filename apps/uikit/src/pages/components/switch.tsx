@@ -1,8 +1,19 @@
+/**
+ * The Switch page of the UI kit catalog. Turns a setting on or off.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import SettingsList, { source as settingsListSource } from "../../examples/switch/SettingsList.tsx?example"
 import Sizes, { source as sizesSource } from "../../examples/switch/Sizes.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Switch",
   group: "Forms",
@@ -36,6 +47,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Switch page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SwitchPage() {
   return (
     <>

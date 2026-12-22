@@ -1,7 +1,6 @@
 /// <reference types="node" />
-import { globSync, readFileSync } from "node:fs"
-
 import { assert, it } from "@effect/vitest"
+import { globSync, readFileSync } from "node:fs"
 import { parseSync } from "vite"
 
 const root = new URL("../../", import.meta.url)
@@ -37,6 +36,7 @@ function literalSnippets(file: string, source: string): Array<string> {
   }
 
   visit(parseSync(file, source).program)
+
   return found
 }
 

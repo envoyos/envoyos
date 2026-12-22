@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { ArrowDownAZIcon, DownloadIcon, FilterIcon, LayoutGridIcon, ListIcon, PlusIcon } from "@envoyos/ui/icons"
@@ -18,6 +16,7 @@ import {
   ToolbarSeparator,
   ToolbarToggle
 } from "@envoyos/ui/toolbar"
+import { useState } from "react"
 
 interface Project {
   readonly id: string

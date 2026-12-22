@@ -1,3 +1,8 @@
+/**
+ * The Dialog page of the UI kit catalog. A modal tray for focused tasks.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import AsSheet, { source as asSheetSource } from "../../examples/dialog/AsSheet.tsx?example"
 import AsyncClose, { source as asyncCloseSource } from "../../examples/dialog/AsyncClose.tsx?example"
@@ -7,6 +12,12 @@ import LongContent, { source as longContentSource } from "../../examples/dialog/
 import Steps, { source as stepsSource } from "../../examples/dialog/Steps.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Dialog",
   group: "Overlays",
@@ -47,6 +58,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Dialog page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function DialogPage() {
   return (
     <>

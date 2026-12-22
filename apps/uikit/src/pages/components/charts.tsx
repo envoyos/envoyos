@@ -1,3 +1,8 @@
+/**
+ * The Charts page of the UI kit catalog. Area, line and bar charts with a headline figure.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Bars, { source as barsSource } from "../../examples/charts/Bars.tsx?example"
 import Devices, { source as devicesSource } from "../../examples/charts/Devices.tsx?example"
@@ -6,6 +11,12 @@ import Sparklines, { source as sparklinesSource } from "../../examples/charts/Sp
 import Visitors, { source as visitorsSource } from "../../examples/charts/Visitors.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Charts",
   group: "Data",
@@ -64,6 +75,12 @@ const CARD_PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Charts page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ChartsPage() {
   return (
     <>

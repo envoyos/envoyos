@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { FolderIcon, SearchIcon } from "@envoyos/ui/icons"
 import { InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
 import { Item, ItemGroup } from "@envoyos/ui/item"
 import { InputClear } from "@envoyos/ui/search-field"
+import { useState } from "react"
 
 const PROJECTS = [
   { id: "prj_1", name: "Website", description: "Marketing site and docs", members: 6 },

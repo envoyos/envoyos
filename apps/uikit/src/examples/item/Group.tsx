@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type MouseEvent, useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
@@ -18,6 +16,7 @@ import {
 import { CopyIcon, EllipsisIcon, RotateCcwIcon, ShieldCheckIcon, ShieldIcon, UserMinusIcon } from "@envoyos/ui/icons"
 import { Item, ItemGroup, ItemLink } from "@envoyos/ui/item"
 import { toast } from "@envoyos/ui/toast"
+import { type MouseEvent, useState } from "react"
 
 interface Member {
   readonly name: string

@@ -1,3 +1,8 @@
+/**
+ * The Combobox page of the UI kit catalog. Type to narrow a list, then pick.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/combobox/Basic.tsx?example"
 import Disabled, { source as disabledSource } from "../../examples/combobox/Disabled.tsx?example"
@@ -6,6 +11,12 @@ import ManyOptions, { source as manyOptionsSource } from "../../examples/combobo
 import Multiple, { source as multipleSource } from "../../examples/combobox/Multiple.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Combobox",
   group: "Forms",
@@ -51,6 +62,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Combobox page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ComboboxPage() {
   return (
     <>

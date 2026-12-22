@@ -1,7 +1,18 @@
+/**
+ * The Colors page of the UI kit catalog. Indigo and neutral surfaces. Select a color to copy its token.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { colorToken, Swatch, type Token } from "../../docs/foundations-swatch.tsx"
 import { Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Colors",
   group: "Basics",
@@ -110,6 +121,12 @@ function Grid({ tokens }: { readonly tokens: ReadonlyArray<Token> }) {
   )
 }
 
+/**
+ * Renders the Colors page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ColorsPage() {
   return (
     <>

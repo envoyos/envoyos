@@ -1,3 +1,8 @@
+/**
+ * The Input page of the UI kit catalog. A text field.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import CharacterLimit, { source as characterLimitSource } from "../../examples/input/CharacterLimit.tsx?example"
 import Default, { source as defaultSource } from "../../examples/input/Default.tsx?example"
@@ -5,6 +10,12 @@ import Sizes, { source as sizesSource } from "../../examples/input/Sizes.tsx?exa
 import States, { source as statesSource } from "../../examples/input/States.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Input",
   group: "Forms",
@@ -45,6 +56,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Input page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function InputPage() {
   return (
     <>

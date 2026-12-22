@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   Command,
   CommandEmpty,
@@ -18,6 +16,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@envoyos/ui/d
 import { FolderIcon, SearchIcon } from "@envoyos/ui/icons"
 import { Kbd } from "@envoyos/ui/kbd"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const PROJECTS = [
   { id: "website", name: "Website", description: "Marketing site and docs" },

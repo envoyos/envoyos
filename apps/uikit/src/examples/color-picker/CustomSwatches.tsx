@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { ColorPicker, type ColorSwatch } from "@envoyos/ui/color-picker"
+import { useState } from "react"
 
 const BRAND: ReadonlyArray<ColorSwatch> = [
   { value: "#0f766e", label: "Teal" },

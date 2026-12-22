@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Chart, ChartCard } from "@envoyos/ui/chart"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
+import { useState } from "react"
 
 const TRAFFIC = [
   { month: "Jan", visitors: 18_200 },

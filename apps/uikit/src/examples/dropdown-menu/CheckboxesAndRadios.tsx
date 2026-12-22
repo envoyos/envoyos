@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import {
   DropdownMenu,
@@ -18,6 +16,7 @@ import {
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
 import { CircleCheckIcon, CircleIcon, MessageSquareIcon, SlidersHorizontalIcon } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 const ME = "Ana Silva"
 

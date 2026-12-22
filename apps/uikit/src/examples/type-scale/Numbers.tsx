@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { ArrowDownRightIcon, ArrowUpRightIcon } from "@envoyos/ui/icons"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 // Each press moves to the next value, so the digits change both up and down.
 const VALUES = [4812, 5306, 4977, 12480, 9631]

@@ -1,3 +1,8 @@
+/**
+ * The Avatar page of the UI kit catalog. A person's image, with an initial as fallback.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import ColorAndShape, { source as colorAndShapeSource } from "../../examples/avatar/ColorAndShape.tsx?example"
 import FallbackColors, { source as fallbackColorsSource } from "../../examples/avatar/FallbackColors.tsx?example"
@@ -7,6 +12,12 @@ import OnACard, { source as onACardSource } from "../../examples/avatar/OnACard.
 import Sizes, { source as sizesSource } from "../../examples/avatar/Sizes.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Avatar",
   group: "Display",
@@ -43,6 +54,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Avatar page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function AvatarPage() {
   return (
     <>

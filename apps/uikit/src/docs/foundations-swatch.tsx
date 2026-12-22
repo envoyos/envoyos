@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useState } from "react"
-
+/**
+ * Color token swatches that show a token's light and dark theme values side by side.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import darkTheme from "@envoyos/ui/dark.css?raw"
 import { CheckIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import lightTheme from "@envoyos/ui/styles.css?raw"
+import { useEffect, useMemo, useState } from "react"
 
+/**
+ * A color token with its CSS variable and its value in each theme.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface Token {
   readonly name: string
   readonly variable: string
@@ -31,6 +41,12 @@ function defaults(css: string) {
 const light = defaults(lightTheme)
 const dark = defaults(darkTheme)
 
+/**
+ * Reads a token's light and dark values from the kit's theme sheets. A variable the light theme lacks throws.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export function colorToken(name: string, variable: string): Token {
   const value = light.get(variable)
   if (!value) throw new Error("Missing color " + variable)
@@ -43,6 +59,7 @@ const PAGE = colorToken("Page", "--color-bg")
 function Half({ page, value, theme }: { readonly page: string; readonly value: string; readonly theme: string }) {
   const base = useMemo(() => ({ background: page }), [page])
   const fill = useMemo(() => ({ background: value }), [value])
+
   return (
     <span className="relative block h-16 flex-1" style={base} title={`${theme}: ${value}`}>
       <span className="absolute inset-0" style={fill} />
@@ -50,7 +67,12 @@ function Half({ page, value, theme }: { readonly page: string; readonly value: s
   )
 }
 
-/** Both theme values of one token side by side; pressing it copies the variable. */
+/**
+ * Both theme values of one token side by side; pressing it copies the variable.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function Swatch({ token }: { readonly token: Token }) {
   const value = `var(${token.variable})`
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
@@ -60,6 +82,7 @@ export function Swatch({ token }: { readonly token: Token }) {
     if (state === "idle") return
 
     const timer = setTimeout(() => setState("idle"), 1400)
+
     return () => clearTimeout(timer)
   }, [state])
 

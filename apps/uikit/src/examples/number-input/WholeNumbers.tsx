@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Field, FieldDescription, FieldLabel } from "@envoyos/ui/field"
 import { NumberInput } from "@envoyos/ui/number-input"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const SEAT_PRICE = 12
 

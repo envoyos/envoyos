@@ -1,9 +1,20 @@
+/**
+ * The Native select page of the UI kit catalog. The browser's own select, styled like Input.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import InField, { source as inFieldSource } from "../../examples/native-select/InField.tsx?example"
 import Sizes, { source as sizesSource } from "../../examples/native-select/Sizes.tsx?example"
 import States, { source as statesSource } from "../../examples/native-select/States.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Native select",
   group: "Forms",
@@ -32,6 +43,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Native select page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function NativeSelectPage() {
   return (
     <>

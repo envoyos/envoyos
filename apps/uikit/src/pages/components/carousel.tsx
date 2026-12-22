@@ -1,9 +1,20 @@
+/**
+ * The Carousel page of the UI kit catalog. Slides you swipe or page through.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Autoplay, { source as autoplaySource } from "../../examples/carousel/Autoplay.tsx?example"
 import SeveralPerPage, { source as severalPerPageSource } from "../../examples/carousel/SeveralPerPage.tsx?example"
 import Workspaces, { source as workspacesSource } from "../../examples/carousel/Workspaces.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Carousel",
   group: "Display",
@@ -33,6 +44,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Carousel page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function CarouselPage() {
   return (
     <>

@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { MouseEvent } from "react"
-
 import { CardDescription, CardHeader, CardTitle, cardVariants } from "@envoyos/ui/card"
 import { ChevronRightIcon, FolderIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import type { MouseEvent } from "react"
 
 const VARIANTS = ["elevated", "outline", "flat", "field"] as const
 

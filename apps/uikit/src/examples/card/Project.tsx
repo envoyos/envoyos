@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar, AvatarGroup } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
@@ -19,6 +17,7 @@ import {
 import { ArchiveIcon, CircleCheckIcon, ClockIcon, CopyIcon, EllipsisIcon, FolderIcon } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const MEMBERS = ["Ana Silva", "Tomás Reyes", "Mira Okafor", "Jonah Pierce", "Leila Haddad", "Kenji Watanabe"] as const
 

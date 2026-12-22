@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useId } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@envoyos/ui/collapsible"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
 import { toast } from "@envoyos/ui/toast"
+import { useId } from "react"
 
 function SettingSwitch({ title, defaultChecked }: { readonly title: string; readonly defaultChecked: boolean }) {
   const id = useId()

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useId, useState } from "react"
-
 import { Accordion, AccordionItem, AccordionPanel, AccordionTrigger } from "@envoyos/ui/accordion"
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
@@ -13,6 +11,7 @@ import { BellIcon, CreditCardIcon, LaptopIcon, ShieldCheckIcon, SmartphoneIcon, 
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
 import { toast } from "@envoyos/ui/toast"
+import { useId, useState } from "react"
 
 const SESSIONS = [
   { id: "mac", device: "MacBook Pro", where: "Berlin, this device", Icon: LaptopIcon, current: true },

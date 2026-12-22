@@ -1,3 +1,8 @@
+/**
+ * The Tooltip page of the UI kit catalog. A short label shown on hover or focus.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Avatars, { source as avatarsSource } from "../../examples/tooltip/Avatars.tsx?example"
 import Basic, { source as basicSource } from "../../examples/tooltip/Basic.tsx?example"
@@ -7,6 +12,12 @@ import Shortcut, { source as shortcutSource } from "../../examples/tooltip/Short
 import Sides, { source as sidesSource } from "../../examples/tooltip/Sides.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Tooltip",
   group: "Overlays",
@@ -59,6 +70,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Tooltip page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TooltipPage() {
   return (
     <>

@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { HeartIcon, StarIcon, ThumbsUpIcon } from "@envoyos/ui/icons"
 import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
+import { useState } from "react"
 
 const REACTIONS = [
   { value: "love", label: "Love", icon: <HeartIcon aria-hidden="true" />, tone: "danger", count: 12 },

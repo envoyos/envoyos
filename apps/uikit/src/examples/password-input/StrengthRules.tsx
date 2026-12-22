@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Field, FieldLabel } from "@envoyos/ui/field"
 import { PasswordInput } from "@envoyos/ui/password-input"
 import { Progress } from "@envoyos/ui/progress"
 import { StatusMark } from "@envoyos/ui/status"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const RULES = [
   { label: "At least 12 characters", passes: (value: string) => value.length >= 12 },

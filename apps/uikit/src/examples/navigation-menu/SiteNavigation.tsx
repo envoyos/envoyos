@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type MouseEvent, useState } from "react"
-
 import {
   BookOpenIcon,
   ChartLineIcon,
@@ -23,6 +21,7 @@ import {
   NavigationMenuTopLink,
   NavigationMenuTrigger
 } from "@envoyos/ui/navigation-menu"
+import { type MouseEvent, useState } from "react"
 
 const PRODUCT = [
   {

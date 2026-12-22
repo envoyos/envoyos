@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@envoyos/ui/collapsible"
 import {
   DollarSignIcon,
@@ -15,6 +13,7 @@ import {
   UserPlusIcon,
   UsersIcon
 } from "@envoyos/ui/icons"
+import { useState } from "react"
 
 interface Metric {
   readonly name: string

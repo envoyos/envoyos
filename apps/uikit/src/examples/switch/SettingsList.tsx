@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { AtSignIcon, BellIcon, FlaskConicalIcon, MailIcon, MegaphoneIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const ROW_CLASS = "flex w-full items-center gap-3 px-3 py-3 wrap-anywhere"
 

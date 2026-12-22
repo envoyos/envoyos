@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { ActivityIcon, LayoutDashboardIcon, UsersIcon } from "@envoyos/ui/icons"
 import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
+import { useState } from "react"
 
 const VIEWS = [
   {

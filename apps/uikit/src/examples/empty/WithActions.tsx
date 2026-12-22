@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { Empty } from "@envoyos/ui/empty"
 import { FolderIcon, PlusIcon, UploadIcon } from "@envoyos/ui/icons"
 import { IllustrationProjects } from "@envoyos/ui/illustrations/workspace"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 interface Project {
   readonly id: string

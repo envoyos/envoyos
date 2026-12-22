@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
+import { useState } from "react"
 
 /**
  * A panel that eases its height with the snappy curve from a Tailwind class.

@@ -1,8 +1,20 @@
+/**
+ * The Time picker page of the UI kit catalog. Pick a time of day on a 24-hour clock, or a 12-hour one, every quarter
+ * hour.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import OfficeHours, { source as officeHoursSource } from "../../examples/time-picker/OfficeHours.tsx?example"
 import Reminder, { source as reminderSource } from "../../examples/time-picker/Reminder.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Time picker",
   group: "Forms",
@@ -41,6 +53,12 @@ const PROPS = [
   { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "The field's height." }
 ] as const
 
+/**
+ * Renders the Time picker page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TimePickerPage() {
   return (
     <>

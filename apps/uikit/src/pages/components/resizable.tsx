@@ -1,8 +1,19 @@
+/**
+ * The Resizable page of the UI kit catalog. Panels the reader can drag to resize.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Build, { source as buildSource } from "../../examples/resizable/Build.tsx?example"
 import Workspace, { source as workspaceSource } from "../../examples/resizable/Workspace.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Resizable",
   group: "Layout",
@@ -35,6 +46,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Resizable page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ResizablePage() {
   return (
     <>

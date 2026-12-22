@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Checkbox, CheckboxGroup } from "@envoyos/ui/checkbox"
 import { Label } from "@envoyos/ui/label"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const TOPICS = ["Product updates", "Security alerts", "Billing receipts", "Weekly summary"]
 

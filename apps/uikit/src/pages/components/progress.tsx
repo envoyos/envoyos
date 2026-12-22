@@ -1,3 +1,8 @@
+/**
+ * The Progress page of the UI kit catalog. Shows how far a task has come.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Determinate, { source as determinateSource } from "../../examples/progress/Determinate.tsx?example"
 import FailedStep, { source as failedStepSource } from "../../examples/progress/FailedStep.tsx?example"
@@ -6,6 +11,12 @@ import SizesAndTones, { source as sizesAndTonesSource } from "../../examples/pro
 import Steps, { source as stepsSource } from "../../examples/progress/Steps.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Progress",
   group: "Feedback",
@@ -42,6 +53,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Progress page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ProgressPage() {
   return (
     <>

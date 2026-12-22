@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { CheckIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 /**
  * Labeled checkboxes, one of which must be checked before the button works.

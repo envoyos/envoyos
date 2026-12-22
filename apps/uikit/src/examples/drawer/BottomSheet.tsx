@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   Drawer,
   DrawerBody,
@@ -19,6 +17,7 @@ import {
 import { SettingsIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 type Setting = "notifications" | "archive" | "sync"
 

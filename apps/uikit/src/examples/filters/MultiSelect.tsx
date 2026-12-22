@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { FilterMenu, plainOptions } from "@envoyos/ui/filter-menu"
+import { useState } from "react"
 
 const TEAMS = plainOptions(["Design", "Engineering", "Support"])
 

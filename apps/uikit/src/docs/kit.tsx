@@ -3,14 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ReactNode, useCallback, useMemo, useState } from "react"
-
 import { CopyButton } from "@envoyos/ui/copy-button"
 import { cn } from "@envoyos/ui/lib/cn"
 import { duration, spring } from "@envoyos/ui/lib/motion"
 import { MorphHeight } from "@envoyos/ui/morph"
 import { TextMorph } from "@envoyos/ui/text-morph"
 import { AnimatePresence, motion } from "motion/react"
+import { type ReactNode, useCallback, useMemo, useState } from "react"
 import { highlight } from "sugar-high"
 
 /**
@@ -31,6 +30,7 @@ export function Section({
   readonly children: ReactNode
 }) {
   const anchor = id ?? title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")
+
   return (
     <section aria-labelledby={anchor} className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5">
@@ -86,6 +86,7 @@ export function Preview({
 }) {
   const [showCode, setShowCode] = useState(false)
   const toggle = useCallback(() => setShowCode((value) => !value), [])
+
   return (
     <div
       data-slot="example"
@@ -164,6 +165,7 @@ export function CodeBlock({
   // sugar-high escapes the source it tokenises.
   // oxlint-disable-next-line react/no-danger
   const highlighted = <code dangerouslySetInnerHTML={html} />
+
   return (
     <div
       className={cn(

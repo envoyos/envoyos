@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import {
   Carousel,
@@ -18,6 +16,7 @@ import {
 } from "@envoyos/ui/carousel"
 import { PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 import { IllustrationBackups, IllustrationDocuments, IllustrationProjects } from "@envoyos/ui/illustrations/workspace"
+import { useState } from "react"
 
 const UPDATES = [
   {

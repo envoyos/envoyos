@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +18,7 @@ import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { FolderIcon, PauseIcon, PlayIcon, RotateCcwIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 /**
  * A project card that asks before it pauses or deletes the project.

@@ -1,3 +1,8 @@
+/**
+ * The Popover page of the UI kit catalog. Content anchored to its trigger.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/popover/Basic.tsx?example"
 import InlineEditing, { source as inlineEditingSource } from "../../examples/popover/InlineEditing.tsx?example"
@@ -5,6 +10,12 @@ import OpenOnHover, { source as openOnHoverSource } from "../../examples/popover
 import WithArrow, { source as withArrowSource } from "../../examples/popover/WithArrow.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Popover",
   group: "Overlays",
@@ -58,6 +69,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Popover page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function PopoverPage() {
   return (
     <>

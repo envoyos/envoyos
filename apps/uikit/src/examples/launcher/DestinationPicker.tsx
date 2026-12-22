@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useRef } from "react"
-
 import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { Button } from "@envoyos/ui/button"
 import { ListIcon, PanelLeftIcon, SlidersHorizontalIcon } from "@envoyos/ui/icons"
+import { useRef } from "react"
 
 const DESTINATIONS = [
   { name: "Filters and display", icon: SlidersHorizontalIcon, href: "/components/filters" },

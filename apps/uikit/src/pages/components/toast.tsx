@@ -1,3 +1,8 @@
+/**
+ * The Toast page of the UI kit catalog. Short messages that fade on their own.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Action, { source as actionSource } from "../../examples/toast/Action.tsx?example"
 import PromiseToasts, { source as promiseToastsSource } from "../../examples/toast/PromiseToasts.tsx?example"
@@ -5,6 +10,12 @@ import Stacking, { source as stackingSource } from "../../examples/toast/Stackin
 import Types, { source as typesSource } from "../../examples/toast/Types.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Toast",
   group: "Overlays",
@@ -50,6 +61,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Toast page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function ToastPage() {
   return (
     <>

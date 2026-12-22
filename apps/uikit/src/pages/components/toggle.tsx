@@ -1,3 +1,8 @@
+/**
+ * The Toggle page of the UI kit catalog. A button that stays pressed.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Fill, { source as fillSource } from "../../examples/toggle/Fill.tsx?example"
 import IconOnly, { source as iconOnlySource } from "../../examples/toggle/IconOnly.tsx?example"
@@ -6,6 +11,12 @@ import TextControls, { source as textControlsSource } from "../../examples/toggl
 import Variants, { source as variantsSource } from "../../examples/toggle/Variants.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Toggle",
   group: "Forms",
@@ -56,6 +67,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Toggle page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TogglePage() {
   return (
     <>

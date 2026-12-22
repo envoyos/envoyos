@@ -57,6 +57,7 @@ const changeClass = (change: number, betterWhen: "higher" | "lower") => {
   if (change === 0) return "text-fg-muted"
 
   const improved = betterWhen === "higher" ? change > 0 : change < 0
+
   return improved ? "text-valid-fg" : "text-danger-fg"
 }
 

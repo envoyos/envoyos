@@ -1,9 +1,20 @@
+/**
+ * The Control states page of the UI kit catalog. Compare the same controls on a page, on a card and inside overlays.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Overlays, { source as overlaysSource } from "../../examples/surfaces/Overlays.tsx?example"
 import PageAndCard, { source as pageAndCardSource } from "../../examples/surfaces/PageAndCard.tsx?example"
 import Unavailable, { source as unavailableSource } from "../../examples/surfaces/Unavailable.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Control states",
   group: "Forms",
@@ -35,6 +46,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Control states page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SurfacesPage() {
   return (
     <>

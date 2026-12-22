@@ -147,6 +147,7 @@ const invoiceColumns = helper.columns([
     header: "Method",
     cell: ({ getValue }) => {
       const { label, Icon } = METHOD[getValue()]
+
       return (
         <span className="flex items-center gap-2 text-fg-muted">
           <Icon aria-hidden="true" className="size-4" />
@@ -159,6 +160,7 @@ const invoiceColumns = helper.columns([
     header: "Status",
     cell: ({ getValue }) => {
       const status = STATUS[getValue()]
+
       return (
         <Badge tone={status.tone} dot={getValue() === "pending" ? "pulse" : false} size="sm">
           {status.label}

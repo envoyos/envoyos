@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ReactNode, useMemo } from "react"
-
 import { Link } from "@tanstack/react-router"
+import { type ReactNode, useMemo } from "react"
 
 import type { DocPage } from "../registry.ts"
 
@@ -30,6 +29,7 @@ export function PageLink({
     () => ({ section: page.section, slug: page.slug }),
     [page.section, page.slug]
   )
+
   return (
     <Link
       to="/$section/$slug"

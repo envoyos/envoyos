@@ -1,3 +1,8 @@
+/**
+ * The Badge page of the UI kit catalog. Short status pills.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Counts, { source as countsSource } from "../../examples/badge/Counts.tsx?example"
 import EveryTone, { source as everyToneSource } from "../../examples/badge/EveryTone.tsx?example"
@@ -6,6 +11,12 @@ import SizesAndIcons, { source as sizesAndIconsSource } from "../../examples/bad
 import Tones, { source as tonesSource } from "../../examples/badge/Tones.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Badge",
   group: "Feedback",
@@ -37,6 +48,12 @@ const PROPS = [
   { name: "max", type: "number", default: "99", description: "BadgeCount: above this shows max+." }
 ] as const
 
+/**
+ * Renders the Badge page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function BadgePage() {
   return (
     <>

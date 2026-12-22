@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { ScrollArea } from "@envoyos/ui/scroll-area"
 import { Toggle } from "@envoyos/ui/toggle"
+import { useState } from "react"
 
 const TEAMS = [
   "Design",

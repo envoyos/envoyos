@@ -1,7 +1,19 @@
+/**
+ * The Sort menu page of the UI kit catalog. How a list is ordered: a small quiet button naming the order in use, and
+ * a menu of the others.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Sorted, { source as sortedSource } from "../../examples/sort-menu/Sorted.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Sort menu",
   group: "Forms",
@@ -21,6 +33,12 @@ const PROPS = [
   { name: "label", type: "string", default: "\"Sort\"", description: "What is sorted: the menu's title." }
 ] as const
 
+/**
+ * Renders the Sort menu page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SortMenuPage() {
   return (
     <>

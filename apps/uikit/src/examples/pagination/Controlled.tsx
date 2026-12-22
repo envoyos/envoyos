@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Pagination } from "@envoyos/ui/pagination"
 import { toneOf } from "@envoyos/ui/status"
 import { TextMorph } from "@envoyos/ui/text-morph"
+import { useState } from "react"
 
 const MEMBERS = [
   { name: "Ana Silva", username: "ana", role: "Owner", status: "online" },

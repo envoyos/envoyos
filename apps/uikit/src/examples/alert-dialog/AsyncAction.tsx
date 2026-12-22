@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +17,7 @@ import {
 import { Button } from "@envoyos/ui/button"
 import { KeyRoundIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
+import { useState } from "react"
 
 const KEYS = [
   { id: "key_1", name: "Production", hint: "sk_live_…4f2a", used: "Used 2 minutes ago" },

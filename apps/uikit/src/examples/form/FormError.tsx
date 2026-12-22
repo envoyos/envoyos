@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useRef } from "react"
-
 import { FieldDescription, FieldLabel } from "@envoyos/ui/field"
 import { Form, FormField, FormSubmit, FormSummary, type FormValues } from "@envoyos/ui/form"
 import { Input } from "@envoyos/ui/input"
 import { toast } from "@envoyos/ui/toast"
+import { useRef } from "react"
 
 /**
  * A failure that belongs to the whole form, shown in the summary, then a retry that works.
@@ -29,6 +28,7 @@ export default function FormError() {
 
       const note = values["note"]
       toast.success(`Sent: ${typeof note === "string" ? note : ""}`)
+
       return undefined
     })
 

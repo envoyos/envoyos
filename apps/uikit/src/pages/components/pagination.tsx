@@ -1,3 +1,8 @@
+/**
+ * The Pagination page of the UI kit catalog. Moves between pages of results.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/pagination/Basic.tsx?example"
 import CenteredRow, { source as centeredRowSource } from "../../examples/pagination/CenteredRow.tsx?example"
@@ -6,6 +11,12 @@ import Edges, { source as edgesSource } from "../../examples/pagination/Edges.ts
 import WithLabels, { source as withLabelsSource } from "../../examples/pagination/WithLabels.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Pagination",
   group: "Navigation",
@@ -47,6 +58,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Pagination page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function PaginationPage() {
   return (
     <>

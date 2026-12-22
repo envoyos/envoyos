@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { buttonVariants } from "@envoyos/ui/button"
 import { SendIcon } from "@envoyos/ui/icons"
 import { Textarea } from "@envoyos/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
+import { useState } from "react"
 
 // The demo's clock, so the relative times read the same on every visit.
 const NOW = Date.parse("2026-03-14T09:30:00Z")

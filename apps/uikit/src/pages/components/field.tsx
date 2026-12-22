@@ -1,3 +1,8 @@
+/**
+ * The Field page of the UI kit catalog. Label, control, help and error in one column.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Anatomy, { source as anatomySource } from "../../examples/field/Anatomy.tsx?example"
 import FieldSetGroup, { source as fieldSetGroupSource } from "../../examples/field/FieldSetGroup.tsx?example"
@@ -5,6 +10,12 @@ import States, { source as statesSource } from "../../examples/field/States.tsx?
 import Validation, { source as validationSource } from "../../examples/field/Validation.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Field",
   group: "Forms",
@@ -37,6 +48,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Field page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function FieldPage() {
   return (
     <>

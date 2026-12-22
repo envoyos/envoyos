@@ -1,8 +1,20 @@
+/**
+ * The Filters and display page of the UI kit catalog. Filter a collection, edit a condition and change how the
+ * results appear.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Collection, { source as collectionSource } from "../../examples/filters/Collection.tsx?example"
 import MultiSelect, { source as multiSelectSource } from "../../examples/filters/MultiSelect.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Filters and display",
   group: "Menus",
@@ -78,6 +90,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Filters and display page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function FiltersPage() {
   return (
     <>

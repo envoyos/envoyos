@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Fragment, type MouseEvent, useState } from "react"
-
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -14,6 +12,7 @@ import {
   BreadcrumbSeparator
 } from "@envoyos/ui/breadcrumb"
 import { ChevronRightIcon, FileTextIcon, FolderIcon, HouseIcon } from "@envoyos/ui/icons"
+import { Fragment, type MouseEvent, useState } from "react"
 
 interface Folder {
   readonly name: string

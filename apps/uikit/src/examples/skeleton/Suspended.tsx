@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { use, useState } from "react"
-
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
 import { RefreshCwIcon } from "@envoyos/ui/icons"
 import { SkeletonProvider, SkeletonSuspense } from "@envoyos/ui/skeleton"
+import { use, useState } from "react"
 
 interface Person {
   readonly name: string

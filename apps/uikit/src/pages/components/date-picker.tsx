@@ -1,9 +1,20 @@
+/**
+ * The Date picker page of the UI kit catalog. Type a date or pick one.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Disabled, { source as disabledSource } from "../../examples/date-picker/Disabled.tsx?example"
 import RangePresets, { source as rangePresetsSource } from "../../examples/date-picker/RangePresets.tsx?example"
 import Single, { source as singleSource } from "../../examples/date-picker/Single.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Date picker",
   group: "Forms",
@@ -29,6 +40,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Date picker page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function DatePickerPage() {
   return (
     <>

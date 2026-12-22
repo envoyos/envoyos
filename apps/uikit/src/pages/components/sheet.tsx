@@ -1,9 +1,20 @@
+/**
+ * The Sheet page of the UI kit catalog. A panel that slides in from an edge.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import LongContent, { source as longContentSource } from "../../examples/sheet/LongContent.tsx?example"
 import Sides, { source as sidesSource } from "../../examples/sheet/Sides.tsx?example"
 import Widths, { source as widthsSource } from "../../examples/sheet/Widths.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Sheet",
   group: "Overlays",
@@ -35,6 +46,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Sheet page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function SheetPage() {
   return (
     <>

@@ -1,9 +1,20 @@
+/**
+ * The OTP input page of the UI kit catalog. One slot per digit of a verification code.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Groups, { source as groupsSource } from "../../examples/otp-input/Groups.tsx?example"
 import States, { source as statesSource } from "../../examples/otp-input/States.tsx?example"
 import Verify, { source as verifySource } from "../../examples/otp-input/Verify.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "OTP input",
   group: "Forms",
@@ -34,6 +45,12 @@ const PROPS = [
   { name: "aria-invalid", type: "boolean", description: "Tints every slot red." }
 ] as const
 
+/**
+ * Renders the OTP input page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function OTPInputPage() {
   return (
     <>

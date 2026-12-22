@@ -1,9 +1,20 @@
+/**
+ * The Table page of the UI kit catalog. Grouped lists and data tables.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import DataTable, { source as dataTableSource } from "../../examples/table/DataTable.tsx?example"
 import GroupedLists, { source as groupedListsSource } from "../../examples/table/GroupedLists.tsx?example"
 import Stacked, { source as stackedSource } from "../../examples/table/Stacked.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Table",
   group: "Display",
@@ -63,6 +74,12 @@ const PROPS = [
   }
 ] as const
 
+/**
+ * Renders the Table page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function TablePage() {
   return (
     <>

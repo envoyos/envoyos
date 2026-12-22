@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type KeyboardEvent, useState } from "react"
-
 import { Kbd, KbdGroup } from "@envoyos/ui/kbd"
+import { type KeyboardEvent, useState } from "react"
 
 const MODIFIERS = [
   ["Control", "Ctrl"],

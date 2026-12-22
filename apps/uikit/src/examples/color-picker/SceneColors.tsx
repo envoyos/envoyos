@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { ColorPicker } from "@envoyos/ui/color-picker"
+import { useState } from "react"
 
 /**
  * Two scene colors, each with its hex value beside the swatch.

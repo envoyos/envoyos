@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useId, useState } from "react"
-
 import { Button } from "@envoyos/ui/button"
 import { MorphHeight } from "@envoyos/ui/morph"
 import { Switch } from "@envoyos/ui/switch"
+import { useId, useState } from "react"
 
 /**
  * A settings row whose button keeps its place while a panel opens below it.

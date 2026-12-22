@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { Field, FieldDescription, FieldLabel } from "@envoyos/ui/field"
 import { InputAddon, InputGroup, InputGroupInput } from "@envoyos/ui/input"
+import { useState } from "react"
 
 /**
  * A number with its unit after it, that keeps only digits.

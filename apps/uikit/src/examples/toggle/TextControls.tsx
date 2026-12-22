@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
-
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, ItalicIcon, UnderlineIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import { ToggleIcon } from "@envoyos/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
+import { useState } from "react"
 
 /**
  * Alignment and text style groups that format a paragraph.

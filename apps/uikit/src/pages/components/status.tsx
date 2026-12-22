@@ -1,9 +1,20 @@
+/**
+ * The Status page of the UI kit catalog. Pair a colored symbol with a label in lists, cards and filters.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Note, Preview, Section } from "../../docs/kit.tsx"
 import InlineMarks, { source as inlineMarksSource } from "../../examples/status/InlineMarks.tsx?example"
 import LabelsAndPills, { source as labelsAndPillsSource } from "../../examples/status/LabelsAndPills.tsx?example"
 import Presence, { source as presenceSource } from "../../examples/status/Presence.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
+/**
+ * The page's catalog entry: its title, sidebar group, order and lead.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const meta: PageMeta = {
   title: "Status",
   group: "Feedback",
@@ -11,6 +22,12 @@ export const meta: PageMeta = {
   lead: "Pair a colored symbol with a label in lists, cards and filters."
 }
 
+/**
+ * Renders the Status page.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export default function StatusPage() {
   return (
     <>

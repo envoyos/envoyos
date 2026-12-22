@@ -68,6 +68,11 @@ const document = Effect.fnUntraced(function*(client: string) {
   )
 })
 
+// Claude Code declares `http://localhost/callback`, so `localhost` counts alongside the IP literals RFC 8252 names.
+const isLoopback = (url: URL) =>
+  url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname) && !url.username &&
+  !url.password && !url.hash
+
 const identify = Effect.fnUntraced(function*(
   documents: Cache.Cache<string, typeof metadata.Type | undefined>,
   client: string,
@@ -80,10 +85,12 @@ const identify = Effect.fnUntraced(function*(
     ["code", "state", "error", "iss"].some((key) => target.searchParams.has(key))
   ) return
 
-  const loopback = target.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(target.hostname) && !!target.port
+  const loopback = isLoopback(target)
 
   if (client === "envoyos-desktop") {
-    return loopback && target.pathname === "/callback" && !target.search ? "Local desktop client" : undefined
+    const desktop = loopback && target.hostname !== "localhost" && !!target.port && target.pathname === "/callback"
+
+    return desktop && !target.search ? "Local desktop client" : undefined
   }
 
   const url = URL.parse(client)
@@ -97,7 +104,20 @@ const identify = Effect.fnUntraced(function*(
 
   const published = yield* Cache.get(documents, client)
 
-  if (published?.client_id === client && published.redirect_uris.includes(redirect)) return published.client_name
+  if (published?.client_id !== client) return
+
+  const registered = published.redirect_uris.some((uri) => {
+    if (uri === redirect) return true
+    if (!loopback) return false
+
+    const declared = URL.parse(uri)
+
+    // RFC 8252 section 7.3: a native client picks its loopback port at run time, so only the port may differ.
+    return !!declared && isLoopback(declared) && declared.hostname === target.hostname &&
+      declared.pathname === target.pathname && declared.search === target.search
+  })
+
+  if (registered) return published.client_name
 })
 
 const headers = { "cache-control": "no-store", pragma: "no-cache", "referrer-policy": "no-referrer" }

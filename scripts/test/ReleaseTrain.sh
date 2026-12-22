@@ -35,8 +35,8 @@ advance() {
     git commit -qm intent
   fi
   "$changeset" version
-  node "$record" --write
-  node "$record"
+  node --conditions=workspace-source "$record" --write
+  node --conditions=workspace-source "$record"
   for file in package.json apps/*/package.json packages/*/package.json; do
     jq -e --arg v "$expected" '.version == $v' "$file" >/dev/null
   done
@@ -50,7 +50,7 @@ git diff --exit-code
 "$changeset" pre enter beta
 advance 0.1.0-beta.0 sdk
 cp .changeset/pre/release-0.1.0-beta.0.md .changeset/
-if node "$record" >error.log 2>&1; then exit 1; fi
+if node --conditions=workspace-source "$record" >error.log 2>&1; then exit 1; fi
 grep -q 'already in prerelease history' error.log
 rm .changeset/release-0.1.0-beta.0.md
 advance 0.1.0-beta.1 protocol
@@ -63,10 +63,10 @@ advance 0.1.0
 jq -e '.notes | split("Exercise ") | length == 5' release.json >/dev/null
 
 echo '{}' >release.json
-if node "$record" >error.log 2>&1; then exit 1; fi
+if node --conditions=workspace-source "$record" >error.log 2>&1; then exit 1; fi
 grep -q 'Stale release record' error.log
 git restore release.json
 jq '.private = false' apps/cli/package.json >changed.json
 mv changed.json apps/cli/package.json
-if node "$record" >error.log 2>&1; then exit 1; fi
+if node --conditions=workspace-source "$record" >error.log 2>&1; then exit 1; fi
 grep -q 'visibility in apps/cli' error.log

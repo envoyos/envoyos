@@ -36,8 +36,8 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 326656,
-      files: 9
+      bytes: 306176,
+      files: 8
     }
   ],
   console: [
@@ -46,11 +46,11 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
       route: "/",
       document: "index.html",
       modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 541696,
+      bytes: 542720,
       files: 16
     }
   ],
-  share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 200704, files: 3 }],
+  share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 231424, files: 3 }],
   uikit: [{ route: "/", document: "index.html", modules: [], bytes: 308224 }]
 }
 

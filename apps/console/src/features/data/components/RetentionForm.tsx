@@ -7,7 +7,7 @@ import type { RetentionStatus } from "@envoyos/api/Workspace"
 import { retentionCategories, type RetentionCategory, retentionLimits } from "@envoyos/protocol/Retention"
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { Field, FieldDescription, FieldError } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
 import { useForm, useStore } from "@tanstack/react-form"
@@ -209,7 +209,6 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
 
                       return (
                         <Field invalid={!!problem || refused}>
-                          <FieldLabel className="sr-only">{categoryNames[category]} in days</FieldLabel>
                           <div className="flex items-center gap-2">
                             <Input
                               id={id}
@@ -229,11 +228,11 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
                             <span className="text-fg-muted">days</span>
                           </div>
                           {problem
-                            ? <FieldError>{problem}</FieldError>
+                            ? <FieldError id={id + "-range"}>{problem}</FieldError>
                             : refused
-                            ? <FieldError>The server refused this value. Use {range}.</FieldError>
+                            ? <FieldError id={id + "-range"}>The server refused this value. Use {range}.</FieldError>
                             : (
-                              <FieldDescription>
+                              <FieldDescription id={id + "-range"}>
                                 {range + (standard === null ? "." : ". Default " + standard.toLocaleString() + ".")}
                               </FieldDescription>
                             )}

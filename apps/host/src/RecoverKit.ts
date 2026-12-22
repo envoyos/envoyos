@@ -5,8 +5,10 @@
  */
 import { secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { docker } from "./Docker.ts"
+import { ChildProcess } from "effect/process"
+
+import { awaitDocker, docker } from "./Docker.ts"
+import { DockerFailed, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
 import { download, installation, write, writeText } from "./Installation.ts"
 import { decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
@@ -20,54 +22,76 @@ const extract = `set -eu
 umask 077
 if [ -f /kit.age ]; then age -d -o /tmp/kit.tar /kit.age; else cat >/tmp/kit.tar; fi
 tar -tvf /tmp/kit.tar >/tmp/entries
-if grep -qv '^[-d]' /tmp/entries; then echo 'Unexpected link or special file in recovery kit.' >&2; exit 1; fi
 tar -tf /tmp/kit.tar >/tmp/paths
-if grep -Ev '^(secrets|state|branding|env)/|^(\\.env|publisher\\.pem|state\\.json)$' /tmp/paths >/dev/null; then exit 1; fi
-if grep -Eq '(^|/)\\.\\.(/|$)' /tmp/paths; then exit 1; fi
+if grep -qv '^[-d]' /tmp/entries || grep -Ev '^(secrets|state|branding|env)/|^(\\.env|publisher\\.pem|state\\.json)$' /tmp/paths >/dev/null ||
+   grep -Eq '(^|/)\\.\\.(/|$)' /tmp/paths; then
+  echo 'Unexpected entry in recovery kit.' >&2; exit 3
+fi
 tar --no-same-owner -xpf /tmp/kit.tar -C /out
 find /out -perm /6000 -exec chmod u-s,g-s {} +
 cd /out
 test "$(sha256sum secrets/vault | cut -d' ' -f1)" = "$(cat state/managed/evidence/vault)" || {
-  echo 'Recovery kit vault fingerprint mismatch.' >&2; exit 1;
+  echo 'Recovery kit vault fingerprint mismatch.' >&2; exit 4;
 }`
 
+// The reader exits 3 for an entry outside the kit layout and 4 for a vault that does not match its fingerprint.
 const decrypt = Effect.fnUntraced(function*(kit: string | Redacted.Redacted<Buffer>, work: string, image: string) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const uid = process.getuid?.() ?? 0
   const gid = process.getgid?.() ?? 0
-  const code = yield* spawner.exitCode(ChildProcess.make("docker", [
-    "run",
-    "--rm",
-    typeof kit === "string" ? "-it" : "-i",
-    "--user",
-    uid + ":" + gid,
-    "--network",
-    "none",
-    "--read-only",
-    "--cap-drop=ALL",
-    "--security-opt=no-new-privileges:true",
-    "--tmpfs",
-    "/tmp:size=96m",
-    ...typeof kit === "string" ? ["--mount", "type=bind,src=" + kit + ",dst=/kit.age,readonly"] : [],
-    "--mount",
-    "type=bind,src=" + work + ",dst=/out",
-    "--entrypoint",
-    "sh",
-    image,
-    "-ec",
-    extract
-  ], {
-    stdin: typeof kit === "string" ? "inherit" : Stream.succeed(Redacted.value(kit)),
-    // Docker combines both streams on stdout when using a TTY. Keep the age prompt on stderr.
-    stdout: typeof kit === "string" ? 2 : "ignore",
-    stderr: typeof kit === "string" ? "inherit" : "ignore"
+  yield* awaitDocker(
+    "run --rm",
+    ChildProcess.make("docker", [
+      "run",
+      "--rm",
+      typeof kit === "string" ? "-it" : "-i",
+      "--user",
+      uid + ":" + gid,
+      "--network",
+      "none",
+      "--read-only",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--tmpfs",
+      "/tmp:size=96m",
+      ...typeof kit === "string" ? ["--mount", "type=bind,src=" + kit + ",dst=/kit.age,readonly"] : [],
+      "--mount",
+      "type=bind,src=" + work + ",dst=/out",
+      "--entrypoint",
+      "sh",
+      image,
+      "-ec",
+      extract
+    ], {
+      stdin: typeof kit === "string" ? "inherit" : Stream.succeed(Redacted.value(kit)),
+      // Docker combines both streams on stdout when using a TTY. Keep the age prompt on stderr.
+      stdout: typeof kit === "string" ? 2 : "ignore",
+      stderr: typeof kit === "string" ? "inherit" : "ignore",
+      forceKillAfter: "5 seconds"
+    }),
+    {
+      // A prompted kit waits for the owner to type the passphrase. A piped kit only extracts a few megabytes.
+      timeout: typeof kit === "string" ? "15 minutes" : "2 minutes",
+      capture: false
+    }
+  ).pipe(Effect.mapError((error) => {
+    if (error.reason !== "Exit") return error
+    if (error.exitCode === 125) {
+      return new DockerFailed({
+        message: "Docker could not start the kit reader. Check image access and bind mounts.",
+        command: error.command,
+        reason: error.reason,
+        exitCode: error.exitCode
+      })
+    }
+    return new RecoveryRefused({
+      message: error.exitCode === 3
+        ? "Unexpected entry in recovery kit."
+        : error.exitCode === 4
+        ? "Recovery kit vault fingerprint mismatch."
+        : "Could not decrypt the recovery kit. Check the passphrase, file and terminal.",
+      reason: "Mismatch"
+    })
   }))
-  if (Number(code) === 125) {
-    return yield* Effect.fail("Docker could not start the kit reader. Check image access and bind mounts.")
-  }
-  if (code !== 0) {
-    return yield* Effect.fail("Could not decrypt the recovery kit. Check the passphrase, file and terminal.")
-  }
 })
 
 /** @internal */
@@ -76,15 +100,19 @@ export const recoveryRelease = Effect.fnUntraced(function*(manifest: string, key
   const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : ""
   const feed = typeof __DEFAULT_FEED__ === "string" ? __DEFAULT_FEED__ : ""
   const publisher = key ? yield* fs.readFileString(key) : typeof __PUBLISHER_PEM__ === "string" ? __PUBLISHER_PEM__ : ""
-  if (!publisher || (!manifest && !feed)) return yield* Effect.fail("This build requires --manifest and --key.")
+  if (!publisher || (!manifest && !feed)) {
+    return yield* new HostUsage({ message: "This build requires --manifest and --key." })
+  }
   const channel = version.split(/[-.]/)[3] ?? "stable"
   const url = feed.replace(/\/channels$/, "/v" + version) + "/" + channel + ".json"
   const raw = manifest ? yield* fs.readFileString(manifest) : (yield* download(url, 1048576)).toString()
   const release = yield* Effect.try({
     try: () => decodeRelease(raw, publisher),
-    catch: () => "Invalid recovery release signature."
+    catch: () => new ReleaseRejected({ message: "Invalid recovery release signature.", reason: "Signature" })
   })
-  if (version && release.version !== version) return yield* Effect.fail("Use the CLI matching the recovery release.")
+  if (version && release.version !== version) {
+    return yield* new ReleaseRejected({ message: "Use the CLI matching the recovery release.", reason: "Version" })
+  }
   return { publisher, release }
 })
 
@@ -110,9 +138,11 @@ export const stageKit = Effect.fnUntraced(function*(
   const path = yield* Path.Path
   const root = path.resolve(".")
   if ((yield* fs.readDirectory(root)).some((name) => name !== ".operation")) {
-    return yield* Effect.fail("Run recover in a new empty directory.")
+    return yield* new RecoveryRefused({ message: "Run recover in a new empty directory.", reason: "Occupied" })
   }
-  if (/[,:\n\r"]/.test(root)) return yield* Effect.fail("Use a simple recovery directory path.")
+  if (/[,:\n\r"]/.test(root)) {
+    return yield* new HostUsage({ message: "Use a recovery directory path without commas, colons or quotes." })
+  }
   yield* fs.chmod(root, 0o700)
 
   const work = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, ".operation") })
@@ -121,12 +151,15 @@ export const stageKit = Effect.fnUntraced(function*(
   const host = yield* Effect.scoped(Effect.gen(function*() {
     yield* Effect.acquireRelease(Effect.sync(() => process.chdir(work)), () => Effect.sync(() => process.chdir(root)))
     if ((yield* fs.readFileString("publisher.pem")).trim() !== publisher.trim()) {
-      return yield* Effect.fail("Kit publisher mismatch.")
+      return yield* new ReleaseRejected({
+        message: "The kit names a different release publisher. Use the signed release matching this kit.",
+        reason: "Mismatch"
+      })
     }
 
     const host = yield* installation
     if (!host.state || !host.active || JSON.stringify(host.active) !== JSON.stringify(release)) {
-      return yield* Effect.fail("Use the signed release matching this kit.")
+      return yield* new ReleaseRejected({ message: "Use the signed release matching this kit.", reason: "Mismatch" })
     }
     yield* blank(host.config.project)
 
@@ -146,32 +179,41 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
   manifest: string
   key: string
 }) {
-  if (!input.fenced) return yield* Effect.fail("Stop the old host and all workers, then pass --fenced.")
-  if (!/^[0-9a-f]{64}$/.test(input.snapshot)) return yield* Effect.fail("Supply a full snapshot ID from archive list.")
+  if (!input.fenced) {
+    return yield* new RecoveryRefused({
+      message: "Stop the old host and all workers, then pass --fenced.",
+      reason: "Unfenced"
+    })
+  }
+  if (!/^[0-9a-f]{64}$/.test(input.snapshot)) {
+    return yield* new HostUsage({ message: "Supply a full snapshot ID from archive list." })
+  }
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.resolve(".")
   const kit = typeof input.kit === "string" ? path.resolve(input.kit) : input.kit
   const archive = input.archive ? path.resolve(input.archive) : ""
   if ([typeof kit === "string" ? kit : "", archive].some((value) => /[,:\n\r"]/.test(value))) {
-    return yield* Effect.fail("Use simple recovery paths without punctuation such as commas or colons.")
+    return yield* new HostUsage({
+      message: "Use simple recovery paths without punctuation such as commas or colons."
+    })
   }
   if (typeof kit === "string" && (yield* fs.stat(kit)).type !== "File") {
-    return yield* Effect.fail("Supply an encrypted kit file.")
+    return yield* new HostUsage({ message: "Supply an encrypted kit file." })
   }
   if (archive && (yield* fs.stat(path.join(archive, "repository", "config"))).type !== "File") {
-    return yield* Effect.fail("Supply the archive directory containing repository/config.")
+    return yield* new HostUsage({ message: "Supply the archive directory containing repository/config." })
   }
   const signed = yield* recoveryRelease(input.manifest, input.key)
   const { work, host } = yield* stageKit(kit, signed)
   yield* Effect.scoped(Effect.gen(function*() {
     yield* Effect.acquireRelease(Effect.sync(() => process.chdir(work)), () => Effect.sync(() => process.chdir(root)))
     if (typeof kit === "string" && !!Redacted.value(host.source).BACKUP_BUCKET === !!archive) {
-      return yield* Effect.fail(
-        archive
+      return yield* new HostUsage({
+        message: archive
           ? "This kit uses a remote repository. Omit --archive."
           : "Supply --archive with a copy of the local backup volume."
-      )
+      })
     }
     yield* fs.makeDirectory("backups", { mode: 0o700 })
     yield* fs.makeDirectory("releases")
@@ -210,7 +252,10 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
   }))
   for (const name of (yield* fs.readDirectory(work)).filter((name) => name !== "state.json").concat("state.json")) {
     if (yield* fs.exists(path.join(root, name))) {
-      return yield* Effect.fail("Recovery directory changed. Check the target.")
+      return yield* new RecoveryRefused({
+        message: "Recovery directory changed. Check the target.",
+        reason: "Occupied"
+      })
     }
     yield* fs.rename(path.join(work, name), path.join(root, name))
   }

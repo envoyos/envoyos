@@ -8,6 +8,7 @@ import { generateKeyPairSync, randomUUID } from "node:crypto"
 import process from "node:process"
 
 import { signRelease } from "../src/AppRelease.ts"
+import { DockerFailed } from "../src/HostError.ts"
 import type { State } from "../src/Installation.ts"
 import { verifyRecoveredApp } from "../src/RecoveredApp.ts"
 import { snapshot } from "../src/Recovery.ts"
@@ -28,7 +29,13 @@ const database = (fail: boolean) =>
       const mount = args.find((arg) => arg.endsWith(":/snapshot"))!.slice(0, -":/snapshot".length)
 
       yield* fs.writeFileString(mount + "/cluster.tar", "partial archive").pipe(Effect.orDie)
-      if (fail) return yield* Effect.fail("docker failed with exit 1")
+      if (fail) {
+        return yield* new DockerFailed({
+          message: "Docker compose run failed.",
+          command: "compose run",
+          reason: "Exit"
+        })
+      }
       yield* fs.writeFileString(mount + "/checksum", "checksum").pipe(Effect.orDie)
     })
   }) as unknown as Runtime
@@ -52,7 +59,7 @@ it.effect("removes the backup folder when the cold archive fails", () =>
 
     yield* installation
 
-    yield* snapshot(database(true), state).pipe(expectFailure("docker failed with exit 1"))
+    yield* snapshot(database(true), state).pipe(expectFailure({ _tag: "DockerFailed", reason: "Exit" }))
     assert.deepStrictEqual(yield* fs.readDirectory("backups"), [])
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
 

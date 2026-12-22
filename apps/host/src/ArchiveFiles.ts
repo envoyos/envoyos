@@ -10,7 +10,7 @@ import { Console, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { createHash, randomUUID } from "node:crypto"
 import { dirname } from "node:path"
 
-import { HostStateInvalid } from "./HostError.ts"
+import { HostStateInvalid, RecoveryRefused } from "./HostError.ts"
 
 const mime = (root: string, path: string) => root + "/mime-" + sha256Hex(path)
 
@@ -101,7 +101,9 @@ export const keep = Effect.fnUntraced(function*<E, R>(body: Stream.Stream<Uint8A
   )
 
   const sha256 = hash.digest("hex")
-  if (expected !== undefined && expected !== sha256) return yield* Effect.fail("Object checksum mismatch.")
+  if (expected !== undefined && expected !== sha256) {
+    return yield* new HostStateInvalid({ message: "A stored file does not match its recorded checksum." })
+  }
   yield* fs.rename(pending, "recovery/" + sha256)
 
   return sha256
@@ -146,19 +148,26 @@ export const localProducts = Effect.gen(function*() {
     const directory = directories.pop()!
     if (!(yield* fs.exists(root + directory))) continue
     if ((yield* fs.lstat(root + directory)).type !== "Directory") {
-      return yield* Effect.fail("Unexpected local object directory.")
+      return yield* new HostStateInvalid({
+        message: "Unexpected local object directory.",
+        file: root + directory
+      })
     }
 
     for (const name of (yield* fs.readDirectory(root + directory)).sort()) {
       const path = directory + "/" + name
-      if (!localFileKey(path)) return yield* Effect.fail("Invalid local object name.")
+      if (!localFileKey(path)) {
+        return yield* new HostStateInvalid({ message: "Invalid local object name.", file: root + path })
+      }
 
       const info = yield* fs.lstat(root + path)
       if (info.type === "Directory") {
         directories.push(path)
         continue
       }
-      if (info.type !== "File") return yield* Effect.fail("Unexpected local object type.")
+      if (info.type !== "File") {
+        return yield* new HostStateInvalid({ message: "Unexpected local object type.", file: root + path })
+      }
       const type = path.startsWith("products/") ? yield* fs.readFileString(mime("/files", path)) : ""
       // The disk provider publishes by atomic rename. Replacements change the inode.
       if (Option.isNone(info.ino) || Option.isNone(info.mtime)) {
@@ -176,15 +185,19 @@ export const localProducts = Effect.gen(function*() {
 export const copyLocal = Effect.fnUntraced(function*(row: Entry) {
   const fs = yield* FileSystem.FileSystem
   const path = row.key.slice("local/".length)
-  if (!localFileKey(path)) return yield* Effect.fail("Invalid local file path.")
+  if (!localFileKey(path)) return yield* new HostStateInvalid({ message: "Invalid local file path.", file: row.key })
 
   let file = "/files/objects"
   for (const segment of path.split("/")) {
-    if ((yield* fs.lstat(file)).type !== "Directory") return yield* Effect.fail("Invalid file directory.")
+    if ((yield* fs.lstat(file)).type !== "Directory") {
+      return yield* new HostStateInvalid({ message: "Invalid file directory.", file })
+    }
     file += "/" + segment
   }
   const info = yield* fs.lstat(file)
-  if (info.type !== "File" || Number(info.size) !== row.bytes) return yield* Effect.fail("Missing local file.")
+  if (info.type !== "File" || Number(info.size) !== row.bytes) {
+    return yield* new HostStateInvalid({ message: "Missing local file.", file })
+  }
   const type = path.startsWith("products/")
     ? yield* fs.readFileString(mime("/files", path))
     : "application/octet-stream"
@@ -200,18 +213,20 @@ export const restoreFiles = Effect.fnUntraced(
     const selected = objects.filter(({ key }) => includeBucket || key.startsWith("local/"))
     if (!selected.length) return
     if ((yield* fs.lstat(root)).type !== "Directory" || (yield* fs.readDirectory(root)).length) {
-      return yield* Effect.fail("File recovery requires a fresh volume.")
+      return yield* new RecoveryRefused({ message: "File recovery requires a fresh volume.", reason: "Occupied" })
     }
 
     const written = new Map<string, Copy>()
     for (const row of selected) {
       const path = row.key.replace(/^(local|primary)\//, "")
-      if (path === row.key || !localFileKey(path)) return yield* Effect.fail("Invalid recovery path.")
+      if (path === row.key || !localFileKey(path)) {
+        return yield* new HostStateInvalid({ message: "Invalid recovery path.", file: row.key })
+      }
 
       const prior = written.get(path)
       if (prior) {
         if (prior.sha256 !== row.sha256 || prior.type !== row.type) {
-          return yield* Effect.fail("Conflicting object copies.")
+          return yield* new HostStateInvalid({ message: "Conflicting object copies.", file: row.key })
         }
         continue
       }
@@ -219,7 +234,9 @@ export const restoreFiles = Effect.fnUntraced(
       const target = root + "/objects/" + path
       yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o750 })
       yield* Stream.run(fs.stream("recovery/" + row.sha256), fs.sink(target, { flag: "wx", mode: 0o640 }))
-      if ((yield* checksum(fs.stream(target))) !== row.sha256) return yield* Effect.fail("Restored file differs.")
+      if ((yield* checksum(fs.stream(target))) !== row.sha256) {
+        return yield* new RecoveryRefused({ message: "Restored file differs.", reason: "Mismatch" })
+      }
       if (path.startsWith("products/")) {
         yield* fs.writeFileString(mime(root, path), row.type, { flag: "wx", mode: 0o640 })
       }

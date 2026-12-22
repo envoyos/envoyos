@@ -10,6 +10,7 @@ import { Clock, Config, Effect, FileSystem, type Redacted, Schema, Stream } from
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createCipheriv, randomBytes } from "node:crypto"
 
+import { CapacityExceeded, HostBusy, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 
 const pending = "kit-confirmation.json"
@@ -32,19 +33,32 @@ export const openKit = Effect.fnUntraced(function*(bytes: Uint8Array, passphrase
 /** @internal */
 export const readKit = Effect.fnUntraced(function*(file: string, passphrase: Redacted.Redacted<string>) {
   const fs = yield* FileSystem.FileSystem
-  const info = yield* fs.stat(file)
-  if (info.type !== "File" || info.size > BigInt(kitLimit)) return yield* Effect.fail("Invalid recovery kit.")
+  const unreadable = new HostStateInvalid({ message: "Check the recovery kit file and passphrase.", file })
+  const info = yield* fs.stat(file).pipe(Effect.mapError(() => unreadable))
+  if (info.type !== "File" || !info.size || info.size > BigInt(kitLimit)) return yield* unreadable
+  const bytes = yield* fs.readFile(file).pipe(Effect.mapError(() => unreadable))
 
-  return yield* openKit(yield* fs.readFile(file), passphrase)
-}, Effect.mapError(() => "Check the recovery kit file and passphrase."))
+  return yield* openKit(bytes, passphrase).pipe(
+    Effect.mapError(() =>
+      new RecoveryRefused({ message: "Check the recovery kit file and passphrase.", reason: "Mismatch" })
+    )
+  )
+})
 
 /** @internal */
 export const streamKit = Effect.fnUntraced(function*(file: string, passphrase: Redacted.Redacted<string>) {
-  if (process.stdout.isTTY) return yield* Effect.fail("Pipe the decrypted kit directly to the isolated recovery job.")
+  if (process.stdout.isTTY) {
+    return yield* new HostUsage({ message: "Pipe the decrypted kit directly to the isolated recovery job." })
+  }
 
   const raw = yield* readKit(file, passphrase)
-  yield* Effect.callback<void, string>((resume) => {
-    process.stdout.write(raw, (error) => resume(error ? Effect.fail("Could not send the recovery kit.") : Effect.void))
+  yield* Effect.callback<void, HostStateInvalid>((resume) => {
+    process.stdout.write(raw, (error) =>
+      resume(
+        error
+          ? Effect.fail(new HostStateInvalid({ message: "Could not send the recovery kit to the recovery job." }))
+          : Effect.void
+      ))
   }).pipe(Effect.ensuring(Effect.sync(() => raw.fill(0))))
 })
 
@@ -80,7 +94,10 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
       "backup/archive_key",
       "backup/backup_password"
     ].map((file) => "/keys/" + file)
-  const invalid = Effect.fail("Check the installation key volumes before exporting a kit.")
+  const invalid = new HostStateInvalid({
+    message: "Check the installation key volumes before exporting a kit.",
+    file: vault
+  })
   if (sha256Hex(yield* fs.readFile(vault)) !== (yield* fs.readFileString("evidence/vault")).trim()) {
     return yield* invalid
   }
@@ -138,11 +155,21 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
 
   yield* Stream.runForEach(child.stdout, (chunk) => {
     length += chunk.length
-    if (length > kitLimit - 52) return Effect.fail("The recovery kit is too large for a browser download.")
+    if (length > kitLimit - 52) {
+      return Effect.fail(
+        new CapacityExceeded({
+          message: "The recovery kit is too large for a browser download.",
+          required: length,
+          available: kitLimit - 52
+        })
+      )
+    }
     chunks.push(chunk)
     return Effect.void
   })
-  if ((yield* child.exitCode) !== 0 || !length) return yield* Effect.fail("Check the installation files and retry.")
+  if ((yield* child.exitCode) !== 0 || !length) {
+    return yield* new HostStateInvalid({ message: "Could not pack the installation files. Check them and retry." })
+  }
 
   return Buffer.concat(chunks)
 }, Effect.scoped)
@@ -150,7 +177,14 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
 const confirmation = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(pending))) return
-  return yield* Schema.decodeUnknownEffect(record)(yield* fs.readFileString(pending))
+  return yield* Schema.decodeUnknownEffect(record)(yield* fs.readFileString(pending)).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({
+        message: "The pending kit confirmation is unreadable. Download a new kit.",
+        file: pending
+      })
+    )
+  )
 })
 
 const remove = Effect.fnUntraced(function*(id: string) {
@@ -173,14 +207,19 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
   const fs = yield* FileSystem.FileSystem
   const current = yield* confirmation
   const generation = yield* fs.readFileString(evidence)
-  if (yield* fs.exists("updating.json")) return yield* Effect.fail("Wait for the update to finish.")
+  if (yield* fs.exists("updating.json")) {
+    return yield* new HostBusy({ message: "Wait for the update to finish.", operation: "update" })
+  }
 
   if (request.action === "confirmKit") {
     if (
       !current || current.owner !== owner || current.generation !== generation ||
       current.hash !== sha256Hex(request.proof)
     ) {
-      return yield* Effect.fail("This kit does not match the current installation. Download and verify a new kit.")
+      return yield* new RecoveryRefused({
+        message: "This kit does not match the current installation. Download and verify a new kit.",
+        reason: "Mismatch"
+      })
     }
 
     yield* writeText("evidence/saved", generation, 0o644)
@@ -190,7 +229,9 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
     return
   }
 
-  const method = yield* Config.schema(Schema.Literals(["portable", "dokploy"]), "OS_INSTALL_METHOD")
+  const method = yield* Config.schema(Schema.Literals(["portable", "dokploy"]), "OS_INSTALL_METHOD").pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "OS_INSTALL_METHOD must be portable or dokploy." }))
+  )
   const raw = yield* pack(method)
   const ciphertext = protectKit(raw, request)
   const header = ciphertext.subarray(0, kitMagic.length + 16 + 12)
@@ -198,7 +239,7 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
   raw.fill(0)
 
   if (generation !== (yield* fs.readFileString(evidence))) {
-    return yield* Effect.fail("Configuration changed during export. Try again.")
+    return yield* new ReviewChanged({ message: "Configuration changed during export. Try again." })
   }
 
   if (current) yield* remove(current.id)

@@ -7,6 +7,7 @@ import { Effect, FileSystem, Redacted, Schema } from "effect"
 
 import { openKit } from "./BrowserKit.ts"
 import { docker } from "./Docker.ts"
+import { HostStateInvalid, HostUsage, RecoveryRefused } from "./HostError.ts"
 import { effectiveHome, installation } from "./Installation.ts"
 import { operate } from "./Lifecycle.ts"
 import { recoverKit, recoveryRelease, stageKit } from "./RecoverKit.ts"
@@ -39,13 +40,20 @@ export const authorizeRecovery = Effect.fnUntraced(function*(
   preview: { address: string; points: typeof points.Type }
 ) {
   const input = yield* Schema.decodeUnknownEffect(approval, { onExcessProperty: "error" })(text).pipe(
-    Effect.mapError(() => "Confirm the old host is offline, the snapshot and the new owner credentials.")
+    Effect.mapError(() =>
+      new RecoveryRefused({
+        message: "Confirm the old host is offline, the snapshot and the new owner credentials.",
+        reason: "Unfenced"
+      })
+    )
   )
   if (input.address !== preview.address || !preview.points.some((row) => row.id === input.snapshot)) {
-    return yield* Effect.fail("Select a point from the current preview and type the exact workspace address.")
+    return yield* new HostUsage({
+      message: "Select a point from the current preview and type the exact workspace address."
+    })
   }
   if (input.password !== input.confirm || [...input.password].length < 12 || /[\uD800-\uDFFF]/u.test(input.password)) {
-    return yield* Effect.fail("Enter the same new password twice. Use 12 to 128 characters.")
+    return yield* new HostUsage({ message: "Enter the same new password twice. Use 12 to 128 characters." })
   }
 
   return {
@@ -91,12 +99,24 @@ export const listPoints = Effect.fnUntraced(function*(
     signed.release.images.maintenance,
     "backup",
     "points"
-  ]).pipe(Effect.mapError(() => "Cannot read the off-site repository. Check its availability and this kit's keys."))
+  ]).pipe(Effect.mapError((error) =>
+    error.reason === "Exit"
+      ? new RecoveryRefused({
+        message: "Cannot read the off-site repository. Check its availability and this kit's keys.",
+        reason: "Mismatch"
+      })
+      : error
+  ))
   const rows = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(points))(raw).pipe(
-    Effect.mapError(() => "Invalid recovery point inventory.")
+    Effect.mapError(() => new HostStateInvalid({ message: "The off-site repository listed invalid recovery points." }))
   )
   const matching = rows.filter((point) => point.generation === generation)
-  if (!matching.length) return yield* Effect.fail("No recovery point matches this kit. Check your saved kits.")
+  if (!matching.length) {
+    return yield* new RecoveryRefused({
+      message: "No recovery point matches this kit. Check your saved kits.",
+      reason: "Missing"
+    })
+  }
 
   return { address: effectiveHome(host), version: host.active.version, points: matching }
 }, Effect.scoped)
@@ -107,11 +127,13 @@ export const inspectKit = Effect.fnUntraced(function*(
   source: { manifest: string; key: string }
 ) {
   const separator = body.indexOf(10)
-  if (separator < 1 || separator > 4096) return yield* Effect.fail("Enter the recovery passphrase.")
+  if (separator < 1 || separator > 4096) return yield* new HostUsage({ message: "Enter the recovery passphrase." })
 
   const password = Redacted.make(body.toString("utf8", 0, separator))
   const bytes = yield* openKit(body.subarray(separator + 1), password).pipe(
-    Effect.mapError(() => "Check the recovery kit and its passphrase.")
+    Effect.mapError(() =>
+      new RecoveryRefused({ message: "Check the recovery kit and its passphrase.", reason: "Mismatch" })
+    )
   )
   const kit = Redacted.make(bytes)
 
@@ -129,7 +151,9 @@ export const replaceHost = Effect.fnUntraced(function*(
   yield* recoverKit({ ...source, ...decision, kit, archive: "" }).pipe(Effect.scoped)
 
   const host = yield* installation
-  if (!host.state) return yield* Effect.fail("The restored installation is missing.")
+  if (!host.state) {
+    return yield* new HostStateInvalid({ message: "The restored installation is missing.", file: "state.json" })
+  }
   const db = yield* runtime(host, host.state.current)
 
   // Keep the verified replacement intact but stop the project if public startup fails.

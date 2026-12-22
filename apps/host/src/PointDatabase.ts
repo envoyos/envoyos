@@ -10,6 +10,7 @@ import { Effect, Schema } from "effect"
 
 import { databaseName } from "./AppDatabase.ts"
 import { docker, psql } from "./Docker.ts"
+import { CapacityExceeded, HostStateInvalid, HostUsage, RecoveryRefused } from "./HostError.ts"
 
 // A point copies a whole application database with CREATE DATABASE … TEMPLATE, so it gets the archive deadline.
 const sql = (postgres: string, statement: string) =>
@@ -43,14 +44,21 @@ export function ownsPoint(id: string, row: { name: string; point: string }) {
 
 const selected = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
   const row = (yield* storedPoints(postgres)).find((item) => item.point === point && ownsPoint(id, item))
-  if (!row) return yield* Effect.fail("Recovery point is not owned by this application.")
+  if (!row) {
+    return yield* new RecoveryRefused({
+      message: "Recovery point is not owned by this application.",
+      reason: "Mismatch"
+    })
+  }
 
   return row
 })
 
 const size = Effect.fnUntraced(function*(postgres: string, source: string) {
   const bytes = Number(yield* sql(postgres, "SELECT pg_database_size('" + source + "');"))
-  if (!Number.isSafeInteger(bytes) || bytes <= 0) return yield* Effect.fail("Cannot measure application database.")
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    return yield* new HostStateInvalid({ message: "Cannot measure the application database." })
+  }
 
   return bytes
 })
@@ -60,7 +68,11 @@ const reserve = Effect.fnUntraced(function*(postgres: string, required: number) 
     1024
 
   if (!Number.isSafeInteger(required) || !Number.isSafeInteger(free) || free < required) {
-    return yield* Effect.fail("Not enough disk space to copy the application database safely.")
+    return yield* new CapacityExceeded({
+      message: "Not enough disk space to copy the application database safely.",
+      required,
+      available: Number.isSafeInteger(free) ? free : undefined
+    })
   }
 
   return required
@@ -123,7 +135,9 @@ COMMIT;`
     ], { timeout: "2 hours" })
     yield* sql(postgres, `ALTER DATABASE ${target} ALLOW_CONNECTIONS false;`)
 
-    if (!/^[a-f0-9]{64}  -$/.test(checksum)) return yield* Effect.fail("Failed to verify the application copy.")
+    if (!/^[a-f0-9]{64}  -$/.test(checksum)) {
+      return yield* new HostStateInvalid({ message: "Failed to verify the application copy." })
+    }
 
     return checksum.slice(0, 64)
   }).pipe(Effect.tapError(() => sql(postgres, `DROP DATABASE ${target};`)))
@@ -133,7 +147,9 @@ COMMIT;`
 
 /** @internal */
 export const snapshot = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
-  const key = yield* Schema.decodeUnknownEffect(Point.fields.point)(point)
+  const key = yield* Schema.decodeUnknownEffect(Point.fields.point)(point).pipe(
+    Effect.mapError(() => new HostUsage({ message: "Invalid recovery point identifier." }))
+  )
   const runtime = databaseName(id)
   const db = copy(id, key)
 
@@ -170,7 +186,7 @@ export const replace = Effect.fnUntraced(function*(postgres: string, id: string,
     const { digest } = yield* prepare(postgres, row.name, candidate, runtime)
     if (digest !== row.digest) {
       yield* sql(postgres, `DROP DATABASE ${candidate};`)
-      return yield* Effect.fail("Application copy failed its content check.")
+      return yield* new RecoveryRefused({ message: "Application copy failed its content check.", reason: "Mismatch" })
     }
 
     // A lost COMMIT response must not rewind migrations or writes on the next attempt.

@@ -986,9 +986,9 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       const input = { address, snapshot, username: "owner", password, confirm: password, fenced: true, cutover: true }
       const decide = (edit: object) => authorizeRecovery(JSON.stringify({ ...input, ...edit }), preview)
 
-      const offline = "Confirm the old host is offline, the snapshot and the new owner credentials."
-      const point = "Select a point from the current preview and type the exact workspace address."
-      const credentials = "Enter the same new password twice. Use 12 to 128 characters."
+      const offline = { _tag: "RecoveryRefused", reason: "Unfenced" } as const
+      const point = { _tag: "HostUsage" } as const
+      const credentials = { _tag: "HostUsage" } as const
       for (
         const [edit, message] of [
           [{ address: "elsewhere.org" }, point],

@@ -12,6 +12,7 @@ import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { saved } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
+import { HostStateInvalid, ReleaseRejected } from "./HostError.ts"
 import { write } from "./Installation.ts"
 import { discard, ownsPoint, replace, snapshot, storedPoints } from "./PointDatabase.ts"
 
@@ -30,10 +31,13 @@ const file = (host: OperatorHost, id: string, point: string) => directory(host, 
 /** @internal */
 export const load = Effect.fnUntraced(function*(host: OperatorHost, id: string, key: string) {
   const fs = yield* FileSystem.FileSystem
-  const entry = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(record))(
-    yield* fs.readFileString(file(host, id, key))
+  const path = file(host, id, key)
+  const entry = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(record))(yield* fs.readFileString(path)).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "The recovery point record is unreadable.", file: path }))
   )
-  if (entry.point.id !== id || entry.point.point !== key) return yield* Effect.fail("Recovery point identity changed.")
+  if (entry.point.id !== id || entry.point.point !== key) {
+    return yield* new HostStateInvalid({ message: "Recovery point identity changed.", file: path })
+  }
   return entry
 })
 
@@ -70,7 +74,7 @@ export const capture = Effect.fnUntraced(
 
     const { release, publisher, digest } = yield* readSigned(dir + "/release.json")
     if (release.image !== app.image || release.manifest.id !== app.slug) {
-      return yield* Effect.fail("The recorded release changed.")
+      return yield* new ReleaseRejected({ message: "The recorded release changed.", reason: "Mismatch" })
     }
     const settings = yield* saved(dir)
     yield* fs.makeDirectory(directory(host, app.id) + "/points", { recursive: true, mode: 0o700 })
@@ -125,7 +129,10 @@ export const installed = Effect.fnUntraced(function*(host: OperatorHost, id: str
     current.app.slug !== slug ||
     current.app.project !== host.project
   ) {
-    return yield* Effect.fail("The application is not managed by this host.")
+    return yield* new HostStateInvalid({
+      message: "The application is not managed by this host.",
+      file: directory(host, id)
+    })
   }
   return current
 })
@@ -145,7 +152,10 @@ export const rollbackUpdate = Effect.fnUntraced(function*(host: OperatorHost, ap
   const { digest } = yield* readSigned(dir + "/release.json")
   const entry = yield* load(host, app.id, operation)
   if (entry.digest !== digest || entry.point.reason !== "update" || entry.point.slug !== app.slug) {
-    return yield* Effect.fail("The rollback point does not match the previous release.")
+    return yield* new ReleaseRejected({
+      message: "The rollback point does not match the previous release.",
+      reason: "Mismatch"
+    })
   }
   yield* replace(yield* host.postgres, app.id, operation)
 })

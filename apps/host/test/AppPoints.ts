@@ -236,7 +236,7 @@ Effect.gen(function*() {
   yield* runPoint(host, { action: "snapshot", slug, id, revision: 1 }, point)
   const restore = { action: "restore", slug, id, revision: 1, point, confirm: slug } as const
   assert.equal(JSON.stringify(yield* points(host)).includes("TIDE_EXTENSION_ORIGIN"), false)
-  assert.match(String(yield* Effect.flip(replace(pg, other, point))), /not owned by this application/)
+  assert.equal((yield* Effect.flip(replace(pg, other, point)))._tag, "RecoveryRefused")
   assert.match(
     String(yield* Effect.flip(runPoint(host, { ...restore, confirm: "other" }, randomUUID()))),
     /Type the exact application name/

@@ -10,6 +10,7 @@ import { ByteSize, Clock, Console, Deferred, Effect, FileSystem, Redacted } from
 import { HttpIncomingMessage, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
+import { HostPrecondition, HostUsage, isHostError, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { authorizeRecovery, inspectKit, replaceHost } from "./Replacement.ts"
 import { page, script, stylesheet } from "./ReplacementPage.ts"
 
@@ -91,7 +92,11 @@ export const recoverySession = Effect.fnUntraced(function*(
     }).pipe(
       Effect.scoped,
       Effect.catch((error) =>
-        Effect.succeed(problem(400, typeof error === "string" ? error : "Cannot read recovery inputs."))
+        isHostError(error)
+          ? Effect.succeed(problem(400, error.message))
+          : Effect.logError("Recovery request failed", error).pipe(
+            Effect.as(problem(400, "Cannot read recovery inputs."))
+          )
       ),
       Effect.ensuring(Effect.sync(() => {
         busy = false
@@ -104,12 +109,19 @@ export const recoverySession = Effect.fnUntraced(function*(
 
 /** @internal */
 export const recoverBrowser = Effect.fnUntraced(function*(options: { port: number; manifest: string; key: string }) {
-  if (!process.stdout.isTTY) return yield* Effect.fail("Use a private interactive terminal for the recovery link.")
-  if (options.port < 1024 || options.port > 65535) return yield* Effect.fail("Use a port between 1024 and 65535.")
+  if (!process.stdout.isTTY) {
+    return yield* new HostUsage({ message: "Use a private interactive terminal for the recovery link." })
+  }
+  if (options.port < 1024 || options.port > 65535) {
+    return yield* new HostUsage({ message: "Use a port between 1024 and 65535." })
+  }
 
   const fs = yield* FileSystem.FileSystem
   if ((yield* fs.readDirectory(".")).some((name) => name !== ".operation")) {
-    return yield* Effect.fail("Open the recovery wizard from a new, empty installation directory.")
+    return yield* new RecoveryRefused({
+      message: "Open the recovery wizard from a new, empty installation directory.",
+      reason: "Occupied"
+    })
   }
 
   const origin = "http://127.0.0.1:" + options.port
@@ -124,16 +136,22 @@ export const recoverBrowser = Effect.fnUntraced(function*(options: { port: numbe
 
     const restored = yield* session.result.pipe(Effect.timeout("15 minutes"), Effect.result)
     if (restored._tag === "Failure") {
-      if (!session.restoring()) return yield* Effect.fail("Recovery link expired. Run envoyos recover-browser again.")
+      if (!session.restoring()) {
+        return yield* new ReviewChanged({ message: "Recovery link expired. Run envoyos recover-browser again." })
+      }
     }
     const success = yield* session.result
     yield* Effect.sleep("1 second")
     if (!success) {
-      return yield* Effect.fail(
-        (yield* fs.exists("state.json"))
-          ? "The replacement is on disk. Check DNS, Docker and available ports, then retry envoyos start."
-          : "No installation was activated. Review backup permissions, disk space and the restore logs before retrying."
-      )
+      return yield* (yield* fs.exists("state.json"))
+        ? new HostPrecondition({
+          message: "The replacement is on disk but did not start.",
+          next: "Check DNS, Docker and available ports, then retry envoyos start."
+        })
+        : new HostPrecondition({
+          message: "No installation was activated.",
+          next: "Review backup permissions, disk space and the restore logs before retrying."
+        })
     }
     yield* Console.log("Recovery complete. Keep the old host offline and verify the new owner login.")
   }).pipe(Effect.provide(NodeHttpServer.layer(

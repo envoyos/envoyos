@@ -5,10 +5,11 @@
  */
 import { Clock, Console, Effect, FileSystem, Path, Redacted } from "effect"
 import { Prompt } from "effect/cli"
-import { ChildProcessSpawner } from "effect/process"
 import { randomBytes, randomUUID } from "node:crypto"
 
+import { awaitDocker } from "./Docker.ts"
 import { readEnvironment } from "./Environment.ts"
+import { HostStateInvalid, HostUsage, RecoveryRefused } from "./HostError.ts"
 import { type Host, installation, type Slot, type State, write, writeText } from "./Installation.ts"
 import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { type Runtime, runtime } from "./Runtime.ts"
@@ -46,7 +47,7 @@ export const capacity = Effect.fnUntraced(function*(db: Runtime) {
 
 const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, restore: boolean) {
   if (!/^(\d{13}-[a-f0-9]{8}|\.\d{13}-[a-f0-9]{8}\.partial)$/.test(directory)) {
-    return yield* Effect.fail("Invalid backup identifier.")
+    return yield* new HostStateInvalid({ message: "Invalid backup identifier.", file: "backups/" + directory })
   }
   const path = yield* Path.Path
   const mount = path.resolve("backups", directory)
@@ -132,14 +133,18 @@ export const restored = Effect.fnUntraced(function*(host: Host, id: string, curr
 
 /** @internal */
 export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) {
-  if (!/^\d{13}-[a-f0-9]{8}$/.test(id)) return yield* Effect.fail("Invalid backup identifier.")
+  if (!/^\d{13}-[a-f0-9]{8}$/.test(id)) {
+    return yield* new HostUsage({ message: "Invalid backup identifier." })
+  }
   const point = yield* host.read("backups/" + id + "/state.json")
   return point.current
 })
 
 /** Recover only on a blank host using the volume name from the matching encrypted kit. @internal */
 export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: string, id: string, remote = false) {
-  if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Supply a full snapshot ID from archive list.")
+  if (!/^[a-f0-9]{64}$/.test(id)) {
+    return yield* new HostUsage({ message: "Supply a full snapshot ID from archive list." })
+  }
   yield* db.compose([
     "run",
     "--rm",
@@ -207,18 +212,25 @@ export const enrollRecovery = Effect.fnUntraced(function*(
 ) {
   const fs = yield* FileSystem.FileSystem
   if (!/^[a-f0-9]{64}$/.test(snapshot) || (yield* fs.readFileString("state/managed/recovered")) !== snapshot) {
-    return yield* Effect.fail("Select the newly restored workspace.")
+    return yield* new RecoveryRefused({ message: "Select the newly restored workspace.", reason: "Mismatch" })
   }
 
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   yield* verifyRecoveredApp(db.project, snapshot)
   const request = Redacted.make(JSON.stringify({ snapshot, username, password: Redacted.value(password) }))
-  const code = yield* spawner.exitCode(db.composeCommand(
-    ["run", "--rm", "--no-deps", "-T", "migrate", "node", "apps/server/bundle/RecoverOwner.js"],
-    true,
-    request
+  // The credentials arrive on stdin, so nothing waits on the owner and the job gets the migration deadline.
+  yield* awaitDocker(
+    "compose run",
+    db.composeCommand(
+      ["run", "--rm", "--no-deps", "-T", "migrate", "node", "apps/server/bundle/RecoverOwner.js"],
+      true,
+      request
+    ),
+    { timeout: "10 minutes", capture: false }
+  ).pipe(Effect.mapError((error) =>
+    error.reason === "Exit"
+      ? new HostUsage({ message: "Check your new owner credentials. The cluster remains isolated." })
+      : error
   ))
-  if (code !== 0) return yield* Effect.fail("Check your new owner credentials. The cluster remains isolated.")
 
   // Never replay a provider rollback, routing token or an outbound credential from the lost host.
   for (const path of [
@@ -266,15 +278,22 @@ export const enrollRecovery = Effect.fnUntraced(function*(
 export const recoverOwner = Effect.gen(function*() {
   const host = yield* installation
   const fs = yield* FileSystem.FileSystem
-  if (!host.state || !(yield* fs.exists("state/managed/recovered"))) return yield* Effect.fail("No restored workspace.")
+  if (!host.state || !(yield* fs.exists("state/managed/recovered"))) {
+    return yield* new RecoveryRefused({
+      message: "No restored workspace. Run envoyos recover first.",
+      reason: "Missing"
+    })
+  }
 
   const snapshot = yield* fs.readFileString("state/managed/recovered")
   const username = yield* Prompt.String({ message: "New owner username" })
   const password = yield* Prompt.Hidden({ message: "New password, 12 to 128 characters" })
   const confirm = yield* Prompt.Hidden({ message: "Repeat new password" })
-  if (Redacted.value(confirm) !== Redacted.value(password)) return yield* Effect.fail("Passwords differ.")
+  if (Redacted.value(confirm) !== Redacted.value(password)) {
+    return yield* new HostUsage({ message: "The passwords differ. Enter the same new password twice." })
+  }
   if (!(yield* Prompt.Confirm({ message: "Are the original host and all old workers offline?" }))) {
-    return yield* Effect.fail("Disconnect the original host first.")
+    return yield* new RecoveryRefused({ message: "Disconnect the original host first.", reason: "Unfenced" })
   }
 
   const db = yield* runtime(host, host.state.current)

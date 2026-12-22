@@ -23,6 +23,7 @@ import {
   readIndex,
   restoreFiles
 } from "./ArchiveFiles.ts"
+import { HostStateInvalid, HostUsage, isHostError, RecoveryRefused } from "./HostError.ts"
 
 const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 const size = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -86,7 +87,9 @@ const query = Effect.fnUntraced(function*(sql: string, socket = "/var/run/postgr
     sql
   ], { stderr: "inherit" }))
   const value = yield* Stream.mkString(Stream.decodeText(child.stdout))
-  if ((yield* child.exitCode) !== 0) return yield* Effect.fail("Could not read the database catalogue.")
+  if ((yield* child.exitCode) !== 0) {
+    return yield* new HostStateInvalid({ message: "Could not read the database catalogue." })
+  }
 
   return value.trim()
 }, Effect.scoped)
@@ -129,7 +132,9 @@ const catalogue = Effect.fnUntraced(function*(socket?: string) {
     socket
   )
 
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(unit))(result)
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(unit))(result).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "The database catalogue is invalid." }))
+  )
 })
 
 const source = Config.String("BACKUP_OBJECT_BUCKET").pipe(
@@ -143,7 +148,7 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
   const kit = yield* credentials
   const current = yield* catalogue()
   const apps = current.apps.filter((row) => !slug || row.slug === slug)
-  if (slug && apps.length !== 1) return yield* Effect.fail("Application is not installed.")
+  if (slug && apps.length !== 1) return yield* new HostUsage({ message: "Application is not installed." })
   const files = current.files.filter((row) => !slug || row.app === slug || row.app === apps[0].id)
   const store = yield* source
   const local = slug ? [] : yield* localProducts
@@ -155,7 +160,7 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
       const actual = available.get("local/" + key) ?? available.get("primary/" + key)
       return actual === undefined || (bytes !== null && bytes !== actual)
     })
-  ) return yield* Effect.fail("A product file or workflow checkpoint is missing.")
+  ) return yield* new HostStateInvalid({ message: "A product file or workflow checkpoint is missing." })
 
   const boundary = yield* query(`SELECT json_build_object('lsn',pg_current_wal_lsn(),
       'timeline',(pg_control_checkpoint()).timeline_id,
@@ -166,7 +171,9 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
     at,
     kit,
     catalogue: { ...current, apps, files, required: slug ? [] : current.required },
-    history: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(history))(boundary),
+    history: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(history))(boundary).pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Could not read the database write position." }))
+    ),
     products,
     listed: !!store || (yield* fs.exists("/files/objects")),
     objects: [],
@@ -205,7 +212,9 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
 
     if (row.key.startsWith("local/")) return { ...yield* copyLocal(row), etag: row.etag, fetched: true }
     if (!store) return undefined
-    if (!row.key.startsWith("primary/")) return yield* Effect.fail("Unsupported object location.")
+    if (!row.key.startsWith("primary/")) {
+      return yield* new HostStateInvalid({ message: "The catalogue names an unsupported object location." })
+    }
 
     const result = yield* Effect.scoped(Effect.gen(function*() {
       const file = yield* store.fetch(row.key, row.bytes, row.etag)
@@ -215,9 +224,7 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
     })).pipe(Effect.result)
     if (result._tag === "Success") return result.success
     // A missing or unreadable object leaves coverage incomplete instead of failing the database backup.
-    if (typeof result.failure === "string" || result.failure._tag !== "ProviderError") {
-      return yield* Effect.fail(result.failure)
-    }
+    if (result.failure._tag !== "ProviderError") return yield* Effect.fail(result.failure)
     return undefined
   })
 
@@ -227,14 +234,14 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
   const objects = copies.map(({ key, bytes, sha256, type }) => ({ key, bytes, sha256, type }))
   const remote = store ? yield* store.list("primary/products/") : []
   if (JSON.stringify([...(yield* localProducts), ...remote]) !== JSON.stringify(record.products)) {
-    return yield* Effect.fail("Product files changed during backup. Retry.")
+    return yield* new HostStateInvalid({ message: "Product files changed during backup. Retry." })
   }
 
   if (
     JSON.stringify(yield* credentials) !== JSON.stringify(record.kit) ||
     JSON.stringify(yield* catalogue()) !== JSON.stringify(record.catalogue)
   ) {
-    return yield* Effect.fail("Settings, apps or file references changed during backup. Retry.")
+    return yield* new HostStateInvalid({ message: "Settings, apps or file references changed during backup. Retry." })
   }
 
   const complete = objects.length === entries.size && matches
@@ -254,29 +261,38 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
 const verify = Effect.fnUntraced(function*(record: Manifest) {
   const fs = yield* FileSystem.FileSystem
   if (JSON.stringify(yield* credentials) !== JSON.stringify(record.kit)) {
-    return yield* Effect.fail("Recovery kit or key IDs differ. Use the matching kit and snapshot.")
+    return yield* new RecoveryRefused({
+      message: "Recovery kit or key IDs differ. Use the matching kit and snapshot.",
+      reason: "Mismatch"
+    })
   }
   const expected = new Map([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
   if (!record.complete || expected.size !== record.expected || record.objects.length !== record.expected) {
-    return yield* Effect.fail("Incomplete object coverage.")
+    return yield* new RecoveryRefused({
+      message: "Incomplete object coverage. The snapshot lacks some stored files.",
+      reason: "Missing"
+    })
   }
 
   for (const row of record.objects) {
     const entry = expected.get(row.key)
     if (!entry || entry.bytes !== row.bytes || ("sha256" in entry && entry.sha256 !== row.sha256)) {
-      return yield* Effect.fail("Recovered object differs from the catalogue.")
+      return yield* new RecoveryRefused({ message: "Recovered object differs from the catalogue.", reason: "Mismatch" })
     }
     expected.delete(row.key)
     const file = "recovery/" + row.sha256
     if (Number((yield* fs.stat(file)).size) !== row.bytes || (yield* checksum(fs.stream(file))) !== row.sha256) {
-      return yield* Effect.fail("Missing or corrupted recovery object.")
+      return yield* new RecoveryRefused({ message: "Missing or corrupted recovery object.", reason: "Missing" })
     }
   }
 })
 
 const cluster = Effect.fnUntraced(function*(record: Manifest) {
   if (JSON.stringify(yield* catalogue("/tmp")) !== JSON.stringify(record.catalogue)) {
-    return yield* Effect.fail("Restored file or application catalogue differs.")
+    return yield* new RecoveryRefused({
+      message: "Restored file or application catalogue differs.",
+      reason: "Mismatch"
+    })
   }
   const names = (yield* query("SELECT datname FROM pg_database WHERE datname ~ '^app_[0-9a-f]{32}$'", "/tmp")).split(
     "\n"
@@ -288,7 +304,9 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
       "/tmp",
       name
     )
-    if (!(Number(tables) > 0)) return yield* Effect.fail("Missing database tables.")
+    if (!(Number(tables) > 0)) {
+      return yield* new RecoveryRefused({ message: "Restored database " + name + " has no tables.", reason: "Missing" })
+    }
   }
 
   const validOwner = yield* query(
@@ -300,13 +318,18 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
     )`,
     "/tmp"
   )
-  if (validOwner !== "t") return yield* Effect.fail("Restored owner has no usable login method.")
+  if (validOwner !== "t") {
+    return yield* new RecoveryRefused({ message: "Restored owner has no usable login method.", reason: "Missing" })
+  }
 
   for (const app of record.catalogue.apps) {
     const name = "app_" + app.id.replaceAll("-", "")
     if (!names.includes(name)) {
       if (app.profile !== "static" && app.status !== "removed") {
-        return yield* Effect.fail("Missing application database.")
+        return yield* new RecoveryRefused({
+          message: "Restored cluster lacks the database for " + app.slug + ".",
+          reason: "Missing"
+        })
       }
       continue
     }
@@ -321,7 +344,9 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
       "/tmp",
       name
     )
-    if (allowed !== "t") return yield* Effect.fail("Application permission check failed.")
+    if (allowed !== "t") {
+      return yield* new HostStateInvalid({ message: "Database permissions for " + app.slug + " are not isolated." })
+    }
 
     // Read as the application inside a read-only transaction. Never run an app or worker during a rehearsal.
     yield* query(
@@ -335,7 +360,9 @@ const cluster = Effect.fnUntraced(function*(record: Manifest) {
 const publish = Effect.fnUntraced(function*(record: Manifest) {
   yield* verify(record)
   const target = yield* recoveryBucket(true)
-  if ((yield* target.list("")).length) return yield* Effect.fail("Replacement bucket must be empty.")
+  if ((yield* target.list("")).length) {
+    return yield* new RecoveryRefused({ message: "Replacement bucket must be empty.", reason: "Occupied" })
+  }
 
   for (const row of record.objects) {
     if (row.key.startsWith("local/")) continue
@@ -343,7 +370,7 @@ const publish = Effect.fnUntraced(function*(record: Manifest) {
     yield* Effect.scoped(Effect.gen(function*() {
       const file = yield* target.fetch(row.key, row.bytes)
       if (file.type !== row.type || (yield* checksum(file.body)) !== row.sha256) {
-        return yield* Effect.fail("Replacement file did not verify.")
+        return yield* new RecoveryRefused({ message: "Replacement file did not verify.", reason: "Mismatch" })
       }
     }))
   }
@@ -360,6 +387,9 @@ const program = Effect.gen(function*() {
   if (action === "credentials") return yield* archiveCredentials
   if (action === "capture") return yield* capture(process.argv[3])
   const record = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(manifest))(yield* fs.readFileString(path))
+    .pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "The recovery manifest is invalid.", file: path }))
+    )
 
   switch (action) {
     case "copy":
@@ -377,20 +407,22 @@ const program = Effect.gen(function*() {
     case "publish":
       return yield* publish(record)
     default:
-      return yield* Effect.fail("Unknown archive operation.")
+      return yield* new HostUsage({ message: "Unknown archive operation." })
   }
 })
 
 program.pipe(
   Effect.scoped,
   Effect.catch((error) =>
-    Console.error(
-      typeof error === "string"
-        ? error
-        : error._tag + " during recovery inventory. Check keys, database, free space and object access."
-    ).pipe(Effect.andThen(Effect.sync(() => {
-      process.exitCode = 1
-    })))
+    (isHostError(error)
+      ? Console.error(error.message)
+      : Effect.logError("Recovery inventory failed", error).pipe(
+        Effect.andThen(
+          Console.error("Recovery inventory stopped. Check keys, database, free space and object access.")
+        )
+      )).pipe(Effect.andThen(Effect.sync(() => {
+        process.exitCode = 1
+      })))
   ),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
   NodeRuntime.runMain

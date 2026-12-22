@@ -140,7 +140,7 @@ case "$query" in *"$INTERRUPT"*) kill -KILL "$PPID";; esac
   assert.equal(points.length, 1)
   const backup = points[0].name
   assert.match(String(yield* Effect.flip(query(backup, "SELECT 1;", db))), /Docker exec failed/)
-  assert.match(String(yield* Effect.flip(previewSpace(pg, other, point))), /not owned by this application/)
+  assert.equal((yield* Effect.flip(previewSpace(pg, other, point)))._tag, "RecoveryRefused")
   assert.ok((yield* previewSpace(pg, id, point)) > 67108864)
 
   // Leave 48 MiB in this fixture's private tmpfs, then reclaim the test file.
@@ -151,7 +151,7 @@ case "$query" in *"$INTERRUPT"*) kill -KILL "$PPID";; esac
     "-ec",
     "free=$(df -Pk \"$PGDATA\" | awk 'END {print $4}'); dd if=/dev/zero of=/var/lib/postgresql/reserved bs=1M count=$((free / 1024 - 48))"
   ])
-  assert.match(String(yield* Effect.flip(previewSpace(pg, id, point))), /disk space/)
+  assert.equal((yield* Effect.flip(previewSpace(pg, id, point)))._tag, "CapacityExceeded")
   yield* docker(["exec", pg, "rm", "/var/lib/postgresql/reserved"])
 
   yield* crash("restore", "ALLOW_CONNECTIONS true")
@@ -178,7 +178,7 @@ case "$query" in *"$INTERRUPT"*) kill -KILL "$PPID";; esac
   yield* query("postgres", `ALTER DATABASE ${backup} ALLOW_CONNECTIONS true;`)
   yield* query(backup, "UPDATE entries SET i=999;")
   yield* query("postgres", `ALTER DATABASE ${backup} ALLOW_CONNECTIONS false;`)
-  assert.match(String(yield* Effect.flip(replace(pg, id, point, randomUUID()))), /content check/)
+  assert.equal((yield* Effect.flip(replace(pg, id, point, randomUUID())))._tag, "RecoveryRefused")
   assert.equal(yield* query(db, "SELECT sum(i) FROM entries;", db), "1")
   assert.equal(yield* query(peer, "SELECT sum(i) FROM entries;", peer), "11")
 

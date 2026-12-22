@@ -1,4 +1,7 @@
-// @vitest-environment happy-dom
+/**
+ * Render Console pages over the preview transport and fail on a defect or an unsimulated read. Each route test file
+ * checks one navigation section, or one part of a large one, so the files run in parallel and stay short.
+ */
 import { it } from "@effect/vitest"
 import * as Live from "@envoyos/preview/Live"
 import type * as Pages from "@envoyos/preview/Pages"
@@ -11,15 +14,12 @@ import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
 import { Console } from "../../src/App.tsx"
-import { groups } from "../../src/features/shell/model/pages.ts"
+import { groups, type Page } from "../../src/features/shell/model/pages.ts"
 import { bind } from "../../src/lib/atomRegistry.ts"
-import { scenarioIds } from "../../src/preview/cast.ts"
+import { type Scenario, scenarioIds } from "../../src/preview/cast.ts"
 import { serverLayer } from "../../src/preview/install.ts"
-import { pages } from "../../src/preview/panel/pages.ts"
+import { pageEntries, pages } from "../../src/preview/panel/pages.ts"
 import type { World } from "../../src/preview/world/World.ts"
-
-// Pages whose reads a domain has not simulated yet, by the page key their path starts with. Each domain removes its
-// own entries as it simulates them, and the route test then opens those pages too.
 
 const now = Date.UTC(2026, 11, 22, 9)
 const quiet = 30
@@ -31,7 +31,7 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
 // settled page before it unmounts.
 const visit = Effect.fnUntraced(function*(
   page: Pages.Page,
-  scenario: string,
+  scenario: Scenario,
   inspect: (element: HTMLElement) => void = () => {}
 ) {
   const transport = yield* Transport.Transport
@@ -76,20 +76,43 @@ const visit = Effect.fnUntraced(function*(
   })
 })
 
-// One test per scenario and navigation section, so each stays short as the domains add pages.
-const sections = [...groups.map(([section]) => section as string), "Sessions", "Not found"]
+const check = (
+  scenario: Scenario,
+  list: Pages.PageList<World>,
+  inspect?: (page: Pages.Page) => (element: HTMLElement) => void
+) =>
+  Testing.checkRoutes({
+    scenarios: [scenario],
+    layer: (current) => serverLayer(current, now),
+    pages: list,
+    visit: (page, current) => visit(page, current, inspect?.(page))
+  })
 
-for (const scenario of scenarioIds) {
-  for (const section of sections) {
+/**
+ * One test per scenario that opens the pages of a navigation section: every page with `only` absent, the listed
+ * pages with `only`, or the pages it leaves out with `except`. A section split across files names the same pages in
+ * `only` and `except`, so a page added to the section is checked by the `except` file.
+ */
+export const checkSection = (
+  section: string,
+  { only, except }: { readonly only?: ReadonlyArray<Page>; readonly except?: ReadonlyArray<Page> } = {}
+) => {
+  const entries = groups.find(([name]) => name === section)?.[1]
+  const keys = entries?.flatMap(([page]) =>
+    (only === undefined || only.includes(page)) && !except?.includes(page) ? [page] : []
+  )
+  const list: Pages.PageList<World> = entries === undefined
+    ? (world) => pages(world).filter((group) => group.title === section)
+    : (world) => [{
+      title: section,
+      pages: (entries ?? []).flatMap(([page, label]) => keys?.includes(page) ? pageEntries(world, page, label) : [])
+    }]
+  const part = only ? " (" + only.join(", ") + ")" : except ? " (except " + except.join(", ") + ")" : ""
+
+  for (const scenario of scenarioIds) {
     it.effect(
-      scenario + ": " + section + " pages render without a defect or an unsimulated read",
-      () =>
-        Testing.checkRoutes({
-          scenarios: [scenario],
-          layer: (current) => serverLayer(current, now),
-          pages: (world: World) => pages(world).filter((group) => group.title === section),
-          visit
-        })
+      scenario + ": " + section + part + " pages render without a defect or an unsimulated read",
+      () => check(scenario, list)
     )
   }
 }
@@ -103,11 +126,16 @@ const insideShell = (back: string) => (element: HTMLElement) => {
   if (!links.includes(back)) throw new Error("No \"" + back + "\" link in " + JSON.stringify(links))
 }
 
-it.effect("household: a missing run and an unknown page render inside the shell with a way back", () =>
-  Testing.checkRoutes({
-    scenarios: ["household"],
-    layer: (current) => serverLayer(current, now),
-    pages: (world: World) => pages(world).filter((group) => group.title === "Not found"),
-    visit: (page, scenario) =>
-      visit(page, scenario, insideShell(page.path.startsWith("/runs/") ? "Back to runs" : "Go to the overview"))
-  }))
+/**
+ * The not-found pages, which also check that a missing run and an unknown page keep the shell and a way back.
+ */
+export const checkNotFound = () => {
+  checkSection("Not found")
+
+  it.effect("household: a missing run and an unknown page render inside the shell with a way back", () =>
+    check(
+      "household",
+      (world) => pages(world).filter((group) => group.title === "Not found"),
+      (page) => insideShell(page.path.startsWith("/runs/") ? "Back to runs" : "Go to the overview")
+    ))
+}

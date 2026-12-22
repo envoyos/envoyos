@@ -140,6 +140,17 @@ const hints: Partial<Record<Page, string>> = {
 }
 
 /**
+ * The Go to entries of one page definition: the page itself, then each record page the world has a record for.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export const pageEntries = (world: World, page: Page, label: string): ReadonlyArray<PreviewPage> => [
+  { label, path: pathOf(page), hint: hints[page] },
+  ...records[page]?.(world) ?? []
+]
+
+/**
  * Every page, by section, then the session checks.
  * @stability unstable
  * @category navigation
@@ -149,10 +160,7 @@ export const pages: PageList<World> = (world) => [
   ...groups.flatMap(([section, entries]) =>
     entries.length === 0 ? [] : [{
       title: section,
-      pages: entries.flatMap(([page, label]) => [
-        { label, path: pathOf(page), hint: hints[page] },
-        ...records[page]?.(world) ?? []
-      ])
+      pages: entries.flatMap(([page, label]) => pageEntries(world, page, label))
     }]
   ),
   {

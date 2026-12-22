@@ -144,8 +144,6 @@
     "apps/home/src/features/widgets/builder/Composition.tsx": 2,
     "apps/home/src/features/widgets/native/Almanac.tsx": 4,
     "apps/home/src/features/widgets/native/Tasks.tsx": 3,
-    "apps/share/src/features/share/components/Composer.tsx": 2,
-    "apps/share/src/features/share/model/presentation.ts": 1,
     "packages/ui/src/data-table/DataTable.tsx": 3,
     "packages/ui/src/data-table/Toolbar.tsx": 1,
     "packages/ui/src/lib/data-chart.ts": 1,

@@ -5,10 +5,10 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpIcon, CloudUpload, FileText, Trash2Icon } from "@envoyos/ui/icons"
 import { useEffect, useRef, useState } from "react"
 
-import { fileSize } from "../model/presentation.ts"
 import type { Upload } from "../model/shareState.ts"
 import { Envelope } from "./Envelope.tsx"
 
@@ -20,6 +20,7 @@ export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
   onSend: (file: File) => void
   onDiscard: () => void
 }) {
+  const format = useFormat()
   const [file, setFile] = useState(example)
   const [over, setOver] = useState(false)
   const form = useRef<HTMLFormElement>(null)
@@ -64,7 +65,7 @@ export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
                 <FileText size={16} className="shrink-0 text-fg-muted" />
                 {file.name}
               </span>
-              <span className="text-xs text-fg-muted">{fileSize(file.size)}</span>
+              <span className="text-xs text-fg-muted">{format.bytes(file.size)}</span>
               <span className="text-xs font-medium text-accent group-has-disabled/picker:hidden">
                 Choose another file
               </span>

@@ -211,7 +211,7 @@ describe("uploads", () => {
           assert.deepStrictEqual(
             registry.get(uploadAtom),
             Upload.Idle({
-              notice: "This file is larger than the 16 MiB scan limit.",
+              notice: "This file is larger than the 16 MB scan limit.",
               discard: true,
               resume: false,
               cleared: false

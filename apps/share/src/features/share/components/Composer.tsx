@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { MessageSquareIcon, Send } from "@envoyos/ui/icons"
 import { Textarea } from "@envoyos/ui/textarea"
 import { useEffect, useRef } from "react"
@@ -17,6 +18,7 @@ export function Composer({ mode, value, onChange, onSubmit }: {
   onChange: (value: string) => void
   onSubmit: () => void
 }) {
+  const format = useFormat()
   const heading = useRef<HTMLHeadingElement>(null)
   const comment = mode === "comment"
   const field = comment ? "feedback" : "content"
@@ -54,7 +56,7 @@ export function Composer({ mode, value, onChange, onSubmit }: {
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-fg-muted tabular-nums">
-          {value.length.toLocaleString()} / {limit.toLocaleString()}
+          {format.number(value.length)} of {format.number(limit)} characters
         </span>
         <Button type="submit" shape="rounded" size="lg" disabled={!value.length}>
           <Send />

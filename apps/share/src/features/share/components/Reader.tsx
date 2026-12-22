@@ -4,10 +4,11 @@
  * @since 0.0.1
  */
 import { Button, buttonVariants } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, Download, FileText, FolderIcon, FolderOpenIcon, InfoIcon } from "@envoyos/ui/icons"
 import { type ReactNode, useEffect, useRef } from "react"
 
-import { fileSize, previewsAsText, textPreviewBytes } from "../model/presentation.ts"
+import { previewsAsText, textPreviewBytes } from "../model/presentation.ts"
 import { type Grant, Item } from "../model/shareState.ts"
 import { Media } from "./Media.tsx"
 
@@ -23,6 +24,7 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
   onDownload: () => void
   children?: ReactNode
 }) {
+  const format = useFormat()
   const heading = useRef<HTMLHeadingElement>(null)
   const actions = grant?.actions ?? []
   const download = actions.includes("download")
@@ -68,9 +70,9 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-fg-muted">
               <span id="meta" className="empty:hidden">
                 {file
-                  ? fileSize(file.file.bytes)
+                  ? format.bytes(file.file.bytes)
                   : entries
-                  ? entries.length === 1 ? "1 file" : entries.length + " files"
+                  ? entries.length === 1 ? "1 file" : format.number(entries.length) + " files"
                   : ""}
               </span>
               <span id="version" className="empty:hidden">

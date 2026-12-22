@@ -4,25 +4,19 @@
  * @since 0.0.1
  */
 import { identity } from "@envoyos/react-host/IdentityMark"
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 
 import type { ShareState } from "./shareState.ts"
 
-/** @internal */
-export function fileSize(bytes: number) {
-  if (bytes < 1024) return bytes + (bytes === 1 ? " byte" : " bytes")
-
-  const scale = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)))
-  const value = (bytes / 1024 ** scale).toLocaleString(undefined, { maximumFractionDigits: 1 })
-
-  return value + " " + ["bytes", "KB", "MB", "GB", "TB"][scale]
-}
+// Recipients have no clock or locale setting, so the page's messages use the same defaults as `useFormat`.
+const format = makeFormat(defaultFormatSettings)
 
 /** The server's buffered scan limit, `processingLimit` in `@envoyos/storage/Contract`. @internal */
 export const scanLimit = 16 * 1024 ** 2
 
 /** @internal */
 export function uploadFailure(code: string | undefined) {
-  if (code === "PayloadTooLarge") return "This file is larger than the 16 MiB scan limit."
+  if (code === "PayloadTooLarge") return "This file is larger than the " + format.bytes(scanLimit) + " scan limit."
 
   return "Upload failed. Check your link and file, then try again."
 }
@@ -81,7 +75,7 @@ export function stateMessage(state: ShareState, draft: boolean) {
         : phase === "hashing"
         ? "Checking file…"
         : phase === "uploading"
-        ? "Uploading " + Math.floor(transferred / total * 100) + "%"
+        ? "Uploading " + format.percent(Math.floor(transferred / total * 100) / 100)
         : "Verifying file…"
     }
     case "UploadPaused":

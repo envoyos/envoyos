@@ -3,7 +3,6 @@ import type { ComponentProps, ReactNode } from "react"
 import { ArrowUpIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
-import type { HeadingLevel } from "./lib/heading.ts"
 
 /*
  * Lists and tables sit on the card surface: white with a ring in light, one step above the page with a
@@ -22,7 +21,7 @@ export function GroupedList({
   className,
   children,
   ...props
-}: Omit<ComponentProps<"section">, "title"> & { readonly title?: ReactNode; readonly level?: HeadingLevel }) {
+}: Omit<ComponentProps<"section">, "title"> & { readonly title?: ReactNode; readonly level?: 2 | 3 | 4 }) {
   const Heading = `h${level}` as const
   return (
     <section {...props} className={cn("flex flex-col gap-3", className)}>

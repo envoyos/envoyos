@@ -5,7 +5,6 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { motion, useReducedMotion } from "motion/react"
 
 import { cn } from "./lib/cn.ts"
-import type { HeadingLevel } from "./lib/heading.ts"
 import { inkOn } from "./lib/ink.ts"
 import { ease } from "./lib/motion.ts"
 
@@ -67,7 +66,7 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">) {
   return <div {...props} className={cn("flex flex-col gap-1 px-5 pt-5", className)} />
 }
 
-export type CardTitleProps = ComponentProps<"h3"> & { readonly level?: HeadingLevel }
+export type CardTitleProps = ComponentProps<"h3"> & { readonly level?: 2 | 3 | 4 }
 
 export function CardTitle({ className, children, level = 3, ...props }: CardTitleProps) {
   const Heading = `h${level}` as const

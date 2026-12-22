@@ -1,5 +1,4 @@
 import { useState } from "react"
-import type { HeadingLevel } from "./lib/heading.ts"
 import type { StatusKind } from "./status.tsx"
 
 const colors: Partial<Record<StatusKind, string>> = {
@@ -18,7 +17,7 @@ const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFrac
 export function StatusDistribution({ label, items, selected, toggle, level = 3 }: {
   label: string
   /** The label's heading level in the page outline. */
-  level?: HeadingLevel
+  level?: 2 | 3 | 4
   items: ReadonlyArray<{ name: string; kind: StatusKind; count: number }>
   selected: ReadonlyArray<string>
   toggle: (name: string) => void

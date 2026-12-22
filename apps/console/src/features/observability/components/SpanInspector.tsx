@@ -5,7 +5,7 @@
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Identifier } from "@envoyos/ui/identifier"
-import { SearchField } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
 
 import { Status } from "../../../components/Status.tsx"

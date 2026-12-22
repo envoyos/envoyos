@@ -16,7 +16,8 @@ import {
   PencilIcon,
   PlugIcon
 } from "@envoyos/ui/icons"
-import { Input, SearchField } from "@envoyos/ui/input"
+import { Input } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 import { Option, Schema } from "effect"
 import { use, useState } from "react"
 

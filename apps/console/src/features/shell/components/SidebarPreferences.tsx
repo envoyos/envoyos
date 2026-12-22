@@ -7,7 +7,7 @@ import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { CaretRightIcon, EyeIcon, EyeOffIcon, StarIcon, X } from "@envoyos/ui/icons"
-import { SearchField } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
 
 import { ReorderList } from "@envoyos/ui/reorder-list"

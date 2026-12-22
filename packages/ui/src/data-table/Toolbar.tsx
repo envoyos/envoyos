@@ -17,9 +17,9 @@ import {
   DropdownMenuTrigger
 } from "../dropdown-menu.tsx"
 import { Columns3Icon } from "../icons.tsx"
-import { SearchField } from "../input.tsx"
 import { Kbd } from "../kbd.tsx"
 import { useUiLabels } from "../labels.tsx"
+import { SearchField } from "../search-field.tsx"
 import { Spinner } from "../spinner.tsx"
 
 /**

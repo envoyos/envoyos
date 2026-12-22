@@ -17,7 +17,7 @@ import {
   SearchIcon,
   ShieldCheckIcon
 } from "@envoyos/ui/icons"
-import { SearchField } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"

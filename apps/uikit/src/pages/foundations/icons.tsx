@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 
 import * as glyphs from "@envoyos/ui/icons"
-import { SearchField } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

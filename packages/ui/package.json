@@ -378,6 +378,11 @@
       "types": "./dist/scroll-area.d.ts",
       "default": "./dist/scroll-area.js"
     },
+    "./search-field": {
+      "workspace-source": "./src/search-field.tsx",
+      "types": "./dist/search-field.d.ts",
+      "default": "./dist/search-field.js"
+    },
     "./segmented-control": {
       "workspace-source": "./src/segmented-control.tsx",
       "types": "./dist/segmented-control.d.ts",

@@ -3,7 +3,7 @@ import { type ComponentType, useRef, useState } from "react"
 import { Empty } from "@envoyos/ui/empty"
 import type { IllustrationProps } from "@envoyos/ui/illustration"
 import { catalog, type IllustrationName } from "@envoyos/ui/illustrations/catalog"
-import { SearchField } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 import { Meter } from "@envoyos/ui/meter"
 import { Progress } from "@envoyos/ui/progress"
 

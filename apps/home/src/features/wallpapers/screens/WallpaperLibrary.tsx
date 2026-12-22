@@ -18,7 +18,7 @@ import {
   StarIcon,
   UploadIcon
 } from "@envoyos/ui/icons"
-import { SearchField } from "@envoyos/ui/input"
+import { SearchField } from "@envoyos/ui/search-field"
 import { Effect, Schema } from "effect"
 import { lazy, useLayoutEffect, useRef, useState } from "react"
 

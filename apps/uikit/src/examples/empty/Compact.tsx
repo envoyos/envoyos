@@ -8,7 +8,8 @@ import { useState } from "react"
 import { Button } from "@envoyos/ui/button"
 import { Empty } from "@envoyos/ui/empty"
 import { FileTextIcon, SearchIcon } from "@envoyos/ui/icons"
-import { InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { InputClear } from "@envoyos/ui/search-field"
 
 const FILES = [
   "Annual report 2025.pdf",

@@ -5,7 +5,8 @@
  */
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { AtSignIcon, SearchIcon } from "@envoyos/ui/icons"
-import { InputAddon, InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { InputAddon, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { InputClear } from "@envoyos/ui/search-field"
 
 /**
  * Invalid, disabled, read-only and overflowing input groups.

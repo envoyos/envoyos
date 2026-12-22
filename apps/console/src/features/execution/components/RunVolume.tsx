@@ -87,6 +87,7 @@ export function RunVolume({ runs, queue, conditions, change }: {
     <div className="px-3 pt-4 pb-2 @min-[720px]:px-[22px]">
       <StatusDistribution
         label="Runs by status"
+        level={2}
         items={Array.from(counts, ([name, count]) => ({ name, count, kind: statusKind(name) }))}
         selected={selected}
         toggle={toggle}

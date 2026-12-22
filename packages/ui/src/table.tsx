@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react"
 import { ArrowUpIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
+import type { HeadingLevel } from "./lib/heading.ts"
 
 /*
  * Lists and tables sit on the card surface: white with a ring in light, one step above the page with a
@@ -17,13 +18,15 @@ const insetFocus = "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]"
 /** An inset grouped list: a heading, then one card of 56px rows. */
 export function GroupedList({
   title,
+  level = 3,
   className,
   children,
   ...props
-}: Omit<ComponentProps<"section">, "title"> & { readonly title?: ReactNode }) {
+}: Omit<ComponentProps<"section">, "title"> & { readonly title?: ReactNode; readonly level?: HeadingLevel }) {
+  const Heading = `h${level}` as const
   return (
     <section {...props} className={cn("flex flex-col gap-3", className)}>
-      {title ? <h3 className="px-1 text-base leading-5 font-medium text-fg">{title}</h3> : null}
+      {title ? <Heading className="px-1 text-base leading-5 font-medium text-fg">{title}</Heading> : null}
       <ul className={cn("m-0 list-none overflow-hidden rounded-xl p-0", surface)}>{children}</ul>
     </section>
   )

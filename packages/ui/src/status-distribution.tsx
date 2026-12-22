@@ -1,4 +1,5 @@
 import { useState } from "react"
+import type { HeadingLevel } from "./lib/heading.ts"
 import type { StatusKind } from "./status.tsx"
 
 const colors: Partial<Record<StatusKind, string>> = {
@@ -14,19 +15,22 @@ const colors: Partial<Record<StatusKind, string>> = {
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 })
 
 /** A proportional bar with a keyboard-accessible filter legend. */
-export function StatusDistribution({ label, items, selected, toggle }: {
+export function StatusDistribution({ label, items, selected, toggle, level = 3 }: {
   label: string
+  /** The label's heading level in the page outline. */
+  level?: HeadingLevel
   items: ReadonlyArray<{ name: string; kind: StatusKind; count: number }>
   selected: ReadonlyArray<string>
   toggle: (name: string) => void
 }) {
   const [highlight, setHighlight] = useState("")
   const total = items.reduce((sum, item) => sum + item.count, 0)
+  const Heading = `h${level}` as const
   if (!total) return null
   return (
     <section aria-label={label} className="rounded-xl border border-hairline bg-panel/40 px-4 pt-3 pb-2">
       <div className="flex items-baseline gap-2">
-        <h2 className="font-medium">{label}</h2>
+        <Heading className="font-medium">{label}</Heading>
         <span className="text-xs tabular-nums text-fg-muted">{total.toLocaleString()} total</span>
       </div>
       <div aria-hidden="true" className="my-3 flex gap-0.5 overflow-hidden rounded-md h-3">

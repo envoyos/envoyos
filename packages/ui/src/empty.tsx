@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "./lib/cn.ts"
+import type { HeadingLevel } from "./lib/heading.ts"
 
 /** An icon in a soft circle: what an empty state is about, at a glance. */
 export function EmptyIcon({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
@@ -31,6 +32,8 @@ export type EmptyProps = Omit<ComponentProps<"div">, "title"> & {
   /** An icon, shown in a soft circle above the title. */
   readonly icon?: ReactNode
   readonly actions?: ReactNode
+  /** The title's heading level in the page outline. */
+  readonly level?: HeadingLevel
 }
 
 /**
@@ -45,9 +48,11 @@ export function Empty({
   icon,
   illustration,
   actions,
+  level = 3,
   className,
   ...props
 }: EmptyProps) {
+  const Heading = `h${level}` as const
   return (
     <div
       {...props}
@@ -62,9 +67,9 @@ export function Empty({
         : icon === undefined
         ? null
         : <EmptyIcon className="mb-0.5">{icon}</EmptyIcon>}
-      <h3 className="text-[15px] leading-5 font-medium text-fg text-balance">
+      <Heading className="text-[15px] leading-5 font-medium text-fg text-balance">
         {title}
-      </h3>
+      </Heading>
       {description ?
         (
           <p className="max-w-[340px] text-[13px] leading-[18px] text-fg-muted text-pretty">

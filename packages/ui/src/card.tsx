@@ -1,9 +1,12 @@
 import { type ComponentProps, type ReactNode, useMemo } from "react"
 
+import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { cva, type VariantProps } from "class-variance-authority"
 import { motion, useReducedMotion } from "motion/react"
 
 import { cn } from "./lib/cn.ts"
+import type { HeadingLevel } from "./lib/heading.ts"
+import { inkOn } from "./lib/ink.ts"
 import { ease } from "./lib/motion.ts"
 
 /*
@@ -27,15 +30,36 @@ export const cardVariants = cva("relative flex flex-col rounded-xl text-fg", {
   defaultVariants: { variant: "elevated", interactive: false }
 })
 
-export type CardProps = ComponentProps<"div"> & VariantProps<typeof cardVariants>
+type CardLook = Omit<VariantProps<typeof cardVariants>, "interactive">
 
-export function Card({ className, variant, interactive, ...props }: CardProps) {
-  return (
-    <div
-      {...props}
-      data-slot="card"
-      className={cn(cardVariants({ variant, interactive }), className)}
-    />
+/**
+ * A static card is a `div`. An interactive one must render a link or a button, so a keyboard reaches
+ * it and a screen reader announces what it does.
+ */
+export type CardProps =
+  & Omit<ComponentProps<"div">, "ref">
+  & CardLook
+  & (
+    | { readonly interactive?: false; readonly render?: undefined }
+    | {
+      readonly interactive: true
+      /** The link or button the card becomes, like `<a href="/workspaces/northwind" />`. It receives the card's props. */
+      readonly render: RenderProp
+    }
+  )
+
+/**
+ * A surface that groups related content.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Card({ className, variant, interactive = false, render, ...props }: CardProps) {
+  return renderElement(
+    "div",
+    { ...props, "data-slot": "card", className: cn(cardVariants({ variant, interactive }), className) },
+    render
   )
 }
 
@@ -43,14 +67,17 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">) {
   return <div {...props} className={cn("flex flex-col gap-1 px-5 pt-5", className)} />
 }
 
-export function CardTitle({ className, children, ...props }: ComponentProps<"h3">) {
+export type CardTitleProps = ComponentProps<"h3"> & { readonly level?: HeadingLevel }
+
+export function CardTitle({ className, children, level = 3, ...props }: CardTitleProps) {
+  const Heading = `h${level}` as const
   return (
-    <h3
+    <Heading
       {...props}
       className={cn("text-[15px] leading-5 font-medium text-fg", className)}
     >
       {children}
-    </h3>
+    </Heading>
   )
 }
 
@@ -85,7 +112,7 @@ const SHINE = { duration: 0.25, delay: 0.05, ease: ease.snappy } as const
 
 export type NameCardProps = {
   readonly name: string
-  /** Card colour. White text sits on it, so pick one dark enough. */
+  /** Card colour, as `#rrggbb`. The text turns white or near-black, whichever reads better on it. */
   readonly color?: string
   readonly status?: ReactNode
   readonly count?: number
@@ -109,7 +136,7 @@ export function NameCard({
 }: NameCardProps) {
   const reduced = useReducedMotion()
   const animate = reveal && !reduced
-  const surface = useMemo(() => ({ backgroundColor: color }), [color])
+  const surface = useMemo(() => (color ? { backgroundColor: color, color: inkOn(color) } : undefined), [color])
   return (
     <div className={cn("perspective-[1000px]", className)}>
       <motion.div
@@ -118,7 +145,7 @@ export function NameCard({
         transition={REVEAL}
         className={cn(
           "relative flex h-32 w-full flex-col justify-between overflow-hidden rounded-[10px] p-4 shadow-card",
-          color ? "text-white" : "bg-panel text-fg"
+          !color && "bg-panel text-fg"
         )}
         style={surface}
       >

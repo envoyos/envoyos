@@ -34,8 +34,10 @@ export function useInstalledApps() {
         origin: available.includes(app) ? app.origin : undefined,
         icon: app.icon
       }
+
       return [[app.slug, identity] as const, [app.id, identity] as const]
     })
   )
+
   return { applications, available, identities, refresh }
 }

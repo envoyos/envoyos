@@ -1,3 +1,8 @@
+/**
+ * The screen shown while the workspace opens.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { installation } from "@envoyos/react/Branding"
 
@@ -15,6 +20,12 @@ function LoadingScreen() {
   )
 }
 
+/**
+ * The workspace frame with a loading mark, laid out like the signed-in shell so the page does not jump when it loads.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function OpeningWorkspace(
   { collapsed = installation?.defaults?.sidebar === "closed" }: { collapsed?: boolean }
 ) {

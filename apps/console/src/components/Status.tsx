@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Status as StatusLabel, type StatusKind, statusKindOf } from "@envoyos/ui/status"
+
 import { backupOutcomeKinds } from "../features/data/model/backupReports.ts"
 import { runStatusKinds, stepStateKinds, workerStateKinds } from "../features/execution/model/statusKinds.ts"
 import { type DisplayRecord, state } from "../lib/displayRecord.ts"
@@ -87,7 +88,10 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
   )
 )
 
-/** @internal */
+/**
+ * The status mark for a state name. Console states come first, then the kit's defaults.
+ * @internal
+ */
 export function statusKind(name: string): StatusKind {
   return consoleKinds[name.trim().toLowerCase().replaceAll(/[\s-]+/g, "_")] ?? statusKindOf(name)
 }
@@ -135,8 +139,11 @@ export function statusLabel(name: string): string {
  */
 export function StatusValue({ name, kind, pill = false }: { name: string; kind?: StatusKind; pill?: boolean }) {
   if (!name) return null
+
   const label = aliases.get(name.toLowerCase()) ?? name
   const text = humanize(label)
+
   if (/^(unread|read)$/i.test(label)) return <span className="text-xs">{text}</span>
+
   return <StatusLabel pill={pill} kind={kind ?? statusKind(label)}>{text}</StatusLabel>
 }

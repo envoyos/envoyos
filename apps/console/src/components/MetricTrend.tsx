@@ -11,7 +11,12 @@ import { useState } from "react"
 import { measurementName, measurementValue } from "../features/observability/model/measurements.ts"
 import type { DisplayRecord } from "../lib/displayRecord.ts"
 
-/** @stability unstable */
+/**
+ * A sparkline of a record's first measurement since `since`. It keeps the space empty while the value is not a number.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function MetricTrend({ row, since }: { row: DisplayRecord; since?: string }) {
   const [name, value] = Object.entries(row.values ?? {})[0] ?? [String(row.name), row.value]
   if (row.freshness === "unavailable" || typeof value !== "number") {
@@ -19,6 +24,7 @@ export function MetricTrend({ row, since }: { row: DisplayRecord; since?: string
   }
 
   const source = row.scope === "process" ? row.from : since
+
   return (
     <Trend
       key={[row.scope, source, name].join("/")}
@@ -46,6 +52,7 @@ function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: 
     if (preview || typeof row.collectedAt !== "number") {
       return <span aria-hidden="true" className="block mt-3 h-10" />
     }
+
     return (
       <span role="status" aria-label="Waiting for the next reading" className="mt-3 grid">
         <SkeletonBox width="100%" height={40} />

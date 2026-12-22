@@ -1,7 +1,24 @@
-/** Calendar geometry for the Console's date-based record layouts. */
+/**
+ * Calendar geometry for the Console's date-based record layouts.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Format } from "@envoyos/ui/format"
 
+/**
+ * The zoom levels of a timeline, widest first.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const scales = ["Year", "Quarter", "Month", "Week"] as const
+
+/**
+ * One timeline zoom level.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Scale = typeof scales[number]
 
 const day = 86_400_000
@@ -30,25 +47,28 @@ export function calendar(center: number, scale: Scale, format: Format) {
     const date = new Date(center)
     date.setHours(0, 0, 0, 0)
     date.setDate(date.getDate() + index - radius)
-    const x = index * width
+
+    const left = index * width
     const first = date.getDate() === 1
     const monday = date.getDay() === 1
+
     if (scale === "Week") {
-      for (const h of [0, 12]) {
-        date.setHours(h)
+      for (const hour of [0, 12]) {
+        date.setHours(hour)
         ticks.push({
-          x: x + h * width / 24,
-          heading: h === 0 ? format.date(date, { weekday: true }) : "",
-          label: format.clock(h * 60, { hourOnly: true }),
-          line: h === 0
+          x: left + hour * width / 24,
+          heading: hour === 0 ? format.date(date, { weekday: true }) : "",
+          label: format.clock(hour * 60, { hourOnly: true }),
+          line: hour === 0
         })
       }
     } else if (scale === "Year" || scale === "Quarter") {
       const heading = first ? format.month(date, { width: "short", year: date.getMonth() === 0 }) : ""
       const showDay = monday && (scale === "Quarter" || Math.floor((origin + index) / 7) % 2 === 0)
-      if (first || showDay) ticks.push({ x, heading, label: showDay ? String(date.getDate()) : "", line: first })
+
+      if (first || showDay) ticks.push({ x: left, heading, label: showDay ? String(date.getDate()) : "", line: first })
     } else {
-      ticks.push({ x, heading: monday ? format.date(date) : "", label: String(date.getDate()), line: monday })
+      ticks.push({ x: left, heading: monday ? format.date(date) : "", label: String(date.getDate()), line: monday })
     }
   }
 

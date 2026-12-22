@@ -1,7 +1,15 @@
+/**
+ * A titled panel for one part of an app's or the platform's settings.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { SystemIcon } from "@envoyos/ui/icons"
 import type { ReactNode } from "react"
 
-/** @internal */
+/**
+ * A bordered section with an icon, a title, an optional header action and its content.
+ * @internal
+ */
 export function ApplicationPanel({ icon: Icon, title, action, children }: {
   icon: SystemIcon
   title: string

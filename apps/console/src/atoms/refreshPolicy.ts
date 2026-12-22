@@ -50,6 +50,7 @@ export const refreshWhileVisible =
     Atom.transform(self, (get) => {
       const result = get(self)
       const interval = every(result)
+
       if (interval === undefined || result.waiting || !get(pageVisibleAtom)) return result
 
       const age = AsyncResult.isSuccess(result) ? Date.now() - result.timestamp : 0

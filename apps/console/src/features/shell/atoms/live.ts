@@ -55,6 +55,7 @@ export const liveAtom = Atom.family((principal: string) =>
     // The server sends a refresh once the stream registers. The page's first reads started moments earlier, so
     // invalidating then would fetch every one of them twice. Later refreshes follow a reconnect or a gap and do count.
     let registered = false
+
     return get(liveSourceAtom).subscribe({
       baseUrl: connectionOrigin(connection) + "/system",
       app: "system",

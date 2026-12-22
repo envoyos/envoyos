@@ -6,13 +6,18 @@
 import type { View } from "../../../lib/routeView.ts"
 import { type Page, pageDefinitions } from "./pages.ts"
 
-/** @internal */
+/**
+ * The `href` builder of a view. Each link keeps the time range, preview and the filters the target page reads.
+ * @internal
+ */
 export function linksFor(view: View, params: URLSearchParams, scenario: string | null) {
   const { page, since, mode } = view
   const from = pageDefinitions[page]
+
   return function href(target: Page, record = "", before = target === page ? view.before : "") {
     const to = pageDefinitions[target]
     const query = new URLSearchParams({ since })
+
     if (scenario) query.set("preview", scenario)
     if (before) query.set("before", before)
     if (to.views && before && view.inbox === "unread") query.set("folder", "unread")
@@ -34,6 +39,7 @@ export function linksFor(view: View, params: URLSearchParams, scenario: string |
     if (to.signals === "traces") query.set("mode", mode)
     if (record && to.recordPath) return "/" + target + "/" + encodeURIComponent(record) + "?" + query
     if (record) query.set("id", record)
+
     return (to.path ?? "/" + target) + "?" + query
   }
 }

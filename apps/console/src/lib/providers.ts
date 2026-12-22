@@ -74,5 +74,5 @@ export function isAccountProvider(value: string): value is AccountProvider {
  */
 export function providerLabel(kind: ProviderKind, id: string): string {
   const labels: Readonly<Record<string, string>> = providerLabels[kind]
-  return Object.hasOwn(labels, id) ? labels[id]! : id
+  return Object.hasOwn(labels, id) ? labels[id] : id
 }

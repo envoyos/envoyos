@@ -96,7 +96,7 @@ export function Navigation(
   const consoleName = identity?.apps.console?.name ?? "Console"
   const settings = settingsPages.has(page)
   // The pending URL can change before the active page switches to Settings.
-  const url = useRouterState({ select: (s) => s.status === "idle" ? s.location.href : undefined })
+  const url = useRouterState({ select: (state) => state.status === "idle" ? state.location.href : undefined })
   const previous = useRef(href("overview"))
   const { favorites, pin, visible, layout, shortcuts } = sidebar
   const { isMobile, openMobile, setOpenMobile } = useKitSidebar()
@@ -107,7 +107,7 @@ export function Navigation(
   const close = () => setOpenMobile(false)
 
   useEffect(() => {
-    rail.current?.querySelectorAll("a[aria-current]").forEach((el) => el.scrollIntoView({ block: "nearest" }))
+    rail.current?.querySelectorAll("a[aria-current]").forEach((link) => link.scrollIntoView({ block: "nearest" }))
     if (!settings && url) previous.current = url
   }, [url, collapsed, settings, openMobile])
 

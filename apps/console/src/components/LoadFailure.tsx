@@ -70,7 +70,9 @@ export function StillConnecting(
       return
     }
     if (slow) return
+
     const timer = setTimeout(() => setSlow(true), slowLoad)
+
     return () => clearTimeout(timer)
   }, [loading, slow])
 

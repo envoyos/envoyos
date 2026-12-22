@@ -1,4 +1,10 @@
+/**
+ * The placeholder of a list while it loads, in the layout the owner saved.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
+
 import { useCollectionDisplay } from "../hooks/useCollectionDisplay.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 
@@ -115,6 +121,7 @@ export function CollectionSkeleton(
   const { name } = useScreen()
   const { savedDisplay } = useCollectionDisplay()
   const layout = savedDisplay?.layout ?? initial
+
   return (
     <div role="status" className="min-w-0">
       <span className="sr-only">Loading {name}</span>

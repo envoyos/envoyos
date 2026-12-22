@@ -1,3 +1,8 @@
+/**
+ * The page header actions: signal filters, the time range, search and refresh.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { RefreshCwIcon, Search } from "@envoyos/ui/icons"
@@ -7,7 +12,10 @@ import { windows } from "../../../lib/routeView.ts"
 import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
 import { pageDefinitions } from "../model/pages.ts"
 
-/** @internal */
+/**
+ * The actions the current page definition enables. `update` writes one search parameter.
+ * @internal
+ */
 export function PageActions({ collapsed, search, refresh, update }: {
   collapsed: boolean
   search: () => void
@@ -17,6 +25,7 @@ export function PageActions({ collapsed, search, refresh, update }: {
   const { view } = useScreen()
   const { page, id, since } = view
   const { signals, timeRange } = pageDefinitions[page]
+
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
       {!id && signals && <TraceFilters view={view} traces={signals === "traces"} update={update} />}

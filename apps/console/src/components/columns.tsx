@@ -118,6 +118,7 @@ const columns = [
     format: (value, format) => typeof value === "number" ? format.percent(value / 100) : String(value),
     render: (row, caption) => {
       if (typeof row.progress !== "number") return
+
       const kind = statusKind(state(row))
       // Only a running task fills with the accent; a finished one shows its outcome, and a held one stays grey.
       const tone = kind === "failed"
@@ -145,6 +146,7 @@ const columns = [
       if (row.values) {
         return Object.entries(row.values).map(([name, value]) => humanize(name) + " " + String(value)).join(", ")
       }
+
       return row.value == null ? "" : typeof row.value === "number" ? row.value : String(row.value)
     },
     format: (value, format, row) =>
@@ -300,7 +302,7 @@ const byId = new Map<string, Column<DisplayRecord>>(columns.map((column) => [col
 export function standardColumns<Row extends DisplayRecord>(
   ids: ReadonlyArray<StandardColumn & (keyof Row | Computed<Row>)>
 ): ReadonlyArray<Column<Row>> {
-  return ids.map((id) => byId.get(id)!)
+  return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
 const eventOnly = new Set<string>(["resource", "resourceId", "correlation", "causation"])

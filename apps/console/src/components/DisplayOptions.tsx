@@ -1,10 +1,22 @@
+/**
+ * The display menu of a list: layout, grouping, ordering and visible properties.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { DisplayMenu, DisplayProperties, LayoutPicker, PropertyPicker } from "@envoyos/ui/display-menu"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { ArrowDownUpIcon, ArrowUpIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
 import { Equal, Schema } from "effect"
+
 import type { Facts } from "../lib/collection.ts"
 
+/**
+ * How a list is displayed, as saved in the account's preferences.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const displaySettings = Schema.Struct({
   layout: Schema.Literals(["Table", "Board", "Timeline"]),
   order: Schema.String,
@@ -15,7 +27,21 @@ export const displaySettings = Schema.Struct({
   reverseColumns: Schema.optionalKey(Schema.Boolean),
   hidden: Schema.Array(Schema.String)
 })
+
+/**
+ * The decoded display settings of a list.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Settings = typeof displaySettings.Type
+
+/**
+ * A table ordered by name, ungrouped, with the ID and trace columns hidden.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const tableDefaults: Settings = {
   layout: "Table",
   order: "",
@@ -23,6 +49,7 @@ export const tableDefaults: Settings = {
   group: "",
   hidden: ["id", "trace"]
 }
+
 // Menus key options by column ID, because two columns may share a label. This option stands for no column.
 const none = "~none"
 
@@ -41,14 +68,15 @@ export function DisplayOptions(
   }
 ) {
   const { layout, order, descending, group, hidden } = settings
-  const groups = columns.filter((c) => c.groupable)
-  const dates = columns.filter((c) => c.date)
+  const groups = columns.filter((column) => column.groupable)
+  const dates = columns.filter((column) => column.date)
   const ordering = [{ id: "name", label: "Name" }, ...columns]
   const options = layout === "Timeline" ? dates : groups
   const choicesOf = (fields: ReadonlyArray<{ id: string; label: string }>, empty?: string) => [
     ...(empty === undefined ? [] : [{ value: none, label: empty }]),
     ...fields.map(({ id, label }) => ({ value: id, label }))
   ]
+
   return (
     <DisplayMenu
       changed={layout !== defaults.layout || !!order || group !== defaults.group ||
@@ -65,7 +93,7 @@ export function DisplayOptions(
               ...settings,
               layout: name,
               rowGroup: "",
-              group: name === "Timeline" ? dates[0]!.id : name === "Board" ? groups[0]!.id : ""
+              group: name === "Timeline" ? dates[0].id : name === "Board" ? groups[0].id : ""
             })}
         />
         <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-fg-muted font-medium">
@@ -101,7 +129,9 @@ export function DisplayOptions(
                 label="Rows"
                 value={settings.rowGroup || none}
                 options={choicesOf(
-                  groups.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup)),
+                  groups.filter((column) =>
+                    column.id !== group && (layout !== "Board" || column.id !== settings.rowGroup)
+                  ),
                   "No grouping"
                 )}
                 onValueChange={(value) => change({ ...settings, rowGroup: value === none ? "" : value })}
@@ -129,7 +159,7 @@ export function DisplayOptions(
                 change({
                   ...settings,
                   order: value === none ? "" : value,
-                  descending: dates.some((c) => c.id === value) || value === "durationMs"
+                  descending: dates.some((column) => column.id === value) || value === "durationMs"
                 })}
             />
           </div>
@@ -148,7 +178,9 @@ export function DisplayOptions(
         )}
         <p className="mb-3 text-fg-muted font-medium">Display properties</p>
         <PropertyPicker
-          options={columns.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup)).map((
+          options={columns.filter((column) =>
+            column.id !== group && (layout !== "Board" || column.id !== settings.rowGroup)
+          ).map((
             { id, label }
           ) => ({ value: id, label }))}
           hidden={hidden}

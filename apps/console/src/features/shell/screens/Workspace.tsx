@@ -61,8 +61,9 @@ export function Workspace(
     launchMark("navigation")
     launchMark("useful")
   }, [])
+
   const router = useRouter()
-  const current = useRouterState({ select: (s) => s.location.href })
+  const current = useRouterState({ select: (state) => state.location.href })
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.staticData })
   const loaderData = useRouterState({ select: (state) => state.matches.at(-1)?.loaderData })
   const { url, params, page, name, view } = parseRoute(current, route?.page ?? "overview")

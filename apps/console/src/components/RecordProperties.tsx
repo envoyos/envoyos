@@ -18,7 +18,10 @@ import type { Href } from "../lib/listing.ts"
 import { isAccountProvider, providerLabels } from "../lib/providers.ts"
 import { StatusValue } from "./Status.tsx"
 
-/** @internal */
+/**
+ * The page that shows each record type, so properties and notifications can link to it.
+ * @internal
+ */
 export const destinations = new Map<string, Page>([
   ["app", "applications"],
   ["run", "runs"],
@@ -46,8 +49,9 @@ const propertyNames = new Map([
 ])
 
 /**
- * @category components
+ * A record's fields as a list of labels and values, linking the ones that name another record.
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function RecordProperties(

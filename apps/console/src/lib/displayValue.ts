@@ -28,6 +28,7 @@ export function display(key: string, value: unknown, format: Format): string {
     // "Every hour" reads better than "Every 1 hr".
     if (key === "everyMs") return intervals.find(([scale]) => value === scale)?.[1] ?? format.duration(value)
     if (key.endsWith("Ms")) return format.duration(value)
+
     return format.number(value)
   }
   if (Array.isArray(value)) return value.map((item) => display(key, item, format)).join(", ") || "—"
@@ -40,6 +41,7 @@ export function display(key: string, value: unknown, format: Format): string {
   ) {
     return humanize(String(value))
   }
+
   return String(value)
 }
 

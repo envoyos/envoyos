@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { createContext } from "react"
+
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import type { View } from "../lib/routeView.ts"
@@ -20,6 +21,7 @@ export interface ToastAction {
 }
 
 /**
+ * What a mounted screen can read and do: its view and name, links to other pages, the session and toasts.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -35,6 +37,7 @@ export interface Screen {
 }
 
 /**
+ * The mounted screen. `null` outside the workspace.
  * @stability unstable
  * @category context
  * @since 0.0.1

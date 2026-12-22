@@ -39,6 +39,7 @@ export function ResourceList<Row extends DisplayRecord>(
 ) {
   const screen = useScreen()
   const { rows, selected } = props
+
   return (
     <>
       <div

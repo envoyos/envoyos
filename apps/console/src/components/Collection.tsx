@@ -81,6 +81,7 @@ export function Collection<Row extends DisplayRecord>(
       value: keyOf,
       render: (row) => <RecordIdentifier row={row} link={link} />
     }
+
     return describe(rows, [text, ...columns, id])
   }, [rows, columns, link, titleOf])
   const available = filters.filter((column) => column.id !== "text")
@@ -92,12 +93,14 @@ export function Collection<Row extends DisplayRecord>(
     : base
   const settings = savedDisplay ?? defaults
   const active = settings.group &&
-      !available.some((c) => c.id === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
+      !available.some((column) =>
+        column.id === settings.group && (settings.layout === "Timeline" ? column.date : column.groupable)
+      )
     ? defaults
     : settings
-  const [ai, setAi] = useState(false)
+  const [asking, setAsking] = useState(false)
   const props = {
-    openAi: () => setAi(true),
+    openAi: () => setAsking(true),
     columns: filters,
     conditions,
     change,
@@ -111,6 +114,7 @@ export function Collection<Row extends DisplayRecord>(
     const needle = filter.toLowerCase()
     const column = filters.find((item) => item.id === order)
     const key = order === "name" ? titleOf : column && (column.sort ?? column.value)
+
     return orderRows(
       rows.filter((row) =>
         (!range || Number(row.at) >= range[0] && Number(row.at) < range[1]) &&
@@ -170,7 +174,7 @@ export function Collection<Row extends DisplayRecord>(
           </div>
         </div>
       )}
-      {ai && <AiFilter columns={filters} close={() => setAi(false)} change={change} />}
+      {asking && <AiFilter columns={filters} close={() => setAsking(false)} change={change} />}
       <FilterBar {...props} />
       {records.length === 0 ?
         (

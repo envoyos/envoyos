@@ -1,3 +1,8 @@
+/**
+ * A list's rows as a table, a board or a timeline, grouped by the chosen column.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
@@ -23,9 +28,11 @@ function groupRecords<Row>(
   for (const row of rows) {
     const key = keyOfRow(row)
     const items = groups.get(key)
+
     if (items) items.push(row)
     else groups.set(key, [row])
   }
+
   return groups
 }
 
@@ -33,8 +40,10 @@ function Property<Row>({ row, column }: { row: Row; column: Column<Row> }) {
   const format = useFormat()
   const value = caption(row, column, format)
   const custom = column.render?.(row, value)
+
   if (custom !== undefined) return custom
   if (value === "—") return <span>—</span>
+
   return (
     <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate" title={value}>
       <FilterValue field={column} value={value} />
@@ -42,7 +51,12 @@ function Property<Row>({ row, column }: { row: Row; column: Column<Row> }) {
   )
 }
 
-/** @stability unstable */
+/**
+ * Render rows in the layout, grouping and visible columns that `settings` choose.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function RecordLayouts<Row extends DisplayRecord>(
   { listing, rows, columns, settings }: {
     listing: Listing<Row>
@@ -57,14 +71,14 @@ export function RecordLayouts<Row extends DisplayRecord>(
   const timeline = layout === "Timeline"
   const titleOf = listing.title ?? title
   const nameOf = listing.name ?? titleOf
-  const dimension = columns.find((c) => c.id === group)
+  const dimension = columns.find((column) => column.id === group)
   const lane = board
-    ? columns.find((c) => c.groupable && c.id === settings.rowGroup && c.id !== group)
+    ? columns.find((column) => column.groupable && column.id === settings.rowGroup && column.id !== group)
     : undefined
-  const properties = columns.filter((c) =>
-    !hidden.includes(c.id) && c.id !== group &&
-    c.id !== lane?.id &&
-    !rows.every((row) => c.value(row) === titleOf(row))
+  const properties = columns.filter((column) =>
+    !hidden.includes(column.id) && column.id !== group &&
+    column.id !== lane?.id &&
+    !rows.every((row) => column.value(row) === titleOf(row))
   )
   const link = (row: Row) => listing.link?.(row, href)
   const { Label, actions } = listing
@@ -77,6 +91,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
   }
   const inline = listing.inline || !listing.link
   const summaries = listing.summaries ?? true
+
   if (timeline && dimension) {
     return (
       <RecordTimeline
@@ -118,6 +133,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
     (row) => String(dimension?.value(row) ?? ""),
     board && settings.emptyColumns !== false ? dimension?.options : []
   )
+
   return (
     <div className={board ? "flex items-stretch gap-2 overflow-x-auto px-2 pb-6" : "px-3 pb-4 @min-[720px]:px-[22px]"}>
       {(board && settings.reverseColumns ? [...groups].reverse() : [...groups]).map(([key, items]) => (
@@ -143,7 +159,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
                 <TableHeader>
                   <TableRow>
                     <TableHead>{listing.heading ?? "Name"}</TableHead>
-                    {properties.map((c) => <TableHead key={c.id}>{c.label}</TableHead>)}
+                    {properties.map((column) => <TableHead key={column.id}>{column.label}</TableHead>)}
                     {actions && (
                       <TableHead className="sticky right-0 w-10">
                         <span className="sr-only">Actions</span>
@@ -165,9 +181,9 @@ export function RecordLayouts<Row extends DisplayRecord>(
                           </a>
                         )}
                       </TableCell>
-                      {properties.map((c) => (
-                        <TableCell label={c.label} className="text-fg-muted" key={c.id}>
-                          <Property row={row} column={c} />
+                      {properties.map((column) => (
+                        <TableCell label={column.label} className="text-fg-muted" key={column.id}>
+                          <Property row={row} column={column} />
                         </TableCell>
                       ))}
                       {actions && (
@@ -228,8 +244,8 @@ export function RecordLayouts<Row extends DisplayRecord>(
                           className={"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted " +
                             (board ? "mt-3" : "")}
                         >
-                          {properties.filter((c) => c.value(row) !== "").map((c) => (
-                            <Property key={c.id} column={c} row={row} />
+                          {properties.filter((column) => column.value(row) !== "").map((column) => (
+                            <Property key={column.id} column={column} row={row} />
                           ))}
                           {actions && (
                             <span className="ml-auto text-[13px] text-fg">

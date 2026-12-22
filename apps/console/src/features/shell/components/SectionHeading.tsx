@@ -11,13 +11,16 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator
 } from "@envoyos/ui/breadcrumb"
-
 import type { ReactNode } from "react"
+
 import type { Screen } from "../../../providers/ScreenContext.tsx"
 import type { Page } from "../model/pages.ts"
 import { pageInfo, parentOf } from "../model/sidebar.ts"
 
-/** @internal */
+/**
+ * The page heading with a breadcrumb back to the sidebar destination it belongs to.
+ * @internal
+ */
 export function SectionHeading({ page, parent, title, heading, href }: {
   page: Page
   parent: Page

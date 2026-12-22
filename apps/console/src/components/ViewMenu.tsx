@@ -1,3 +1,8 @@
+/**
+ * How filter values read in menus, chips and lists, so each field looks the same everywhere.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { AppIdentities, AppLabel, appName } from "@envoyos/react-host/AppLabel"
 import type { MenuOption } from "@envoyos/ui/filter-menu"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -30,6 +35,7 @@ function useFilterText() {
     if (statusFields.includes(label)) return statusLabel(value)
     if (label === "Application") return apps.get(value)?.name ?? appName(value)
     if (label === "Provider") return providerLabel(providerKind(field), value)
+
     return categoryFields.includes(label) ? humanize(value) : value
   }, [apps])
 }
@@ -48,6 +54,12 @@ export function useFilterOptions(field: FilterField) {
   )
 }
 
+/**
+ * One filter value as lists show it: a status mark, an app, a provider or plain text. Empty values render nothing.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function FilterValue({ field, value }: { field: FilterField; value: string }) {
   const text = useFilterText()
   if (!value) return null
@@ -63,6 +75,7 @@ export function FilterValue({ field, value }: { field: FilterField; value: strin
       </>
     )
   }
+
   return <span className="truncate">{text(field, value)}</span>
 }
 

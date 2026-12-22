@@ -81,8 +81,10 @@ export function humanize(value: string) {
   return text.split(/\s+/).map((word, index) => {
     const lower = word.toLowerCase()
     const abbreviation = abbreviations.get(lower)
+
     if (abbreviation) return abbreviation
     if (!index) return word.charAt(0).toUpperCase() + (word === word.toUpperCase() ? lower : word).slice(1)
+
     return lower
   }).join(" ")
 }

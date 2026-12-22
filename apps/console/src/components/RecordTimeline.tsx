@@ -1,3 +1,8 @@
+/**
+ * Records on a calendar axis, or grouped by hour on narrow screens.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
@@ -15,6 +20,7 @@ import { CalendarIcon, ChevronDownIcon, PanelLeftIcon, XIcon } from "@envoyos/ui
 import { useMediaQuery } from "@envoyos/ui/media-query"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { type ReactNode, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
+
 import type { Column } from "../lib/collection.ts"
 import { type DisplayRecord, keyedRows } from "../lib/displayRecord.ts"
 import { calendar, type Scale, scales } from "../lib/timeline.ts"
@@ -139,6 +145,7 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
   const items: ReadonlyArray<Item<Row>> = keyedRows(rows).map(({ row, key }) => {
     const at = field.value(row)
     const when = typeof at === "number" && at > 1e11 && at < 8.64e15 ? new Date(at) : undefined
+
     return { key, row, when, name: nameOf(row) }
   })
   const selected = items.find((item) => item.key === selection)
@@ -191,21 +198,26 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
   function centerOn(time: number, onlyIfOutside = false) {
     const container = scroll.current
     if (!container || !rail.current) return
-    const x = axis.offset(new Date(time))
+
+    const offset = axis.offset(new Date(time))
     const width = container.clientWidth - rail.current.offsetWidth
-    const visibleX = x - container.scrollLeft
+    const visibleX = offset - container.scrollLeft
+
     if (onlyIfOutside && visibleX > 14 && visibleX < width - 14) return
-    if (x < width / 2 || x > axis.width - width / 2) setCenter(time)
-    else container.scrollLeft = x - width / 2
+
+    if (offset < width / 2 || offset > axis.width - width / 2) setCenter(time)
+    else container.scrollLeft = offset - width / 2
   }
 
   const recenter = useEffectEvent(() => centerOn(center))
   useLayoutEffect(() => {
     const container = scroll.current
     if (!container) return
+
     recenter()
     const resize = new ResizeObserver(() => recenter())
     resize.observe(container)
+
     return () => resize.disconnect()
   }, [axis, compact])
 
@@ -268,6 +280,7 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
                 aria-pressed={!!selected}
                 onClick={(event) => {
                   if (selected) return close()
+
                   lastRow.current = event.currentTarget
                   select(items[0]?.key)
                 }}

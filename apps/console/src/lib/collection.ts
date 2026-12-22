@@ -6,16 +6,44 @@
 import type { Format } from "@envoyos/ui/format"
 import { Schema } from "effect"
 import type { ReactNode } from "react"
+
 import { display } from "./displayValue.ts"
 
+/**
+ * The saved filters of a list: rules on columns, matched all together or any one of them.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const ruleSet = Schema.Struct({
   any: Schema.Boolean,
   rules: Schema.Array(
     Schema.Struct({ field: Schema.String, exclude: Schema.Boolean, values: Schema.Array(Schema.String) })
   )
 })
+
+/**
+ * The decoded filters of a list.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Conditions = typeof ruleSet.Type
+
+/**
+ * One filter: a column, the values it matches and whether it excludes them.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Rule = Conditions["rules"][number]
+
+/**
+ * No filters, so every row matches.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const empty: Conditions = { any: false, rules: [] }
 
 /**
@@ -78,8 +106,10 @@ export function describe<Row>(
   return columns.flatMap((column) => {
     const values = rows.map(column.value).filter((value) => value !== "")
     if (!values.length) return []
+
     const date = values.some(timestamp)
     const options = column.id === "text" ? [] : [...new Set(values.map(String))]
+
     return [{
       ...column,
       date,
@@ -89,6 +119,12 @@ export function describe<Row>(
   })
 }
 
+/**
+ * The relative date ranges a date filter offers, from today back to the past year.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const periods = [
   "Today",
   "Yesterday",
@@ -99,12 +135,19 @@ export const periods = [
   "Past 6 months",
   "Past year"
 ]
-/** @stability unstable */
+
+/**
+ * Whether a Unix millisecond time falls in a period: one of `periods` or a `from/to` date range in local days.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export function within(value: number, period: string, now: Date) {
   const start = new Date(now)
   start.setHours(0, 0, 0, 0)
   const end = new Date(start)
   end.setDate(end.getDate() + 1)
+
   if (period === "Yesterday") {
     end.setDate(end.getDate() - 1)
     start.setDate(start.getDate() - 1)
@@ -112,7 +155,7 @@ export function within(value: number, period: string, now: Date) {
   else if (period === "Past week") start.setDate(start.getDate() - 6)
   else if (period.includes("month") || period === "Past year") {
     const day = start.getDate()
-    start.setMonth(start.getMonth() - (period === "Past year" ? 12 : parseInt(period.split(" ")[1]!, 10) || 1), 1)
+    start.setMonth(start.getMonth() - (period === "Past year" ? 12 : parseInt(period.split(" ")[1], 10) || 1), 1)
     const last = new Date(start.getFullYear(), start.getMonth() + 1, 0)
     start.setDate(Math.min(day, last.getDate()))
   } else if (period !== "Today") {
@@ -120,10 +163,16 @@ export function within(value: number, period: string, now: Date) {
     return (!from || value >= new Date(from + "T00:00:00").getTime()) &&
       (!to || value <= new Date(to + "T23:59:59.999").getTime())
   }
+
   return value >= start.getTime() && value < end.getTime()
 }
 
-/** @stability unstable */
+/**
+ * Whether a row passes the filters. Text rules match substrings, date rules match periods and the rest match exactly.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export function matchesRules<Row>(
   row: Row,
   conditions: Conditions,
@@ -133,37 +182,55 @@ export function matchesRules<Row>(
   const match = (rule: Rule) => {
     const column = columns.find((item) => item.id === rule.field)
     const value = column ? column.value(row) : ""
+
     if (rule.field === "text") {
       return rule.exclude !== rule.values.some((item) => String(value).toLowerCase().includes(item.toLowerCase()))
     }
+
     return rule.exclude !==
       rule.values.some((item) =>
         column?.date ? typeof value === "number" && within(value, item, now) : String(value) === item
       )
   }
+
   return !conditions.rules.length || (conditions.any ? conditions.rules.some(match) : conditions.rules.every(match))
 }
 
-/** @stability unstable */
+/**
+ * Sort rows in place by `key`, with empty values last in either direction and numbers in numeric order.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
 export function orderRows<Row>(
   rows: Array<Row>,
   key: ((row: Row) => string | number) | undefined,
   descending: boolean
 ) {
   if (!key) return rows
+
   return rows.sort((left, right) => {
-    const a = key(left), b = key(right)
-    if (a === "" || b === "") return Number(a === "") - Number(b === "")
+    const first = key(left)
+    const second = key(right)
+
+    if (first === "" || second === "") return Number(first === "") - Number(second === "")
+
     return (descending ? -1 : 1) *
-      (typeof a === "number" && typeof b === "number"
-        ? a - b
-        : String(a).localeCompare(String(b), undefined, { numeric: true }))
+      (typeof first === "number" && typeof second === "number"
+        ? first - second
+        : String(first).localeCompare(String(second), undefined, { numeric: true }))
   })
 }
 
-/** @stability unstable */
+/**
+ * A cell's text: the column's own format, the shared display rules, or a dash when the value is empty.
+ * @stability unstable
+ * @category presentation
+ * @since 0.0.1
+ */
 export function caption<Row>(row: Row, column: Column<Row>, format: Format) {
   const value = column.value(row)
   if (value === "") return "—"
+
   return column.format ? column.format(value, format, row) : display(column.id, value, format)
 }

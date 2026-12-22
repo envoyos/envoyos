@@ -7,7 +7,10 @@ import { useAtomMount, useAtomValue } from "@envoyos/react/Runtime"
 
 import { liveAtom, liveStatusAtom } from "../atoms/live.ts"
 
-/** @internal */
+/**
+ * Keep the live subscription for `principal` open and say so while it reconnects.
+ * @internal
+ */
 export function LiveUpdates({ principal }: { principal: string }) {
   useAtomMount(liveAtom(principal))
   const status = useAtomValue(liveStatusAtom)

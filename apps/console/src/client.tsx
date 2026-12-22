@@ -19,7 +19,10 @@ import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
 import { type Scenario, scenarios } from "./preview/scenarios.ts"
 
 initializeTheme("account")
-const container = document.getElementById("root")!
+
+const container = document.getElementById("root")
+if (!container) throw new Error("index.html has no #root element")
+
 const root = createRoot(container)
 const setupLink = /^\/applications\/[a-z0-9-]+$/.test(location.pathname) &&
   /^#setup=[a-f0-9-]{36}$/.test(location.hash)
@@ -46,6 +49,7 @@ function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
   if (owner === undefined || setup) {
     return opening
   }
+
   return fallback ?? <Denied />
 }
 
@@ -70,6 +74,7 @@ const start = Effect.gen(function*() {
     const { start } = yield* Effect.tryPromise(() => import("./preview/root.tsx"))
     root.unmount()
     start(container, scenario)
+
     return
   }
 

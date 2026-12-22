@@ -19,6 +19,7 @@ function useHiddenEdges(strip: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = strip.current
     if (!element) return undefined
+
     const measure = () => {
       const start = element.scrollLeft > 1
       const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
@@ -27,6 +28,7 @@ function useHiddenEdges(strip: RefObject<HTMLElement | null>) {
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     element.addEventListener("scroll", measure, { passive: true })
+
     return () => {
       observer.disconnect()
       element.removeEventListener("scroll", measure)
@@ -47,6 +49,7 @@ function Links({ label, tabs, compact = false }: {
   useLayoutEffect(() => {
     strip.current?.querySelector("[aria-current]")?.scrollIntoView({ inline: "nearest", block: "nearest" })
   }, [selected])
+
   return (
     <nav
       ref={strip}
@@ -74,7 +77,10 @@ function Links({ label, tabs, compact = false }: {
   )
 }
 
-/** @internal */
+/**
+ * The tabs between the pages of the current section. Settings and the Console section have none.
+ * @internal
+ */
 export function SectionTabs({ page, href, params }: {
   page: Page
   href: Screen["href"]
@@ -82,6 +88,7 @@ export function SectionTabs({ page, href, params }: {
 }) {
   const [section, group] = sectionOf(page)
   if (settingsPages.has(page) || section === "Console") return null
+
   const link = (key: Page) => href(key, "", "")
   const folder = params.get("folder") ?? ""
   const main = pageDefinitions[page].tab ?? page

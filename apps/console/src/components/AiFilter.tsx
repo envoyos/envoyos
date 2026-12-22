@@ -1,3 +1,8 @@
+/**
+ * Turn a question in plain words into list filters, checked against the list's columns before they apply.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -21,8 +26,9 @@ import { failureTag } from "../lib/failureMessage.ts"
 function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions | undefined {
   const rules = []
   for (const rule of input.rules) {
-    const column = columns.find((c) => c.id === rule.field)
+    const column = columns.find((item) => item.id === rule.field)
     if (!column) return
+
     const values = []
     for (const item of rule.values) {
       const value = item.trim()
@@ -30,7 +36,7 @@ function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions
       if (column.date && /^\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/.test(value)) {
         const days = value.split("/")
         if (
-          days[0]! > days[1]! ||
+          days[0] > days[1] ||
           days.some((day) => !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)
         ) return
         values.push(value)
@@ -38,16 +44,23 @@ function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions
       }
       const option = column.id === "text"
         ? value
-        : (column.date ? periods : column.options).find((v) => v.toLowerCase() === value.toLowerCase())
+        : (column.date ? periods : column.options).find((option) => option.toLowerCase() === value.toLowerCase())
       if (!option) return
+
       values.push(option)
     }
     rules.push({ ...rule, values })
   }
+
   return rules.length ? { any: input.any, rules } : undefined
 }
 
-/** @stability unstable */
+/**
+ * A dialog that asks for filters in plain words and applies the suggestion once it names only known columns and values.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function AiFilter(
   { columns, change, close }: { columns: ReadonlyArray<Facts>; change: (next: Conditions) => void; close: () => void }
 ) {
@@ -66,19 +79,20 @@ export function AiFilter(
     >
       <DialogContent>
         <form
-          onSubmit={(e) => {
-            e.preventDefault()
+          onSubmit={(event) => {
+            event.preventDefault()
             if (!question.trim() || result.waiting) return
             if (next) {
               change(next)
               close()
+
               return
             }
             void submit({
               key: crypto.randomUUID(),
               question: question.trim(),
-              fields: columns.map((c) => c.id),
-              dates: columns.filter((c) => c.date).map((c) => c.id)
+              fields: columns.map((item) => item.id),
+              dates: columns.filter((item) => item.date).map((item) => item.id)
             })
           }}
         >
@@ -96,8 +110,8 @@ export function AiFilter(
               placeholder="Show items from yesterday"
               value={question}
               disabled={result.waiting}
-              onChange={(e) => {
-                edit(e.target.value)
+              onChange={(event) => {
+                edit(event.target.value)
                 reset()
               }}
             />
@@ -124,7 +138,7 @@ export function AiFilter(
                 <span className="text-fg-muted">Replace current filters and match {next.any ? "any" : "all"}</span>
                 {next.rules.map((rule) => (
                   <div key={rule.field} className="wrap-anywhere">
-                    {columns.find((c) => c.id === rule.field)?.label} {rule.exclude ? "is not" : "is"}{" "}
+                    {columns.find((item) => item.id === rule.field)?.label} {rule.exclude ? "is not" : "is"}{" "}
                     {rule.values.join(", ")}
                   </div>
                 ))}

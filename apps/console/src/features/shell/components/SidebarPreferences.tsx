@@ -7,14 +7,16 @@ import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { CaretRightIcon, EyeIcon, EyeOffIcon, StarIcon, X } from "@envoyos/ui/icons"
+import { ReorderList } from "@envoyos/ui/reorder-list"
 import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
 
-import { ReorderList } from "@envoyos/ui/reorder-list"
 import type { useSidebar } from "../hooks/useSidebar.ts"
 
 /**
+ * The dialog that reorders, hides and pins sidebar pages for the account.
  * @stability unstable
+ * @category components
  * @since 0.0.1
  */
 export function SidebarPreferences({ open, setOpen, sidebar }: {
@@ -72,13 +74,13 @@ export function SidebarPreferences({ open, setOpen, sidebar }: {
               change={(next) => setOrder(next.join(","))}
             >
               {(name, handle) => {
-                const { entries } = sections.find((section) => section.name === name)!
+                const entries = sections.find((section) => section.name === name)?.entries ?? []
+                const byKey = new Map(entries.map((entry) => [entry[0], entry]))
                 const matches = entries.filter(([, label]) =>
                   name.toLowerCase().includes(query) || label.toLowerCase().includes(query)
                 )
                 const open = !!query || opened.includes(name)
 
-                const entry = (id: string) => entries.find(([key]) => key === id)!
                 return (
                   <div className="py-0.5">
                     <div className="flex items-center gap-1 rounded-md px-1 hover:bg-hover">
@@ -101,12 +103,16 @@ export function SidebarPreferences({ open, setOpen, sidebar }: {
                           label={name + " pages"}
                           values={matches.map(([id]) => id)}
                           change={(next) => movePages(name, next)}
-                          name={(id) => entry(id)[1]}
+                          name={(id) => byKey.get(id)?.[1] ?? id}
                         >
                           {(id, grip) => {
-                            const [key, label, Icon] = entry(id)
+                            const entry = byKey.get(id)
+                            if (!entry) return null
+
+                            const [key, label, Icon] = entry
                             const pinned = favorites.includes(key)
                             const shown = visible.includes(key)
+
                             return (
                               <div className="flex h-9 items-center gap-1 rounded-md px-1 hover:bg-hover">
                                 {!query && grip}

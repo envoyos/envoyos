@@ -36,7 +36,10 @@ export function useSidebar(preview: boolean, href: Screen["href"]) {
   }
 
   function movePages(group: string, next: Array<string>) {
-    if (group === "Favorites") return store(next.map((key) => shortcuts.find((item) => item.key === key)!))
+    if (group === "Favorites") {
+      return store(next.flatMap((key) => shortcuts.filter((item) => item.key === key)))
+    }
+
     setPageOrder(
       layout.flatMap(({ name, entries }) =>
         name === "Favorites" ? [] : name === group ? next : entries.map(([key]) => key)

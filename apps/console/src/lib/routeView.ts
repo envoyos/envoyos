@@ -90,5 +90,6 @@ export function parseRoute(current: string, page: Page) {
       : {}),
     mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"
   }
+
   return { url, params, page, name: definition.label, view }
 }

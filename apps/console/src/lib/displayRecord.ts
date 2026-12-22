@@ -43,6 +43,7 @@ export function title(row: DisplayRecord) {
     row.app,
     row.id
   ].find((value) => typeof value === "string" && value.trim() || typeof value === "number")
+
   return String(label ?? "—")
 }
 
@@ -58,6 +59,7 @@ export function keyedRows<Row extends DisplayRecord>(rows: ReadonlyArray<Row>) {
     const id = keyOf(row)
     const occurrence = seen.get(id) ?? 0
     seen.set(id, occurrence + 1)
+
     return { row, key: occurrence + "/" + id }
   })
 }
@@ -83,6 +85,7 @@ export function state(row: DisplayRecord) {
   if (row.state === "reauthorize") return "Needs reconnecting"
   if (row.state === "active" && row.health === "degraded") return "Degraded"
   if (row.online === false) return "Offline"
+
   return String(
     row.status ?? row.health ?? row.state ?? row.outcome ?? row.decision ?? row.severity ?? row.freshness ??
       (row.online || row.confirmed || row.paused === false ? "Active" : "")

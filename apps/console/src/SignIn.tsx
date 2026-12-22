@@ -8,7 +8,10 @@ import { installation, origins } from "@envoyos/react/Branding"
 
 import { rememberSetup } from "./features/connections/model/setupReturn.ts"
 
-/** @internal */
+/**
+ * The sign-in page. It carries a pending MCP consent request through the sign-in.
+ * @internal
+ */
 export function SignIn({ preview, setupLink }: { preview: boolean; setupLink: boolean }) {
   const origin = origins("app").api
   const consoleName = installation?.apps.console?.name ?? "Console"

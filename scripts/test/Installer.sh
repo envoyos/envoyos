@@ -12,7 +12,7 @@ RELEASE_PUBLIC_KEY="$(openssl pkey -in "$output/test.key" -pubout)" \
   RELEASE_SIGNING_KEY="$(cat "$output/test.key")" \
   node --conditions=workspace-source scripts/distribution/Artifacts.ts
 
-export HOME="$PWD/$output"
+export HOME="$(cd "$output" && pwd)"
 export PATH="$HOME:$PATH"
 cat >"$HOME/curl" <<'CURL'
 #!/bin/sh

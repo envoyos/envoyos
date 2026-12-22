@@ -1,3 +1,6 @@
+/**
+ * Tests dollar parsing and microdollar conversion for AI budgets.
+ */
 import { assert, describe, it } from "@effect/vitest"
 
 import { isMoney, microdollars } from "../../src/features/intelligence/model/spend.ts"

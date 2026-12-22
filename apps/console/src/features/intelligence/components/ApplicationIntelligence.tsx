@@ -33,6 +33,7 @@ export function ApplicationIntelligence({ app }: { app: string }) {
   const refreshModels = useAtomRefresh(profilesAtom)
   const usage = useAtomValue(costsAtom(30))
   const refreshUsage = useAtomRefresh(costsAtom(30))
+
   const assignments = AsyncResult.isSuccess(models)
     ? models.value.flatMap((profile) =>
       (profile.roles ?? []).filter((item) => item.app === app).map((item) => ({ role: item.role, profile }))
@@ -43,6 +44,7 @@ export function ApplicationIntelligence({ app }: { app: string }) {
   )
   const query = "&app=" + encodeURIComponent(app)
   const action = buttonVariants({ variant: "secondary", size: "sm" })
+
   return (
     <div className="grid min-w-0 items-start gap-4 @min-[720px]:grid-cols-2">
       <ApplicationPanel

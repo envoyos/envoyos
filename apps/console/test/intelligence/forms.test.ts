@@ -1,3 +1,6 @@
+/**
+ * Tests the provider and model test forms.
+ */
 import { assert, it } from "@effect/vitest"
 import { profile } from "@envoyos/protocol/ai/Profiles"
 import { Redacted, Schema } from "effect"

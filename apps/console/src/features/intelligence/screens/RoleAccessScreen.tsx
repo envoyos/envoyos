@@ -50,9 +50,11 @@ function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type>
   const discovered = useAtomValue(rolesAtom)
   const refreshRoles = useAtomRefresh(rolesAtom)
   const budgets = useAtomValue(budgetsAtom)
+
   const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
   const apps = [...new Set([...applications.map((item) => item.id), "system"])]
-  const app = applications.find((item) => item.id === requested || item.slug === requested)?.id ?? requested ?? apps[0]!
+  const app = applications.find((item) => item.id === requested || item.slug === requested)?.id ?? requested ??
+    apps[0] ?? "system"
   const selectedApp = applications.find((item) => item.id === app)
 
   if (result._tag === "Initial") return <RoleAccessSkeleton />
@@ -109,6 +111,7 @@ function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type>
             value={app}
             render={(id) => {
               const item = applications.find((application) => application.id === id)
+
               return item?.installation ? item.name : <AppLabel app={id} />
             }}
             change={(value) => router.history.push(href("ai-access") + "&app=" + encodeURIComponent(value))}

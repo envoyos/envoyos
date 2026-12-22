@@ -1,3 +1,8 @@
+/**
+ * Filter AI usage by application, role, provider, model or agent.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Button } from "@envoyos/ui/button"
 import {
   DropdownMenu,
@@ -12,17 +17,12 @@ import {
 import { SlidersHorizontalIcon, X } from "@envoyos/ui/icons"
 import { useMediaQuery } from "@envoyos/ui/media-query"
 
-import { dimensions, usageLabel } from "../model/spend.ts"
+import { dimensionLabels, dimensions, usageLabel } from "../model/spend.ts"
 
 /**
- * The label for each usage dimension.
- * @stability unstable
- * @category models
- * @since 0.0.1
+ * The chips for active usage filters and the menu that picks a value for each dimension.
+ * @internal
  */
-export const groups = { app: "Application", role: "Role", provider: "Provider", model: "Model", agent: "Agent" }
-
-/** @internal */
 export function UsageFilters({ rows, names, filters, change }: {
   rows: ReadonlyArray<{ readonly [Key in typeof dimensions[number]]?: string | null }>
   names: ReadonlyMap<string, string>
@@ -38,14 +38,16 @@ export function UsageFilters({ rows, names, filters, change }: {
       {dimensions.map((key) => {
         const value = filters[key]
         if (!value) return null
+
         const name = label(key, value)
+
         return (
           <Button
             key={key}
             size="sm"
             variant="secondary"
             className="max-w-52"
-            aria-label={"Remove " + groups[key].toLowerCase() + " filter, " + name}
+            aria-label={"Remove " + dimensionLabels[key].toLowerCase() + " filter, " + name}
             onClick={() => change(key, "")}
           >
             <span className="truncate">{name}</span>
@@ -61,17 +63,18 @@ export function UsageFilters({ rows, names, filters, change }: {
           {dimensions.map((key) => {
             const options = new Set(rows.flatMap((row) => row[key] ? [row[key]] : []))
             if (!options.size) return null
+
             return (
               <DropdownMenuSub key={key}>
-                <DropdownMenuSubTrigger>{groups[key]}</DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger>{dimensionLabels[key]}</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-44 data-[presentation=popover]:max-w-72">
                   <DropdownMenuRadioGroup
-                    aria-label={groups[key]}
+                    aria-label={dimensionLabels[key]}
                     value={filters[key] ?? ""}
                     onValueChange={(value) => change(key, value ?? "")}
                   >
                     <DropdownMenuRadioItem value="" closeOnSelect>
-                      {"All " + groups[key].toLowerCase() + "s"}
+                      {"All " + dimensionLabels[key].toLowerCase() + "s"}
                     </DropdownMenuRadioItem>
                     {[...options].map((value) => (
                       <DropdownMenuRadioItem key={value} value={value} closeOnSelect>

@@ -33,6 +33,7 @@ export function McpClientSetup({ request }: { request: string }) {
   const refreshTools = useAtomRefresh(mcpCatalogueAtom)
   const bindings = useAtomValue(agentBindingsAtom)
   const refreshBindings = useAtomRefresh(agentBindingsAtom)
+
   const unavailable = AsyncResult.isFailure(catalogue) || AsyncResult.isFailure(bindings)
   const loading = AsyncResult.isInitial(catalogue) || AsyncResult.isInitial(bindings)
   const catalogueItems = AsyncResult.isSuccess(catalogue) ? catalogue.value : undefined

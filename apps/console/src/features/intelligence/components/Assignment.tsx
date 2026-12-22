@@ -43,7 +43,10 @@ function profileOption(profiles: ReadonlyArray<typeof profile.Type>, id: string)
   )
 }
 
-/** @internal */
+/**
+ * Assigns a model profile to one app role, with its fallback, processing permissions and budget.
+ * @internal
+ */
 export function Assignment(
   { app, role, profiles, draft, declaration, budgets }: {
     app: string
@@ -56,11 +59,13 @@ export function Assignment(
 ) {
   const { notify } = useScreen()
   const format = useFormat()
+
   const current = draft
     ? undefined
     : profiles.find((item) => item.roles?.some((grant) => grant.app === app && grant.role === role))
   const grant = current?.roles?.find((item) => item.app === app && item.role === role)
   const assign = useWrite(assignRole)
+
   const optionsFor = (name: string) =>
     profiles.filter((item) =>
       item.enabled && supports(item, app, name) &&
@@ -87,11 +92,13 @@ export function Assignment(
     onSubmit: ({ value }) =>
       assign.submit(Schema.decodeSync(schema)(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify(value.profile ? "Role assigned" : "Access revoked")
         draft?.cancel()
       })
   })
   const values = useStore(form.store, (state) => state.values)
+
   const name = values.profile
   const fallback = values.fallback
   const required = declaration ?? workloads.find((item) => item.app === app && item.role === values.role)
@@ -111,11 +118,13 @@ export function Assignment(
   )
   const action = draft || name ? "Save" : "Revoke"
   const [expanded, setExpanded] = useState(false)
+
   const editing = !!draft || !unchanged
   const showSettings = !!primary && (expanded || editing || restricted)
 
   function cancel() {
     if (draft) return draft.cancel()
+
     form.reset()
     setExpanded(false)
   }
@@ -238,6 +247,7 @@ export function Assignment(
               options={["", ...options.filter((option) => option !== name)]}
               change={(value) => {
                 if (value === fallback) return
+
                 choose(name, value)
               }}
             />

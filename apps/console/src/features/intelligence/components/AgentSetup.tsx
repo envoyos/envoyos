@@ -34,7 +34,10 @@ import { AgentForm } from "./AgentForm.tsx"
 
 type Agent = typeof AgentSummary.Type
 
-/** @internal */
+/**
+ * Picks an app and template, then opens the agent form to create or edit an agent.
+ * @internal
+ */
 export function AgentSetup({ current, close }: { current?: Agent; close: () => void }) {
   const { view } = useScreen()
   const apps = useAtomValue(agentSetupAtom)
@@ -43,9 +46,11 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
   const refreshApps = useAtomRefresh(agentSetupAtom)
   const refreshModels = useAtomRefresh(profilesAtom)
   const refreshBindings = useAtomRefresh(agentBindingsAtom)
+
   const [selected, setSelected] = useState("")
   const [start, setStart] = useState<string>()
   const [saving, setSaving] = useState(false)
+
   const choices = AsyncResult.isSuccess(apps) ? apps.value : []
   const app = choices.find((item) => item.id === (current?.app ?? (selected || view.app || choices[0]?.id)))
   const initial = current?.definition
@@ -160,7 +165,10 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
   )
 }
 
-/** @internal */
+/**
+ * Confirms and revokes an agent, which stops its future runs.
+ * @internal
+ */
 export function RevokeAgent({ agent, close }: { agent: Agent; close: () => void }) {
   const { notify } = useScreen()
   const revoke = useWrite(revokeAgent(agent.id))

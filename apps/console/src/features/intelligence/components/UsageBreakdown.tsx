@@ -21,7 +21,10 @@ export type UsageShare =
   & { readonly id: string; readonly title: string; readonly app?: string }
   & Readonly<Record<Metric | "outstanding", number>>
 
-/** @internal */
+/**
+ * Ranks each group's share of the selected metric as a bar list.
+ * @internal
+ */
 export function UsageBreakdown({ rows, group, metric, label }: {
   rows: ReadonlyArray<UsageShare>
   group: string
@@ -30,6 +33,7 @@ export function UsageBreakdown({ rows, group, metric, label }: {
 }) {
   const format = useFormat()
   const [expanded, setExpanded] = useState(false)
+
   const total = rows.reduce((sum, row) => sum + row[metric], 0)
   if (!rows.length) return null
   return (
@@ -46,6 +50,7 @@ export function UsageBreakdown({ rows, group, metric, label }: {
           {(expanded ? rows : rows.slice(0, 8)).map((row) => {
             const value = row[metric]
             const share = total ? value / total : 0
+
             return (
               <TableRow key={row.id}>
                 <th

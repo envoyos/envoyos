@@ -48,6 +48,7 @@ const settleAfter = 660000
 export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> }) {
   const format = useFormat()
   const [selected, setSelected] = useState<Request>()
+
   const unresolved = requests.filter((row) =>
     row.cost === null && (row.state !== "running" || row.started + settleAfter <= Date.now())
   )
@@ -74,7 +75,7 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> })
                 variant="secondary"
                 size="sm"
                 aria-label={"Review " + label}
-                onClick={() => setSelected(unresolved[0]!)}
+                onClick={() => setSelected(unresolved[0])}
               >
                 Review
               </Button>
@@ -116,6 +117,7 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
     onSubmit: ({ value }) =>
       settle.submit(Schema.decodeSync(chargeReviewForm)(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Charge confirmed")
         close()
       })

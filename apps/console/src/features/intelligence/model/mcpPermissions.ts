@@ -15,7 +15,10 @@ type McpGrant = typeof mcpRegistration.Type["grants"][number]
 
 const bindingId = Schema.decodeUnknownOption(BindingId)
 
-/** @internal */
+/**
+ * The tools, resources, prompts and skills of each app release, keyed by app, revision and name so consent stays pinned to the release the owner reviewed.
+ * @internal
+ */
 export function applicationPermissions(rows: ReadonlyArray<typeof CatalogueItem.Type>) {
   return rows.map(({ app, name, revision, kind, description, access }) => ({
     key: app + "/" + revision + "/" + name,
@@ -29,7 +32,10 @@ export function applicationPermissions(rows: ReadonlyArray<typeof CatalogueItem.
   }))
 }
 
-/** @internal */
+/**
+ * The operations of each active account binding, keyed by binding, revision, target and operation. Bindings with an invalid ID are left out.
+ * @internal
+ */
 export function connectedPermissions(rows: ReadonlyArray<AgentBinding>) {
   return rows.flatMap(({ id, app, revision, target, active, operations }) =>
     !active ? [] : Option.match(bindingId(id), {
@@ -44,8 +50,14 @@ export function connectedPermissions(rows: ReadonlyArray<AgentBinding>) {
   )
 }
 
-/** @internal */
+/**
+ * One app release permission an MCP client can be granted.
+ * @internal
+ */
 export type AppPermission = ReturnType<typeof applicationPermissions>[number]
 
-/** @internal */
+/**
+ * One account binding operation an MCP client can be granted.
+ * @internal
+ */
 export type ConnectedPermission = ReturnType<typeof connectedPermissions>[number]

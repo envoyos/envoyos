@@ -33,6 +33,7 @@ import { mcpList } from "../model/listings.ts"
  */
 export function McpScreen() {
   const search = useRouterState({ select: (state) => state.location.searchStr })
+
   const request = new URLSearchParams(search).get("authorize")
   if (request === null) return <McpDashboard />
 
@@ -95,6 +96,7 @@ function Clients() {
               ...mcpList,
               actions: (row) => {
                 const item = byId.get(String(row.id))
+
                 return item && <ClientActions client={item} />
               }
             }}
@@ -125,6 +127,7 @@ function Sessions() {
               ...mcpList,
               actions: (row) => {
                 const item = byId.get(String(row.id))
+
                 return item && <SessionActions session={item} label={item.name + " session"} />
               }
             }}

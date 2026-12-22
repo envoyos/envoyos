@@ -1,3 +1,6 @@
+/**
+ * Tests how MCP consent pins app and account permissions.
+ */
 import { assert, describe, it } from "@effect/vitest"
 
 import type { AgentBinding } from "../../src/features/intelligence/model/agentAccess.ts"
@@ -5,17 +8,19 @@ import { applicationPermissions, connectedPermissions } from "../../src/features
 
 const binding = "5a3b8f62-6f0c-4a1d-9d43-0f1b2c3d4e5f"
 
+const gmail: AgentBinding = {
+  id: binding,
+  app: "journal",
+  slot: "inbox",
+  provider: "google",
+  target: "owner@example.com",
+  revision: 3,
+  active: true,
+  operations: ["google.gmail.messages.list", "google.gmail.drafts.create"]
+}
+
 const bindings: ReadonlyArray<AgentBinding> = [
-  {
-    id: binding,
-    app: "journal",
-    slot: "inbox",
-    provider: "google",
-    target: "owner@example.com",
-    revision: 3,
-    active: true,
-    operations: ["google.gmail.messages.list", "google.gmail.drafts.create"]
-  },
+  gmail,
   {
     id: "6b4c9a73-7a1d-4b2e-8e54-1a2c3d4e5f60",
     app: "journal",
@@ -51,7 +56,7 @@ describe("MCP permissions", () => {
 
   it("keys each grant by binding, revision, target and operation", () => {
     const keys = connectedPermissions(bindings).map(({ key }) => key)
-    const changed = connectedPermissions([{ ...bindings[0]!, revision: 4 }]).map(({ key }) => key)
+    const changed = connectedPermissions([{ ...gmail, revision: 4 }]).map(({ key }) => key)
 
     assert.strictEqual(new Set(keys).size, keys.length)
     assert.isFalse(changed.some((key) => keys.includes(key)))

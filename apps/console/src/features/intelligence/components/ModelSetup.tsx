@@ -110,6 +110,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
   const save = useWrite(saveProfile(current?.name ?? ""))
   const connections = useAtomValue(providersAtom)
   const catalog = useAtomValue(catalogAtom)
+
   const choices = AsyncResult.isSuccess(connections) ? connections.value : []
   const [selected, select] = useState(
     current?.connection ?? current?.integration ?? (current?.provider === "ollama" ? "ollama" : "")
@@ -124,10 +125,12 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
   const local = provider === "ollama"
   const custom = provider === "compatible"
   const installed = useAtomValue(localModelsAtom(local))
+
   const entries = AsyncResult.isSuccess(catalog) ? catalog.value : []
   const options = local
     ? (AsyncResult.isSuccess(installed) ? installed.value : [])
     : entries.filter((item) => item.provider === provider).map((item) => item.model)
+
   const sourceFailed = local ? AsyncResult.isFailure(installed) : AsyncResult.isFailure(catalog)
   const loadingProvider = AsyncResult.isInitial(connections)
   const loadingModel = loadingProvider ||
@@ -137,12 +140,14 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
     : sourceFailed
     ? "Models unavailable"
     : "No models found"
+
   const entryFor = (model: string) => provider ? catalogModel(entries, provider, model.trim()) : undefined
   const sameAs = (model: string) => current?.provider === provider && current?.model === model
 
   const [model, setModel] = useState(current?.model ?? "")
   // The connection lives outside the form, so its error shows once the owner tries to save.
   const [attempted, attempt] = useState(false)
+
   const chosen = model || (custom ? "" : options[0] ?? "")
   const entry = entryFor(chosen)
   const same = sameAs(chosen)
@@ -169,6 +174,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
     dimension: current?.dimension === undefined ? "" : String(current.dimension),
     ...capabilities(current, same, entry)
   }
+
   const form = useForm({
     defaultValues,
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
@@ -225,6 +231,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
           onSubmit={(event) => {
             event.preventDefault()
             attempt(true)
+
             if (!loadingModel && provider) void form.handleSubmit()
           }}
         >

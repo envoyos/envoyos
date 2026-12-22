@@ -25,6 +25,7 @@ function dollars(column: Column<DisplayRecord>): Column<DisplayRecord> {
     ...column,
     value: (row) => {
       const value = column.value(row)
+
       return typeof value === "number" ? format.money(value, { exact: true }) : value
     }
   }

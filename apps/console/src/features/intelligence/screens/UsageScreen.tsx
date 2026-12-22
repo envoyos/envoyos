@@ -21,10 +21,10 @@ import { costsAtom, rangeStart, requestLimit, requestsAtom, type UsageRange, usa
 import { ChargeReview } from "../components/ChargeReview.tsx"
 import { UsageBreakdown, type UsageShare } from "../components/UsageBreakdown.tsx"
 import { type CostLine, type Metric, UsageChart } from "../components/UsageChart.tsx"
-import { groups, UsageFilters } from "../components/UsageFilters.tsx"
+import { UsageFilters } from "../components/UsageFilters.tsx"
 import { UsageSkeleton } from "../components/UsageSkeleton.tsx"
 import { requestList, usageList } from "../model/listings.ts"
-import { dimensions, usageLabel } from "../model/spend.ts"
+import { dimensionLabels, dimensions, usageLabel } from "../model/spend.ts"
 
 type Filters = { readonly [Key in typeof dimensions[number]]?: string | null | undefined }
 
@@ -36,15 +36,17 @@ const matches = (filters: Filters) => (row: { readonly [Key in typeof dimensions
   dimensions.every((key) => !filters[key] || row[key] === filters[key])
 
 function breakdown(rows: ReadonlyArray<CostLine>, group: string, metric: Metric): Array<UsageShare> {
-  const key = dimensions.find((key) => groups[key] === group) ?? "app"
+  const key = dimensions.find((dimension) => dimensionLabels[dimension] === group) ?? "app"
   const totals = new Map<string, Record<typeof counted[number], number>>()
+
   for (const row of rows) {
     const name = row[key] ?? "Unassigned"
     const item = totals.get(name) ?? { tokens: 0, input: 0, output: 0, cached: 0, requests: 0, cost: 0, outstanding: 0 }
     for (const field of counted) item[field] += row[field]
     totals.set(name, item)
   }
-  return [...totals].sort(([, a], [, b]) => b[metric] - a[metric]).map(([title, counts]) => ({
+
+  return [...totals].sort(([, left], [, right]) => right[metric] - left[metric]).map(([title, counts]) => ({
     title: usageLabel(key, title),
     id: title,
     ...(key === "app" ? { app: title } : {}),
@@ -92,14 +94,18 @@ function Performance({ days }: { days: UsageRange }) {
 export function UsageScreen() {
   const screen = useScreen()
   const { applications: apps } = useInstalledApps()
+
   const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
   const names = new Map(applications.map(({ id, name }) => [id, name]))
   const slug = new Map(applications.map(({ id, slug }) => [id, slug]))
+
   const [days, setDays] = useState<UsageRange>(30)
   const [group, setGroup] = useState("Application")
   const [recent, setRecent] = useState(false)
+
   const router = useRouter()
   const current = useRouterState({ select: (state) => state.location.href })
+
   const params = new URL(current, location.origin).searchParams
   const filters: Filters = Object.fromEntries(dimensions.map((key) => [
     key,
@@ -108,14 +114,17 @@ export function UsageScreen() {
 
   function changeFilter(key: string, value: string) {
     const url = new URL(current, location.origin)
+
     if (value) url.searchParams.set(key, value)
     else url.searchParams.delete(key)
+
     router.history.push(url.pathname + url.search)
   }
 
   // Rows name their app by ID until the app list loads, then by its slug and name.
   const decorate: Decorate = (row) => {
     const app = row.app && slug.get(row.app)
+
     return row.app && app && app !== row.app ? { ...row, title: names.get(row.app), app } : row
   }
 
@@ -132,7 +141,7 @@ export function UsageScreen() {
               days={days}
               changeDays={setDays}
               names={names}
-              dimension={dimensions.find((key) => groups[key] === group) ?? "app"}
+              dimension={dimensions.find((key) => dimensionLabels[key] === group) ?? "app"}
               performance={<Performance days={days} />}
               filtered={Object.values(filters).some(Boolean)}
               filters={(lines.length > 0 || Object.values(filters).some(Boolean)) && (
@@ -165,7 +174,7 @@ export function UsageScreen() {
                           raised
                           label="Group by"
                           value={group}
-                          options={plainOptions(Object.values(groups))}
+                          options={plainOptions(Object.values(dimensionLabels))}
                           onValueChange={setGroup}
                         />
                       </div>

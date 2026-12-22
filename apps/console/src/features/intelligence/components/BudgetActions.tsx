@@ -33,6 +33,7 @@ function RemoveBudget({ budget, close }: { budget: Budget; close: () => void }) 
       onConfirm={() =>
         void remove.submit().then((exit) => {
           if (Exit.isFailure(exit)) return
+
           notify("Budget removed")
           close()
         })}
@@ -50,6 +51,7 @@ function RemoveBudget({ budget, close }: { budget: Budget; close: () => void }) 
  */
 export function BudgetActions({ budget, label }: { budget: Budget; label: string }) {
   const [open, setOpen] = useState<"edit" | "remove">()
+
   const close = () => setOpen(undefined)
 
   return (

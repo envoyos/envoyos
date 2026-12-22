@@ -1,3 +1,6 @@
+/**
+ * Tests how the budget dialog decodes its fields and reports problems.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

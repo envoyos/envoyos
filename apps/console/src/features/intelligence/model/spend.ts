@@ -20,14 +20,19 @@ export function thirtyDayUsage(
   const start = Math.floor(Date.now() / day) - 29
   const daily = Array.from({ length: 30 }, () => 0)
   let requests = 0
+
   for (const row of rows) {
     if (typeof row.day !== "number") continue
+
     const index = Math.floor(row.day / day) - start
     if (index < 0 || index >= daily.length) continue
-    daily[index] = daily[index]! + Number(row.cost ?? 0)
+
+    daily[index] = (daily[index] ?? 0) + Number(row.cost ?? 0)
     requests += Number(row.requests ?? 0)
   }
+
   const total = daily.reduce((sum, value) => sum + value, 0)
+
   return { daily, requests, spend: total }
 }
 
@@ -61,6 +66,20 @@ export function isMoney(text: string) {
  */
 export const dimensions = ["app", "role", "provider", "model", "agent"] as const
 
+/**
+ * The label for each usage dimension.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const dimensionLabels = {
+  app: "Application",
+  role: "Role",
+  provider: "Provider",
+  model: "Model",
+  agent: "Agent"
+} satisfies Record<typeof dimensions[number], string>
+
 type Scope = { readonly [Key in typeof dimensions[number] | "period"]?: unknown }
 
 /**
@@ -69,14 +88,18 @@ type Scope = { readonly [Key in typeof dimensions[number] | "period"]?: unknown 
  * @category models
  * @since 0.0.1
  */
-export function samePolicy(a: Scope, b: Scope) {
-  return a.period === b.period && dimensions.every((key) => a[key] === b[key])
+export function samePolicy(left: Scope, right: Scope) {
+  return left.period === right.period && dimensions.every((key) => left[key] === right[key])
 }
 
-/** @internal */
+/**
+ * The readable label for a usage dimension value: provider names and humanized roles, other values as stored.
+ * @internal
+ */
 export function usageLabel(dimension: string, value: string) {
   if (dimension === "provider") return providerLabel("model", value)
   if (dimension === "role") return humanize(value)
+
   return value
 }
 

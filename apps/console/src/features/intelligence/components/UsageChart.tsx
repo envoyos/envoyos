@@ -33,6 +33,7 @@ const metrics = [
   ["output", "Output"],
   ["cached", "Cached"]
 ] as const
+
 /**
  * A total the chart and breakdown can show.
  * @stability unstable
@@ -71,6 +72,7 @@ export function UsageChart(
   const { href } = useScreen()
   const [metric, setMetric] = useState<Metric>("cost")
   const [details, setDetails] = useState(false)
+
   const length = days
   const start = rangeStart(days)
   const summary = rows.filter((row) => row.day >= start)
@@ -81,8 +83,9 @@ export function UsageChart(
     const name = seriesName(row)
     totals.set(name, (totals.get(name) ?? 0) + row[metric])
   }
-  const ranking = [...totals].sort((a, b) => b[1] - a[1])
-  const colors: Array<ChartColor> = ["accent", "sky", "leaf", "sun", "ember"]
+
+  const ranking = [...totals].sort((left, right) => right[1] - left[1])
+  const colors: ReadonlyArray<ChartColor> = ["accent", "sky", "leaf", "sun", "ember"]
   const series = ranking.slice(0, 5).map(([name], index) => ({
     key: "series-" + index,
     label: index === 4 && ranking.length > 5 ?
@@ -93,18 +96,20 @@ export function UsageChart(
       ? names.get(name) ?? name
       : usageLabel(dimension, name),
     values: Array.from({ length }, () => 0),
-    color: colors[index]!
+    color: colors[index] ?? "accent"
   }))
   const indexes = new Map(ranking.map(([name], index) => [name, Math.min(index, 4)]))
+
   for (const row of summary) {
-    const values = series[indexes.get(seriesName(row))!]!.values
+    const values = series[indexes.get(seriesName(row)) ?? 0]?.values
     const index = (row.day - start) / day
-    if (index >= 0 && index < length) values[index] = (values[index] ?? 0) + row[metric]
+    if (values && index >= 0 && index < length) values[index] = (values[index] ?? 0) + row[metric]
   }
 
   const spent = summary.reduce((sum, row) => sum + row.cost, 0)
   const count = summary.reduce((sum, row) => sum + row.requests, 0)
   const held = summary.reduce((sum, row) => sum + row.outstanding, 0)
+
   const today = new Date()
   const elapsed = today.getUTCDate() - 1
   const monthDays = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate()
@@ -114,7 +119,8 @@ export function UsageChart(
   const forecast = start <= monthStart && elapsed >= 7 && new Set(complete.map((row) => row.day)).size >= 7 ?
     format.money(complete.reduce((sum, row) => sum + row.cost, 0) * monthDays / elapsed) :
     undefined
-  const label = metrics.find(([key]) => key === metric)![1]
+
+  const label = metrics.find(([key]) => key === metric)?.[1] ?? metric
   const exactMoney = (amount: number) => format.money(amount, { exact: true })
 
   return (
@@ -164,6 +170,7 @@ export function UsageChart(
                     ? count
                     : summary.reduce((sum, row) => sum + row[key], 0)
                   const value = key === "cost" ? format.money(total, { exact: true }) : format.number(total)
+
                   return (
                     <button
                       key={key}
@@ -188,7 +195,7 @@ export function UsageChart(
                   type={series.length > 1 ? "line" : metric === "requests" ? "bar" : "area"}
                   label={"Daily " + label + " (UTC)"}
                   height={194}
-                  labels={Array.from({ length }, (_, i) => utc.date(start + i * day))}
+                  labels={Array.from({ length }, (_, offset) => utc.date(start + offset * day))}
                   series={series}
                   {...(metric === "cost"
                     ? { format: exactMoney, axisFormat: exactMoney }
@@ -203,6 +210,7 @@ export function UsageChart(
                   className="-ml-1 text-fg-muted"
                   onClick={() => {
                     if (details && !["cost", "requests", "tokens"].includes(metric)) setMetric("tokens")
+
                     setDetails(!details)
                   }}
                 >

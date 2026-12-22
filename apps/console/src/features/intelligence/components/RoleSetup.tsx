@@ -7,7 +7,10 @@ import type { profile } from "@envoyos/protocol/ai/Profiles"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 
-/** @internal */
+/**
+ * Links to finish a role's setup: providers and profiles while no profile is enabled, and the app's budgets.
+ * @internal
+ */
 export function RoleSetup({ app, profiles }: { app: string; profiles: ReadonlyArray<typeof profile.Type> }) {
   const { href } = useScreen()
 

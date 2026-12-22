@@ -28,17 +28,22 @@ import { AgentSetup, RevokeAgent } from "./AgentSetup.tsx"
 
 type Agent = typeof AgentSummary.Type
 
-/** @internal */
+/**
+ * Pauses or resumes the agents of `app`, or every agent when `app` is absent. Pausing every agent asks first.
+ * @internal
+ */
 export function AgentControl({ app, paused }: { app?: string; paused: boolean }) {
   const { notify } = useScreen()
   const pause = useWrite(pauseAgents)
   const [confirming, setConfirming] = useState(false)
+
   const scope = app ? "Agents for " + appName(app) : "All agents"
   // Pausing every agent stops work across the workspace, so it asks first. Resuming and one app's pause act at once.
   const asks = !app && !paused
   const submit = () =>
     pause.submit({ ...(app && { app }), paused: !paused }).then((exit) => {
       if (!Exit.isSuccess(exit)) return
+
       setConfirming(false)
       notify(scope + (paused ? " resumed" : " paused"))
     })
@@ -52,6 +57,7 @@ export function AgentControl({ app, paused }: { app?: string; paused: boolean })
         disabled={pause.pending}
         onClick={() => {
           if (!asks) return void submit()
+
           pause.reset()
           setConfirming(true)
         }}
@@ -90,6 +96,7 @@ export function AgentControl({ app, paused }: { app?: string; paused: boolean })
  */
 export function AgentActions({ agent }: { agent: Agent }) {
   const [open, setOpen] = useState<"policy" | "runs" | "edit" | "revoke">()
+
   const close = () => setOpen(undefined)
 
   return (
@@ -166,11 +173,16 @@ function AgentRecentRuns({ agent }: { agent: Agent }) {
   )
 }
 
-/** @internal */
+/**
+ * An agent's run policy: its model profile, limits and allowed operations with their approval rule.
+ * @internal
+ */
 export function AgentPolicy({ agent }: { agent: Agent }) {
   const format = useFormat()
   const operations = useAtomValue(operationsAtom)
+
   const policy = agent.definition
+
   if (!policy) return <p className="text-fg-muted">Policy details unavailable.</p>
 
   return (
@@ -207,6 +219,7 @@ export function AgentPolicy({ agent }: { agent: Agent }) {
             const operation = AsyncResult.isSuccess(operations)
               ? operations.value.find((item) => item.name === grant.operation)
               : undefined
+
             return (
               <p key={grant.binding + grant.operation} className="flex flex-wrap justify-between gap-2 text-fg-muted">
                 <span className="grid gap-1 wrap-anywhere">

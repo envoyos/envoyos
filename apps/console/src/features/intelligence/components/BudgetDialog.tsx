@@ -1,3 +1,8 @@
+/**
+ * Create and edit AI spending limits for an app, role, provider, model or agent.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { budget } from "@envoyos/protocol/ai/Budgets"
 import { providers, workloads } from "@envoyos/protocol/ai/Profiles"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
@@ -74,6 +79,8 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
   const models = useAtomValue(profilesAtom)
   const budgets = Option.getOrElse(AsyncResult.value(useAtomValue(budgetsAtom)), () => [])
   const reloadBudgets = useAtomRefresh(budgetsAtom)
+  const save = useWrite(saveBudget)
+
   const pending = {
     app: apps._tag === "Initial",
     agent: AsyncResult.isInitial(agents),
@@ -82,13 +89,14 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
     period: false,
     provider: false
   }
+
   const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
   const labels = new Map(applications.map(({ id, name }) => [id, name]))
   const agentList = AsyncResult.isSuccess(agents) ? agents.value : []
   for (const agent of agentList) labels.set(agent.id, agent.name)
   const profiles = AsyncResult.isSuccess(models) ? models.value : []
   const roles = profiles.flatMap((profile) => profile.roles?.map(({ role }) => role) ?? [])
-  const save = useWrite(saveBudget)
+
   // Editing keeps the scope, so only a new budget can collide with an existing one.
   const schema = useMemo(
     () => budgetForm(initial ? undefined : (row) => budgets.some(({ config }) => samePolicy(config, row))),
@@ -111,12 +119,14 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
       notifyAt: "80",
       perRequest: ""
     }
+
   const form = useForm({
     defaultValues,
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value }) =>
       save.submit(Schema.decodeSync(schema)(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
+
         notify("Budget saved")
         close()
       })
@@ -173,8 +183,8 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                       <Select<string>
                         disabled={!!initial || pending[name]}
                         value={field.state.value}
-                        onValueChange={(v) => {
-                          if (v !== null) field.handleChange(v)
+                        onValueChange={(value) => {
+                          if (value !== null) field.handleChange(value)
                         }}
                       >
                         <SelectTrigger

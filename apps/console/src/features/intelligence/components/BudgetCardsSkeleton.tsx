@@ -1,6 +1,14 @@
+/**
+ * Loading placeholder for the budget usage cards.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 
-/** @internal */
+/**
+ * Reserves the space of `count` budget cards while budget usage loads.
+ * @internal
+ */
 export function BudgetCardsSkeleton({ count = 1 }: { count?: number }) {
   return (
     <div role="status" className="w-full p-3 pt-4 @min-[720px]:px-[22px]">

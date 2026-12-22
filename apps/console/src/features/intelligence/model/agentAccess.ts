@@ -8,10 +8,16 @@ import { grant } from "@envoyos/protocol/Agents"
 import type { profile } from "@envoyos/protocol/ai/Profiles"
 import { Option, Schema } from "effect"
 
-/** @internal */
+/**
+ * An app as the agent screens see it: its roles, tools and install state.
+ * @internal
+ */
 export type Application = typeof agentApplication.Type
 
-/** @internal */
+/**
+ * A tool grant pinned to one binding revision and operation.
+ * @internal
+ */
 export type Grant = typeof grant.Type
 
 /**
@@ -31,7 +37,10 @@ export const AgentBinding = Schema.Struct({
   operations: Schema.Array(Schema.String)
 })
 
-/** @internal */
+/**
+ * The decoded type of `AgentBinding`.
+ * @internal
+ */
 export type AgentBinding = typeof AgentBinding.Type
 
 /**
@@ -42,12 +51,20 @@ export type AgentBinding = typeof AgentBinding.Type
  */
 export const IntegrationOperation = Schema.Struct({ name: Schema.String, approval: Schema.Boolean })
 
-/** @internal */
+/**
+ * The decoded type of `IntegrationOperation`.
+ * @internal
+ */
 export type IntegrationOperation = typeof IntegrationOperation.Type
 
 const decodeGrant = Schema.decodeUnknownOption(grant)
 
-/** @internal */
+/**
+ * The model roles an agent of `app` may use, with the privacy levels each profile allows. Agents never receive
+ * `restricted` data, and `private` data reaches only a local Ollama model because hosted providers would see it. A
+ * role served by a hosted provider must also allow external models.
+ * @internal
+ */
 export function modelChoices(app: Application, profiles: ReadonlyArray<typeof profile.Type>) {
   const assigned = profiles.flatMap((item) => item.roles?.filter((role) => role.app === app.id) ?? [])
 
@@ -72,7 +89,10 @@ export function modelChoices(app: Application, profiles: ReadonlyArray<typeof pr
   })
 }
 
-/** @internal */
+/**
+ * The tool grants an agent of `app` may pin: every operation of the app's active bindings. Grants that fail to decode are left out.
+ * @internal
+ */
 export function toolsFor(app: Application, bindings: ReadonlyArray<AgentBinding>) {
   if (!app.tools) return []
 
@@ -88,7 +108,11 @@ export function toolsFor(app: Application, bindings: ReadonlyArray<AgentBinding>
   })
 }
 
-/** @internal */
-export function sameGrant(a: typeof grant.Encoded, b: typeof grant.Encoded) {
-  return a.binding === b.binding && a.target === b.target && a.revision === b.revision && a.operation === b.operation
+/**
+ * Whether two grants name the same binding revision, target and operation.
+ * @internal
+ */
+export function sameGrant(left: typeof grant.Encoded, right: typeof grant.Encoded) {
+  return left.binding === right.binding && left.target === right.target && left.revision === right.revision &&
+    left.operation === right.operation
 }

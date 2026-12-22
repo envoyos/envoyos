@@ -1,6 +1,14 @@
+/**
+ * Loading placeholders for role assignments and model access.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 
-/** @internal */
+/**
+ * Reserves the space of `count` role assignment rows while they load.
+ * @internal
+ */
 export function AssignmentSkeleton({ count = 2 }: { count?: number }) {
   return (
     <div role="status" className="divide-y divide-hairline rounded-xl border border-hairline @min-[680px]:pt-8">
@@ -16,7 +24,10 @@ export function AssignmentSkeleton({ count = 2 }: { count?: number }) {
   )
 }
 
-/** @internal */
+/**
+ * Reserves the layout of the model access screen while it loads.
+ * @internal
+ */
 export function RoleAccessSkeleton() {
   return (
     <section

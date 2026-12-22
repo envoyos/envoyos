@@ -34,6 +34,7 @@ function RevokeClient({ client, close }: { client: Client; close: () => void }) 
       onConfirm={() =>
         void revoke.submit().then((exit) => {
           if (Exit.isFailure(exit)) return
+
           notify("Client revoked")
           close()
         })}
@@ -79,6 +80,7 @@ function CloseSession({ session, close }: { session: Session; close: () => void 
       onConfirm={() =>
         void end.submit().then((exit) => {
           if (Exit.isFailure(exit)) return
+
           notify("Session closed")
           close()
         })}

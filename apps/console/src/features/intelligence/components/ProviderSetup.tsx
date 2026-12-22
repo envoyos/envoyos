@@ -72,6 +72,7 @@ export function AddProvider() {
  */
 export function ProviderActions({ connection }: { connection: Connection }) {
   const [action, setAction] = useState<Action>()
+
   const close = () => setAction(undefined)
 
   return (
@@ -294,6 +295,7 @@ function RotateDialog({ connection, close }: { connection: Connection; close: ()
 function ToggleDialog({ connection, enabled, close }: { connection: Connection; enabled: boolean; close: () => void }) {
   const { notify } = useScreen()
   const update = useWrite(updateConnection(connection.id))
+
   const title = enabled ? titles.enable : titles.disable
 
   return (
@@ -337,6 +339,7 @@ function ToggleDialog({ connection, enabled, close }: { connection: Connection; 
 
 function TestDialog({ connection, close }: { connection: Connection; close: () => void }) {
   const test = useWrite(testConnection(connection.id))
+
   const models = test.result._tag === "Success" ? test.result.value : undefined
 
   return (

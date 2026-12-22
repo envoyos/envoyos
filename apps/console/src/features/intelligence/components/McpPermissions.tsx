@@ -38,6 +38,7 @@ function PermissionRow({ item, checked, toggle }: {
   toggle: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
+
   const access = item.kind !== "Tool" ? item.kind : item.write ? "Write" : "Read"
   const Icon = icons[access]
 
@@ -91,6 +92,7 @@ function category(item: Choice) {
 function matches(item: Choice, query: string) {
   if ("grant" in item) {
     const { operation, target } = item.grant
+
     return [item.title, operation, target].join(" ").toLowerCase().includes(query)
   }
 
@@ -110,6 +112,7 @@ function PermissionGroup({ app, name, choices, selected, change, searching, revi
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState("")
+
   const sections = ["Read tools", "Write tools", "Skills", "Resources", "Prompts", "Account setup", "Connected"].filter(
     (section) => choices.some((item) => category(item) === section)
   )
@@ -265,7 +268,10 @@ function PermissionGroup({ app, name, choices, selected, change, searching, revi
   )
 }
 
-/** @internal */
+/**
+ * Lists app and account permissions for an MCP client, and reports the selected keys through `change`.
+ * @internal
+ */
 export function McpPermissions({ items, connected, selected, change }: {
   items: ReadonlyArray<AppPermission>
   connected: ReadonlyArray<ConnectedPermission>
@@ -274,6 +280,7 @@ export function McpPermissions({ items, connected, selected, change }: {
 }) {
   const [reviewing, setReviewing] = useState(false)
   const [search, setSearch] = useState("")
+
   const query = search.trim().toLowerCase()
   const identities = use(AppIdentities)
   const label = (app: string) => identities.get(app)?.name ?? appName(app)
@@ -388,6 +395,7 @@ function PermissionSets(
       setError("Couldn’t save permissions on this browser.")
     }
   }
+
   return (
     <details className="text-xs">
       <summary className="cursor-pointer text-fg-muted">Saved permission sets ({sets.length})</summary>

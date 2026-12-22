@@ -1,6 +1,14 @@
+/**
+ * Loading placeholder for the AI usage screen.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 
-/** @internal */
+/**
+ * Reserves the layout of the daily usage chart and breakdown while costs load.
+ * @internal
+ */
 export function UsageSkeleton() {
   return (
     <div role="status" className="grid w-full min-w-0 gap-5 p-3 @min-[720px]:p-[22px]">
@@ -38,8 +46,8 @@ export function UsageSkeleton() {
           <SkeletonBox className="ml-auto" width={100} height={24} />
         </div>
         <div className="divide-y divide-hairline rounded-xl border border-hairline pt-8">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex h-[43px] items-center justify-between px-4">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex h-[43px] items-center justify-between px-4">
               <SkeletonBox width="24%" height={14} />
               <SkeletonBox width="42%" height={12} />
             </div>

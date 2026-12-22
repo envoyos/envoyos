@@ -55,7 +55,10 @@ function failure(reason: string | undefined, size: number | undefined, format: F
   }
 }
 
-/** @internal */
+/**
+ * Tests one saved role with a public example request under a per-request spend ceiling.
+ * @internal
+ */
 export function ModelTest({ app, role, model, modes, capped }: {
   app: string
   role: string
@@ -65,6 +68,7 @@ export function ModelTest({ app, role, model, modes, capped }: {
 }) {
   const { href } = useScreen()
   const [open, setOpen] = useState(false)
+
   const remote = model.provider !== "ollama"
   const mode = testModes.find((candidate) =>
     modes.includes(candidate) && model.modes.some((value) => value === candidate)
@@ -94,6 +98,7 @@ function ModelTestDialog({ app, role, model, mode, close }: {
 }) {
   const format = useFormat()
   const test = useWrite(testModel)
+
   const remote = model.provider !== "ollama"
   const schema = useMemo(() => modelTestForm({ app, role, model, mode }), [app, role, model, mode])
   const form = useForm({

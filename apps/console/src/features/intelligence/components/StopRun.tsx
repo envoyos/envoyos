@@ -43,6 +43,7 @@ function StopConfirm({ run, close }: { run: Run; close: () => void }) {
       onConfirm={() =>
         void stop.submit().then((exit) => {
           if (Exit.isFailure(exit)) return
+
           notify("Cancellation requested")
           close()
         })}

@@ -1,3 +1,8 @@
+/**
+ * AI budgets with their balance in the current window.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { BudgetStatus } from "@envoyos/protocol/AIBudgets"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
@@ -48,12 +53,14 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
   const utc = useMemo(() => makeFormat({ ...format.settings, timeZone: "UTC" }), [format.settings])
   const [expanded, setExpanded] = useState<string>()
   const { applications } = useInstalledApps()
+
   // App names load separately. Until they do, a row names its app by the ID it was saved with.
   const names = new Map(
     applications._tag === "Success"
       ? applications.value.map(serviceApp).filter((item) => item.installation).map((item) => [item.id, item.name])
       : []
   )
+
   const app = screen.view.app
   const policies = budgets.filter(({ config }) => !app || !config.app || config.app === app)
   const items = policies.map((policy) => {
@@ -94,6 +101,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
       perRequest: config.perRequest === undefined ? undefined : format.money(config.perRequest, { exact: true })
     }
   })
+
   const byId = new Map(items.map((item) => [String(item.id), item]))
 
   return (
@@ -132,7 +140,9 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
               </tr>
             </thead>
             {records.map((row) => {
-              const item = byId.get(String(row.id))!
+              const item = byId.get(String(row.id))
+              if (!item) return null
+
               const id = String(item.id)
               const show = expanded === id
               const usage = item.usage

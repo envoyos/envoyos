@@ -1,3 +1,6 @@
+/**
+ * Tests which intelligence queries a write refetches.
+ */
 import { assert, it } from "@effect/vitest"
 import { apiConnectionAtom } from "@envoyos/client/Connection"
 import { Effect, Layer } from "effect"

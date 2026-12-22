@@ -39,10 +39,14 @@ type Props = {
   saving: (pending: boolean) => void
 }
 
-/** @internal */
+/**
+ * Creates or edits an agent's policy revision for `app`, then activates it.
+ * @internal
+ */
 export function AgentForm({ app, template, current, initial, models, bindings, close, back, saving }: Props) {
   const { href, notify } = useScreen()
   const save = useWrite(saveAgent(current?.id ?? "new"))
+
   const options = modelChoices(app, models)
   const tools = toolsFor(app, bindings)
   const missing = template?.operations?.filter((name) => !tools.some(({ grant }) => grant.operation === name))
@@ -55,6 +59,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
       }),
     [app.id, current, initial]
   )
+
   const defaultValues: typeof AgentFormValues.Encoded = {
     name: initial?.name ?? template?.name ?? "",
     instructions: initial?.instructions ?? template?.instructions ?? "",
@@ -68,6 +73,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
     tokens: String(initial?.maxTokens ?? 1024),
     seconds: String((initial?.timeout ?? 120000) / 1000)
   }
+
   const form = useForm({
     defaultValues,
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
@@ -79,10 +85,12 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
         close()
       })
   })
+
   const role = useStore(form.store, (state) => state.values.profile)
   const privacy = useStore(form.store, (state) => state.values.privacy)
   const setup = useStore(form.store, (state) => state.values.setup)
   const grants = useStore(form.store, (state) => state.values.grants)
+
   const selected = options.find((item) => item.id === role)
   const stale = grants.filter((grant) => !tools.some((item) => sameGrant(grant, item.grant)))
 
@@ -196,6 +204,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
           <h3 className="font-medium">Tool access</h3>
           {tools.map(({ grant, slot, provider }) => {
             const checked = grants.some((item) => sameGrant(item, grant))
+
             return (
               <label
                 key={grant.binding + grant.operation}

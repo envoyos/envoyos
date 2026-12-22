@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectEmpty, SelectItem, SelectSearch, SelectTrigger } from "@envoyos/ui/select"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
+
 import { providerLabel } from "../../../lib/providers.ts"
 
 type Option = { id: string; provider: string; name: string; enabled: boolean }
@@ -41,6 +41,7 @@ export function ProviderPicker(
       </span>
     )
   }
+
   return (
     <div className="grid min-w-0 gap-1.5">
       {label}

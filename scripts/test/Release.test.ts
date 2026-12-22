@@ -34,6 +34,11 @@ import { planRelease } from "../distribution/ReleasePlan.ts"
 import { Cli } from "./fixtures/Cli.ts"
 
 layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release", (it) => {
+  // Every child CLI starts its clock at half past the current UTC hour, so a window opened for that hour stays open
+  // however long the suite runs.
+  const pinned = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 + 1_800_000)
+  const dueWindow = { zone: "UTC", hour: pinned.getUTCHours() }
+
   function signedFixture() {
     const { privateKey, publicKey } = generateKeyPairSync("ed25519", {
       privateKeyEncoding: { format: "pem", type: "pkcs8" },
@@ -201,7 +206,12 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
     const cli = (...args: Array<string>) => spawner.exitCode(ChildProcess.make(process.execPath, [
       entry,
       ...args
-    ], { cwd, stdin: "ignore", env: { PATH: bin + ":" + inherited }, extendEnv: true }))
+    ], {
+      cwd,
+      stdin: "ignore",
+      env: { PATH: bin + ":" + inherited, ENVOYOS_TEST_NOW: pinned.toISOString() },
+      extendEnv: true
+    }))
     const status = fs.readFileString(path.join(cwd, "control/status.json"))
     // A run that only checks the feed starts no Docker command, so the log may not exist.
     const logged = Effect.flatMap(fs.exists(calls), (exists) => exists ? fs.readFileString(calls) : Effect.succeed(""))
@@ -305,7 +315,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
         approval,
         version: "1.1.0",
         zone: "UTC",
-        hour: (new Date().getUTCHours() + 6) % 24
+        hour: (dueWindow.hour + 6) % 24
       })
       assert.strictEqual(yield* run, 0)
       assert.include(yield* status, "\"paused\": false")
@@ -318,21 +328,11 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       assert.include(yield* status, "\"scheduled\": null")
     }))
 
-  const dueWindow = () => {
-    // Avoid crossing the local hour while the child CLI starts.
-    const now = new Date()
-    const zone = now.getUTCMinutes() < 45 ? "UTC" : "Asia/Kolkata"
-    return {
-      zone,
-      hour: Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(now))
-    }
-  }
-
   it.effect("accepts a CLI approval and clears the schedule after a successful launch", () =>
     Effect.gen(function*() {
       const { cli, run, review, status, fs, calls } = yield* serviceFixture(false)
       yield* review
-      const { zone, hour } = dueWindow()
+      const { zone, hour } = dueWindow
       assert.strictEqual(yield* cli("update", "schedule", "1.1.0", "--hour", String(hour), "--zone", zone), 0)
       assert.strictEqual(yield* run, 0)
       const published = JSON.parse(yield* status)
@@ -432,7 +432,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
     Effect.gen(function*() {
       const { fs, run, status, calls, review, request, replace } = yield* serviceFixture()
       const approval = yield* review
-      yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow() })
+      yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow })
       assert.strictEqual(yield* run, 0)
       replace("1.1.0")
       assert.strictEqual(yield* run, 0)
@@ -445,7 +445,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
     Effect.gen(function*() {
       const { fs, run, status, calls, logged, review, request } = yield* serviceFixture()
       const approval = yield* review
-      yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow() })
+      yield* request({ action: "schedule", approval, version: "1.1.0", ...dueWindow })
       assert.strictEqual(yield* run, 0)
       assert.notStrictEqual(yield* run, 0)
       assert.include(yield* status, "Scheduled installation paused")

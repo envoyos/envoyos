@@ -8,7 +8,7 @@ import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node
 import { hostCommands, operator } from "@envoyos/host/Main"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { worker } from "@envoyos/worker/Command"
-import { ConfigProvider, Console, Effect } from "effect"
+import { Clock, Config, ConfigProvider, Console, Effect, Layer, Option } from "effect"
 import { Command, Flag, GlobalFlag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { homedir } from "node:os"
@@ -95,11 +95,36 @@ const cli = Command.withGlobalFlags(
 
 const environment = ConfigProvider.layer(ConfigProvider.fromEnv())
 
+// Release tests set ENVOYOS_TEST_NOW so a scheduled update window cannot close while a child CLI starts. The clock
+// runs forward in real time from that instant, and sleeping still uses real time.
+const clock = Layer.effect(
+  Clock.Clock,
+  Effect.gen(function*() {
+    const real = yield* Clock.Clock
+    const pinned = yield* Config.option(Config.Date("ENVOYOS_TEST_NOW"))
+    if (Option.isNone(pinned)) return real
+
+    const offset = pinned.value.getTime() - real.currentTimeMillisUnsafe()
+    const millis = () => real.currentTimeMillisUnsafe() + offset
+    const nanos = () => BigInt(millis()) * BigInt(1_000_000)
+
+    return {
+      currentTimeMillisUnsafe: millis,
+      currentTimeMillis: Effect.sync(millis),
+      currentTimeNanosUnsafe: nanos,
+      currentTimeNanos: Effect.sync(nanos),
+      monotonicTimeNanosUnsafe: () => real.monotonicTimeNanosUnsafe(),
+      monotonicTimeNanos: real.monotonicTimeNanos,
+      sleep: (duration) => real.sleep(duration)
+    }
+  })
+).pipe(Layer.provide(environment))
+
 // The renderer runs outside every handler, so it reads --debug from the raw arguments.
 const verbose = args.includes("--debug")
 
 Command.runWith(cli, { version })(args[0] === "operator" ? ["operator"] : args).pipe(
-  Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp, environment]),
+  Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp, environment, clock]),
   Effect.tapCause((cause) => {
     const text = describeFailure(cause, verbose)
 

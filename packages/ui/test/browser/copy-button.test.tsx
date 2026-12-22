@@ -42,9 +42,10 @@ describe("CopyButton", () => {
     // Whether Chromium refuses a real write depends on document focus, which other tests in the lane change.
     // oxlint-disable-next-line landmines/no-test-doubles -- the refusal must not depend on focus.
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("Write refused", "NotAllowedError"))
-    await press()
+    const button = await press()
 
-    assert.strictEqual(page.getByRole("status").element().textContent, "Couldn’t copy")
+    // The page-wide announcer keeps an earlier test's message, so read the button's own status.
+    assert.strictEqual(button.parentElement?.querySelector("[role=status]")?.textContent, "Couldn’t copy")
   })
 
   it("hands the refusal to the page", async () => {

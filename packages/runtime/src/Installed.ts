@@ -30,8 +30,7 @@ import { HttpBody, type HttpClientError, HttpRouter, HttpServerRequest, HttpServ
 import { createHash, randomBytes } from "node:crypto"
 
 import { verify } from "./Decision.ts"
-import { issuerClient } from "./IssuerTransport.ts"
-import * as RuntimeConfig from "./RuntimeConfig.ts"
+import { installationConfig, issuerClient } from "./Installation.ts"
 import {
   failureStatus,
   IssuerUnavailable,
@@ -104,13 +103,7 @@ const failure = (error: AccessDenied | IssuerUnavailable | Refusal) =>
  */
 export const installed = Effect.fn("App.installed")(function*(manifest: Manifest, options?: { allowGuests?: boolean }) {
   const clock = yield* Clock.Clock
-  const issuer = yield* RuntimeConfig.issuer
-  const origin = yield* RuntimeConfig.origin
-  const installation = yield* RuntimeConfig.installation
-  const credential = yield* RuntimeConfig.credential
-  if (!issuer.startsWith("https://api.") || issuer === origin || !/^[\w.-]{32,256}$/.test(Redacted.value(credential))) {
-    return yield* new AccessDenied()
-  }
+  const { issuer, origin, installation, credential } = yield* installationConfig
   const post = yield* issuerClient(issuer, credential)
   const binding = { issuer, origin, installation, application: manifest.id, protocol }
   const apex = issuer.replace("https://api.", "https://")

@@ -8,16 +8,25 @@ import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Config, Schema } from "effect"
 
 const httpsOrigin = Schema.NonEmptyString.check(
-  Schema.makeFilter((value) => URL.canParse(value) && value.startsWith("https://") && new URL(value).origin === value)
+  Schema.makeFilter(
+    (value) => URL.canParse(value) && value.startsWith("https://") && new URL(value).origin === value,
+    { expected: "an https:// origin" }
+  )
 )
 
 /**
- * `ENVOYOS_ISSUER`, the public HTTPS origin of the Core API that issued this installation.
+ * `ENVOYOS_ISSUER`, the public HTTPS origin of the Core API that issued this installation. It starts with
+ * `https://api.`, because the runtime derives the apex and Home origins from it.
  * @stability unstable
  * @category configuration
  * @since 0.0.1
  */
-export const issuer = Config.schema(httpsOrigin, "ENVOYOS_ISSUER")
+export const issuer = Config.schema(
+  httpsOrigin.check(
+    Schema.makeFilter((value) => value.startsWith("https://api."), { expected: "an origin starting with https://api." })
+  ),
+  "ENVOYOS_ISSUER"
+)
 
 /**
  * `ENVOYOS_ISSUER` when it is set. A process outside an installation has none.
@@ -52,12 +61,16 @@ export const optionalOrigin = Config.option(origin)
 export const installation = Config.schema(InstallationId, "ENVOYOS_INSTALLATION")
 
 /**
- * `ENVOYOS_CREDENTIAL`, the installation credential that signs calls to the issuer.
+ * `ENVOYOS_CREDENTIAL`, the installation credential that signs calls to the issuer: 32 to 256 word characters, dots
+ * or dashes. A rejected value never appears in the error.
  * @stability unstable
  * @category configuration
  * @since 0.0.1
  */
-export const credential = Config.Redacted("ENVOYOS_CREDENTIAL")
+export const credential = Config.schema(
+  Schema.Redacted(Schema.String.check(Schema.isPattern(/^[\w.-]{32,256}$/))),
+  "ENVOYOS_CREDENTIAL"
+)
 
 /**
  * `ENVOYOS_TRANSPORT`. `private` dials the issuer on the private installation network. The issuer in proofs and

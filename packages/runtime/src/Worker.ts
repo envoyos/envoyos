@@ -10,9 +10,9 @@ import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { type Assignment, type Availability, Batch, Command, type Lease, leaseMs } from "@envoyos/sdk/Jobs"
 import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Receipt } from "@envoyos/sdk/Notifications"
-import { Cause, Clock, Context, Effect, Exit, Option, Queue, Random, Redacted, Schema, Stream, Tracer } from "effect"
+import { Cause, Clock, Context, Effect, Exit, Option, Queue, Random, Schema, Stream, Tracer } from "effect"
 import { randomUUID } from "node:crypto"
-import { issuerClient } from "./IssuerTransport.ts"
+import { issuerClient } from "./Installation.ts"
 import { recordWorkerContact } from "./Readiness.ts"
 import * as RuntimeConfig from "./RuntimeConfig.ts"
 import { journal, StepFailure, Suspended } from "./Workflow.ts"
@@ -114,9 +114,7 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
   const binding = { issuer, installation, origin, application: manifest.id }
 
   if (
-    !/^[\w.-]{32,256}$/.test(Redacted.value(credential)) || !Number.isInteger(requested) || requested < 1 ||
-    requested > 32 || !URL.canParse(issuer) ||
-    new URL(issuer).origin !== issuer || !issuer.startsWith("https://api.") || !manifest.jobs?.length ||
+    !Number.isInteger(requested) || requested < 1 || requested > 32 || !manifest.jobs?.length ||
     manifest.jobs.some(({ name }) => !Object.hasOwn(handlers, name))
   ) {
     return yield* new WorkerError({ reason: "Configuration" })

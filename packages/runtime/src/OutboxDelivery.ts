@@ -9,7 +9,7 @@ import type { Manifest } from "@envoyos/sdk/Manifest"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { issuerClient } from "./IssuerTransport.ts"
+import { issuerClient } from "./Installation.ts"
 import { type Intent, OutboxError, run } from "./Outbox.ts"
 import * as RuntimeConfig from "./RuntimeConfig.ts"
 import { type IssuerFailure, readFailure } from "./ServiceResponse.ts"
@@ -50,10 +50,6 @@ export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
   const issuer = yield* RuntimeConfig.issuer
   const installation = yield* RuntimeConfig.installation
   const credential = yield* RuntimeConfig.credential
-  if (!URL.canParse(issuer) || new URL(issuer).origin !== issuer || !issuer.startsWith("https://api.")) {
-    return yield* new OutboxError({ reason: "Invalid" })
-  }
-
   const post = yield* issuerClient(issuer, credential)
   const worker = randomUUID()
   const deliver = Effect.fnUntraced(

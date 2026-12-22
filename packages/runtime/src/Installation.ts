@@ -1,12 +1,37 @@
 /**
- * Only the dial address changes. The issuer in proofs and replies stays public.
+ * The installation's binding to its issuer: its settings and the client that dials the issuer. Only the dial address
+ * changes with the transport. The issuer in proofs and replies stays public.
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, type Redacted } from "effect"
+import { Config, Effect, type Redacted, Schema, SchemaIssue } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import * as RuntimeConfig from "./RuntimeConfig.ts"
+
+/**
+ * Every installation setting, read once. The issuer and the application must be different origins, so a session
+ * cookie for one never reaches the other.
+ * @internal
+ */
+export const installationConfig = Config.all({
+  issuer: RuntimeConfig.issuer,
+  origin: RuntimeConfig.origin,
+  installation: RuntimeConfig.installation,
+  credential: RuntimeConfig.credential,
+  transport: RuntimeConfig.transport
+}).pipe(Config.flatMap((config) =>
+  config.issuer === config.origin
+    ? Config.fail(
+      new Schema.SchemaError(
+        new SchemaIssue.Pointer(
+          ["ENVOYOS_ORIGIN"],
+          new SchemaIssue.InvalidValue({ message: "must differ from ENVOYOS_ISSUER" })
+        )
+      )
+    )
+    : Config.succeed(config)
+))
 
 /** @internal */
 export const issuerTransport = Effect.fnUntraced(function*(issuer: string) {

@@ -37,7 +37,7 @@ const dashboard = HttpApiBuilder.group(HomeApi, "dashboard", (handlers) =>
       const { desktop } = yield* world
       const app = desktop.apps.find((candidate) => candidate.installation === payload.installation)
       const widget = app?.desktop?.widgets?.find((candidate) => candidate.id === payload.input.widget)
-      if (!app || widget?.kind !== "live" || widget.provider !== "journal.goal") return yield* new Missing()
+      if (!app || widget?.kind !== "live" || widget.provider !== "goal") return yield* new Missing()
 
       const notebook = payload.input.settings.notebook ?? "Personal"
       const { action } = payload.input

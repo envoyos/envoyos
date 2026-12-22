@@ -47,12 +47,12 @@ export const documentRequest = () => ({
 })
 
 /**
- * Seeds a Notes installation whose release declares a live widget, five jobs and one MCP tool:
+ * Seeds a Notes installation whose release declares a live widget, five jobs and two provided operations:
  *
- * - `document.complete` answers the widget's action.
+ * - `document.complete` answers the widget's action through the `complete` operation provided to Home.
  * - `document.create` is {@link createDocument}.
  * - `document.export` and `document.restricted` deliver through the outbox; the second needs an ungranted capability.
- * - `document.tool` backs the `create` tool and runs for up to an hour.
+ * - `document.tool` backs the `create` operation provided to MCP and runs for up to an hour.
  *
  * `jobs` adds to these.
  */
@@ -74,7 +74,7 @@ export const seedNotes = (jobs: ReadonlyArray<Job> = []) =>
           path: "/today",
           kind: "live",
           layout: [{ id: "done", kind: "checkbox", action: "complete" }],
-          actions: [{ id: "complete", job: "document.complete", label: "Complete" }]
+          actions: [{ id: "complete", operation: "complete", label: "Complete" }]
         }]
       },
       jobs: [
@@ -93,7 +93,26 @@ export const seedNotes = (jobs: ReadonlyArray<Job> = []) =>
         { ...createDocument, name: "document.tool", timeout: 3600000, capabilities: ["mcp.tools"] },
         ...jobs
       ],
-      tools: [{ name: "create", job: "document.tool", description: "Create", risk: "write" }]
+      provides: [
+        {
+          name: "complete",
+          version: 1,
+          job: "document.complete",
+          title: "Complete",
+          description: "Complete the daily goal",
+          risk: "write",
+          audiences: ["home"]
+        },
+        {
+          name: "create",
+          version: 1,
+          job: "document.tool",
+          title: "Create",
+          description: "Create",
+          risk: "write",
+          audiences: ["mcp"]
+        }
+      ]
     }
   })
 

@@ -80,10 +80,10 @@ const journal: CastApp = {
         id: "goal",
         name: "Writing goal",
         path: "/today",
-        provider: "journal.goal",
+        provider: "goal",
         sizes: ["2x2", "2x1", "4x2", "4x4"],
         settings: [{ id: "notebook", label: "Notebook", options: ["Personal", "Travel"] }],
-        actions: [{ id: "complete", label: "Wrote today", job: "journal.complete" }],
+        actions: [{ id: "complete", label: "Wrote today", operation: "complete" }],
         layout: [
           { id: "pace", kind: "text", text: "350 of 500 words" },
           { id: "goal", kind: "progress", value: 70, text: "Daily goal", show: ["2x2", "4x2", "4x4"] },

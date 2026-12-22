@@ -1,5 +1,5 @@
 /**
- * The client selects a widget and an optional declared action. Job names, versions and grants
+ * The client selects a widget and an optional declared action. Operations, their jobs, versions and grants
  * come only from the current installation. Reuse a submission key while waiting for a snapshot.
  * @stability unstable
  * @since 0.0.1
@@ -8,6 +8,7 @@ import { active } from "@envoyos/applications/Registry"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { CurrentActor } from "@envoyos/identity/Contract"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
+import { current } from "@envoyos/sdk/Operations"
 import { Snapshot, type WidgetInput } from "@envoyos/sdk/Widgets"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { conflict, invalid } from "@envoyos/workflows/Jobs"
@@ -22,7 +23,7 @@ interface Request {
 }
 
 /**
- * Runs or reads the declared job behind a live Home widget of the current installation.
+ * Runs or reads the provided operation behind a live Home widget of the current installation.
  * @internal
  */
 export const widgetResult = Effect.fn("Home.widget")(
@@ -35,7 +36,7 @@ export const widgetResult = Effect.fn("Home.widget")(
     const row = yield* active(installation)
     if (revision !== row.revision) return yield* conflict
 
-    const { jobs, desktop } = row.release.manifest
+    const { jobs, provides, desktop } = row.release.manifest
     const widget = desktop?.widgets?.find((entry) => entry.id === input.widget)
     if (widget?.kind !== "live") return yield* new Missing()
 
@@ -49,8 +50,9 @@ export const widgetResult = Effect.fn("Home.widget")(
       })
     ) return yield* invalid
 
-    const name = input.action ? widget.actions?.find((a) => a.id === input.action?.id)?.job : widget.provider
-    const job = jobs?.find((entry) => entry.name === name)
+    const name = input.action ? widget.actions?.find((a) => a.id === input.action?.id)?.operation : widget.provider
+    const operation = name ? current(provides, name, "home") : undefined
+    const job = operation && jobs?.find((entry) => entry.name === operation.job)
     if (!job) return yield* new Missing()
 
     const run = yield* submitIn(tx, row.id, actor.id, {

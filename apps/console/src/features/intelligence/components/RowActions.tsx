@@ -5,30 +5,7 @@
  */
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
 import { EllipsisIcon } from "@envoyos/ui/icons"
-import { createContext, type ReactNode, use } from "react"
-
-import type { DisplayRecord } from "../../../lib/displayRecord.ts"
-
-/**
- * A screen that binds its own writes provides the menu for each of its rows. The row is the record the list shows,
- * so the screen finds its typed record by ID.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export const RowActionsContext = createContext<((row: DisplayRecord) => ReactNode) | undefined>(undefined)
-
-/**
- * The screen's menu for `row`, or nothing when the screen provides none.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export function RowActions({ row }: { row: DisplayRecord }) {
-  const menu = use(RowActionsContext)
-
-  return menu?.(row) ?? null
-}
+import type { ReactNode } from "react"
 
 /**
  * The row's menu button and its items.

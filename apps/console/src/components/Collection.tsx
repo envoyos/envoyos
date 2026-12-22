@@ -3,76 +3,20 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { usePreference } from "@envoyos/react/Access"
 import { Button } from "@envoyos/ui/button"
-import type { IllustrationProps } from "@envoyos/ui/illustration"
-import {
-  IllustrationAudit,
-  IllustrationInvites,
-  IllustrationPeople,
-  IllustrationPermissions,
-  IllustrationSecrets,
-  IllustrationSessions
-} from "@envoyos/ui/illustrations/identity"
-import {
-  IllustrationCache,
-  IllustrationCompute,
-  IllustrationQueue,
-  IllustrationReplicas,
-  IllustrationRouting,
-  IllustrationServers
-} from "@envoyos/ui/illustrations/infrastructure"
-import { IllustrationSharing, IllustrationUploads } from "@envoyos/ui/illustrations/library"
-import {
-  IllustrationBilling,
-  IllustrationFailed,
-  IllustrationProcessing,
-  IllustrationSetup
-} from "@envoyos/ui/illustrations/lifecycle"
-import {
-  IllustrationAlerts,
-  IllustrationEvents,
-  IllustrationMetrics,
-  IllustrationMonitoring,
-  IllustrationSchedules,
-  IllustrationTraces
-} from "@envoyos/ui/illustrations/operations"
-import {
-  IllustrationAccess,
-  IllustrationActivity,
-  IllustrationAnalytics,
-  IllustrationBackups,
-  IllustrationConnections,
-  IllustrationDeployments,
-  IllustrationInbox,
-  IllustrationLogs,
-  IllustrationProjects,
-  IllustrationSearch,
-  IllustrationStorage,
-  IllustrationTerminal,
-  IllustrationWorkflows
-} from "@envoyos/ui/illustrations/workspace"
+import { Identifier } from "@envoyos/ui/identifier"
+import { IllustrationSearch } from "@envoyos/ui/illustrations/workspace"
 import { SearchField } from "@envoyos/ui/input"
 import { useDebouncedValue } from "@tanstack/react-pacer"
-import { type ComponentType, type ReactNode, useState } from "react"
-
-import { usePreference } from "@envoyos/react/Access"
 import { Equal, Option, Schema } from "effect"
-import { usd } from "../features/intelligence/model/spend.ts"
-import type { Page } from "../features/shell/model/pages.ts"
+import { type ReactNode, useMemo, useState } from "react"
+
 import { useCollectionDisplay } from "../hooks/useCollectionDisplay.ts"
-import {
-  activityFields,
-  columns,
-  type Conditions,
-  empty,
-  matchesRules,
-  orderRows,
-  raw,
-  ruleSet
-} from "../lib/collection.ts"
-import { type DisplayRecord, recordName, title } from "../lib/displayRecord.ts"
-import { humanize } from "../lib/humanize.ts"
-import type { View } from "../lib/routeView.ts"
+import { useScreen } from "../hooks/useScreen.ts"
+import { type Column, type Conditions, describe, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
+import { type DisplayRecord, keyOf, title } from "../lib/displayRecord.ts"
+import type { Listing } from "../lib/listing.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { DisplayOptions, tableDefaults } from "./DisplayOptions.tsx"
@@ -80,102 +24,10 @@ import { RecordLayouts } from "./RecordLayouts.tsx"
 
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
 
-const artwork: Record<Page, ComponentType<IllustrationProps>> = {
-  overview: IllustrationMonitoring,
-  automations: IllustrationWorkflows,
-  inbox: IllustrationInbox,
-  activity: IllustrationActivity,
-  applications: IllustrationProjects,
-  deployments: IllustrationDeployments,
-  machines: IllustrationServers,
-  infrastructure: IllustrationCompute,
-  workflows: IllustrationWorkflows,
-  runs: IllustrationProcessing,
-  schedules: IllustrationSchedules,
-  queues: IllustrationQueue,
-  events: IllustrationEvents,
-  approvals: IllustrationPermissions,
-  database: IllustrationReplicas,
-  storage: IllustrationStorage,
-  uploads: IllustrationUploads,
-  cache: IllustrationCache,
-  search: IllustrationSearch,
-  backups: IllustrationBackups,
-  retention: IllustrationAudit,
-  providers: IllustrationCompute,
-  "ai-access": IllustrationCompute,
-  models: IllustrationCompute,
-  agents: IllustrationPeople,
-  "agent-runs": IllustrationProcessing,
-  mcp: IllustrationTerminal,
-  usage: IllustrationAnalytics,
-  budgets: IllustrationBilling,
-  accounts: IllustrationConnections,
-  bindings: IllustrationPermissions,
-  integrations: IllustrationConnections,
-  executions: IllustrationActivity,
-  webhooks: IllustrationRouting,
-  notifications: IllustrationAlerts,
-  logs: IllustrationLogs,
-  traces: IllustrationTraces,
-  metrics: IllustrationMetrics,
-  errors: IllustrationFailed,
-  guests: IllustrationInvites,
-  shares: IllustrationSharing,
-  sessions: IllustrationSessions,
-  devices: IllustrationAccess,
-  credentials: IllustrationSecrets,
-  audit: IllustrationAudit,
-  updates: IllustrationDeployments,
-  services: IllustrationCompute,
-  settings: IllustrationSetup
+function RecordIdentifier<Row extends DisplayRecord>({ row, link }: { row: Row; link: Listing<Row>["link"] }) {
+  const { href } = useScreen()
+  return <Identifier value={keyOf(row)} href={link?.(row, href)} />
 }
-
-const emptyTitles: Partial<Record<Page, string>> = {
-  approvals: "Nothing needs approval",
-  audit: "No audit entries yet",
-  bindings: "No apps have access",
-  errors: "No errors in this time range",
-  events: "No events recorded",
-  logs: "No logs in this time range",
-  mcp: "No MCP clients yet",
-  queues: "The queue is empty",
-  shares: "Nothing shared yet",
-  traces: "No traces in this time range"
-}
-
-const emptyGuidance: Partial<Record<Page, string>> = {
-  applications: "Choose an app from the catalog or import a signed release. Review its permissions before installing.",
-  deployments: "Check that the server has reported its release and readiness.",
-  machines: "Start a worker and check that it can reach the server.",
-  workflows: "Installed apps register workflows when they start.",
-  runs: "Start a workflow to see its attempts and results here.",
-  queues: "No jobs are running or waiting for a worker.",
-  schedules: "Recurring and one-time jobs appear when an app registers a schedule.",
-  approvals: "When an app needs your permission, you can review the request here.",
-  audit: "Changes to workspace access and settings appear here.",
-  events: "Apps publish events when something changes.",
-  logs: "Try a longer time range or choose another app.",
-  traces: "Try a longer time range or choose another app.",
-  mcp: "Add a client to let an AI tool use selected app actions.",
-  webhooks: "Add a webhook to receive events from a connected service.",
-  credentials: "Saved API keys and other credentials appear here.",
-  storage: "Files appear here after an application finishes an upload.",
-  uploads: "Transfers appear when an app starts an upload.",
-  models: "Connect a provider, then create a profile for the model you want to use.",
-  providers: "Add a provider to make its models available for profiles.",
-  agents: "Create an agent or start with an app template.",
-  usage: "Token counts and costs appear after the first model request.",
-  budgets: "Add a spending limit for an app or share one across applications.",
-  accounts: "Connect an account before granting an application access to it.",
-  bindings: "A grant limits an application to specific operations on one account.",
-  executions: "Calls to connected services appear here with their outcomes.",
-  devices: "Paired clients appear here. You can revoke their access at any time.",
-  guests: "Invite a guest from an application to grant access.",
-  shares: "Create a share in an app to manage its expiry and access here."
-}
-
-type Link = (page: Page, id?: string, before?: string) => string
 
 /**
  * Render a page with bounded local filtering and server cursors on supported resources.
@@ -183,24 +35,26 @@ type Link = (page: Page, id?: string, before?: string) => string
  * @category components
  * @since 0.0.1
  */
-export function Collection(
-  { view, rows, href, name, children, range, clearRange, toolbar, search, next, summary }: {
+export function Collection<Row extends DisplayRecord>(
+  { listing, rows, children, range, clearRange, toolbar, search, next, summary, spans = false }: {
+    listing: Listing<Row>
+    rows: ReadonlyArray<Row>
     toolbar?: ReactNode
     /** A chart above the list that filters it, such as runs by status. */
     summary?: (filters: { conditions: Conditions; change: (next: Conditions) => void }) => ReactNode
     /** The server's cursor for the following page. Without it, the list shows no next page link. */
     next?: string | null | undefined
     search?: { value: string; change: (term: string) => void }
-    children?: ((records: ReadonlyArray<DisplayRecord>) => ReactNode) | undefined
+    /** The screen's own rendering of the matching rows, used while the display options are the defaults. */
+    children?: ((records: ReadonlyArray<Row>) => ReactNode) | undefined
     range?: readonly [number, number] | undefined
     clearRange?: () => void
-    view: View
-    rows: ReadonlyArray<DisplayRecord>
-    href: Link
-    name: string
+    /** The rows are one trace's spans: all of them render through `children`, in their order. */
+    spans?: boolean
   }
 ) {
-  const { page, id } = view
+  const { view, href, name } = useScreen()
+  const { page } = view
   const [localTerm, setLocalTerm] = useState("")
   const term = search?.value ?? localTerm
   const setTerm = search?.change ?? setLocalTerm
@@ -209,42 +63,35 @@ export function Collection(
   const { prefix, savedDisplay, setDisplayState } = useCollectionDisplay()
   const [saved, setSaved] = usePreference(prefix + ".filters", "", "json")
   const [conditions, change] = useState<Conditions>(empty)
-  const matches = page === "budgets" || page === "usage" ?
-    rows.map((row) => {
-      const item = { ...row }
-      for (const key of ["limit", "cost", "outstanding"]) {
-        if (typeof item[key] === "number") item[key] = usd(item[key])
-      }
-      return item
-    }) :
-    page === "activity" || page === "events" ?
-    rows.map((row) => ({ ...row, title: humanize(title(row)) })) :
-    rows
-  const filters = columns(matches, page === "activity" || page === "events", page === "usage").filter((c) =>
-    page !== "applications" || c.field !== "host"
-  )
-  const available = filters.filter((column) => column.field !== "text")
-  const dates = new Set(available.filter((c) => c.date).map((c) => c.field))
-  const extraHidden = page === "usage" && matches.some((row) => typeof row.started === "number") ?
-    ["app", "provider", "role", "finished", "durationMs", "outstanding", "input", "output", "cached", "agent"] :
-    page === "queues" ?
-    ["version", "updated"] :
-    page === "models" ?
-    ["revision", "rates", "context", "maxTokens", "apps", "roles", "modes"] :
-    page === "activity" ?
-    ["revision", ...activityFields.map(([field]) => field)] :
-    page === "events"
-    ? ["causation", "correlation"]
-    : []
-  const base = extraHidden.length
-    ? { ...tableDefaults, hidden: [...tableDefaults.hidden, ...extraHidden] }
+  // A screen may spread a listing to add its row actions, so the projection depends on the parts it reads.
+  const { columns, link, keywords } = listing
+  const titleOf = listing.title ?? title
+  const nameOf = listing.name ?? titleOf
+  const filters = useMemo(() => {
+    const text: Column<Row> = {
+      id: "text",
+      label: "Title & summary",
+      value: (row) => [titleOf(row), row.name, row.summary].join(" ").trim()
+    }
+    const id: Column<Row> = {
+      id: "id",
+      label: "ID",
+      group: false,
+      value: keyOf,
+      render: (row) => <RecordIdentifier row={row} link={link} />
+    }
+    return describe(rows, [text, ...columns, id])
+  }, [rows, columns, link, titleOf])
+  const available = filters.filter((column) => column.id !== "text")
+  const base = listing.hidden?.length
+    ? { ...tableDefaults, hidden: [...tableDefaults.hidden, ...listing.hidden] }
     : tableDefaults
-  const defaults = page === "activity" && available.some((column) => column.field === "occurred" && column.date)
-    ? { ...base, layout: "Timeline" as const, group: "occurred" }
+  const defaults = listing.timeline && available.some((column) => column.id === listing.timeline && column.date)
+    ? { ...base, layout: "Timeline" as const, group: listing.timeline }
     : base
   const settings = savedDisplay ?? defaults
   const active = settings.group &&
-      !available.some((c) => c.field === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
+      !available.some((c) => c.id === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
     ? defaults
     : settings
   const [ai, setAi] = useState(false)
@@ -256,41 +103,45 @@ export function Collection(
     saved: Option.getOrElse(decodeFilters(saved), () => empty),
     save: (value: Conditions) => setSaved(value.rules.length ? JSON.stringify(value) : "")
   }
-  const now = new Date()
-  const records = orderRows(
-    matches.filter((row) =>
-      (!range || Number(row.at) >= range[0] && Number(row.at) < range[1]) &&
-      matchesRules(row, conditions, dates, now) &&
-      [
-        title(row),
-        recordName(page, row),
-        row.name,
-        row.app,
-        row.id,
-        row.trace,
-        row.provider,
-        ...(page === "models" ? [row.model, raw(row, "apps"), raw(row, "roles")] : []),
-        row.section,
-        row.kind,
-        ...(page === "credentials" ? [row.purpose, row.dependents] : []),
-        ...(page === "guests" ? [row.role, row.guest, row.workspace] : []),
-        row.target,
-        row.resourceId,
-        row.operation,
-        row.action,
-        row.job,
-        row.summary,
-        row.category
-      ].join(" ").toLowerCase().includes(filter.toLowerCase())
-    ),
-    active.order || (active.layout === "Timeline" ? active.group : ""),
-    active.order ? active.descending : active.layout === "Timeline"
-  )
-  const spans = page === "traces" && id
+  const order = active.order || (active.layout === "Timeline" ? active.group : "")
+  const descending = active.order ? active.descending : active.layout === "Timeline"
+  const records = useMemo(() => {
+    const now = new Date()
+    const needle = filter.toLowerCase()
+    const column = filters.find((item) => item.id === order)
+    const key = order === "name" ? titleOf : column && (column.sort ?? column.value)
+    return orderRows(
+      rows.filter((row) =>
+        (!range || Number(row.at) >= range[0] && Number(row.at) < range[1]) &&
+        matchesRules(row, conditions, filters, now) &&
+        [
+          titleOf(row),
+          nameOf(row),
+          row.name,
+          row.app,
+          row.id,
+          row.trace,
+          row.provider,
+          row.section,
+          row.kind,
+          ...(keywords?.(row) ?? []),
+          row.target,
+          row.resourceId,
+          row.operation,
+          row.action,
+          row.job,
+          row.summary,
+          row.category
+        ].join(" ").toLowerCase().includes(needle)
+      ),
+      key,
+      descending
+    )
+  }, [rows, range, conditions, filters, filter, order, descending, titleOf, nameOf, keywords])
   const customTable = active.layout === "Table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
   const filtered = range || term || conditions.rules.length > 0
-  const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
-  const Artwork = artwork[page]
+  const guidance = !filtered && !view.before ? listing.empty.guidance : undefined
+  const Artwork = listing.empty.artwork
 
   return (
     <>
@@ -300,7 +151,7 @@ export function Collection(
           <SearchField
             className="mr-auto min-w-32 flex-1 max-w-72"
             value={term}
-            placeholder={page === "mcp" ? "Search MCP" : "Search " + name.toLowerCase()}
+            placeholder={listing.placeholder ?? "Search " + name.toLowerCase()}
             aria-label={"Search " + name}
             onValueChange={setTerm}
           />
@@ -329,9 +180,7 @@ export function Collection(
                 ? "No matches"
                 : view.before
                 ? "No older records"
-                : page === "inbox"
-                ? view.inbox === "unread" ? "No unread messages" : "Your inbox is empty"
-                : emptyTitles[page] ?? "No " + name.toLowerCase() + " yet"}
+                : listing.empty.title ?? "No " + name.toLowerCase() + " yet"}
             </h2>
             {guidance && <p className="max-w-sm text-xs leading-relaxed">{guidance}</p>}
             {!filtered && view.before && (
@@ -355,15 +204,7 @@ export function Collection(
           <>
             {children && (spans || customTable) ?
               children(spans ? records : records.slice(0, limit)) :
-              (
-                <RecordLayouts
-                  rows={records.slice(0, limit)}
-                  columns={available}
-                  settings={active}
-                  href={href}
-                  view={view}
-                />
-              )}
+              <RecordLayouts listing={listing} rows={records.slice(0, limit)} columns={available} settings={active} />}
             {!spans && records.length > limit
               ? <Button variant="ghost" onClick={() => setLimit(limit + 50)}>Show more</Button>
               : next && (

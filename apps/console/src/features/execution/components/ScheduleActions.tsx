@@ -8,8 +8,8 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { recordName } from "../../../lib/displayRecord.ts"
 import { pauseSchedule, resumeSchedule, triggerSchedule } from "../atoms/schedules.ts"
+import { executionName } from "../model/recordName.ts"
 import type { Schedule } from "../model/schedule.ts"
 import { scheduleActions } from "../model/scheduleActions.ts"
 import { ActionConfirm } from "./ActionConfirm.tsx"
@@ -38,7 +38,7 @@ export function ScheduleActions({ schedule }: { schedule: Schedule }) {
     close()
     notify(scheduleActions[name].receipt)
   }
-  const body = <p>{recordName("schedules", schedule)}</p>
+  const body = <p>{executionName(schedule)}</p>
 
   return (
     <>

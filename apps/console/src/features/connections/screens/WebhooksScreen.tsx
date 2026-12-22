@@ -11,6 +11,7 @@ import { webhooksAtom } from "../atoms/webhooks.ts"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { WebhookDialog } from "../components/WebhookDialog.tsx"
+import { webhookList } from "../model/listings.ts"
 import type { Webhook } from "../model/webhook.ts"
 
 function Webhooks({ webhooks }: { webhooks: ReadonlyArray<Webhook> }) {
@@ -18,6 +19,7 @@ function Webhooks({ webhooks }: { webhooks: ReadonlyArray<Webhook> }) {
 
   return (
     <ResourceList
+      listing={webhookList}
       header={
         <ConnectionHeader title="Signed webhooks" label="Add webhook">
           {(close) => <WebhookDialog close={close} />}

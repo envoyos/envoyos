@@ -4,15 +4,21 @@
  * @since 0.0.1
  */
 
-import { HistoryIcon } from "@envoyos/ui/icons"
-import { ExecutionRows } from "../features/execution/components/ExecutionRows.tsx"
-import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
+import { useScreen } from "../hooks/useScreen.ts"
+import { type DisplayRecord, title } from "../lib/displayRecord.ts"
 import { display, fields } from "../lib/displayValue.ts"
 import { humanize } from "../lib/humanize.ts"
-import type { Screen } from "../providers/ScreenContext.tsx"
-import { ApplicationPanel } from "./ApplicationPanel.tsx"
-import { Status, statusLabel } from "./Status.tsx"
-import { TimelineStep } from "./TimelineStep.tsx"
+import { Status } from "./Status.tsx"
+
+/**
+ * The entries that say more than their IDs.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export function recordedHistory(entries: ReadonlyArray<DisplayRecord>) {
+  return entries.filter((item) => fields(item).some(([key]) => !["id", "trace", "key"].includes(key)))
+}
 
 /**
  * Link historical attempts, bindings and scheduled submissions to their original records.
@@ -20,46 +26,11 @@ import { TimelineStep } from "./TimelineStep.tsx"
  * @category components
  * @since 0.0.1
  */
-export function RecordHistory(
-  { entries, view: { page }, href }: Pick<Screen, "view" | "href"> & { entries: ReadonlyArray<DisplayRecord> }
-) {
-  const history = entries.filter((item) => fields(item).some(([key]) => !["id", "trace", "key"].includes(key)))
+export function RecordHistory({ entries }: { entries: ReadonlyArray<DisplayRecord> }) {
+  const { href } = useScreen()
+  const history = recordedHistory(entries)
 
   if (!history.length) return null
-
-  if (page === "schedules") {
-    return (
-      <ApplicationPanel title="Scheduled runs" icon={HistoryIcon}>
-        <ExecutionRows rows={history} kind="runs" />
-      </ApplicationPanel>
-    )
-  }
-  if (page === "runs") {
-    return (
-      <ApplicationPanel title="Activity" icon={HistoryIcon}>
-        <ol className="p-4">
-          {history.map((item, index) => {
-            const outcome = statusLabel(state(item))
-            const name = item.detail ?? item.name ?? (item.machine ? "Attempt " + item.generation : outcome)
-            return (
-              <TimelineStep
-                key={index}
-                name={String(name)}
-                outcome={outcome}
-                at={item.at ?? item.started ?? item.created}
-              >
-                {typeof item.machine === "string" && /^[a-f0-9-]{36}$/i.test(item.machine) && (
-                  <a className="focus-ring text-fg-muted hover:underline" href={href("machines", item.machine)}>
-                    View machine
-                  </a>
-                )}
-              </TimelineStep>
-            )
-          })}
-        </ol>
-      </ApplicationPanel>
-    )
-  }
 
   return (
     <section className="my-5">

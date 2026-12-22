@@ -6,10 +6,9 @@
 import { Collection } from "../../../components/Collection.tsx"
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { ModelSetup } from "../components/ModelSetup.tsx"
-import { RowActionsContext } from "../components/RowActions.tsx"
+import { profileList } from "../model/listings.ts"
 
 /**
  * List model profiles with whether their rates are current.
@@ -18,8 +17,6 @@ import { RowActionsContext } from "../components/RowActions.tsx"
  * @since 0.0.1
  */
 export function ModelsScreen() {
-  const screen = useScreen()
-
   return (
     <QueryState atom={profilesAtom} name="model profiles" pending={<CollectionSkeleton />}>
       {(profiles) => {
@@ -37,15 +34,17 @@ export function ModelsScreen() {
         const byName = new Map(profiles.map((profile) => [profile.name, profile]))
 
         return (
-          <RowActionsContext
-            value={(row) => {
-              const profile = byName.get(String(row.name))
+          <Collection
+            listing={{
+              ...profileList,
+              actions: (row) => {
+                const profile = byName.get(String(row.name))
 
-              return profile && <ModelSetup profile={profile} />
+                return profile && <ModelSetup profile={profile} />
+              }
             }}
-          >
-            <Collection {...screen} rows={rows} />
-          </RowActionsContext>
+            rows={rows}
+          />
         )
       }}
     </QueryState>

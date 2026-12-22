@@ -6,8 +6,8 @@
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { recordName } from "../../../lib/displayRecord.ts"
 import { display } from "../../../lib/displayValue.ts"
+import { executionName } from "../model/recordName.ts"
 import type { Run } from "../model/run.ts"
 import { RunActions } from "./RunActions.tsx"
 
@@ -43,7 +43,7 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
               <tr key={run.id} className="hover:bg-hover">
                 <td>
                   <a data-record="" className="text-[13px] font-medium hover:underline" href={href("runs", run.id)}>
-                    {recordName("queues", run)}
+                    {executionName(run)}
                   </a>
                 </td>
                 <td>

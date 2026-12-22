@@ -15,6 +15,7 @@ import { logsAtom } from "../atoms/logs.ts"
 import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { SignalChart } from "../components/SignalChart.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
+import { logList } from "../model/listings.ts"
 import { type Signals, visibleRows } from "../model/signal.ts"
 
 /**
@@ -56,7 +57,7 @@ function LogList({ logs }: { logs: Signals }) {
     <>
       {!!logs.rows.length && <SignalChart signals={logs} traces={false} range={range} select={setRange} />}
       <Collection
-        {...screen}
+        listing={logList}
         rows={logs.rows}
         range={range}
         clearRange={() => setRange(undefined)}

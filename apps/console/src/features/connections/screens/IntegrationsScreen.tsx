@@ -18,6 +18,7 @@ import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { OpenApiDialog } from "../components/OpenApiDialog.tsx"
 import { OperationPreview } from "../components/OperationPreview.tsx"
 import { ToolReleases } from "../components/ToolReleases.tsx"
+import { operationList } from "../model/listings.ts"
 import type { ToolOperation } from "../model/toolOperation.ts"
 
 function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation> }) {
@@ -49,7 +50,7 @@ function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation>
         <ToolReleases />
         {selected && <OperationPreview key={selected.id + selected.revision} binding={selected} />}
       </section>
-      <Collection {...screen} rows={items} />
+      <Collection listing={operationList} rows={items} />
     </>
   )
 }

@@ -5,31 +5,46 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { CalendarIcon, MonitorIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
+import { CalendarIcon, MonitorIcon, PlayIcon, type SystemIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { type AsyncResult, Atom } from "effect/reactivity"
-import type { ReactNode } from "react"
+import type { ComponentType, ReactNode } from "react"
+import { auditName } from "../features/access/model/auditName.ts"
 import { eventsAtom } from "../features/execution/atoms/events.ts"
 import { runsAtom } from "../features/execution/atoms/runs.ts"
 import { schedulesAtom } from "../features/execution/atoms/schedules.ts"
+import { executionName } from "../features/execution/model/recordName.ts"
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 
 import type { Page } from "../features/shell/model/pages.ts"
-import { type DisplayRecord, keyOf, recordName, state } from "../lib/displayRecord.ts"
+import { type DisplayRecord, keyOf, state, title } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
 import type { View } from "../lib/routeView.ts"
 import { Status } from "./Status.tsx"
 
+interface Section {
+  readonly label: string
+  readonly Icon: SystemIcon
+  /** The field the row's time is in. */
+  readonly time: string
+  readonly name?: (row: DisplayRecord) => string
+  readonly Mark?: ComponentType<{ row: DisplayRecord }>
+  /** Show the recent outcomes as a strip above the rows. */
+  readonly strip?: boolean
+  /** Words before the time, as in "Next run". */
+  readonly prefix?: string
+}
+
 const sections = {
-  audit: ["Recent share activity", CalendarIcon, "at"],
-  "agent-runs": ["Recent agent runs", PlayIcon, "updated"],
-  machines: ["Machines", MonitorIcon, "heartbeat"],
-  executions: ["Recent requests", ZapIcon, "started"],
-  uploads: ["Uploads", UploadIcon, "created"],
-  runs: ["Recent runs", PlayIcon, "updated"],
-  schedules: ["Schedules", CalendarIcon, "nextAt"],
-  events: ["Recent events", ZapIcon, "occurred"]
-} as const
+  audit: { label: "Recent share activity", Icon: CalendarIcon, time: "at", name: auditName },
+  "agent-runs": { label: "Recent agent runs", Icon: PlayIcon, time: "updated" },
+  machines: { label: "Machines", Icon: MonitorIcon, time: "heartbeat", Mark: MachineIcon },
+  executions: { label: "Recent requests", Icon: ZapIcon, time: "started" },
+  uploads: { label: "Uploads", Icon: UploadIcon, time: "created" },
+  runs: { label: "Recent runs", Icon: PlayIcon, time: "updated", name: executionName, strip: true },
+  schedules: { label: "Schedules", Icon: CalendarIcon, time: "nextAt", name: executionName, prefix: "Next run " },
+  events: { label: "Recent events", Icon: ZapIcon, time: "occurred", name: executionName }
+} satisfies Partial<Record<Page, Section>>
 
 // Each panel reads the newest page of its resource.
 const sources = {
@@ -92,10 +107,12 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
   retry: () => void
   id: string
 }) {
-  const [defaultLabel, Icon, time] = sections[page]
-  const label = heading ?? defaultLabel
+  const section: Section = sections[page]
+  const { Icon, time, Mark, strip = false, prefix = "" } = section
+  const nameOf = section.name ?? title
+  const label = heading ?? section.label
   const visible: ReadonlyArray<DisplayRecord> = loading
-    ? (page === "runs" ? ["Recent execution", "Scheduled execution", "Previous execution"] : ["Recent activity"])
+    ? (strip ? ["Recent execution", "Scheduled execution", "Previous execution"] : ["Recent activity"])
       .map((name) => ({ name, status: "Completed", [time]: Date.now() }))
     : rows
   const recent = visible.slice(0, 6)
@@ -118,14 +135,14 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
         <p className="p-4 text-fg-muted">No {label.toLowerCase()}</p> :
         (
           <Skeleton loading={loading} label={"Loading " + label.toLowerCase()} id={id}>
-            {!renderRows && page === "runs" && (
+            {!renderRows && strip && (
               <div className="flex items-center gap-1 px-4 py-3">
                 {history.map((row) => (
                   <a
                     key={keyOf(row)}
                     href={href(page, keyOf(row))}
-                    title={recordName(page, row) + " " + state(row)}
-                    aria-label={recordName(page, row) + " " + state(row)}
+                    title={nameOf(row) + " " + state(row)}
+                    aria-label={nameOf(row) + " " + state(row)}
                     className={"h-6 max-w-2 flex-1 rounded-sm hover:opacity-75 " + (state(row) === "failed"
                       ? "bg-danger"
                       : state(row) === "completed"
@@ -146,12 +163,12 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
                 <div className="min-w-0">
                   <p className="truncate">
                     <a className="after:absolute after:inset-0" href={href(page, keyOf(row))}>
-                      {page === "machines" && <MachineIcon row={row} />} {recordName(page, row)}
+                      {Mark && <Mark row={row} />} {nameOf(row)}
                     </a>
                   </p>
                   {row[time] != null && (
                     <p className="text-xs text-fg-muted">
-                      {page === "schedules" ? "Next run " : ""}
+                      {prefix}
                       {display(time, row[time])}
                     </p>
                   )}

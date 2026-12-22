@@ -13,6 +13,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { machinesAtom } from "../atoms/machines.ts"
 import { MachinesSkeleton } from "../components/MachinesSkeleton.tsx"
 import { useMachineRows } from "../hooks/useMachineRows.ts"
+import { machineList, machineRecord } from "../model/listings.ts"
 import type { Machine } from "../model/machine.ts"
 
 /**
@@ -53,7 +54,7 @@ function Machines({ machines }: { machines: ReadonlyArray<Machine> }) {
   const draining = online.filter((row) => row.draining).length
 
   return (
-    <ResourceList rows={rows} selected={selected}>
+    <ResourceList listing={machineList} record={machineRecord} rows={rows} selected={selected}>
       <Breakdown
         label="Worker availability"
         groups={[

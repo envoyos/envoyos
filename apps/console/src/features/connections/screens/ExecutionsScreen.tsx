@@ -15,6 +15,7 @@ import { failureMessage } from "../../../lib/failureMessage.ts"
 import { decideOperation, executionsAtom, resumeTool, reviewOperation } from "../atoms/approvals.ts"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { ToolFlows } from "../components/ToolFlows.tsx"
+import { executionList } from "../model/listings.ts"
 import type { Execution } from "../model/toolOperation.ts"
 
 const settle = [["confirmed", "Already completed"], ["absent", "Allow retry"]] as const
@@ -123,6 +124,7 @@ function Executions({ executions }: { executions: ReadonlyArray<Execution> }) {
 
   return (
     <ResourceList
+      listing={executionList}
       header={<ToolFlows />}
       rows={executions}
       selected={selected}

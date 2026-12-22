@@ -8,6 +8,7 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { useScreen } from "../hooks/useScreen.ts"
 import type { DisplayRecord } from "../lib/displayRecord.ts"
+import type { Listing, RecordView } from "../lib/listing.ts"
 import { Collection } from "./Collection.tsx"
 import { Inspector } from "./Inspector.tsx"
 
@@ -17,22 +18,23 @@ import { Inspector } from "./Inspector.tsx"
  * @category components
  * @since 0.0.1
  */
-export function ResourceList(
+export function ResourceList<Row extends DisplayRecord>(
   props: {
-    rows: ReadonlyArray<DisplayRecord>
+    listing: Listing<Row>
+    /** How the open record shows. */
+    record?: RecordView<Row> | undefined
+    rows: ReadonlyArray<Row>
     /** The server cursor of the next page, for a route that owns its rows. */
     next?: string | null | undefined
-    /** The fields the open record's properties view shows. */
-    properties?: ReadonlyArray<string> | undefined
     /** The open record, when the URL names one. */
-    selected?: DisplayRecord | undefined
+    selected?: Row | undefined
     header?: ReactNode
     toolbar?: ReactNode
     inspector?: ReactNode
     related?: ComponentProps<typeof Inspector>["related"]
     controls?: ReactNode
     children?: ReactNode
-    render?: ComponentProps<typeof Collection>["children"]
+    render?: ((records: ReadonlyArray<Row>) => ReactNode) | undefined
   }
 ) {
   const screen = useScreen()
@@ -45,7 +47,9 @@ export function ResourceList(
       >
         {props.header}
         {rows.length > 0 && props.children}
-        <Collection {...screen} toolbar={props.toolbar} rows={rows} next={props.next}>{props.render}</Collection>
+        <Collection listing={props.listing} toolbar={props.toolbar} rows={rows} next={props.next}>
+          {props.render}
+        </Collection>
       </div>
       {selected && (
         <Inspector
@@ -53,9 +57,9 @@ export function ResourceList(
           fullPage
           {...screen}
           row={selected}
+          record={props.record}
           related={props.related}
           controls={props.controls}
-          properties={props.properties}
         >
           {props.inspector ?? <Outlet />}
         </Inspector>

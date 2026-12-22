@@ -23,3 +23,13 @@ export function DeviceMark({ kind }: { kind: unknown }) {
     </span>
   )
 }
+
+/**
+ * A device's mark before its heading.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function DeviceKind({ row }: { row: { readonly kind?: unknown } }) {
+  return <DeviceMark kind={row.kind} />
+}

@@ -12,6 +12,7 @@ import { BindingDialog } from "../components/BindingDialog.tsx"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { type Binding, bindingRow } from "../model/binding.ts"
+import { bindingList } from "../model/listings.ts"
 
 function Bindings({ bindings }: { bindings: ReadonlyArray<Binding> }) {
   const { bindingId } = useParams({ strict: false })
@@ -19,6 +20,7 @@ function Bindings({ bindings }: { bindings: ReadonlyArray<Binding> }) {
 
   return (
     <ResourceList
+      listing={bindingList}
       header={
         <ConnectionHeader title="Application grants" label="Grant access">
           {(close) => <BindingDialog close={close} />}

@@ -18,6 +18,7 @@ import { GuestMenu } from "../components/AccessActions.tsx"
 import { AccessList } from "../components/AccessList.tsx"
 import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
 import { type Guest, guestState, isOngoing, needsReview } from "../model/access.ts"
+import { guestList } from "../model/listings.ts"
 
 function Member({ row }: { row: Guest }) {
   const now = Date.now()
@@ -113,6 +114,7 @@ export function GuestsScreen() {
     <QueryState atom={guestsAtom(view.before)} name="members" pending={<AccessSkeleton />}>
       {(page) => (
         <AccessList
+          listing={guestList}
           rows={page.items}
           next={page.next}
           label="Guest access"

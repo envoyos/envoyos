@@ -10,9 +10,10 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { inboxAtom } from "../atoms/inbox.ts"
-import { ActivitySkeleton } from "../components/ActivitySkeleton.tsx"
+import { InboxSkeleton } from "../components/ActivitySkeleton.tsx"
 import { MarkAllRead } from "../components/MarkAllRead.tsx"
 import { InboxMessages } from "../components/Notification.tsx"
+import { inboxList } from "../model/listings.ts"
 
 /**
  * A folder of messages. `?id=` opens one message; an ID outside the page says so and offers to clear it.
@@ -25,7 +26,7 @@ export function InboxScreen() {
   const { id, folder, before = "" } = useSearch({ from: "/_app/inbox" })
 
   return (
-    <QueryState atom={inboxAtom(folder, before)} name="inbox" pending={<ActivitySkeleton />}>
+    <QueryState atom={inboxAtom(folder, before)} name="inbox" pending={<InboxSkeleton />}>
       {({ items, next }) => {
         const initial = items.find((notice) => notice.id === id)
         return (
@@ -45,6 +46,7 @@ export function InboxScreen() {
               )
               : (
                 <ResourceList
+                  listing={inboxList(folder === "unread")}
                   rows={items}
                   next={next}
                   selected={undefined}

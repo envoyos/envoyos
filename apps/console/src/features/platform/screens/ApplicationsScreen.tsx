@@ -8,6 +8,7 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
 import { applicationsAtom } from "../atoms/applications.ts"
 import { ApplicationHost } from "../components/ApplicationHost.tsx"
 import { ApplicationsSkeleton } from "../components/ApplicationsSkeleton.tsx"
+import { applicationList } from "../model/listings.ts"
 
 /**
  * Registered and installed apps, then the application host panel.
@@ -20,7 +21,7 @@ export function ApplicationsScreen() {
     <QueryState atom={applicationsAtom} name="applications" pending={<ApplicationsSkeleton />}>
       {(rows) => (
         <>
-          <ResourceList rows={rows} />
+          <ResourceList listing={applicationList} rows={rows} />
           <ApplicationHost />
         </>
       )}

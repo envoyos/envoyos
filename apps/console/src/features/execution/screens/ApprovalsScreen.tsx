@@ -10,6 +10,7 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
 import { approvalsAtom } from "../atoms/approvals.ts"
 import { ApprovalActions } from "../components/ApprovalActions.tsx"
 import { ExecutionSkeleton } from "../components/ExecutionSkeleton.tsx"
+import { approvalList } from "../model/listings.ts"
 
 /**
  * Every approval request, with Approve and Reject on the open one.
@@ -26,6 +27,7 @@ export function ApprovalsScreen() {
         const selected = approvals.find((approval) => approval.id === id)
         return (
           <ResourceList
+            listing={approvalList}
             rows={approvals}
             next={null}
             selected={selected}

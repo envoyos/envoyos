@@ -22,22 +22,22 @@ import { StatusMark } from "@envoyos/ui/status"
 import { ViewIcon } from "@envoyos/ui/view-icon"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { useState } from "react"
-import { type Column, type Conditions, empty, periods, type Rule } from "../lib/collection.ts"
+import { type Conditions, empty, type Facts, periods, type Rule } from "../lib/collection.ts"
 import { statusKind } from "./Status.tsx"
 import { FilterValue, renderFilterValue } from "./ViewMenu.tsx"
 
-function FieldIcon({ column }: { column: Column }) {
+function FieldIcon({ column }: { column: Facts }) {
   if (column.date) return <ViewIcon name="date" />
-  if (column.field === "status") return <ViewIcon name="status" />
-  const Icon = column.field === "text"
+  if (column.id === "status") return <ViewIcon name="status" />
+  const Icon = column.id === "text"
     ? AlignLeftIcon
-    : column.field === "app"
+    : column.id === "app"
     ? LayoutGridIcon
-    : column.field === "provider"
+    : column.id === "provider"
     ? PlugIcon
-    : column.field === "id"
+    : column.id === "id"
     ? HashIcon
-    : column.field === "job"
+    : column.id === "job"
     ? Workflow
     : null
   return Icon ? <Icon size={16} /> : <ViewIcon name="tag" />
@@ -45,7 +45,7 @@ function FieldIcon({ column }: { column: Column }) {
 
 interface Props {
   openAi: () => void
-  columns: Array<Column>
+  columns: ReadonlyArray<Facts>
   conditions: Conditions
   change: (next: Conditions) => void
   saved: Conditions
@@ -64,18 +64,18 @@ function update({ conditions, change }: Props, field: string, values: ReadonlyAr
   })
 }
 
-function Values({ column, props, edit = false }: { column: Column; props: Props; edit?: boolean }) {
-  const value = props.conditions.rules.find((rule) => rule.field === column.field)?.values ?? []
+function Values({ column, props, edit = false }: { column: Facts; props: Props; edit?: boolean }) {
+  const value = props.conditions.rules.find((rule) => rule.field === column.id)?.values ?? []
   const range = column.date ? value.find((v) => v.includes("/"))?.split("/") : undefined
   const [from, setFrom] = useState(range?.[0] ?? "")
   const [to, setTo] = useState(range?.[1] ?? "")
   const presentation = useFilterPresentation()
   const [phrase, setPhrase] = useState(value[0] ?? "")
-  if (column.field === "text") {
+  if (column.id === "text") {
     return (
       <>
         <DropdownMenuSearch placeholder="Contains text…" value={phrase} onChange={setPhrase} />
-        <DropdownMenuItem disabled={!phrase.trim()} onSelect={() => update(props, column.field, [phrase.trim()])}>
+        <DropdownMenuItem disabled={!phrase.trim()} onSelect={() => update(props, column.id, [phrase.trim()])}>
           Apply filter
         </DropdownMenuItem>
       </>
@@ -89,7 +89,7 @@ function Values({ column, props, edit = false }: { column: Column; props: Props;
         label={column.label}
         options={column.date ? periods : column.options}
         value={value}
-        change={(values) => update(props, column.field, values)}
+        change={(values) => update(props, column.id, values)}
       />
       {column.date && (
         <>
@@ -111,7 +111,7 @@ function Values({ column, props, edit = false }: { column: Column; props: Props;
               type="button"
               disabled={!from && !to || !!to && from > to}
               className="surface-control rounded-md p-1.5 text-fg disabled:opacity-40"
-              onClick={() => update(props, column.field, [from + "/" + to])}
+              onClick={() => update(props, column.id, [from + "/" + to])}
             >
               Apply dates
             </button>
@@ -134,9 +134,9 @@ function Picker({ props }: { props: Props }) {
     ).slice(0, 12) :
     []
   const dates = visible.filter((c) => c.date)
-  function field(column: Column) {
+  function field(column: Facts) {
     return (
-      <DropdownMenuSub key={column.field}>
+      <DropdownMenuSub key={column.id}>
         <DropdownMenuSubTrigger icon={<FieldIcon column={column} />}>{column.label}</DropdownMenuSubTrigger>
         <DropdownMenuSubContent
           side={column.date ? "left" : "right"}
@@ -180,7 +180,7 @@ function Picker({ props }: { props: Props }) {
           <DropdownMenuSeparator />
         </>
       )}
-      {visible.filter((c) => !c.date && c.field !== "id" && c.field !== "text").map(field)}
+      {visible.filter((c) => !c.date && c.id !== "id" && c.id !== "text").map(field)}
       {!!dates.length && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger icon={<ViewIcon name="date" />}>Dates</DropdownMenuSubTrigger>
@@ -188,14 +188,14 @@ function Picker({ props }: { props: Props }) {
         </DropdownMenuSub>
       )}
       {!term && <DropdownMenuSeparator />}
-      {visible.filter((c) => c.field === "id" || c.field === "text").map(field)}
+      {visible.filter((c) => c.id === "id" || c.id === "text").map(field)}
       {!!visible.length && !!suggestions.length && <DropdownMenuSeparator />}
       {suggestions.map(({ column, item }) => {
-        const values = props.conditions.rules.find((r) => r.field === column.field)?.values ?? []
+        const values = props.conditions.rules.find((r) => r.field === column.id)?.values ?? []
         return (
           <DropdownMenuItem
-            key={column.field + ":" + item}
-            onSelect={() => update(props, column.field, toggleFilter(values, item))}
+            key={column.id + ":" + item}
+            onSelect={() => update(props, column.id, toggleFilter(values, item))}
           >
             <FilterValue label={column.label} value={item} />
             <span className="ml-auto text-xs text-fg-muted">{column.label}</span>
@@ -219,7 +219,7 @@ export function FilterButton(props: Props) {
   )
 }
 
-function Summary({ column, rule }: { column: Column; rule: Rule }) {
+function Summary({ column, rule }: { column: Facts; rule: Rule }) {
   const values = rule.values
   if (values.length === 1) {
     const value = values[0]!
@@ -228,21 +228,21 @@ function Summary({ column, rule }: { column: Column; rule: Rule }) {
     }
     return <FilterValue label={column.label} value={value} />
   }
-  const plural = column.field === "status"
+  const plural = column.id === "status"
     ? "statuses"
-    : column.field === "category"
+    : column.id === "category"
     ? "categories"
-    : column.field === "urgency"
+    : column.id === "urgency"
     ? "priorities"
     : column.date
     ? "periods"
-    : column.field === "id"
+    : column.id === "id"
     ? "IDs"
     : column.label.toLowerCase() + "s"
-  if (column.field === "app") {
+  if (column.id === "app") {
     return <FilterSummary values={values} plural={plural} renderMark={(app) => <AppMark app={app} />} />
   }
-  if (column.field === "status" && !values.some((v) => /^(unread|read)$/i.test(v))) {
+  if (column.id === "status" && !values.some((v) => /^(unread|read)$/i.test(v))) {
     return (
       <FilterSummary values={values} plural={plural} renderMark={(value) => <StatusMark kind={statusKind(value)} />} />
     )
@@ -271,7 +271,7 @@ export function FilterBar(props: Props) {
           </button>
         )}
         {conditions.rules.map((rule) => {
-          const column = props.columns.find((c) => c.field === rule.field)
+          const column = props.columns.find((c) => c.id === rule.field)
           if (!column) return null
           const positive = rule.field === "text" ? "contains" : rule.values.length > 1 ? "is any of" : "is"
           const negative = rule.field === "text" ? "excludes" : "is not"
@@ -284,7 +284,7 @@ export function FilterBar(props: Props) {
               excluded={!!rule.exclude}
               onExclude={(exclude) =>
                 change({ ...conditions, rules: conditions.rules.map((r) => r === rule ? { ...r, exclude } : r) })}
-              onRemove={() => update(props, column.field, [])}
+              onRemove={() => update(props, column.id, [])}
               summary={<Summary rule={rule} column={column} />}
               className={column.date ? "w-60" : ""}
             >

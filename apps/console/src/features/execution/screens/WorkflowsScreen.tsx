@@ -10,6 +10,7 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { jobsAtom } from "../atoms/jobs.ts"
 import { ExecutionSkeleton } from "../components/ExecutionSkeleton.tsx"
+import { workflowList, workflowRecord } from "../model/listings.ts"
 
 // A job has no history of its own. Its runs and schedules render in the detail route.
 const noHistory = Atom.make(AsyncResult.success<ReadonlyArray<never>>([]))
@@ -27,6 +28,8 @@ export function WorkflowsScreen() {
     <QueryState atom={jobsAtom} name="workflows" pending={<ExecutionSkeleton />}>
       {(jobs) => (
         <ResourceList
+          listing={workflowList}
+          record={workflowRecord}
           rows={jobs}
           next={null}
           selected={jobs.find((job) => job.name === jobName)}

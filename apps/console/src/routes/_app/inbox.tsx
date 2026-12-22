@@ -3,7 +3,7 @@ import { Option, Schema } from "effect"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
 import { inboxAtom, unreadAtom } from "../../features/activity/atoms/inbox.ts"
-import { ActivitySkeleton } from "../../features/activity/components/ActivitySkeleton.tsx"
+import { InboxSkeleton } from "../../features/activity/components/ActivitySkeleton.tsx"
 import { Folder } from "../../features/activity/model/notice.ts"
 import { InboxScreen } from "../../features/activity/screens/InboxScreen.tsx"
 import { preload } from "../../lib/preload.ts"
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app/inbox")({
   }),
   loaderDeps: ({ search }) => ({ folder: search.folder, before: search.before ?? "" }),
   loader: ({ context, deps }) => preload(context.registry, inboxAtom(deps.folder, deps.before), unreadAtom),
-  pendingComponent: ActivitySkeleton,
+  pendingComponent: InboxSkeleton,
   errorComponent: RouteFailure,
   component: InboxScreen
 })

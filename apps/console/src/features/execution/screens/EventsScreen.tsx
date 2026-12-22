@@ -10,6 +10,7 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
 import { eventDeliveriesAtom, eventsAtom } from "../atoms/events.ts"
 import { EventActions } from "../components/EventActions.tsx"
 import { ExecutionSkeleton } from "../components/ExecutionSkeleton.tsx"
+import { eventList, eventRecord } from "../model/listings.ts"
 
 /**
  * One server page of events, with the open event's deliveries and replay.
@@ -26,6 +27,8 @@ export function EventsScreen() {
         const selected = items.find((event) => event.id === id)
         return (
           <ResourceList
+            listing={eventList}
+            record={eventRecord}
             rows={items}
             next={next}
             selected={selected}

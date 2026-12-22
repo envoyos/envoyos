@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 
@@ -63,7 +63,7 @@ export function SummarySkeleton({ compact }: { compact: boolean }) {
  * @category components
  * @since 0.0.1
  */
-export function ListSkeleton({ heading = false, chips = false, above, children }: {
+export function ListSkeleton({ heading = false, chips = false, above, children, ...rows }: {
   /** The heading row with an action, as on Accounts or Agents. */
   heading?: boolean
   /** The filter chips row, as on Queues. */
@@ -71,7 +71,7 @@ export function ListSkeleton({ heading = false, chips = false, above, children }
   /** A chart or summary between the chips and the rows. */
   above?: ReactNode
   children?: ReactNode
-}) {
+} & Pick<ComponentProps<typeof CollectionSkeleton>, "rows" | "lanes" | "layout">) {
   return (
     <>
       {heading && (
@@ -89,7 +89,7 @@ export function ListSkeleton({ heading = false, chips = false, above, children }
         </div>
       )}
       {above}
-      <CollectionSkeleton />
+      <CollectionSkeleton {...rows} />
       {children}
     </>
   )

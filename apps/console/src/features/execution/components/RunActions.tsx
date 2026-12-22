@@ -10,8 +10,8 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { recordName } from "../../../lib/displayRecord.ts"
 import { cancelRun, retryRun } from "../atoms/runs.ts"
+import { executionName } from "../model/recordName.ts"
 import type { Run } from "../model/run.ts"
 import { runActions } from "../model/runActions.ts"
 import { ActionConfirm } from "./ActionConfirm.tsx"
@@ -34,7 +34,7 @@ export function RunActions({ run, size }: { run: Run; size?: "sm" }) {
   const close = () => confirm(undefined)
   const body = (
     <p>
-      {recordName("runs", run)} <small className="ml-2 text-fg-muted">{run.id}</small>
+      {executionName(run)} <small className="ml-2 text-fg-muted">{run.id}</small>
     </p>
   )
 
@@ -47,7 +47,7 @@ export function RunActions({ run, size }: { run: Run; size?: "sm" }) {
           size={size}
           loading={pending[name]}
           disabled={pending[name]}
-          aria-label={size ? runActions[name].label + " " + recordName("runs", run) : undefined}
+          aria-label={size ? runActions[name].label + " " + executionName(run) : undefined}
           onClick={() => {
             if (name === "retry") retry.reset()
             else cancel.reset()

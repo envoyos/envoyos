@@ -16,24 +16,24 @@ import { useState } from "react"
 import { suggestFilters } from "../atoms/filterSuggestion.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { useWrite } from "../hooks/useWrite.ts"
-import { type Column, type Conditions, periods } from "../lib/collection.ts"
+import { type Conditions, type Facts, periods } from "../lib/collection.ts"
 import { failureTag } from "../lib/failureMessage.ts"
 
-function previewRules(question: string, columns: Array<Column>): Conditions {
+function previewRules(question: string, columns: ReadonlyArray<Facts>): Conditions {
   const words = question.toLowerCase().split(/\W+/)
   return {
     any: words.includes("or"),
     rules: columns.flatMap((c) => {
       const values = (c.date ? periods : c.options).filter((v) => words.includes(v.toLowerCase()))
-      return values.length ? [{ field: c.field, values, exclude: false }] : []
+      return values.length ? [{ field: c.id, values, exclude: false }] : []
     })
   }
 }
 
-function normalize(input: Conditions, columns: Array<Column>): Conditions | undefined {
+function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions | undefined {
   const rules = []
   for (const rule of input.rules) {
-    const column = columns.find((c) => c.field === rule.field)
+    const column = columns.find((c) => c.id === rule.field)
     if (!column) return
     const values = []
     for (const item of rule.values) {
@@ -48,7 +48,7 @@ function normalize(input: Conditions, columns: Array<Column>): Conditions | unde
         values.push(value)
         continue
       }
-      const option = column.field === "text"
+      const option = column.id === "text"
         ? value
         : (column.date ? periods : column.options).find((v) => v.toLowerCase() === value.toLowerCase())
       if (!option) return
@@ -61,7 +61,7 @@ function normalize(input: Conditions, columns: Array<Column>): Conditions | unde
 
 /** @stability unstable */
 export function AiFilter(
-  { columns, change, close }: { columns: Array<Column>; change: (next: Conditions) => void; close: () => void }
+  { columns, change, close }: { columns: ReadonlyArray<Facts>; change: (next: Conditions) => void; close: () => void }
 ) {
   const { operator } = useScreen()
   const [question, edit] = useState("")
@@ -95,8 +95,8 @@ export function AiFilter(
             void submit({
               key: crypto.randomUUID(),
               question: question.trim(),
-              fields: columns.map((c) => c.field),
-              dates: columns.filter((c) => c.date).map((c) => c.field)
+              fields: columns.map((c) => c.id),
+              dates: columns.filter((c) => c.date).map((c) => c.id)
             })
           }}
         >
@@ -143,7 +143,7 @@ export function AiFilter(
                 <span className="text-fg-muted">Replace current filters and match {next.any ? "any" : "all"}</span>
                 {next.rules.map((rule) => (
                   <div key={rule.field} className="wrap-anywhere">
-                    {columns.find((c) => c.field === rule.field)?.label} {rule.exclude ? "is not" : "is"}{" "}
+                    {columns.find((c) => c.id === rule.field)?.label} {rule.exclude ? "is not" : "is"}{" "}
                     {rule.values.join(", ")}
                   </div>
                 ))}

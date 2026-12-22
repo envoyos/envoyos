@@ -14,6 +14,7 @@ import { humanize } from "../../../lib/humanize.ts"
 import { sessionsAtom } from "../atoms/access.ts"
 import { AccessList } from "../components/AccessList.tsx"
 import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
+import { sessionList } from "../model/listings.ts"
 
 /**
  * Distinguish sessions without guessing which client signed in.
@@ -28,6 +29,7 @@ export function SessionsScreen() {
     <QueryState atom={sessionsAtom(view.before)} name="sessions" pending={<AccessSkeleton />}>
       {(page) => (
         <AccessList
+          listing={sessionList}
           label="Signed-in sessions"
           rows={page.items}
           next={page.next}

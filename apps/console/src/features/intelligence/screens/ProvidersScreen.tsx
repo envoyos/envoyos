@@ -9,11 +9,10 @@ import { AsyncResult } from "effect/reactivity"
 import { Collection } from "../../../components/Collection.tsx"
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { providersAtom } from "../atoms/providers.ts"
 import { AddProvider, ProviderActions } from "../components/ProviderSetup.tsx"
-import { RowActionsContext } from "../components/RowActions.tsx"
+import { providerList } from "../model/listings.ts"
 
 /**
  * List provider keys without their secrets. Linked profiles fill in once profiles load.
@@ -22,7 +21,6 @@ import { RowActionsContext } from "../components/RowActions.tsx"
  * @since 0.0.1
  */
 export function ProvidersScreen() {
-  const screen = useScreen()
   const profiles = useAtomValue(profilesAtom)
 
   return (
@@ -46,15 +44,17 @@ export function ProvidersScreen() {
           const byId = new Map(connections.map((connection) => [connection.id, connection]))
 
           return (
-            <RowActionsContext
-              value={(row) => {
-                const connection = byId.get(String(row.id))
+            <Collection
+              listing={{
+                ...providerList,
+                actions: (row) => {
+                  const connection = byId.get(String(row.id))
 
-                return connection && <ProviderActions connection={connection} />
+                  return connection && <ProviderActions connection={connection} />
+                }
               }}
-            >
-              <Collection {...screen} rows={rows} />
-            </RowActionsContext>
+              rows={rows}
+            />
           )
         }}
       </QueryState>

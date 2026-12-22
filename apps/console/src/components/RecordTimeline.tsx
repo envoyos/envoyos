@@ -12,9 +12,8 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { CalendarIcon, ChevronDownIcon, PanelLeftIcon, XIcon } from "@envoyos/ui/icons"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { type ReactNode, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { useScreen } from "../hooks/useScreen.ts"
 import type { Column } from "../lib/collection.ts"
-import { type DisplayRecord, keyedRows, recordName } from "../lib/displayRecord.ts"
+import { type DisplayRecord, keyedRows } from "../lib/displayRecord.ts"
 import { calendar, type Scale, scales } from "../lib/timeline.ts"
 
 const stamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
@@ -60,14 +59,14 @@ function ScaleMenu({ scale, change }: { scale: Scale; change: (next: Scale) => v
  * @category components
  * @since 0.0.1
  */
-export function RecordTimeline({ rows, field, heading, details, showApp }: {
-  rows: ReadonlyArray<DisplayRecord>
-  field: Column
-  heading: (row: DisplayRecord) => ReactNode
-  details: (row: DisplayRecord) => ReactNode
+export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: nameOf, heading, details, showApp }: {
+  rows: ReadonlyArray<Row>
+  field: Column<Row>
+  name: (row: Row) => string
+  heading: (row: Row) => ReactNode
+  details: (row: Row) => ReactNode
   showApp: boolean
 }) {
-  const { view } = useScreen()
   const now = useNow(60000)
   const [scale, setScale] = useState<Scale>("Week")
   const [center, setCenter] = useState(() => Date.now())
@@ -79,9 +78,9 @@ export function RecordTimeline({ rows, field, heading, details, showApp }: {
   const axis = useMemo(() => calendar(center, scale), [center, scale])
   const today = axis.offset(now)
   const items = keyedRows(rows).map(({ row, key }) => {
-    const at = row[field.field]
+    const at = field.value(row)
     const when = typeof at === "number" && at > 1e11 && at < 8.64e15 ? new Date(at) : undefined
-    return { key, row, when, name: recordName(view.page, row) }
+    return { key, row, when, name: nameOf(row) }
   })
   const selected = items.find((item) => item.key === selection)
 

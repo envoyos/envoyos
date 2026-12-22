@@ -13,6 +13,7 @@ import { budgetsAtom } from "../atoms/budgets.ts"
 import { BudgetActions } from "../components/BudgetActions.tsx"
 import { BudgetCardsSkeleton } from "../components/BudgetCardsSkeleton.tsx"
 import { BudgetDialog } from "../components/BudgetDialog.tsx"
+import { budgetList } from "../model/listings.ts"
 import { budgetScope, spendSummary, usd } from "../model/spend.ts"
 
 const columns =
@@ -104,7 +105,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
         </div>
       )}
       <Collection
-        {...screen}
+        listing={budgetList}
         rows={items}
         toolbar={
           <Button size="sm" onClick={create}>

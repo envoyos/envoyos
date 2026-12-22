@@ -22,6 +22,7 @@ import { UsageBreakdown, type UsageShare } from "../components/UsageBreakdown.ts
 import { type CostLine, type Metric, UsageChart } from "../components/UsageChart.tsx"
 import { groups, UsageFilters } from "../components/UsageFilters.tsx"
 import { UsageSkeleton } from "../components/UsageSkeleton.tsx"
+import { requestList, usageList } from "../model/listings.ts"
 import { dimensions, usageLabel } from "../model/spend.ts"
 
 type Filters = { readonly [Key in typeof dimensions[number]]?: string | null | undefined }
@@ -171,7 +172,11 @@ export function UsageScreen() {
                     : details
                     ? (
                       <div className="-mx-3 @min-[720px]:-mx-[22px]">
-                        <Collection key={group} {...screen} rows={breakdown(rows, group, metric).map(decorate)} />
+                        <Collection
+                          key={group}
+                          listing={usageList}
+                          rows={breakdown(rows, group, metric).map(decorate)}
+                        />
                       </div>
                     )
                     : (
@@ -201,8 +206,6 @@ function RecentRequests({ days, filters, decorate }: {
   filters: Filters
   decorate: Decorate
 }) {
-  const screen = useScreen()
-
   return (
     <QueryState atom={requestsAtom} name="recent requests" pending={<CollectionSkeleton />}>
       {(requests) => {
@@ -217,7 +220,7 @@ function RecentRequests({ days, filters, decorate }: {
               </p>
             )}
             <div className="-mx-3 @min-[720px]:-mx-[22px]">
-              <Collection key="recent" {...screen} rows={rows.map(requestRow).map(decorate)} />
+              <Collection key="recent" listing={requestList} rows={rows.map(requestRow).map(decorate)} />
             </div>
           </>
         )

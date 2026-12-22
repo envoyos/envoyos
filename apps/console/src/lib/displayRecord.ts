@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Page } from "../features/shell/model/pages.ts"
-import { humanize, operationNames } from "./humanize.ts"
 
 /**
  * A row the generic views read by field name. Features pass their typed rows, which these views only read.
@@ -54,7 +52,7 @@ export function title(row: DisplayRecord) {
  * @category presentation
  * @since 0.0.1
  */
-export function keyedRows(rows: ReadonlyArray<DisplayRecord>) {
+export function keyedRows<Row extends DisplayRecord>(rows: ReadonlyArray<Row>) {
   const seen = new Map<string, number>()
   return rows.map((row) => {
     const id = keyOf(row)
@@ -62,35 +60,6 @@ export function keyedRows(rows: ReadonlyArray<DisplayRecord>) {
     seen.set(id, occurrence + 1)
     return { row, key: occurrence + "/" + id }
   })
-}
-
-const auditNames = new Map([
-  ["share.create", "Share created"],
-  ["share.revoke", "Share revoked"],
-  ["device.approve", "Device approved"],
-  ["device.revoke", "Device revoked"]
-])
-
-/**
- * Keep machine identifiers available to search, links and actions.
- * @stability unstable
- * @category presentation
- * @since 0.0.1
- */
-export function recordName(page: Page, row: DisplayRecord) {
-  const value = title(row)
-  if (page === "integrations" && operationNames.has(value)) return humanize(value)
-  if (page === "integrations" && typeof row.description === "string" && row.description) return row.description
-  if (page === "mcp" && row.section === "Tools") return humanize(value)
-  if (row.title || row.label || value === row.app || value === row.id) return value
-  if (page === "audit") return auditNames.get(value) ?? humanize(value)
-  if (
-    page === "executions" || page === "events" ||
-    page === "workflows" || page === "runs" || page === "queues" || page === "schedules"
-  ) {
-    return value.includes(" ") ? value : humanize(value)
-  }
-  return value
 }
 
 /**

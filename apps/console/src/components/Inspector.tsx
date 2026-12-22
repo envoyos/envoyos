@@ -13,12 +13,8 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { type ReactNode, useEffect, useRef } from "react"
 
-import { DeviceMark } from "../features/access/components/DeviceMark.tsx"
-import { MachineIcon, MachineIdentity } from "../features/platform/components/MachineIdentity.tsx"
-import { machineIcon } from "../features/platform/model/machine.ts"
-import type { Page } from "../features/shell/model/pages.ts"
-import type { bind } from "../lib/atomRegistry.ts"
-import { type DisplayRecord, recordName, title } from "../lib/displayRecord.ts"
+import { type DisplayRecord, title } from "../lib/displayRecord.ts"
+import type { Href, RecordView } from "../lib/listing.ts"
 import type { View } from "../lib/routeView.ts"
 import { RecordHistory } from "./RecordHistory.tsx"
 import { AppLink } from "./RecordLinks.tsx"
@@ -33,20 +29,19 @@ const noHistory = Atom.make(AsyncResult.success<ReadonlyArray<DisplayRecord>>([]
  * @category components
  * @since 0.0.1
  */
-export function Inspector(
-  { operator, row, view, href, close, fullPage, related = noHistory, controls, children, properties }: {
+export function Inspector<Row extends DisplayRecord>(
+  { row, record = {}, view, href, close, fullPage, related = noHistory, controls, children }: {
     children?: ReactNode | ((trace: string) => ReactNode)
-    /** The fields the properties view shows. */
-    properties?: ReadonlyArray<string> | undefined
+    /** How the page frames its record. */
+    record?: RecordView<Row> | undefined
     fullPage: boolean
     /** The record's history. Without it, the inspector shows none. */
     related?: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<DisplayRecord>, unknown>> | undefined
     /** The record's actions, which the feature binds to its own writes. */
     controls?: ReactNode
-    operator: ReturnType<typeof bind>
-    row: DisplayRecord
+    row: Row
     view: View
-    href: (page: Page, id?: string) => string
+    href: Href
     close: () => void
   }
 ) {
@@ -54,8 +49,9 @@ export function Inspector(
   const refresh = useAtomRefresh(related)
   const activity = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? activity.find((item) => item.trace)?.trace ?? "").split(":")[0]
-  const audit = view.page === "audit"
-  const execution = view.page === "workflows" || view.page === "runs" || view.page === "schedules"
+  const compact = record.layout === "compact"
+  const execution = record.layout === "execution"
+  const { Mark, Identity, History = RecordHistory } = record
   const exit = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -86,27 +82,21 @@ export function Inspector(
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
       <div
-        className={audit
+        className={compact
           ? "mt-1 mb-3 flex flex-wrap items-center justify-between gap-2"
           : "flex flex-wrap items-center justify-between gap-3 mt-3 mb-4"}
       >
         <div className={execution ? "grid min-w-0 gap-1.5" : "flex min-w-0 items-center gap-2"}>
           <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere">
-            {view.page === "devices" && <DeviceMark kind={row.kind} />}
-            {view.page === "machines" && <MachineIcon row={row} size={20} />}
-            {title(row) === row.app ? <AppLabel app={title(row)} /> : recordName(view.page, row)}
+            {Mark && <Mark row={row} />}
+            {title(row) === row.app ? <AppLabel app={title(row)} /> : record.name?.(row) ?? title(row)}
           </h2>
           {execution && typeof row.app === "string" && row.app !== title(row) && (
             <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
               Application <AppLink app={row.app} />
             </span>
           )}
-          {view.page === "machines" && (
-            <MachineIdentity
-              machine={{ id: String(row.id), name: title(row), icon: machineIcon(row.icon) }}
-              preview={operator.preview}
-            />
-          )}
+          {Identity && <Identity row={row} />}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {controls}
@@ -115,7 +105,7 @@ export function Inspector(
       </div>
       {row.failure != null && (
         <p
-          className={view.page === "runs"
+          className={record.alert
             ? "mb-4 rounded-lg bg-danger-tint px-4 py-3 text-danger-fg"
             : "text-fg-muted my-2.5 leading-relaxed"}
         >
@@ -126,20 +116,27 @@ export function Inspector(
         <p className="my-3 max-w-prose whitespace-pre-line leading-relaxed text-fg-muted">{row.summary}</p>
       )}
       <div className="mb-5 empty:hidden">{typeof children === "function" ? children(trace) : children}</div>
-      {!execution && view.page !== "machines" && view.page !== "deployments" && view.page !== "devices" && (
-        <RecordProperties row={row} view={view} href={href} trace={trace} shown={properties} />
+      {record.properties !== false && (
+        <RecordProperties
+          row={row}
+          href={href}
+          trace={trace}
+          shown={record.properties}
+          units={record.units}
+          compact={compact}
+        />
       )}
-      {view.page !== "machines" && (activity.length > 0 || result._tag === "Initial") && (
+      {History && (activity.length > 0 || result._tag === "Initial") && (
         <Skeleton<ReadonlyArray<DisplayRecord>>
           label="Loading activity"
           id={"history-" + view.page}
           data={result._tag === "Success" ? activity : undefined}
           sample={["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
         >
-          {(entries) => <RecordHistory entries={entries} view={view} href={href} />}
+          {(entries) => <History entries={entries} />}
         </Skeleton>
       )}
-      {view.page !== "machines" && result._tag === "Failure" && (
+      {History && result._tag === "Failure" && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 py-3 text-fg-muted">
           Couldn’t load activity.
           <Button variant="secondary" size="sm" onClick={refresh}>Try again</Button>

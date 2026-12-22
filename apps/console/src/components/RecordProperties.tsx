@@ -11,12 +11,12 @@ import { use } from "react"
 
 import { accountProviders, isAccountProvider } from "../features/connections/model/accountProviders.ts"
 import { usd } from "../features/intelligence/model/spend.ts"
-import { type Page, pages } from "../features/shell/model/pages.ts"
+import { type Page, pageDefinitions } from "../features/shell/model/pages.ts"
 import { bytes } from "../lib/collection.ts"
 import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
 import { display, fields } from "../lib/displayValue.ts"
 import { humanize } from "../lib/humanize.ts"
-import type { Screen } from "../providers/ScreenContext.tsx"
+import type { Href } from "../lib/listing.ts"
 import { StatusValue } from "./Status.tsx"
 
 /** @internal */
@@ -52,31 +52,34 @@ const propertyNames = new Map([
  * @since 0.0.1
  */
 export function RecordProperties(
-  { row, view, href, trace, shown }: Pick<Screen, "view" | "href"> & {
+  { row, href, trace, shown, units = {}, compact = false }: {
     row: DisplayRecord
+    href: Href
     trace: string
     /** The fields to show, in this order. A typed screen passes them, so a new field never shows by accident. */
     shown?: ReadonlyArray<string> | undefined
+    /** Numeric fields shown as bytes or US dollars. */
+    units?: Readonly<Record<string, "bytes" | "usd">> | undefined
+    /** A tight two-column grid, as on the audit log. */
+    compact?: boolean
   }
 ) {
   const apps = use(AppIdentities)
-  const audit = view.page === "audit"
   const listed = shown
     ? shown.flatMap((key) => row[key] == null ? [] : [[key, row[key]] as [string, unknown]])
     : fields(row)
   const properties = listed.filter(([key, value]) =>
     !["failure", "key", "readings"].includes(key) && !(key === "summary" && typeof value === "string") &&
     !(["title", "name", "label"].includes(key) && value === title(row)) &&
-    !(["state", "status", "decision", "severity", "outcome"].includes(key) && value === state(row)) &&
-    !(view.page === "integrations" && key === "description")
+    !(["state", "status", "decision", "severity", "outcome"].includes(key) && value === state(row))
   )
 
   if (trace && !row.trace) properties.push(["trace", trace])
   if (!properties.length) return null
 
   return (
-    <section className={audit ? "@container mb-4" : "@container my-5"}>
-      <h3 className={audit ? "sr-only" : "mb-2 text-xs font-medium text-fg-muted"}>Details</h3>
+    <section className={compact ? "@container mb-4" : "@container my-5"}>
+      <h3 className={compact ? "sr-only" : "mb-2 text-xs font-medium text-fg-muted"}>Details</h3>
       <dl className="grid gap-px overflow-hidden rounded-lg border border-hairline bg-hairline @min-[580px]:grid-cols-2">
         {properties.map(([key, value]) => {
           const resource = key === "resource" && Predicate.isObject(value) && typeof value.id === "string" &&
@@ -86,16 +89,18 @@ export function RecordProperties(
           const kind = resource ? String(resource.type) : key
           const target = destinations.get(kind)
           const id = resource ? String(resource.id) : typeof value === "string" ? value : ""
-          const destination = target && id ? pages.find(([page]) => page === target) : undefined
+          const destination = target && id ? target : undefined
           const time = typeof value === "number" && value > 1e11 && value <= 8.64e15 &&
             /at$|updated|started|created|expires|heartbeat|finished|occurred/i.test(key)
-          const Icon = destination?.[2] ?? (time ? ClockIcon : key === "id" ? HashIcon : TagIcon)
+          const Icon = destination
+            ? pageDefinitions[destination].icon
+            : (time ? ClockIcon : key === "id" ? HashIcon : TagIcon)
           const label = propertyNames.get(kind) ?? humanize(kind)
 
           return (
             <div
               key={key}
-              className={audit
+              className={compact
                 ? "grid min-w-0 items-center gap-1.5 bg-bg px-3 py-2.5 @min-[245px]:grid-cols-[4.75rem_minmax(0,1fr)]"
                 : "flex min-w-0 flex-col justify-center gap-2 bg-bg px-4 py-4 @min-[580px]:last:odd:col-span-2"}
             >
@@ -108,7 +113,7 @@ export function RecordProperties(
                   (
                     <a
                       className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded-sm font-medium hover:text-accent"
-                      href={href(destination[0], kind === "app" ? apps.get(id)?.slug ?? id : id)}
+                      href={href(destination, kind === "app" ? apps.get(id)?.slug ?? id : id)}
                     >
                       {kind === "app" ? <AppLabel app={id} /> : <span>{id}</span>}
                     </a>
@@ -126,8 +131,7 @@ export function RecordProperties(
                       {display(key, value)}
                     </time>
                   )
-                  : typeof value === "number" &&
-                      (key === "bytes" || view.page === "storage" && ["reserved", "limit", "used"].includes(key))
+                  : typeof value === "number" && (key === "bytes" || units[key] === "bytes")
                   ? <span title={value.toLocaleString() + " bytes"}>{bytes(value)}</span>
                   : key === "provider" && typeof value === "string"
                   ? isAccountProvider(value) ? accountProviders[value] : humanize(value)
@@ -135,7 +139,7 @@ export function RecordProperties(
                   ? <StatusValue name={value} />
                   : typeof value === "string" && ["kind", "role", "section", "resource"].includes(key)
                   ? <span title={value}>{humanize(value)}</span>
-                  : view.page === "agent-runs" && typeof value === "number" && (key === "cost" || key === "budget")
+                  : typeof value === "number" && units[key] === "usd"
                   ? usd(value)
                   : display(key, value)}
               </dd>

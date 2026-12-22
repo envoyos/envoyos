@@ -191,3 +191,13 @@ function Delivery({ entry }: { entry: DeliveryRecord }) {
     </li>
   )
 }
+
+/**
+ * A notification as a list's name cell.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function NoticeLabel({ row }: { row: Notice }) {
+  return <Notification item={row} />
+}

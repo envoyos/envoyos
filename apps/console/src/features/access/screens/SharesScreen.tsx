@@ -29,22 +29,8 @@ import { RevokeShareButton, ShareMenu } from "../components/AccessActions.tsx"
 import { AccessList } from "../components/AccessList.tsx"
 import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
 import type { Share } from "../model/access.ts"
+import { shareList, shareRecord } from "../model/listings.ts"
 import { shareTerms } from "../model/shares.ts"
-
-// Terms and identifiers only. Share rows carry no secrets, and the list keeps it that way for new fields too.
-const shownProperties = [
-  "app",
-  "resourceName",
-  "resourceId",
-  "publishedRevision",
-  "actions",
-  "uses",
-  "limit",
-  "maxFiles",
-  "maxBytes",
-  "createdAt",
-  "expires"
-] as const
 
 function ShareActivity({ share }: { share: Share }) {
   const { href } = useScreen()
@@ -117,7 +103,8 @@ export function SharesScreen() {
             rows={page.items}
             next={page.next}
             selected={selected}
-            properties={shownProperties}
+            listing={shareList}
+            record={shareRecord}
             group={(row) => row.status}
             inspector={selected && <ShareReview row={selected} />}
             toolbar={

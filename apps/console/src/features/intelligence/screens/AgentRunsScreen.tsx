@@ -12,8 +12,8 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { agentRunsAtom, agentsAtom } from "../atoms/agents.ts"
 import { IntelligenceSkeleton } from "../components/IntelligenceSkeleton.tsx"
-import { RowActionsContext } from "../components/RowActions.tsx"
 import { RunActions } from "../components/StopRun.tsx"
+import { agentRunList, agentRunRecord } from "../model/listings.ts"
 
 /**
  * List agent runs. Each row names its agent once the agent list loads and shows the agent ID until then.
@@ -33,15 +33,19 @@ export function AgentRunsScreen() {
         const byId = new Map(rows.map((row) => [String(row.id), row]))
 
         return (
-          <RowActionsContext
-            value={(row) => {
-              const run = byId.get(String(row.id))
+          <ResourceList
+            listing={{
+              ...agentRunList,
+              actions: (row) => {
+                const run = byId.get(String(row.id))
 
-              return run && <RunActions run={run} label={run.name} />
+                return run && <RunActions run={run} label={run.name} />
+              }
             }}
-          >
-            <ResourceList rows={rows} selected={rows.find(({ id }) => id === runId)} />
-          </RowActionsContext>
+            record={agentRunRecord}
+            rows={rows}
+            selected={rows.find(({ id }) => id === runId)}
+          />
         )
       }}
     </QueryState>

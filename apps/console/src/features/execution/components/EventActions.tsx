@@ -14,12 +14,12 @@ import { useState } from "react"
 import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { recordName } from "../../../lib/displayRecord.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { replayEvent, reviewReplay } from "../atoms/events.ts"
 import type { Event } from "../model/event.ts"
 import { eventActions } from "../model/eventActions.ts"
+import { executionName } from "../model/recordName.ts"
 import { ReplayForm } from "../model/replayForm.ts"
 
 function ReplayDialog({ event, close }: { event: Event; close: () => void }) {
@@ -64,7 +64,7 @@ function ReplayDialog({ event, close }: { event: Event; close: () => void }) {
       onConfirm={() => void form.handleSubmit()}
     >
       <p>
-        {recordName("events", event)} <small className="ml-2 text-fg-muted">{event.id}</small>
+        {executionName(event)} <small className="ml-2 text-fg-muted">{event.id}</small>
       </p>
       {subscribers && (
         <p>{subscribers.length ? "Retry deliveries for " + subscribers.join(", ") : "No deliveries need a retry."}</p>

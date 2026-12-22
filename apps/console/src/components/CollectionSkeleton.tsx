@@ -4,9 +4,8 @@ import { useScreen } from "../hooks/useScreen.ts"
 
 const widths = ["55%", "72%", "46%", "62%", "58%", "38%"]
 
-function PendingTable({ grouped }: { grouped: boolean }) {
-  const { view } = useScreen()
-  const rows = view.page === "inbox" ? widths.slice(0, view.inbox === "unread" ? 2 : 4) : widths
+function PendingTable({ grouped, count }: { grouped: boolean; count: number }) {
+  const rows = widths.slice(0, count)
   return (
     <div className="px-3 pb-8 @min-[720px]:px-[22px]">
       {grouped && (
@@ -47,9 +46,7 @@ function PendingTable({ grouped }: { grouped: boolean }) {
   )
 }
 
-function PendingBoard() {
-  const { view } = useScreen()
-  const lanes = view.page === "inbox" ? view.inbox === "unread" ? [2] : [2, 2] : [3, 2, 1]
+function PendingBoard({ lanes }: { lanes: ReadonlyArray<number> }) {
   return (
     <div className="flex items-stretch gap-2 overflow-hidden px-2 pb-6">
       {lanes.map((count, index) => (
@@ -98,11 +95,26 @@ function PendingTimeline() {
   )
 }
 
-/** Follow the saved display even before the rows needed to validate its columns arrive. */
-export function CollectionSkeleton({ toolbar = true }: { toolbar?: boolean }) {
-  const { view, name } = useScreen()
+/**
+ * Follow the saved display even before the rows needed to validate its columns arrive.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function CollectionSkeleton(
+  { toolbar = true, rows = widths.length, lanes = [3, 2, 1], layout: initial = "Table" }: {
+    toolbar?: boolean
+    /** Table rows, at most six. */
+    rows?: number
+    /** Cards in each board column. */
+    lanes?: ReadonlyArray<number>
+    /** The page's default layout, before the operator saves one. */
+    layout?: "Table" | "Timeline"
+  }
+) {
+  const { name } = useScreen()
   const { savedDisplay } = useCollectionDisplay()
-  const layout = savedDisplay?.layout ?? (view.page === "activity" ? "Timeline" : "Table")
+  const layout = savedDisplay?.layout ?? initial
   return (
     <div role="status" className="min-w-0">
       <span className="sr-only">Loading {name}</span>
@@ -118,8 +130,8 @@ export function CollectionSkeleton({ toolbar = true }: { toolbar?: boolean }) {
       {layout === "Timeline"
         ? <PendingTimeline />
         : layout === "Board"
-        ? <PendingBoard />
-        : <PendingTable grouped={!!savedDisplay?.group} />}
+        ? <PendingBoard lanes={lanes} />
+        : <PendingTable grouped={!!savedDisplay?.group} count={rows} />}
     </div>
   )
 }

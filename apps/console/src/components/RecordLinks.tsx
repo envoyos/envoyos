@@ -1,12 +1,10 @@
 import { AppIdentities, AppLabel } from "@envoyos/react-host/AppLabel"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { InfoIcon } from "@envoyos/ui/icons"
-import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
-import { pageDefinitions } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
-import { type DisplayRecord, keyOf } from "../lib/displayRecord.ts"
+import type { DisplayRecord } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
 import { destinations } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
@@ -31,23 +29,6 @@ export function notificationTarget(resource: unknown) {
   if (!Predicate.isObject(resource) || typeof resource.type !== "string" || typeof resource.id !== "string") return
   const page = destinations.get(resource.type)
   if (page) return { page, id: resource.id }
-}
-
-/** @stability unstable */
-export function RecordId({ row }: { row: DisplayRecord }) {
-  const { view, href } = useScreen()
-  const target = notificationTarget(row.resource)
-  const id = keyOf(row)
-  const link = view.page === "inbox" ?
-    target ? href(target.page, target.id) : undefined :
-    view.page === "activity" ?
-    href("events", id, view.before) :
-    pageDefinitions[view.page].records === false ?
-    undefined :
-    view.page === "traces" ?
-    typeof row.trace === "string" ? href("traces", row.trace) : undefined :
-    href(view.page === "queues" ? "runs" : view.page, id)
-  return <Identifier value={id} href={link} />
 }
 
 /** @stability unstable */

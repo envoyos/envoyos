@@ -9,10 +9,10 @@ import { useParams } from "@tanstack/react-router"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
-import { raw } from "../../../lib/collection.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { schedulesAtom } from "../atoms/schedules.ts"
+import { scheduleRule } from "../model/recordName.ts"
 
 /**
  * The open schedule's next run, frequency and run policy. The parent route renders the list and its states.
@@ -45,7 +45,7 @@ export function ScheduleScreen() {
         )}
         <div className="grid gap-1.5">
           <dt className="text-xs text-fg-muted">Frequency</dt>
-          <dd className="font-medium">{String(raw(row, "schedule") ?? "—")}</dd>
+          <dd className="font-medium">{scheduleRule(row) || "—"}</dd>
         </div>
       </dl>
       {!!row.skipReason && (

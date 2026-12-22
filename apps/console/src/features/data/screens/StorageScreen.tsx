@@ -13,6 +13,7 @@ import { StorageSkeleton } from "../components/DataSkeletons.tsx"
 import { FileLocation } from "../components/FileLocation.tsx"
 import { NextPage } from "../components/NextPage.tsx"
 import { StorageAllocations } from "../components/StorageAllocations.tsx"
+import { storageRecord } from "../model/listings.ts"
 
 /**
  * The file location, then the allocations of this page, or one application's allocation when the URL names it.
@@ -30,7 +31,7 @@ export function StorageScreen() {
         const selected = appId ? page.items.find((row) => row.id === appId) : undefined
         if (selected) {
           return (
-            <Inspector key={selected.id} fullPage {...screen} row={selected}>
+            <Inspector key={selected.id} fullPage {...screen} row={selected} record={storageRecord}>
               <Outlet />
             </Inspector>
           )

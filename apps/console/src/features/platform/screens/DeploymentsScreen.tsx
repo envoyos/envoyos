@@ -4,6 +4,7 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { deploymentsAtom } from "../atoms/deployments.ts"
 import { DeploymentsSkeleton } from "../components/DeploymentsSkeleton.tsx"
+import { deploymentList, deploymentRecord } from "../model/listings.ts"
 
 /**
  * List releases, with the open one beside the list.
@@ -17,7 +18,12 @@ export function DeploymentsScreen() {
   return (
     <QueryState atom={deploymentsAtom} name="deployments" pending={<DeploymentsSkeleton />}>
       {(deployments) => (
-        <ResourceList rows={deployments} selected={deployments.find(({ id }) => id === deploymentId)} />
+        <ResourceList
+          listing={deploymentList}
+          record={deploymentRecord}
+          rows={deployments}
+          selected={deployments.find(({ id }) => id === deploymentId)}
+        />
       )}
     </QueryState>
   )

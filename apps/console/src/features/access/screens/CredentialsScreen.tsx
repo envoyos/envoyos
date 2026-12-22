@@ -15,6 +15,7 @@ import { humanize } from "../../../lib/humanize.ts"
 import { credentialsAtom } from "../atoms/access.ts"
 import { AccessList } from "../components/AccessList.tsx"
 import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
+import { credentialList } from "../model/listings.ts"
 
 /**
  * List references to each credential without reading secret values.
@@ -29,6 +30,7 @@ export function CredentialsScreen() {
     <QueryState atom={credentialsAtom(view.before)} name="credentials" pending={<AccessSkeleton />}>
       {(page) => (
         <AccessList
+          listing={credentialList}
           label="Saved credentials"
           rows={page.items}
           next={page.next}

@@ -10,9 +10,9 @@ import { useState } from "react"
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { raw } from "../../../lib/collection.ts"
 import { keyOf, state } from "../../../lib/displayRecord.ts"
 import { display } from "../../../lib/displayValue.ts"
+import { scheduleRule } from "../model/recordName.ts"
 
 /**
  * The fields a row of this list reads. Runs, schedules and schedule occurrences all fit.
@@ -58,7 +58,7 @@ export function ExecutionRows({ rows, kind, app }: {
           <li key={id || index} className="relative flex items-center gap-3 px-4 py-3 hover:bg-hover">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
               <StatusValue name={state(row) || (schedule ? "" : "Submitted")} />
-              {schedule && <span className="font-medium">{String(raw(row, "schedule") ?? "")}</span>}
+              {schedule && <span className="font-medium">{scheduleRule(row)}</span>}
               {typeof row.app === "string" && row.app !== app && <AppLink app={row.app} />}
               {typeof at === "number" && !(schedule && (row.paused || row.deleted)) && (
                 <time className="ml-auto text-xs tabular-nums text-fg-muted" title={new Date(at).toLocaleString()}>

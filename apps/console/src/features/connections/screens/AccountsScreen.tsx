@@ -18,6 +18,7 @@ import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { type Account, accountHealth } from "../model/account.ts"
 import { googleResult } from "../model/googleResult.ts"
+import { accountList } from "../model/listings.ts"
 import { rememberSetup, setupReturn } from "../model/setupReturn.ts"
 
 function search(state: { location: { searchStr: string } }, key: string) {
@@ -78,6 +79,7 @@ function Accounts({ accounts }: { accounts: ReadonlyArray<Account> }) {
 
   return (
     <ResourceList
+      listing={accountList}
       header={
         <>
           <ConnectionHeader title="Connected accounts" label="Connect account">

@@ -15,6 +15,7 @@ import { runAtom, runHistoryAtom } from "../atoms/runs.ts"
 import { ExecutionSkeleton } from "../components/ExecutionSkeleton.tsx"
 import { RunActions } from "../components/RunActions.tsx"
 import { RunJournal } from "../components/RunJournal.tsx"
+import { runRecord } from "../model/listings.ts"
 
 /**
  * The run's status, actions, related links, activity and, for a journaled run, its saved steps.
@@ -34,6 +35,7 @@ export function RunScreen() {
           {...screen}
           key={run.id}
           row={run}
+          record={runRecord}
           related={runHistoryAtom(run.id)}
           controls={<RunActions run={run} />}
           fullPage

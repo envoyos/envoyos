@@ -10,6 +10,7 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
 import { scheduleHistoryAtom, schedulesAtom } from "../atoms/schedules.ts"
 import { ExecutionSkeleton } from "../components/ExecutionSkeleton.tsx"
 import { ScheduleActions } from "../components/ScheduleActions.tsx"
+import { scheduleList, scheduleRecord } from "../model/listings.ts"
 
 /**
  * Every schedule. The open schedule shows its submitted runs and its controls.
@@ -26,6 +27,8 @@ export function SchedulesScreen() {
         const selected = schedules.find((schedule) => schedule.id === scheduleId)
         return (
           <ResourceList
+            listing={scheduleList}
+            record={scheduleRecord}
             rows={schedules}
             next={null}
             selected={selected}

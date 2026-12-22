@@ -14,6 +14,7 @@ import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { SignalChart } from "../components/SignalChart.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
 import { Waterfall } from "../components/Waterfall.tsx"
+import { traceList } from "../model/listings.ts"
 import { type Signals, visibleRows } from "../model/signal.ts"
 
 /**
@@ -32,7 +33,7 @@ export function TracesScreen() {
     return (
       <QueryState atom={traceAtom(traceId)(view.since)} name="trace" pending={<ObservabilitySkeleton />}>
         {(trace) => (
-          <Collection {...screen} rows={trace.rows}>
+          <Collection listing={traceList} rows={trace.rows} spans>
             {(visible) => <Waterfall trace={trace} visible={visibleRows(trace.rows, visible)} />}
           </Collection>
         )}
@@ -49,13 +50,12 @@ export function TracesScreen() {
 
 // Keyed by the filter, so a selected histogram range never outlives the search it was chosen from.
 function TraceList({ traces }: { traces: Signals }) {
-  const screen = useScreen()
   const [range, setRange] = useState<readonly [number, number]>()
 
   return (
     <>
       <SignalChart signals={traces} traces range={range} select={setRange} />
-      <Collection {...screen} rows={traces.rows} range={range} clearRange={() => setRange(undefined)}>
+      <Collection listing={traceList} rows={traces.rows} range={range} clearRange={() => setRange(undefined)}>
         {(rows) => <SignalRows kind="traces" rows={visibleRows(traces.rows, rows)} />}
       </Collection>
     </>

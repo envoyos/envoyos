@@ -1,4 +1,3 @@
-import { RowActions } from "../features/intelligence/components/RowActions.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
 import { type DisplayRecord, keyOf, title } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
@@ -20,7 +19,7 @@ export function StatGrid({ items: rows }: { items: ReadonlyArray<DisplayRecord> 
           <div key={keyOf(row)} data-surface="card" className="rounded-lg bg-panel p-4 min-w-0">
             <dt className="flex min-h-6 wrap-anywhere items-center justify-between gap-2 text-xs text-fg-muted">
               {label[0]?.toUpperCase() + label.slice(1)}
-              {row.freshness !== undefined ? <SampleStatus row={row} /> : <RowActions row={row} />}
+              {row.freshness !== undefined && <SampleStatus row={row} />}
             </dt>
             <dd className="mt-2 wrap-anywhere text-xl tracking-tight font-medium tabular-nums">
               {row.freshness === "unavailable" ? "—" : display(String(row.name), value)}

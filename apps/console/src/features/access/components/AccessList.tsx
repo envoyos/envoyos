@@ -8,15 +8,17 @@ import { type ReactNode, useState } from "react"
 
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import type { DisplayRecord } from "../../../lib/displayRecord.ts"
+import type { Listing, RecordView } from "../../../lib/listing.ts"
 import { groupCounts } from "../model/accessGroups.ts"
 
 /** @internal */
 export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
-  { rows, next, selected, properties, inspector, group, children, toolbar, label }: {
+  { listing, record, rows, next, selected, inspector, group, children, toolbar, label }: {
+    listing: Listing<Row>
+    record?: RecordView<Row> | undefined
     rows: ReadonlyArray<Row>
     next: string | null
     selected?: Row | undefined
-    properties?: ReadonlyArray<keyof Row & string>
     inspector?: ReactNode
     group?: (row: Row) => string
     label: string
@@ -25,20 +27,18 @@ export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
   }
 ) {
   const [selection, select] = useState("")
-  // The collection hands back its matches as display records. Map them back to the typed rows by ID.
-  const byId = new Map(rows.map((row) => [row.id, row]))
 
   return (
     <div className="mx-auto h-full max-w-[1040px] pt-3 @min-[720px]:pt-5">
       <ResourceList
+        listing={listing}
+        record={record}
         rows={rows}
         next={next}
         selected={selected}
-        properties={properties}
         inspector={inspector}
         toolbar={toolbar}
-        render={(items) => {
-          const matches = items.flatMap((item) => byId.get(String(item.id)) ?? [])
+        render={(matches) => {
           const groups = group ? groupCounts(matches, group) : []
           const active = groups.length > 2 && groups.some(([name]) => name === selection) ? selection : ""
           const visible = active ? matches.filter((row) => group?.(row) === active) : matches

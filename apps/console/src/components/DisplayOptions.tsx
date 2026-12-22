@@ -3,7 +3,7 @@ import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { ArrowDownUpIcon, ArrowUpIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
 import { Equal, Schema } from "effect"
-import type { Column } from "../lib/collection.ts"
+import type { Facts } from "../lib/collection.ts"
 
 export const displaySettings = Schema.Struct({
   layout: Schema.Literals(["Table", "Board", "Timeline"]),
@@ -23,25 +23,30 @@ export const tableDefaults: Settings = {
   group: "",
   hidden: ["id", "trace"]
 }
-// Menus key options by field, because two columns may share a label. This option stands for no field.
+// Menus key options by column ID, because two columns may share a label. This option stands for no column.
 const none = "~none"
 
+/**
+ * The layout, grouping, ordering and visible properties of a list.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function DisplayOptions(
   { settings, columns, change, defaults }: {
     defaults: Settings
     settings: Settings
-    columns: Array<Column>
+    columns: ReadonlyArray<Facts>
     change: (next: Settings) => void
   }
 ) {
   const { layout, order, descending, group, hidden } = settings
   const groups = columns.filter((c) => c.groupable)
   const dates = columns.filter((c) => c.date)
-  const ordering = [{ field: "name", label: "Name" }, ...columns]
+  const ordering = [{ id: "name", label: "Name" }, ...columns]
   const options = layout === "Timeline" ? dates : groups
-  const labelOf =
-    (fields: ReadonlyArray<{ field: string; label: string }>, empty: string) => (_: string, field: string) =>
-      fields.find((c) => c.field === field)?.label ?? empty
+  const labelOf = (fields: ReadonlyArray<{ id: string; label: string }>, empty: string) => (_: string, id: string) =>
+    fields.find((c) => c.id === id)?.label ?? empty
   return (
     <DisplayMenu
       changed={layout !== defaults.layout || !!order || group !== defaults.group ||
@@ -58,7 +63,7 @@ export function DisplayOptions(
               ...settings,
               layout: name,
               rowGroup: "",
-              group: name === "Timeline" ? dates[0]!.field : name === "Board" ? groups[0]!.field : ""
+              group: name === "Timeline" ? dates[0]!.id : name === "Board" ? groups[0]!.id : ""
             })}
         />
         <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-fg-muted font-medium">
@@ -82,7 +87,7 @@ export function DisplayOptions(
                   label={layout === "Timeline" ? "Date field" : "Grouping"}
                   value={group || none}
                   renderValue={labelOf(options, "No grouping")}
-                  options={[...(["Board", "Timeline"].includes(layout) ? [] : [none]), ...options.map((c) => c.field)]}
+                  options={[...(["Board", "Timeline"].includes(layout) ? [] : [none]), ...options.map((c) => c.id)]}
                   change={(value) => change({ ...settings, rowGroup: "", group: value === none ? "" : value })}
                 />
               </div>
@@ -97,8 +102,8 @@ export function DisplayOptions(
                 renderValue={labelOf(groups, "No grouping")}
                 options={[
                   none,
-                  ...groups.filter((c) => c.field !== group && (layout !== "Board" || c.field !== settings.rowGroup))
-                    .map((c) => c.field)
+                  ...groups.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup))
+                    .map((c) => c.id)
                 ]}
                 change={(value) => change({ ...settings, rowGroup: value === none ? "" : value })}
               />
@@ -121,12 +126,12 @@ export function DisplayOptions(
               label="Ordering"
               value={order || none}
               renderValue={labelOf(ordering, "Default")}
-              options={[none, ...ordering.map((c) => c.field)]}
+              options={[none, ...ordering.map((c) => c.id)]}
               change={(value) =>
                 change({
                   ...settings,
                   order: value === none ? "" : value,
-                  descending: dates.some((c) => c.field === value) || value === "durationMs"
+                  descending: dates.some((c) => c.id === value) || value === "durationMs"
                 })}
             />
           </div>
@@ -145,7 +150,9 @@ export function DisplayOptions(
         )}
         <p className="mb-3 text-fg-muted font-medium">Display properties</p>
         <PropertyPicker
-          options={columns.filter((c) => c.field !== group && (layout !== "Board" || c.field !== settings.rowGroup))}
+          options={columns.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup)).map((
+            { id, label }
+          ) => ({ field: id, label }))}
           hidden={hidden}
           change={(hidden) => change({ ...settings, hidden })}
         />

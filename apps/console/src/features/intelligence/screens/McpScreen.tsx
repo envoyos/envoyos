@@ -23,7 +23,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { mcpCatalogueAtom, mcpClientsAtom, mcpGrantsAtom, mcpHistoryAtom, mcpSessionsAtom } from "../atoms/mcp.ts"
 import { ClientActions, SessionActions } from "../components/McpActions.tsx"
 import { McpClientSetup } from "../components/McpClientSetup.tsx"
-import { RowActionsContext } from "../components/RowActions.tsx"
+import { mcpList } from "../model/listings.ts"
 
 /**
  * The MCP dashboard, or the consent screen when the URL carries an authorization request.
@@ -104,7 +104,6 @@ function useClientNames() {
 }
 
 function Clients() {
-  const screen = useScreen()
   const grants = Option.getOrElse(AsyncResult.value(useAtomValue(mcpGrantsAtom)), () => [])
 
   return (
@@ -113,14 +112,16 @@ function Clients() {
         const byId = new Map(clients.map((item) => [String(item.id), item]))
 
         return (
-          <RowActionsContext
-            value={(row) => {
-              const item = byId.get(String(row.id))
-              return item && <ClientActions client={item} />
+          <Collection
+            listing={{
+              ...mcpList,
+              actions: (row) => {
+                const item = byId.get(String(row.id))
+                return item && <ClientActions client={item} />
+              }
             }}
-          >
-            <Collection {...screen} rows={clients.map((item) => clientRow(item, grants))} />
-          </RowActionsContext>
+            rows={clients.map((item) => clientRow(item, grants))}
+          />
         )
       }}
     </QueryState>
@@ -128,7 +129,6 @@ function Clients() {
 }
 
 function Sessions() {
-  const screen = useScreen()
   const names = useClientNames()
 
   return (
@@ -142,14 +142,16 @@ function Sessions() {
         const byId = new Map(rows.map((row) => [String(row.id), row]))
 
         return (
-          <RowActionsContext
-            value={(row) => {
-              const item = byId.get(String(row.id))
-              return item && <SessionActions session={item} label={item.name + " session"} />
+          <Collection
+            listing={{
+              ...mcpList,
+              actions: (row) => {
+                const item = byId.get(String(row.id))
+                return item && <SessionActions session={item} label={item.name + " session"} />
+              }
             }}
-          >
-            <Collection {...screen} rows={rows} />
-          </RowActionsContext>
+            rows={rows}
+          />
         )
       }}
     </QueryState>
@@ -157,26 +159,26 @@ function Sessions() {
 }
 
 function Catalogue() {
-  const screen = useScreen()
-
   return (
     <QueryState atom={mcpCatalogueAtom} name="app catalog" pending={<CollectionSkeleton />}>
       {(items) => (
-        <Collection {...screen} rows={items.map((item) => ({ ...item, id: item.name, section: item.kind + "s" }))} />
+        <Collection
+          listing={mcpList}
+          rows={items.map((item) => ({ ...item, id: item.name, section: item.kind + "s" }))}
+        />
       )}
     </QueryState>
   )
 }
 
 function Activity() {
-  const screen = useScreen()
   const names = useClientNames()
 
   return (
     <QueryState atom={mcpHistoryAtom} name="MCP activity" pending={<CollectionSkeleton />}>
       {(history) => (
         <Collection
-          {...screen}
+          listing={mcpList}
           rows={history.map((item) => ({ ...item, clientName: names.get(item.client) ?? item.client }))}
         />
       )}

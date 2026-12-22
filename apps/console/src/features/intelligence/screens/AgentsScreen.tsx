@@ -13,7 +13,7 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
 import { agentsAtom } from "../atoms/agents.ts"
 import { AgentActions, AgentControl } from "../components/AgentPolicy.tsx"
 import { AgentSetup } from "../components/AgentSetup.tsx"
-import { RowActionsContext } from "../components/RowActions.tsx"
+import { agentList } from "../model/listings.ts"
 import { usd } from "../model/spend.ts"
 
 /**
@@ -38,26 +38,26 @@ export function AgentsScreen() {
           const byId = new Map(agents.map((agent) => [String(agent.id), agent]))
 
           return (
-            <RowActionsContext
-              value={(row) => {
-                const agent = byId.get(String(row.id))
+            <ResourceList
+              listing={{
+                ...agentList,
+                actions: (row) => {
+                  const agent = byId.get(String(row.id))
 
-                return agent && <AgentActions agent={agent} />
-              }}
-            >
-              <ResourceList
-                rows={rows}
-                header={
-                  <header className="mx-3 mt-4 flex flex-wrap items-center justify-end gap-2 @min-[720px]:mx-[22px]">
-                    {paused && <p className="mr-auto text-xs text-warning-fg">All agent runs are paused.</p>}
-                    <AgentControl paused={paused} />
-                    <Button size="sm" onClick={() => setCreating(true)}>
-                      <PlusIcon />New agent
-                    </Button>
-                  </header>
+                  return agent && <AgentActions agent={agent} />
                 }
-              />
-            </RowActionsContext>
+              }}
+              rows={rows}
+              header={
+                <header className="mx-3 mt-4 flex flex-wrap items-center justify-end gap-2 @min-[720px]:mx-[22px]">
+                  {paused && <p className="mr-auto text-xs text-warning-fg">All agent runs are paused.</p>}
+                  <AgentControl paused={paused} />
+                  <Button size="sm" onClick={() => setCreating(true)}>
+                    <PlusIcon />New agent
+                  </Button>
+                </header>
+              }
+            />
           )
         }}
       </QueryState>

@@ -17,6 +17,7 @@ import { AccessList } from "../components/AccessList.tsx"
 import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
 import { DeviceMark } from "../components/DeviceMark.tsx"
 import { deviceState } from "../model/access.ts"
+import { deviceList, deviceRecord } from "../model/listings.ts"
 
 /**
  * Open a device to inspect permissions and worker activity.
@@ -32,6 +33,8 @@ export function DevicesScreen() {
     <QueryState atom={devicesAtom(view.before)} name="devices" pending={<AccessSkeleton />}>
       {(page) => (
         <AccessList
+          listing={deviceList}
+          record={deviceRecord}
           rows={page.items}
           next={page.next}
           selected={page.items.find(({ id }) => id === deviceId)}

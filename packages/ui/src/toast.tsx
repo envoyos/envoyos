@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type ReactNode, useEffect, useRef } from "react"
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 
 import {
   Toast,
@@ -15,7 +15,6 @@ import {
   ToastTitle,
   type ToastType
 } from "@ui-sdk/react/toast"
-import { AnimatePresence, motion, MotionConfig } from "motion/react"
 import { CheckIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
@@ -24,13 +23,6 @@ import { cn } from "./lib/cn.ts"
 import { Spinner } from "./spinner.tsx"
 
 export { createToaster, toast } from "@ui-sdk/react/toast"
-
-const ICON_MOTION = {
-  initial: { opacity: 0, scale: 0.96 },
-  animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.96 },
-  transition: { duration: 0.1 }
-} as const
 
 // Filled status badges: a solid circle with a white glyph, which reads on both themes' surfaces.
 const ICON_BADGE: Partial<
@@ -65,6 +57,12 @@ function InfoGlyph() {
 function ToastIcon({ type }: { readonly type: ToastType }) {
   const badge = ICON_BADGE[type]
   const visible = type === "loading" || badge !== undefined
+  // The first icon arrives with the toast; only a later swap, such as loading to success, pops in.
+  const [first] = useState(type)
+  const [changed, setChanged] = useState(false)
+  if (!changed && type !== first) setChanged(true)
+  // A CSS keyframe runs the swap, so the toast does not load the motion library. Reduced motion skips it.
+  const swap = changed ? "animate-pop-in motion-reduce:animate-none" : undefined
   return (
     <span
       aria-hidden="true"
@@ -73,35 +71,26 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
         visible ? "me-0 w-4" : "-me-2 w-0"
       )}
     >
-      {/* The icon swap fades in place for readers who ask for reduced motion. */}
-      <MotionConfig reducedMotion="user">
-        <AnimatePresence mode="popLayout" initial={false}>
-          {type === "loading" ?
-            (
-              <motion.span
-                key="loading"
-                {...ICON_MOTION}
-                className="grid size-4 place-items-center text-icon-strong"
-              >
-                <Spinner size={16} />
-              </motion.span>
-            ) :
-            badge ?
-            (
-              <motion.span
-                key={type}
-                {...ICON_MOTION}
-                className={cn(
-                  "grid size-4 place-items-center rounded-full text-white [&_svg]:size-3",
-                  badge.className
-                )}
-              >
-                {badge.icon}
-              </motion.span>
-            ) :
-            null}
-        </AnimatePresence>
-      </MotionConfig>
+      {type === "loading" ?
+        (
+          <span key="loading" className={cn("grid size-4 place-items-center text-icon-strong", swap)}>
+            <Spinner size={16} />
+          </span>
+        ) :
+        badge ?
+        (
+          <span
+            key={type}
+            className={cn(
+              "grid size-4 place-items-center rounded-full text-white [&_svg]:size-3",
+              badge.className,
+              swap
+            )}
+          >
+            {badge.icon}
+          </span>
+        ) :
+        null}
     </span>
   )
 }

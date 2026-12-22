@@ -7,74 +7,23 @@ import { requireCredentialHeader } from "@envoyos/applications/Registry"
 import type { Release } from "@envoyos/applications/Release"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { inLiterals } from "@envoyos/database/Columns"
-import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
-import * as Scheduler from "@envoyos/database/Scheduler"
-import * as Strikes from "@envoyos/database/Strikes"
-import { executions, rules } from "@envoyos/events/Schema"
-import { ownerOf } from "@envoyos/identity/passkeys/Owner"
+import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { InstallationId, type OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
-import { and, eq, gt, inArray, isNotNull, isNull, lte, min, ne, or, sql } from "drizzle-orm"
-import { Clock, Context, Effect, Metric, Random, Schema } from "effect"
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
+import { Clock, Context, Effect, Metric, Schema } from "effect"
 
-import { released } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
 import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, JobError } from "./Jobs.ts"
-import { pauseStep, unfinished } from "./Journal.ts"
+import { permitted } from "./leases/Proofs.ts"
+import { finish } from "./leases/Settlement.ts"
 import { leaseMs } from "./machines/Access.ts"
 import * as RecentlyUsed from "./RecentlyUsed.ts"
-import { schedules } from "./scheduling/Schema.ts"
-import { attempts, nonTerminal, type Run, runs, steps } from "./Schema.ts"
-import { locked, quarantine, transition } from "./Transitions.ts"
+import { attempts, runs } from "./Schema.ts"
+import { locked, transition } from "./Transitions.ts"
 import { openAt, opensAt, policy } from "./WorkerPolicies.ts"
-
-const finish = Effect.fnUntraced(
-  function*(tx: Transaction, row: Run, now: number, reason: string, attemptLimit: number, output?: Schema.Json) {
-    const pending = yield* unfinished(tx, row)
-    if (pending && output !== undefined) return yield* conflict
-    if (pending?.state === "started" && pending.mode === "external") {
-      return yield* pauseStep(tx, row, now, pending.name, "uncertain")
-    }
-
-    const failures = row.failures + 1
-    const retryAt = now + Math.min(300000, 5000 * 2 ** row.failures) + (yield* Random.nextIntBetween(0, 1000))
-    const status = row.status === "cancelling" ? "cancelled" : now >= row.deadline ?
-      "timed_out" :
-      output !== undefined ?
-      "completed" :
-      failures < attemptLimit && retryAt < row.deadline
-      ? "retrying"
-      : "failed"
-
-    if (pending && !(status === "retrying" && pending.state === "delayed")) {
-      if (pending.mode === "deduplicated" && pending.state === "started" && status !== "retrying") {
-        return yield* pauseStep(tx, row, now, pending.name, "uncertain")
-      }
-      yield* tx.update(steps).set({
-        state: status === "retrying" ? "retryable" : status === "cancelled" ? "cancelled" : "refused",
-        due: status === "retrying" ? retryAt : null,
-        updated: now
-      }).where(and(eq(steps.run, row.id), eq(steps.name, pending.name)))
-    }
-
-    yield* tx.update(attempts).set({ finished: now, lease: null, outcome: status }).where(
-      and(eq(attempts.run, row.id), eq(attempts.generation, row.generation))
-    )
-
-    yield* transition(tx, row, "worker", reason, {
-      status,
-      ...(status === "completed"
-        ? { output, progress: 100, failure: null }
-        : status === "cancelled"
-        ? { failure: null }
-        : { failure: reason, failures }),
-      ...(status === "retrying" && { generation: row.generation + 1, due: retryAt })
-    })
-  }
-)
 
 /**
  * A worker presented the credential of an installation that a restore is activating. It waits and polls again.
@@ -160,60 +109,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       (name) => installation.grants.includes(name)
     ) ?? true
   ) ?? []
-
-  const permitted = Effect.fnUntraced(function*(row: Run) {
-    const actor = yield* ownerOf(tx, row.principal)
-    if (
-      !actor || row.installationRevision !== installation.revision ||
-      row.restoreGeneration !== installation.restoreGeneration
-    ) return false
-
-    if (row.checkpoint === null) return true
-    if (Schema.is(ScheduleProof)(row.checkpoint)) {
-      const [current] = yield* tx.select({ id: schedules.id }).from(schedules).where(and(
-        eq(schedules.id, row.checkpoint.schedule),
-        eq(schedules.app, app),
-        eq(schedules.owner, actor),
-        eq(schedules.revision, row.checkpoint.revision),
-        eq(schedules.installationRevision, installation.revision),
-        eq(schedules.paused, false),
-        eq(schedules.deleted, false)
-      ))
-      return !!current
-    }
-    if (Schema.is(TelegramProof)(row.checkpoint)) {
-      if (!currentLink || !installation.grants.includes("telegram.commands")) return false
-      const link = yield* currentLink(tx, actor)
-
-      return link?.link === row.checkpoint.link
-    }
-    if (Schema.is(AutomationProof)(row.checkpoint)) {
-      const [item] = yield* tx.select({ run: executions, rule: rules }).from(executions).innerJoin(
-        rules,
-        eq(rules.id, executions.rule)
-      )
-        .where(eq(executions.id, row.checkpoint.automation)).for("share")
-      if (!item) return false
-      const { run, rule } = item
-      const step = rule.definition.steps[run.step]
-      if (
-        rule.owner !== row.principal || rule.paused || rule.revision !== run.revision ||
-        run.step !== row.checkpoint.step ||
-        !["waiting", "running"].includes(run.state) || run.approvedUntil !== null && run.approvedUntil <= now ||
-        step?._tag !== "job" || step.app !== app || step.job !== row.job
-      ) return false
-      for (const [id, revision] of Object.entries(rule.pins)) {
-        if (!Schema.is(InstallationId)(id)) return false
-        const [pin] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("share")
-        if (!pin?.healthy || !pin.credential || pin.revision !== revision || pin.status !== "active") return false
-      }
-      return true
-    }
-    if (!Schema.is(ToolProof)(row.checkpoint) || !installation.grants.includes("mcp.tools")) return false
-    if (row.checkpoint.write && !(yield* released(tx, row))) return false
-
-    return yield* allowed(tx, app, actor, row.checkpoint)
-  })
+  const handoff = { app, now, installation, allowed, currentLink }
 
   if (operation._tag === "Claim") {
     if (limits.state !== "active") return null
@@ -284,7 +180,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       }
 
       const definition = definitions.find((job) => job.name === row.job && job.version === row.version)
-      if (!definition || !Schema.is(Schema.Json)(row.input) || !(yield* permitted(row))) {
+      if (!definition || !Schema.is(Schema.Json)(row.input) || !(yield* permitted(tx, handoff, row))) {
         yield* transition(tx, row, "worker", "permission changed", { status: "failed", failure: "Denied" })
         continue
       }
@@ -340,7 +236,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   }
 
   const definition = definitions.find((item) => item.name === row.job && item.version === row.version)
-  if (!definition || !(yield* permitted(row))) return yield* new JobError({ reason: "Denied" })
+  if (!definition || !(yield* permitted(tx, handoff, row))) return yield* new JobError({ reason: "Denied" })
 
   const lease = and(
     eq(attempts.run, row.id),
@@ -394,93 +290,3 @@ export const exchange = <E>(...args: Parameters<typeof dispatch<E>>) => {
     Effect.map((reply) => reply === true ? true as const : reply?.assignments[0] ?? null)
   )
 }
-
-// Reconciling runs wait for the owner, so recovery leaves them alone.
-const recoverable = nonTerminal.filter((status) => status !== "reconciling")
-
-const revokedOrExpired = (now: number) =>
-  and(
-    isNotNull(runs.installationRevision),
-    inLiterals(runs.status, recoverable),
-    or(
-      isNull(installations.id),
-      ne(runs.installationRevision, installations.revision),
-      ne(runs.restoreGeneration, installations.restoreGeneration),
-      lte(attempts.lease, now),
-      lte(runs.deadline, now),
-      eq(runs.status, "cancelling")
-    )
-  )
-
-const recoverRun = Effect.fnUntraced(function*(id: RunId, now: number) {
-  const db = yield* Database
-
-  yield* db.transaction((tx) =>
-    Effect.gen(function*() {
-      // Relock and recheck: a worker or another pass may have settled the run since the candidates were read.
-      const [found] = yield* tx.select({
-        row: runs,
-        revision: installations.revision,
-        restoreGeneration: installations.restoreGeneration,
-        release: installations.release
-      })
-        .from(runs).leftJoin(installations, eq(runs.app, sql<string>`${installations.id}::text`))
-        .leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
-        .where(and(eq(runs.id, id), revokedOrExpired(now)))
-        .for("update", { of: runs, skipLocked: true })
-      if (!found) return
-
-      const { row, revision, restoreGeneration, release } = found
-      const job = release?.manifest.jobs?.find((item) => item.name === row.job && item.version === row.version)
-      const revoked = revision !== row.installationRevision || restoreGeneration !== row.restoreGeneration
-
-      yield* finish(
-        tx,
-        row,
-        now,
-        revoked ? "AuthorizationChanged" : row.status === "cancelling" ? "Cancelled" : "LeaseExpired",
-        revoked ? 0 : job?.attempts ?? 0
-      )
-    })
-  )
-})
-
-const recoverBatch = Effect.fn("Workers.recover")(function*(strikes: Strikes.Strikes) {
-  const now = yield* Clock.currentTimeMillis
-  const db = yield* Database
-
-  const candidates = yield* db.select({ id: runs.id }).from(runs)
-    .leftJoin(installations, eq(runs.app, sql<string>`${installations.id}::text`))
-    .leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
-    .where(revokedOrExpired(now))
-    .limit(100)
-
-  yield* Strikes.each(
-    strikes,
-    "Workflows.recoverInstalled failed",
-    candidates.map(({ id }) => id),
-    (id) => recoverRun(id, now),
-    quarantine
-  )
-  if (candidates.length === 100) return Scheduler.Outcome.Worked()
-
-  // Installation changes and cancellations wake the scheduler. Only leases and deadlines need a due time.
-  const [open] = yield* db.select({ lease: min(attempts.lease), deadline: min(runs.deadline) }).from(runs)
-    .leftJoin(
-      attempts,
-      and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation), isNull(attempts.finished))
-    )
-    .where(and(isNotNull(runs.installationRevision), inLiterals(runs.status, recoverable)))
-
-  return Scheduler.idleUntil(open.lease, open.deadline)
-})
-
-/**
- * Recovers expired leases, closes revoked generations and releases abandoned capacity of installed-app runs. Each run
- * recovers in its own transaction. A run that fails 3 passes in a row moves to `reconciling`.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const recoverInstalled = () => recoverBatch(Strikes.make(3))

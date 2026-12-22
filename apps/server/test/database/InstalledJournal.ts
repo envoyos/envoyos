@@ -4,7 +4,7 @@ import type { Command, JournalAction, Lease, Submission } from "@envoyos/sdk/Job
 import { expectFailure } from "@envoyos/testing/Failures"
 import { signal } from "@envoyos/workflows/Approvals"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
-import { recoverInstalled } from "@envoyos/workflows/Leases"
+import { recoverInstalled } from "@envoyos/workflows/leases/Recovery"
 import { retry } from "@envoyos/workflows/Runs"
 import { Clock, Effect, Result, Schema } from "effect"
 import { TestClock } from "effect/testing"

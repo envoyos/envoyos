@@ -18,6 +18,8 @@ const project = (name: string, include: Array<string>, exclude: Array<string> = 
 
 export default defineConfig({
   ssr: { resolve: { conditions: ["workspace-source", "node", "development"] } },
+  // DOM-environment tests, such as happy-dom ones, resolve through the client conditions and must read sources too.
+  resolve: { conditions: ["workspace-source", "module", "browser", "development|production"] },
   test: {
     exclude: ["**/{node_modules,dist,research,coverage}/**", "**/test/{fixtures,setup}/**"],
     // Files in one worker share evaluated modules, which halves import time. Every project passes with files and

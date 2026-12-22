@@ -7,6 +7,7 @@ import { Batch } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { inspect, submit } from "@envoyos/workflows/Installed"
 import { recoverInstalled } from "@envoyos/workflows/leases/Recovery"
+import { runs } from "@envoyos/workflows/Schema"
 import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Deferred, Effect, Fiber, Schema } from "effect"
@@ -97,6 +98,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed jobs", (it) => {
         yield* poll({ _tag: "Complete", id: assignment.id, generation: assignment.generation, output })
 
         assert.deepStrictEqual(yield* goal("complete"), output)
+      })))
+    it.effect("fails at claim an action whose operation the release no longer provides to Home", () =>
+      inRuntime(Effect.gen(function*() {
+        const { db, app, installation, goal, claim } = yield* widget
+
+        assert.isNull(yield* goal("complete"))
+
+        // The revision stays, so only the proof check can refuse the queued run.
+        const { manifest } = installation.release
+        yield* db.update(installations).set({
+          release: {
+            ...installation.release,
+            manifest: {
+              ...manifest,
+              provides: (manifest.provides ?? []).map((item) =>
+                item.name === "complete" ? { ...item, audiences: ["apps" as const] } : item
+              )
+            }
+          }
+        }).where(eq(installations.id, app))
+
+        assert.isNull(yield* claim)
+
+        const [run] = yield* db.select().from(runs).where(eq(runs.app, app))
+        assert.containsSubset(run, {
+          status: "failed",
+          failure: "Denied",
+          checkpoint: { _tag: "HomeProof", operation: "complete", version: 1, widget: "goal", action: "complete" }
+        })
       })))
   })
 

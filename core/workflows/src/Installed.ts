@@ -179,7 +179,12 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   principal: string,
   request: typeof Submission.Type,
   parent?: RunId,
-  proof?: typeof ScheduleProof.Type | typeof ToolProof.Type | typeof AutomationProof.Type | typeof TelegramProof.Type,
+  proof?:
+    | typeof ScheduleProof.Type
+    | typeof ToolProof.Type
+    | typeof AutomationProof.Type
+    | typeof TelegramProof.Type
+    | typeof HomeProof.Type,
   source?: "interval",
   expiresAt?: number
 ) {

@@ -12,7 +12,7 @@ import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { released } from "../Approvals.ts"
-import { AutomationProof, ScheduleProof, TelegramProof, ToolProof } from "../Installed.ts"
+import { AutomationProof, HomeProof, ScheduleProof, TelegramProof, ToolProof } from "../Installed.ts"
 import { schedules } from "../scheduling/Schema.ts"
 import type { Run } from "../Schema.ts"
 
@@ -23,7 +23,10 @@ import type { Run } from "../Schema.ts"
 export interface Handoff<E> {
   readonly app: string
   readonly now: number
-  readonly installation: Pick<typeof installations.$inferSelect, "revision" | "restoreGeneration" | "grants">
+  readonly installation: Pick<
+    typeof installations.$inferSelect,
+    "revision" | "restoreGeneration" | "grants" | "release"
+  >
   readonly allowed: (
     tx: Transaction,
     app: string,
@@ -37,7 +40,9 @@ export interface Handoff<E> {
 
 /**
  * Whether the run's owner, installation generation and checkpoint proof still permit the handoff. A schedule,
- * Telegram link, automation step or tool grant that changed since submission refuses it.
+ * Telegram link, automation step or tool grant that changed since submission refuses it, and so does a Home run whose
+ * operation the current release no longer provides to Home. Tagged proofs are tested before the untagged ones, since
+ * `TelegramProof` matches any checkpoint with a UUID `link`.
  * @internal
  */
 export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff: Handoff<E>, row: Run) {
@@ -50,6 +55,14 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
   ) return false
 
   if (row.checkpoint === null) return true
+  if (Schema.is(HomeProof)(row.checkpoint)) {
+    const { operation, version } = row.checkpoint
+
+    return installation.release.manifest.provides?.some((item) =>
+      item.name === operation && item.version === version && item.job === row.job && item.audiences.includes("home")
+    ) ?? false
+  }
+
   if (Schema.is(ScheduleProof)(row.checkpoint)) {
     const [current] = yield* tx.select({ id: schedules.id }).from(schedules).where(and(
       eq(schedules.id, row.checkpoint.schedule),

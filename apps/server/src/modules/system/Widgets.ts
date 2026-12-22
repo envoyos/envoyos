@@ -1,6 +1,7 @@
 /**
  * The client selects a widget and an optional declared action. Operations, their jobs, versions and grants
- * come only from the current installation. Reuse a submission key while waiting for a snapshot.
+ * come only from the current installation. Reuse a submission key while waiting for a snapshot. The run carries a
+ * `HomeProof`, so a worker receives it only while the release still provides the operation to Home.
  * @stability unstable
  * @since 0.0.1
  */
@@ -10,7 +11,7 @@ import { CurrentActor } from "@envoyos/identity/Contract"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { current } from "@envoyos/sdk/Operations"
 import { Snapshot, type WidgetInput } from "@envoyos/sdk/Widgets"
-import { submitIn } from "@envoyos/workflows/Installed"
+import { HomeProof, submitIn } from "@envoyos/workflows/Installed"
 import { conflict, invalid } from "@envoyos/workflows/Jobs"
 import { terminal } from "@envoyos/workflows/Schema"
 import { Effect, Schema } from "effect"
@@ -55,12 +56,20 @@ export const widgetResult = Effect.fn("Home.widget")(
     const job = operation && jobs?.find((entry) => entry.name === operation.job)
     if (!job) return yield* new Missing()
 
-    const run = yield* submitIn(tx, row.id, actor.id, {
-      job: job.name,
-      version: job.version,
-      key: "widget:" + key,
-      input
+    const proof = HomeProof.make({
+      operation: operation.name,
+      version: operation.version,
+      widget: widget.id,
+      ...(input.action ? { action: input.action.id } : {})
     })
+    const run = yield* submitIn(
+      tx,
+      row.id,
+      actor.id,
+      { job: job.name, version: job.version, key: "widget:" + key, input },
+      undefined,
+      proof
+    )
 
     if (!terminal.includes(run.status)) return null
     if (run.status !== "completed") return yield* conflict

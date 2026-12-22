@@ -1,16 +1,19 @@
+/**
+ * Installation state: upgrade rules, the all-or-nothing first write and `envoyos install` through the CLI.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Config, Effect, FileSystem, Layer, Option, Path, Stream } from "effect"
+import { Config, Effect, FileSystem, Layer, Path, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, generateKeyPairSync } from "node:crypto"
 import { createServer } from "node:http"
 import process from "node:process"
 
-import { defaultChannel } from "../../apps/host/src/Init.ts"
-import { initialize } from "../../apps/host/src/Installation.ts"
-import { channelOf, encodeRelease, type Release } from "../../apps/host/src/Manifest.ts"
-import { Cli } from "./fixtures/Cli.ts"
+import { Cli } from "../../cli/test/fixtures/Cli.ts"
+import { initialize, upgradeProblem } from "../src/Installation.ts"
+import { encodeRelease } from "../src/Manifest.ts"
+import { signedRelease } from "./fixtures/Releases.ts"
 
 const choices = (pem: string) => ({
   pem,
@@ -30,26 +33,18 @@ const scratch = Effect.fnUntraced(function*(prefix: string) {
   yield* fs.makeDirectory("research/scratchpad", { recursive: true })
   return yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix })
 })
-
-layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Install", (it) => {
-  it("parses the channel of release versions and rejects other builds", () => {
-    assert.deepStrictEqual(channelOf("1.2.3"), Option.some("stable"))
-    assert.deepStrictEqual(channelOf("0.1.0-beta.2"), Option.some("beta"))
-    assert.deepStrictEqual(channelOf("0.1.0-rc.0"), Option.some("rc"))
-    for (const version of ["0.0.2-alpha.1", "development", ""]) assert.isTrue(Option.isNone(channelOf(version)))
+layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Installation", (it) => {
+  it("accepts a newer release only when it keeps the revision of its version and extends the migrations", () => {
+    const { release, digest } = signedRelease()
+    const next = { ...release, version: "1.1.0" }
+    assert.match(upgradeProblem(next, release) ?? "", /Older/)
+    assert.match(upgradeProblem(release, { ...release, revision: "b".repeat(40) }) ?? "", /changed/)
+    assert.match(upgradeProblem(release, { ...next, migrations: [] }) ?? "", /diverges/)
+    assert.strictEqual(
+      upgradeProblem(release, { ...next, migrations: [...release.migrations, "new:" + digest] }),
+      undefined
+    )
   })
-
-  // Init reads the build version when a command runs, so an alpha build can still load every command.
-  it.effect("defaults the channel of an alpha build to stable", () =>
-    Effect.gen(function*() {
-      const global = globalThis as { __CLI_VERSION__?: string }
-      yield* Effect.acquireRelease(
-        Effect.sync(() => (global.__CLI_VERSION__ = "0.0.2-alpha.1")),
-        () => Effect.sync(() => delete global.__CLI_VERSION__)
-      )
-
-      assert.strictEqual(defaultChannel(), "stable")
-    }))
 
   it.effect("leaves the directory empty when a write fails part way", () =>
     Effect.gen(function*() {
@@ -91,11 +86,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Install
       const root = yield* scratch("install-")
       const cwd = path.join(root, "host")
       const bin = path.resolve(root, "bin")
-      const digest = "a".repeat(64)
-      const { privateKey, publicKey } = generateKeyPairSync("ed25519", {
-        privateKeyEncoding: { format: "pem", type: "pkcs8" },
-        publicKeyEncoding: { format: "pem", type: "spki" }
-      })
+      const { privateKey, publicKey, release: published } = signedRelease()
       yield* fs.writeFileString(path.join(root, "publisher.pem"), publicKey)
       yield* fs.makeDirectory(cwd)
       yield* fs.makeDirectory(bin)
@@ -129,22 +120,9 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Install
       const address = feed.address()
       if (!address || typeof address === "string") return yield* Effect.die("Expected a local feed port")
       const origin = "http://127.0.0.1:" + address.port
-      const release: Release = {
-        version: "1.0.0",
-        revision: "a".repeat(40),
-        channel: "stable",
-        images: {
-          server: "ghcr.io/example/os/server@sha256:" + digest,
-          web: "ghcr.io/example/os/web@sha256:" + digest,
-          maintenance: "ghcr.io/example/os/maintenance@sha256:" + digest,
-          agent: "ghcr.io/example/os/agent@sha256:" + digest,
-          collector: "ghcr.io/example/os/collector@sha256:" + digest,
-          caddy: "caddy:2.11.9-alpine@sha256:" + digest,
-          cloudflared: "cloudflare/cloudflared@sha256:" + digest,
-          valkey: "valkey/valkey:9.2.2-alpine@sha256:" + digest
-        },
-        installer: { url: origin + "/installer.tgz", sha256: createHash("sha256").update(installer).digest("hex") },
-        migrations: ["20261213161830_baseline:" + digest]
+      const release = {
+        ...published,
+        installer: { url: origin + "/installer.tgz", sha256: createHash("sha256").update(installer).digest("hex") }
       }
       signed = encodeRelease(release, privateKey)
 

@@ -93,6 +93,12 @@
       "types": "./dist/Search.d.ts",
       "default": "./dist/Search.js"
     },
+    "./Intents": {
+      "browser": null,
+      "workspace-source": "./src/Intents.ts",
+      "types": "./dist/Intents.d.ts",
+      "default": "./dist/Intents.js"
+    },
     "./Live": {
       "browser": null,
       "workspace-source": "./src/Live.ts",

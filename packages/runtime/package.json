@@ -93,6 +93,12 @@
       "types": "./dist/Cache.d.ts",
       "default": "./dist/Cache.js"
     },
+    "./Devices": {
+      "browser": null,
+      "workspace-source": "./src/Devices.ts",
+      "types": "./dist/Devices.d.ts",
+      "default": "./dist/Devices.js"
+    },
     "./Services": {
       "browser": null,
       "workspace-source": "./src/Services.ts",

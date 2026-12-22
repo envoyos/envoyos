@@ -16,7 +16,7 @@ import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
  * @category constants
  * @since 0.0.1
  */
-export const deviceKinds = ["terminal", "device", "service", "agent", "worker"] as const
+export const deviceKinds = ["terminal", "device", "service", "agent", "worker", "app"] as const
 
 /**
  * Roles an invitation grants. A `reader` only reads, and a `tester` gets an isolated workspace.
@@ -28,7 +28,8 @@ export const deviceKinds = ["terminal", "device", "service", "agent", "worker"] 
 export const invitationRoles = ["reader", "contributor", "tester"] as const
 
 /**
- * Pairing requests and device grants scoped by app, action and optional resource.
+ * Pairing requests and device grants scoped by app, action and optional resource. An `app` device belongs to one
+ * installation and holds that app's declared `scopes` instead of actions, so no other device check accepts it.
  *
  * @stability unstable
  * @category schemas
@@ -42,6 +43,9 @@ export const devices = core.table("devices", {
   actions: text().array().notNull(),
   // An app record ID. Apps keep their records in their own databases, so no foreign key.
   resource: uuid(),
+  // Foreign key in hand-written SQL, as for `workspace_grants`: purging the installation deletes its devices.
+  installation: uuid(),
+  scopes: text().array().notNull().default([]),
   codeDigest: text("code_digest").unique(),
   pollDigest: text("poll_digest").unique(),
   polls: integer().default(0).notNull(),
@@ -53,7 +57,11 @@ export const devices = core.table("devices", {
   expires: epochMillis(),
   lastUse: epochMillis("last_use"),
   revoked: boolean().default(false).notNull()
-}, (row) => [index("devices_pair_until").on(row.pairUntil), oneOf("devices_kind", row.kind, deviceKinds)])
+}, (row) => [
+  index("devices_pair_until").on(row.pairUntil),
+  index("devices_installation").on(row.installation),
+  oneOf("devices_kind", row.kind, deviceKinds)
+])
 
 /**
  * Guest identities that the owner can disable across invitations.

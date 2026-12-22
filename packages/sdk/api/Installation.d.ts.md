@@ -100,6 +100,13 @@ export declare const Exchange: Schema.Union<readonly [Schema.TaggedStruct<"Disco
     issuer: Schema.NonEmptyString;
     origin: Schema.NonEmptyString;
     protocol: Schema.Literal<1>;
+}>, Schema.TaggedStruct<"Verify", {
+    readonly installation: Schema.brand<Schema.String, "InstallationId">;
+    readonly application: Schema.String;
+    readonly issuer: Schema.NonEmptyString;
+    readonly origin: Schema.NonEmptyString;
+    readonly protocol: Schema.Literal<1>;
+    readonly token: Schema.String;
 }>, Schema.TaggedStruct<"Telemetry", {
     readonly installation: Schema.brand<Schema.String, "InstallationId">;
     readonly application: Schema.String;
@@ -185,6 +192,21 @@ export declare const Reply: Schema.Union<readonly [Schema.TaggedStruct<"Unsuppor
     readonly issuer: Schema.NonEmptyString;
     readonly origin: Schema.NonEmptyString;
     readonly generation: Schema.Int;
+}>, Schema.TaggedStruct<"DeviceRevoked", {
+    readonly installation: Schema.brand<Schema.String, "InstallationId">;
+    readonly application: Schema.String;
+    readonly issuer: Schema.NonEmptyString;
+    readonly origin: Schema.NonEmptyString;
+    readonly device: Schema.brand<Schema.String, "DeviceId">;
+}>, Schema.TaggedStruct<"Verify", {
+    readonly device: Schema.brand<Schema.String, "DeviceId">;
+    readonly owner: Schema.brand<Schema.brand<Schema.String, "PrincipalId">, "OwnerId">;
+    readonly scopes: Schema.$Array<Schema.String>;
+    readonly expires: Schema.Int;
+    readonly installation: Schema.brand<Schema.String, "InstallationId">;
+    readonly application: Schema.String;
+    readonly issuer: Schema.NonEmptyString;
+    readonly origin: Schema.NonEmptyString;
 }>, Schema.TaggedStruct<"Telemetry", {
     readonly installation: Schema.brand<Schema.String, "InstallationId">;
     readonly application: Schema.String;

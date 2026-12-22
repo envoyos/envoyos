@@ -185,7 +185,9 @@ export const readValue = Effect.fnUntraced(function*(value: unknown, binding: Bi
 
 const readSignal = Effect.fnUntraced(function*(value: unknown, binding: Binding) {
   const reply = yield* readFrame(value, binding)
-  if (reply._tag !== "Revoked" && reply._tag !== "Alive") return yield* new IssuerUnavailable()
+  if (reply._tag !== "Revoked" && reply._tag !== "Alive" && reply._tag !== "DeviceRevoked") {
+    return yield* new IssuerUnavailable()
+  }
 
   return reply
 })
@@ -215,7 +217,7 @@ export const readStream = (response: HttpClientResponse.HttpClientResponse, bind
   frames(response, binding, readValue)
 
 /**
- * The `Revoked` and `Alive` frames of a watch, each bound to this installation.
+ * The `Revoked`, `Alive` and `DeviceRevoked` frames of a watch, each bound to this installation.
  * @internal
  */
 export const readSignals = (response: HttpClientResponse.HttpClientResponse, binding: Binding) =>

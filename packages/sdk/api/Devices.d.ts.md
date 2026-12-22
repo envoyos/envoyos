@@ -23,3 +23,14 @@ export declare const Scope: Schema.Struct<{
     readonly risk: Schema.Literals<readonly ["read", "write"]>;
 }>;
 ```
+
+## const Verified (unstable)
+
+```ts
+export declare const Verified: Schema.Struct<{
+    readonly device: Schema.brand<Schema.String, "DeviceId">;
+    readonly owner: Schema.brand<Schema.brand<Schema.String, "PrincipalId">, "OwnerId">;
+    readonly scopes: Schema.$Array<Schema.String>;
+    readonly expires: Schema.Int;
+}>;
+```

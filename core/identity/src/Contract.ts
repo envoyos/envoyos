@@ -6,6 +6,7 @@
  */
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import type * as Identity from "@envoyos/protocol/Identity"
+import type { Scope } from "@envoyos/sdk/Devices"
 import { Context, Effect } from "effect"
 
 import { events } from "./Schema.ts"
@@ -41,11 +42,17 @@ export class CurrentActor extends Context.Service<CurrentActor, Actor | undefine
 export type InstalledApp = {
   readonly id: string
   readonly slug: string
+  readonly name?: string | null
+  readonly lockedName?: string | null
   readonly revision?: number
   readonly restoring?: string | null
   readonly grants: ReadonlyArray<string>
   readonly release?: {
-    readonly manifest: { readonly access?: { readonly actions: ReadonlyArray<string>; readonly tester: boolean } }
+    readonly manifest: {
+      readonly name?: string
+      readonly access?: { readonly actions: ReadonlyArray<string>; readonly tester: boolean }
+      readonly devices?: { readonly scopes: ReadonlyArray<typeof Scope.Type> }
+    }
   }
 }
 

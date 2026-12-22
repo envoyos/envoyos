@@ -5,7 +5,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { DeviceId, Uuid } from "@envoyos/sdk/Identifiers"
+import { Scope } from "@envoyos/sdk/Devices"
+import { applicationId, DeviceId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema, Struct } from "effect"
 
 import * as Budgets from "./ai/Budgets.ts"
@@ -22,7 +23,8 @@ const binding = {
 
 /**
  * Asks to pair a client. A terminal reads the system, a device, service or agent creates or reads one app's records,
- * and a worker executes one app's jobs.
+ * and a worker executes one app's jobs. An `app` client, such as an installed app's browser extension or sync client,
+ * asks for scopes the active installed app `app` declares in its manifest `devices`.
  *
  * @stability unstable
  * @category schemas
@@ -47,6 +49,15 @@ export const Pair = Schema.Union([
     kind: Schema.Literal("worker"),
     actions: Schema.Tuple([Schema.Literal("execute")]),
     resource: Schema.optionalKey(Schema.Never)
+  }),
+  Schema.Struct({
+    label: binding.label,
+    kind: Schema.Literal("app"),
+    app: applicationId,
+    scopes: Schema.Array(Scope.fields.name).check(
+      Schema.isBetweenLength(1, 8),
+      Schema.makeFilter((names) => new Set(names).size === names.length || "Duplicate scope")
+    )
   })
 ])
 
@@ -97,7 +108,8 @@ export const PairingCode = Schema.Struct({
 })
 
 /**
- * What a pending pairing asks for, shown to the owner before approval.
+ * What a pending pairing asks for, shown to the owner before approval. `application` names an installed app's client:
+ * the app's display name and the scopes it asks for, with the labels the app declares.
  *
  * @stability unstable
  * @category schemas
@@ -109,7 +121,8 @@ export const PairingRequest = Schema.Struct({
   kind: Schema.String,
   actions: Schema.Array(Schema.String),
   resource: Schema.NullOr(Schema.String),
-  pairUntil: Schema.Number
+  pairUntil: Schema.Number,
+  application: Schema.optionalKey(Schema.Struct({ name: Schema.String, scopes: Schema.Array(Scope) }))
 })
 
 /**

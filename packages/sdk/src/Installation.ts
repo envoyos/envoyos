@@ -6,7 +6,8 @@
 import { Schema } from "effect"
 
 import { Availability, capability } from "./Capability.ts"
-import { applicationId, displayName, InstallationId, Uuid } from "./Identifiers.ts"
+import { Verified } from "./Devices.ts"
+import { applicationId, DeviceId, displayName, InstallationId, Uuid } from "./Identifiers.ts"
 import { Manifest } from "./Manifest.ts"
 import { Session } from "./Session.ts"
 import { Measured } from "./Telemetry.ts"
@@ -62,8 +63,12 @@ export const Exchange = Schema.Union([
   Schema.TaggedStruct("Begin", { ...request, challenge: token }),
   Schema.TaggedStruct("Exchange", { ...request, state: token, code: token, verifier: token }),
   Schema.TaggedStruct("Authorize", { ...request, token }),
-  // The issuer answers with an NDJSON stream of `Alive` and `Revoked` frames until either side closes it.
+  // The issuer answers with an NDJSON stream of `Alive`, `Revoked` and `DeviceRevoked` frames until either side
+  // closes it.
   Schema.TaggedStruct("Watch", request),
+  // Checks a token that one of this app's paired devices presented. Only the app credential authorizes it, because
+  // the device, not a browser session, is the caller.
+  Schema.TaggedStruct("Verify", { ...request, token }),
   // Measurements describe the installation, not a browser user, so only the app credential authorizes them.
   Schema.TaggedStruct("Telemetry", { ...request, measurements: Schema.Array(Measured).check(Schema.isMaxLength(64)) }),
   Schema.TaggedStruct("Data", {
@@ -150,6 +155,9 @@ export const Reply = Schema.Union([
   // only causes another `Authorize`, and a suppressed one only delays revocation to the decision TTL.
   Schema.TaggedStruct("Revoked", { ...binding, generation: Schema.Int }),
   Schema.TaggedStruct("Alive", { ...binding, generation: Schema.Int }),
+  // The token of this app's paired `device` stopped working: the owner revoked or rotated it. Drop cached answers.
+  Schema.TaggedStruct("DeviceRevoked", { ...binding, device: DeviceId }),
+  Schema.TaggedStruct("Verify", { ...binding, ...Verified.fields }),
   // `accepted` counts the measurements inside the issuer's rate window.
   Schema.TaggedStruct("Telemetry", { ...binding, accepted: Schema.Int })
 ])

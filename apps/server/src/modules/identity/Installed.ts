@@ -8,6 +8,7 @@ import { decide, decideWith, guestGrant, touch } from "@envoyos/applications/Acc
 import { record, requireCredential, visible } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
+import { verifyDevice } from "@envoyos/identity/access/Devices"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
@@ -52,20 +53,34 @@ interface Binding {
   readonly origin: string
 }
 
+type Frame =
+  Binding &
+  (
+    | { readonly _tag: "Alive" | "Revoked"; readonly generation: number }
+    | { readonly _tag: "DeviceRevoked"; readonly device: string }
+  )
+
 // Runs after the credential transaction commits, so the open stream never holds a transaction. `Alive` arrives well
 // inside the 30 s socket idle timeout and tells the app the watch still stands.
 const watch = Effect.fnUntraced(function*(binding: Binding) {
   const revocations = yield* AccessRevocations
   let generation = 0
 
-  const frames = Stream.unwrap(Effect.map(revocations.installation(binding.installation), (changes) =>
-    Stream.merge(
+  const frames = Stream.unwrap(Effect.gen(function*() {
+    const changes = yield* revocations.installation(binding.installation)
+    const devices = yield* revocations.devices(binding.installation)
+
+    const streams: ReadonlyArray<Stream.Stream<Frame>> = [
       Stream.tick("20 seconds").pipe(Stream.map(() => ({ ...binding, _tag: "Alive" as const, generation }))),
       Stream.fromQueue(changes).pipe(Stream.map((next) => {
         generation = next
         return { ...binding, _tag: "Revoked" as const, generation }
-      }))
-    )))
+      })),
+      Stream.fromQueue(devices).pipe(Stream.map((device) => ({ ...binding, _tag: "DeviceRevoked" as const, device })))
+    ]
+
+    return Stream.mergeAll(streams, { concurrency: "unbounded" })
+  }))
 
   return HttpServerResponse.stream(
     frames.pipe(Stream.map((frame) => JSON.stringify(frame) + "\n"), Stream.encodeText),
@@ -89,6 +104,9 @@ const authorize = Effect.fnUntraced(
     const callback = client.origin + "/auth/callback"
 
     if (request._tag === "Watch") return watch(binding)
+    if (request._tag === "Verify") {
+      return { ...binding, _tag: request._tag, ...yield* verifyDevice(client, request.token) }
+    }
 
     if (request._tag === "Telemetry") {
       const { required, optional } = client.release.manifest.capabilities

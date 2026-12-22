@@ -1,0 +1,150 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6336edb4-8e4e-42f0-b457-091c05e27176",
+  "prevIds": [
+    "d398f612-03b6-44b3-9567-538f42da5884"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "devices",
+        "installation"
+      ],
+      "writes": [
+        "s|col|core.devices.installation",
+        "n|col|core.devices.installation",
+        "e|col|core.devices.installation"
+      ],
+      "reads": [
+        "n|tbl|core.devices",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "devices",
+        "scopes"
+      ],
+      "writes": [
+        "s|col|core.devices.scopes",
+        "n|col|core.devices.scopes",
+        "e|col|core.devices.scopes"
+      ],
+      "reads": [
+        "n|tbl|core.devices",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "devices",
+        "devices_installation"
+      ],
+      "writes": [
+        "s|idx|core.devices_installation",
+        "n|idx|core.devices_installation",
+        "e|idx|core.devices_installation",
+        "n|rel|core.devices_installation"
+      ],
+      "reads": [
+        "n|tbl|core.devices",
+        "n|sch|core",
+        "n|col|core.devices.installation"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "core",
+        "devices"
+      ],
+      "writes": [
+        "s|ck|core.devices.devices_kind"
+      ],
+      "reads": [
+        "n|tbl|core.devices",
+        "n|sch|core",
+        "n|col|core.devices.kind",
+        "n|col|core.devices.app",
+        "e|col|core.devices.kind"
+      ],
+      "sqlHash": "eee95b2786b756cb"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "devices",
+        "name": "installation",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "devices",
+        "name": "scopes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "devices",
+        "name": "devices_installation",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "installation",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"core\",\"devices\",\"devices_kind\"]",
+      "set": {
+        "value": "\"kind\" IN ('terminal', 'device', 'service', 'agent', 'worker', 'app')"
+      }
+    }
+  ]
+}

@@ -14,7 +14,7 @@ import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
-import { audit, CurrentActor, RequestContext } from "../Contract.ts"
+import { audit, CurrentActor, type InstalledApp, RequestContext } from "../Contract.ts"
 import { devices } from "./Schema.ts"
 
 const details = {
@@ -24,12 +24,62 @@ const details = {
   kind: devices.kind,
   actions: devices.actions,
   resource: devices.resource,
+  installation: devices.installation,
+  scopes: devices.scopes,
   pairUntil: devices.pairUntil
+}
+
+// An installed app pairs clients only while it is active, declares device scopes and holds the `devices.pair` grant.
+// `installed` lists the active installations, so an app the owner disabled or removed pairs nothing.
+const pairingApp = (installed: ReadonlyArray<InstalledApp> | undefined, match: (app: InstalledApp) => boolean) => {
+  const app = installed?.find(match)
+  const declared = app?.release?.manifest.devices?.scopes
+  if (!app || !declared || app.restoring || !app.grants.includes("devices.pair")) return undefined
+
+  return { app, declared }
+}
+
+// The app behind a stored `app` request and the labels of the scopes it asks for, or `undefined` once the
+// installation is gone or no longer declares every one of them.
+const pairingTarget = (
+  installed: ReadonlyArray<InstalledApp> | undefined,
+  request: { readonly installation: string | null; readonly scopes: ReadonlyArray<string> }
+) => {
+  const target = pairingApp(installed, (app) => app.id === request.installation)
+  if (!target) return undefined
+
+  const scopes = request.scopes.map((name) => target.declared.find((scope) => scope.name === name))
+  if (scopes.some((scope) => scope === undefined)) return undefined
+
+  const { app } = target
+  return {
+    name: app.lockedName ?? app.name ?? app.release?.manifest.name ?? app.slug,
+    scopes: scopes.filter((scope) => scope !== undefined)
+  }
+}
+
+// A stored request still names a client Core admits: the system terminal, a configured app, or an installed app
+// that still offers the scopes the client asked for.
+const admitted = (
+  request: {
+    readonly kind: string
+    readonly app: string
+    readonly installation: string | null
+    readonly scopes: ReadonlyArray<string>
+  },
+  context: { readonly apps: ReadonlyArray<string>; readonly installed?: ReadonlyArray<InstalledApp> | undefined }
+) => {
+  if (request.kind === "terminal") return true
+  if (request.kind === "app") return pairingTarget(context.installed, request) !== undefined
+
+  return context.apps.includes(request.app)
 }
 
 /**
  * Starts pairing a client and returns the code the owner approves and the secret the client polls with. A guest
- * cannot pair, and fails with `Forbidden`.
+ * cannot pair, and fails with `Forbidden`. An `app` client needs `RequestContext.installed`: it fails with `Invalid`
+ * on `app` unless that app is active, declares device scopes and holds `devices.pair`, and on `scopes` when it asks
+ * for a scope the app does not declare.
  *
  * @stability unstable
  * @category mutations
@@ -38,11 +88,18 @@ const details = {
 export const pair = Effect.fnUntraced(function*(input: unknown) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
-  const { apps, now } = yield* RequestContext
+  const { apps, now, installed } = yield* RequestContext
 
   if (actor?.kind === "guest") return yield* new Forbidden()
   if (!Schema.is(Pair)(input)) return yield* new Invalid()
-  if (input.kind !== "terminal" && !apps.includes(input.app)) return yield* new Invalid({ field: "app" })
+
+  const target = input.kind === "app" ? pairingApp(installed, (app) => app.slug === input.app) : undefined
+  if (input.kind === "app") {
+    if (!target) return yield* new Invalid({ field: "app" })
+    if (input.scopes.some((name) => !target.declared.some((scope) => scope.name === name))) {
+      return yield* new Invalid({ field: "scopes" })
+    }
+  } else if (input.kind !== "terminal" && !apps.includes(input.app)) return yield* new Invalid({ field: "app" })
 
   const id = DeviceId.make(randomUUID())
   const code = randomBytes(8).toString("hex").toUpperCase().replace(/(.{4})(?=.)/g, "$1-")
@@ -55,8 +112,9 @@ export const pair = Effect.fnUntraced(function*(input: unknown) {
     label: input.label,
     kind: input.kind,
     app: input.app,
-    actions: [...new Set(input.actions)],
-    resource: input.resource ?? null,
+    ...(input.kind === "app"
+      ? { actions: [], resource: null, installation: target?.app.id ?? null, scopes: [...input.scopes] }
+      : { actions: [...new Set(input.actions)], resource: input.resource ?? null }),
     pairUntil,
     codeDigest: sha256Base64Url(code),
     pollDigest: sha256Base64Url(poll),
@@ -77,7 +135,8 @@ export const pair = Effect.fnUntraced(function*(input: unknown) {
  */
 export const poll = Effect.fnUntraced(function*(input: unknown) {
   const tx = yield* CurrentTransaction
-  const { now, apps } = yield* RequestContext
+  const context = yield* RequestContext
+  const { now } = context
 
   if (!Schema.is(Poll)(input)) return yield* new Invalid()
 
@@ -88,7 +147,7 @@ export const poll = Effect.fnUntraced(function*(input: unknown) {
     lt(devices.polls, 120)
   )).for("update")
 
-  if (!request || (request.kind !== "terminal" && !apps.includes(request.app))) return yield* new Missing()
+  if (!request || !admitted(request, context)) return yield* new Missing()
 
   const match = eq(devices.id, request.id)
   if (!request.owner) {
@@ -135,7 +194,8 @@ export const listDevices = Effect.fnUntraced(function*() {
 
 /**
  * Shows a pending pairing to the fresh owner and, with `approve`, binds it to them so the client's next poll
- * receives a token. Fails with `Missing` for an unknown, expired or foreign code.
+ * receives a token. An installed app's request carries the app's name and the labels of the scopes it asks for.
+ * Fails with `Missing` for an unknown, expired or foreign code, and for an app that no longer offers those scopes.
  *
  * @stability unstable
  * @category mutations
@@ -144,7 +204,8 @@ export const listDevices = Effect.fnUntraced(function*() {
 export const reviewPairing = Effect.fnUntraced(function*(input: unknown, approve: boolean) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
-  const { now, apps } = yield* RequestContext
+  const context = yield* RequestContext
+  const { now } = context
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
@@ -158,14 +219,59 @@ export const reviewPairing = Effect.fnUntraced(function*(input: unknown, approve
     gt(devices.pairUntil, now),
     lt(devices.polls, 120)
   )).for("update")
-  if (!request || (request.kind !== "terminal" && !apps.includes(request.app))) return yield* new Missing()
+  if (!request || !admitted(request, context)) return yield* new Missing()
 
   if (approve) {
     yield* tx.update(devices).set({ owner: actor.id, codeDigest: null }).where(eq(devices.id, request.id))
     yield* audit("device.approve", request.id)
   }
 
-  return request
+  const application = request.kind === "app" ? pairingTarget(context.installed, request) : undefined
+  return application ? { ...request, application } : request
+})
+
+/**
+ * Checks a token one of `app`'s paired clients presented, for that app's backend. Answers the device, its owner, the
+ * scopes it holds that the app still declares, and the token's expiry in Unix milliseconds. Fails with `Forbidden`
+ * when the app declares no device scopes or lacks the `devices.pair` grant, and with `Unauthorized` for a token that is
+ * unknown, revoked, expired, not yet approved or bound to another installation.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const verifyDevice = Effect.fnUntraced(function*(app: InstalledApp, token: string) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const target = pairingApp([app], () => true)
+  if (!target) return yield* new Forbidden()
+
+  const [device] = yield* tx.select({
+    id: devices.id,
+    owner: devices.owner,
+    scopes: devices.scopes,
+    expires: devices.expires,
+    lastUse: devices.lastUse
+  }).from(devices).where(and(
+    eq(devices.tokenDigest, sha256Base64Url(token)),
+    eq(devices.kind, "app"),
+    eq(devices.installation, app.id),
+    eq(devices.revoked, false),
+    gt(devices.expires, now)
+  ))
+  if (!device?.owner || device.expires === null) return yield* new Unauthorized()
+
+  if (device.lastUse === null || now - device.lastUse >= 60_000) {
+    yield* tx.update(devices).set({ lastUse: now }).where(eq(devices.id, device.id))
+  }
+
+  return {
+    device: device.id,
+    owner: device.owner,
+    scopes: device.scopes.filter((name) => target.declared.some((scope) => scope.name === name)),
+    expires: device.expires
+  }
 })
 
 /**

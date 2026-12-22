@@ -281,8 +281,8 @@ export const ownerAccountRoutes = (config: ServerConfig) => {
             Effect.mapError((error) => IntegrationsFailure.integration(error) ?? error),
             freshDeclared
           ),
-        inspect: ({ payload }) => transact(apps, reviewPairing(payload, false)).pipe(freshDeclared),
-        approve: ({ payload }) => transact(apps, reviewPairing(payload, true)).pipe(freshDeclared),
+        inspect: ({ payload }) => installed(reviewPairing(payload, false)).pipe(freshDeclared),
+        approve: ({ payload }) => installed(reviewPairing(payload, true)).pipe(freshDeclared),
         rotate: ({ payload }) => transact(apps, rotateDevice(payload)).pipe(freshDeclared),
         revoke: ({ payload }) => transact(apps, revokeDevice(payload)).pipe(freshDeclared),
         invite: ({ payload }) => installed(invite(payload)).pipe(freshDeclared),

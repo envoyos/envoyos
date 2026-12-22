@@ -6,7 +6,7 @@
  */
 import { Schema } from "effect"
 
-import { displayName } from "./Identifiers.ts"
+import { DeviceId, displayName, OwnerId } from "./Identifiers.ts"
 
 /**
  * One scope a paired device may hold. Home shows the label in the pairing review.
@@ -32,4 +32,19 @@ export const Devices = Schema.Struct({
     Schema.isMaxLength(8),
     Schema.makeFilter((items) => new Set(items.map((item) => item.name)).size === items.length || "Duplicate scope")
   )
+})
+
+/**
+ * What Core answers when an app verifies a paired device's token: the device, the owner it acts for, the scopes it
+ * holds that the app still declares, and when the token expires, in Unix milliseconds. The answer may be cached for
+ * up to 15 seconds. Core pushes `DeviceRevoked` on the installed watch when the token stops working sooner.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Verified = Schema.Struct({
+  device: DeviceId,
+  owner: OwnerId,
+  scopes: Schema.Array(Scope.fields.name),
+  expires: Schema.Int
 })

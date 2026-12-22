@@ -6,6 +6,7 @@
  */
 import { identityDevice } from "@envoyos/api/Identity"
 import { CurrentDevice } from "@envoyos/api/Security"
+import { withInstalled } from "@envoyos/applications/Registry"
 import { pair, poll } from "@envoyos/identity/access/Devices"
 import {
   Conflict,
@@ -51,8 +52,9 @@ export const deviceRoutes = (config: ServerConfig) => {
     "identityDevice",
     (handlers) =>
       handlers.handleAll({
-        pair: ({ payload }) => homeTransaction(apps, () => pair(payload)).pipe(declared),
-        poll: ({ payload }) => homeTransaction(apps, () => poll(payload)).pipe(declared),
+        // Installed apps pair their own clients, so both steps read the active installations.
+        pair: ({ payload }) => homeTransaction(apps, () => withInstalled(pair(payload))).pipe(declared),
+        poll: ({ payload }) => homeTransaction(apps, () => withInstalled(poll(payload))).pipe(declared),
         terminal: Effect.fnUntraced(function*({ payload }) {
           const { token } = yield* CurrentDevice
           const snapshot = yield* homeTransaction(

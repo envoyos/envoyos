@@ -53,11 +53,17 @@ test("smooth chart lines stay between the first and last values of a steep rise"
 test("time slots include the last valid minute of the day for each step", async ({ page }) => {
   await page.goto(kit + "/controls.html")
 
-  for (const [step, count, minutes] of [[7, 206, 1435], [0, 96, 1425], [1441, 1, 0]] as const) {
+  // The pickers share one value, and each also lists that value when it falls between its own steps.
+  for (
+    const [step, count, last, minutes] of [
+      [7, 206, "23:55", 1435],
+      [0, 97, "23:45", 1425],
+      [1441, 2, "00:00", 0]
+    ] as const
+  ) {
     await page.getByLabel("Step " + step, { exact: true }).first().click()
-    const options = page.getByRole("option")
-    await expect(options).toHaveCount(count)
-    await options.last().click()
+    await expect(page.getByRole("option")).toHaveCount(count)
+    await page.getByRole("option", { name: last, exact: true }).click()
     await expect(page.getByLabel("Minutes")).toHaveText(String(minutes))
   }
 })
@@ -206,7 +212,7 @@ test("a data refresh keeps the current page", async ({ page }) => {
   await page.getByRole("button", { name: "Reload rows" }).click()
 
   await expect(current).toHaveText("2")
-  await expect(bulk.getByRole("cell", { name: "INV-1040" })).toBeVisible()
+  await expect(bulk.getByRole("cell", { name: "INV-1040", exact: true })).toBeVisible()
 })
 
 test("a new search returns the table to its first page", async ({ page }) => {
@@ -219,7 +225,7 @@ test("a new search returns the table to its first page", async ({ page }) => {
   await bulk.getByRole("searchbox").fill("INV")
 
   await expect(current).toHaveText("1")
-  await expect(bulk.getByRole("cell", { name: "INV-1042" })).toBeVisible()
+  await expect(bulk.getByRole("cell", { name: "INV-1042", exact: true })).toBeVisible()
 })
 
 test("a server error that arrives after an edit is still shown", async ({ page }) => {

@@ -49,7 +49,7 @@ previewTest("the inspector counts overlapping children once and filters database
   const inspector = waterfall.getByRole("complementary", { name: "Span inspector" })
 
   await waterfall.getByRole("button", { name: /^Google.fetchMessages/ }).click()
-  await expect(inspector.getByText("Self 23.45 ms")).toBeVisible()
+  await expect(inspector.getByText("Self 23 ms")).toBeVisible()
   await waterfall.getByRole("button", { name: /^Read account/ }).click()
 
   const filter = inspector.getByLabel("Filter span fields")

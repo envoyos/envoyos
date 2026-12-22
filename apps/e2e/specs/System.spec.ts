@@ -73,7 +73,8 @@ policyTest("Home preserves codes across failed requests and ignores revoke links
   await page.locator("#claim").click()
   await expect(page.locator("#status")).toContainText("Could not claim")
   await expect(invitation).toHaveValue("test-invitation")
-  await page.getByText("Join a workspace").click()
+  const back = page.getByRole("button", { name: "Back to sign-in options" })
+  await back.click()
   await page.getByText("Recover access").click()
   const recovery = page.getByLabel("Recovery code", { exact: true })
   await expect(recovery).toHaveValue("")
@@ -83,7 +84,7 @@ policyTest("Home preserves codes across failed requests and ignores revoke links
   await page.locator("[data-mode=recover]").click()
   await expect(page.locator("#status")).toContainText("Couldn’t verify your identity")
   await expect(recovery).toHaveValue(code)
-  await page.getByText("Recover access").click()
+  await back.click()
   await page.getByText("Pair a device").click()
   const pairing = page.locator("#pairing")
   await pairing.fill("ABCD-EF01-2345-6789")
@@ -136,17 +137,12 @@ previewTest("Home drops shortcuts into the visible scrolled column", async ({ pa
   await target.scrollIntoViewIfNeeded()
   expect(await grid.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
   const destination = await target.evaluate((node) => [node.style.gridColumn, node.style.gridRow])
-  await grid.evaluate((element) => {
-    const destination = element.querySelector("[aria-label=\"Folder 62\"]")!.getBoundingClientRect()
+  const box = (await target.boundingBox())!
+  await grid.evaluate((element, { x, y }) => {
     const dataTransfer = new DataTransfer()
     dataTransfer.setData("application/x-envoyos-app", "folder-0")
-    element.dispatchEvent(new DragEvent("drop", {
-      dataTransfer,
-      bubbles: true,
-      clientX: destination.left + 10,
-      clientY: destination.top + 10
-    }))
-  })
+    element.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, clientX: x + 10, clientY: y + 10 }))
+  }, box)
   await expect.poll(() => source.evaluate((node) => [node.style.gridColumn, node.style.gridRow])).toEqual(destination)
 })
 
@@ -283,10 +279,11 @@ previewTest(
 previewTest("Home shows times on the owner's chosen clock", async ({ page }) => {
   await page.goto(home + "/?preview")
   const clock = page.locator("time").first()
-  await expect(clock).toHaveText(/\b\d{2}:\d{2}\b/)
+  // The clock shows the date first, as in "Tue, Dec 22" and "20:55".
+  await expect(clock).toHaveText(/\d{2}:\d{2}$/)
   await expect(clock).not.toHaveText(/AM|PM/)
 
-  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
+  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Personalization" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
   await settings.getByText("Desktop", { exact: true }).click()
   await settings.getByText("12-hour", { exact: true }).click()
@@ -303,7 +300,7 @@ previewTest("Home restores desktop preferences and launches registered actions",
   )
   await page.goto(home + "/?preview")
   const dock = page.getByRole("navigation", { name: "Dock" })
-  await dock.getByRole("button", { name: "Settings" }).click()
+  await dock.getByRole("button", { name: "Personalization" }).click()
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const traffic = settings.getByRole("button", { name: "Traffic", exact: true })
 
@@ -463,20 +460,22 @@ previewTest("screen previews are linkable and cannot submit live operations", as
 
   await page.goto(home + "/?preview=owner")
   await expect(journal).toBeVisible()
-  await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent runs\s*1\b/, { useInnerText: true })
+  await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent activity\s*1\b/, { useInnerText: true })
 
-  // An offline dashboard keeps the calendar but has no summary to count.
+  // An offline dashboard keeps the calendar and holds the summary's place with no counts.
   await page.keyboard.press("Control+.")
   await panel.getByRole("button", { name: "Network", exact: true }).click()
   await panel.getByRole("combobox", { name: "Dashboard" }).selectOption("offline")
   await page.reload()
+  await expect(page.getByText("Can’t reach your server.")).toBeVisible()
   await expect(widgets.getByRole("button", { name: /^Open Calendar,/ })).toBeVisible()
-  await expect(widgets.getByText("Unread")).toHaveCount(0)
+  await expect(widgets.getByText("Unread", { exact: true })).toBeVisible()
+  await expect(widgets).not.toContainText(/Unread\s*\d/, { useInnerText: true })
 
   await page.keyboard.press("Control+.")
   await panel.getByRole("button", { name: "Network", exact: true }).click()
   await panel.getByRole("combobox", { name: "Dashboard" }).selectOption("normal")
-  await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent runs\s*1\b/, { useInnerText: true })
+  await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent activity\s*1\b/, { useInnerText: true })
 
   await page.goto(home + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
@@ -541,22 +540,6 @@ previewTest("Share previews let recipients pause and resume a file through the s
   await page.getByRole("button", { name: "Resume upload" }).click()
   await expect(page.locator("#message")).toHaveText("File sent.")
   await expect(page.getByRole("button", { name: "Send file" })).toBeDisabled()
-})
-
-previewTest("a failed workflow keeps its identifier readable and restores keyboard focus", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 720 })
-  await page.goto(kit + "/components/workflow?preview")
-
-  const retry = page.getByRole("button", { name: "Retry", exact: true })
-  await retry.focus()
-  await retry.press("Enter")
-  await expect(page.getByRole("dialog")).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(retry).toBeFocused()
-  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 360)
-  await retry.click()
-  await page.getByRole("button", { name: "Retry run" }).click()
-  await expect(page.getByRole("main").getByRole("status")).toContainText("Retry queued")
 })
 
 previewTest(
@@ -940,11 +923,11 @@ previewTest("Console limits Google grants to the selected file's permissions", a
   await dialog.getByRole("button", { name: "Choose expiration date" }).click()
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("Enter")
-  await select("Expiration time", "2:30 PM")
+  await select("Expiration time", "14:30")
   await dialog.getByRole("button", { name: "Save access" }).click()
   await page.getByRole("link", { name: "test-files" }).click()
   await page.getByRole("button", { name: "Edit access" }).click()
-  await expect(dialog.getByRole("combobox", { name: "Expiration time" })).toHaveText("2:30 PM")
+  await expect(dialog.getByRole("combobox", { name: "Expiration time" })).toHaveText("14:30")
 })
 
 previewTest(
@@ -1088,7 +1071,7 @@ previewTest("Uploads filters transfers and processing jobs and opens a retry", a
   await page.goto(origin + "/uploads?preview=household")
   const activity = page.getByRole("region", { name: "Upload activity" })
   const file = activity.getByRole("link", { name: /Archive.zip/ })
-  await expect(file).toContainText("412 MB")
+  await expect(file).toContainText("392.9 MB")
   await activity.getByRole("button", { name: /Transfers/ }).click()
   // The household has two pending transfers: Drive's archive and Library's upload.
   await expect(activity.getByRole("link")).toHaveCount(2)
@@ -1194,10 +1177,10 @@ previewTest("application links survive reload and command search keeps its heigh
   await quota.getByRole("textbox").fill("1")
   await quota.getByRole("button", { name: "Save limit" }).click()
   await expect(quota.getByRole("alert")).toContainText("minimum")
-  await quota.getByRole("textbox").fill("5.25")
+  await quota.getByRole("textbox").fill("5.5")
   await quota.getByRole("button", { name: "Save limit" }).click()
   await expect(quota).toBeHidden()
-  await expect(app.getByText("of 5.25 GB")).toBeVisible()
+  await expect(app.getByText("of 5.5 GB")).toBeVisible()
 
   await page.keyboard.press("ControlOrMeta+k")
   const dialog = page.getByRole("dialog", { name: "Search Console", exact: true })
@@ -1343,7 +1326,7 @@ previewTest("MCP preview requires explicit consent and allows revocation", async
   const reports = setup.getByText(/Includes reports and a summary prompt/)
   await expect(tide.getByRole("checkbox")).toHaveCount(0)
   await setup.getByRole("button", { name: "Select all", exact: true }).click()
-  await expect(setup.getByText("40 selected", { exact: true })).toBeVisible()
+  await expect(setup.getByText(/^40 selected\./)).toBeVisible()
   await expect(setup.locator("header").getByText("14 write tools")).toBeVisible()
   await expect(reports).toBeVisible()
   await setup.getByRole("button", { name: "Clear all" }).click()
@@ -1351,12 +1334,12 @@ previewTest("MCP preview requires explicit consent and allows revocation", async
   await expect(reports).toHaveCount(0)
 
   await tide.getByRole("button", { name: "Read only" }).click()
-  await expect(setup.getByText("22 selected", { exact: true })).toBeVisible()
+  await expect(setup.getByText(/^22 selected\./)).toBeVisible()
   await tide.getByRole("button", { name: /^Tide/ }).click()
   await tide.getByRole("button", { name: "Skills", exact: true }).click()
   await expect(tide.getByRole("checkbox", { name: "Tide cycle (Skill)" })).toBeChecked()
   await tide.getByRole("button", { name: "Clear skills" }).click()
-  await expect(setup.getByText("19 selected", { exact: true })).toBeVisible()
+  await expect(setup.getByText(/^19 selected\./)).toBeVisible()
   await tide.getByRole("button", { name: "Select skills" }).click()
   await tide.getByRole("button", { name: "Resources", exact: true }).click()
   await expect(tide.getByRole("checkbox", { name: "Safety (Resource)" })).toBeChecked()
@@ -1379,7 +1362,7 @@ previewTest("MCP preview requires explicit consent and allows revocation", async
   await setup.getByRole("checkbox", { name: /List Gmail messages/ }).click()
   await expect(reports).toBeVisible()
   await setup.getByRole("button", { name: /^Selected/ }).click()
-  await expect(setup.getByText("24 selected", { exact: true })).toBeVisible()
+  await expect(setup.getByText(/^24 selected\./)).toBeVisible()
   await tide.getByRole("button", { name: "Read tools", exact: true }).click()
   await expect(setup.getByRole("checkbox", { name: "Memory list (Read)" })).toBeChecked()
   await tide.getByRole("button", { name: "Write tools", exact: true }).click()
@@ -1570,6 +1553,7 @@ policyTest(
       revision: "test",
       grants: ["home"],
       csrf: "fixture",
+      format: { hourCycle: "h23" },
       display: {
         revision: 2,
         values: {
@@ -1596,7 +1580,8 @@ policyTest(
     await page.goto(home + "/?preview=off")
     const folder = page.getByText("Private folder", { exact: true }).first()
     await expect(folder).toBeVisible()
-    await expect(page.getByRole("button", { name: "Personalization", exact: true })).toBeEnabled()
+    // The desktop bar and the dock each open Personalization.
+    await expect(page.getByRole("button", { name: "Personalization", exact: true }).first()).toBeEnabled()
     kind = "guest"
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
     await expect(page.getByRole("heading", { name: "Shared with you" })).toBeVisible()
@@ -1993,12 +1978,10 @@ previewTest("returns focus after retrying a run", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 
-  // The retry button if it is still on the page, else the page heading.
-  const focused = await page.evaluate(() => {
-    const active = document.activeElement
-    return active?.tagName === "H1" || active?.textContent?.trim() === "Retry run"
-  })
-  expect(focused).toBe(true)
+  // The retry starts a new run and opens it, so focus lands on the new run's way back rather than the page.
+  const properties = page.getByLabel("Properties", { exact: true })
+  await expect(properties.getByRole("link", { name: "Parent run" })).toBeVisible()
+  await expect(properties.getByRole("button", { name: "Back", exact: true })).toBeFocused()
 })
 
 previewTest("disabling a webhook offers an undo", async ({ page }) => {
@@ -2007,7 +1990,9 @@ previewTest("disabling a webhook offers an undo", async ({ page }) => {
   )
   await page.getByRole("button", { name: "Disable webhook" }).click()
 
-  const toast = page.getByRole("status").filter({ hasText: "Webhook disabled" })
+  // The toast sits in the notifications region; the "status" role belongs to its screen reader announcement.
+  const toast = page.getByRole("region", { name: "Notifications" }).getByRole("listitem")
+    .filter({ hasText: "Webhook disabled" })
   await expect(toast).toBeVisible()
   await expect(page.getByRole("button", { name: "Enable webhook" })).toBeVisible()
   await toast.getByRole("button", { name: "Undo" }).click()

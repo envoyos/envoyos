@@ -4,11 +4,29 @@
  * @since 0.0.1
  */
 import { Branding } from "@envoyos/sdk/Branding"
-import { Schema } from "effect"
+import { Result, Schema } from "effect"
 
 export { brandImageAt } from "@envoyos/sdk/Branding"
 
 const embedded = typeof document === "undefined" ? undefined : document.getElementById("os-installation")?.textContent
+
+/**
+ * Decode the embedded `#os-installation` text. Missing text means a standalone app or preview. Malformed text is
+ * reported through `reportError` and treated as missing, so a broken element never stops the page from booting.
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export function readInstallation(text: string | null | undefined): Branding | undefined {
+  if (!text) return undefined
+
+  const decoded = Schema.decodeUnknownResult(Schema.fromJsonString(Branding))(text)
+  if (Result.isSuccess(decoded)) return decoded.success
+
+  // Node has no `reportError`, and server renders have no element to read.
+  globalThis.reportError?.(decoded.failure)
+  return undefined
+}
 
 /**
  * Validated public metadata, absent for standalone apps and previews.
@@ -16,7 +34,7 @@ const embedded = typeof document === "undefined" ? undefined : document.getEleme
  * @category configuration
  * @since 0.0.1
  */
-export const installation = embedded ? Schema.decodeUnknownSync(Schema.fromJsonString(Branding))(embedded) : undefined
+export const installation = readInstallation(embedded)
 
 /**
  * Show only applications the session can launch. Servers authorize each visit.

@@ -1,4 +1,4 @@
-import { afterEach, assert, describe, it } from "@effect/vitest"
+import { afterEach, assert, describe, it, vi } from "@effect/vitest"
 import { act } from "react"
 import { userEvent } from "vitest/browser"
 
@@ -25,19 +25,14 @@ const render = async () => {
 describe("Toaster", () => {
   it("vibrates once when a success toast mounts", async () => {
     const toaster = await render()
-    const original = navigator.vibrate
-    let calls = 0
-    navigator.vibrate = () => {
-      calls += 1
-      return true
-    }
+    const vibrate = vi.spyOn(navigator, "vibrate")
     try {
       await act(async () => {
         toaster.success("Invite sent")
       })
-      assert.strictEqual(calls, 1)
+      assert.strictEqual(vibrate.mock.calls.length, 1)
     } finally {
-      navigator.vibrate = original
+      vibrate.mockRestore()
     }
   })
 
@@ -47,7 +42,6 @@ describe("Toaster", () => {
       toaster("Link copied")
     })
     await userEvent.click(document.querySelector<HTMLElement>("button[aria-label=Close]")!)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
-    assert.isNull(document.querySelector("button[aria-label=Close]"))
+    await vi.waitFor(() => assert.isNull(document.querySelector("button[aria-label=Close]")))
   })
 })

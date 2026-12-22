@@ -109,6 +109,56 @@ export type Manifest = typeof Manifest.Type
  */
 export type Values = Readonly<Record<string, string | number | boolean>>
 
+type Control = typeof control.Type
+
+const accepted = (field: Control, saved: unknown): string | number | boolean | undefined => {
+  switch (field.type) {
+    case "slider": {
+      const value = typeof saved === "string" && saved.trim() !== "" ? Number(saved) : saved
+      return typeof value === "number" && Number.isFinite(value) && value >= field.min && value <= field.max
+        ? value
+        : undefined
+    }
+    case "toggle":
+      if (typeof saved === "boolean") return saved
+      return saved === "true" || saved === "false" ? saved === "true" : undefined
+    case "select":
+      return typeof saved === "string" && field.options.includes(saved) ? saved : undefined
+    case "color":
+      return typeof saved === "string" && Schema.is(color)(saved) ? saved : undefined
+    case "text":
+      return typeof saved === "string" ? saved.slice(0, 512) : undefined
+    case "image":
+      return undefined
+  }
+}
+
+/**
+ * The values a package receives for its declared controls. A saved value replaces the default only when it fits its
+ * control: a slider within `min` and `max`, a declared option, a `#rrggbb` color, text up to 512 characters. Strings
+ * are accepted for sliders and toggles, so widgets that store every value as text and wallpapers that store JSON get
+ * the same rules. Image controls always use the manifest's path, and undeclared keys are dropped.
+ *
+ * ```ts
+ * import { controls } from "@envoyos/protocol/Wallpaper"
+ *
+ * controls({ speed: { type: "slider", label: "Speed", min: 0, max: 2, default: 1 } }, { speed: 9 })
+ * // { speed: 1 }
+ * ```
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function controls(settings: Manifest["settings"], saved: Readonly<Record<string, unknown>>): Values {
+  const values: Record<string, string | number | boolean> = {}
+
+  for (const [name, field] of Object.entries(settings ?? {})) {
+    values[name] = (Object.hasOwn(saved, name) ? accepted(field, saved[name]) : undefined) ?? field.default
+  }
+
+  return values
+}
+
 /**
  * Archive paths that may hold an image.
  * @stability unstable

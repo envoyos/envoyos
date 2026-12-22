@@ -40,18 +40,23 @@ const folderAtom = Atom.family((folder: Folder) =>
 export const inboxAtom = (folder: Folder, before: string) => folderAtom(folder)(before)
 
 /**
+ * The unread count as the server answers it. The Console bootstrap seeds it.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const unreadTotalAtom = EnvoyosApiClient.query("notifications", "unread", {
+  reactivityKeys: queryKeys.notifications.list,
+  timeToLive: "1 minute"
+})
+
+/**
  * The number of unread messages, for the navigation badge.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const unreadAtom = Atom.mapResult(
-  EnvoyosApiClient.query("notifications", "unread", {
-    reactivityKeys: queryKeys.notifications.list,
-    timeToLive: "1 minute"
-  }),
-  ({ count }) => count
-)
+export const unreadAtom = Atom.mapResult(unreadTotalAtom, ({ count }) => count)
 
 /**
  * Where one message was delivered, and when.

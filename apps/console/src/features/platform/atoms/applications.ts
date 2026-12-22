@@ -10,7 +10,13 @@ import { Atom } from "effect/reactivity"
 
 import { applicationRows } from "../model/application.ts"
 
-const registeredAtom = EnvoyosApiClient.query("system", "applications", {
+/**
+ * Registered apps and active installations, as the server lists them for discovery.
+ * @stability unstable
+ * @category atoms
+ * @since 0.0.1
+ */
+export const registeredAtom = EnvoyosApiClient.query("system", "applications", {
   reactivityKeys: queryKeys.platform.list,
   timeToLive: "1 minute"
 })

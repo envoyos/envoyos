@@ -21,8 +21,12 @@ import { bind } from "../lib/atomRegistry.ts"
 import { actions } from "./actions/Actions.ts"
 import { castOf } from "./cast.ts"
 import { type Scenario, scenarios } from "./scenarios.ts"
+import { installationsFixtures } from "./server/installations.ts"
+import { intelligenceFixtures } from "./server/intelligence.ts"
+import { notificationsFixtures } from "./server/notifications.ts"
 import { server } from "./server/PreviewApi.ts"
 import { sessions } from "./server/session.ts"
+import { systemFixtures } from "./server/system.ts"
 import { makeWorld, type World } from "./world/World.ts"
 
 export { ConsolePanel } from "./panel/Panel.tsx"
@@ -79,15 +83,26 @@ export const serverLayer = (scenario: Scenario, now?: number) =>
   Transport.layer(EnvoyosApi, server).pipe(Layer.provideMerge(storeLayer(scenario, now)))
 
 /**
- * A Console registry over the preview transport and live stream, signed in as the cast's owner.
+ * A Console registry over the preview transport and live stream, signed in as the cast's owner. Like the live
+ * Console's bootstrap, the world at launch answers the shell's first reads.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
 export const operator = Effect.gen(function*() {
   const { fetch } = yield* Transport.Transport
-  const { cast } = yield* Store.read<World>()
-  const bound = bind(cast.owner.id, "preview", { _tag: "Preview", fetch })
+  const world = yield* Store.read<World>()
+  const bound = bind(
+    world.cast.owner.id,
+    "preview",
+    { _tag: "Preview", fetch },
+    {
+      unread: notificationsFixtures.notifications.unread(world).count,
+      providers: intelligenceFixtures.intelligence.connections(world),
+      applications: systemFixtures.system.applications(world),
+      installations: installationsFixtures.installations.list(world)
+    }
+  )
 
   bound.runtime.registry.set(liveSourceAtom, yield* Live.source)
 

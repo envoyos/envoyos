@@ -10,14 +10,14 @@ import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { AsyncResult } from "effect/reactivity"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { recoveryStatusAtom } from "../../data/atoms/recovery.ts"
 import { recoveryReports } from "../../data/model/backupReports.ts"
-import { costsAtom } from "../../intelligence/atoms/usage.ts"
-import { thirtyDayUsage } from "../../intelligence/model/spend.ts"
 import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
+import { overviewSummaryAtom } from "../atoms/overview.ts"
 
-function backup(summary: Readonly<Record<string, number>>, format: Format) {
+function backup(summary: Readonly<Record<string, number>> | null, format: Format) {
+  if (!summary) return "Unavailable"
+
   const snapshots = recoveryReports(summary).flatMap((report) =>
     report.checks.filter((check) => check.kind === "snapshot")
   )
@@ -73,8 +73,7 @@ function Summary<A>({ page, label, result, describe }: {
 export function WorkspaceSummary() {
   const format = useFormat()
   const apps = useAtomValue(applicationsAtom)
-  const usage = useAtomValue(costsAtom(30))
-  const backups = useAtomValue(recoveryStatusAtom)
+  const summary = useAtomValue(overviewSummaryAtom)
 
   return (
     <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">
@@ -87,10 +86,15 @@ export function WorkspaceSummary() {
       <Summary
         page="usage"
         label="AI spend (30 days)"
-        result={usage}
-        describe={(rows) => format.money(thirtyDayUsage(rows).spend)}
+        result={summary}
+        describe={({ spend }) => spend === null ? "Unavailable" : format.money(spend)}
       />
-      <Summary page="backups" label="Last backup" result={backups} describe={(summary) => backup(summary, format)} />
+      <Summary
+        page="backups"
+        label="Last backup"
+        result={summary}
+        describe={({ backups }) => backup(backups, format)}
+      />
     </div>
   )
 }

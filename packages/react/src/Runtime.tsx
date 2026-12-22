@@ -63,16 +63,20 @@ export function useCapability(name: string): Availability {
 }
 
 /**
- * Construct once per grant. Discard the instance when the principal or grant changes.
+ * Construct once per grant. Discard the instance when the principal or grant changes. `initialValues` seeds atoms
+ * the launch already read, such as a bootstrap's answers, so their first mount makes no request.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export function createRuntime(scope: Grant) {
+export function createRuntime(
+  scope: Grant,
+  initialValues?: Iterable<readonly [Atom.Atom<any>, any, Atom.InitialValueOptions?]>
+) {
   if (scope.session && scope.session.actor.id !== scope.principal) {
     throw new Error("The session actor must match the runtime principal")
   }
-  const registry = AtomRegistry.make({ defaultIdleTTL: 30000 })
+  const registry = AtomRegistry.make({ defaultIdleTTL: 30000, initialValues })
   const listeners = new Set<() => void>()
 
   let active = true

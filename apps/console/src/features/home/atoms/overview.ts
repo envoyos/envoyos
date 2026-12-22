@@ -1,5 +1,5 @@
 /**
- * The overview's readings, read in one request.
+ * The overview's readings and its workspace summary, each read in one request.
  * @stability unstable
  * @since 0.0.1
  */
@@ -27,3 +27,14 @@ export const overviewAtom = Atom.family((since: View["since"]) =>
     (readings): Readings => readings
   )
 )
+
+/**
+ * The workspace summary's AI spend and backup readings. A source the server could not read is `null`.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const overviewSummaryAtom = EnvoyosApiClient.query("dashboard", "overviewSummary", {
+  reactivityKeys: [...queryKeys.usage.list, ...queryKeys.recovery.list],
+  timeToLive: "1 minute"
+})

@@ -1,9 +1,8 @@
 import { useCallback, useMemo, useState } from "react"
 
+import { CopyButton } from "@envoyos/ui/copy-button"
 import { cssBezier } from "@envoyos/ui/lib/motion"
-import { TextMorph } from "torph/react"
 
-import { useCopy } from "./clipboard.ts"
 import { curveReach, Track } from "./foundations-track.tsx"
 
 type Bezier = readonly [number, number, number, number]
@@ -41,7 +40,6 @@ export function CurveCard({
   )
 
   const play = useCallback(() => setRun((value) => value + 1), [])
-  const { copy, copied } = useCopy(css)
 
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-hairline bg-bg p-4">
@@ -84,16 +82,10 @@ export function CurveCard({
         className="bg-field"
         ballClassName="bg-ink"
       />
-      <button
-        type="button"
-        onClick={copy}
-        className="flex h-8 items-center justify-between rounded-md bg-bg-2 px-3 font-mono text-[12px] text-fg-muted transition-colors hover:text-ink focus-ring"
-      >
+      <div className="flex h-8 items-center justify-between gap-4 rounded-md bg-bg-2 ps-3 pe-1 font-mono text-[12px] text-fg-muted">
         <span className="truncate">{css}</span>
-        <span className="ml-4 shrink-0 font-sans text-[12px] font-medium">
-          <TextMorph>{copied ? "Copied" : "Copy"}</TextMorph>
-        </span>
-      </button>
+        <CopyButton value={css} label="Copy" size="xs" aria-label={`Copy ${name} curve`} />
+      </div>
     </div>
   )
 }

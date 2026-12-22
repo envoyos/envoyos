@@ -715,9 +715,6 @@ importers:
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
-      torph:
-        specifier: 0.2.0
-        version: 0.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@vitejs/plugin-react':
         specifier: 6.3.1

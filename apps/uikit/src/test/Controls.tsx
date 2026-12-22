@@ -16,7 +16,7 @@ import { TimePicker } from "@envoyos/ui/time-picker"
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
 
-import { COLUMNS, getRowId, INVOICES, rowLabel } from "../docs/invoices-table.tsx"
+import { COLUMNS, getRowId, INVOICES, rowLabel } from "./invoices.tsx"
 
 function Controls() {
   const [submits, setSubmits] = useState(0)

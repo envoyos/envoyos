@@ -1,11 +1,9 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import darkTheme from "@envoyos/ui/dark.css?raw"
 import { CheckIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import lightTheme from "@envoyos/ui/styles.css?raw"
-
-import { useCopy } from "./clipboard.ts"
 
 export interface Token {
   readonly name: string
@@ -40,8 +38,7 @@ export function colorToken(name: string, variable: string): Token {
   return { name, variable, light: value, dark: dark.get(variable) ?? value }
 }
 
-const LIGHT_PAGE = light.get("--color-bg")!
-const DARK_PAGE = dark.get("--color-bg")!
+const PAGE = colorToken("Page", "--color-bg")
 
 function Half({ page, value, theme }: { readonly page: string; readonly value: string; readonly theme: string }) {
   const base = useMemo(() => ({ background: page }), [page])
@@ -55,7 +52,23 @@ function Half({ page, value, theme }: { readonly page: string; readonly value: s
 
 /** Both theme values of one token side by side; pressing it copies the variable. */
 export function Swatch({ token }: { readonly token: Token }) {
-  const { copy, copied } = useCopy(`var(${token.variable})`)
+  const value = `var(${token.variable})`
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
+  const copied = state === "copied"
+
+  useEffect(() => {
+    if (state === "idle") return
+
+    const timer = setTimeout(() => setState("idle"), 1400)
+    return () => clearTimeout(timer)
+  }, [state])
+
+  const copy = () => {
+    navigator.clipboard.writeText(value).then(
+      () => setState("copied"),
+      () => setState("failed")
+    )
+  }
 
   return (
     <button
@@ -66,18 +79,18 @@ export function Swatch({ token }: { readonly token: Token }) {
     >
       {/* Copied feedback sits over the chip and only fades, so nothing around it moves. */}
       <span className="relative flex w-full overflow-hidden rounded-lg shadow-[0_0_0_1px_var(--color-border)] transition-shadow duration-150 group-hover:shadow-[0_0_0_1px_var(--color-border-strong)]">
-        <Half page={LIGHT_PAGE} value={token.light} theme="Light" />
-        <Half page={DARK_PAGE} value={token.dark} theme="Dark" />
+        <Half page={PAGE.light} value={token.light} theme="Light" />
+        <Half page={PAGE.dark} value={token.dark} theme="Dark" />
         <span
           aria-hidden="true"
           className={cn(
             "absolute inset-0 grid place-items-center transition-opacity duration-150",
-            copied ? "opacity-100" : "opacity-0"
+            state === "idle" ? "opacity-0" : "opacity-100"
           )}
         >
           <span className="inline-flex h-6 items-center gap-1 rounded-full bg-popover px-2.5 text-[12px] font-medium text-fg shadow-menu">
-            <CheckIcon className="size-3.5" aria-hidden="true" />
-            Copied
+            {copied ? <CheckIcon className="size-3.5" aria-hidden="true" /> : null}
+            {copied ? "Copied" : "Couldn’t copy"}
           </span>
         </span>
       </span>
@@ -90,7 +103,9 @@ export function Swatch({ token }: { readonly token: Token }) {
           <span className="[overflow-wrap:anywhere]">{token.dark}</span>
         </span>
       </span>
-      <output className="sr-only">{copied ? `Copied var(${token.variable})` : ""}</output>
+      <output className="sr-only">
+        {state === "copied" ? `Copied ${value}` : state === "failed" ? `Couldn’t copy ${value}` : ""}
+      </output>
     </button>
   )
 }

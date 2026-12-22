@@ -68,7 +68,7 @@ const FADE = {
 
 /**
  * A live demo on a stage, with its source a tap away. `code` is an example module's `source`, never a hand-typed
- * string; `apps/uikit/src/test/snippets.test.ts` fails on a literal.
+ * string; `apps/uikit/src/test/unit/snippets.test.ts` fails on a literal.
  * @stability unstable
  * @category catalog
  * @since 0.0.1

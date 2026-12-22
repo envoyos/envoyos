@@ -4,6 +4,8 @@
     "src"
   ],
   "compilerOptions": {
+    // Vite owns dist/. Declarations for the test project go here instead.
+    "outDir": "${configDir}/.tsbuild",
     "jsx": "react-jsx",
     "lib": [
       "ES2023",

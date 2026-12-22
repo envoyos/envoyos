@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { isHostError } from "@envoyos/host/HostError"
 import { Cause, Data, Predicate, Runtime } from "effect"
 import { CliError } from "effect/cli"
 
@@ -50,30 +51,6 @@ export class CliPrecondition extends Data.TaggedError("CliPrecondition")<{
   readonly next: string
 }> {}
 
-// The host's tagged errors, matched by tag so this module does not import apps/host. Other tagged values, such as a
-// raw PlatformError, are not written for the owner and render as unexpected.
-const hostTags = new Set([
-  "HostBusy",
-  "HostUsage",
-  "HostPrecondition",
-  "HostStateInvalid",
-  "DockerFailed",
-  "ReleaseRejected",
-  "ReviewChanged",
-  "CapacityExceeded",
-  "RecoveryRefused",
-  "RemoteUnavailable"
-])
-
-interface HostFailure {
-  readonly message: string
-  readonly next?: unknown
-}
-
-const isHostFailure = (error: unknown): error is HostFailure =>
-  Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag) && hostTags.has(error._tag) &&
-  Predicate.hasProperty(error, "message") && Predicate.isString(error.message)
-
 const isCliFailure = (error: unknown): error is CliUsage | CliDenied | CliUnavailable | CliPrecondition =>
   error instanceof CliUsage || error instanceof CliDenied || error instanceof CliUnavailable ||
   error instanceof CliPrecondition
@@ -97,9 +74,7 @@ export const describeFailure = (cause: Cause.Cause<unknown>, debug: boolean): st
   if (CliError.isCliError(error)) return ""
   if (debug) return Cause.pretty(cause)
 
-  // Some host operations still fail with a plain owner-facing sentence.
-  if (Predicate.isString(error)) return error
-  if (!isCliFailure(error) && !isHostFailure(error)) return unexpected
+  if (!isCliFailure(error) && !isHostError(error)) return unexpected
 
   return "next" in error && Predicate.isString(error.next) ? error.message + "\n" + error.next : error.message
 }

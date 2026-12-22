@@ -7,6 +7,7 @@
 import type { Transaction } from "@envoyos/database/Database"
 import { sql } from "drizzle-orm"
 import { Effect } from "effect"
+
 import { definition, type Envelope, EventError } from "./Events.ts"
 
 /**

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
+
 import { lifecycle } from "./Lifecycle.ts"
 import type { outbox } from "./Schema.ts"
 
@@ -89,7 +90,10 @@ const consumers: ReadonlyMap<string, { readonly source: string; readonly rebuild
   ] as const
 )
 
-/** @internal */
+/**
+ * The source and rebuild policy of a platform subscriber, or `undefined` for an unknown one.
+ * @internal
+ */
 export const deliveryPolicy = (id: string) => consumers.get(id)
 
 const contracts = register(catalogue, Array.from(consumers.keys()))

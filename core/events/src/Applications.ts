@@ -7,6 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { eq, sql } from "drizzle-orm"
 import { Effect } from "effect"
+
 import { publish } from "./Outbox.ts"
 import { enabledApps } from "./Schema.ts"
 

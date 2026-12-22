@@ -209,7 +209,14 @@ export const audit = events.table("audit", {
  */
 export const enabledApps = events.table("enabled_apps", { id: text().primaryKey() })
 
-/** @internal */
+/**
+ * Events an app published, keyed by the app's idempotency key. A retry with the same key and content returns its
+ * event.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const publications = events.table("publications", {
   // No foreign key: a publication cascades away with its event, so it never outlives the retention window.
   app: uuid().notNull(),
@@ -219,7 +226,13 @@ export const publications = events.table("publications", {
   fields: jsonb().$type<Readonly<Record<string, string>>>().notNull()
 }, (t) => [primaryKey({ columns: [t.app, t.key] }), index("publication_event").on(t.event)])
 
-/** @internal */
+/**
+ * The owner's automation rules, each matching one topic and contract version of a source app.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const rules = events.table("rules", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
@@ -268,7 +281,13 @@ export const automationStates = [
  */
 export const openAutomationStates = ["queued", "waiting", "running", "approval", "unknown"] as const
 
-/** @internal */
+/**
+ * Automation runs, one per rule and event, with their state, step history and cost.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const executions = events.table("automations", {
   id: generatedId(),
   rule: uuid().notNull().references(() => rules.id),

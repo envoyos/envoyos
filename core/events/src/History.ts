@@ -7,6 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
+
 import { EventError } from "./Events.ts"
 import { attempts, audit, deliveries, outbox, subscribers } from "./Schema.ts"
 

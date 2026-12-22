@@ -1,14 +1,13 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react"
 
-import { CheckIcon, CopyIcon } from "@envoyos/ui/icons"
+import { CopyButton } from "@envoyos/ui/copy-button"
 import { cn } from "@envoyos/ui/lib/cn"
 import { MorphHeight } from "@envoyos/ui/morph"
+import { TextMorph } from "@envoyos/ui/text-morph"
 import { AnimatePresence, motion } from "motion/react"
 import { highlight } from "sugar-high"
-import { TextMorph } from "torph/react"
 
-import { useCopy } from "./clipboard.ts"
-import { FADE, ICON_SWAP, ROTATE_SPRING } from "./motion.ts"
+import { FADE, ROTATE_SPRING } from "./motion.ts"
 
 /** A titled block on a page. The id makes it linkable. */
 export function Section({
@@ -51,7 +50,7 @@ const MIN_HEIGHTS = {
 const OPEN = { rotate: 90 } as const
 const CLOSED = { rotate: 0 } as const
 
-/** A live demo on a stage, with its source a tap away. */
+/** A live demo on a stage, with its source a tap away. `code` is an example's `source`, never a hand-typed string. */
 export function Preview({
   children,
   code,
@@ -134,7 +133,6 @@ export function CodeBlock({
 }) {
   const trimmed = code.trim()
   const html = useMemo(() => ({ __html: highlight(trimmed) }), [trimmed])
-  const { copy, copied } = useCopy(trimmed)
   // sugar-high escapes the source it tokenises.
   // oxlint-disable-next-line react/no-danger
   const highlighted = <code dangerouslySetInnerHTML={html} />
@@ -146,20 +144,9 @@ export function CodeBlock({
       )}
     >
       <pre className="overflow-x-auto p-4 pr-14 font-mono text-[13px] leading-[21px]">{highlighted}</pre>
-      <button
-        type="button"
-        aria-label={copied ? "Copied" : "Copy code"}
-        onClick={copy}
-        className="absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-md text-icon transition-[color,background-color,scale] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
-      >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span key={copied ? "done" : "copy"} {...ICON_SWAP}>
-            {copied ?
-              <CheckIcon className="size-4" aria-hidden="true" /> :
-              <CopyIcon className="size-4" aria-hidden="true" />}
-          </motion.span>
-        </AnimatePresence>
-      </button>
+      <div className="absolute top-2.5 right-2.5 flex items-center gap-2">
+        <CopyButton value={trimmed} label="Copy code" iconOnly />
+      </div>
     </div>
   )
 }

@@ -24,7 +24,7 @@ export default defineConfig({
     // tests shuffled on one worker. The forks pool stays because the script tests change the working directory.
     isolate: false,
     projects: [
-      project("scripts", ["scripts/test/**/*.test.ts", "apps/e2e/perf/*.test.ts"]),
+      project("scripts", ["scripts/test/**/*.test.ts", "apps/e2e/perf/*.test.ts", "apps/uikit/src/test/*.test.ts"]),
       ...["unit", "integration", "e2e"].map((lane) =>
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),

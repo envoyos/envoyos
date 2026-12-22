@@ -1,15 +1,10 @@
-import { useCallback, useState } from "react"
-
-import { Avatar } from "@envoyos/ui/avatar"
-import { buttonVariants } from "@envoyos/ui/button"
-import { CheckIcon, CopyIcon, ExternalLinkIcon, PauseIcon, PlayIcon, PlusIcon, SearchIcon } from "@envoyos/ui/icons"
-import { toast } from "@envoyos/ui/toast"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
-import { TextMorph } from "torph/react"
-
-import { useCopy } from "../../docs/clipboard.ts"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
-import { avatar, TEAM } from "../../docs/samples/team.ts"
+import Avatars, { source as avatarsSource } from "../../examples/tooltip/Avatars.tsx?example"
+import Basic, { source as basicSource } from "../../examples/tooltip/Basic.tsx?example"
+import CopyFeedback, { source as copyFeedbackSource } from "../../examples/tooltip/CopyFeedback.tsx?example"
+import LongText, { source as longTextSource } from "../../examples/tooltip/LongText.tsx?example"
+import Shortcut, { source as shortcutSource } from "../../examples/tooltip/Shortcut.tsx?example"
+import Sides, { source as sidesSource } from "../../examples/tooltip/Sides.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -17,52 +12,7 @@ export const meta: PageMeta = {
   group: "Overlays",
   order: 5,
   lead: "A short label shown on hover or focus.",
-  uses: ["@ui-sdk/react/tooltip", "torph"]
-}
-
-const ICON_BUTTON = buttonVariants({ variant: "soft", size: "icon" })
-
-const STACK = TEAM.slice(0, 4)
-
-const SIDES = ["top", "right", "bottom", "left"] as const
-
-const GHOST_ICON = buttonVariants({ variant: "ghost", size: "icon" })
-
-const newProject = () => toast.success("Created Untitled project")
-const openTab = () => toast("Opened Website in a new tab")
-const search = () => toast("Opened search")
-const acknowledge = () => toast("Got it")
-
-function PauseSync() {
-  const [paused, setPaused] = useState(false)
-  const toggle = useCallback(() => {
-    setPaused(!paused)
-    toast(paused ? "Sync resumed" : "Sync paused")
-  }, [paused])
-  return (
-    <Tooltip closeOnPress={false}>
-      <TooltipTrigger className={GHOST_ICON} aria-label={paused ? "Resume sync" : "Pause sync"} onClick={toggle}>
-        {paused ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
-      </TooltipTrigger>
-      <TooltipContent>
-        <TextMorph>{paused ? "Resume sync" : "Pause sync"}</TextMorph>
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-function CopyWithFeedback() {
-  const { copy, copied } = useCopy("https://app.example.com/p/website")
-  return (
-    <Tooltip closeOnPress={false}>
-      <TooltipTrigger className={ICON_BUTTON} onClick={copy} aria-label="Copy link">
-        {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-      </TooltipTrigger>
-      <TooltipContent>
-        <TextMorph>{copied ? "Copied" : "Copy link"}</TextMorph>
-      </TooltipContent>
-    </Tooltip>
-  )
+  uses: ["@ui-sdk/react/tooltip"]
 }
 
 const PROPS = [
@@ -113,102 +63,41 @@ export default function TooltipPage() {
   return (
     <>
       <Section title="Basic">
-        <Preview
-          code={`<Tooltip>
-  <TooltipTrigger aria-label="New project"><PlusIcon /></TooltipTrigger>
-  <TooltipContent>New project</TooltipContent>
-</Tooltip>`}
-        >
-          <div className="flex gap-2 rounded-xl bg-bg p-1.5 shadow-card">
-            <Tooltip>
-              <TooltipTrigger className={GHOST_ICON} aria-label="New project" onClick={newProject}>
-                <PlusIcon aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>New project</TooltipContent>
-            </Tooltip>
-            <PauseSync />
-            <Tooltip>
-              <TooltipTrigger className={GHOST_ICON} aria-label="Open in a new tab" onClick={openTab}>
-                <ExternalLinkIcon aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>Open in a new tab</TooltipContent>
-            </Tooltip>
-          </div>
+        <Preview code={basicSource}>
+          <Basic />
         </Preview>
       </Section>
 
       <Section title="With a shortcut">
-        <Preview
-          code={`<Tooltip shortcut="mod+k">\n  …\n  <TooltipContent showShortcut>Search</TooltipContent>\n</Tooltip>`}
-        >
-          <Tooltip shortcut="mod+k">
-            <TooltipTrigger className={ICON_BUTTON} aria-label="Search" onClick={search}>
-              <SearchIcon aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent showShortcut>Search</TooltipContent>
-          </Tooltip>
+        <Preview code={shortcutSource}>
+          <Shortcut />
         </Preview>
       </Section>
 
       <Section title="Sides and arrow">
-        <Preview code={`<TooltipContent side="right" arrow>Right</TooltipContent>`}>
-          {SIDES.map((side) => (
-            <Tooltip key={side}>
-              <TooltipTrigger className={buttonVariants({ variant: "outline" })}>
-                {side}
-              </TooltipTrigger>
-              <TooltipContent side={side} arrow>
-                Opens {side}
-              </TooltipContent>
-            </Tooltip>
-          ))}
+        <Preview code={sidesSource}>
+          <Sides />
         </Preview>
       </Section>
 
       <Section title="On avatars">
-        <Preview
-          code={`<Tooltip>\n  <TooltipTrigger aria-label="shadcn"><Avatar name="shadcn" src={avatar("shadcn")} /></TooltipTrigger>\n  <TooltipContent>shadcn</TooltipContent>\n</Tooltip>`}
-        >
-          <div className="flex -space-x-2">
-            {STACK.map((member) => (
-              <Tooltip key={member.username}>
-                <TooltipTrigger
-                  className="rounded-full ring-2 ring-bg focus-ring"
-                  aria-label={member.name}
-                >
-                  <Avatar name={member.name} src={avatar(member.username)} />
-                </TooltipTrigger>
-                <TooltipContent>{member.name}</TooltipContent>
-              </Tooltip>
-            ))}
-          </div>
+        <Preview code={avatarsSource}>
+          <Avatars />
         </Preview>
       </Section>
 
-      <Section title="Long text">
-        <Preview code={`<TooltipContent>…a longer explanation…</TooltipContent>`}>
-          <Tooltip>
-            <TooltipTrigger className={buttonVariants({ variant: "secondary" })}>
-              Why archived?
-            </TooltipTrigger>
-            <TooltipContent arrow>
-              Projects archive after 90 days without activity. Restore one any time from settings.
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger className={buttonVariants({ variant: "secondary" })} onClick={acknowledge}>
-              OK
-            </TooltipTrigger>
-            <TooltipContent>OK</TooltipContent>
-          </Tooltip>
+      <Section
+        title="Long text"
+        lead="Explain what the trigger does not already say. A tooltip that repeats its button's text adds nothing."
+      >
+        <Preview code={longTextSource}>
+          <LongText />
         </Preview>
       </Section>
 
       <Section title="Feedback in place">
-        <Preview
-          code={`<Tooltip closeOnPress={false}>\n  …\n  <TooltipContent><TextMorph>{copied ? "Copied" : "Copy link"}</TextMorph></TooltipContent>\n</Tooltip>`}
-        >
-          <CopyWithFeedback />
+        <Preview code={copyFeedbackSource}>
+          <CopyFeedback />
         </Preview>
       </Section>
 

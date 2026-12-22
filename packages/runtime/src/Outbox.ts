@@ -67,7 +67,8 @@ export class OutboxError extends Schema.TaggedError<OutboxError>()("OutboxError"
 }) {}
 
 /**
- * Send an intent to Core using the current installation credential. Return its stable run UUID.
+ * Send an intent to Core using the current installation credential. Return its stable run UUID. `dispatch` bounds each
+ * delivery at 10 seconds and fails it as `Unavailable`, so a sender needs no timeout of its own.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -183,7 +184,9 @@ const send = Effect.fnUntraced(function*<R>(claim: Claim, deliver: Deliver<R>) {
 
 /**
  * Claim at most four pending submissions outside any business transaction. A lost response
- * retries the same key. An interrupted claim becomes available again after 30 seconds.
+ * retries the same key. An interrupted claim becomes available again after 30 seconds. Each delivery gets
+ * 10 seconds, well inside that lease, so a slow reply ends as `Unavailable` before another dispatcher can claim
+ * the same intent.
  * @stability unstable
  * @category operations
  * @since 0.0.1

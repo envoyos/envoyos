@@ -41,7 +41,8 @@ const outboxReason = (failure: IssuerFailure): OutboxError["reason"] => {
 }
 
 /**
- * Build the sender for Outbox.dispatch. The configured credential stays outside the app transaction.
+ * Build the sender for Outbox.dispatch. The configured credential stays outside the app transaction. The sender has no
+ * timeout of its own: `dispatch` bounds each delivery.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -67,7 +68,6 @@ export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
       if (response.status !== 200) return yield* new OutboxError({ reason: outboxReason(yield* readFailure(response)) })
       return yield* Schema.decodeUnknownEffect(Uuid)(yield* response.json)
     },
-    Effect.timeout("18 seconds"),
     Effect.mapError((error) => error instanceof OutboxError ? error : new OutboxError({ reason: "Unavailable" }))
   )
 

@@ -43,7 +43,11 @@ export const displayName = (row: Installation) => row.lockedName ?? row.name ?? 
 export const installed = (row: Installation | undefined): row is Installation =>
   row !== undefined && (row.status === "active" || row.status === "disabled")
 
-const capabilities = {
+/**
+ * The capability a caller needs for each kind of link.
+ * @internal
+ */
+export const capabilities = {
   operation: "apps.call",
   events: "events.subscribe",
   search: "search.query",
@@ -78,7 +82,11 @@ const sections = (use: Use): ReadonlyArray<Link> => [
     : [])
 ]
 
-const declared = (manifest: Manifest) =>
+/**
+ * Every link a release declares in `uses`, in manifest order, beside the use that declares it.
+ * @internal
+ */
+export const declared = (manifest: Manifest) =>
   (manifest.uses ?? []).flatMap((use) => sections(use).map((link) => ({ link, use })))
 
 /**

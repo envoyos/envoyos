@@ -12,6 +12,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHmac } from "node:crypto"
 
 import { DevProcessFailed, DevSetupInvalid, DevUsage } from "./DevError.ts"
+import { grantStatements, localLinks } from "./Links.ts"
 
 const readDeclaration = `
 import { readFileSync, existsSync } from "node:fs"
@@ -234,24 +235,39 @@ export const prepare = Effect.fn("Dev.prepare")(function*(project: string, app: 
 })
 
 /**
- * Registers the local apps as installations and marks other local installations unhealthy.
+ * Registers the local apps as installations and marks other local installations unhealthy. With `linkAll`, each app
+ * is also granted every use another local app offers, with the capabilities those uses need.
  * @internal
  */
-export const register = Effect.fn("Dev.register")(function*(project: string, apps: ReadonlyArray<LocalApp>) {
+export const register = Effect.fn("Dev.register")(function*(
+  project: string,
+  apps: ReadonlyArray<LocalApp>,
+  linkAll = false
+) {
+  const { links, grants } = localLinks(apps)
   const statements = apps.map(({ id, slug, origin, release, credential }) => {
     const descriptor = JSON.stringify(release)
     const payload = Buffer.from(descriptor).toString("base64")
+    const granted = linkAll
+      ? `'${JSON.stringify(grants.get(id) ?? [])}'::jsonb`
+      : "r->'manifest'->'capabilities'->'required'"
+    // An unchanged release keeps the owner's grants; --link-all only adds the capabilities its links need.
+    const kept = linkAll
+      ? "(SELECT coalesce(jsonb_agg(g ORDER BY g), '[]') FROM (SELECT DISTINCT jsonb_array_elements_text(current.grants || excluded.grants) g) s)"
+      : "current.grants"
+    const next =
+      `CASE WHEN current.release->'manifest' = excluded.release->'manifest' THEN ${kept} ELSE excluded.grants END`
     return `INSERT INTO core.installations AS current
 (id, slug, origin, publisher, digest, release, credential, revision, status, grants, healthy)
 SELECT '${id}', '${slug}', '${origin}', 'local', '${sha256Hex(descriptor)}', r, '${
   sha256Base64Url(Redacted.value(credential))
 }',
-  1, 'active', r->'manifest'->'capabilities'->'required', true
+  1, 'active', ${granted}, true
 FROM (SELECT convert_from(decode('${payload}', 'base64'), 'UTF8')::jsonb r) descriptor
 ON CONFLICT (id) DO UPDATE SET release = excluded.release, digest = excluded.digest,
-  credential = excluded.credential, origin = excluded.origin, healthy = true,
-  grants = CASE WHEN current.release->'manifest' = excluded.release->'manifest' THEN current.grants ELSE excluded.grants END,
-  revision = current.revision + (current.release->'manifest' <> excluded.release->'manifest' OR current.origin <> excluded.origin)::int;`
+  credential = excluded.credential, origin = excluded.origin, healthy = true, grants = ${next},
+  revision = current.revision + (current.release->'manifest' <> excluded.release->'manifest' OR current.origin <> excluded.origin
+    OR current.grants <> ${next})::int;`
   })
 
   yield* sql(
@@ -262,6 +278,7 @@ UPDATE core.installations SET healthy = false WHERE publisher = 'local' AND heal
   apps.map((app) => "'" + app.id + "'").join(",")
 });
 ${statements.join("\n")}
+${linkAll ? grantStatements(links) : ""}
 COMMIT;`
   )
 })

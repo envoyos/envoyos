@@ -25,13 +25,17 @@ const compose = Effect.fn("Dev.compose")(function*(
       readonly valkey: boolean
       readonly paths: ReadonlyArray<string>
       readonly seed: boolean
+      readonly linkAll: boolean
     }
     | { readonly action: "down"; readonly apps: boolean }
 ) {
   const { action } = options
-  const { valkey, paths, seed } = action === "up" ? options : { valkey: false, paths: [], seed: false }
+  const { valkey, paths, seed, linkAll } = action === "up"
+    ? options
+    : { valkey: false, paths: [], seed: false, linkAll: false }
   const connected = action === "down" ? options.apps : paths.length > 0
   if (seed && !connected) return yield* new DevUsage({ message: "Use --seed with --app." })
+  if (linkAll && paths.length < 2) return yield* new DevUsage({ message: "Use --link-all with two or more --app." })
 
   const environment = yield* localDocker
   const checkout = yield* configure(connected)
@@ -95,7 +99,7 @@ const compose = Effect.fn("Dev.compose")(function*(
 
   if (apps.length) {
     yield* Effect.forEach(apps, (app) => prepare(project, app), { discard: true })
-    yield* register(project, apps)
+    yield* register(project, apps, linkAll)
     yield* run(["--profile", "installed", "up", "--no-deps", "--wait", ...apps.map((app) => "app-" + app.slug)]).pipe(
       Effect.tapError(() => checkStartup(project, apps))
     )
@@ -169,12 +173,16 @@ export const dev = Command.make(
       Flag.withDefault(false),
       Flag.withDescription("Ask installed apps to create examples on first use.")
     ),
+    linkAll: Flag.Boolean("link-all").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Grant every use one local app declares of another. Development only.")
+    ),
     valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false))
   },
-  ({ valkey, app, seed }) =>
+  ({ valkey, app, seed, linkAll }) =>
     buildFixtures.pipe(
       Effect.andThen(app.length ? buildKit : buildSystem),
-      Effect.andThen(compose({ action: "up", valkey, paths: app, seed }))
+      Effect.andThen(compose({ action: "up", valkey, paths: app, seed, linkAll }))
     )
 ).pipe(
   Command.withDescription("Start local HTTPS and storage, then watch the API sources"),

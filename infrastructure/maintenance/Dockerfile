@@ -1,17 +1,5 @@
-FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS build
-WORKDIR /workspace
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
-COPY infrastructure/pnpm.sh /usr/local/bin/install-pnpm
-RUN sh /usr/local/bin/install-pnpm
-COPY scripts/package.json scripts/
-COPY apps/host/package.json apps/host/
-COPY packages packages
-COPY core core
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
-COPY apps/host apps/host
-COPY scripts/distribution scripts/distribution
-RUN node scripts/distribution/BundleAgent.ts --archive
-
+# Build through docker-bake.hcl, which supplies the `bundle` context from bundle.Dockerfile.
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS node
 FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS encryption
 RUN CGO_ENABLED=0 go install filippo.io/age/cmd/age@v1.4.0
 RUN CGO_ENABLED=0 go install filippo.io/age/cmd/age-keygen@v1.4.0
@@ -23,8 +11,8 @@ COPY --from=encryption /go/bin/age /usr/local/bin/age
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY --from=restic /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY infrastructure/postgres/provision.* /provision/
-COPY --from=build /usr/local/bin/node /usr/local/bin/node
-COPY --from=build /workspace/scripts/dist/archive.mjs /maintenance/archive.mjs
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=bundle /archive.mjs /maintenance/archive.mjs
 COPY infrastructure/maintenance/*.sh /maintenance/
 COPY LICENSE /usr/share/licenses/envoyos/LICENSE
 ENTRYPOINT ["sh", "/maintenance/run.sh"]

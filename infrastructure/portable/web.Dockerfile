@@ -1,3 +1,5 @@
+# Build release images through docker-bake.hcl, which supplies the `bundle` context from bundle.Dockerfile.
+# `pnpm dev` builds only the development stage, which needs no bundle.
 FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS development
 WORKDIR /workspace
 
@@ -16,7 +18,6 @@ COPY core core
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 
 FROM development AS build
-RUN node scripts/web/BundleEdge.ts
 ARG RELEASE_PUBLIC_KEY
 RUN node --conditions=workspace-source scripts/web/Build.ts
 
@@ -27,7 +28,7 @@ FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20f
 FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data
-COPY --from=build /workspace/scripts/dist/edge.mjs /etc/caddy/edge.mjs
+COPY --from=bundle /edge.mjs /etc/caddy/edge.mjs
 COPY --from=build /workspace/apps/uikit/dist/web /srv/sites/uikit
 COPY LICENSE /usr/share/licenses/envoyos/LICENSE
 COPY --from=build /workspace/apps/home/dist/web /srv/sites/home

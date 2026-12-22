@@ -93,34 +93,37 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # The GHA cache backend needs the runtime token, which only JavaScript actions receive.
+      - name: Expose the Actions cache to BuildKit
+        id: runtime
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            core.setSecret(process.env.ACTIONS_RUNTIME_TOKEN)
+            core.setOutput("token", process.env.ACTIONS_RUNTIME_TOKEN)
+            core.setOutput("url", process.env.ACTIONS_RESULTS_URL)
       - name: Build native images by digest
         id: build
         env:
           ARCH: ${{ matrix.arch }}
           TOKEN: ${{ github.token }}
+          CACHE: gha
+          ACTIONS_RUNTIME_TOKEN: ${{ steps.runtime.outputs.token }}
+          ACTIONS_RESULTS_URL: ${{ steps.runtime.outputs.url }}
         run: |
           set -euo pipefail
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use --driver docker-container
-          root="ghcr.io/${GITHUB_REPOSITORY,,}"
-          build() {
-            local role="$1" file="$2" context="$3" metadata="$RUNNER_TEMP/$1.json" digest
-            shift 3
-            docker buildx build --platform "linux/$ARCH" --metadata-file "$metadata" \
-              --label "org.opencontainers.image.version=$(jq -r .version release.json)" \
-              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-              --output "type=image,name=$root/$role,push-by-digest=true,name-canonical=true,push=true" \
-              -f "$file" "$@" "$context"
-            digest=$(jq -er '."containerimage.digest"' "$metadata")
+          export REGISTRY="ghcr.io/${GITHUB_REPOSITORY,,}" REVISION="$GITHUB_SHA" SOURCE="https://github.com/$GITHUB_REPOSITORY"
+          VERSION=$(jq -er .version release.json)
+          export VERSION
+          # docker-bake.hcl builds the shared bundle once and every role with a per-role, per-arch layer cache.
+          docker buildx bake --metadata-file "$RUNNER_TEMP/bake.json"
+          for role in server maintenance agent collector web; do
+            digest=$(jq -er --arg role "$role" '.[$role]."containerimage.digest"' "$RUNNER_TEMP/bake.json")
             echo "${ARCH}_$role=$digest" >> "$GITHUB_OUTPUT"
-            echo "${role^^}_IMAGE=$root/$role@$digest" >> "$GITHUB_ENV"
-          }
-          build server infrastructure/server.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
-          build maintenance infrastructure/maintenance/Dockerfile .
-          build agent infrastructure/agent.Dockerfile .
-          build collector infrastructure/maintenance/collector.Dockerfile .
-          build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA" --build-arg RELEASE_PUBLIC_KEY
+            echo "${role^^}_IMAGE=$REGISTRY/$role@$digest" >> "$GITHUB_ENV"
+          done
       - name: Verify provider-free setup and recovery on the native runner
         run: sh scripts/test/Installation.sh
 

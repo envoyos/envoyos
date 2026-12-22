@@ -256,7 +256,15 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         targets: Array.from({ length: 3 }, (_, index) => ({
           kind: payload.kind,
           id: payload.kind === "account" && index === 0 ? "me" : String(12_345_678 + index),
-          label: payload.kind === "account" && index === 0 ? account.subject : label + ["notes", "site", "tools"][index]
+          label: payload.kind === "account" && index === 0
+            ? account.subject
+            : label + ["notes", "site", "tools"][index],
+          // With the per-file Drive scope, only the file the app opened may be changed; the others stay read-only.
+          ...account.provider === "google" && payload.kind === "file" && {
+            allowedOperations: index === 0
+              ? ["google.drive.files.get", "google.drive.files.rename"]
+              : ["google.drive.files.get"]
+          }
         })),
         next: null
       }

@@ -62,6 +62,43 @@ export interface CastProvider {
 }
 
 /**
+ * An agent an app registered. `app` is the app's slug.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface CastAgent {
+  readonly id: string
+  readonly app: string
+  readonly name: string
+}
+
+/**
+ * A provider account the owner connected.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface CastAccount {
+  readonly id: string
+  readonly provider: string
+  readonly label: string
+}
+
+/**
+ * An app's access to one account. `app` is the app's slug and `account` the account's id.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface CastBinding {
+  readonly id: string
+  readonly app: string
+  readonly account: string
+  readonly slot: string
+}
+
+/**
  * One scenario's cast.
  * @stability unstable
  * @category models
@@ -102,6 +139,11 @@ export interface Cast {
   /** Observability, intelligence and connections (domain C). */
   readonly intelligence: {
     readonly providers: ReadonlyArray<CastProvider>
+    readonly agents: ReadonlyArray<CastAgent>
+  }
+  readonly connections: {
+    readonly accounts: ReadonlyArray<CastAccount>
+    readonly bindings: ReadonlyArray<CastBinding>
   }
 }
 
@@ -205,11 +247,59 @@ const data: Record<Scenario, Cast["data"]> = {
 const anthropic: CastProvider = { id: "9d1e3f5a-7b9c-4d1e-8f3a-5b7c9d1e3f5a", provider: "anthropic", name: "Anthropic" }
 const openai: CastProvider = { id: "2b4d6f8a-0c2e-4f4a-9b6c-8d0e2f4a6b8c", provider: "openai", name: "OpenAI" }
 
+const researcher: CastAgent = { id: previewId("agent", 1), app: "tide", name: "Research assistant" }
+const curator: CastAgent = { id: previewId("agent", 2), app: "drive", name: "Document curator" }
+
+// Heavy: the household's two agents, then one per generated app that has a web surface.
+const generatedAgents = (apps: ReadonlyArray<CastApp>): ReadonlyArray<CastAgent> =>
+  apps.filter((app) => app.web).slice(0, 10).map((app, index) => ({
+    id: previewId("agent", 100 + index),
+    app: app.slug,
+    name: app.name + " assistant"
+  }))
+
 const intelligence: Record<Scenario, Cast["intelligence"]> = {
-  fresh: { providers: [] },
-  setup: { providers: [anthropic] },
-  household: { providers: [anthropic, openai] },
-  heavy: { providers: [anthropic, openai] }
+  fresh: { providers: [], agents: [] },
+  setup: { providers: [anthropic], agents: [] },
+  household: { providers: [anthropic, openai], agents: [researcher, curator] },
+  heavy: { providers: [anthropic, openai], agents: [researcher, curator, ...generatedAgents(platform.heavy.apps)] }
+}
+
+const google: CastAccount = { id: previewId("account", 1), provider: "google", label: "Personal" }
+const github: CastAccount = { id: previewId("account", 2), provider: "github", label: "GitHub" }
+const posthog: CastAccount = { id: previewId("account", 3), provider: "posthog", label: "PostHog" }
+
+const inbox: CastBinding = { id: previewId("binding", 1), app: "tide", account: google.id, slot: "inbox" }
+const issues: CastBinding = { id: previewId("binding", 2), app: "drive", account: github.id, slot: "issues" }
+
+// Heavy: 30 accounts across the providers, and one binding per generated app.
+const heavyAccounts: ReadonlyArray<CastAccount> = [
+  google,
+  github,
+  posthog,
+  ...Array.from({ length: 27 }, (_, index) => ({
+    id: previewId("account", 100 + index),
+    provider: ["google", "github", "posthog", "cloudflare", "vercel"][index % 5]!,
+    label: "Account " + (index + 4)
+  }))
+]
+
+const heavyBindings: ReadonlyArray<CastBinding> = [
+  inbox,
+  issues,
+  ...platform.heavy.apps.slice(5).map((app, index) => ({
+    id: previewId("binding", 100 + index),
+    app: app.slug,
+    account: heavyAccounts[index % heavyAccounts.length]!.id,
+    slot: "account"
+  }))
+]
+
+const connections: Record<Scenario, Cast["connections"]> = {
+  fresh: { accounts: [], bindings: [] },
+  setup: { accounts: [google], bindings: [inbox] },
+  household: { accounts: [google, github, posthog], bindings: [inbox, issues] },
+  heavy: { accounts: heavyAccounts, bindings: heavyBindings }
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -228,5 +318,6 @@ export const castOf = (scenario: Scenario): Cast => ({
   access: access[scenario],
   activity: activity[scenario],
   data: data[scenario],
-  intelligence: intelligence[scenario]
+  intelligence: intelligence[scenario],
+  connections: connections[scenario]
 })

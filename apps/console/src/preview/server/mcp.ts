@@ -1,17 +1,23 @@
 /**
- * The `mcp` group: MCP clients, grants and sessions. Reads answer from the world through `mcpFixtures`, so the encode
- * test checks what is served. An endpoint the world does not cover yet dies with `unsimulated`; the route test
- * reports it. Endpoints are grouped by the domain that simulates them.
+ * The `mcp` group: the MCP catalogue, clients, grants, sessions, invocations and consent requests. Reads answer from
+ * the world through `mcpFixtures`, so the encode test checks what is served; writes run the same actions the panel
+ * dispatches.
  * @stability unstable
  * @since 0.0.1
  */
 import type { mcp } from "@envoyos/api/Mcp"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
+import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { unsimulated } from "@envoyos/preview/Transport"
+import { Missing } from "@envoyos/sdk/Errors"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { addMcpClient, closeMcpSession, denyMcpConsent, removeMcpClient } from "../actions/agents.ts"
+import { nextId } from "../actions/intelligence.ts"
 import type { World } from "../world/World.ts"
+
+const world = Store.read<World>()
 
 /**
  * What each simulated read of `mcp` serves, built from the world.
@@ -20,8 +26,24 @@ import type { World } from "../world/World.ts"
  * @since 0.0.1
  */
 export const mcpFixtures = {
-  mcp: {}
+  mcp: {
+    // Domain C: observability, intelligence and connections
+    catalogue: (world) => world.intelligence.mcp.catalogue,
+    clients: (world) => world.intelligence.mcp.clients,
+    grants: (world) => world.intelligence.mcp.grants,
+    sessions: (world) => world.intelligence.mcp.sessions,
+    history: (world) => world.intelligence.mcp.history
+  }
 } satisfies Testing.Fixtures<typeof mcp, World>
+
+const read = mcpFixtures.mcp
+
+const pending = Effect.fnUntraced(function*(request: string) {
+  const found = (yield* world).intelligence.mcp.requests.find((item) => item.request === request)
+  if (!found) return yield* new Missing({})
+
+  return found
+})
 
 /**
  * The `mcp` handlers.
@@ -32,14 +54,38 @@ export const mcpFixtures = {
 export const mcpGroup = HttpApiBuilder.group(EnvoyosApi, "mcp", (handlers) =>
   handlers.handleAll({
     // Domain C: observability, intelligence and connections
-    catalogue: () => unsimulated("mcp", "catalogue"),
-    clients: () => unsimulated("mcp", "clients"),
-    request: () => unsimulated("mcp", "request"),
-    approve: () => unsimulated("mcp", "approve"),
-    deny: () => unsimulated("mcp", "deny"),
-    revoke: () => unsimulated("mcp", "revoke"),
-    grants: () => unsimulated("mcp", "grants"),
-    sessions: () => unsimulated("mcp", "sessions"),
-    close: () => unsimulated("mcp", "close"),
-    history: () => unsimulated("mcp", "history")
+    catalogue: () => Effect.map(world, read.catalogue),
+    clients: () => Effect.map(world, read.clients),
+    request: Effect.fnUntraced(function*({ params }) {
+      const { request: _, ...consent } = yield* pending(params.request)
+
+      return consent
+    }),
+    approve: Effect.fnUntraced(function*({ payload }) {
+      const { redirect } = yield* pending(payload.request)
+      const current = yield* world
+      const id = nextId("mcpClient", current.intelligence.mcp.clients.map((item) => item.id))
+      yield* Store.act(addMcpClient, id, "", payload)
+
+      return { redirect: redirect + "?code=preview" }
+    }),
+    deny: Effect.fnUntraced(function*({ payload }) {
+      const { redirect } = yield* pending(payload.request)
+      yield* Store.act(denyMcpConsent, payload.request)
+
+      return { redirect: redirect + "?error=access_denied" }
+    }),
+    revoke: Effect.fnUntraced(function*({ params }) {
+      yield* Store.act(removeMcpClient, params.id)
+
+      return { id: params.id }
+    }),
+    grants: () => Effect.map(world, read.grants),
+    sessions: () => Effect.map(world, read.sessions),
+    close: Effect.fnUntraced(function*({ params }) {
+      yield* Store.act(closeMcpSession, params.id)
+
+      return { id: params.id }
+    }),
+    history: () => Effect.map(world, read.history)
   }))

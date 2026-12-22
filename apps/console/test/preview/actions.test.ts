@@ -4,16 +4,25 @@ import * as Testing from "@envoyos/preview/Testing"
 
 import * as Access from "../../src/preview/actions/access.ts"
 import { actions } from "../../src/preview/actions/Actions.ts"
+import * as Activity from "../../src/preview/actions/activity.ts"
+import * as agents from "../../src/preview/actions/agents.ts"
+import * as connections from "../../src/preview/actions/connections.ts"
+import * as Data from "../../src/preview/actions/data.ts"
 import * as Domains from "../../src/preview/actions/domains.ts"
+import * as Execution from "../../src/preview/actions/execution.ts"
+import * as intelligence from "../../src/preview/actions/intelligence.ts"
 import * as Machines from "../../src/preview/actions/machines.ts"
+import * as observability from "../../src/preview/actions/observability.ts"
 import * as Platform from "../../src/preview/actions/platform.ts"
 import * as Release from "../../src/preview/actions/release.ts"
 import * as Settings from "../../src/preview/actions/settings.ts"
-import * as Activity from "../../src/preview/actions/activity.ts"
-import * as Data from "../../src/preview/actions/data.ts"
-import * as Execution from "../../src/preview/actions/execution.ts"
+import * as spend from "../../src/preview/actions/spend.ts"
+import * as tools from "../../src/preview/actions/tools.ts"
+import * as webhooks from "../../src/preview/actions/webhooks.ts"
 import { previewId } from "../../src/preview/ids.ts"
 import { storeLayer } from "../../src/preview/install.ts"
+import { consentId } from "../../src/preview/world/agents.ts"
+import { localId } from "../../src/preview/world/localIds.ts"
 
 const now = Date.UTC(2026, 11, 22, 9)
 
@@ -26,6 +35,19 @@ const channel = previewId("channel", 50)
 // Domain B: the digest an approval asks for: its run's id without dashes.
 const digest = (run: string) => "sha256:" + run.replaceAll("-", "")
 const run = (index: number) => previewId("run", index)
+// The household's intelligence records.
+const anthropic = "9d1e3f5a-7b9c-4d1e-8f3a-5b7c9d1e3f5a"
+const researcher = previewId("agent", 1)
+const curator = previewId("agent", 2)
+
+// The household's connections records.
+const google = previewId("account", 1)
+const github = previewId("account", 2)
+const posthog = previewId("account", 3)
+const inbox = previewId("binding", 1)
+const issues = previewId("binding", 2)
+const completedRead = previewId("execution", 1)
+const pendingWrite = previewId("execution", 3)
 
 // One entry per action, grouped by domain. Each domain adds an entry for every action it defines.
 const entries: ReadonlyArray<Store.Entry> = [
@@ -138,9 +160,145 @@ const entries: ReadonlyArray<Store.Entry> = [
   Data.embedModel(),
   Data.activateModel("ollama/nomic-embed-text/768"),
   Data.clearCache(),
-  Data.failCache()
+  Data.failCache(),
 
   // Domain C: observability, intelligence and connections
+  // Observability: rows first, so acknowledging has a report to clear.
+  observability.writeLog("tide", "error"),
+  observability.recordTrace("tide", true),
+  observability.reportError("tide", "Sync account", "Authorization expired"),
+  observability.acknowledgeErrors(),
+  observability.setFreshness("stale"),
+  observability.setDelivery("degraded"),
+  observability.setProvider("local"),
+  // Intelligence, in an order where each applies to the household world: runs start before a budget blocks them.
+  agents.configureAgent(previewId("agent", 1000), {
+    app: "photos",
+    definition: {
+      name: "describer",
+      instructions: "Describe new photos",
+      profile: "tide-small",
+      privacy: "internal",
+      skills: [],
+      grants: [],
+      maxTurns: 4,
+      maxTools: 0,
+      maxCost: 100000,
+      maxTokens: 2000,
+      timeout: 60000,
+      retention: 86400000
+    }
+  }),
+  agents.startAgentRun(previewId("agentRun", 1000), researcher),
+  agents.advanceAgentRun(previewId("agentRun", 1000)),
+  agents.finishAgentRun(previewId("agentRun", 1000), "waiting_approval"),
+  agents.cancelAgentRun(previewId("agentRun", 1000)),
+  agents.revokeAgent(curator, 1),
+  agents.stopAgents(true, null),
+  agents.requestMcpConsent(consentId(2), "Editor"),
+  agents.addMcpClient(previewId("mcpClient", 1000), "", {
+    request: consentId(2),
+    ongoing: true,
+    scopes: [{ app: "tide", resources: true, prompts: true }],
+    discovery: "dynamic",
+    grants: []
+  }),
+  agents.denyMcpConsent(consentId(1)),
+  agents.closeMcpSession(previewId("mcpSession", 1)),
+  agents.removeMcpClient(previewId("mcpClient", 1)),
+  intelligence.connectProvider(previewId("provider", 1000), "google", "Google"),
+  intelligence.failProvider(anthropic, true),
+  intelligence.changeProvider(anthropic, { rotate: true }),
+  intelligence.testProvider(anthropic),
+  intelligence.disconnectProvider(previewId("provider", 1000)),
+  intelligence.saveProfile({
+    name: "notes-draft",
+    model: "claude-haiku-5-5",
+    provider: "anthropic",
+    apps: [],
+    aliases: [],
+    modes: ["text"],
+    enabled: true,
+    privacy: ["internal"],
+    context: 96000,
+    maxTokens: 2000,
+    streaming: true
+  }),
+  intelligence.enableModel("research", true),
+  intelligence.assignRole({ app: "photos", role: "classification", previous: null, profile: "tide-small" }),
+  spend.setBudget(previewId("budget", 1000), { period: "day", limit: 1_000_000 }),
+  spend.breachBudget(previewId("budget", 2)),
+  spend.removeBudget(previewId("budget", 1000)),
+  spend.settleRequest(previewId("aiRequest", 2), 2400),
+  spend.recordEvaluation({
+    id: previewId("aiRequest", 9500),
+    created: now,
+    app: "tide",
+    report: [{ profile: "tide-small", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }]
+  }),
+  intelligence.publishInstruction({
+    kind: "skill",
+    name: "summarize",
+    description: "Summarize recent activity",
+    revision: 0,
+    enabled: true,
+    scope: "system",
+    apps: ["tide"],
+    content: "Summarize what changed since the last cycle."
+  }),
+  intelligence.rememberMemory(previewId("aiRequest", 9200), {
+    app: "tide",
+    scope: "personal",
+    category: "preferences",
+    content: "Replies go out after 9am.",
+    source: "Owner",
+    confidence: 1,
+    inferred: false,
+    pinned: false,
+    revision: 0
+  }),
+  intelligence.changeMemory(previewId("aiRequest", 9100), 1, "pin"),
+
+  // Connections, in an order where each applies to the household world.
+  connections.connectAccount("posthog", "Analytics", "https://eu.posthog.com", false),
+  connections.reauthorizeAccount(google),
+  connections.degradeAccount(posthog),
+  connections.testAccount(github),
+  connections.renameAccount(github, "Work GitHub", "Repositories"),
+  tools.runTool(inbox, 1, "google.gmail.messages.list", { q: "is:unread" }, "replay-1", "owner"),
+  tools.decideTool(pendingWrite, "sha256:0000000d00004000", "approve"),
+  tools.resumeTool(pendingWrite),
+  tools.loseTool(completedRead),
+  tools.decideTool(completedRead, "sha256:0000000d00004000", "confirmed"),
+  connections.createBinding({
+    app: "photos",
+    slot: "account",
+    connection: github,
+    kind: "repository",
+    target: "12345678",
+    operations: ["github.issues.list"]
+  }),
+  connections.removeBinding(issues, 2, "github.issues.create"),
+  connections.requestSetup("library", "calendar"),
+  connections.denySetup(localId("setup", 1)),
+  tools.proposeTools("triage"),
+  tools.publishTools(localId("package", 2), "example-triage-2", "activate"),
+  connections.importApi("Status page", "status", "https://status.example.com", ["getStatus"]),
+  tools.saveFlow(previewId("flow", 2), "Digest", [completedRead], { kind: "manual" }, "pause"),
+  tools.controlFlow(previewId("flow", 1), "run"),
+  tools.scheduleSync(inbox, 1, "google.gmail.messages.get", 3_600_000),
+  tools.changeSync(localId("sync", 1), "pause"),
+  webhooks.createWebhook("Relay", ["release.published"], {
+    app: "drive",
+    destination: "https://hooks.example.com/relay"
+  }),
+  webhooks.configureWebhook(previewId("webhook", 1), false, 2),
+  webhooks.rotateWebhook(previewId("webhook", 2)),
+  webhooks.deliverWebhook(previewId("webhook", 2), true),
+  webhooks.redeliver(previewId("webhookDelivery", 11), "retry"),
+  connections.expireAccount(google),
+  connections.disconnectAccount(posthog),
+  connections.clearConnections()
 ]
 
 it.effect("every action applies and replays to the same world", () =>

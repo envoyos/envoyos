@@ -38,23 +38,6 @@ const pendingB: ReadonlyArray<Page> = [
 
 const pendingC: ReadonlyArray<Page> = [
   // Domain C: observability, intelligence and connections
-  "logs",
-  "traces",
-  "metrics",
-  "errors",
-  "usage",
-  "models",
-  "providers",
-  "ai-access",
-  "agents",
-  "agent-runs",
-  "budgets",
-  "mcp",
-  "accounts",
-  "bindings",
-  "integrations",
-  "executions",
-  "webhooks"
 ]
 
 const pending = new Set<string>([...pendingA, ...pendingB, ...pendingC])

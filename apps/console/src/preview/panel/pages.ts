@@ -53,9 +53,42 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
     world.data.allocations.slice(0, 1).map((allocation) => ({
       label: "Storage of " + allocation.app,
       path: "/storage/" + allocation.id
-    }))
+    })),
 
   // Domain C: observability, intelligence and connections
+  // Observability: a failed trace and a fast one.
+  traces: (world) =>
+    world.observability.spans.filter((span) => span.parent === null).slice(0, 2).map((root) => ({
+      label: "Trace: " + root.operation,
+      path: "/traces/" + root.trace
+    })),
+  // Intelligence
+  "agent-runs": (world) =>
+    world.intelligence.agents.runs.slice(0, 3).map((run) => ({
+      label: "Agent run: " + run.status.replaceAll("_", " "),
+      path: "/agent-runs/" + run.id
+    })),
+  mcp: (world) =>
+    world.intelligence.mcp.requests.slice(0, 1).map((request) => ({
+      label: "MCP consent for " + request.name,
+      path: "/mcp?authorize=" + request.request
+    })),
+  // Connections
+  accounts: (world) =>
+    world.connections.accounts.slice(0, 2).map((account) => ({
+      label: "Account: " + account.label,
+      path: "/accounts/" + account.id
+    })),
+  bindings: (world) =>
+    world.connections.bindings.slice(0, 1).map((binding) => ({
+      label: "App access: " + binding.app + " " + binding.slot,
+      path: "/bindings/" + binding.id
+    })),
+  webhooks: (world) =>
+    world.connections.webhooks.slice(0, 2).map((webhook) => ({
+      label: "Webhook: " + webhook.label,
+      path: "/webhooks/" + webhook.id
+    }))
 }
 
 // The state each page is best reviewed in, and where the panel sets it.
@@ -81,9 +114,26 @@ const hints: Partial<Record<Page, string>> = {
   storage: "Data fills an app's storage near its quota.",
   uploads: "Data pauses, resumes and completes uploads.",
   retention: "Data makes the saved revision stale, so Save shows the conflict.",
-  search: "Data rebuilds the index and builds a new model."
+  search: "Data rebuilds the index and builds a new model.",
 
   // Domain C: observability, intelligence and connections
+  // Observability
+  logs: "Write log lines from the Observability section; they arrive through the live stream.",
+  metrics: "Set delivery to degraded or failing in the Observability section to see lost exports.",
+  errors: "Report an error, then acknowledge it, from the Observability section.",
+  traces: "Every fifth trace is an account sync whose Google call times out.",
+  // Intelligence
+  usage: "Typical household shows 90 days of spend. Heavy shows 500 requests across every app.",
+  providers: "Mark a key as failing in the Intelligence section, then test it here.",
+  budgets: "Breach a budget in the Intelligence section to see it blocked.",
+  agents: "Pause every agent from the Intelligence section.",
+  "agent-runs": "Start a run in the Intelligence section and step it to watch it stream.",
+  mcp: "Typical household has a pending consent request and one revoked client.",
+  // Connections
+  accounts: "Typical household has one account to sign in again and one failing calls. Heavy lists 30.",
+  bindings: "Grant or revoke app access in the Connections section.",
+  executions: "Typical household has one write waiting for approval. Heavy lists 400 requests.",
+  webhooks: "Typical household has a failing outgoing webhook. Deliver or fail one from the Connections section."
 }
 
 /**

@@ -20,7 +20,9 @@ const plainName = /^[^\p{Cc}\p{Bidi_Control}]*$/u
  */
 export const EnrollmentSecret = Schema.String.check(
   Schema.makeFilter((value) =>
-    value.trim() === "" ? "Enter your enrollment secret." : value.length <= 512 || "This secret is too long."
+    value.trim() === ""
+      ? "Enter the enrollment secret from your setup link."
+      : value.length <= 512 || "This secret is too long."
   )
 )
 
@@ -35,7 +37,7 @@ export const setupForm = (needsSecret: boolean) =>
   Schema.Struct({
     workspaceName: Schema.String.check(Schema.makeFilter((value) =>
       value.trim() === "" ?
-        "Enter a workspace name." :
+        "Enter a name for your workspace." :
         value.trim().length <= 64 && plainName.test(value) || "Use up to 64 characters for the workspace name."
     )),
     displayName: Schema.String.check(

@@ -51,7 +51,7 @@ export const Password = text((value) =>
  */
 export const NewPassword = text((value) =>
   [...value].length < minimumPasswordLength ?
-    `Use at least ${minimumPasswordLength} characters for your password.` :
+    `Use at least ${minimumPasswordLength} characters.` :
     value.length <= 128 || "Use at most 128 characters for your password."
 )
 
@@ -64,7 +64,7 @@ export const NewPassword = text((value) =>
  */
 export const RecoveryCode = text((value) =>
   value.trim() === "" ?
-    "Enter a recovery code." :
+    "Enter one of your recovery codes." :
     /^[a-zA-Z0-9_-]{43}$/.test(value.trim()) ||
     "Recovery codes have 43 letters, numbers, hyphens or underscores. Paste the whole code."
 )

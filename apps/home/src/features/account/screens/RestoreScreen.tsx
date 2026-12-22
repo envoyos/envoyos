@@ -16,7 +16,7 @@ import { useState } from "react"
 import { passwordAtom } from "../atoms/identity.ts"
 import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
 import { StatusLine } from "../components/StatusLine.tsx"
-import { newPasswordInput, repeatInput, TextField, usernameInput } from "../components/TextField.tsx"
+import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "../components/TextField.tsx"
 import { type AccountHost, useCeremony } from "../hooks/useCeremony.ts"
 import { setupClosed, useSetupWindow } from "../hooks/useSetupWindow.ts"
 import type { AccountMode } from "../model/accountMode.ts"
@@ -72,10 +72,7 @@ export function RestoreScreen({ mode, host }: {
           id="setup-options"
           noValidate
           className="grid gap-3.5"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void form.handleSubmit()
-          }}
+          onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
         >
           <div className="grid justify-items-center gap-2.5 pb-3">
             <div className="account-emblem" aria-hidden="true">

@@ -17,7 +17,7 @@ import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { ChangeForm } from "../model/changeForm.ts"
 import { passwordRefused, verificationFailed } from "../model/failureCopy.ts"
 import { PasswordForm } from "./PasswordForm.tsx"
-import { newPasswordInput, repeatInput, TextField, usernameInput } from "./TextField.tsx"
+import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "./TextField.tsx"
 
 // Only a signed-in owner replaces codes, so the dialog stays off the sign-in path.
 const ReplaceRecoveryCodes = lazy(() =>
@@ -79,10 +79,7 @@ export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
         noValidate
         className="grid gap-2.5 border-t border-hairline pt-3 text-left"
         data-password="change"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void change.handleSubmit()
-        }}
+        onSubmit={(event) => submitForm(event, () => change.handleSubmit())}
       >
         <p>Save a new username and password to sign out other owner sessions.</p>
         <change.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</change.Field>

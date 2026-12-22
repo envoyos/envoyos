@@ -13,7 +13,7 @@ import { Schema } from "effect"
 import { passwordAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { SignInForm } from "../model/signInForm.ts"
-import { passwordInput, TextField, usernameInput } from "./TextField.tsx"
+import { passwordInput, submitForm, TextField, usernameInput } from "./TextField.tsx"
 
 /**
  * Sign in with a password. `expect: "owner"` makes the server refuse a guest before it signs anyone in. The form
@@ -58,10 +58,7 @@ export function PasswordForm({ action, label, primary = false, expect, fallback,
       noValidate
       className="grid w-full gap-3.5 text-left"
       data-password={action}
-      onSubmit={(event) => {
-        event.preventDefault()
-        void form.handleSubmit()
-      }}
+      onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
     >
       <form.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</form.Field>
       <form.Field name="password">{(field) => <TextField field={field} {...passwordInput} />}</form.Field>

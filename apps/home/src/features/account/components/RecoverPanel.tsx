@@ -16,7 +16,7 @@ import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { RecoveryCode } from "../model/credentials.ts"
 import { verificationFailed } from "../model/failureCopy.ts"
 import { RecoverForm } from "../model/recoverForm.ts"
-import { newPasswordInput, repeatInput, TextField, usernameInput } from "./TextField.tsx"
+import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "./TextField.tsx"
 
 /**
  * The recover panel's content. Recovery removes the old password and passkeys and signs out other devices.
@@ -68,10 +68,7 @@ export function RecoverPanel({ onRecovered }: { readonly onRecovered: (result: t
       noValidate
       className="grid w-full gap-3.5 text-left"
       data-password="recover"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void form.handleSubmit()
-      }}
+      onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
     >
       <p>Recovery removes your old password and passkeys and signs out other devices.</p>
       <form.Field name="code">

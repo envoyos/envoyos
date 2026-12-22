@@ -18,7 +18,7 @@ import { passwordRefused } from "../model/failureCopy.ts"
 import { PairingForm } from "../model/pairingForm.ts"
 import { PairingReview } from "./PairingReview.tsx"
 import { PasswordForm } from "./PasswordForm.tsx"
-import { TextField } from "./TextField.tsx"
+import { submitForm, TextField } from "./TextField.tsx"
 
 interface Review {
   readonly code: string
@@ -79,10 +79,7 @@ export function PairingPanel({ onVerified, onReview }: {
       <form
         noValidate
         className="grid gap-2.5 text-left"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void form.handleSubmit()
-        }}
+        onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
       >
         <form.Field name="code">
           {(field) => (

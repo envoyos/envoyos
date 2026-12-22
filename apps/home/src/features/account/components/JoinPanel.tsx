@@ -13,7 +13,7 @@ import { claimAtom, passkeyAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { verificationFailed } from "../model/failureCopy.ts"
 import { InvitationCode, JoinForm } from "../model/invitationForm.ts"
-import { TextField } from "./TextField.tsx"
+import { submitForm, TextField } from "./TextField.tsx"
 
 /**
  * The invitation panel's content. `invitation` fills the code from an invitation link. `onJoined` receives the
@@ -64,10 +64,7 @@ export function JoinPanel({ invitation, onJoined }: {
     <form
       noValidate
       className="grid w-full gap-2.5 text-left"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void form.handleSubmit()
-      }}
+      onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
     >
       <form.Field name="invitation">
         {(field) => (

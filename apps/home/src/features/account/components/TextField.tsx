@@ -6,7 +6,7 @@
  */
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input, type InputProps } from "@envoyos/ui/input"
-import type { ReactNode } from "react"
+import type { FormEvent, ReactNode } from "react"
 
 import { minimumPasswordLength } from "../model/credentials.ts"
 import { fieldError } from "../model/fieldError.ts"
@@ -53,6 +53,25 @@ export function TextField({ field, label, ...input }: Omit<InputProps, "name" | 
       />
       {error && <FieldError role="alert">{error}</FieldError>}
     </Field>
+  )
+}
+
+/**
+ * Submit a form without the browser's own validation bubbles, then move focus to the first field that shows an
+ * error, so a keyboard or screen reader user lands on it.
+ *
+ * @stability unstable
+ * @category forms
+ * @since 0.0.1
+ */
+export function submitForm(event: FormEvent<HTMLFormElement>, submit: () => Promise<void>) {
+  event.preventDefault()
+
+  const element = event.currentTarget
+
+  // Errors render after the submit settles, so the invalid field is found on the next frame.
+  void submit().then(() =>
+    requestAnimationFrame(() => element.querySelector<HTMLElement>("[aria-invalid='true']")?.focus())
   )
 }
 

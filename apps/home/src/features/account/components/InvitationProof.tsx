@@ -14,7 +14,7 @@ import { verifyInviteAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { verificationFailed } from "../model/failureCopy.ts"
 import { InvitationProofForm } from "../model/invitationForm.ts"
-import { TextField } from "./TextField.tsx"
+import { submitForm, TextField } from "./TextField.tsx"
 
 /**
  * Request a code for `link`, then check it. `onVerified` receives the invitation the code unlocks.
@@ -65,10 +65,7 @@ export function InvitationProof({ link, onVerified }: {
       <form
         noValidate
         className="grid gap-2.5"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void form.handleSubmit()
-        }}
+        onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
       >
         <form.Field name="code">
           {(field) => (

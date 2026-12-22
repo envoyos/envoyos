@@ -41,7 +41,7 @@ function WorkspaceTitle({ field }: { readonly field: TextFieldApi }) {
           <span className="shrink-0">Set up</span>
           <span className="relative min-w-0">
             <span aria-hidden="true" className="invisible block overflow-hidden pr-0.5 whitespace-pre">
-              {name || "Workspace"}
+              {name || "e.g. Rivera Family"}
             </span>
             <InputGroupInput
               ref={input}
@@ -50,7 +50,7 @@ function WorkspaceTitle({ field }: { readonly field: TextFieldApi }) {
               aria-label="Workspace name"
               aria-invalid={!!error}
               className="absolute inset-0 size-full px-0 tracking-[inherit] truncate shadow-[0_1px_var(--color-fg-muted)] outline-none focus:text-clip focus:shadow-[0_2px_var(--color-focus)]"
-              placeholder="Workspace"
+              placeholder="e.g. Rivera Family"
               value={name}
               onChange={(event) => field.handleChange(event.currentTarget.value)}
               onBlur={field.handleBlur}

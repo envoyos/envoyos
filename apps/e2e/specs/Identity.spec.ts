@@ -583,6 +583,18 @@ previewTest("Home signs in with a passkey", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })).toBeVisible()
 })
 
+previewTest("shows setup errors under the field", async ({ page }) => {
+  await page.goto(auth + "/auth?preview=fresh")
+  const name = page.getByRole("textbox", { name: /workspace name/i })
+  await name.fill("")
+  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
+
+  await expect(name).toHaveAttribute("aria-invalid", "true")
+  const described = await name.getAttribute("aria-describedby")
+  expect(described).toBeTruthy()
+  await expect(page.locator("[id='" + described!.split(" ")[0] + "']")).toHaveText("Enter a name for your workspace.")
+})
+
 previewTest("an empty setup shows each field's error and stays on the form", async ({ page }) => {
   await page.goto(auth + "/auth?preview=fresh")
   const submit = page.getByRole("button", { name: "Set up workspace", exact: true })

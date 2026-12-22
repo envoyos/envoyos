@@ -159,7 +159,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - node -e "require('node:http').get('http://127.0.0.1:8080/index.html', {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$$(cat /tmp/home-host)"
+        - 'wget -q --spider --header "Host: $$(cat /tmp/home-host)" http://127.0.0.1:8080/index.html'
       interval: 60s
       start_period: 60s
       start_interval: 1s

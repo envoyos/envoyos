@@ -369,13 +369,9 @@ const edge: LongService = {
   image: "web",
   limits: { memory: "256m", pids: 128 },
   stopGrace: "10s",
+  // BusyBox wget fails on an error status and costs far less than starting Node for each probe.
   probe: {
-    test: [
-      "CMD-SHELL",
-      "node -e \"require('node:http').get('http://127.0.0.1:8080/index.html', "
-      + "{headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})\" "
-      + "\"$$(cat /tmp/home-host)\""
-    ],
+    test: ["CMD-SHELL", "wget -q --spider --header \"Host: $$(cat /tmp/home-host)\" http://127.0.0.1:8080/index.html"],
     timeout: "3s",
     retries: 3
   },

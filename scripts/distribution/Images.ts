@@ -86,7 +86,9 @@ export function pinProblems(
   for (const [file, text] of pinned) {
     for (const [ref, , digest] of text.matchAll(reference)) {
       const found = pinOf(ref, digest)
-      const pin = known.find((item) => item.repository === found.repository)
+      // A repository may be pinned once per tag, such as node's Debian and Alpine variants.
+      const variants = known.filter((item) => item.repository === found.repository)
+      const pin = variants.find((item) => item.tag === found.tag) ?? variants[0]
       if (!pin) {
         problems.push(file + " pins " + ref + ", which " + source + " does not list.")
       } else if (pin.digest !== found.digest || (found.tag !== undefined && pin.tag !== found.tag)) {

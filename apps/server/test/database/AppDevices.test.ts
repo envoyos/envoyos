@@ -6,6 +6,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Reply } from "@envoyos/api/Installed"
 import { withInstalled } from "@envoyos/applications/Registry"
+import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { pair, poll, reviewPairing, revokeDevice } from "@envoyos/identity/access/Devices"
@@ -72,6 +73,7 @@ const pairing = Effect.gen(function*() {
       ),
       FetchHttpClient.layer,
       NodeServices.layer,
+      ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
       serverServices,
       TelegramConfig.layer,
       services

@@ -27,6 +27,7 @@ import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { context } from "../../platform/http/Request.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
+import { installedSearch } from "../workspace/AppSearch.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { installedBacklinks } from "../workspace/Links.ts"
 import { AccessRevocations } from "./AccessRevocations.ts"
@@ -267,6 +268,8 @@ const authorize = Effect.fnUntraced(
       ? yield* current(documentOperation(client, request.resource, request.payload, origins.share))
       : request.operation === "search.index"
       ? yield* current(project(client, request.resource, request.payload))
+      : request.operation === "search.query"
+      ? yield* current(installedSearch(client, request.resource, request.payload))
       : request.operation === "links.read"
       ? yield* current(installedBacklinks(client, request.resource, request.payload))
       : request.operation.startsWith("storage.")

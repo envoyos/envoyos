@@ -1,5 +1,6 @@
 /**
- * Fields an installation may offer for owner search, and the links between records that answer "what links here".
+ * Fields an installation may offer for owner search, the links between records that answer "what links here", and the
+ * search an app may run over its own and granted kinds.
  * @stability unstable
  * @since 0.0.1
  */
@@ -75,4 +76,54 @@ export const Backlink = Schema.Struct({ source: Reference, relation: resourceNam
 export const BacklinkPage = Schema.Struct({
   items: Schema.Array(Backlink),
   cursor: Schema.optionalKey(BacklinkCursor)
+})
+
+/**
+ * One searchable kind: the provider's manifest id and a resource it declares.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Scope = Schema.Struct({ app: Reference.fields.app, kind: resourceName })
+
+/**
+ * Searches the owner's records for an app. Without `kinds` it covers the caller's own kinds and every kind the owner
+ * granted it in `uses[].search`. A kind outside that set is refused. `limit` defaults to 20.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Query = Schema.Struct({
+  query: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(256),
+    Schema.makeFilter((text) => !text.includes("\0"))
+  ),
+  kinds: Schema.optionalKey(Schema.Array(Scope).check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  offset: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 200 })))
+})
+
+/**
+ * One record a search found, with the absolute URL of the record in its app.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Hit = Schema.Struct({
+  reference: Reference,
+  title: Schema.String,
+  snippet: Schema.String,
+  url: Schema.String
+})
+
+/**
+ * The records a search found, best first. `semantic: "unavailable"` marks a lexical-only answer.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Hits = Schema.Struct({
+  items: Schema.Array(Hit),
+  semantic: Schema.optionalKey(Schema.Literal("unavailable"))
 })

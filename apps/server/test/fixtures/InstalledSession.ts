@@ -4,6 +4,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
 import { Reply } from "@envoyos/api/Installed"
+import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
@@ -109,6 +110,7 @@ export const journalSession = Effect.gen(function*() {
       AccessRevocations.layer,
       FetchHttpClient.layer,
       NodeServices.layer,
+      ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
       serverServices,
       TelegramConfig.layer,
       services

@@ -1,9 +1,10 @@
 /**
- * Offer an owner-only revision to the installation's local index, and read the records that link to this app's own.
+ * Offer an owner-only revision to the installation's local index, read the records that link to this app's own, and
+ * search the owner's records of this app's kinds and the kinds the owner granted it.
  * @stability unstable
  * @since 0.0.1
  */
-import { BacklinkPage, type BacklinkQuery, type Projection } from "@envoyos/sdk/Search"
+import { BacklinkPage, type BacklinkQuery, Hits, type Projection, type Query } from "@envoyos/sdk/Search"
 import { Effect, Schema } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
@@ -34,4 +35,19 @@ export const backlinks = Effect.fn("Search.backlinks")(function*(kind: string, q
   const value = yield* session.invoke("links.read", kind, query)
 
   return yield* Schema.decodeUnknownEffect(BacklinkPage)(value)
+})
+
+/**
+ * Searches the owner's records of this app's own kinds and of each kind the owner granted it in `uses[].search`, or
+ * only `input.kinds`. Needs the `search.query` capability and the owner's session. Fails `AccessDenied` without the
+ * grant, for a guest and for a kind the app may not search.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const query = Effect.fn("Search.query")(function*(input: typeof Query.Type) {
+  const session = yield* InstalledSession
+  const value = yield* session.invoke("search.query", "*", input)
+
+  return yield* Schema.decodeUnknownEffect(Hits)(value)
 })

@@ -35,6 +35,23 @@ export function fileUrl(id: string, download: boolean) {
   return "/storage/objects/" + encodeURIComponent(id) + "/content" + (download ? "?download=1" : "")
 }
 
+/**
+ * The file name for a text download: the document title without characters that file systems refuse, cut to 100
+ * characters, with `.txt`. A text share has no title, and a title with nothing usable left, become `shared.txt`.
+ * @internal
+ */
+export function downloadName(title: string | undefined) {
+  const name = (title ?? "")
+    .replace(/[\p{Cc}/\\:*?"<>|]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 100)
+    .trim()
+
+  return (name || "shared") + ".txt"
+}
+
 /** The installation's limit for inline text previews, in bytes. @internal */
 export const textPreviewBytes = identity?.defaults?.textPreviewBytes ?? 65536
 

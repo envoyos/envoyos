@@ -12,7 +12,7 @@ import { Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { Atom, type AtomRegistry } from "effect/reactivity"
 
-import { fileUrl, previewsAsText, textPreviewBytes } from "../model/presentation.ts"
+import { downloadName, fileUrl, previewsAsText, textPreviewBytes } from "../model/presentation.ts"
 import { grantedItem, Item } from "../model/shareState.ts"
 import { redeemAtom } from "./redeem.ts"
 import { exchange, shareRuntime, withSession } from "./shareRuntime.ts"
@@ -156,7 +156,7 @@ export const checkAtom = shareRuntime.fn<void>()(Effect.fnUntraced(function*(_, 
 })).pipe(Atom.keepAlive)
 
 /**
- * Download the shared text or document as a plain text file.
+ * Download the shared text or document as a plain text file named after the document title.
  * @stability unstable
  * @category atoms
  * @since 0.0.1
@@ -164,13 +164,16 @@ export const checkAtom = shareRuntime.fn<void>()(Effect.fnUntraced(function*(_, 
 export const downloadAtom = shareRuntime.fn<void>()(Effect.fnUntraced(function*(_, get) {
   const grant = yield* get.result(redeemAtom)
   const response = yield* access(get.registry, grant.session, { action: "download" })
-  const text = grant.document
-    ? yield* Effect.map(readDocument(response), (view) => view.title + "\n\n" + view.content)
-    : yield* Effect.map(opened(response), ({ content }) => content)
+  const { text, title } = grant.document
+    ? yield* Effect.map(readDocument(response), (view) => ({
+      text: view.title + "\n\n" + view.content,
+      title: view.title
+    }))
+    : yield* Effect.map(opened(response), ({ content }) => ({ text: content, title: undefined }))
 
   const anchor = document.createElement("a")
   anchor.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }))
-  anchor.download = "shared.txt"
+  anchor.download = downloadName(title)
   anchor.click()
 
   yield* Effect.sleep("1 second").pipe(Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(anchor.href))))

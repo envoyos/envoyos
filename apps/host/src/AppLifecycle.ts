@@ -53,7 +53,10 @@ const stateFiles = Effect.gen(function*() {
   }
 })
 
-/** @internal */
+/**
+ * Review, stage and activate an application release on this host.
+ * @internal
+ */
 export const deployApplication = Effect.fn("Applications.deploy")(function*(host: OperatorHost, input: {
   onPlan?: (value: typeof plan.Type, approval: string) => void
   environment?: string

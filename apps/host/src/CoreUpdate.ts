@@ -54,6 +54,7 @@ export const removeSchedule = Effect.gen(function*() {
 export const check = Effect.fnUntraced(function*(host: Host) {
   const next = yield* candidate(host)
   yield* write("checked.json", { signed: next.signed, at: yield* Clock.currentTimeMillis })
+
   const release = next.release
   yield* Console.log(JSON.stringify(
     {
@@ -68,6 +69,7 @@ export const check = Effect.fnUntraced(function*(host: Host) {
     2
   ))
   yield* publish("Checked for updates.")
+
   return next
 })
 
@@ -86,21 +88,22 @@ export const launch = Effect.fnUntraced(
       yield* publish("Preparing signed images and checking capacity for version " + release.version + ".", true)
     }
 
-    const db = yield* runtime(host, target)
-    yield* db.prepare
+    const stack = yield* runtime(host, target)
+    yield* stack.prepare
 
     if (!host.state) {
       if (restoreId) {
         const copy = yield* restored(host, restoreId, { ...target, volume: freshVolume(host) })
-        yield* copy.db.start
+        yield* copy.stack.start
         yield* write("state.json", { current: copy.current, previous: null })
       } else {
-        yield* db.up("postgres")
-        yield* db.compose(["run", "--rm", "-T", "provision"])
-        yield* db.migrate
-        yield* db.start
+        yield* stack.up("postgres")
+        yield* stack.compose(["run", "--rm", "-T", "provision"])
+        yield* stack.migrate
+        yield* stack.start
         yield* write("state.json", { current: target, previous: null })
       }
+
       return yield* reconcileApplications(host)
     }
 
@@ -123,11 +126,11 @@ export const launch = Effect.fnUntraced(
 
       if (!restoreId) {
         yield* publish("Migrating the database copy for version " + release.version + ".", true)
-        yield* copy.db.migrate
+        yield* copy.stack.migrate
       }
 
       yield* publish("Checking service health on version " + release.version + ".", true)
-      yield* copy.db.start
+      yield* copy.stack.start
       yield* commitSlot(state, { current: copy.current, previous: state.current })
       yield* reconcileApplications(host)
     }).pipe(
@@ -159,10 +162,10 @@ export const install = Effect.fnUntraced(
 )
 
 /**
- * Check for a release and install it, skipping a version whose automatic update failed before.
+ * Check for a release and install it, skipping a version whose automatic update failed before. Each attempt stops
+ * the stack and copies the database, so automatic mode tries a version only once.
  * @internal
  */
-// Each attempt stops the stack and copies the database, so automatic mode tries a version only once.
 export const automatic = Effect.fnUntraced(function*(host: Host) {
   const fs = yield* FileSystem.FileSystem
   const next = yield* check(host)

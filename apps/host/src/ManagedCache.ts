@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Config, Effect, Schedule } from "effect"
+
 import { docker } from "./Docker.ts"
 import { DockerFailed, HostStateInvalid } from "./HostError.ts"
 
@@ -36,7 +37,10 @@ const attached = Effect.fnUntraced(function*(server: string, name: string) {
   return networks.split(" ").includes(name)
 })
 
-/** @internal */
+/**
+ * Start the private cache on its internal network and attach the server.
+ * @internal
+ */
 export const provisionCache = Effect.fnUntraced(function*(project: string, server: string, fingerprint: string) {
   const { name, label, network, container } = yield* networkState(project)
   if (!network) yield* docker(["network", "create", "--internal", "--label", label, name])
@@ -89,7 +93,10 @@ export const provisionCache = Effect.fnUntraced(function*(project: string, serve
   if (!(yield* attached(server, name))) yield* docker(["network", "connect", name, server])
 })
 
-/** @internal */
+/**
+ * Check that the server reaches the private cache.
+ * @internal
+ */
 export const verifyCache = Effect.fnUntraced(function*(server: string) {
   yield* docker(["exec", server, "node", "apps/server/bundle/ProviderProbe.js", "cache"]).pipe(
     Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 3 }),
@@ -103,7 +110,10 @@ export const verifyCache = Effect.fnUntraced(function*(server: string) {
   )
 })
 
-/** @internal */
+/**
+ * Remove the private cache container and its network.
+ * @internal
+ */
 export const removeCache = Effect.fnUntraced(function*(project: string, server: string) {
   const { name, container, network } = yield* networkState(project)
   if (container) yield* docker(["rm", "-f", "-v", name])

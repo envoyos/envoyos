@@ -1,3 +1,6 @@
+/**
+ * Tests that kit recovery refuses links, parent paths and files outside the installation layout.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"

@@ -1,3 +1,6 @@
+/**
+ * Tests when idle apps go to sleep and when wake markers and due runs start them again.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
 import { InstallationId } from "@envoyos/sdk/Identifiers"

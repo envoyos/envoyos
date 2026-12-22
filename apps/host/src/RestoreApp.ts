@@ -25,7 +25,10 @@ import { releaseWork, reviewWork, settleWork } from "./RestoreWork.ts"
 type Receipt = typeof RestoreReceipt.Type
 type Request = Exclude<typeof PointRequest.Type, { action: "snapshot" }>
 
-/** @internal */
+/**
+ * Restore an application from a recovery point.
+ * @internal
+ */
 export const restoreApp = Effect.fn("Agent.restoreApp")(function*<E>(
   host: OperatorHost,
   app: Deployment,

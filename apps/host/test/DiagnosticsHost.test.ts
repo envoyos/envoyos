@@ -1,3 +1,6 @@
+/**
+ * Tests host capacity checks, resource limits, incident grouping and redacted app diagnostics.
+ */
 import { assert, it } from "@effect/vitest"
 import { AppSample, diagnosis, presets, ResourceRequest } from "@envoyos/protocol/DiagnosticsHost"
 import { Schema } from "effect"

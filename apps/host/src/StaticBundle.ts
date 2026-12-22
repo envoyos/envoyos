@@ -12,7 +12,10 @@ const asset = /^[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8,}\.(?:js|css|svg|png|webp|avif|j
 const invalid = "Expected index.html and hashed files in assets/ only, up to 128 files and 16 MiB."
 
 // Validate the isolated copy before forwarding any bytes to the edge. Never unpack the publisher's tar there.
-/** @internal */
+/**
+ * List a static bundle's regular files, refusing links.
+ * @internal
+ */
 export const staticFiles = Effect.fnUntraced(function*(dir: string) {
   const fs = yield* FileSystem.FileSystem
   // lstat, so a symlinked directory or file is refused rather than followed.

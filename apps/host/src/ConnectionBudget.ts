@@ -5,7 +5,10 @@
  */
 import { CapacityExceeded } from "./HostError.ts"
 
-/** @internal */
+/**
+ * Connections the migration runner holds while it runs.
+ * @internal
+ */
 export const migrationConnections = 2
 
 // A lower role limit does not disconnect existing sessions. Keep charging them until they drain.
@@ -26,12 +29,18 @@ const capacity = `WITH limits AS (
   SELECT *, maximum - reserved - platform - migrations - applications AS available FROM allocated
 )`
 
-/** @internal */
+/**
+ * SQL that reports the PostgreSQL connection budget.
+ * @internal
+ */
 export const budgetSql = `${capacity}
 SELECT * FROM budget`
 
 // Acquire the session lock in a separate statement so the next snapshot sees the previous admission.
-/** @internal */
+/**
+ * SQL that admits an app role's connection limit under the provisioning lock.
+ * @internal
+ */
 export const connectionGuard = (
   name: string,
   connections: number
@@ -49,7 +58,10 @@ FROM budget LEFT JOIN pools ON rolname = '${name}'
 \\endif
 `
 
-/** @internal */
+/**
+ * The failure for a connection request the budget cannot admit.
+ * @internal
+ */
 export const refusal = (result: string, requested: number) => {
   const available = Math.max(0, Number(result.slice("exhausted ".length)))
   return new CapacityExceeded({

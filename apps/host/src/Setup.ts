@@ -6,7 +6,6 @@
 import { Setup } from "@envoyos/protocol/Agent"
 import { Address, hostsFor } from "@envoyos/protocol/Domains"
 import { Config, Console, Effect, FileSystem, Schema } from "effect"
-
 import { randomUUID } from "node:crypto"
 
 import { operatorHost } from "./AppOperator.ts"
@@ -16,12 +15,18 @@ import { HostPrecondition, HostStateInvalid } from "./HostError.ts"
 import { domainRecord } from "./Installation.ts"
 import { proveRoutes } from "./RouteProof.ts"
 
-/** @internal */
+/**
+ * The host names of a domain.
+ * @internal
+ */
 export function addresses(domain: string, subdomain: boolean) {
   return hostsFor({ domain, subdomain })
 }
 
-/** @internal */
+/**
+ * The active domain address.
+ * @internal
+ */
 export const currentAddress = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const invalid = new HostStateInvalid({ message: "The active domain record is unreadable.", file: domainRecord.agent })
@@ -45,7 +50,10 @@ export const currentAddress = Effect.gen(function*() {
     new HostStateInvalid({ message: "The agent environment has no valid OS_DOMAIN, OS_HOME_SUBDOMAIN or OS_ROUTING." })
   )))
 
-/** @internal */
+/**
+ * The install method, routing and hosts of this installation.
+ * @internal
+ */
 export const setup = Effect.gen(function*() {
   const { domain, subdomain, wildcard } = yield* currentAddress
   const method = yield* Config.schema(Setup.fields.method, "OS_INSTALL_METHOD").pipe(
@@ -56,7 +64,10 @@ export const setup = Effect.gen(function*() {
   return { method, routing, hosts } satisfies typeof Setup.Type
 })
 
-/** @internal */
+/**
+ * Check that owner setup can run, or reopen it.
+ * @internal
+ */
 export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reopen = false) {
   const { method, routing, hosts } = yield* setup
   const host = yield* operatorHost(

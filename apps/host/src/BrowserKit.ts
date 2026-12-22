@@ -30,7 +30,10 @@ const unreadable = (file: string) =>
 const unwritable = (file: string) =>
   new HostStateInvalid({ message: "Cannot write " + file + " in the installation directory.", file })
 
-/** @internal */
+/**
+ * Decrypt a recovery kit with its passphrase.
+ * @internal
+ */
 export const openKit = Effect.fnUntraced(function*(bytes: Uint8Array, passphrase: Redacted.Redacted<string>) {
   const raw = yield* decryptKit(bytes, passphrase).pipe(
     Effect.mapError(() =>
@@ -40,7 +43,10 @@ export const openKit = Effect.fnUntraced(function*(bytes: Uint8Array, passphrase
   return Buffer.from(raw.buffer, raw.byteOffset, raw.length)
 })
 
-/** @internal */
+/**
+ * Read and decrypt a recovery kit file.
+ * @internal
+ */
 export const readKit = Effect.fnUntraced(function*(file: string, passphrase: Redacted.Redacted<string>) {
   const fs = yield* FileSystem.FileSystem
   const unreadable = new HostStateInvalid({ message: "Check the recovery kit file and passphrase.", file })
@@ -51,7 +57,10 @@ export const readKit = Effect.fnUntraced(function*(file: string, passphrase: Red
   return yield* openKit(bytes, passphrase)
 })
 
-/** @internal */
+/**
+ * Decrypt a recovery kit file and pipe it to standard output.
+ * @internal
+ */
 export const streamKit = Effect.fnUntraced(function*(file: string, passphrase: Redacted.Redacted<string>) {
   if (process.stdout.isTTY) {
     return yield* new HostUsage({ message: "Pipe the decrypted kit directly to the isolated recovery job." })
@@ -68,7 +77,10 @@ export const streamKit = Effect.fnUntraced(function*(file: string, passphrase: R
   }).pipe(Effect.ensuring(Effect.sync(() => raw.fill(0))))
 })
 
-/** @internal */
+/**
+ * Encrypt a kit for a browser download with the key from the request.
+ * @internal
+ */
 export function protectKit(raw: Uint8Array, request: Extract<typeof KitRequest.Type, { action: "kit" }>) {
   const nonce = randomBytes(12)
   const header = Buffer.concat([kitMagic, Buffer.from(request.salt, "hex"), nonce])
@@ -203,7 +215,10 @@ const remove = Effect.fnUntraced(function*(id: string) {
   }
 })
 
-/** @internal */
+/**
+ * Remove a kit download whose confirmation window has expired.
+ * @internal
+ */
 export const expireKit = Effect.gen(function*() {
   const item = yield* confirmation
   if (item && item.expires > 0 && item.expires <= (yield* Clock.currentTimeMillis)) {
@@ -212,7 +227,10 @@ export const expireKit = Effect.gen(function*() {
   }
 })
 
-/** @internal */
+/**
+ * Prepare or confirm a kit download for the owner.
+ * @internal
+ */
 export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Type, id: string, owner: string) {
   const fs = yield* FileSystem.FileSystem
   const current = yield* confirmation

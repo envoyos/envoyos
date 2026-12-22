@@ -18,7 +18,10 @@ const sql = (postgres: string, statement: string) =>
 
 const copy = (id: string, point: string) => databaseName(id) + "_p" + sha256Hex(point).slice(0, 24)
 
-/** @internal */
+/**
+ * The recovery point databases stored in the cluster.
+ * @internal
+ */
 export const storedPoints = Effect.fnUntraced(function*(postgres: string) {
   const records = yield* sql(
     postgres,
@@ -37,7 +40,10 @@ WHERE datname ~ '^app_[0-9a-f]{32}_p[0-9a-f]{24}$' AND NOT datallowconn AND datd
   return stored
 })
 
-/** @internal */
+/**
+ * Whether a point database belongs to the app.
+ * @internal
+ */
 export function ownsPoint(id: string, row: { name: string; point: string }) {
   return copy(id, row.point) === row.name
 }
@@ -145,25 +151,31 @@ COMMIT;`
   return { bytes, digest }
 })
 
-/** @internal */
+/**
+ * Copy an app database into a recovery point database.
+ * @internal
+ */
 export const snapshot = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
   const key = yield* Schema.decodeUnknownEffect(Point.fields.point)(point).pipe(
     Effect.mapError(() => new HostUsage({ message: "Invalid recovery point identifier." }))
   )
   const runtime = databaseName(id)
-  const db = copy(id, key)
+  const target = copy(id, key)
 
-  if ((yield* storedPoints(postgres)).some((row) => row.name === db && row.point === key)) {
-    return yield* size(postgres, db)
+  if ((yield* storedPoints(postgres)).some((row) => row.name === target && row.point === key)) {
+    return yield* size(postgres, target)
   }
 
-  const { bytes, digest } = yield* prepare(postgres, runtime, db, runtime)
-  yield* sql(postgres, `COMMENT ON DATABASE ${db} IS '${key}:${digest}';`)
+  const { bytes, digest } = yield* prepare(postgres, runtime, target, runtime)
+  yield* sql(postgres, `COMMENT ON DATABASE ${target} IS '${key}:${digest}';`)
 
   return bytes
 })
 
-/** @internal */
+/**
+ * Drop a recovery point database.
+ * @internal
+ */
 export const discard = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
   const row = yield* selected(postgres, id, point)
   yield* sql(postgres, `DROP DATABASE ${row.name};`)

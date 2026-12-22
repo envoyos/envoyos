@@ -25,7 +25,10 @@ type State = typeof Agent.Type
 type Policy = typeof UpdatePolicy.Type
 type Item = typeof Candidate.Type
 
-/** @internal */
+/**
+ * The grants an update adds and removes.
+ * @internal
+ */
 export function permissionChanges(
   grants: ReadonlyArray<string>,
   { required, optional }: { required: ReadonlyArray<string>; optional: ReadonlyArray<string> }
@@ -85,7 +88,10 @@ const doctor = (host: OperatorHost, slug: string) =>
     )
   )
 
-/** @internal */
+/**
+ * The saved app update queue.
+ * @internal
+ */
 export const readUpdates = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* present(file))) return empty
@@ -276,7 +282,10 @@ const applyBatch = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Queue or apply an app update request.
+ * @internal
+ */
 export const update = Effect.fnUntraced(
   function*(host: OperatorHost, state: State, request: typeof UpdateRequest.Type) {
     const updates = yield* readUpdates
@@ -307,7 +316,10 @@ export const update = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Run due app updates in the maintenance window.
+ * @internal
+ */
 export const maintenance = Effect.fnUntraced(function*(host: OperatorHost, state: State) {
   const now = yield* Clock.currentTimeMillis
   const updates = yield* readUpdates

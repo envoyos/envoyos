@@ -11,7 +11,10 @@ import { HostStateInvalid, HostUsage } from "./HostError.ts"
 
 type Fields = typeof Review.Type["fields"]
 
-/** @internal */
+/**
+ * The publisher key of the official Tide releases.
+ * @internal
+ */
 export const tidePublisher = "5231c5cce9cc022847ae2448d94aaa0d859cd3483178845fd51ebfcb0a0ac9b4"
 
 function valid(field: Fields[number], value: string) {
@@ -37,7 +40,10 @@ function valid(field: Fields[number], value: string) {
   }
 }
 
-/** @internal */
+/**
+ * The settings saved in an app's directory.
+ * @internal
+ */
 export const saved = Effect.fnUntraced(function*(dir?: string) {
   const fs = yield* FileSystem.FileSystem
 
@@ -51,7 +57,10 @@ export const saved = Effect.fnUntraced(function*(dir?: string) {
   return Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]))
 })
 
-/** @internal */
+/**
+ * Validate new setting values against the declared fields and render the app's settings file.
+ * @internal
+ */
 export const environment = Effect.fnUntraced(
   function*(fields: Fields, previous: Readonly<Record<string, string>>, values: Readonly<Record<string, string>>) {
     if (Object.keys(values).some((key) => !fields.some((field) => field.key === key))) {

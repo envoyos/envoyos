@@ -98,7 +98,10 @@ const decrypt = Effect.fnUntraced(function*(kit: string | Redacted.Redacted<Buff
   }))
 })
 
-/** @internal */
+/**
+ * Read and verify the release a recovery kit names.
+ * @internal
+ */
 export const recoveryRelease = Effect.fnUntraced(function*(manifest: string, key: string) {
   const fs = yield* FileSystem.FileSystem
   const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : ""
@@ -144,7 +147,10 @@ const blank = Effect.fnUntraced(function*(project: string) {
   }
 })
 
-/** @internal */
+/**
+ * Unpack a recovery kit into the installation directory.
+ * @internal
+ */
 export const stageKit = Effect.fnUntraced(function*(
   kit: string | Redacted.Redacted<Buffer>,
   { publisher, release }: Effect.Success<ReturnType<typeof recoveryRelease>>
@@ -191,7 +197,10 @@ export const stageKit = Effect.fnUntraced(function*(
   return { work, host }
 })
 
-/** @internal */
+/**
+ * Recover an installation from a kit, a snapshot and an archive.
+ * @internal
+ */
 export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
   kit: string | Redacted.Redacted<Buffer>
   owner?: { username: string; password: Redacted.Redacted<string> }
@@ -253,12 +262,12 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
     const keyed = yield* fs.exists("secrets/control_key").pipe(Effect.mapError(() => unwritable("secrets/control_key")))
     if (!keyed) yield* writeText("secrets/control_key", secretHex(), 0o444)
     const current = { ...host.state.current, volume: freshVolume(host) }
-    const db = yield* runtime(host, current)
-    yield* db.compose(["config", "--quiet"])
+    const stack = yield* runtime(host, current)
+    yield* stack.compose(["config", "--quiet"])
     yield* Console.log("Restoring " + host.config.project + " into " + current.volume + ". Leave the old host offline.")
     yield* Effect.gen(function*() {
       if (archive) {
-        yield* db.compose([
+        yield* stack.compose([
           "run",
           "--rm",
           "--no-deps",
@@ -272,13 +281,13 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
           "test -z \"$(ls -A /archive)\"; cp -R /source/repository /archive/; chown -R postgres:postgres /archive; chmod 700 /archive"
         ], { timeout: "2 hours" })
       }
-      yield* recoverArchive(db, current.volume, input.snapshot, typeof kit !== "string" && !archive)
-      if (input.owner) yield* enrollRecovery(db, input.snapshot, input.owner.username, input.owner.password)
+      yield* recoverArchive(stack, current.volume, input.snapshot, typeof kit !== "string" && !archive)
+      if (input.owner) yield* enrollRecovery(stack, input.snapshot, input.owner.username, input.owner.password)
       yield* write("state.json", { current, previous: null })
     }).pipe(Effect.onExit((exit) =>
       // The blank-host check above excludes every pre-existing volume in this namespace, so a failed run removes
       // only what it created and the retry starts from a blank host again.
-      db.compose(["down", ...exit._tag === "Failure" ? ["--volumes"] : []]).pipe(Effect.orDie)
+      stack.compose(["down", ...exit._tag === "Failure" ? ["--volumes"] : []]).pipe(Effect.orDie)
     ))
   }))
   const restored = yield* fs.readDirectory(work).pipe(Effect.mapError(() => unwritable(work)))

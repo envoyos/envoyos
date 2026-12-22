@@ -21,13 +21,19 @@ const caddy = Config.NonEmptyString("CADDY_IMAGE")
 const connector = Config.NonEmptyString("CLOUDFLARED_IMAGE")
 const primary = Config.String("OS_PRIMARY_TLS").pipe(Config.withDefault(""))
 
-/** @internal */
+/**
+ * Render the edge routes, with an optional candidate address, and reload the edge.
+ * @internal
+ */
 export const renderRoutes = Effect.fnUntraced(function*(host: OperatorHost, candidate?: Address) {
   yield* write("/provider-origin/staged.json", candidate ? JSON.stringify(candidate) : null)
   yield* docker(["exec", yield* host.edge, "sh", "-ec", "node /etc/caddy/edge.mjs && " + reload])
 })
 
-/** @internal */
+/**
+ * The public listener's Caddy configuration for the given names.
+ * @internal
+ */
 export function listener(names: ReadonlyArray<string>) {
   return "{\n admin unix//tmp/https.sock\n persist_config off\n servers {\n  protocols h1 h2\n }\n}\n" +
     (names.length ? names.join(", ") + " {\n reverse_proxy edge:8080\n}\n" : "http://:80 {\n respond 404\n}\n")
@@ -119,7 +125,10 @@ const remove = Effect.fnUntraced(function*(host: OperatorHost, kind: string) {
   if (id) yield* docker(["rm", "-f", id])
 })
 
-/** @internal */
+/**
+ * Issue or reuse certificates for the current and candidate addresses.
+ * @internal
+ */
 export const certificates = Effect.fnUntraced(
   function*(host: OperatorHost, labels: ReadonlyArray<string>, current: Address, candidate?: Address) {
     const settings = yield* agent
@@ -228,7 +237,10 @@ export const certificates = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Add certificates for app origins on a managed domain.
+ * @internal
+ */
 export const extendCertificates = Effect.fnUntraced(
   function*(host: OperatorHost, apps: ReadonlyArray<{ origin: string }>) {
     const address = yield* currentAddress
@@ -240,7 +252,10 @@ export const extendCertificates = Effect.fnUntraced(
 
 const tunnelKind = (address: Address) => "tunnel-" + address.target.split(".")[0]
 
-/** @internal */
+/**
+ * Stop and remove the tunnel connector for an address.
+ * @internal
+ */
 export const stopConnector = Effect.fnUntraced(function*(host: OperatorHost, address: Address) {
   if (address.transport !== "tunnel") return
   const kind = tunnelKind(address)
@@ -250,7 +265,10 @@ export const stopConnector = Effect.fnUntraced(function*(host: OperatorHost, add
   if (exists === name) yield* docker(["volume", "rm", name])
 })
 
-/** @internal */
+/**
+ * Start the tunnel connector for an address.
+ * @internal
+ */
 export const startConnector = Effect.fnUntraced(
   function*(host: OperatorHost, address: Address, token: Redacted.Redacted<string>) {
     const kind = tunnelKind(address)

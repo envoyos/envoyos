@@ -6,6 +6,7 @@
 import { Release } from "@envoyos/applications/Release"
 import { Clock, Effect, Schema } from "effect"
 import { randomBytes } from "node:crypto"
+
 import { applicationPrivileges, databaseName } from "./AppDatabase.ts"
 import { docker } from "./Docker.ts"
 import { HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
@@ -35,7 +36,10 @@ FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' ORDER BY
 COMMIT;
 `
 
-/** @internal */
+/**
+ * Recover one application from a source installation into this one.
+ * @internal
+ */
 export const recoverApplication = Effect.fn("Applications.recover")(
   function*({ slug, source, core }: { slug: string; source: string; core: string }) {
     const started = yield* Clock.currentTimeMillis

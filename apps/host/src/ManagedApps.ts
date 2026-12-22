@@ -216,7 +216,10 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   yield* host.request({ action: "health", slug, revision, healthy: true })
 })
 
-/** @internal */
+/**
+ * Run an approved deployment request or an app management action.
+ * @internal
+ */
 export const perform = Effect.fn("Agent.perform")(
   function*(host: OperatorHost, request: Command, state: typeof Agent.Type, resume: boolean) {
     if (request.action === "decline") {

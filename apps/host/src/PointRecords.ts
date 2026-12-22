@@ -24,7 +24,10 @@ const record = Schema.Struct({
   settings: Schema.Record(Schema.String, Schema.String)
 })
 
-/** @internal */
+/**
+ * The state directory of one application.
+ * @internal
+ */
 export const directory = (host: OperatorHost, id: string) => "state/applications/" + host.project + "/" + id
 const file = (host: OperatorHost, id: string, point: string) => directory(host, id) + "/points/" + point + ".json"
 
@@ -36,7 +39,10 @@ const recorded = Effect.fnUntraced(function*(path: string) {
   )
 })
 
-/** @internal */
+/**
+ * Load a recovery point record.
+ * @internal
+ */
 export const load = Effect.fnUntraced(function*(host: OperatorHost, id: string, key: string) {
   const fs = yield* FileSystem.FileSystem
   const path = file(host, id, key)
@@ -50,7 +56,10 @@ export const load = Effect.fnUntraced(function*(host: OperatorHost, id: string, 
   return entry
 })
 
-/** @internal */
+/**
+ * The recovery points of every application.
+ * @internal
+ */
 export const points = Effect.fnUntraced(function*(host: OperatorHost) {
   const stored = yield* storedPoints(yield* host.postgres)
   const entries: Array<typeof Point.Type> = []
@@ -65,7 +74,10 @@ export const points = Effect.fnUntraced(function*(host: OperatorHost) {
   return entries.sort((a, b) => b.at - a.at) satisfies typeof Points.Type
 })
 
-/** @internal */
+/**
+ * Capture a recovery point and record it.
+ * @internal
+ */
 export const capture = Effect.fnUntraced(
   function*(
     host: OperatorHost,
@@ -141,7 +153,10 @@ export const capture = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * The installed deployment of an app this host may take points of.
+ * @internal
+ */
 export const installed = Effect.fnUntraced(function*(host: OperatorHost, id: string, slug: string) {
   const current = yield* active(directory(host, id))
   if (
@@ -157,14 +172,20 @@ export const installed = Effect.fnUntraced(function*(host: OperatorHost, id: str
   return current
 })
 
-/** @internal */
+/**
+ * Stop the app and capture a point before an update.
+ * @internal
+ */
 export const beforeUpdate = Effect.fnUntraced(function*(host: OperatorHost, app: Deployment, operation: string) {
   const { dir } = yield* installed(host, app.id, app.slug)
   yield* runCompose(dir, app, "stop")
   yield* capture(host, app, dir, operation, "update")
 })
 
-/** @internal */
+/**
+ * Restore the point taken before a failed update.
+ * @internal
+ */
 export const rollbackUpdate = Effect.fnUntraced(function*(host: OperatorHost, app: Deployment, operation: string) {
   if (!(yield* recorded(file(host, app.id, operation)))) return
   const { dir } = yield* installed(host, app.id, app.slug)
@@ -179,7 +200,10 @@ export const rollbackUpdate = Effect.fnUntraced(function*(host: OperatorHost, ap
   yield* replace(yield* host.postgres, app.id, operation)
 })
 
-/** @internal */
+/**
+ * Drop every recovery point of an app.
+ * @internal
+ */
 export const purgePoints = Effect.fnUntraced(function*(host: OperatorHost, app: Deployment) {
   yield* installed(host, app.id, app.slug)
   const postgres = yield* host.postgres

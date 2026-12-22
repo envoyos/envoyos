@@ -31,7 +31,10 @@ const headers = {
 
 const problem = (status: number, message: string) => HttpServerResponse.jsonUnsafe({ message }, { status, headers })
 
-/** @internal */
+/**
+ * Handle one request of the browser recovery session.
+ * @internal
+ */
 export const recoverySession = Effect.fnUntraced(function*(
   source: { manifest: string; key: string },
   origin: string,
@@ -114,7 +117,10 @@ export const recoverySession = Effect.fnUntraced(function*(
   return { handle, restoring: () => spent, result: Deferred.await(done) }
 })
 
-/** @internal */
+/**
+ * Serve the recovery page on a private link.
+ * @internal
+ */
 export const recoverBrowser = Effect.fnUntraced(function*(options: { port: number; manifest: string; key: string }) {
   if (!process.stdout.isTTY) {
     return yield* new HostUsage({ message: "Use a private interactive terminal for the recovery link." })

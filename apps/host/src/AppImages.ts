@@ -13,7 +13,10 @@ import { write } from "./Installation.ts"
 
 const inspect = (image: string) => docker(["image", "inspect", "--format", "{{.Size}}", image])
 
-/** @internal */
+/**
+ * Pull an app image unless it is present locally, and refuse an image over 2 GiB.
+ * @internal
+ */
 export const fetchImage = Effect.fnUntraced(function*(image: string) {
   // Digest references are immutable. A locally retained version must work during a registry outage.
   const size = Number(
@@ -33,7 +36,10 @@ export const fetchImage = Effect.fnUntraced(function*(image: string) {
 
 const tag = (app: Deployment, digest: string) => "envoyos-rollback/" + workload(app) + ":" + digest
 
-/** @internal */
+/**
+ * Keep the previous release's image and signed record so the app can roll back.
+ * @internal
+ */
 export const retainVersion = Effect.fnUntraced(
   function*(dir: string, previous: { app: Deployment; dir: string }, next: string) {
     const { signed, release, digest } = yield* readSigned(previous.dir + "/release.json")
@@ -62,7 +68,10 @@ export const retainVersion = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * The retained previous release of an app, if any.
+ * @internal
+ */
 export const previousVersion = Effect.fnUntraced(function*(dir: string, app: Deployment) {
   const fs = yield* FileSystem.FileSystem
   const file = dir + "/rollback.json"
@@ -79,7 +88,10 @@ export const previousVersion = Effect.fnUntraced(function*(dir: string, app: Dep
   return prior
 })
 
-/** @internal */
+/**
+ * Drop the retained previous release unless it is the one to keep.
+ * @internal
+ */
 export const forgetVersion = Effect.fnUntraced(function*(dir: string, app: Deployment, keep?: string) {
   const previous = yield* previousVersion(dir, app)
   if (!previous || previous.digest === keep) return

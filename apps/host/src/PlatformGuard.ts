@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Clock, Config, Effect, FileSystem, Schema } from "effect"
+
 import { admitPool, Deployment } from "./AppCompose.ts"
 import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
@@ -31,7 +32,10 @@ const present = (file: string) =>
     return yield* fs.exists(file)
   }).pipe(Effect.mapError(() => unreadable(file)))
 
-/** @internal */
+/**
+ * Run work unless the platform writer holds the host, marking the agent busy meanwhile.
+ * @internal
+ */
 export const withAgentSlot = Effect.fnUntraced(function*<E, R>(work: Effect.Effect<void, E, R>) {
   const fs = yield* FileSystem.FileSystem
   // Publish intent before reading the other writer's marker. At most one side passes both checks.
@@ -45,7 +49,10 @@ export const withAgentSlot = Effect.fnUntraced(function*<E, R>(work: Effect.Effe
   }).pipe(Effect.ensuring(fs.remove(busy, { force: true }).pipe(Effect.orDie)))
 })
 
-/** @internal */
+/**
+ * Check a platform target and, with `freeze`, hold app changes and wait for the agent to go idle.
+ * @internal
+ */
 export const checkPlatform = Effect.fnUntraced(function*(version: string, freeze: boolean) {
   const fs = yield* FileSystem.FileSystem
   const project = yield* Config.NonEmptyString("PROJECT").pipe(

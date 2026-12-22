@@ -13,7 +13,10 @@ import { write } from "./Installation.ts"
 
 const uuid = Schema.String.check(Schema.isUUID())
 
-/** @internal */
+/**
+ * The saved state of an application restore.
+ * @internal
+ */
 export const State = Schema.Struct({
   receipt: RestoreReceipt,
   digest: fingerprint,
@@ -23,7 +26,10 @@ export const State = Schema.Struct({
   review: Schema.optionalKey(Schema.Struct({ plan: RestorePlan, ids: Schema.Array(uuid) }))
 })
 
-/** @internal */
+/**
+ * Read the restore state under an app directory, if any.
+ * @internal
+ */
 export const readRestore = Effect.fnUntraced(function*(root: string) {
   const fs = yield* FileSystem.FileSystem
   const file = root + "/restore.json"
@@ -38,7 +44,10 @@ export const readRestore = Effect.fnUntraced(function*(root: string) {
   )
 })
 
-/** @internal */
+/**
+ * The restore receipts of every application in a project.
+ * @internal
+ */
 export const restoreReceipts = Effect.fnUntraced(function*(project: string) {
   const fs = yield* FileSystem.FileSystem
   const root = "state/applications/" + project

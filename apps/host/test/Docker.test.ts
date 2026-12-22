@@ -1,3 +1,6 @@
+/**
+ * Tests Docker call deadlines and redacted failure reports.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Logger, References } from "effect"

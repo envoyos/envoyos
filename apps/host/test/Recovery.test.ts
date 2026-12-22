@@ -1,3 +1,6 @@
+/**
+ * Tests backup cleanup and the release checks of a recovery.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"

@@ -12,7 +12,10 @@ import { createHash } from "node:crypto"
 
 import { HostStateInvalid } from "./HostError.ts"
 
-/** @internal */
+/**
+ * Host settings read from the Compose environment, with defaults.
+ * @internal
+ */
 export const composeSettings = {
   OS_LOG_MAX_SIZE_MB: Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1024 })),
@@ -55,7 +58,10 @@ const hostKeys = [
 ]
 const reserved = ["DOMAIN", "DISABLED", "ROLE", "FIXTURES", "ENVIRONMENT", "OS_CONTROL_DIR", "OS_ASSET_REVISION"]
 
-/** @internal */
+/**
+ * The validated installation settings.
+ * @internal
+ */
 export const settings = Schema.Struct({
   domain: domainName,
   feed: Schema.String.check(Schema.makeFilter((text) => {
@@ -70,10 +76,16 @@ export const settings = Schema.Struct({
   valkey: Schema.Boolean
 })
 
-/** @internal */
+/**
+ * Decoded installation settings.
+ * @internal
+ */
 export type Settings = typeof settings.Type
 
-/** @internal */
+/**
+ * The environment file a new installation starts with.
+ * @internal
+ */
 export function initialEnvironment(
   config: Omit<Settings, "project">,
   name = "",
@@ -94,7 +106,10 @@ export function initialEnvironment(
 
 type Values = Readonly<Record<string, string>>
 
-/** @internal */
+/**
+ * Read the installation environment files, optionally replacing the main file's text.
+ * @internal
+ */
 export const readEnvironment = Effect.fnUntraced(function*(root: string, replacement?: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -150,7 +165,10 @@ export const readEnvironment = Effect.fnUntraced(function*(root: string, replace
   return Redacted.make(values)
 })
 
-/** @internal */
+/**
+ * Resolve environment values into a host configuration.
+ * @internal
+ */
 export const resolveEnvironment = Effect.fnUntraced(function*(project: string, source: Redacted.Redacted<Values>) {
   const values = Redacted.value(source)
   if (values.OWNER_SETUP_MODE !== undefined && !["browser", "protected"].includes(values.OWNER_SETUP_MODE)) {
@@ -235,7 +253,10 @@ export const resolveEnvironment = Effect.fnUntraced(function*(project: string, s
   return { config, source, limits, home, platformConnections, httpsHosts }
 })
 
-/** @internal */
+/**
+ * Validate environment values and the branding files they name.
+ * @internal
+ */
 export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.Redacted<Values>) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -322,7 +343,10 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
   return Redacted.make({ ...values, OS_ASSET_REVISION: [...assets].map(([path, hash]) => path + ":" + hash).join(",") })
 })
 
-/** @internal */
+/**
+ * Split environment values into the server and edge environments.
+ * @internal
+ */
 export function composeEnvironment(source: Redacted.Redacted<Values>) {
   const keys = new Set(brandingKeys())
   keys.add("OS_ASSET_REVISION")

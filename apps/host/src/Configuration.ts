@@ -18,7 +18,10 @@ import { HostPrecondition, HostStateInvalid, HostUsage, ReviewChanged } from "./
 import { type Host, write } from "./Installation.ts"
 import { runtime } from "./Runtime.ts"
 
-/** @internal */
+/**
+ * An example installation environment file.
+ * @internal
+ */
 export function example(full: boolean, app: string) {
   const initial = initialEnvironment({
     domain: "example.org",
@@ -55,13 +58,19 @@ export function example(full: boolean, app: string) {
   return Console.log(initial + optional.map((key) => "# " + key + "=").join("\n"))
 }
 
-/** @internal */
+/**
+ * Save the installation's project and environment values.
+ * @internal
+ */
 export const saveEnvironment = (host: Host) => write("state/installation.json", {
   project: host.config.project,
   values: Redacted.value(host.source)
 })
 
-/** @internal */
+/**
+ * Resolve the environment file into a host, refusing a domain change after install.
+ * @internal
+ */
 export const prepared = Effect.fnUntraced(function*(host: Host, input?: string) {
   const source = yield* validateEnvironment(yield* readEnvironment(".", input))
   const next = yield* resolveEnvironment(host.config.project, source)
@@ -97,7 +106,10 @@ const changes = (host: Host, next: Host) => {
   return [...keys].filter((key) => before[key] !== after[key]).sort()
 }
 
-/** @internal */
+/**
+ * Validate, plan or apply changes to the installation environment.
+ * @internal
+ */
 export const configure = Effect.fnUntraced(
   function*(host: Host, mode: "validate" | "plan" | "apply") {
     const fs = yield* FileSystem.FileSystem

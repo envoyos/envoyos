@@ -1,3 +1,6 @@
+/**
+ * Tests app release feeds, maintenance windows, grant review and maintenance tick failures.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { platformVersion } from "@envoyos/protocol/Version"
@@ -6,6 +9,7 @@ import { Effect, Fiber, FileSystem } from "effect"
 import { TestClock } from "effect/testing"
 import { generateKeyPairSync } from "node:crypto"
 import process from "node:process"
+
 import type { OperatorHost } from "../src/AppOperator.ts"
 import { signRelease } from "../src/AppRelease.ts"
 import { authenticate, compatible, inWindow, permits } from "../src/Feed.ts"

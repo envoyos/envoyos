@@ -1,3 +1,6 @@
+/**
+ * Tests that managed app inspection reuses one usage sample and republishes routes only when needed.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Path } from "effect"

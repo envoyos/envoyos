@@ -21,7 +21,10 @@ const sql = Effect.fnUntraced(function*(host: OperatorHost, query: string) {
   return yield* psql(yield* host.postgres, "workspace", query, { user: "postgres" })
 })
 
-/** @internal */
+/**
+ * An app's route label and whether it runs.
+ * @internal
+ */
 export const AppRoute = Schema.Struct({
   id: summary.fields.id,
   label: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
@@ -30,7 +33,10 @@ export const AppRoute = Schema.Struct({
 
 type AppRoute = typeof AppRoute.Type
 
-/** @internal */
+/**
+ * The routes of every installed application.
+ * @internal
+ */
 export const inventory = Effect.fnUntraced(function*(host: OperatorHost) {
   const fs = yield* FileSystem.FileSystem
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" })).pipe(
@@ -61,13 +67,19 @@ export const inventory = Effect.fnUntraced(function*(host: OperatorHost) {
 
 const fingerprints = "encode(sha256(convert_to(id,'UTF8')),'hex')"
 
-/** @internal */
+/**
+ * Fingerprints of the passkeys registered before a domain change.
+ * @internal
+ */
 export const oldKeys = Effect.fnUntraced(function*(host: OperatorHost) {
   const result = yield* sql(host, "SELECT " + fingerprints + " FROM core.passkeys;")
   return result ? result.split("\n") : []
 })
 
-/** @internal */
+/**
+ * Remove the passkeys bound to the old domain.
+ * @internal
+ */
 export const retire = Effect.fnUntraced(
   function*(host: OperatorHost, status: DomainStatus, keys: ReadonlyArray<string>) {
     if (!keys.every((key) => /^[a-f0-9]{64}$/.test(key))) {
@@ -94,7 +106,10 @@ export const retire = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Remove passkeys registered during a domain trial that was not kept.
+ * @internal
+ */
 export const discardTrial = Effect.fnUntraced(
   function*(host: OperatorHost, switched: number, keys: ReadonlyArray<string>) {
     if (!keys.every((key) => /^[a-f0-9]{64}$/.test(key))) {
@@ -115,14 +130,20 @@ export const discardTrial = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Write the active domain record for the agent and the provider origin.
+ * @internal
+ */
 export const projectDomain = Effect.fnUntraced(function*(address: Address) {
   const text = JSON.stringify(address)
   yield* write(domainRecord.agent, text)
   yield* write("/provider-origin/domain.json", text)
 })
 
-/** @internal */
+/**
+ * Move the edge and app routes to the new address, or back.
+ * @internal
+ */
 export const switchRoutes = Effect.fnUntraced(
   function*(host: OperatorHost, status: DomainStatus, apps: ReadonlyArray<AppRoute>, back: boolean) {
     const fs = yield* FileSystem.FileSystem

@@ -15,7 +15,10 @@ import { runtime } from "./Runtime.ts"
 // A logical export or its verification reads every row once. Two hours covers the largest app database we admit.
 const deadline = "2 hours"
 
-/** @internal */
+/**
+ * Export an application's data as an archive encrypted for a recipient.
+ * @internal
+ */
 export const appArchive = Effect.fnUntraced(function*(input: {
   slug: string
   recipient: string
@@ -29,7 +32,7 @@ export const appArchive = Effect.fnUntraced(function*(input: {
   if (!host.state) {
     return yield* new HostPrecondition({ message: "Deploy the host first.", next: "Run envoyos deploy." })
   }
-  const db = yield* runtime(host, host.state.current)
+  const stack = yield* runtime(host, host.state.current)
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -45,7 +48,7 @@ export const appArchive = Effect.fnUntraced(function*(input: {
   } else {
     const command = "compose run"
     yield* Effect.gen(function*() {
-      const child = yield* spawner.spawn(db.composeCommand([
+      const child = yield* spawner.spawn(stack.composeCommand([
         "run",
         "--rm",
         "--no-deps",
@@ -109,7 +112,7 @@ export const appArchive = Effect.fnUntraced(function*(input: {
       "type=bind,src=" + pending + ",dst=/input.age,readonly",
       "--entrypoint",
       "sh",
-      db.release.images.maintenance,
+      stack.release.images.maintenance,
       "/maintenance/application.sh",
       "verify",
       input.recipient,

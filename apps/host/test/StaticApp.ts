@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Config, Console, Effect } from "effect"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
+
 import { Deployment } from "../src/AppCompose.ts"
 import type { OperatorHost } from "../src/AppOperator.ts"
 import { route } from "../src/AppRoutes.ts"

@@ -18,7 +18,10 @@ const mime = (root: string, path: string) => root + "/mime-" + sha256Hex(path)
 // could not be read or written.
 const failsAs = (message: string, file: string) => Effect.mapError(() => new HostStateInvalid({ message, file }))
 
-/** @internal */
+/**
+ * The SHA-256 digest of a byte stream, in hex.
+ * @internal
+ */
 export const checksum = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<Uint8Array, E, R>) {
   const hash = createHash("sha256")
   yield* Stream.runForEach(stream, (bytes) =>
@@ -50,10 +53,16 @@ const indexFile = "recovery/objects.json"
 /** Downloads land here first. It shares the cache's filesystem, so the rename never copies. */
 const partial = "recovery/.partial"
 
-/** @internal */
+/**
+ * Archived copies by content key.
+ * @internal
+ */
 export type ArchiveIndex = ReadonlyMap<string, typeof archived.Type>
 
-/** @internal */
+/**
+ * Read the archive index of cached copies.
+ * @internal
+ */
 export const readIndex = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const unreadable = failsAs("Cannot read the archive index.", indexFile)
@@ -158,7 +167,10 @@ export const pruneCache = Effect.fnUntraced(function*(objects: ReadonlyArray<Cop
   return removed
 })
 
-/** @internal */
+/**
+ * List the product files on the local file volume.
+ * @internal
+ */
 export const localProducts = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const items: Array<{ key: string; bytes: number; etag: string }> = []
@@ -208,7 +220,10 @@ export const localProducts = Effect.gen(function*() {
   return items
 })
 
-/** @internal */
+/**
+ * Copy one local file into the archive and return its digest.
+ * @internal
+ */
 export const copyLocal = Effect.fnUntraced(function*(row: Entry) {
   const fs = yield* FileSystem.FileSystem
   const path = row.key.slice("local/".length)
@@ -239,7 +254,10 @@ export const copyLocal = Effect.fnUntraced(function*(row: Entry) {
   return { key: row.key, bytes: row.bytes, sha256, type }
 })
 
-/** @internal */
+/**
+ * Write archived objects back under a restore root.
+ * @internal
+ */
 export const restoreFiles = Effect.fnUntraced(
   function*(objects: ReadonlyArray<Copy>, root: string, includeBucket: boolean) {
     const fs = yield* FileSystem.FileSystem

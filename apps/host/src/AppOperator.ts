@@ -10,7 +10,10 @@ import { settings } from "./Environment.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { installation } from "./Installation.ts"
 
-/** @internal */
+/**
+ * Resolve the operator host for a project and domain, or for the current installation.
+ * @internal
+ */
 export const operatorHost = Effect.fn("Applications.operatorHost")(
   function*(project: string, domain: string, managed = false) {
     if (!project && !domain) {
@@ -62,5 +65,8 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
   }
 )
 
-/** @internal */
+/**
+ * The resolved operator host.
+ * @internal
+ */
 export type OperatorHost = Effect.Success<ReturnType<typeof operatorHost>>

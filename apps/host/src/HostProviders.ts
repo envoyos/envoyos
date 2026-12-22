@@ -64,7 +64,10 @@ const decode = Effect.fnUntraced(function*(path: string) {
 
 const read = decode(active)
 
-/** @internal */
+/**
+ * Write a provider file, or remove it when the text is null.
+ * @internal
+ */
 export const write = Effect.fnUntraced(
   function*(path: string, text: string | null, mode = 0o644) {
     const fs = yield* FileSystem.FileSystem
@@ -91,7 +94,10 @@ const edgeOrigin = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Restart the server and wait until it is healthy.
+ * @internal
+ */
 export const restart = Effect.fnUntraced(function*(server: string) {
   yield* docker(["restart", server])
   yield* docker(["exec", server, "node", "apps/server/bundle/Healthcheck.js"]).pipe(
@@ -99,7 +105,10 @@ export const restart = Effect.fnUntraced(function*(server: string) {
   )
 })
 
-/** @internal */
+/**
+ * Roll back an interrupted provider change from its journal.
+ * @internal
+ */
 export const recoverProviders = Effect.fnUntraced(function*(project: string) {
   const journal = yield* readText(pending)
   if (journal === null) return
@@ -145,7 +154,10 @@ const drifted = Effect.gen(function*() {
 
 let baseline: { server: string; status: typeof HostProviders.Type } | undefined
 
-/** @internal */
+/**
+ * The provider configuration status for Console.
+ * @internal
+ */
 export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
   if (yield* drifted) return { ...(yield* decode(committed))?.status ?? initial, drift: true }
 
@@ -172,7 +184,10 @@ export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
   return baseline.status
 })
 
-/** @internal */
+/**
+ * Apply a provider configuration request and report progress.
+ * @internal
+ */
 export const runConfiguration = Effect.fnUntraced(
   function*<E>(
     host: OperatorHost,

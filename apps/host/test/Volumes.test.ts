@@ -1,3 +1,6 @@
+/**
+ * Tests which retired database volumes the prune command may remove.
+ */
 import { assert, describe, it } from "@effect/vitest"
 
 import { removable, type Retired } from "../src/Volumes.ts"

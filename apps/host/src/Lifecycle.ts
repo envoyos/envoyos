@@ -40,7 +40,10 @@ import { runtime } from "./Runtime.ts"
 
 type Request = typeof releaseAction.Type
 
-/** @internal */
+/**
+ * An operator or control action on the installed core.
+ * @internal
+ */
 export type Action =
   Request |
   { action: "apply"; version: string; approval?: undefined } |
@@ -64,7 +67,10 @@ export type Action =
   { action: "archive"; operation: "now" | "list" | "check" | "drill" } |
   { action: "restore"; id: string }
 
-/** @internal */
+/**
+ * Run an operator or control action against the installation.
+ * @internal
+ */
 export const operate = Effect.fnUntraced(function*(host: Host, request: Action, inode: string | null = null) {
   switch (request.action) {
     case "config":
@@ -154,12 +160,12 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       return yield* publish("Scheduled version " + version + ". Automatic updates are on hold.")
     }
   }
-  const db = yield* runtime(host, current)
+  const stack = yield* runtime(host, current)
   switch (request.action) {
     case "plan": {
       const proposed = yield* check(host)
-      yield* db.checkPlatform(proposed.release.version)
-      yield* capacity(db)
+      yield* stack.checkPlatform(proposed.release.version)
+      yield* capacity(stack)
       return yield* Console.log("Migration history and disk capacity verified.")
     }
     case "rollback": {
@@ -189,14 +195,14 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         volume: current.volume
       }
       const old = yield* runtime(host, target)
-      yield* db.checkPlatform(prior.version, true)
+      yield* stack.checkPlatform(prior.version, true)
       yield* beginTransition({ action: "rollback", version: prior.version, request: inode })
 
       yield* Effect.gen(function*() {
         yield* publish("Checking service health on version " + prior.version + ".", true)
-        yield* db.compose(["stop", "agent"])
+        yield* stack.compose(["stop", "agent"])
         yield* old.start
-        yield* write("state/failed-update.json", { version: db.release.version, at: yield* Clock.currentTimeMillis })
+        yield* write("state/failed-update.json", { version: stack.release.version, at: yield* Clock.currentTimeMillis })
         yield* commitSlot(state, { current: target, previous: current })
         yield* reconcileApplications(host)
       }).pipe(Effect.tapError(() => installation.pipe(Effect.flatMap(resumeCore))))
@@ -205,40 +211,40 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       return yield* finishTransition(inode)
     }
     case "backup":
-      yield* capacity(db)
-      yield* db.checkPlatform(host.active.version, true)
-      yield* db.stop.pipe(Effect.andThen(snapshot(db, state)), Effect.ensuring(db.start.pipe(Effect.orDie)))
+      yield* capacity(stack)
+      yield* stack.checkPlatform(host.active.version, true)
+      yield* stack.stop.pipe(Effect.andThen(snapshot(stack, state)), Effect.ensuring(stack.start.pipe(Effect.orDie)))
       return
     case "stop":
       yield* stopApplications(host.config.project)
-      yield* db.compose(["stop"])
+      yield* stack.compose(["stop"])
       // The public listener and tunnel run outside Compose. Stopping them frees ports 80 and 443.
       return yield* controlRouting(host.config.project, "stop")
     case "restart":
       yield* stopApplications(host.config.project)
-      yield* db.compose(["stop"])
+      yield* stack.compose(["stop"])
       yield* controlRouting(host.config.project, "stop")
-      yield* db.start
+      yield* stack.start
       yield* controlRouting(host.config.project, "start")
       yield* reconcileApplications(host)
       return yield* publish("Restarted.")
     case "start":
-      yield* db.start
+      yield* stack.start
       yield* controlRouting(host.config.project, "start")
       yield* reconcileApplications(host)
       return yield* publish("Started.")
     case "recover":
-      return yield* recoverArchive(db, current.volume, request.id)
+      return yield* recoverArchive(stack, current.volume, request.id)
     case "archive":
-      return yield* db.compose(["run", "--rm", "-T", "--no-deps", "backup", "backup", request.operation], {
+      return yield* stack.compose(["run", "--rm", "-T", "--no-deps", "backup", "backup", request.operation], {
         timeout: "2 hours"
       })
     case "kit":
-      return yield* db.kit
+      return yield* stack.kit
     case "setup":
     case "bootstrap":
       // An older agent treats unknown arguments as a request to start another queue consumer.
-      yield* db.compose(["exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable"]).pipe(
+      yield* stack.compose(["exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable"]).pipe(
         Effect.mapError(() =>
           new HostPrecondition({
             message: "Use a running agent and Compose template from the matching EnvoyOS release.",
@@ -246,7 +252,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
           })
         )
       )
-      return yield* db.compose([
+      return yield* stack.compose([
         "exec",
         "-T",
         "agent",
@@ -256,9 +262,9 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         ...request.action === "setup" && request.reopen ? ["--reopen"] : []
       ])
     case "doctor": {
-      yield* db.compose(["config", "--quiet"])
-      yield* db.compose(["ps"])
-      yield* db.compose(["exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js"])
+      yield* stack.compose(["config", "--quiet"])
+      yield* stack.compose(["ps"])
+      yield* stack.compose(["exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js"])
       // Exercise the real loopback mapping, including older releases with a different edge image.
       const url = "http://127.0.0.1:" + host.config.port + "/auth"
       const status = yield* Effect.callback<number, RemoteUnavailable>((resume, signal) => {

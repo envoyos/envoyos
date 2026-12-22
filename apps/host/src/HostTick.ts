@@ -24,13 +24,18 @@ import { candidate, installation, write } from "./Installation.ts"
 import { operate } from "./Lifecycle.ts"
 import { pruneAfterBackup } from "./Volumes.ts"
 
-/** @internal */
+/**
+ * Run one pass of the host loop.
+ * @internal
+ */
 export const tick = Effect.gen(function*() {
   const host = yield* installation
   if (!host.state) {
     return yield* new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
   }
+
   const fs = yield* FileSystem.FileSystem
+
   if (yield* resumeCore(host)) return
 
   if (yield* fs.exists(requestFile).pipe(Effect.mapError(() => unreadable(requestFile)))) {
@@ -58,6 +63,7 @@ export const tick = Effect.gen(function*() {
   }
 
   yield* pruneAfterBackup(host)
+
   const now = yield* Clock.currentTimeMillis
   const plan = yield* scheduled
   if (plan) {
@@ -65,7 +71,9 @@ export const tick = Effect.gen(function*() {
       yield* removeSchedule
       return yield* publish("Installed " + plan.version + ".")
     }
+
     if (plan.paused) return
+
     // The schedule file is host state, so a zone the runtime does not know fails this tick instead of throwing.
     const due = yield* Effect.try({
       try: () => inWindow(plan, now),
@@ -73,10 +81,13 @@ export const tick = Effect.gen(function*() {
         new HostStateInvalid({ message: "The scheduled update has an unknown time zone.", file: scheduleFile })
     })
     if (!due) return
+
     // Hold the approval before touching the stack. Even a crash must not repeat a migration.
     yield* write(scheduleFile, { ...plan, paused: true })
+
     return yield* Effect.gen(function*() {
       yield* publish("Rechecking scheduled version " + plan.version + ".")
+
       const next = yield* candidate(host)
       if (
         host.active?.version !== plan.from || next.release.version !== plan.version ||
@@ -84,6 +95,7 @@ export const tick = Effect.gen(function*() {
       ) {
         return yield* publish("Scheduled release changed. Cancel the schedule and review again.")
       }
+
       yield* write("checked.json", { signed: next.signed, at: now })
       yield* install(host, next)
       yield* removeSchedule
@@ -94,6 +106,7 @@ export const tick = Effect.gen(function*() {
       )
     )
   }
+
   for (const path of ["checked.json", "state/failed-check.json"]) {
     if (!(yield* fs.exists(path).pipe(Effect.mapError(() => unreadable(path))))) continue
     const { mtime } = yield* fs.stat(path).pipe(Effect.mapError(() => unreadable(path)))

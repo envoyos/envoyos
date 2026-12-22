@@ -10,7 +10,10 @@ import { Deployment } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { HostStateInvalid } from "./HostError.ts"
 
-/** @internal */
+/**
+ * The operator's summary row for one application.
+ * @internal
+ */
 export const summary = Schema.Struct({
   id: Deployment.fields.id,
   slug: Deployment.fields.slug,
@@ -49,7 +52,10 @@ const present = (file: string) =>
     return yield* fs.exists(file)
   }).pipe(Effect.mapError(() => unreadable(file)))
 
-/** @internal */
+/**
+ * The deployment and directory a revision pointer names, if any.
+ * @internal
+ */
 export const active = Effect.fnUntraced(function*(path: string, pointer = "active") {
   if (!(yield* present(path + "/" + pointer))) return
 
@@ -59,7 +65,10 @@ export const active = Effect.fnUntraced(function*(path: string, pointer = "activ
   return { app, dir }
 })
 
-/** @internal */
+/**
+ * A reviewed deployment plan with its resource requests.
+ * @internal
+ */
 export const plan = Schema.Struct({
   deployment: Deployment,
   connections: Schema.Int,
@@ -73,11 +82,17 @@ export const plan = Schema.Struct({
   publisher: fingerprint
 })
 
-/** @internal */
+/**
+ * The state directory of a project's applications.
+ * @internal
+ */
 export const root = (host: OperatorHost) => "state/applications/" + host.project
 
 // An interrupted final response may leave an already active revision under the candidate pointer.
-/** @internal */
+/**
+ * Finish an interrupted activation left under the candidate pointer.
+ * @internal
+ */
 export const recover = Effect.fnUntraced(function*(host: OperatorHost, row: typeof summary.Type) {
   const fs = yield* FileSystem.FileSystem
   const path = root(host) + "/" + row.id

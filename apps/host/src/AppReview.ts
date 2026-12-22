@@ -34,7 +34,10 @@ const copy = (from: string, to: string) =>
     )
   )
 
-/** @internal */
+/**
+ * Default deployment options for a reviewed release.
+ * @internal
+ */
 export const defaults = {
   origin: "",
   grant: "",
@@ -48,7 +51,10 @@ export const defaults = {
   update: false
 }
 
-/** @internal */
+/**
+ * The bundled Tide release, checked against its publisher.
+ * @internal
+ */
 export const catalog = Effect.gen(function*() {
   const { release, publisher } = yield* readSigned("/opt/tide.json")
   const { id: slug, name, description, version } = release.manifest
@@ -61,7 +67,10 @@ export const catalog = Effect.gen(function*() {
   return [{ slug, name, description, version, publisher, refresh: !release.manifest.database }]
 })
 
-/** @internal */
+/**
+ * Review a release request and store the plan the owner approves.
+ * @internal
+ */
 export const review = Effect.fnUntraced(
   function*(host: OperatorHost, request: Extract<typeof DeploymentRequest.Type, { action: "review" }>) {
     const fs = yield* FileSystem.FileSystem

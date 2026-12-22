@@ -7,12 +7,16 @@ import { type Release, SignedRelease, verify } from "@envoyos/applications/Relea
 import type { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, Schema } from "effect"
+
 import { ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
 import { compareVersions, Version } from "./Manifest.ts"
 
 type Mode = typeof UpdatePolicy.Type["mode"]
 
-/** @internal */
+/**
+ * Whether a release supports this platform version.
+ * @internal
+ */
 export function compatible(release: Release, version = platformVersion) {
   const range = release.platform
   if (!range) return true
@@ -20,7 +24,10 @@ export function compatible(release: Release, version = platformVersion) {
     (range.maximum === undefined || Schema.is(Version)(range.maximum) && compareVersions(version, range.maximum) <= 0)
 }
 
-/** @internal */
+/**
+ * Whether the update mode allows moving from the current version to another.
+ * @internal
+ */
 export function permits(mode: Mode, current: string, version: string) {
   if (!Schema.is(Version)(current) || !Schema.is(Version)(version) || compareVersions(version, current) <= 0) {
     return false
@@ -30,7 +37,10 @@ export function permits(mode: Mode, current: string, version: string) {
   return mode === "stable" || version.split(".").slice(0, 2).join(".") === current.split(".").slice(0, 2).join(".")
 }
 
-/** @internal */
+/**
+ * Whether the time falls in the policy's maintenance hour.
+ * @internal
+ */
 export function inWindow(policy: Pick<typeof UpdatePolicy.Type, "zone" | "hour">, now: number) {
   return Number(
     new Intl.DateTimeFormat("en-GB", { timeZone: policy.zone, hour: "2-digit", hourCycle: "h23" }).format(now)
@@ -93,7 +103,10 @@ const body = Effect.fnUntraced(function*(url: string, response: Response, limit:
   return Buffer.concat(chunks).toString("utf8")
 })
 
-/** @internal */
+/**
+ * Decode a signed release and check its app, publisher and version.
+ * @internal
+ */
 export const authenticate = Effect.fnUntraced(
   function*(source: string, slug: string, publisher: string, version: string) {
     const signed = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SignedRelease))(source, {
@@ -119,7 +132,10 @@ export const authenticate = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * The newest permitted signed release in a GitHub repository.
+ * @internal
+ */
 export const latest = Effect.fnUntraced(
   function*(repository: string, slug: string, publisher: string, current: string, mode: Mode) {
     const base = "https://api.github.com/repos/" + repository + "/releases"

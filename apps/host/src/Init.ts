@@ -27,7 +27,10 @@ export const defaultChannel = () =>
 const publisher = typeof __PUBLISHER_PEM__ === "string" ? __PUBLISHER_PEM__ : ""
 const channels = typeof __DEFAULT_FEED__ === "string" ? __DEFAULT_FEED__ : ""
 
-/** @internal */
+/**
+ * The command that writes a new installation's environment, then runs the optional next step.
+ * @internal
+ */
 export const initializeCommand = <E extends HostError = never, R = never>(after?: Effect.Effect<void, E, R>) =>
   Command.make(
     after ? "install" : "init",

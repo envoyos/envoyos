@@ -12,9 +12,9 @@ import { psql } from "./Docker.ts"
 import { CapacityExceeded, HostStateInvalid } from "./HostError.ts"
 
 const query = (postgres: string, id: string, statement: string) => {
-  const db = databaseName(id)
-  return psql(postgres, db, "SET statement_timeout='15s'; SET search_path=pg_catalog;\n" + statement + "\n", {
-    user: db
+  const database = databaseName(id)
+  return psql(postgres, database, "SET statement_timeout='15s'; SET search_path=pg_catalog;\n" + statement + "\n", {
+    user: database
   })
 }
 
@@ -54,7 +54,10 @@ const inventory = Effect.fnUntraced(function*(postgres: string, id: string) {
   }
 })
 
-/** @internal */
+/**
+ * Send the app's pending work for review before a restore.
+ * @internal
+ */
 export const reviewWork = Effect.fnUntraced(
   function*(host: OperatorHost, postgres: string, id: string, target: object) {
     const records = yield* inventory(postgres, id)
@@ -69,7 +72,10 @@ export const reviewWork = Effect.fnUntraced(
 // Keep authorised intents out of the delivery loop until Core commits this generation.
 const heldUntil = 253402300799999
 
-/** @internal */
+/**
+ * Make the held outbox jobs of a restored app due again.
+ * @internal
+ */
 export const releaseWork = Effect.fnUntraced(function*(postgres: string, id: string, pending: ReadonlyArray<string>) {
   if (!pending.length) return
   yield* query(

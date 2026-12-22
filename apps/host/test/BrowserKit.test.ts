@@ -1,3 +1,6 @@
+/**
+ * Tests opening, reading and confirming Console recovery kits.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { confirmKit, prepareKit } from "@envoyos/protocol/RecoveryKit"

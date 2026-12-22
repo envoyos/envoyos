@@ -20,7 +20,10 @@ const topics = [
   [/\b(request|http)\b/i, "Request"]
 ] as const
 
-/** @internal */
+/**
+ * Parse container log output into timestamped entries with secrets redacted.
+ * @internal
+ */
 export function redactLogs(output: string): Array<typeof AppLog.Type> {
   const entries: Array<typeof AppLog.Type> = []
 
@@ -48,7 +51,10 @@ export function redactLogs(output: string): Array<typeof AppLog.Type> {
   return entries.sort((a, b) => b.at - a.at).slice(0, 20)
 }
 
-/** @internal */
+/**
+ * Read the recent logs of an app container.
+ * @internal
+ */
 export const readLogs = Effect.fnUntraced(
   function*(app: Deployment) {
     const id = yield* container(app, true)

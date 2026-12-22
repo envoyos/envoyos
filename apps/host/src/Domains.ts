@@ -47,7 +47,10 @@ const read = Effect.gen(function*() {
   return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(journal))(yield* fs.readFileString(pending))
 }).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the domain journal.", file: pending })))
 
-/** @internal */
+/**
+ * The current domain change status, if any.
+ * @internal
+ */
 export const domainStatus = Effect.gen(function*() {
   const active = yield* read
   if (active) return active.status
@@ -223,7 +226,10 @@ const check = Effect.fnUntraced(function*(host: OperatorHost, original: Journal,
   }
 })
 
-/** @internal */
+/**
+ * Run one step of a domain change.
+ * @internal
+ */
 export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: OwnerId, input: DomainRequest) {
   const entry = yield* read
   if (input.step === "stage") {
@@ -279,7 +285,10 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
   return yield* new ReviewChanged({ message: "This step is unavailable. Refresh Settings." })
 })
 
-/** @internal */
+/**
+ * Continue or expire a domain change in progress.
+ * @internal
+ */
 export const resumeDomain = Effect.fnUntraced(function*(host: OperatorHost) {
   const entry = yield* read
   const now = yield* Clock.currentTimeMillis
@@ -318,7 +327,10 @@ export const resumeDomain = Effect.fnUntraced(function*(host: OperatorHost) {
   })
 })
 
-/** @internal */
+/**
+ * Roll back a domain change interrupted while switching.
+ * @internal
+ */
 export const recoverDomain = Effect.fnUntraced(function*(project: string) {
   const entry = yield* read
   if (

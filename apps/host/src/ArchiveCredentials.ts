@@ -11,7 +11,10 @@ import { HostPrecondition, HostStateInvalid, RecoveryRefused } from "./HostError
 
 const settings = "/providers/settings.json"
 
-/** @internal */
+/**
+ * Open the sealed backup settings of the matching recovery kit.
+ * @internal
+ */
 export const credentials = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   // Every read or decode failure has one cause the owner can act on: the kit does not match these settings.

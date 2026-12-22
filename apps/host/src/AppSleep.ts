@@ -2,7 +2,7 @@
  * Stop idle background-only apps and start them again when work is due. The `sleeping` marker beside an app's state
  * holds the `wakeAt` time Core last reported. The `stopped` marker still means the owner paused the app.
  * @stability unstable
- * @since 0.1.0
+ * @since 0.0.1
  */
 import type { Work } from "@envoyos/applications/Deployment"
 import { Clock, Effect, FileSystem } from "effect"

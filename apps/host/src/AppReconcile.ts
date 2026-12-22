@@ -19,7 +19,10 @@ const unreadable = (file: string) =>
 const unwritable = (file: string) =>
   new HostStateInvalid({ message: "Cannot remove " + file + " in the installation directory.", file })
 
-/** @internal */
+/**
+ * Bring every listed application's containers and routes in line with its recorded state.
+ * @internal
+ */
 export const reconcile = Effect.fn("Applications.reconcile")(function*(host: OperatorHost) {
   const fs = yield* FileSystem.FileSystem
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" })).pipe(
@@ -73,7 +76,10 @@ export const reconcile = Effect.fn("Applications.reconcile")(function*(host: Ope
   )
 })
 
-/** @internal */
+/**
+ * Stop every application container of a project.
+ * @internal
+ */
 export const stopApplications = Effect.fn("Applications.stop")(function*(project: string) {
   const fs = yield* FileSystem.FileSystem
   const directory = "state/applications/" + project

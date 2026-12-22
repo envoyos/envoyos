@@ -20,14 +20,20 @@ const unreadable = (file: string) =>
 const unwritable = (file: string) =>
   new HostStateInvalid({ message: "Cannot write " + file + " in the installation directory.", file })
 
-/** @internal */
+/**
+ * A new, unique database volume name.
+ * @internal
+ */
 export const freshVolume = (host: Host) => host.config.project + "-" + randomBytes(8).toString("hex")
 
-/** @internal */
-export const capacity = Effect.fnUntraced(function*(db: Runtime) {
+/**
+ * Check that the disk has room for a backup and a second cluster.
+ * @internal
+ */
+export const capacity = Effect.fnUntraced(function*(stack: Runtime) {
   const path = yield* Path.Path
   // Allow room for the cold archive and a complete second cluster even on a shared disk.
-  yield* db.compose([
+  yield* stack.compose([
     "run",
     "--rm",
     "--no-deps",
@@ -51,14 +57,14 @@ export const capacity = Effect.fnUntraced(function*(db: Runtime) {
   ])
 })
 
-const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, restore: boolean) {
+const archive = Effect.fnUntraced(function*(stack: Runtime, directory: string, restore: boolean) {
   if (!/^(\d{13}-[a-f0-9]{8}|\.\d{13}-[a-f0-9]{8}\.partial)$/.test(directory)) {
     return yield* new HostStateInvalid({ message: "Invalid backup identifier.", file: "backups/" + directory })
   }
   const path = yield* Path.Path
   const mount = path.resolve("backups", directory)
   // The same pinned PostgreSQL image supplies tar, sha256sum and the correct numeric database owner.
-  yield* db.compose([
+  yield* stack.compose([
     "run",
     "--rm",
     "--no-deps",
@@ -75,8 +81,11 @@ const archive = Effect.fnUntraced(function*(db: Runtime, directory: string, rest
   ], { timeout: "2 hours" })
 })
 
-/** @internal */
-export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State, keep?: string) {
+/**
+ * Take a verified database backup of the current slot.
+ * @internal
+ */
+export const snapshot = Effect.fnUntraced(function*(stack: Runtime, state: State, keep?: string) {
   const fs = yield* FileSystem.FileSystem
   const now = yield* Clock.currentTimeMillis
 
@@ -94,7 +103,7 @@ export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State, k
   // Retention only recognizes complete folders, so build under a name it ignores and remove it on failure.
   yield* fs.makeDirectory("backups/" + partial, { mode: 0o700 })
   yield* Effect.gen(function*() {
-    yield* archive(db, partial, false)
+    yield* archive(stack, partial, false)
     yield* write("backups/" + partial + "/state.json", state)
     yield* fs.rename("backups/" + partial, "backups/" + id)
   }).pipe(Effect.onError(() => fs.remove("backups/" + partial, { recursive: true, force: true }).pipe(Effect.orDie)))
@@ -131,13 +140,16 @@ export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State, k
  * @internal
  */
 export const restored = Effect.fnUntraced(function*(host: Host, id: string, current: Slot) {
-  const db = yield* runtime(host, current)
-  yield* archive(db, id, true)
-  yield* db.up("postgres")
-  return { current, db }
+  const stack = yield* runtime(host, current)
+  yield* archive(stack, id, true)
+  yield* stack.up("postgres")
+  return { current, stack }
 })
 
-/** @internal */
+/**
+ * The slot a backup restores to.
+ * @internal
+ */
 export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) {
   if (!/^\d{13}-[a-f0-9]{8}$/.test(id)) {
     return yield* new HostUsage({ message: "Invalid backup identifier." })
@@ -147,11 +159,11 @@ export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) 
 })
 
 /** Recover only on a blank host using the volume name from the matching encrypted kit. @internal */
-export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: string, id: string, remote = false) {
+export const recoverArchive = Effect.fnUntraced(function*(stack: Runtime, volume: string, id: string, remote = false) {
   if (!/^[a-f0-9]{64}$/.test(id)) {
     return yield* new HostUsage({ message: "Supply a full snapshot ID from archive list." })
   }
-  yield* db.compose([
+  yield* stack.compose([
     "run",
     "--rm",
     "-T",
@@ -162,9 +174,9 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
     "-ec",
     "cd /var/lib/postgresql; test -z \"$(ls -A)\" || { echo \"Recovery needs an empty database volume.\" >&2; exit 1; }; mkdir 19; chown postgres:postgres 19"
   ])
-  const files = db.project + "_files"
+  const files = stack.project + "_files"
   const manage = (script: string) =>
-    db.compose([
+    stack.compose([
       "run",
       "--rm",
       "-T",
@@ -179,7 +191,7 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
     ], { timeout: "2 hours" })
 
   yield* manage("cd /restore-files; test -z \"$(ls -A)\"; chown postgres:postgres .; chmod 700 .")
-  yield* db.compose([
+  yield* stack.compose([
     "run",
     "--rm",
     "-T",
@@ -200,8 +212,8 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
     "cd /restore-files; chown -R 1000:1000 .; find . -type d -exec chmod 0750 {} +; find . -type f -exec chmod 0640 {} +"
   )
   // Reapply volume permissions and verify the logins from the recovered kit before serving requests.
-  yield* db.up("postgres")
-  yield* db.compose(["run", "--rm", "-T", "provision"])
+  yield* stack.up("postgres")
+  yield* stack.compose(["run", "--rm", "-T", "provision"])
   const fs = yield* FileSystem.FileSystem
   yield* fs.makeDirectory("state/managed", { recursive: true, mode: 0o700 }).pipe(
     Effect.mapError(() => unwritable("state/managed"))
@@ -213,9 +225,12 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
   yield* Console.log("Verified the cluster. Confirm the old host and workers are offline before starting services.")
 })
 
-/** @internal */
+/**
+ * Enroll a recovery owner login on a restored snapshot.
+ * @internal
+ */
 export const enrollRecovery = Effect.fnUntraced(function*(
-  db: Runtime,
+  stack: Runtime,
   snapshot: string,
   username: string,
   password: Redacted.Redacted<string>
@@ -228,12 +243,12 @@ export const enrollRecovery = Effect.fnUntraced(function*(
     return yield* new RecoveryRefused({ message: "Select the newly restored workspace.", reason: "Mismatch" })
   }
 
-  yield* verifyRecoveredApp(db.project, snapshot)
+  yield* verifyRecoveredApp(stack.project, snapshot)
   const request = Redacted.make(JSON.stringify({ snapshot, username, password: Redacted.value(password) }))
   // The credentials arrive on stdin, so nothing waits on the owner and the job gets the migration deadline.
   yield* awaitDocker(
     "compose run",
-    db.composeCommand(
+    stack.composeCommand(
       ["run", "--rm", "--no-deps", "-T", "migrate", "node", "apps/server/bundle/RecoverOwner.js"],
       true,
       request
@@ -267,10 +282,10 @@ export const enrollRecovery = Effect.fnUntraced(function*(
     Effect.mapError(() => unwritable("env/infrastructure.env"))
   )
   const values = Redacted.value(yield* readEnvironment("."))
-  yield* write("state/installation.json", { project: db.project, values })
+  yield* write("state/installation.json", { project: stack.project, values })
   yield* writeText("state/managed/evidence/generation", randomUUID(), 0o644)
 
-  yield* db.compose([
+  yield* stack.compose([
     "exec",
     "-T",
     "postgres",
@@ -290,7 +305,10 @@ export const enrollRecovery = Effect.fnUntraced(function*(
   )
 })
 
-/** @internal */
+/**
+ * Prompt for a new owner login on a restored workspace.
+ * @internal
+ */
 export const recoverOwner = Effect.gen(function*() {
   const host = yield* installation
   const fs = yield* FileSystem.FileSystem
@@ -317,10 +335,10 @@ export const recoverOwner = Effect.gen(function*() {
     return yield* new RecoveryRefused({ message: "Disconnect the original host first.", reason: "Unfenced" })
   }
 
-  const db = yield* runtime(host, host.state.current)
-  yield* db.up("postgres")
-  yield* enrollRecovery(db, snapshot, username, password).pipe(
-    Effect.ensuring(db.compose(["stop", "postgres"]).pipe(Effect.orDie))
+  const stack = yield* runtime(host, host.state.current)
+  yield* stack.up("postgres")
+  yield* enrollRecovery(stack, snapshot, username, password).pipe(
+    Effect.ensuring(stack.compose(["stop", "postgres"]).pipe(Effect.orDie))
   )
 }).pipe(
   // The owner cancelled a prompt. Stop without printing a failure.

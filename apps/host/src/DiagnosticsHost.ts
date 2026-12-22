@@ -53,7 +53,10 @@ const capacity = Effect.fnUntraced(function*(postgres: string) {
     )
 })
 
-/** @internal */
+/**
+ * The reason the host cannot fit new limits, if any.
+ * @internal
+ */
 export function shortage(host: typeof Capacity.Type, next: Limits, existingMiB: number) {
   if (next.cpu > host.cores) return "The CPU limit exceeds the host's core count."
   if (next.memoryMiB > host.memoryMiB || next.memoryMiB - existingMiB > host.availableMiB - 256) {
@@ -62,13 +65,19 @@ export function shortage(host: typeof Capacity.Type, next: Limits, existingMiB: 
   if (host.freeDiskMiB < 1024) return "Free at least 1 GiB on the PostgreSQL volume before deploying."
 }
 
-/** @internal */
+/**
+ * The disk space a deployment needs for its database, in MiB.
+ * @internal
+ */
 export function deploymentSpace(databaseBytes: number) {
   // Keep room for a closed point and its verified replacement, including WAL for both copies.
   return Math.max(1024, Math.ceil(3 * databaseBytes / 1048576) + 64)
 }
 
-/** @internal */
+/**
+ * Check that the host has room for an app's next deployment.
+ * @internal
+ */
 export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id: string, site = false) {
   const path = directory(host, id)
   const current = yield* active(path)
@@ -106,7 +115,10 @@ export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id:
 const equalLimits = (a: Limits, b: Limits) =>
   a.cpu === b.cpu && a.memoryMiB === b.memoryMiB && a.connections === b.connections
 
-/** @internal */
+/**
+ * Change an app's CPU, memory and connection limits.
+ * @internal
+ */
 export const setResources = Effect.fn("Agent.setResources")(
   function*(host: OperatorHost, request: typeof ResourceRequest.Type) {
     const { id, slug, revision, expected, cpu, memoryMiB, connections } = request
@@ -192,7 +204,10 @@ const connections = Effect.fnUntraced(function*(postgres: string) {
   )
 })
 
-/** @internal */
+/**
+ * A warning when PostgreSQL connections run low, if any.
+ * @internal
+ */
 export function connectionPressure(
   budget: Pick<typeof ConnectionBudget.Type, "sessions" | "maximum" | "reserved" | "available">
 ) {
@@ -230,7 +245,10 @@ const database = Effect.fnUntraced(function*(postgres: string, name: string, lab
   return { ...decoded, name: label }
 })
 
-/** @internal */
+/**
+ * CPU and memory use by container ID.
+ * @internal
+ */
 export type Usage = ReadonlyMap<string, { readonly cpu: string; readonly memory: string }>
 
 /**
@@ -265,7 +283,10 @@ const services = Effect.fnUntraced(function*(project: string, usage: Usage) {
   return rows.map(([id, service, status]) => ({ service, status, ...usage.get(id) ?? { cpu: "—", memory: "—" } }))
 })
 
-/** @internal */
+/**
+ * Open, update and close incident episodes from the current issues.
+ * @internal
+ */
 export function updateIncidents(
   history: ReadonlyArray<Episode>,
   issues: ReadonlyMap<string, string>,
@@ -321,7 +342,10 @@ const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyM
   return history
 })
 
-/** @internal */
+/**
+ * Collect host, service and app diagnostics for Console.
+ * @internal
+ */
 export const diagnostics = Effect.fn("Agent.diagnostics")(function*(
   host: OperatorHost,
   managed: Managed,
@@ -338,8 +362,8 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(
   if (pressure) issues.set("connections", pressure)
   const databases: Array<typeof DatabaseStatus.Type> = []
   const collect = Effect.fnUntraced(function*(name: string, label = name) {
-    const db = yield* Effect.result(database(postgres, name, label))
-    if (db._tag === "Success") databases.push(db.success)
+    const probe = yield* Effect.result(database(postgres, name, label))
+    if (probe._tag === "Success") databases.push(probe.success)
     else issues.set("probe." + name.replaceAll("_", "-"), label + " diagnostics unavailable. Check PostgreSQL.")
   })
   yield* collect("workspace")

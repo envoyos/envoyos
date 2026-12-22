@@ -30,7 +30,10 @@ const unpack = Effect.fnUntraced(function*(archive: string, directory: string) {
   if (code !== 0) return yield* failed()
 })
 
-/** @internal */
+/**
+ * The Compose stack of a slot.
+ * @internal
+ */
 export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -237,5 +240,8 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   }
 })
 
-/** @internal */
+/**
+ * A slot's Compose stack.
+ * @internal
+ */
 export type Runtime = Effect.Success<ReturnType<typeof runtime>>

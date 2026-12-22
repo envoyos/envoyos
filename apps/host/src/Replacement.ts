@@ -34,7 +34,10 @@ const approval = Schema.fromJsonString(Schema.Struct({
   confirm: Schema.String
 }))
 
-/** @internal */
+/**
+ * Check an owner's recovery decision against the previewed points.
+ * @internal
+ */
 export const authorizeRecovery = Effect.fnUntraced(function*(
   text: string,
   preview: { address: string; points: typeof points.Type }
@@ -63,7 +66,10 @@ export const authorizeRecovery = Effect.fnUntraced(function*(
   }
 })
 
-/** @internal */
+/**
+ * The recovery points in a kit.
+ * @internal
+ */
 export const listPoints = Effect.fnUntraced(function*(
   kit: Redacted.Redacted<Buffer>,
   source: { manifest: string; key: string }
@@ -128,7 +134,10 @@ export const listPoints = Effect.fnUntraced(function*(
   return { address: effectiveHome(host), version: host.active.version, points: matching }
 }, Effect.scoped)
 
-/** @internal */
+/**
+ * Read a kit upload and list its recovery points.
+ * @internal
+ */
 export const inspectKit = Effect.fnUntraced(function*(
   body: Buffer,
   source: { manifest: string; key: string }
@@ -145,7 +154,10 @@ export const inspectKit = Effect.fnUntraced(function*(
   return { kit, preview }
 })
 
-/** @internal */
+/**
+ * Replace this host with the installation in a kit.
+ * @internal
+ */
 export const replaceHost = Effect.fnUntraced(function*(
   source: { manifest: string; key: string },
   kit: Redacted.Redacted<Buffer>,
@@ -157,10 +169,10 @@ export const replaceHost = Effect.fnUntraced(function*(
   if (!host.state) {
     return yield* new HostStateInvalid({ message: "The restored installation is missing.", file: "state.json" })
   }
-  const db = yield* runtime(host, host.state.current)
+  const stack = yield* runtime(host, host.state.current)
 
   // Keep the verified replacement intact but stop the project if public startup fails.
   yield* operate(host, { action: "start" }).pipe(
-    Effect.onError(() => db.compose(["stop"]).pipe(Effect.orDie))
+    Effect.onError(() => stack.compose(["stop"]).pipe(Effect.orDie))
   )
 })

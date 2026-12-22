@@ -20,7 +20,10 @@ const unexpected = () => new HostStateInvalid({ message: "Unexpected application
 const unreadable = (file: string) =>
   new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
 
-/** @internal */
+/**
+ * Send a management action for an application to the operator.
+ * @internal
+ */
 export const manageApplication = Effect.fn("Applications.manage")(
   function*(
     host: OperatorHost,

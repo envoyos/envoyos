@@ -9,7 +9,10 @@ import { randomUUID } from "node:crypto"
 import { HostStateInvalid } from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 
-/** @internal */
+/**
+ * Mark the recovery kit as out of date.
+ * @internal
+ */
 export const invalidateKit = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   yield* fs.makeDirectory("evidence", { recursive: true }).pipe(
@@ -19,7 +22,10 @@ export const invalidateKit = Effect.gen(function*() {
   yield* writeText("evidence/generation", randomUUID(), 0o644)
 })
 
-/** @internal */
+/**
+ * Whether the owner needs to save a new recovery kit.
+ * @internal
+ */
 export const kitStatus = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const saved = (yield* fs.exists("kit-saved")) ? (yield* fs.stat("kit-saved")).mtime : undefined

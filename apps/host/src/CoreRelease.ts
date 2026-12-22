@@ -36,7 +36,10 @@ const decodeFile = <S extends Schema.Top>(schema: S, file: string) =>
   }).pipe(Effect.mapError(() => unreadable(file)))
 
 // Run only after Core starts. A stopped server must not turn a completed request into a failure.
-/** @internal */
+/**
+ * Reconcile the installation's applications when any are installed.
+ * @internal
+ */
 export const reconcileApplications = Effect.fnUntraced(
   function*(host: Host) {
     if (!(yield* present("state/applications/" + host.config.project))) return
@@ -46,31 +49,49 @@ export const reconcileApplications = Effect.fnUntraced(
   Effect.catch((error) => Console.error("Skipped application reconcile:", error))
 )
 
-/** @internal */
+/**
+ * The file that holds an approved update schedule.
+ * @internal
+ */
 export const scheduleFile = "state/scheduled-update.json"
 
 const approval = Schema.Struct({ ...releaseSchedule.fields, from: Schema.String, digest: Schema.String })
 
-/** @internal */
+/**
+ * The approved update schedule, if any.
+ * @internal
+ */
 export const scheduled = Effect.gen(function*() {
   if (!(yield* present(scheduleFile))) return null
   return yield* decodeFile(approval, scheduleFile)
 })
 
-/** @internal */
+/**
+ * The last verified release check, if any.
+ * @internal
+ */
 export const lastCheck = Effect.gen(function*() {
   if (!(yield* present("checked.json"))) return null
   return yield* decodeFile(Schema.Struct({ signed: Schema.String, at: Schema.Number }), "checked.json")
 })
 
-/** @internal */
+/**
+ * The digest an owner approves to move from one release to another.
+ * @internal
+ */
 export const releaseApproval = (active: Release, next: Release) => sha256Hex(JSON.stringify([active, next]))
 
-/** @internal */
+/**
+ * Whether two releases share the same migration history.
+ * @internal
+ */
 export const sameSchema = (active: Release, prior: Release) =>
   JSON.stringify(prior.migrations) === JSON.stringify(active.migrations)
 
-/** @internal */
+/**
+ * Publish the installation's release status and a message to Console.
+ * @internal
+ */
 export const publish = Effect.fnUntraced(function*(message: string, running = false) {
   const host = yield* installation
   if (!host.active || !host.state) return
@@ -117,7 +138,10 @@ export const publish = Effect.fnUntraced(function*(message: string, running = fa
   yield* write("control/status.json", status, 0o644)
 })
 
-/** @internal */
+/**
+ * The file that holds a queued control request.
+ * @internal
+ */
 export const requestFile = "control/request.json"
 
 // Keep the queue occupied until completion and inspect the same inode we read.
@@ -177,7 +201,10 @@ const transition = Schema.Struct({
   request: Schema.NullOr(Schema.String)
 })
 
-/** @internal */
+/**
+ * Record the start of a core transition.
+ * @internal
+ */
 export const beginTransition = (entry: typeof transition.Type) => write(journal, entry)
 
 /**
@@ -192,7 +219,10 @@ export const commitSlot = Effect.fnUntraced(function*(before: State, after: Stat
   yield* retire(dropped.filter((volume) => !kept.includes(volume)), "displaced")
 })
 
-/** @internal */
+/**
+ * Remove the control request when it is still the one that was read.
+ * @internal
+ */
 export const removeRequest = Effect.fnUntraced(function*(request: string) {
   const fs = yield* FileSystem.FileSystem
 
@@ -205,7 +235,10 @@ export const removeRequest = Effect.fnUntraced(function*(request: string) {
   }).pipe(Effect.mapError(() => unwritable(requestFile)))
 })
 
-/** @internal */
+/**
+ * Clear the transition journal and the request that started it.
+ * @internal
+ */
 export const finishTransition = Effect.fnUntraced(function*(request: string | null) {
   const fs = yield* FileSystem.FileSystem
 
@@ -213,15 +246,18 @@ export const finishTransition = Effect.fnUntraced(function*(request: string | nu
   yield* fs.remove(journal).pipe(Effect.mapError(() => unwritable(journal)))
 })
 
-/** @internal */
+/**
+ * Resume or roll back an interrupted core transition, and report whether one ran.
+ * @internal
+ */
 export const resumeCore = Effect.fnUntraced(function*(host: Host) {
   if (!host.state || !host.active || !(yield* present(journal))) return false
 
   const entry = yield* decodeFile(transition, journal)
-  const db = yield* runtime(host, host.state.current)
+  const stack = yield* runtime(host, host.state.current)
 
   // Only state.json commits a cutover. Never replay migrations, even if the request survived.
-  yield* db.start
+  yield* stack.start
   yield* reconcileApplications(host)
   if (entry.action === "update" && host.active.version !== entry.version) {
     yield* write("state/failed-update.json", { version: entry.version, at: yield* Clock.currentTimeMillis })

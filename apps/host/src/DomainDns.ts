@@ -21,7 +21,10 @@ const record = Schema.Struct({
   modified_on: Schema.String
 })
 
-/** @internal */
+/**
+ * One DNS record change, with the record it replaces.
+ * @internal
+ */
 export const DnsEdit = Schema.Struct({
   before: Schema.NullOr(record),
   name: Schema.String,
@@ -38,7 +41,10 @@ const envelope = Schema.Struct({ success: Schema.Boolean, result: Schema.Unknown
 const api = "https://api.cloudflare.com/client/v4"
 const denied = "Cloudflare refused the request. Check the zone ID and a token with DNS Edit limited to this zone."
 
-/** @internal */
+/**
+ * A DNS client for a Cloudflare zone.
+ * @internal
+ */
 export function cloudflare(credentials: Redacted.Redacted<Credentials>) {
   const send = Effect.fnUntraced(function*(path: string, method = "GET", body?: object) {
     const { zone, token } = Redacted.value(credentials)
@@ -96,7 +102,10 @@ type Client = ReturnType<typeof cloudflare>
 const matches = (row: RecordValue, edit: Omit<Edit, "before">) =>
   row.type === edit.type && row.name === edit.name && row.content === edit.content && row.proxied === edit.proxied
 
-/** @internal */
+/**
+ * The DNS changes the address needs for its host names.
+ * @internal
+ */
 export const reviewDns = Effect.fnUntraced(function*(client: Client, address: Address, labels: ReadonlyArray<string>) {
   const changes: Array<Edit> = []
   for (const target of recordsFor(address, labels)) {
@@ -113,7 +122,10 @@ export const reviewDns = Effect.fnUntraced(function*(client: Client, address: Ad
   return changes
 })
 
-/** @internal */
+/**
+ * Apply or roll back DNS changes, tagging each record with the operation.
+ * @internal
+ */
 export const reconcileDns = Effect.fnUntraced(
   function*(client: Client, operation: string, changes: ReadonlyArray<Edit>, rollback: boolean) {
     const comment = "EnvoyOS " + operation
@@ -153,7 +165,10 @@ export const reconcileDns = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * The DNS problem for a name, if its addresses do not match the target.
+ * @internal
+ */
 export function addressIssue(name: string, addresses: ReadonlyArray<string>, target: string) {
   if (!addresses.length) return "Waiting for DNS for " + name + ". Check the record and split DNS on the host."
   const normal = (ip: string) => isIP(ip) === 6 ? new URL("http://[" + ip + "]").hostname : ip
@@ -162,7 +177,10 @@ export function addressIssue(name: string, addresses: ReadonlyArray<string>, tar
   }
 }
 
-/** @internal */
+/**
+ * Check that every host name resolves to the expected address.
+ * @internal
+ */
 export const checkDns = Effect.fnUntraced(function*(address: Address, labels: ReadonlyArray<string>, sample: string) {
   const names = hostsFor(address, labels)
   if (address.wildcard) names.push(sample + "." + address.domain)

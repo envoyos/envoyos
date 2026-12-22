@@ -26,7 +26,10 @@ import { write, writeText } from "./Installation.ts"
 import { listed, stateFiles } from "./ManagedApps.ts"
 import { directory } from "./PointRecords.ts"
 
-/** @internal */
+/**
+ * Inspect every managed app and return the rows, issues and free connection slots.
+ * @internal
+ */
 export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, usage: Usage) {
   const fs = yield* stateFiles
   const postgres = yield* host.postgres

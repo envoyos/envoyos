@@ -13,7 +13,10 @@ import { staticFiles } from "./StaticBundle.ts"
 
 const directory = (app: Deployment) => "/tmp/" + workload(app) + "-" + sha256Hex(app.image + ":" + app.version)
 
-/** @internal */
+/**
+ * Check that a static app's files are live on the edge.
+ * @internal
+ */
 export const staticReady = (edge: string, app: Deployment) =>
   docker([
     "exec",
@@ -26,10 +29,16 @@ export const staticReady = (edge: string, app: Deployment) =>
     "/tmp/routes/" + workload(app) + ".caddy"
   ]).pipe(Effect.isSuccess)
 
-/** @internal */
+/**
+ * Remove a static app's files from the edge.
+ * @internal
+ */
 export const removeStatic = (edge: string, app: Deployment) => docker(["exec", edge, "rm", "-rf", directory(app)])
 
-/** @internal */
+/**
+ * Copy a static app's files onto the edge.
+ * @internal
+ */
 export const stageStatic = Effect.fn("Applications.stageStatic")(
   function*(edge: string, app: Deployment, pending = false) {
     const fs = yield* FileSystem.FileSystem

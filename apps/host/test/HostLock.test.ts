@@ -1,3 +1,6 @@
+/**
+ * Tests that the host lock reclaims a stale holder and honors a live one.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"

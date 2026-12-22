@@ -45,9 +45,9 @@ export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(fu
     return yield* new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
   }
 
-  const db = yield* runtime(host, host.state.current)
+  const stack = yield* runtime(host, host.state.current)
 
-  return yield* db.compose(["exec", "-T", "server", "node", "apps/server/bundle/Operator.js", ...args])
+  return yield* stack.compose(["exec", "-T", "server", "node", "apps/server/bundle/Operator.js", ...args])
 }))
 
 const withConsoleKit = Effect.fnUntraced(function*<A, E, R>(
@@ -166,10 +166,10 @@ export const hostCommands = [
           next: "Recover to a blank host before restoring files."
         })
       }
-      const db = yield* runtime(host, host.state.current)
+      const stack = yield* runtime(host, host.state.current)
       const fields = ["ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]
         .flatMap((key) => ["-e", "RESTORE_OBJECT_" + key])
-      yield* db.compose(["run", "--rm", "--no-deps", "-T", ...fields, "backup", "backup", "publish-files"], {
+      yield* stack.compose(["run", "--rm", "--no-deps", "-T", ...fields, "backup", "backup", "publish-files"], {
         timeout: "2 hours"
       })
     }))),
@@ -333,7 +333,10 @@ const deployApp = (action: "install" | "update") =>
     Command.withDescription("Review with --plan. Confirm with --apply <approval> --publisher <fingerprint>.")
   )
 
-/** @internal */
+/**
+ * Commands that manage applications on this host.
+ * @internal
+ */
 export const applicationCommands = [
   ...authorCommands,
   Command.make(

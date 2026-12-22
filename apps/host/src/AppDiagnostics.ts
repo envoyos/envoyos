@@ -32,7 +32,10 @@ const attempts = Effect.fnUntraced(function*(path: string) {
     : { count: 0, next: 0 }
 })
 
-/** @internal */
+/**
+ * Restart a stopped app container within its restart budget and report whether it runs.
+ * @internal
+ */
 export const restartStopped = Effect.fn("Agent.restartStopped")(
   function*(host: OperatorHost, dir: string, app: Deployment) {
     const file = directory(host, app.id) + "/restarts.json"
@@ -57,7 +60,10 @@ const readSample = Effect.fnUntraced(
   Effect.orElseSucceed(() => undefined)
 )
 
-/** @internal */
+/**
+ * Inspect one managed app and record any issue Console should show.
+ * @internal
+ */
 export const inspectApp = Effect.fnUntraced(function*(
   host: OperatorHost,
   app: typeof Managed.Type,

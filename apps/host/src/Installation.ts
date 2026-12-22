@@ -40,12 +40,18 @@ export const volumeName = Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}
 
 const slot = Schema.Struct({ signed: Schema.String, volume: volumeName })
 
-/** @internal */
+/**
+ * A release and database volume pair.
+ * @internal
+ */
 export type Slot = typeof slot.Type
 
 const journal = Schema.Struct({ current: slot, previous: Schema.NullOr(slot) })
 
-/** @internal */
+/**
+ * The current slot and the one before it.
+ * @internal
+ */
 export type State = typeof journal.Type
 
 /**
@@ -77,7 +83,10 @@ export const writeText = Effect.fnUntraced(function*(file: string, value: string
   }).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot write " + file + ".", file })))
 })
 
-/** @internal */
+/**
+ * Write a JSON state file atomically.
+ * @internal
+ */
 export const write = (file: string, value: unknown, mode = 0o600) =>
   writeText(file, JSON.stringify(value, null, 2) + "\n", mode)
 
@@ -215,7 +224,10 @@ export const initialize = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Load the installation's configuration, state and release verifier.
+ * @internal
+ */
 export const installation = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const unreadable = (file: string) =>
@@ -262,15 +274,24 @@ export const installation = Effect.gen(function*() {
   return { ...deployment, verify, read, state, validate, active, ...(address ? { address } : {}) }
 })
 
-/** @internal */
+/**
+ * The home host name of the installation.
+ * @internal
+ */
 export function effectiveHome(host: Host) {
   return host.address ? hostsFor(host.address)[0]! : host.home
 }
 
-/** @internal */
+/**
+ * The loaded installation.
+ * @internal
+ */
 export type Host = Effect.Success<typeof installation>
 
-/** @internal */
+/**
+ * The reason a release cannot replace the active one, if any.
+ * @internal
+ */
 export function upgradeProblem(active: Release, next: Release) {
   if (compareVersions(next.version, active.version) < 0) {
     return "Older channel release. Use rollback for compatible versions."
@@ -283,7 +304,10 @@ export function upgradeProblem(active: Release, next: Release) {
   }
 }
 
-/** @internal */
+/**
+ * Download a file of at most `max` bytes.
+ * @internal
+ */
 export const download = Effect.fnUntraced(function*(url: string, max: number) {
   const unavailable = (status?: number) =>
     new RemoteUnavailable({ message: "The release download from " + url + " failed.", url, status })
@@ -313,7 +337,10 @@ export const download = Effect.fnUntraced(function*(url: string, max: number) {
   return Buffer.concat(chunks)
 })
 
-/** @internal */
+/**
+ * Download and verify the channel's current release.
+ * @internal
+ */
 export const candidate = Effect.fnUntraced(function*(host: Host) {
   const { feed, channel } = host.config
   const signed = (yield* download(feed.replace(/\/$/, "") + "/" + channel + ".json", 1024 * 1024)).toString()

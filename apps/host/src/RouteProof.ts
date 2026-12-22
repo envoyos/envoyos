@@ -26,7 +26,10 @@ const localProbe = `
   req.on("error", () => process.exit(1))
 `
 
-/** @internal */
+/**
+ * The route label of a managed app origin, or nothing when the origin is not allowed.
+ * @internal
+ */
 export function managedLabel(domain: string, origin: string) {
   const label = origin.slice(8).split(".")[0]
   return label && Schema.is(Release.fields.manifest.fields.id)(label) &&
@@ -36,7 +39,10 @@ export function managedLabel(domain: string, origin: string) {
     : undefined
 }
 
-/** @internal */
+/**
+ * Prove that the edge serves the named routes.
+ * @internal
+ */
 export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
   host: OperatorHost,
   names: ReadonlyArray<string>
@@ -118,7 +124,10 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
   )
 })
 
-/** @internal */
+/**
+ * Prove that an unused app origin can route through this host.
+ * @internal
+ */
 export const proveApp = Effect.fnUntraced(function*(host: OperatorHost, origin: string) {
   if (!host.managed || !managedLabel(host.domain, origin)) {
     return yield* new HostUsage({ message: "Choose an unused app subdomain." })

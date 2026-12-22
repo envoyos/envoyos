@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Effect, FileSystem, Schema } from "effect"
+
 import { attach, type Deployment, poolProblem, resourceLimits, runCompose } from "./AppCompose.ts"
 import { databaseName } from "./AppDatabase.ts"
 import type { OperatorHost } from "./AppOperator.ts"
@@ -16,7 +17,10 @@ const compose = Schema.fromJsonString(Schema.Struct({
   services: Schema.Struct({ app: Schema.Struct({ environment: Schema.Struct({ DATABASE_POOL_MAX: Schema.String }) }) })
 }))
 
-/** @internal */
+/**
+ * Check that the app's release matches its record and its pool fits the connection budget.
+ * @internal
+ */
 export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: string, app: Deployment, staged?: number) {
   const fs = yield* FileSystem.FileSystem
   const { release } = yield* readSigned(dir + "/release.json")
@@ -49,7 +53,10 @@ export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: str
   }
 })
 
-/** @internal */
+/**
+ * Start the app's containers, waiting up to `seconds`, and route a managed app.
+ * @internal
+ */
 export const activate = Effect.fnUntraced(
   function*(host: OperatorHost, dir: string, app: Deployment, seconds: number, pending = false) {
     if (app.managed) yield* route(host, app, "prepare")
@@ -70,7 +77,10 @@ export const activate = Effect.fnUntraced(
   }
 )
 
-/** @internal */
+/**
+ * Start an app: static apps get a route, others a verified pool and running containers.
+ * @internal
+ */
 export const start = Effect.fnUntraced(
   function*(host: OperatorHost, dir: string, app: Deployment, staged?: number, pending = false) {
     if (app.static) return yield* route(host, app, pending ? "probe" : true)

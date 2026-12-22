@@ -21,7 +21,10 @@ const rejection = {
   Incompatible: "The application release targets an unsupported API or schema. Use a release built for this platform."
 } as const
 
-/** @internal */
+/**
+ * Read and verify a signed application release file.
+ * @internal
+ */
 export const readSigned = Effect.fn("Applications.readSigned")(function*(path: string) {
   const fs = yield* FileSystem.FileSystem
   const stat = yield* fs.stat(path).pipe(
@@ -61,7 +64,10 @@ const signDescriptor = (descriptor: string, pem: string) => Effect.try({
   catch: () => new HostUsage({ message: "Provide an Ed25519 private signing key." })
 })
 
-/** @internal */
+/**
+ * Sign an application release with a publisher key.
+ * @internal
+ */
 export const signRelease = Effect.fn("Applications.sign")(
   function*(
     manifest: typeof Release.Type["manifest"],
@@ -120,7 +126,10 @@ const writeNew = (fs: FileSystem.FileSystem, file: string, text: string, mode?: 
     )
   )
 
-/** @internal */
+/**
+ * Commands for publishers who sign tool releases.
+ * @internal
+ */
 export const authorCommands = [
   Command.make(
     "sign-tools",

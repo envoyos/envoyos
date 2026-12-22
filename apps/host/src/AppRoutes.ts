@@ -12,11 +12,17 @@ import { HostStateInvalid } from "./HostError.ts"
 import { managedLabel } from "./RouteProof.ts"
 import { removeStatic, stageStatic, staticReady } from "./StaticApp.ts"
 
-/** @internal */
+/**
+ * The shell command that reloads the edge Caddy configuration.
+ * @internal
+ */
 export const reload =
   "export HOME_HOST=\"${OS_HOME_SUBDOMAIN:+home.}$OS_DOMAIN\"; caddy reload --address unix//tmp/control.sock --config /tmp/edge.caddy --adapter caddyfile"
 
-/** @internal */
+/**
+ * The ID of the app's container.
+ * @internal
+ */
 export const container = Effect.fnUntraced(function*(app: Deployment, all = false) {
   const output = yield* composeService(workload(app), "app", { all })
   if (!/^[0-9a-f]{64}$/.test(output)) {
@@ -41,7 +47,10 @@ const publish = Effect.fnUntraced(function*(edge: string, path: string, config: 
 })
 
 // Each installation has a separate internal bridge. A different bridge cannot use this virtual host.
-/** @internal */
+/**
+ * The Caddy gateway block that lets an app's subnet reach the exchange endpoints.
+ * @internal
+ */
 export function gateway(address: string, subnet: string, domain: string) {
   return `http://${address}:8081 {
   @exchange {
@@ -71,7 +80,10 @@ export function gateway(address: string, subnet: string, domain: string) {
 `
 }
 
-/** @internal */
+/**
+ * Publish, prepare, probe or withdraw the edge route of an app.
+ * @internal
+ */
 export const route = Effect.fn("Host.route")(
   function*(host: OperatorHost, app: Deployment, enabled: boolean | "prepare" | "probe") {
     const label = managedLabel(host.domain, app.origin)

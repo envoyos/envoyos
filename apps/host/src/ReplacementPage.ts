@@ -4,7 +4,10 @@
  * @since 0.0.1
  */
 
-/** @internal */
+/**
+ * The recovery page markup.
+ * @internal
+ */
 export const page = `<!doctype html>
 <html lang="en">
 <head>
@@ -47,7 +50,10 @@ export const page = `<!doctype html>
 <p id="error" role="alert"></p>
 </main></body></html>`
 
-/** @internal */
+/**
+ * The recovery page styles.
+ * @internal
+ */
 export const stylesheet = `
 :root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif;background:light-dark(#f5f6fa,#141622);color:light-dark(#191c2a,#ededf4)}
 body{margin:0;padding:clamp(12px,5vw,64px) 12px}
@@ -65,7 +71,10 @@ ul{padding-left:1.25em}code{font-size:.8rem}
 #error{color:light-dark(#ab1825,#ffa5ae)}:empty:is(#progress,#error){display:none}
 `
 
-/** @internal */
+/**
+ * The recovery page script.
+ * @internal
+ */
 export const script = `
 "use strict"
 const node = id => document.getElementById(id)

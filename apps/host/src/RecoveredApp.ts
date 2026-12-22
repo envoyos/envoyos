@@ -116,7 +116,10 @@ PORT=4100
   )
 }, Effect.scoped)
 
-/** @internal */
+/**
+ * Check that a recovered application's database matches its snapshot.
+ * @internal
+ */
 export const verifyRecoveredApp = Effect.fnUntraced(function*(project: string, snapshot: string, dokploy = false) {
   if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !/^[a-f0-9]{64}$/.test(snapshot)) {
     return yield* new RecoveryRefused({ message: "Invalid recovery project or snapshot.", reason: "Mismatch" })

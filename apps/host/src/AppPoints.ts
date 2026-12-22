@@ -17,7 +17,10 @@ import { restoreApp } from "./RestoreApp.ts"
 
 export { beforeUpdate, points, purgePoints, rollbackUpdate } from "./PointRecords.ts"
 
-/** @internal */
+/**
+ * Run a recovery point request for an application.
+ * @internal
+ */
 export const runPoint = Effect.fn("Agent.runPoint")(
   function*<E = never>(
     host: OperatorHost,

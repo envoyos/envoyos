@@ -1,3 +1,6 @@
+/**
+ * Tests domain changes: DNS review and rollback, the private domain journal and the listener containers.
+ */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"

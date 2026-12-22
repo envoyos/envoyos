@@ -21,15 +21,21 @@ const minutesOf = (key: string): number => {
 }
 
 /**
- * Format minutes after midnight on a 12-hour clock.
+ * The clock times are named on: `"h23"` reads "21:30", `"h12"` reads "9:30 PM".
  * @stability unstable
- * @category formatting
  * @since 0.0.1
  */
-export const twelveHour = (minutes: number): string => {
-  const hours = Math.floor(minutes / 60)
-  const shown = hours % 12 === 0 ? 12 : hours % 12
-  return `${shown}:${String(minutes % 60).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`
+export type HourCycle = "h23" | "h12"
+
+// Minutes after midnight as a UTC instant, so the formatter never shifts them by the viewer's zone.
+const clock = (hourCycle: HourCycle, minute: boolean) => {
+  const format = new Intl.DateTimeFormat(undefined, {
+    hour: hourCycle === "h23" ? "2-digit" : "numeric",
+    ...(minute ? { minute: "2-digit" } : {}),
+    hourCycle,
+    timeZone: "UTC"
+  })
+  return (minutes: number) => format.format(minutes * 60_000)
 }
 
 /**
@@ -48,6 +54,8 @@ export interface TimePickerProps {
   readonly isDisabled?: (minutes: number) => boolean
   /** How good each time is, 0 to 1: a short bar beside each time, fuller for the better ones. */
   readonly shading?: (minutes: number) => number
+  /** The clock times are named on. 24-hour by default. */
+  readonly hourCycle?: HourCycle
   readonly placeholder?: string
   readonly size?: SelectTriggerProps["size"]
   readonly disabled?: boolean
@@ -65,11 +73,11 @@ function Shade({ share }: { readonly share: number }) {
   )
 }
 
-const hours = Array.from({ length: 24 }, (_, hour) => twelveHour(hour * 60).replace(":00", ""))
 const minutes = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0"))
 
 /**
- * A time of day from a list, on a 12-hour clock ("9:30 PM"), every `step` minutes (15 by default). Times
+ * A time of day from a list, on a 24-hour clock ("21:30") unless `hourCycle` says otherwise, every `step` minutes (15
+ * by default). A value between steps is listed too, so it shows as chosen. Times
  * `isDisabled` refuses stay in the list, dimmed, so the day's shape doesn't shift. A popover on desktop, a sheet on
  * small touch screens. With `shading`, each time has a short bar saying how good it is.
  * A one-minute step without restrictions or shading uses separate hour and minute fields.
@@ -83,6 +91,7 @@ export function TimePicker({
   step,
   isDisabled,
   shading,
+  hourCycle = "h23",
   placeholder = "Time",
   size,
   disabled,
@@ -92,24 +101,32 @@ export function TimePicker({
   const interval = step !== undefined && Number.isSafeInteger(step) && step > 0 ? step : 15
   // Keep 1,440 options out of the menu unless each time needs its own availability.
   const split = interval === 1 && !isDisabled && !shading
-  const times = useMemo(
-    () => split ? [] : Array.from({ length: Math.ceil(DAY_MINUTES / interval) }, (_, index) => index * interval),
-    [interval, split]
-  )
+  // Minutes past the end of the day wrap to the next one, so 1440 reads as midnight, not 24:00.
+  const current = value === null ? null : (value % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES
+  const named = useMemo(() => clock(hourCycle, true), [hourCycle])
+  const hours = useMemo(() => {
+    const hour = clock(hourCycle, false)
+    return Array.from({ length: 24 }, (_, index) => hour(index * 60))
+  }, [hourCycle])
+  const times = useMemo(() => {
+    if (split) return []
+    const grid = Array.from({ length: Math.ceil(DAY_MINUTES / interval) }, (_, index) => index * interval)
+    return current === null || current % interval === 0 ? grid : [...grid, current].sort((a, b) => a - b)
+  }, [current, interval, split])
   const change = useCallback((key: string | null) => {
     if (key !== null) onValueChange(minutesOf(key))
   }, [onValueChange])
 
   if (split) {
-    const hour = Math.floor((value ?? 0) / 60)
-    const minute = (value ?? 0) % 60
+    const hour = Math.floor((current ?? 0) / 60)
+    const minute = (current ?? 0) % 60
 
     return (
       <div role="group" aria-label={label} className={cn("grid grid-cols-2 gap-1.5 tabular-nums", className)}>
         <Select<string>
           presentation="auto"
           disabled={!!disabled}
-          value={value === null ? null : String(hour)}
+          value={current === null ? null : String(hour)}
           onValueChange={(next) => {
             if (next !== null) onValueChange(Number(next) * 60 + minute)
           }}
@@ -122,7 +139,7 @@ export function TimePicker({
         <Select<string>
           presentation="auto"
           disabled={!!disabled}
-          value={value === null ? null : String(minute)}
+          value={current === null ? null : String(minute)}
           onValueChange={(next) => {
             if (next !== null) onValueChange(hour * 60 + Number(next))
           }}
@@ -140,7 +157,7 @@ export function TimePicker({
 
   return (
     <Select<string>
-      value={value === null ? null : keyOf(value)}
+      value={current === null ? null : keyOf(current)}
       onValueChange={change}
       presentation="auto"
       {...(disabled === undefined ? {} : { disabled })}
@@ -156,13 +173,13 @@ export function TimePicker({
           <SelectItem
             key={minutes}
             value={keyOf(minutes)}
-            label={twelveHour(minutes)}
+            label={named(minutes)}
             disabled={isDisabled?.(minutes) ?? false}
             className="tabular"
           >
-            {shading === undefined ? twelveHour(minutes) : (
+            {shading === undefined ? named(minutes) : (
               <span className="flex items-center gap-3">
-                {twelveHour(minutes)}
+                {named(minutes)}
                 <Shade share={shading(minutes)} />
               </span>
             )}

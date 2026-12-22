@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react"
 
 import { ClockIcon } from "@envoyos/ui/icons"
-import { TimePicker, twelveHour } from "@envoyos/ui/time-picker"
+import { TimePicker } from "@envoyos/ui/time-picker"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
@@ -10,12 +10,20 @@ export const meta: PageMeta = {
   title: "Time picker",
   group: "Forms",
   order: 19,
-  lead: "Pick a time of day on a 12-hour clock, every quarter hour.",
+  lead: "Pick a time of day on a 24-hour clock, or a 12-hour one, every quarter hour.",
   uses: ["@ui-sdk/react/select"]
 }
 
-// Office hours, as an example of times that can't be chosen: before 9:00 AM and from 6:00 PM.
+// Office hours, as an example of times that can't be chosen: before 09:00 and from 18:00.
 const outsideHours = (minutes: number) => minutes < 9 * 60 || minutes >= 18 * 60
+
+const clock = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC"
+})
+const named = (minutes: number) => clock.format(minutes * 60_000)
 
 function Readout({ children }: { readonly children: string }) {
   return (
@@ -32,7 +40,7 @@ function Reminder() {
   return (
     <div className="flex w-56 flex-col items-center gap-4">
       <TimePicker value={time} onValueChange={change} aria-label="Reminder time" className="w-full" />
-      <Readout>{time === null ? "No time yet" : `Reminder at ${twelveHour(time)}`}</Readout>
+      <Readout>{time === null ? "No time yet" : `Reminder at ${named(time)}`}</Readout>
     </div>
   )
 }
@@ -56,7 +64,7 @@ function OfficeHours() {
         aria-label="Call time"
         className="w-full"
       />
-      <Readout>{time === null ? "9:00 AM to 6:00 PM" : `Call at ${twelveHour(time)}`}</Readout>
+      <Readout>{time === null ? "09:00 to 18:00" : `Call at ${named(time)}`}</Readout>
     </div>
   )
 }
@@ -80,6 +88,12 @@ const PROPS = [
     name: "shading",
     type: "(minutes) => number",
     description: "Returns a value from 0 to 1 for the bar beside each time."
+  },
+  {
+    name: "hourCycle",
+    type: "\"h23\" | \"h12\"",
+    default: "\"h23\"",
+    description: "The clock times are named on: \"21:30\" or \"9:30 PM\"."
   },
   { name: "placeholder", type: "string", default: "\"Time\"", description: "Shown before a time is chosen." },
   { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "The field's height." }

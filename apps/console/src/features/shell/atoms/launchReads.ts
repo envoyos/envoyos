@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ConsoleShell } from "@envoyos/api/Dashboard"
+import type { ConsoleShell } from "@envoyos/api/Overview"
 import { AsyncResult, type Atom } from "effect/reactivity"
 
 import { unreadTotalAtom } from "../../activity/atoms/inbox.ts"

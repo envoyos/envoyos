@@ -45,7 +45,6 @@ const dashboard = HttpApiBuilder.group(HomeApi, "dashboard", (handlers) =>
 
       return goalSnapshot(yield* world, notebook)
     }),
-    overviewSummary: () => unsimulated("dashboard", "overviewSummary"),
     runOrigin: () => unsimulated("dashboard", "runOrigin"),
     storage: () => unsimulated("dashboard", "storage"),
     uploads: () => unsimulated("dashboard", "uploads"),

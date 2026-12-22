@@ -4,9 +4,12 @@
  * @since 0.0.1
  */
 import * as Reports from "@envoyos/ai/Reports"
-import type { OverviewSummary } from "@envoyos/api/Dashboard"
+import { overview, type OverviewSummary } from "@envoyos/api/Overview"
 import { externalReports } from "@envoyos/recovery/External"
 import { Clock, Effect } from "effect"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
 
 import { ownerPrincipal } from "../integrations/Principal.ts"
 
@@ -43,3 +46,21 @@ export const overviewSummary = Effect.fn("Overview.summary")(function*(apps: Rea
 
   return { spend, backups } satisfies typeof OverviewSummary.Type
 })
+
+/**
+ * The Console overview's summary read. `OwnerSession` admits the request.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export function overviewRoutes(config: ServerConfig) {
+  const apps = config.apps.map((app) => app.id)
+
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("workspace").add(overview),
+    "overview",
+    (handlers) => handlers.handle("summary", () => overviewSummary(apps))
+  )
+
+  return { group: overview, layer }
+}

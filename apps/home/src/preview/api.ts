@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { dashboard, dashboardBootstrap } from "@envoyos/api/Dashboard"
+import { dashboard } from "@envoyos/api/Dashboard"
 import { identityAccount, identityCeremony, identityOwner } from "@envoyos/api/Identity"
+import { dashboardBootstrap } from "@envoyos/api/Overview"
 import { HttpApi } from "effect/http-api"
 
 /**

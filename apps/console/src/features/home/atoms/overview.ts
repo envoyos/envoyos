@@ -34,7 +34,7 @@ export const overviewAtom = Atom.family((since: View["since"]) =>
  * @category queries
  * @since 0.0.1
  */
-export const overviewSummaryAtom = EnvoyosApiClient.query("dashboard", "overviewSummary", {
+export const overviewSummaryAtom = EnvoyosApiClient.query("overview", "summary", {
   reactivityKeys: [...queryKeys.usage.list, ...queryKeys.recovery.list],
   timeToLive: "1 minute"
 })

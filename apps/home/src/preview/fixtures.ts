@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { dashboard, DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Dashboard"
+import type { dashboard } from "@envoyos/api/Dashboard"
+import type { DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Overview"
 import { previewOrigin } from "@envoyos/client/Connection"
 import type * as Testing from "@envoyos/preview/Testing"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"

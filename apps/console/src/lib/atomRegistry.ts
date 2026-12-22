@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
-import { ConsoleShell } from "@envoyos/api/Dashboard"
+import { ConsoleShell } from "@envoyos/api/Overview"
 import { apiConnectionAtom, type LiveConnection, type PreviewConnection } from "@envoyos/client/Connection"
 import { createRuntime } from "@envoyos/react/Runtime"
 import * as Requests from "@envoyos/telemetry-browser/Requests"

@@ -32,6 +32,7 @@ import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
 import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { installationRoutes } from "../modules/system/Installations.ts"
+import { overviewRoutes } from "../modules/system/OverviewSummary.ts"
 import { browserTelemetry, shareTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRelayRoutes, webhookRoutes } from "../modules/webhooks/Http.ts"
@@ -66,6 +67,7 @@ export const apiContract = (config: ServerConfig) => {
     installationRoutes(ids),
     dashboardBootstrapRoutes(config),
     dashboardRoutes(config),
+    overviewRoutes(config),
     telemetryRoutes(ids),
     recoveryRoutes(ids),
     // Console and Home report under the system surface, whose session cookie both hold.

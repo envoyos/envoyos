@@ -7,6 +7,7 @@
  */
 import { accessPageSize } from "@envoyos/api/Access"
 import type { dashboard } from "@envoyos/api/Dashboard"
+import type { overview } from "@envoyos/api/Overview"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
@@ -61,10 +62,6 @@ export const dashboardFixtures = {
         draining: machine.draining
       }))
     }),
-    overviewSummary: (world) => ({
-      spend: thirtyDayUsage(world.intelligence.costs).spend,
-      backups: world.data.recovery
-    }),
     // Domain B: execution, activity, access and data
     storage: (world) => cursorPage(world.data.allocations, undefined, 100, byId),
     uploads: (world) => cursorPage(listedUploads(world.data), undefined, 100, uploadCursor),
@@ -75,8 +72,14 @@ export const dashboardFixtures = {
     accessCredentials: (world) => accessPage(world.access.credentials),
     accessShares: (world) => accessPage(world.access.shares),
     accessAudit: (world) => accessPage(world.access.audit)
+  },
+  overview: {
+    summary: (world) => ({
+      spend: thirtyDayUsage(world.intelligence.costs).spend,
+      backups: world.data.recovery
+    })
   }
-} satisfies Testing.Fixtures<typeof dashboard, World>
+} satisfies Testing.Fixtures<typeof dashboard | typeof overview, World>
 
 /**
  * The `dashboard` handlers.
@@ -90,7 +93,6 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
     // Console renders no Home widgets. Home's preview answers this with its own snapshots.
     widget: () => Effect.succeed(null),
     home: () => Effect.map(world, dashboardFixtures.dashboard.home),
-    overviewSummary: () => Effect.map(world, dashboardFixtures.dashboard.overviewSummary),
 
     // Domain B: execution, activity, access and data
     // The trace that started a run is the one its id spells, as the event stream records it.
@@ -136,3 +138,15 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
       return accessPage((yield* world).access.audit, query.before)
     })
   }))
+
+/**
+ * The `overview` handlers.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const overviewGroup = HttpApiBuilder.group(
+  EnvoyosApi,
+  "overview",
+  (handlers) => handlers.handle("summary", () => Effect.map(world, dashboardFixtures.overview.summary))
+)

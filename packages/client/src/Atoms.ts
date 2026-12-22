@@ -14,6 +14,7 @@ import { intelligence } from "@envoyos/api/Intelligence"
 import { machines } from "@envoyos/api/Machines"
 import { mcp } from "@envoyos/api/Mcp"
 import { notifications } from "@envoyos/api/Notifications"
+import { overview } from "@envoyos/api/Overview"
 import { recovery } from "@envoyos/api/Recovery"
 import { schedules } from "@envoyos/api/Schedules"
 import { telemetry } from "@envoyos/api/Telemetry"
@@ -34,6 +35,7 @@ import * as Connection from "./Connection.ts"
 export const EnvoyosApi = HttpApi.make("workspace").add(
   system,
   dashboard,
+  overview,
   execution,
   events,
   schedules,

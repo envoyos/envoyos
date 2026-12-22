@@ -15,7 +15,8 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
-import { dashboardBootstrapRoutes, dashboardRoutes } from "../../src/modules/system/Dashboard.ts"
+import { dashboardBootstrapRoutes } from "../../src/modules/system/Dashboard.ts"
+import { overviewRoutes } from "../../src/modules/system/OverviewSummary.ts"
 import { freshSignIn, memberSession, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -31,10 +32,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) =>
       )
       const apps = config.apps.map((app) => app.id)
       const bootstrap = dashboardBootstrapRoutes(config)
-      const dashboard = dashboardRoutes(config)
+      const overview = overviewRoutes(config)
       const server = HttpRouter.serve(
-        HttpApiBuilder.layer(HttpApi.make("workspace").add(bootstrap.group, dashboard.group)).pipe(
-          Layer.provide([bootstrap.layer, dashboard.layer]),
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(bootstrap.group, overview.group)).pipe(
+          Layer.provide([bootstrap.layer, overview.layer]),
           Layer.provide([memberSession(apps), ownerSession(apps), freshSignIn])
         ),
         { disableListenLog: true, disableLogger: true }

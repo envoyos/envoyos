@@ -5,7 +5,7 @@
  */
 import * as Connections from "@envoyos/ai/Connections"
 import { SystemBootstrap } from "@envoyos/api/Bootstrap"
-import type { ConsoleShell } from "@envoyos/api/Dashboard"
+import type { ConsoleShell } from "@envoyos/api/Overview"
 import { SessionActor } from "@envoyos/api/Security"
 import { guestLauncher } from "@envoyos/applications/Access"
 import { inventory } from "@envoyos/applications/Registry"

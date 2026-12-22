@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { dashboard, dashboardBootstrap } from "@envoyos/api/Dashboard"
+import { dashboard } from "@envoyos/api/Dashboard"
+import { dashboardBootstrap } from "@envoyos/api/Overview"
 import { Conflict, listActive, visible, withInstalled } from "@envoyos/applications/Registry"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
@@ -35,7 +36,6 @@ import {
 } from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
 import * as SystemFailure from "./Failure.ts"
-import { overviewSummary } from "./OverviewSummary.ts"
 import { widgetResult } from "./Widgets.ts"
 
 const failure = Failure.declare((error) => SystemFailure.registry(error) ?? WorkflowsFailure.job(error))
@@ -158,8 +158,6 @@ export function dashboardRoutes(config: ServerConfig) {
             }
           })
         ).pipe(failure),
-
-      overviewSummary: () => overviewSummary(apps).pipe(failure),
 
       runOrigin: ({ params }) =>
         transact(

@@ -85,7 +85,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
               format: 1,
               capabilities: { required: grants, optional: [] },
               jobs: [lookup],
-              tools: [{ name: "lookup", job: "notes.lookup", description: "Look up a note", risk: "read" }]
+              provides: [{
+                name: "lookup",
+                version: 1,
+                job: "notes.lookup",
+                title: "Look up",
+                description: "Look up a note",
+                risk: "read",
+                audiences: ["mcp"]
+              }]
             }
           }
         })
@@ -169,7 +177,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
           manifest: {
             capabilities: { required: grants, optional: [] },
             jobs: [lookup],
-            tools: [{ name: "lookup", job: lookup.name, description: "Look up a note", risk: "read" }]
+            provides: [{
+              name: "lookup",
+              version: 1,
+              job: lookup.name,
+              title: "Look up",
+              description: "Look up a note",
+              risk: "read",
+              audiences: ["mcp"]
+            }]
           }
         })
         const worker = yield* installedWorker(seeded.installation, seeded.token)

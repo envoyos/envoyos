@@ -8,6 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { Conflict } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
+import { current } from "@envoyos/sdk/Operations"
 import * as Jobs from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Option, Queue, Schema } from "effect"
@@ -38,10 +39,13 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
   const tools = rows.flatMap(({ id, revision, slug, grants, release: { manifest } }) => {
     if (!grants.includes("mcp.tools") || !grants.includes("jobs.run")) return []
 
-    return (manifest.tools ?? []).flatMap((tool) => {
-      const job = manifest.jobs?.find((j) => j.name === tool.job)
+    const names = new Set((manifest.provides ?? []).map((operation) => operation.name))
 
-      if (!job || job.capabilities?.some((capability) => !grants.includes(capability))) return []
+    return Array.from(names).flatMap((name) => {
+      const tool = current(manifest.provides, name, "mcp")
+      const job = tool && manifest.jobs?.find((j) => j.name === tool.job)
+
+      if (!tool || !job || job.capabilities?.some((capability) => !grants.includes(capability))) return []
 
       return [{
         app: id,

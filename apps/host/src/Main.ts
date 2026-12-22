@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Console, Effect, FileSystem, Option, Redacted, Schedule, Terminal } from "effect"
+import { Console, Effect, FileSystem, Option, Redacted, Terminal } from "effect"
 import { Argument, Command, Flag, Prompt } from "effect/cli"
 
 import { appArchive } from "./AppArchive.ts"
@@ -16,6 +16,7 @@ import { authorCommands } from "./AppRelease.ts"
 import { readKit, streamKit } from "./BrowserKit.ts"
 import { example } from "./Configuration.ts"
 import { resumeCore } from "./CoreRelease.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { exclusive, unlock } from "./HostLock.ts"
 import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
@@ -25,6 +26,7 @@ import { recoverOwner } from "./Recovery.ts"
 import { listPoints } from "./Replacement.ts"
 import { recoverBrowser } from "./ReplacementBrowser.ts"
 import { runtime } from "./Runtime.ts"
+import { keepTicking } from "./Ticks.ts"
 import { listVolumes, pruneVolumes } from "./Volumes.ts"
 
 export { staticFiles } from "./StaticBundle.ts"
@@ -37,7 +39,9 @@ export { staticFiles } from "./StaticBundle.ts"
  */
 export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(function*() {
   const host = yield* installation
-  if (!host.state) return yield* Effect.fail("Run deploy first.")
+  if (!host.state) {
+    return yield* new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
+  }
 
   const db = yield* runtime(host, host.state.current)
 
@@ -48,7 +52,9 @@ const withConsoleKit = Effect.fnUntraced(function*<A, E, R>(
   file: string,
   use: (kit: Redacted.Redacted<Buffer>) => Effect.Effect<A, E, R>
 ) {
-  if (!process.stdin.isTTY) return yield* Effect.fail("Open an interactive terminal for the kit passphrase.")
+  if (!process.stdin.isTTY) {
+    return yield* new HostUsage({ message: "Open an interactive terminal for the kit passphrase." })
+  }
 
   const passphrase = yield* Prompt.Hidden({ message: "Recovery kit passphrase" })
   const bytes = yield* readKit(file, passphrase)
@@ -60,7 +66,9 @@ const execute = (action: Action) => exclusive(Effect.gen(function*() {
   const host = yield* installation
 
   if (yield* resumeCore(host)) {
-    return yield* Effect.fail("Recovered an interrupted host operation. Review the active version and retry.")
+    return yield* new HostStateInvalid({
+      message: "Recovered an interrupted host operation. Review the active version and retry."
+    })
   }
 
   return yield* operate(host, action)
@@ -103,7 +111,7 @@ const restore = Command.make(
   ({ id, confirm }) =>
     confirm
       ? execute({ action: "restore", id })
-      : Effect.fail("Restore replaces all current database records. Pass --confirm.")
+      : Effect.fail(new HostUsage({ message: "Restore replaces all current database records. Pass --confirm." }))
 )
 
 const volumes = Command.make("volumes").pipe(Command.withSubcommands([
@@ -122,11 +130,7 @@ const volumes = Command.make("volumes").pipe(Command.withSubcommands([
 const service = Command.make(
   "service",
   { once: Flag.Boolean("once").pipe(Flag.withDefault(false)) },
-  ({ once }) =>
-    once ? exclusive(tick) : exclusive(tick).pipe(
-      Effect.catch((error) => Console.error(error).pipe(Effect.delay("1 minute"))),
-      Effect.repeat(Schedule.spaced("5 seconds"))
-    )
+  ({ once }) => once ? exclusive(tick) : keepTicking(exclusive(tick), { spaced: "5 seconds", pause: "1 minute" })
 )
 
 /**
@@ -144,7 +148,10 @@ export const hostCommands = [
       const host = yield* installation
       const fs = yield* FileSystem.FileSystem
       if (!host.state || !(yield* fs.exists("state/managed/recovered"))) {
-        return yield* Effect.fail("Recover to a blank host before restoring files.")
+        return yield* new HostPrecondition({
+          message: "Restoring files needs a host recovered from a recovery kit.",
+          next: "Recover to a blank host before restoring files."
+        })
       }
       const db = yield* runtime(host, host.state.current)
       const fields = ["ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]
@@ -223,7 +230,7 @@ export const hostCommands = [
   ),
   Command.make("kit-tar", { file: Argument.String("file") }, ({ file }) => Effect.gen(function*() {
     if (!process.stdin.isTTY || process.stdout.isTTY || !process.stderr.isTTY) {
-      return yield* Effect.fail("Use a private terminal and pipe the kit directly to the recovery job.")
+      return yield* new HostUsage({ message: "Use a private terminal and pipe the kit directly to the recovery job." })
     }
 
     // Keep prompts off the pipe carrying the tar stream.
@@ -266,7 +273,9 @@ export const hostCommands = [
     { force: Flag.Boolean("force").pipe(Flag.withDefault(false)) },
     Effect.fnUntraced(function*({ force }) {
       if (!force) {
-        return yield* Effect.fail("Check that no other envoyos command is running on this host, then pass --force.")
+        return yield* new HostUsage({
+          message: "Check that no other envoyos command is running on this host, then pass --force."
+        })
       }
 
       yield* unlock

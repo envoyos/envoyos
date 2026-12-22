@@ -8,7 +8,10 @@ import { Console, Effect, FileSystem } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { randomUUID } from "node:crypto"
 
+import { HostBusy, HostStateInvalid } from "./HostError.ts"
+
 const lock = ".operation"
+const marker = /^(\d+)\.([a-z0-9-]+)\.(\d+)\.[a-f0-9-]+$/
 
 /**
  * When the process started, as a number that is stable for the process's lifetime. Undefined when no process has
@@ -25,7 +28,9 @@ export const processStart = Effect.fnUntraced(function*(pid: number) {
     // The command name may contain spaces and parentheses, so count fields from its closing parenthesis.
     const stat = yield* fs.readFileString(file)
     const start = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
-    if (!start || !/^\d+$/.test(start)) return yield* Effect.fail("Cannot verify the host lock owner.")
+    if (!start || !/^\d+$/.test(start)) {
+      return yield* new HostStateInvalid({ message: "Cannot verify the host lock owner.", file })
+    }
 
     return start
   }
@@ -35,7 +40,7 @@ export const processStart = Effect.fnUntraced(function*(pid: number) {
   if (!started) return
 
   const time = Date.parse(started)
-  if (!Number.isSafeInteger(time)) return yield* Effect.fail("Cannot verify the host lock owner.")
+  if (!Number.isSafeInteger(time)) return yield* new HostStateInvalid({ message: "Cannot verify the host lock owner." })
 
   return String(time)
 })
@@ -50,15 +55,20 @@ export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped
     ? (yield* fs.readFileString("/proc/sys/kernel/random/boot_id")).trim()
     : "host"
   const start = yield* processStart(process.pid)
-  if (!start) return yield* Effect.fail("Cannot verify the host lock owner.")
-  const staging = yield* fs.makeTempDirectoryScoped({ directory: ".", prefix: ".lock-" })
+  if (!start) return yield* new HostStateInvalid({ message: "Cannot verify the host lock owner." })
+  const unwritable = () => new HostStateInvalid({ message: "The installation directory is not writable.", file: lock })
+  const staging = yield* fs.makeTempDirectoryScoped({ directory: ".", prefix: ".lock-" }).pipe(
+    Effect.mapError(unwritable)
+  )
 
   // Rename publishes a populated directory atomically. Contenders can only remove a dead owner's unique marker.
-  yield* fs.writeFileString(staging + "/" + process.pid + "." + boot + "." + start + "." + randomUUID(), "")
+  yield* fs.writeFileString(staging + "/" + process.pid + "." + boot + "." + start + "." + randomUUID(), "").pipe(
+    Effect.mapError(unwritable)
+  )
   if (yield* fs.exists(lock)) {
     const owners = yield* fs.readDirectory(lock)
     const owner = owners[0]
-    const match = owner?.match(/^(\d+)\.([a-z0-9-]+)\.(\d+)\.[a-f0-9-]+$/)
+    const match = owner?.match(marker)
 
     // The owner is live only while a process with its PID and start time runs on the same boot.
     if (owners.length === 1 && owner && match) {
@@ -70,7 +80,20 @@ export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped
 
   yield* Effect.acquireRelease(
     fs.rename(staging, lock).pipe(
-      Effect.mapError(() => "Host is busy or the installation directory is not writable.")
+      Effect.catch(() =>
+        Effect.gen(function*() {
+          if (!(yield* fs.exists(lock).pipe(Effect.orElseSucceed(() => false)))) return yield* unwritable()
+
+          // Name the holder so the owner can tell a running command from one that crashed.
+          const owner = (yield* fs.readDirectory(lock).pipe(Effect.orElseSucceed(() => [])))[0]?.match(marker)?.[1]
+          return yield* new HostBusy({
+            message: owner
+              ? "Another envoyos command (process " + owner + ") is running on this host. Wait for it to finish."
+              : "Another envoyos command is running on this host. Wait for it to finish.",
+            operation: owner
+          })
+        })
+      )
     ),
     () => fs.rename(lock, staging).pipe(Effect.orDie)
   )

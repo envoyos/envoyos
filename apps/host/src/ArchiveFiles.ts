@@ -10,6 +10,8 @@ import { Console, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { createHash, randomUUID } from "node:crypto"
 import { dirname } from "node:path"
 
+import { HostStateInvalid } from "./HostError.ts"
+
 const mime = (root: string, path: string) => root + "/mime-" + sha256Hex(path)
 
 /** @internal */
@@ -159,7 +161,10 @@ export const localProducts = Effect.gen(function*() {
       if (info.type !== "File") return yield* Effect.fail("Unexpected local object type.")
       const type = path.startsWith("products/") ? yield* fs.readFileString(mime("/files", path)) : ""
       // The disk provider publishes by atomic rename. Replacements change the inode.
-      const etag = [Option.getOrThrow(info.ino), Option.getOrThrow(info.mtime).getTime(), sha256Hex(type)].join("-")
+      if (Option.isNone(info.ino) || Option.isNone(info.mtime)) {
+        return yield* new HostStateInvalid({ message: "A local file has no inode or modification time.", file: path })
+      }
+      const etag = [info.ino.value, info.mtime.value.getTime(), sha256Hex(type)].join("-")
       items.push({ key: "local/" + path, bytes: Number(info.size), etag })
     }
   }

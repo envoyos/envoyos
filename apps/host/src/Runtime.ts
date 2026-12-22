@@ -9,17 +9,26 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { awaitDocker, docker } from "./Docker.ts"
 import { composeEnvironment } from "./Environment.ts"
+import { DockerFailed, HostStateInvalid, ReleaseRejected } from "./HostError.ts"
 import { download, effectiveHome, type Host, type Slot } from "./Installation.ts"
 
-const run = Effect.fnUntraced(
-  function*(command: string, args: ReadonlyArray<string>, env: Record<string, string> = {}) {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const code = yield* spawner.exitCode(
-      ChildProcess.make(command, args, { env, extendEnv: true, stdout: "inherit", stderr: "inherit", stdin: "ignore" })
-    )
-    if (code !== 0) return yield* Effect.fail(command + " failed with exit " + code)
-  }
-)
+// The archive is at most 64 MiB, so a minute covers a slow disk. Interruption stops tar with its scope.
+const unpack = Effect.fnUntraced(function*(archive: string, directory: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const failed = () => new HostStateInvalid({ message: "Cannot unpack the installation archive.", file: archive })
+  const code = yield* spawner.exitCode(
+    ChildProcess.make("tar", ["-xzf", archive, "-C", directory], {
+      stdout: "inherit",
+      stderr: "inherit",
+      stdin: "ignore",
+      forceKillAfter: "5 seconds"
+    })
+  ).pipe(
+    Effect.mapError(failed),
+    Effect.timeoutOrElse({ duration: "1 minute", orElse: () => Effect.fail(failed()) })
+  )
+  if (code !== 0) return yield* failed()
+})
 
 /** @internal */
 export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
@@ -33,12 +42,12 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   if (!(yield* fs.exists(directory))) {
     const bytes = yield* download(installer.url, 64 * 1024 * 1024)
     if (sha256Hex(bytes) !== installer.sha256) {
-      return yield* Effect.fail("Invalid installation archive digest.")
+      return yield* new ReleaseRejected({ message: "Invalid installation archive digest.", reason: "Digest" })
     }
     const temp = yield* fs.makeTempDirectoryScoped({ directory: "releases" })
     const archive = path.join(temp, "installer.tgz")
     yield* fs.writeFile(archive, bytes)
-    yield* run("tar", ["-xzf", archive, "-C", temp])
+    yield* unpack(archive, temp)
     yield* fs.remove(archive)
     yield* fs.rename(temp, directory)
   }
@@ -144,9 +153,11 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     yield* compose(["up", "-d", "--no-deps", "backup"])
     yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + effectiveHome(host))
   })
-  const kit = Effect.gen(function*() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const code = yield* spawner.exitCode(ChildProcess.make("docker", [
+  // The owner types the passphrase into this container, so the deadline allows for a slow typist, not a hung daemon.
+  // It stays in the terminal's foreground process group: a detached child would stop on its first read.
+  const kit = awaitDocker(
+    "run portable-kit",
+    ChildProcess.make("docker", [
       "run",
       "--rm",
       "-it",
@@ -163,9 +174,27 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       path.join(root, "backups") + ":/export",
       release.images.maintenance,
       "portable-kit"
-    ], { stdin: "inherit", stdout: "inherit", stderr: "inherit" }))
-    if (code !== 0) return yield* Effect.fail("Could not encrypt the recovery kit.")
-  })
+    ], {
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      detached: false,
+      forceKillAfter: "5 seconds"
+    }),
+    { timeout: "15 minutes", capture: false }
+  ).pipe(
+    Effect.mapError((error) =>
+      new DockerFailed({
+        message: error.reason === "Timeout"
+          ? "Recovery kit encryption timed out."
+          : "Could not encrypt the recovery kit.",
+        command: error.command,
+        reason: error.reason,
+        exitCode: error.exitCode
+      })
+    ),
+    Effect.asVoid
+  )
 
   return {
     release,

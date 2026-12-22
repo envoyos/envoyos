@@ -1,10 +1,16 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Effect } from "effect"
+import { Effect, Fiber, FileSystem } from "effect"
+import { TestClock } from "effect/testing"
 import { generateKeyPairSync } from "node:crypto"
+import process from "node:process"
+import type { OperatorHost } from "../src/AppOperator.ts"
 import { signRelease } from "../src/AppRelease.ts"
 import { authenticate, compatible, inWindow, permits } from "../src/Feed.ts"
-import { permissionChanges } from "../src/Updates.ts"
+import { keepTicking } from "../src/Ticks.ts"
+import { maintenance, permissionChanges } from "../src/Updates.ts"
 
 it.effect("binds the release feed to the installed publisher, app, tag and signed platform limits", () =>
   Effect.gen(function*() {
@@ -38,10 +44,10 @@ it.effect("binds the release feed to the installed publisher, app, tag and signe
       authenticate(source, "journal", "0".repeat(64), "1.2.0"),
       authenticate(source, "example", publisher, "1.2.0"),
       authenticate(source, "journal", publisher, "1.3.0")
-    ]) assert.strictEqual(yield* Effect.flip(attempt), "Publisher, app or release tag changed.")
+    ]) yield* attempt.pipe(expectFailure({ _tag: "ReleaseRejected", reason: "Mismatch" }))
 
     yield* authenticate(source.replace("New search", "New permissions"), "journal", publisher, "1.2.0").pipe(
-      expectFailure({ _tag: "ReleaseError", reason: "Signature" })
+      expectFailure({ _tag: "ReleaseRejected", reason: "Signature" })
     )
   }))
 
@@ -74,3 +80,52 @@ it("requires review for removed or new required grants and never opts in to new 
     { added: ["delete"], removed: ["archive"], retained: ["edit"] }
   )
 })
+
+// An update plan whose zone the runtime does not know, in a fresh installation directory.
+const marsPolicy = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const cwd = process.cwd()
+  yield* fs.makeDirectory("research/scratchpad", { recursive: true })
+  const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "updates-" })
+  yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
+  yield* fs.writeFileString(
+    "updates.json",
+    JSON.stringify({
+      at: 0,
+      policy: { mode: "manual", frequency: 6, hour: 3, zone: "Mars/Olympus", overrides: [] },
+      platform: platformVersion,
+      approval: "0".repeat(64),
+      scheduled: true,
+      items: [],
+      errors: [],
+      paused: []
+    })
+  )
+})
+
+// maintenance reads only updates.json before the window check.
+const unusedHost = {} as OperatorHost
+const unusedState = { at: 0, domain: "", catalog: [], review: null, managed: [], capacity: 0, history: [] }
+
+it.effect("fails a maintenance tick with HostStateInvalid for an unknown time zone, and the loop keeps ticking", () =>
+  Effect.gen(function*() {
+    yield* marsPolicy
+
+    const failure = yield* maintenance(unusedHost, unusedState).pipe(
+      expectFailure({ _tag: "HostStateInvalid", file: "updates.json" })
+    )
+
+    // A typed failure, then a synchronous throw like the RangeError Intl raises, must not end the loop.
+    let ticks = 0
+    const tick = Effect.suspend(() => {
+      ticks++
+      if (ticks === 1) return Effect.fail(failure)
+      if (ticks === 2) throw new RangeError("Invalid time zone specified: Mars/Olympus")
+      return Effect.void
+    })
+    const loop = yield* keepTicking(tick, { spaced: "5 seconds", pause: "1 minute" }).pipe(Effect.forkChild)
+
+    yield* TestClock.adjust("3 minutes")
+    assert.isAtLeast(ticks, 3)
+    yield* Fiber.interrupt(loop)
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

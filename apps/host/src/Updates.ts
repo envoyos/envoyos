@@ -15,6 +15,7 @@ import { readSigned } from "./AppRelease.ts"
 import { tidePublisher } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
 import { compatible, inWindow, latest, permits } from "./Feed.ts"
+import { HostBusy, HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { write, writeText } from "./Installation.ts"
 import { invalidateKit } from "./Kit.ts"
 import { perform } from "./ManagedApps.ts"
@@ -61,7 +62,10 @@ const cache = (item: Pick<Item, "digest">) => "updates/" + item.digest + ".json"
 export const readUpdates = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(file))) return empty
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Updates))(yield* fs.readFileString(file))
+  return yield* fs.readFileString(file).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Updates))),
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the application update plan.", file }))
+  )
 })
 
 const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previous: typeof Updates.Type) {
@@ -86,7 +90,7 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
       if (!candidate) return
       const { release, digest, source } = candidate
       const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
-      if (row.revision !== revision) return yield* Effect.fail("App changed")
+      if (row.revision !== revision) return yield* new ReviewChanged({ message: "App changed" })
       const { added, removed, retained } = permissionChanges(row.grants, release.manifest.capabilities)
       const fields = release.manifest.settings ?? []
       const reason = mode === "pinned" ?
@@ -152,12 +156,12 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
     !app?.healthy || !(app.running || app.sleeping) || app.version !== item.current || row.status !== "active" ||
     revision !== row.revision || item.reason
   ) {
-    return yield* Effect.fail("Installation changed. Check updates again.")
+    return yield* new ReviewChanged({ message: "Installation changed. Check updates again." })
   }
   const { release, digest } = yield* readSigned(cache(item))
   if (
     digest !== item.digest || release.version !== item.version || release.manifest.id !== slug || !compatible(release)
-  ) return yield* Effect.fail("The verified release changed.")
+  ) return yield* new ReviewChanged({ message: "The verified release changed." })
   const plan = yield* perform(
     host,
     {
@@ -172,7 +176,7 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
   if (
     !plan || plan.id !== id || plan.revision !== revision || plan.grants.length !== row.grants.length ||
     plan.grants.some((key) => !row.grants.includes(key))
-  ) return yield* Effect.fail("Permissions changed. Review the release.")
+  ) return yield* new ReviewChanged({ message: "Permissions changed. Review the release." })
   return plan
 })
 
@@ -185,19 +189,32 @@ const applyBatch = Effect.fnUntraced(
       !item.reason && (!automatic || item.automatic && !updates.paused.includes(item.digest))
     )
     if (!pending && !selected.length) {
-      return yield* Effect.fail("No eligible updates. Review permissions and compatibility.")
+      return yield* new HostPrecondition({
+        message: "No eligible updates.",
+        next: "Review permissions and compatibility."
+      })
     }
     let work: typeof batch.Type = pending
-      ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(batch))(yield* fs.readFileString(journal))
+      ? yield* fs.readFileString(journal).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(batch))),
+        Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the update journal.", file: journal }))
+      )
       : { approval, items: selected, plan: null }
-    if (work.approval !== approval) return yield* Effect.fail("Finish the interrupted update first.")
+    if (work.approval !== approval) {
+      return yield* new HostPrecondition({
+        message: "An interrupted update is pending.",
+        next: "Finish the interrupted update first."
+      })
+    }
     yield* invalidateKit
     yield* write(journal, work)
     while (work.items.length) {
       const item = work.items[0]
       const step = yield* Effect.gen(function*() {
         const restore = yield* readRestore("state/applications/" + host.project + "/" + item.id)
-        if (restore && restoreActive(restore.receipt.stage)) return yield* Effect.fail("Finish recovery first.")
+        if (restore && restoreActive(restore.receipt.stage)) {
+          return yield* new RecoveryRefused({ message: "Finish recovery first.", reason: "InProgress" })
+        }
         const plan = work.plan ?? (yield* nextPlan(host, state, item))
         yield* write(journal, { ...work, plan })
         yield* perform(
@@ -208,6 +225,7 @@ const applyBatch = Effect.fnUntraced(
         )
       }).pipe(Effect.result)
       if (step._tag === "Failure") {
+        yield* Effect.logError("Application update step failed", { slug: item.slug, failure: step.failure })
         yield* write(file, {
           ...updates,
           scheduled: false,
@@ -216,7 +234,10 @@ const applyBatch = Effect.fnUntraced(
           errors: ["Update paused for " + item.slug + ". Check app health before trying again."]
         })
         yield* fs.remove(journal)
-        return yield* Effect.fail("Update stopped at " + item.slug + ". Check health before retrying.")
+        return yield* new HostPrecondition({
+          message: "Update stopped at " + item.slug + ".",
+          next: "Check health before retrying."
+        })
       }
       work = { approval, items: work.items.slice(1), plan: null }
       yield* write(journal, work)
@@ -231,7 +252,9 @@ export const update = Effect.fnUntraced(
   function*(host: OperatorHost, state: State, request: typeof UpdateRequest.Type) {
     const updates = yield* readUpdates
     const fs = yield* FileSystem.FileSystem
-    if (yield* fs.exists(journal)) return yield* Effect.fail("An update is still running.")
+    if (yield* fs.exists(journal)) {
+      return yield* new HostBusy({ message: "An update is still running.", operation: "update" })
+    }
     switch (request.action) {
       case "unschedule":
         return yield* write(file, { ...updates, scheduled: false })
@@ -240,7 +263,7 @@ export const update = Effect.fnUntraced(
         if (
           new Set(policy.overrides.map((item) => item.slug)).size !== policy.overrides.length ||
           !(yield* Effect.isSuccess(Effect.try(() => inWindow(policy, 0))))
-        ) return yield* Effect.fail("Check the timezone and application overrides.")
+        ) return yield* new HostUsage({ message: "Check the timezone and application overrides." })
         return yield* write(file, { ...empty, policy, paused: updates.paused })
       }
       case "scan":
@@ -249,7 +272,7 @@ export const update = Effect.fnUntraced(
         if (
           request.approval !== updates.approval || updates.platform !== platformVersion ||
           !updates.items.some((item) => !item.reason)
-        ) return yield* Effect.fail("Review the latest update plan.")
+        ) return yield* new ReviewChanged({ message: "Review the latest update plan." })
         if (request.scheduled) return yield* write(file, { ...updates, scheduled: true })
         return yield* applyBatch(host, state, updates, false)
     }
@@ -272,8 +295,13 @@ export const maintenance = Effect.fnUntraced(function*(host: OperatorHost, state
     yield* scan(host, state, updates)
     return
   }
+  // updates.json is host state, so a zone the runtime does not know fails this tick instead of throwing.
+  const due = yield* Effect.try({
+    try: () => inWindow(updates.policy, now),
+    catch: () => new HostStateInvalid({ message: "The update policy has an unknown time zone.", file })
+  })
   if (
-    inWindow(updates.policy, now) &&
+    due &&
     (updates.scheduled || updates.items.some((item) => item.automatic && !updates.paused.includes(item.digest)))
   ) {
     yield* applyBatch(host, state, updates, !updates.scheduled)

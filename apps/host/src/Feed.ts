@@ -7,6 +7,7 @@ import { type Release, SignedRelease, verify } from "@envoyos/applications/Relea
 import type { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, Schema } from "effect"
+import { ReleaseRejected, RemoteUnavailable } from "./HostError.ts"
 import { compareVersions, Version } from "./Manifest.ts"
 
 type Mode = typeof UpdatePolicy.Type["mode"]
@@ -43,40 +44,49 @@ const listings = Schema.fromJsonString(Schema.Array(Schema.Struct({
 })))
 
 const fetchAsset = Effect.fnUntraced(function*(url: string, limit: number, asset = false) {
-  const response = yield* Effect.tryPromise((signal) => fetch(url, {
-    headers: { Accept: asset ? "application/octet-stream" : "application/vnd.github+json" },
-    redirect: "manual",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])
-  }))
+  const response = yield* Effect.tryPromise({
+    try: (signal) =>
+      fetch(url, {
+        headers: { Accept: asset ? "application/octet-stream" : "application/vnd.github+json" },
+        redirect: "manual",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])
+      }),
+    catch: () => new RemoteUnavailable({ message: "Release service unavailable.", url })
+  })
   if (asset && response.status === 302) {
     const next = URL.parse(response.headers.get("location") ?? "")
     if (next?.origin !== "https://release-assets.githubusercontent.com" || next.username || next.password) {
-      return yield* Effect.fail("Unexpected asset destination.")
+      return yield* new RemoteUnavailable({ message: "Unexpected asset destination.", url, status: response.status })
     }
     return yield* read(next.href, limit)
   }
-  return yield* body(response, limit)
+  return yield* body(url, response, limit)
 })
 const read = Effect.fnUntraced(function*(url: string, limit: number) {
   return yield* body(
-    yield* Effect.tryPromise((signal) =>
-      fetch(url, { redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) })
-    ),
+    url,
+    yield* Effect.tryPromise({
+      try: (signal) => fetch(url, { redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }),
+      catch: () => new RemoteUnavailable({ message: "Release service unavailable.", url })
+    }),
     limit
   )
 })
-const body = Effect.fnUntraced(function*(response: Response, limit: number) {
-  if (!response.ok || !response.body) return yield* Effect.fail("Release service unavailable.")
+const body = Effect.fnUntraced(function*(url: string, response: Response, limit: number) {
+  if (!response.ok || !response.body) {
+    return yield* new RemoteUnavailable({ message: "Release service unavailable.", url, status: response.status })
+  }
   const reader = response.body.getReader()
   const chunks = []
   let size = 0
+  const interrupted = () => new RemoteUnavailable({ message: "The release download was interrupted.", url })
   while (true) {
-    const chunk = yield* Effect.tryPromise(() => reader.read())
+    const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: interrupted })
     if (chunk.done) break
     size += chunk.value.length
     if (size > limit) {
-      yield* Effect.tryPromise(() => reader.cancel())
-      return yield* Effect.fail("Release response too large.")
+      yield* Effect.tryPromise({ try: () => reader.cancel(), catch: interrupted })
+      return yield* new RemoteUnavailable({ message: "Release response too large.", url })
     }
     chunks.push(chunk.value)
   }
@@ -88,12 +98,22 @@ export const authenticate = Effect.fnUntraced(
   function*(source: string, slug: string, publisher: string, version: string) {
     const signed = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SignedRelease))(source, {
       onExcessProperty: "error"
-    })
-    const verified = yield* verify(signed)
+    }).pipe(
+      Effect.mapError(() =>
+        new ReleaseRejected({ message: "The release descriptor is malformed.", reason: "Signature" })
+      )
+    )
+    const verified = yield* verify(signed).pipe(
+      Effect.mapError((error) =>
+        error.reason === "Incompatible"
+          ? new ReleaseRejected({ message: "The release is not compatible with this host.", reason: "Version" })
+          : new ReleaseRejected({ message: "The release signature does not verify.", reason: "Signature" })
+      )
+    )
     if (
       verified.publisher !== publisher || verified.release.manifest.id !== slug || verified.release.version !== version
     ) {
-      return yield* Effect.fail("Publisher, app or release tag changed.")
+      return yield* new ReleaseRejected({ message: "Publisher, app or release tag changed.", reason: "Mismatch" })
     }
     return verified
   }
@@ -103,8 +123,13 @@ export const authenticate = Effect.fnUntraced(
 export const latest = Effect.fnUntraced(
   function*(repository: string, slug: string, publisher: string, current: string, mode: Mode) {
     const base = "https://api.github.com/repos/" + repository + "/releases"
-    const entries = yield* Schema.decodeUnknownEffect(listings)(yield* fetchAsset(base + "?per_page=30", 2000000))
-    if (!Schema.is(Version)(current)) return yield* Effect.fail("Unsupported release version.")
+    const url = base + "?per_page=30"
+    const entries = yield* Schema.decodeUnknownEffect(listings)(yield* fetchAsset(url, 2000000)).pipe(
+      Effect.mapError(() => new RemoteUnavailable({ message: "The release feed returned an unexpected listing.", url }))
+    )
+    if (!Schema.is(Version)(current)) {
+      return yield* new ReleaseRejected({ message: "Unsupported release version.", reason: "Version" })
+    }
     const choices = entries.flatMap((entry) => {
       const version = entry.tag_name.replace(/^v/, "")
       const file = entry.assets.find((item) => item.name === "release.json")

@@ -26,6 +26,14 @@ import {
   scheduleFile
 } from "./CoreRelease.ts"
 import { inWindow } from "./Feed.ts"
+import {
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  ReleaseRejected,
+  RemoteUnavailable,
+  ReviewChanged
+} from "./HostError.ts"
 import { candidate, effectiveHome, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
@@ -140,7 +148,10 @@ const automatic = Effect.fnUntraced(function*(host: Host) {
   const version = next.release.version
   const file = "state/failed-update.json"
   const failed = (yield* fs.exists(file))
-    ? yield* fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeUnknownEffect(failedUpdate)))
+    ? yield* fs.readFileString(file).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(failedUpdate)),
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the failed update record.", file }))
+    )
     : null
 
   if (failed?.version === version) {
@@ -191,7 +202,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       yield* check(host)
       return
     case "deploy":
-      if (host.state) return yield* Effect.fail("Already installed. Use update plan or start.")
+      if (host.state) return yield* new HostUsage({ message: "Already installed. Use update plan or start." })
       yield* install(host, yield* check(host))
       return yield* Console.log(
         Redacted.value(host.source).OWNER_SETUP_MODE !== "browser"
@@ -207,20 +218,29 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       if (host.state) yield* finishTransition(null)
       return
   }
-  if (!host.state || !host.active) return yield* Effect.fail("Run deploy first.")
+  if (!host.state || !host.active) {
+    return yield* new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
+  }
   const state = host.state
   const current = state.current
   switch (request.action) {
     case "cancel": {
       const plan = yield* scheduled
-      if (!plan || plan.version !== request.version) return yield* Effect.fail("Schedule changed. Refresh first.")
+      if (!plan || plan.version !== request.version) {
+        return yield* new ReviewChanged({ message: "Schedule changed. Refresh first." })
+      }
       const fs = yield* FileSystem.FileSystem
       yield* fs.remove(scheduleFile)
       return yield* publish("Update schedule cancelled. Normal channel policy resumed.")
     }
     case "apply":
     case "schedule": {
-      if (yield* scheduled) return yield* Effect.fail("Cancel the previous schedule first.")
+      if (yield* scheduled) {
+        return yield* new HostPrecondition({
+          message: "Another update is already scheduled.",
+          next: "Cancel the previous schedule first."
+        })
+      }
 
       const { version } = request
       const last = yield* lastCheck
@@ -229,17 +249,19 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         !release || version !== release.version || release.channel !== host.config.channel ||
         version === host.active.version || upgradeProblem(host.active, release)
       ) {
-        return yield* Effect.fail("Review the current release first.")
+        return yield* new ReviewChanged({ message: "Review the current release first." })
       }
 
       const digest = releaseApproval(host.active, release)
-      if (request.approval && request.approval !== digest) return yield* Effect.fail("Review the latest release.")
+      if (request.approval && request.approval !== digest) {
+        return yield* new ReviewChanged({ message: "Review the latest release." })
+      }
 
       if (request.action === "apply") {
         const next = yield* check(host)
 
         if (releaseApproval(host.active, next.release) !== digest) {
-          return yield* Effect.fail("Channel changed. Review the new release before applying.")
+          return yield* new ReviewChanged({ message: "Channel changed. Review the new release before applying." })
         }
 
         return yield* install(host, next, inode)
@@ -247,7 +269,10 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
 
       const { hour, zone } = request
       const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false })
-      yield* Effect.try({ try: () => inWindow(plan, 0), catch: () => "Unknown maintenance time zone." })
+      yield* Effect.try({
+        try: () => inWindow(plan, 0),
+        catch: () => new HostUsage({ message: "Unknown maintenance time zone." })
+      })
 
       yield* write(scheduleFile, { ...plan, from: host.active.version, digest })
       return yield* publish("Scheduled version " + version + ". Automatic updates are on hold.")
@@ -262,18 +287,26 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       return yield* Console.log("Migration history and disk capacity verified.")
     }
     case "rollback": {
-      if (yield* scheduled) return yield* Effect.fail("Cancel the scheduled update first.")
-      if (!state.previous) return yield* Effect.fail("No previous release.")
+      if (yield* scheduled) {
+        return yield* new HostPrecondition({
+          message: "An update is scheduled.",
+          next: "Cancel the scheduled update first."
+        })
+      }
+      if (!state.previous) return yield* new HostStateInvalid({ message: "No previous release.", file: "state.json" })
       const prior = yield* host.validate(state.previous)
 
       if (
         "approval" in request &&
         (request.version !== prior.version || request.approval !== releaseApproval(host.active, prior))
       ) {
-        return yield* Effect.fail("Review the previous release again.")
+        return yield* new ReviewChanged({ message: "Review the previous release again." })
       }
       if (!sameSchema(host.active, prior)) {
-        return yield* Effect.fail("Schema history differs. Explicit restore required.")
+        return yield* new ReleaseRejected({
+          message: "Schema history differs. Explicit restore required.",
+          reason: "Mismatch"
+        })
       }
       const target = {
         ...state.previous,
@@ -325,7 +358,12 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
     case "bootstrap":
       // An older agent treats unknown arguments as a request to start another queue consumer.
       yield* db.compose(["exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable"]).pipe(
-        Effect.mapError(() => "Use a running agent and Compose template from the matching EnvoyOS release.")
+        Effect.mapError(() =>
+          new HostPrecondition({
+            message: "Use a running agent and Compose template from the matching EnvoyOS release.",
+            next: "Run envoyos start, then retry."
+          })
+        )
       )
       return yield* db.compose([
         "exec",
@@ -341,7 +379,8 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       yield* db.compose(["ps"])
       yield* db.compose(["exec", "-T", "server", "node", "apps/server/bundle/Healthcheck.js"])
       // Exercise the real loopback mapping, including older releases with a different edge image.
-      const status = yield* Effect.callback<number, string>((resume, signal) => {
+      const url = "http://127.0.0.1:" + host.config.port + "/auth"
+      const status = yield* Effect.callback<number, RemoteUnavailable>((resume, signal) => {
         const request = get({
           hostname: "127.0.0.1",
           port: host.config.port,
@@ -354,9 +393,15 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
         })
 
         request.setTimeout(5000, () => request.destroy(new Error("Timeout")))
-        request.on("error", () => resume(Effect.fail("Cannot reach /auth through the local edge.")))
+        request.on(
+          "error",
+          () =>
+            resume(Effect.fail(new RemoteUnavailable({ message: "Cannot reach /auth through the local edge.", url })))
+        )
       })
-      if (status !== 200) return yield* Effect.fail("Local edge returned " + status + " for /auth.")
+      if (status !== 200) {
+        return yield* new RemoteUnavailable({ message: "Local edge returned " + status + " for /auth.", url, status })
+      }
 
       return yield* Console.log("Healthy", host.active.version, effectiveHome(host))
     }
@@ -366,7 +411,9 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
 /** @internal */
 export const tick = Effect.gen(function*() {
   const host = yield* installation
-  if (!host.state) return yield* Effect.fail("Run deploy first.")
+  if (!host.state) {
+    return yield* new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
+  }
   const fs = yield* FileSystem.FileSystem
   if (yield* resumeCore(host)) return
 
@@ -393,7 +440,14 @@ export const tick = Effect.gen(function*() {
       yield* fs.remove(scheduleFile)
       return yield* publish("Installed " + plan.version + ".")
     }
-    if (plan.paused || !inWindow(plan, now)) return
+    if (plan.paused) return
+    // The schedule file is host state, so a zone the runtime does not know fails this tick instead of throwing.
+    const due = yield* Effect.try({
+      try: () => inWindow(plan, now),
+      catch: () =>
+        new HostStateInvalid({ message: "The scheduled update has an unknown time zone.", file: scheduleFile })
+    })
+    if (!due) return
     // Hold the approval before touching the stack. Even a crash must not repeat a migration.
     yield* write(scheduleFile, { ...plan, paused: true })
     return yield* Effect.gen(function*() {

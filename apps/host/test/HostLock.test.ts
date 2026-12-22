@@ -7,8 +7,8 @@ import process from "node:process"
 
 import { exclusive, processStart } from "../src/HostLock.ts"
 
-// A marker naming this test process stands in for a lock whose PID is alive.
-const lockedBy = Effect.fnUntraced(function*(start: string) {
+// Run the rest of the test inside a fresh installation directory.
+const installationDirectory = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const directory = "research/scratchpad"
   const cwd = process.cwd()
@@ -16,6 +16,12 @@ const lockedBy = Effect.fnUntraced(function*(start: string) {
   yield* fs.makeDirectory(directory, { recursive: true })
   const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "lock-" })
   yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
+})
+
+// A marker naming this test process stands in for a lock whose PID is alive.
+const lockedBy = Effect.fnUntraced(function*(start: string) {
+  const fs = yield* FileSystem.FileSystem
+  yield* installationDirectory
 
   const boot = process.platform === "linux"
     ? (yield* fs.readFileString("/proc/sys/kernel/random/boot_id")).trim()
@@ -39,7 +45,19 @@ it.effect("honors a lock held by a live process with the recorded start time", (
     assert.isDefined(start)
     yield* lockedBy(start!)
 
-    yield* exclusive(Effect.succeed("ran")).pipe(
-      expectFailure("Host is busy or the installation directory is not writable.")
-    )
+    const busy = yield* exclusive(Effect.succeed("ran")).pipe(expectFailure({ _tag: "HostBusy" }))
+    assert.strictEqual(busy.operation, String(process.pid))
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+it.effect.skipIf(process.getuid?.() === 0)(
+  "reports a read-only installation directory as unwritable, not busy",
+  () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      yield* installationDirectory
+      // Restore write access before the scope removes the directory.
+      yield* Effect.acquireRelease(fs.chmod(".", 0o500), () => fs.chmod(".", 0o700).pipe(Effect.orDie))
+
+      yield* exclusive(Effect.succeed("ran")).pipe(expectFailure({ _tag: "HostStateInvalid", file: ".operation" }))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+)

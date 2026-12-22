@@ -32,7 +32,15 @@ import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
 import { docker } from "./Docker.ts"
 import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
-import { HostStateInvalid } from "./HostError.ts"
+import {
+  DockerFailed,
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  isHostError,
+  RecoveryRefused,
+  ReviewChanged
+} from "./HostError.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { writeText } from "./Installation.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
@@ -41,6 +49,7 @@ import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
 import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { blockRestore, restoreReceipts } from "./RestoreState.ts"
 import { currentAddress, setup, verifySetup } from "./Setup.ts"
+import { keepTicking } from "./Ticks.ts"
 import { maintenance, readUpdates, update } from "./Updates.ts"
 
 const inbox = "/exchange/in/request"
@@ -132,7 +141,9 @@ const initial = Effect.gen(function*() {
     }
     const info = yield* fs.lstat(inbox)
     const decoded = yield* Effect.gen(function*() {
-      if (info.type !== "File" || Number(info.size) > 500_000) return yield* Effect.fail("Invalid file.")
+      if (info.type !== "File" || Number(info.size) > 500_000) {
+        return yield* new HostStateInvalid({ message: "Invalid request file.", file: inbox })
+      }
       const encrypted = yield* fs.readFileString(inbox)
       const text = yield* Effect.try(() => unseal(key, encrypted))
       return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Ticket))(text, { onExcessProperty: "error" })
@@ -160,7 +171,7 @@ const initial = Effect.gen(function*() {
     const progress = (message: string) => publish({ ...receipt, phase: "running", message })
     const result = yield* Effect.gen(function*() {
       if (!previous && (now - at > 90000 || at > now + 5000)) {
-        return yield* Effect.fail("Request expired. Review again.")
+        return yield* new ReviewChanged({ message: "Request expired. Review again." })
       }
       // Rejecting a replacement descriptor must not leave the previous approval on screen.
       if (request.action === "review") state = { ...state, review: null }
@@ -171,7 +182,7 @@ const initial = Effect.gen(function*() {
         slug && request.action !== "repairRestore" && request.action !== "restore" && request.action !== "export" &&
         (yield* restoreReceipts(project)).some((item) => item.slug === slug && restoreActive(item.stage))
       ) {
-        return yield* Effect.fail("Finish the existing restore first.")
+        return yield* new RecoveryRefused({ message: "Finish the existing restore first.", reason: "InProgress" })
       }
       yield* recoverProviders(project)
       const host = yield* operatorHost(project, domain, true)
@@ -184,14 +195,24 @@ const initial = Effect.gen(function*() {
         if (transition._tag === "Failure") return yield* Effect.fail(transition.failure)
         return
       }
-      if (pendingDomain(yield* domainStatus)) return yield* Effect.fail("Confirm or cancel the domain change first.")
+      if (pendingDomain(yield* domainStatus)) {
+        return yield* new HostPrecondition({
+          message: "A domain change is pending.",
+          next: "Confirm or cancel the domain change first."
+        })
+      }
       if (request.action === "kit" || request.action === "confirmKit") {
         yield* runKit(request, id, owner)
         state = { ...state, kit: yield* kitStatus }
         return
       }
       if (request.action === "archive") {
-        if (previous) return yield* Effect.fail("Interrupted. Check the backup reports before starting again.")
+        if (previous) {
+          return yield* new HostPrecondition({
+            message: "The backup operation was interrupted.",
+            next: "Check the backup reports before starting again."
+          })
+        }
 
         const step = request.step
         yield* progress(
@@ -205,8 +226,13 @@ const initial = Effect.gen(function*() {
 
         const backup = yield* host.backup
         yield* docker(["exec", backup, "sh", "/maintenance/backup.sh", step]).pipe(
-          Effect.mapError(() =>
-            "Backup operation failed or another operation is running. Check the latest report and retry."
+          Effect.mapError((error) =>
+            new DockerFailed({
+              message: "Backup operation failed or another operation is running. Check the latest report and retry.",
+              command: error.command,
+              reason: error.reason,
+              exitCode: error.exitCode
+            })
           )
         )
         return
@@ -222,7 +248,11 @@ const initial = Effect.gen(function*() {
                 : body.step === 2
                 ? "Checking the public address"
                 : "Activating the app"
-            ).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot record the request progress." })))
+            ).pipe(
+              Effect.mapError(() =>
+                new HostStateInvalid({ message: "Cannot record the request progress.", file: status })
+              )
+            )
           }
           return yield* host.request(body)
         })
@@ -257,8 +287,14 @@ const initial = Effect.gen(function*() {
       yield* blockRestore(project, request.id, request.action === "restore" ? id : request.ticket, now)
       state = { ...state, restores: yield* restoreReceipts(project) }
     }
+    if (failed && !isHostError(result.failure) && typeof result.failure !== "string") {
+      yield* Effect.logError("Host request failed", result.failure)
+    }
     const message = failed
-      ? typeof result.failure === "string"
+      ? isHostError(result.failure)
+        ? result.failure.message
+        // 16.8: groups that still fail with a string keep their sentence until the close-out converts them.
+        : typeof result.failure === "string"
         ? result.failure
         : "The host could not complete this operation. Check the application and host logs."
       : "Completed"
@@ -267,37 +303,45 @@ const initial = Effect.gen(function*() {
     yield* fs.remove(inbox)
   })
   yield* publish()
-  yield* Effect.gen(function*() {
-    yield* wakeSleeping("state/applications/" + project, "/exchange/in", operatorHost(project, domain, true))
-    if ((yield* Clock.currentTimeMillis) >= next || (yield* fs.exists(inbox))) return yield* withAgentSlot(tick)
-    if ((yield* Clock.currentTimeMillis) - state.at > 20000) yield* publish()
-  }).pipe(
-    Effect.catch(() => Effect.logWarning("Host operation interrupted. Retrying.")),
-    Effect.repeat(Schedule.spaced("2 seconds"))
+  yield* keepTicking(
+    Effect.gen(function*() {
+      yield* wakeSleeping("state/applications/" + project, "/exchange/in", operatorHost(project, domain, true))
+      if ((yield* Clock.currentTimeMillis) >= next || (yield* fs.exists(inbox))) return yield* withAgentSlot(tick)
+      if ((yield* Clock.currentTimeMillis) - state.at > 20000) yield* publish()
+    }),
+    { spaced: "2 seconds" }
   )
 })
 
-const program = process.argv[2] === "test-recovery" ?
-  Effect.gen(function*() {
-    const snapshot = process.argv[3]
-    yield* verifyRecoveredApp(yield* Config.NonEmptyString("PROJECT"), snapshot, true)
-    yield* (yield* FileSystem.FileSystem).writeFileString("recovered", snapshot)
-  }) :
-  process.argv[2] === "invalidate-kit" ?
-  invalidateKit :
-  process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
-  verifySetup(process.argv[2] === "bootstrap", process.argv[3] === "--reopen").pipe(
-    Effect.catch((error) =>
-      Console.error(typeof error === "string" ? error : "Check project configuration and the running edge and server.")
-        .pipe(Effect.andThen(Effect.sync(() => {
+const program = Effect.gen(function*() {
+  const [command, first, second] = process.argv.slice(2)
+  switch (command) {
+    case "test-recovery": {
+      yield* verifyRecoveredApp(yield* Config.NonEmptyString("PROJECT"), first, true)
+      return yield* (yield* FileSystem.FileSystem).writeFileString("recovered", first)
+    }
+    case "invalidate-kit":
+      return yield* invalidateKit
+    case "setup":
+    case "bootstrap":
+      return yield* verifySetup(command === "bootstrap", first === "--reopen").pipe(
+        Effect.catch(Effect.fnUntraced(function*(error) {
+          if (isHostError(error)) yield* Console.error(error.message)
+          // 16.8: Setup.ts still fails with strings until 16.7 converts it.
+          else if (typeof error === "string") yield* Console.error(error)
+          else {
+            yield* Effect.logError("Setup check failed", error)
+            yield* Console.error("Check project configuration and the running edge and server.")
+          }
           process.exitCode = 1
-        })))
-    )
-  ) :
-  process.argv[2] === "check-platform"
-  ? checkPlatform(process.argv[3], process.argv[4] === "freeze")
-  : process.argv[2] === undefined
-  ? initial
-  : Effect.fail("Unknown host agent command.")
+        }))
+      )
+    case "check-platform":
+      return yield* checkPlatform(first, second === "freeze")
+    case undefined:
+      return yield* initial
+  }
+  return yield* new HostUsage({ message: "Unknown host agent command." })
+})
 
 program.pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

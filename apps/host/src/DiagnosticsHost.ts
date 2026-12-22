@@ -25,6 +25,7 @@ import { start } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
+import { CapacityExceeded, HostStateInvalid, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { write } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 
@@ -47,6 +48,9 @@ const capacity = Effect.fnUntraced(function*(postgres: string) {
   ])
   const [memoryMiB, availableMiB, load, cores, diskMiB, freeDiskMiB] = output.split(/\s+/).map(Number)
   return yield* Schema.decodeUnknownEffect(Capacity)({ memoryMiB, availableMiB, load, cores, diskMiB, freeDiskMiB })
+    .pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot measure the host capacity." }))
+    )
 })
 
 /** @internal */
@@ -75,7 +79,7 @@ export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id:
     const limits = yield* resourceLimits(path)
     const running = current && (yield* Effect.isSuccess(container(current.app)))
     const problem = shortage(resources, limits, running ? limits.memoryMiB : 0)
-    if (problem) return yield* Effect.fail(problem)
+    if (problem) return yield* new CapacityExceeded({ message: problem })
   }
 
   const bytes = current && !site ?
@@ -83,11 +87,17 @@ export const capacityCheck = Effect.fnUntraced(function*(host: OperatorHost, id:
       yield* psql(postgres, "postgres", "SELECT pg_database_size('" + databaseName(id) + "');\n", { user: "postgres" })
     ) :
     0
-  if (!Number.isSafeInteger(bytes) || bytes < 0) return yield* Effect.fail("Cannot measure the application database.")
+  if (!Number.isSafeInteger(bytes) || bytes < 0) {
+    return yield* new HostStateInvalid({ message: "Cannot measure the application database." })
+  }
 
   const requiredDiskMiB = deploymentSpace(bytes)
   if (resources.freeDiskMiB < requiredDiskMiB) {
-    return yield* Effect.fail("The PostgreSQL volume needs " + requiredDiskMiB + " MiB free for safe deployment.")
+    return yield* new CapacityExceeded({
+      message: "The PostgreSQL volume needs " + requiredDiskMiB + " MiB free for safe deployment.",
+      required: requiredDiskMiB * 1048576,
+      available: resources.freeDiskMiB * 1048576
+    })
   }
 
   return { requiredDiskMiB, freeDiskMiB: resources.freeDiskMiB }
@@ -103,7 +113,7 @@ export const setResources = Effect.fn("Agent.setResources")(
     const next = { cpu, memoryMiB, connections }
     const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug }))
     if (row.id !== id || row.revision !== revision || row.pending || row.status !== "active") {
-      return yield* Effect.fail("Refresh the app and check its state.")
+      return yield* new ReviewChanged({ message: "Refresh the app and check its state." })
     }
 
     const fs = yield* FileSystem.FileSystem
@@ -112,26 +122,26 @@ export const setResources = Effect.fn("Agent.setResources")(
     if (
       !current?.app.managed || current.app.id !== id || current.app.slug !== slug ||
       current.app.project !== host.project
-    ) return yield* Effect.fail("Wrong host for this application.")
+    ) return yield* new HostStateInvalid({ message: "Wrong host for this application." })
     const { app, dir } = current
     const signed = yield* readSigned(dir + "/release.json")
     if (
       row.digest !== signed.digest || row.image !== app.image ||
       row.origin !== app.origin
-    ) return yield* Effect.fail("Restore the matching deployment kit.")
+    ) return yield* new RecoveryRefused({ message: "Restore the matching deployment kit.", reason: "Mismatch" })
     const profile = signed.release.manifest.database
     const issue = poolProblem(profile, connections)
-    if (issue) return yield* Effect.fail(issue)
+    if (issue) return yield* new CapacityExceeded({ message: issue })
     const previous = yield* resourceLimits(path, profile)
     if (equalLimits(previous, next)) return
     if (!equalLimits(previous, expected)) {
-      return yield* Effect.fail("Resource limits changed. Refresh and review again.")
+      return yield* new ReviewChanged({ message: "Resource limits changed. Refresh and review again." })
     }
 
     const postgres = yield* host.postgres
     const stopped = yield* fs.exists(path + "/stopped")
     const problem = shortage(yield* capacity(postgres), next, stopped ? 0 : previous.memoryMiB)
-    if (problem) return yield* Effect.fail(problem)
+    if (problem) return yield* new CapacityExceeded({ message: problem })
 
     // Commit the durable policy last. A restarted request re-applies the same staged container and role limits.
     const apply = Effect.fnUntraced(function*(limits: Limits) {
@@ -272,7 +282,10 @@ const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyM
   const file = host.project + "-incidents.json"
   const fs = yield* FileSystem.FileSystem
   const previous = (yield* fs.exists(file))
-    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Incident)))(yield* fs.readFileString(file))
+    ? yield* fs.readFileString(file).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Incident)))),
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the host incident history.", file }))
+    )
     : []
   const history = updateIncidents(previous, issues, now)
   // Persist the start time before sending. The owner inbox deduplicates a repeated transition on crash.

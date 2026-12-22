@@ -1,3 +1,6 @@
+/**
+ * The preview transport serves the world and simulates each network condition.
+ */
 import { assert, it } from "@effect/vitest"
 import { previewOrigin } from "@envoyos/client/Atoms"
 import * as Endpoint from "@envoyos/client/Endpoint"

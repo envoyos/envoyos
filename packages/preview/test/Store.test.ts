@@ -1,3 +1,6 @@
+/**
+ * The preview store replays its saved log and settings and drops what no longer applies.
+ */
 import { assert, it } from "@effect/vitest"
 import { Context, Effect, Layer, Schema, SubscriptionRef } from "effect"
 import { KeyValueStore } from "effect/persistence"

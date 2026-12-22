@@ -1,3 +1,6 @@
+/**
+ * When a tab enters, keeps and leaves preview mode.
+ */
 import { afterEach, assert, it, vi } from "@effect/vitest"
 import { previewState } from "@envoyos/react-host/Preview"
 import { Context, Effect, Layer } from "effect"

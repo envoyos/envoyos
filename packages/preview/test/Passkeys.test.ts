@@ -1,3 +1,6 @@
+/**
+ * Simulated passkey ceremonies produce WebCrypto-valid signatures and refuse what they should.
+ */
 import { assert, it } from "@effect/vitest"
 import { Effect, Layer, Result } from "effect"
 import { Base64Url } from "effect/encoding"

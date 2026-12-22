@@ -1,3 +1,6 @@
+/**
+ * The example app run end to end through every preview piece.
+ */
 import { RegistryProvider } from "@effect/atom-react"
 import { assert, it, vi } from "@effect/vitest"
 import { apiConnectionAtom, previewOrigin } from "@envoyos/client/Atoms"

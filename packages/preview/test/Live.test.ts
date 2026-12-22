@@ -1,3 +1,6 @@
+/**
+ * Preview live streams send the hints production sends and react to sign-out and outdated releases.
+ */
 import { assert, it } from "@effect/vitest"
 import type { Subscription } from "@envoyos/react/Live"
 import { LiveMessage } from "@envoyos/sdk/Live"

@@ -1,3 +1,6 @@
+/**
+ * The preview test helpers check fixtures, pages and actions across every scenario.
+ */
 import { assert, it } from "@effect/vitest"
 import { previewOrigin } from "@envoyos/client/Atoms"
 import { Effect } from "effect"

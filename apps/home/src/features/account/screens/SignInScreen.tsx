@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Enrollment } from "@envoyos/protocol/Identity"
+import { guestCode } from "@envoyos/protocol/IdentityInvitations"
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { origins } from "@envoyos/react/Branding"
@@ -119,10 +120,8 @@ export function SignInScreen({ mode, owner, host }: {
   function joined(id: string) {
     host.renew(true)
     setGuest(true)
-    // Console's approval form asks the owner for the last six characters of the guest ID.
-    setStatus({
-      text: "Waiting for the owner to approve you. Tell them this code: " + id.slice(-6).toUpperCase() + "."
-    })
+    // Console's approval form asks the owner for this code.
+    setStatus({ text: "Waiting for the owner to approve you. Tell them this code: " + guestCode(id) + "." })
   }
 
   function changePage(next: AccessPage | undefined) {

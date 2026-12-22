@@ -3,23 +3,25 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { guestCode } from "@envoyos/protocol/IdentityInvitations"
 import { Schema } from "effect"
 
+// Spaces, the hyphen and case do not matter, so `3f2c 9a1b` matches `3F2C-9A1B`.
+const normalized = (code: string) => code.replace(/[\s-]/g, "").toUpperCase()
+
 /**
- * The approval form for one claimed invitation. The owner types the last six characters of the guest ID, which the
- * guest read out over a separate channel. Case and surrounding spaces do not matter.
+ * The approval form for one claimed invitation. The owner types the guest code, which the guest read out over a
+ * separate channel.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export function guestApprovalForm(guest: string) {
-  const suffix = guest.slice(-6).toLowerCase()
+  const expected = normalized(guestCode(guest))
 
   return Schema.Struct({
     code: Schema.String.check(
-      Schema.makeFilter((code) =>
-        code.trim().toLowerCase() === suffix || "Enter the last six characters of the guest ID."
-      )
+      Schema.makeFilter((code) => normalized(code) === expected || "Enter the guest code, such as 3F2C-9A1B.")
     )
   })
 }

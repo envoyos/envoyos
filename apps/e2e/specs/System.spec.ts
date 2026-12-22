@@ -1460,12 +1460,12 @@ previewTest("Console reviews guest access, checks the recipient and reduces an a
   await page.getByRole("button", { name: "Actions for Demo reviewer" }).click()
   await page.getByRole("menuitem", { name: "Approve invitation" }).click()
   const approve = dialog.getByRole("button", { name: "Approve invitation" })
-  const verification = dialog.getByLabel("Last six characters")
-  await verification.fill("123456")
+  const verification = dialog.getByLabel("Guest code")
+  await verification.fill("0000-0000")
   await approve.click()
   await expect(verification).toHaveAttribute("aria-invalid", "true")
-  // The demo guest's id ends in 0003e8.
-  await verification.fill("0003e8")
+  // The demo guest's id is 00000002-…-0000000003e8. Case and the hyphen do not matter.
+  await verification.fill("000003e8")
   await approve.click()
   await expect(dialog).toHaveCount(0)
 

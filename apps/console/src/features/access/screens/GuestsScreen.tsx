@@ -81,7 +81,7 @@ function Member({ row }: { row: Guest }) {
             </p>
           )}
           {state === "Awaiting approval" && (
-            <p>Ask the guest for the last six characters of their ID before you approve access.</p>
+            <p>Ask the guest for the code Home showed them before you approve access.</p>
           )}
           {active && row.guest !== null && (
             <div className="flex flex-wrap items-center gap-3">

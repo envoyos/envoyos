@@ -352,7 +352,9 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await expect(guest.locator("#secret")).toHaveValue(invite.invitation)
   expect(new URL(guest.url()).hash).toBe("")
   await guest.getByText("Accept invitation").click()
-  await expect(guest.locator("#status")).toContainText("Waiting for the owner to approve you")
+  await expect(guest.locator("#status")).toContainText(
+    /Waiting for the owner to approve you\. Tell them this code: [0-9A-F]{4}-[0-9A-F]{4}\./
+  )
   // The guest is signed in to Home but not yet admitted to the app, so its sign-in refuses with 403.
   expect((await guest.request.get(api + "/login")).status()).toBe(403)
   await guest.getByRole("button", { name: "Open Home" }).click()

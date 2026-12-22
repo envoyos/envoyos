@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { AccessChange } from "@envoyos/api/Dashboard"
+import { guestCode } from "@envoyos/protocol/IdentityInvitations"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
@@ -112,17 +113,19 @@ function ApproveGuest({ guest, close }: { guest: Guest & { readonly guest: strin
           : "This grants access to records in the selected workspace."} AI spend and external messages are off.
       </p>
       <p>
-        Ask the recipient for their guest ID over a separate trusted channel. Check that it matches {guest.guest}.
+        Approve the guest whose code is{" "}
+        <code className="font-mono">{guestCode(guest.guest)}</code>. Ask them for the code Home showed them over a
+        separate trusted channel, and type it here.
       </p>
       <form.Field name="code">
         {(field) => (
           <Field invalid={!!fieldError(field.state.meta)}>
-            <FieldLabel>Last six characters of guest ID</FieldLabel>
+            <FieldLabel>Guest code</FieldLabel>
             <Input
               name={field.name}
               value={field.state.value}
               autoComplete="off"
-              maxLength={6}
+              maxLength={9}
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
             />

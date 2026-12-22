@@ -118,6 +118,17 @@ export const InvitationTarget = Schema.Struct({ id: Uuid })
 export const Confirm = Schema.Struct({ id: Uuid, guestId: Schema.optionalKey(Uuid) })
 
 /**
+ * The code a guest reads out to the owner before approval: the first and last four characters of the guest ID, in
+ * capitals, such as `3F2C-9A1B`. Home shows it once the guest accepts an invitation, and Console asks the owner to type
+ * it before confirming.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const guestCode = (guestId: string) => (guestId.slice(0, 4) + "-" + guestId.slice(-4)).toUpperCase()
+
+/**
  * Disables a guest and revokes every invitation and workspace grant they hold.
  *
  * @stability unstable

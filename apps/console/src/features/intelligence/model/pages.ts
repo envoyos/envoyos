@@ -8,6 +8,7 @@ import { Boxes, ChartLineIcon, HistoryIcon, LinkIcon, OrbitIcon, PlugIcon, Walle
 import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
 
 /**
+ * The intelligence pages, by key.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

@@ -16,6 +16,7 @@ import {
 import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
 
 /**
+ * The data pages, by key.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

@@ -8,6 +8,7 @@ import { ChartSplineIcon, CircleAlert, GitMergeIcon, TerminalIcon } from "@envoy
 import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
 
 /**
+ * The observability pages, by key.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

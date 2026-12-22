@@ -26,6 +26,7 @@ export const sections = [
 ] as const
 
 /**
+ * A navigation section.
  * @stability unstable
  * @category models
  * @since 0.0.1

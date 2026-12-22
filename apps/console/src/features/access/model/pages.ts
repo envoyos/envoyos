@@ -8,6 +8,7 @@ import { Fingerprint, KeyRound, Laptop, Share2Icon, ShieldCheck, UsersIcon } fro
 import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
 
 /**
+ * The access pages, by key.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

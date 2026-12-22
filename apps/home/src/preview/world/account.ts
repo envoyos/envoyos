@@ -135,21 +135,38 @@ export const invitation = (n: number): Invitation => ({
 })
 
 /**
- * The `n`th pairing request, counting from 1. It may pair until an hour after `now`.
+ * The `n`th pairing request, counting from 1. The second is Journal's browser extension, an installed app's client
+ * with the scopes Journal declares. Every other one is a terminal. Each may pair until an hour after `now`.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
 export const pairing = (n: number, now: number): Pairing => ({
   code: "1A2B-3C4D-5E6F-" + (0x7a00 + n).toString(16).toUpperCase(),
-  request: {
-    label: n === 1 ? "Studio laptop" : "Terminal " + n,
-    kind: "terminal",
-    app: "system",
-    actions: ["inspect"],
-    resource: null,
-    pairUntil: now + 60 * 60_000
-  },
+  request: n === 2
+    ? {
+      label: "Journal for Firefox",
+      kind: "app",
+      app: "journal",
+      actions: [],
+      resource: null,
+      pairUntil: now + 60 * 60_000,
+      application: {
+        name: "Journal",
+        scopes: [
+          { name: "entries.write", label: "Save clipped pages as entries", risk: "write" },
+          { name: "entries.read", label: "Read your entries", risk: "read" }
+        ]
+      }
+    }
+    : {
+      label: n === 1 ? "Studio laptop" : "Terminal " + n,
+      kind: "terminal",
+      app: "system",
+      actions: ["inspect"],
+      resource: null,
+      pairUntil: now + 60 * 60_000
+    },
   approved: false
 })
 

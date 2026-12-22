@@ -1,13 +1,17 @@
 /**
- * The command palette: search across apps, open an app or one of its shortcuts, and run what apps provide to Home.
- * It loads on first use, then stays mounted so a run's toast outlives the dialog.
+ * The command palette: search across apps, open a result in its app or another one, open an app or one of its
+ * shortcuts, capture text, and run what apps provide to Home. It loads on first use, then stays mounted so a run's
+ * toast outlives the dialog.
  * @stability unstable
  * @since 0.0.1
  */
 import "../palette.css"
 import type { HomeOperation } from "@envoyos/api/Operations"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
+import { usePreference } from "@envoyos/react-host/Preferences"
 import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
+import { acceptedParts, openUrl } from "@envoyos/sdk/Intents"
+import { format } from "@envoyos/sdk/Resource"
 import {
   Command,
   CommandEmpty,
@@ -19,14 +23,18 @@ import {
   CommandList
 } from "@envoyos/ui/command"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
-import { ActivityIcon, ArrowUpRight, PlayIcon } from "@envoyos/ui/icons"
+import { ActivityIcon, ArrowUpRight, PencilIcon, PlayIcon } from "@envoyos/ui/icons"
 import { toast, Toaster } from "@envoyos/ui/toast"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { use, useEffect, useState } from "react"
 
+import { captureAtom } from "../../capture/atoms/capture.ts"
+import { CapturePrompt } from "../../capture/components/CapturePrompt.tsx"
+import { captureKey, defaultHandler } from "../../capture/model/handlers.ts"
+import { handlersAtom } from "../../intents/atoms/intents.ts"
 import { operationsAtom, runOperationAtom, searchAtom } from "../atoms/palette.ts"
-import { type Destination, matches, operationValue, outcome, resultPrefix } from "../model/commands.ts"
+import { type Destination, matches, operationValue, outcome, resultPrefix, withPrefix } from "../model/commands.ts"
 import { OperationPrompt } from "./OperationPrompt.tsx"
 
 /**
@@ -44,20 +52,8 @@ export interface SearchResult {
 }
 
 /**
- * Another app that can open a search result. The palette lists these under its results.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface OpenWith {
-  readonly label: string
-  readonly run: () => void
-}
-
-/**
  * Props for `Palette`. `destinations` are the apps and the shortcuts and commands apps declare. `activity` is the
- * address of the timeline. `openWith` names the other apps that open a search result; 18.14's intent handlers supply
- * it, and without it a result opens only in its own app.
+ * address of the timeline.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -67,7 +63,6 @@ export interface PaletteProps {
   readonly onOpenChange: (open: boolean) => void
   readonly destinations: ReadonlyArray<Destination>
   readonly activity: string
-  readonly openWith?: ((result: SearchResult) => ReadonlyArray<OpenWith>) | undefined
 }
 
 // Core matches each query, so a shorter one only lists noise.
@@ -92,22 +87,48 @@ function useSettled(query: string) {
  * @category components
  * @since 0.0.1
  */
-export function Palette({ open, onOpenChange, destinations, activity, openWith }: PaletteProps) {
+export function Palette({ open, onOpenChange, destinations, activity }: PaletteProps) {
   const [query, setQuery] = useState("")
   const [prompting, setPrompting] = useState<HomeOperation>()
+  const [capturing, setCapturing] = useState(false)
   const term = useSettled(query)
   const found = useAtomValue(searchAtom(term))
   const results: ReadonlyArray<SearchResult> = term ? Option.getOrUndefined(AsyncResult.value(found))?.items ?? [] : []
   const listed = useAtomValue(operationsAtom)
   const operations = Option.getOrUndefined(AsyncResult.value(listed)) ?? []
   const execute = useAtomSet(runOperationAtom, { mode: "promiseExit" })
+  const send = useAtomSet(captureAtom, { mode: "promiseExit" })
   const identities = use(AppIdentities)
-  const handlers = results.flatMap((result) => (openWith?.(result) ?? []).map((handler) => ({ result, handler })))
+  const handlers = Option.getOrUndefined(AsyncResult.value(useAtomValue(handlersAtom))) ?? []
+  const [chosen] = usePreference(captureKey, "")
+  const capture = defaultHandler(handlers, chosen)
+  // Another app's open or edit handler that takes a result's kind opens it there.
+  const openWith = results.flatMap((result) => {
+    const reference = format(result)
+
+    return handlers.flatMap(({ app, name, origin, handler }) =>
+      app !== result.app && handler.path && acceptedParts(handler, { reference }).length > 0
+        ? [{ result, label: handler.title, app: name, href: openUrl(origin, handler.path, reference) }]
+        : []
+    )
+  })
 
   function close() {
     onOpenChange(false)
     setQuery("")
     setPrompting(undefined)
+    setCapturing(false)
+  }
+
+  function captured(text: string) {
+    if (!capture) return
+    close()
+
+    const payload = { installation: capture.installation, handler: capture.handler.id, key: crypto.randomUUID(), text }
+    void send({ payload }).then((exit) => {
+      if (Exit.isFailure(exit)) toast.error("Couldn’t send to " + capture.name + ". Try again.")
+      else toast.success("Sent to " + capture.name + ".", { description: capture.handler.title })
+    })
   }
 
   function start(operation: HomeOperation, input: Readonly<Record<string, string>> = {}) {
@@ -133,7 +154,13 @@ export function Palette({ open, onOpenChange, destinations, activity, openWith }
       if (result) location.assign(result.link)
       return
     }
+    if (value.startsWith(withPrefix)) {
+      const target = openWith[Number(value.slice(withPrefix.length))]
+      if (target) location.assign(target.href)
+      return
+    }
     if (value === "activity") return location.assign(activity)
+    if (value === "capture") return setCapturing(true)
 
     const destination = destinations.find((entry) => "open:" + entry.href === value)
     if (destination) return location.assign(destination.href)
@@ -160,8 +187,19 @@ export function Palette({ open, onOpenChange, destinations, activity, openWith }
           morph={false}
           className="popup-surface mt-[13dvh] mb-auto w-[min(720px,calc(100%-2rem))] bg-popover"
         >
-          <DialogTitle className="sr-only">{prompting ? prompting.title : "Search Home"}</DialogTitle>
-          {prompting ?
+          <DialogTitle className="sr-only">
+            {prompting ? prompting.title : capturing ? "Quick capture" : "Search Home"}
+          </DialogTitle>
+          {capturing && capture ?
+            (
+              <CapturePrompt
+                app={capture.name}
+                title={capture.handler.title}
+                onBack={() => setCapturing(false)}
+                onSend={captured}
+              />
+            ) :
+            prompting ?
             (
               <OperationPrompt
                 operation={prompting}
@@ -195,17 +233,15 @@ export function Palette({ open, onOpenChange, destinations, activity, openWith }
                       ))}
                     </CommandGroup>
                   )}
-                  {handlers.length > 0 && (
+                  {openWith.length > 0 && (
                     <CommandGroup>
                       <CommandGroupLabel>Open with</CommandGroupLabel>
-                      {handlers.map(({ result, handler }) => (
-                        <CommandItem
-                          key={result.app + "/" + result.id + "/" + handler.label}
-                          value={"with:" + result.app + "/" + result.id + "/" + handler.label}
-                          label={handler.label}
-                          onSelect={handler.run}
-                        >
-                          {handler.label}
+                      {openWith.map(({ result, label, href }, index) => (
+                        <CommandItem key={href} value={withPrefix + index} label={label} keywords={[result.title]}>
+                          <span className="min-w-0 truncate">{label}</span>
+                          <span className="ms-auto min-w-0 shrink truncate ps-3 text-xs text-fg-subtle">
+                            {result.title}
+                          </span>
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -245,6 +281,17 @@ export function Palette({ open, onOpenChange, destinations, activity, openWith }
                         <span className="ms-auto shrink-0 ps-3 text-xs text-fg-subtle">{operation.appName}</span>
                       </CommandItem>
                     ))}
+                    {capture && (
+                      <CommandItem
+                        value="capture"
+                        label="Quick capture"
+                        keywords={["note", "capture", "inbox", capture.name]}
+                        icon={<PencilIcon aria-hidden="true" />}
+                      >
+                        <span className="min-w-0 truncate">Quick capture…</span>
+                        <span className="ms-auto shrink-0 ps-3 text-xs text-fg-subtle">{capture.name}</span>
+                      </CommandItem>
+                    )}
                     <CommandItem
                       value="activity"
                       label="Show activity"

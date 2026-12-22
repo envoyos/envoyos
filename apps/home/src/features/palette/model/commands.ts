@@ -27,7 +27,15 @@ export interface Destination {
 export const resultPrefix = "result:"
 
 /**
- * Keeps search results and the local commands whose label or keywords contain every word of the query.
+ * The value prefix of another app that opens a search result. It follows its result, so it is never filtered out.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const withPrefix = "with:"
+
+/**
+ * Keeps search results, the apps that open them, and the local commands whose label or keywords contain every word of the query.
  * @stability unstable
  * @category filters
  * @since 0.0.1
@@ -36,7 +44,7 @@ export const matches = (
   item: { readonly value: string; readonly label: string; readonly keywords?: ReadonlyArray<string> | undefined },
   query: string
 ) => {
-  if (item.value.startsWith(resultPrefix)) return true
+  if (item.value.startsWith(resultPrefix) || item.value.startsWith(withPrefix)) return true
 
   const text = [item.label, ...item.keywords ?? []].join(" ").toLowerCase()
 

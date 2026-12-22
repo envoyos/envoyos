@@ -12,6 +12,7 @@ import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { lazy, Suspense, useId, useState } from "react"
 
+import { CaptureSetting } from "../../capture/components/CaptureSetting.tsx"
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
 import { useHourCycle } from "../hooks/useHourCycle.ts"
@@ -168,6 +169,7 @@ export function Personalization(
             Theme<ThemeSwitch className="w-44 max-w-full" />
           </div>
           <Clock />
+          {signedIn && <CaptureSetting className={row} />}
           <div className={row}>
             Accent<div className="flex gap-2">
               {["blue", "purple", "pink", "orange", "yellow", "green"].map((tone) => (

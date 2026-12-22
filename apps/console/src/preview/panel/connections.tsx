@@ -23,7 +23,7 @@ import {
 import { decideTool, loseTool, runTool } from "../actions/tools.ts"
 import { createWebhook, deliverWebhook, redeliver, rotateWebhook } from "../actions/webhooks.ts"
 import { grantOf, sampleInput } from "../world/connections.ts"
-import { builtIn } from "../world/toolRuns.ts"
+import { builtIn } from "../world/operations.ts"
 import type { World } from "../world/World.ts"
 
 // Keep the pick while it still names a record; otherwise fall back to the first one.

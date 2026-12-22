@@ -12,7 +12,7 @@ import { Result } from "effect"
 import { previewId } from "../ids.ts"
 import { type ConnectionsSlice, type Execution, packageOf, receiptOf } from "../world/connections.ts"
 import { localId } from "../world/localIds.ts"
-import { builtIn } from "../world/toolRuns.ts"
+import { builtIn } from "../world/operations.ts"
 import type { World } from "../world/World.ts"
 import { type JsonObject, next, type Outcome, replace, update } from "./connectionsChange.ts"
 

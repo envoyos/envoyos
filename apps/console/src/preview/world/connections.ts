@@ -15,8 +15,8 @@ import type { Cast, CastAccount, CastBinding } from "../cast.ts"
 import { previewId, previewTraceId } from "../ids.ts"
 import type { Served } from "../served.ts"
 import { localId } from "./localIds.ts"
+import { builtIn } from "./operations.ts"
 import { installationIdOf } from "./spend.ts"
-import { builtIn } from "./toolRuns.ts"
 import { type Webhook, type WebhookHistory, webhooks } from "./webhooks.ts"
 
 /**

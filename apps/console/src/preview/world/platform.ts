@@ -13,8 +13,8 @@ import { DeviceId, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
 import type { Served } from "../served.ts"
+import { dashboards } from "./dashboards.ts"
 import { digestOf, homeAddress, type Host, hostOf } from "./host.ts"
-import { dashboards } from "./installed.ts"
 
 /**
  * One worker machine as `machines.inspect` serves it. `machines.list` drops `attempts`.

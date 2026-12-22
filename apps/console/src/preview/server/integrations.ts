@@ -37,8 +37,8 @@ import {
   scheduleSync
 } from "../actions/tools.ts"
 import type { Account, Execution } from "../world/connections.ts"
+import { builtIn, operations as catalogue } from "../world/operations.ts"
 import { verifyPublisher } from "../world/publisher.ts"
-import { builtIn, operations as catalogue } from "../world/toolRuns.ts"
 import type { World } from "../world/World.ts"
 
 const world = Store.read<World>()

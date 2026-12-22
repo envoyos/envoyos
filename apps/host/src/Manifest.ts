@@ -20,6 +20,11 @@ const image = Schema.String.check(
     /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery|maintenance|agent|collector)@sha256:[a-f0-9]{64}$/
   )
 )
+// Third-party images come from infrastructure/images.Dockerfile. The release binds each role to its repository.
+const pinned = (repository: string) =>
+  Schema.String.check(
+    Schema.isPattern(new RegExp("^" + repository + "(?::[\\w.-]+)?@sha256:[a-f0-9]{64}$"))
+  )
 const migration = Schema.String.check(Schema.isPattern(/^\d{14}(?:\d{3})?_[a-zA-Z0-9_-]+:[a-f0-9]{64}$/))
 const url = Schema.String.check(Schema.makeFilter((value) => {
   const parsed = URL.parse(value)
@@ -39,13 +44,20 @@ const manifest = Schema.Struct({
     web: image,
     maintenance: image,
     agent: image,
-    collector: image
+    collector: image,
+    caddy: pinned("caddy"),
+    cloudflared: pinned("cloudflare/cloudflared"),
+    valkey: pinned("valkey/valkey")
   }),
   installer: Schema.Struct({ url, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
   migrations: Schema.Array(migration)
 }).check(
   Schema.makeFilter((value) => value.channel === (value.version.split(/[-.]/)[3] ?? "stable")),
-  Schema.makeFilter(({ images }) => Object.entries(images).every(([role, ref]) => ref.includes("/" + role + "@"))),
+  Schema.makeFilter(({ images }) =>
+    (["server", "web", "maintenance", "agent", "collector"] as const).every((role) =>
+      images[role].includes("/" + role + "@")
+    )
+  ),
   Schema.makeFilter(({ migrations }) =>
     migrations.length > 0 &&
     migrations.every((entry, i) => i === 0 || migrations[i - 1].split("_")[0] < entry.split("_")[0])

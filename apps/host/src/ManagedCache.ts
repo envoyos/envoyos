@@ -3,10 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, Schedule } from "effect"
+import { Config, Effect, Schedule } from "effect"
 import { docker } from "./AppOperator.ts"
 
-const image = "valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a"
+// The host passes the signed release's pin to the agent, as it does for the Core images.
+const image = Config.NonEmptyString("VALKEY_IMAGE")
 
 const networkState = Effect.fnUntraced(function*(project: string) {
   const name = project + "_managed_cache"
@@ -70,7 +71,7 @@ export const provisionCache = Effect.fnUntraced(function*(project: string, serve
       "max-file=2",
       "--entrypoint",
       "sh",
-      image,
+      yield* image,
       "-ec",
       "exec valkey-server - --maxmemory 64mb --maxmemory-policy allkeys-lru --save \"\" --appendonly no <<EOF\n" +
       "user default reset on #" + fingerprint + " ~* &* +@read +@write +@connection +@pubsub +@scripting\nEOF"

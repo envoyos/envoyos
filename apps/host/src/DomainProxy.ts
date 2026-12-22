@@ -13,8 +13,9 @@ import { write } from "./HostProviders.ts"
 import { managedLabel } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
 
-const caddy = "caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
-const connector = "cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4"
+// The host passes the signed release's pins to the agent, as it does for the Core images.
+const caddy = Config.NonEmptyString("CADDY_IMAGE")
+const connector = Config.NonEmptyString("CLOUDFLARED_IMAGE")
 const primary = Config.String("OS_PRIMARY_TLS").pipe(Config.withDefault(""))
 
 /** @internal */
@@ -141,7 +142,7 @@ export const certificates = Effect.fnUntraced(
       host.project + "_public_tls:/data",
       "--tmpfs",
       "/config",
-      caddy,
+      yield* caddy,
       "caddy",
       "run",
       "--config",
@@ -219,7 +220,7 @@ export const startConnector = Effect.fnUntraced(
       network,
       "-v",
       volume + ":/key:ro",
-      connector,
+      yield* connector,
       "tunnel",
       "--no-autoupdate",
       "run",

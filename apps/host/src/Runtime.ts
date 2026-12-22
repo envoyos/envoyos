@@ -75,7 +75,10 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     PLATFORM_CONNECTIONS: String(host.platformConnections),
     VALKEY_SECRET_FILE: path.join(root, "secrets", "valkey_password"),
     AGENT_IMAGE: release.images.agent,
-    MAINTENANCE_IMAGE: release.images.maintenance
+    MAINTENANCE_IMAGE: release.images.maintenance,
+    CADDY_IMAGE: release.images.caddy,
+    CLOUDFLARED_IMAGE: release.images.cloudflared,
+    VALKEY_IMAGE: release.images.valkey
   }
   const composeCommand = (args: Array<string>, inherit = false, input?: Redacted.Redacted<string>) =>
     ChildProcess.make("docker", [

@@ -9,6 +9,8 @@ import { encodeRelease, type Release } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createPublicKey } from "node:crypto"
 
+import { readPins } from "./Images.ts"
+
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { join } = yield* Path.Path
@@ -30,6 +32,11 @@ Effect.gen(function*() {
     yield* fs.readFileString(join(output, "migrations.json"))
   )
 
+  const pins = yield* readPins
+  const pin = (name: string) =>
+    Effect.fromNullishOr(pins.get(name)?.ref).pipe(
+      Effect.mapError(() => "infrastructure/images.Dockerfile does not list " + name)
+    )
   const release: Release = {
     version,
     channel,
@@ -39,7 +46,10 @@ Effect.gen(function*() {
       web: yield* Config.NonEmptyString("WEB_IMAGE"),
       maintenance: yield* Config.NonEmptyString("MAINTENANCE_IMAGE"),
       agent: yield* Config.NonEmptyString("AGENT_IMAGE"),
-      collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE")
+      collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE"),
+      caddy: yield* pin("caddy"),
+      cloudflared: yield* pin("cloudflared"),
+      valkey: yield* pin("valkey")
     },
     installer: {
       url: "https://github.com/" + repository + "/releases/download/" + tag + "/envoyos.tar.gz",
@@ -51,16 +61,10 @@ Effect.gen(function*() {
   const signed = yield* Effect.try(() => encodeRelease(release, Redacted.value(key)))
 
   const template = yield* fs.readFileString("infrastructure/dokploy/compose.yaml")
+  const images: Record<string, string> = release.images
   const compose = template.replace(
-    /\$\{(SERVER|WEB|MAINTENANCE|AGENT|COLLECTOR)_IMAGE:[^}]+\}/g,
-    (_, role: string) =>
-      role === "AGENT" ? release.images.agent : role === "COLLECTOR"
-        ? release.images.collector
-        : role === "SERVER"
-        ? release.images.server
-        : role === "WEB"
-        ? release.images.web
-        : release.images.maintenance
+    /\$\{([A-Z_]+)_IMAGE(?::[^}]*)?\}/g,
+    (placeholder, role: string) => images[role.toLowerCase()] ?? placeholder
   )
   yield* fs.writeFileString(join(output, "dokploy.yaml"), compose)
   yield* fs.writeFileString(join(output, channel + ".json"), signed)

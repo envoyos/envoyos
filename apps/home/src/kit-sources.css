@@ -70,6 +70,7 @@
 @source "../../../packages/protocol/src/ai/Profiles.ts";
 @source "../../../packages/react-host/src/AccessPanel.tsx";
 @source "../../../packages/react-host/src/AppLabel.tsx";
+@source "../../../packages/react-host/src/BrowserTelemetry.tsx";
 @source "../../../packages/react-host/src/HomeChanges.ts";
 @source "../../../packages/react-host/src/IdentityMark.tsx";
 @source "../../../packages/react-host/src/Launch.tsx";
@@ -104,6 +105,11 @@
 @source "../../../packages/sdk/src/Telegram.ts";
 @source "../../../packages/sdk/src/Tools.ts";
 @source "../../../packages/sdk/src/Widgets.ts";
+@source "../../../packages/telemetry-browser/src/BrowserTelemetry.ts";
+@source "../../../packages/telemetry-browser/src/Errors.ts";
+@source "../../../packages/telemetry-browser/src/Histogram.ts";
+@source "../../../packages/telemetry-browser/src/Performance.ts";
+@source "../../../packages/telemetry-browser/src/Requests.ts";
 @source "../../../packages/ui/src/alert-dialog.tsx";
 @source "../../../packages/ui/src/button.tsx";
 @source "../../../packages/ui/src/calendar.tsx";

@@ -503,7 +503,6 @@
     "apps/console/src/routes/_app/workflows.tsx": 1,
     "apps/console/src/routes/_app/workflows/$jobName.tsx": 1,
     "apps/home/src/client.tsx": 1,
-    "apps/home/src/features/account/screens/SignIn.tsx": 1,
     "apps/home/src/features/home/hooks/usePanels.ts": 1,
     "apps/home/src/features/home/model/desktop.ts": 1,
     "apps/home/src/lib/homeGrant.ts": 1,

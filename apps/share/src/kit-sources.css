@@ -20,12 +20,14 @@
 @source "../../../packages/sdk/src/Storage.ts";
 @source "../../../packages/ui/src/button.tsx";
 @source "../../../packages/ui/src/drawer.tsx";
+@source "../../../packages/ui/src/field.tsx";
 @source "../../../packages/ui/src/file-input.tsx";
 @source "../../../packages/ui/src/haptics.tsx";
 @source "../../../packages/ui/src/icon-button.tsx";
 @source "../../../packages/ui/src/icons.tsx";
 @source "../../../packages/ui/src/input.tsx";
 @source "../../../packages/ui/src/lib/cn.ts";
+@source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
 @source "../../../packages/ui/src/logo.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";

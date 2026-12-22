@@ -17,8 +17,7 @@
     "tmp/**",
     "**/research/**",
     "**/.next/**",
-    "**/.output/**",
-    "**/routeTree.gen.ts"
+    "**/.output/**"
   ],
   "rules": {
     "envoyos/no-unchecked-failure": "error",

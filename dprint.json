@@ -26,8 +26,7 @@
     "tmp/**",
     "**/research/**",
     "**/.next",
-    "**/.output",
-    "**/routeTree.gen.ts"
+    "**/.output"
   ],
   "plugins": [
     "https://plugins.dprint.dev/typescript-0.104.1.wasm",

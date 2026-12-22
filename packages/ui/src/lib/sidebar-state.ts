@@ -1,18 +1,14 @@
 // State shared by the sidebar's parts: open/closed (persisted), phone vs desktop, and the context.
 import { createContext, use, useCallback, useState } from "react"
 
+import { useMediaQuery } from "./media-query.ts"
+
 // Matches Tailwind's `md`: below it the sidebar is an off-canvas sheet.
 const MOBILE_QUERY = "(max-width: 767px)"
 export const INSTANT = { duration: 0 } as const
 
-export function subscribeMobile(listener: () => void): () => void {
-  const media = matchMedia(MOBILE_QUERY)
-  media.addEventListener("change", listener)
-  return () => media.removeEventListener("change", listener)
-}
-
-export const mobileSnapshot = () => matchMedia(MOBILE_QUERY).matches
-export const serverSnapshot = () => false
+/** Whether the viewport is below `md`, where the sidebar becomes a sheet. */
+export const useMobile = () => useMediaQuery(MOBILE_QUERY)
 
 export function readStored(key: string | null, fallback: boolean): boolean {
   if (key === null) return fallback

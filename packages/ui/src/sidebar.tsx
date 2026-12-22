@@ -6,8 +6,7 @@ import {
   useCallback,
   useId,
   useMemo,
-  useState,
-  useSyncExternalStore
+  useState
 } from "react"
 import { flushSync } from "react-dom"
 
@@ -20,12 +19,10 @@ import { Button, type ButtonProps } from "./button.tsx"
 import { Drawer, DrawerContent, DrawerTitle } from "./drawer.tsx"
 import { cn } from "./lib/cn.ts"
 import {
-  mobileSnapshot,
   readStored,
-  serverSnapshot,
   SidebarContext,
   type SidebarContextValue,
-  subscribeMobile,
+  useMobile,
   useSidebar,
   writeStored
 } from "./lib/sidebar-state.ts"
@@ -72,7 +69,7 @@ export function SidebarProvider({
   children,
   ...props
 }: SidebarProviderProps) {
-  const isMobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, serverSnapshot)
+  const isMobile = useMobile()
   const [stored, setStored] = useState(() => readStored(storageKey, defaultOpen))
   const [openMobile, setOpenMobile] = useState(false)
   const pillId = useId()

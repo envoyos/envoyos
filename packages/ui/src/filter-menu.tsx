@@ -1,4 +1,4 @@
-import { type ReactNode, useState, useSyncExternalStore } from "react"
+import { type ReactNode, useState } from "react"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -13,6 +13,7 @@ import {
 } from "./dropdown-menu.tsx"
 import { ChevronDownIcon, PlusIcon, X } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
+import { useMediaQuery } from "./lib/media-query.ts"
 import { ViewIcon } from "./view-icon.tsx"
 
 const trigger =
@@ -158,16 +159,9 @@ export function FilterChoices(
   )
 }
 
-// The field menu, date field and range picker need room to open side by side.
-const narrow = "(max-width: 660px)"
-function watchWidth(change: () => void) {
-  const query = window.matchMedia(narrow)
-  query.addEventListener("change", change)
-  return () => query.removeEventListener("change", change)
-}
-
 export function useFilterPresentation() {
-  return useSyncExternalStore(watchWidth, () => window.matchMedia(narrow).matches, () => false) ? "sheet" : "auto"
+  // The field menu, date field and range picker need room to open side by side.
+  return useMediaQuery("(max-width: 660px)") ? "sheet" : "auto"
 }
 
 const segment = "inline-flex min-w-0 items-center gap-1 px-1.5 hover:bg-hover focus-ring"

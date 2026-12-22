@@ -118,6 +118,11 @@
       "types": "./dist/context-menu.d.ts",
       "default": "./dist/context-menu.js"
     },
+    "./copy-button": {
+      "workspace-source": "./src/copy-button.tsx",
+      "types": "./dist/copy-button.d.ts",
+      "default": "./dist/copy-button.js"
+    },
     "./data-table": {
       "workspace-source": "./src/data-table/index.ts",
       "types": "./dist/data-table/index.d.ts",
@@ -267,6 +272,11 @@
       "workspace-source": "./src/logo.tsx",
       "types": "./dist/logo.d.ts",
       "default": "./dist/logo.js"
+    },
+    "./media-query": {
+      "workspace-source": "./src/lib/media-query.ts",
+      "types": "./dist/lib/media-query.d.ts",
+      "default": "./dist/lib/media-query.js"
     },
     "./menubar": {
       "workspace-source": "./src/menubar.tsx",

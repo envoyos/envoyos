@@ -5,6 +5,7 @@
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon } from "@envoyos/ui/icons"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -73,6 +74,7 @@ export function MetricsScreen() {
 
 function Metrics({ metrics }: { metrics: MetricsPage }) {
   const { view, href } = useScreen()
+  const format = useFormat()
   const { scopes, traffic, workers, samples, custom, panels, charts, delivery, truncated } = metrics
   const capacityMissing = metrics.unavailable.filter((name) => name === "Worker capacity")
   const missing = metrics.unavailable.filter((name) => name !== "Worker capacity")
@@ -163,7 +165,9 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
                   style={{ width: Math.min(100, jobs.value / capacity.value * 100) + "%" }}
                 />
               </div>
-              <span className="tabular-nums text-fg-muted">{jobs.value} of {capacity.value} slots in use</span>
+              <span className="tabular-nums text-fg-muted">
+                {format.number(jobs.value)} of {format.number(capacity.value)} slots in use
+              </span>
               {(jobs.freshness === "stale" || capacity.freshness === "stale") && <StatusValue name="Stale sample" />}
             </div>
           )}

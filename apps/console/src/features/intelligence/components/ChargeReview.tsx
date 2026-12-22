@@ -17,6 +17,7 @@ import {
 } from "@envoyos/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { CircleAlert } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { InputAddon, InputGroup, InputGroupInput } from "@envoyos/ui/input"
@@ -33,7 +34,6 @@ import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 import { settleCharge } from "../atoms/usage.ts"
 import { chargeReviewForm } from "../model/chargeReviewForm.ts"
-import { usd } from "../model/spend.ts"
 
 type Request = typeof RequestRecord.Type
 
@@ -47,6 +47,7 @@ const settleAfter = 660000
  * @since 0.0.1
  */
 export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> }) {
+  const format = useFormat()
   const [selected, setSelected] = useState<Request>()
   const unresolved = requests.filter((row) =>
     row.cost === null && (row.state !== "running" || row.started + settleAfter <= Date.now())
@@ -64,7 +65,9 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> })
           <CircleAlert size={16} className="shrink-0 text-warning-fg" />
           <div className="mr-auto flex min-w-0 flex-col gap-x-3 gap-y-0.5 @min-[520px]:flex-row @min-[520px]:items-baseline">
             <span className="font-medium">{label}</span>
-            <span className="text-xs text-fg-muted tabular-nums">{usd(reserved)} reserved</span>
+            <span className="text-xs text-fg-muted tabular-nums">
+              {format.money(reserved, { exact: true })} reserved
+            </span>
           </div>
           {unresolved.length === 1 ?
             (
@@ -89,7 +92,9 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> })
                         <span>{row.model}</span>
                         <span className="text-xs text-fg-muted">{display("started", row.started)}</span>
                       </span>
-                      <span className="shrink-0 text-xs tabular-nums">{usd(row.reserved)} held</span>
+                      <span className="shrink-0 text-xs tabular-nums">
+                        {format.money(row.reserved, { exact: true })} held
+                      </span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -104,6 +109,7 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Request> })
 
 function ChargeDialog({ request, close }: { request: Request; close: () => void }) {
   const { notify } = useScreen()
+  const format = useFormat()
   const settle = useWrite(settleCharge(request.id))
   const form = useForm({
     defaultValues: { cost: "" },
@@ -154,7 +160,9 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
                   <Identifier value={request.id} />
                 </dd>
                 <dt className="text-fg-muted">Reserved</dt>
-                <dd className="text-right text-[13px] font-medium tabular-nums">{usd(request.reserved)}</dd>
+                <dd className="text-right text-[13px] font-medium tabular-nums">
+                  {format.money(request.reserved, { exact: true })}
+                </dd>
               </dl>
             </div>
             <form.Field name="cost">

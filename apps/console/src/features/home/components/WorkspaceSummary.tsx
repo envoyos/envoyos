@@ -71,6 +71,7 @@ function Summary<A>({ page, label, result, describe }: {
 
 /** @internal */
 export function WorkspaceSummary() {
+  const format = useFormat()
   const apps = useAtomValue(applicationsAtom)
   const usage = useAtomValue(costsAtom(30))
   const backups = useAtomValue(recoveryStatusAtom)
@@ -84,7 +85,12 @@ export function WorkspaceSummary() {
         result={apps}
         describe={(rows) => format.number(rows.length)}
       />
-      <Summary page="usage" label="AI spend (30 days)" result={usage} describe={(rows) => thirtyDayUsage(rows).spend} />
+      <Summary
+        page="usage"
+        label="AI spend (30 days)"
+        result={usage}
+        describe={(rows) => format.money(thirtyDayUsage(rows).spend)}
+      />
       <Summary page="backups" label="Last backup" result={backups} describe={(summary) => backup(summary, format)} />
     </div>
   )

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { delivery } from "@envoyos/protocol/Telemetry"
+import { useFormat } from "@envoyos/ui/format-provider"
 
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
@@ -15,6 +16,7 @@ import { humanize } from "../../../lib/humanize.ts"
  * @since 0.0.1
  */
 export function DeliveryHealth({ health }: { health: typeof delivery.Type }) {
+  const format = useFormat()
   const { provider, errors, counts, since } = health
   const signals = [
     ...provider === "local" ? [] : ["traces", "logs", "metrics"],
@@ -63,8 +65,8 @@ export function DeliveryHealth({ health }: { health: typeof delivery.Type }) {
                 {total > 0 ?
                   (
                     <>
-                      <span>{accepted.toLocaleString()} accepted</span>
-                      <span className={lost ? "text-danger" : ""}>{lost.toLocaleString()} lost</span>
+                      <span>{format.number(accepted)} accepted</span>
+                      <span className={lost ? "text-danger" : ""}>{format.number(lost)} lost</span>
                     </>
                   ) :
                   "No attempts"}

@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button, buttonVariants } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, ChartLineIcon, SparklesIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
@@ -27,6 +28,7 @@ import { thirtyDayUsage } from "../model/spend.ts"
  */
 export function ApplicationIntelligence({ app }: { app: string }) {
   const { href } = useScreen()
+  const format = useFormat()
   const models = useAtomValue(profilesAtom)
   const refreshModels = useAtomRefresh(profilesAtom)
   const usage = useAtomValue(costsAtom(30))
@@ -74,9 +76,9 @@ export function ApplicationIntelligence({ app }: { app: string }) {
             (
               <div className="flex items-center justify-between gap-4">
                 <div className="shrink-0 tabular-nums">
-                  <strong className="text-xl font-medium tracking-tight text-ink">{spend}</strong>
+                  <strong className="text-xl font-medium tracking-tight text-ink">{format.money(spend)}</strong>
                   <p className="text-xs text-fg-muted">
-                    {requests.toLocaleString()} {requests === 1 ? "request" : "requests"}
+                    {format.number(requests)} {requests === 1 ? "request" : "requests"}
                   </p>
                 </div>
                 <div className="min-w-0 w-1/2" aria-hidden="true">

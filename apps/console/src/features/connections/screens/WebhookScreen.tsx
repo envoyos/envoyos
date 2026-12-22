@@ -5,6 +5,7 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useParams } from "@tanstack/react-router"
 import { Exit, Option } from "effect"
@@ -54,12 +55,13 @@ function Admission({ webhook, close }: { webhook: Webhook; close: () => void }) 
 
 function Redeliver({ delivery, webhook }: { delivery: Delivery; webhook: string }) {
   const { notify } = useScreen()
+  const format = useFormat()
   const retry = useWrite(redeliver(delivery.id))
   const { label, receipt } = deliveryActions.redeliver
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-      <span className="text-fg-muted">{new Date(delivery.created).toLocaleString()}</span>
+      <span className="text-fg-muted">{format.when(delivery.created, Date.now())}</span>
       <Button
         size="sm"
         variant="secondary"

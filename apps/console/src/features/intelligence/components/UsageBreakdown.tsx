@@ -4,11 +4,11 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 import { useState } from "react"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
-import { spendSummary, usd } from "../model/spend.ts"
 import type { Metric } from "./UsageChart.tsx"
 
 /**
@@ -28,6 +28,7 @@ export function UsageBreakdown({ rows, group, metric, label }: {
   metric: Metric
   label: string
 }) {
+  const format = useFormat()
   const [expanded, setExpanded] = useState(false)
   const total = rows.reduce((sum, row) => sum + row[metric], 0)
   if (!rows.length) return null
@@ -44,7 +45,7 @@ export function UsageBreakdown({ rows, group, metric, label }: {
         <TableBody>
           {(expanded ? rows : rows.slice(0, 8)).map((row) => {
             const value = row[metric]
-            const share = total ? value / total * 100 : 0
+            const share = total ? value / total : 0
             return (
               <TableRow key={row.id}>
                 <th
@@ -56,19 +57,21 @@ export function UsageBreakdown({ rows, group, metric, label }: {
                 <TableCell className="px-0">
                   <div className="flex items-center justify-end gap-3 text-fg-muted">
                     <div className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-field-2 @min-[520px]:block">
-                      <div className="h-full rounded-full bg-accent" style={{ width: share + "%" }} />
+                      <div className="h-full rounded-full bg-accent" style={{ width: share * 100 + "%" }} />
                     </div>
                     <span className="w-14 text-right">
-                      {total ? share > 0 && share < 0.1 ? "<0.1%" : Number(share.toFixed(1)) + "%" : "—"}
+                      {total
+                        ? share > 0 && share < 0.001 ? "Under " + format.percent(0.001) : format.percent(share)
+                        : "—"}
                     </span>
                   </div>
                 </TableCell>
                 <TableCell
                   numeric
                   className="whitespace-normal wrap-anywhere"
-                  title={metric === "cost" ? usd(value) : undefined}
+                  title={metric === "cost" ? format.money(value, { exact: true }) : undefined}
                 >
-                  {metric === "cost" ? spendSummary(value) : value.toLocaleString()}
+                  {metric === "cost" ? format.money(value) : format.number(value)}
                 </TableCell>
               </TableRow>
             )

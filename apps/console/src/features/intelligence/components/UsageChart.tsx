@@ -7,11 +7,13 @@ import type { CostRow } from "@envoyos/protocol/AIBudgets"
 import { Button } from "@envoyos/ui/button"
 import { Chart, type ChartColor } from "@envoyos/ui/chart"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { makeFormat } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 
 import { rangeStart, type UsageRange, usageRanges } from "../atoms/usage.ts"
-import { type dimensions, spendSummary, usageLabel, usd } from "../model/spend.ts"
+import { type dimensions, usageLabel } from "../model/spend.ts"
 
 /**
  * One day's totals with input and output tokens summed.
@@ -38,7 +40,6 @@ const metrics = [
 export type Metric = typeof metrics[number][0]
 
 const day = 86400000
-const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
 const rangeLabel = (days: number) => days + " days"
 
 /**
@@ -60,6 +61,9 @@ export function UsageChart(
     children: (selection: { metric: Metric; label: string; details: boolean }) => ReactNode
   }
 ) {
+  const format = useFormat()
+  // Usage rows are UTC days, so their labels must not shift into the viewer's zone.
+  const utc = useMemo(() => makeFormat({ ...format.settings, timeZone: "UTC" }), [format.settings])
   const [metric, setMetric] = useState<Metric>("cost")
   const [details, setDetails] = useState(false)
   const length = days
@@ -103,9 +107,11 @@ export function UsageChart(
   const complete = rows.filter((row) => row.day >= monthStart && row.day < monthStart + elapsed * day)
   // A range that starts after the first of the month would leave days out of the forecast.
   const forecast = start <= monthStart && elapsed >= 7 && new Set(complete.map((row) => row.day)).size >= 7 ?
-    usd(complete.reduce((sum, row) => sum + row.cost, 0) * monthDays / elapsed) :
+    format.money(complete.reduce((sum, row) => sum + row.cost, 0) * monthDays / elapsed) :
     undefined
   const label = metrics.find(([key]) => key === metric)![1]
+  const exactMoney = (amount: number) => format.money(amount, { exact: true })
+
   return (
     <>
       <section aria-label="Daily usage" className="grid min-w-0 gap-4">
@@ -138,7 +144,7 @@ export function UsageChart(
                     : key === "requests"
                     ? count
                     : summary.reduce((sum, row) => sum + row[key], 0)
-                  const value = key === "cost" ? usd(total) : total.toLocaleString()
+                  const value = key === "cost" ? format.money(total, { exact: true }) : format.number(total)
                   return (
                     <button
                       key={key}
@@ -152,7 +158,7 @@ export function UsageChart(
                         className="truncate text-[15px] font-medium tracking-tight tabular-nums @min-[520px]:text-xl"
                         title={value}
                       >
-                        {key === "cost" && !details ? spendSummary(total) : value}
+                        {key === "cost" && !details ? format.money(total) : value}
                       </strong>
                     </button>
                   )
@@ -163,10 +169,10 @@ export function UsageChart(
                   type={series.length > 1 ? "line" : metric === "requests" ? "bar" : "area"}
                   label={"Daily " + label + " (UTC)"}
                   height={194}
-                  labels={Array.from({ length }, (_, i) => date.format(start + i * day))}
+                  labels={Array.from({ length }, (_, i) => utc.date(start + i * day))}
                   series={series}
                   {...(metric === "cost"
-                    ? { format: usd, axisFormat: (n: number) => "$" + Number((n / 1_000_000).toFixed(6)) }
+                    ? { format: exactMoney, axisFormat: exactMoney }
                     : {})}
                 />
               </div>
@@ -190,9 +196,9 @@ export function UsageChart(
                     <h3 className="font-medium text-[13px]">Costs</h3>
                     <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-fg-muted [&_dd]:text-right [&_dd]:tabular-nums [&_dd]:text-fg">
                       <dt>Reserved</dt>
-                      <dd>{usd(held)}</dd>
+                      <dd>{format.money(held, { exact: true })}</dd>
                       <dt>Per request</dt>
-                      <dd>{count ? usd(spent / count) : "—"}</dd>
+                      <dd>{count ? format.money(spent / count, { exact: true }) : "—"}</dd>
                       <dt title="Based on completed UTC days this month">Monthly forecast</dt>
                       <dd>{forecast ?? "Not enough data"}</dd>
                     </dl>

@@ -1,9 +1,11 @@
 import type { BudgetStatus } from "@envoyos/protocol/AIBudgets"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
+import { makeFormat } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon, LayoutGridIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Table } from "@envoyos/ui/table"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import { Collection } from "../../../components/Collection.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
@@ -15,7 +17,7 @@ import { BudgetActions } from "../components/BudgetActions.tsx"
 import { BudgetCardsSkeleton } from "../components/BudgetCardsSkeleton.tsx"
 import { BudgetDialog } from "../components/BudgetDialog.tsx"
 import { budgetList } from "../model/listings.ts"
-import { budgetScope, spendSummary, usd } from "../model/spend.ts"
+import { budgetScope } from "../model/spend.ts"
 
 const columns =
   "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 px-3 @min-[800px]:grid-cols-[minmax(0,2.4fr)_1fr_1.15fr_2.5fr_1.15fr_1fr_1.5rem] @min-[960px]:gap-x-4"
@@ -41,6 +43,9 @@ export function BudgetsScreen() {
 
 function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof BudgetStatus.Type>; create: () => void }) {
   const screen = useScreen()
+  const format = useFormat()
+  // Budget windows reset at midnight UTC, so the reset column shows the UTC day.
+  const utc = useMemo(() => makeFormat({ ...format.settings, timeZone: "UTC" }), [format.settings])
   const [expanded, setExpanded] = useState<string>()
   const { applications } = useInstalledApps()
   // App names load separately. Until they do, a row names its app by the ID it was saved with.
@@ -55,13 +60,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
     const { config, usage } = policy
     const blocked = usage.remaining <= 0 || config.tokens !== undefined && usage.tokens >= config.tokens ||
       config.requests !== undefined && usage.requests >= config.requests
-    const resetTime = new Date(usage.resetsAt).toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZoneName: "short"
-    })
+    const resetTime = format.dateTime(usage.resetsAt)
 
     return {
       id: policy.id,
@@ -79,20 +78,20 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
         ? "Near limit"
         : "Enforced",
       usage,
-      held: usd(usage.held),
+      held: format.money(usage.held, { exact: true }),
       resetTime,
       spent: usage.settled + usage.held,
       utilization: config.limit > 0 ? Math.min(100, (usage.settled + usage.held) / config.limit * 100) : undefined,
-      used: usd(usage.settled + usage.held),
-      remaining: usd(usage.remaining),
-      alert: config.notifyAt ? String(config.notifyAt) + "%" : "Off",
+      used: format.money(usage.settled + usage.held, { exact: true }),
+      remaining: format.money(usage.remaining, { exact: true }),
+      alert: config.notifyAt ? format.percent(config.notifyAt / 100) : "Off",
       requests: config.requests === undefined
         ? undefined
-        : usage.requests.toLocaleString() + " / " + config.requests.toLocaleString(),
+        : format.number(usage.requests) + " of " + format.number(config.requests),
       tokens: config.tokens === undefined
         ? undefined
-        : usage.tokens.toLocaleString() + " / " + config.tokens.toLocaleString(),
-      perRequest: config.perRequest === undefined ? undefined : usd(config.perRequest)
+        : format.number(usage.tokens) + " of " + format.number(config.tokens),
+      perRequest: config.perRequest === undefined ? undefined : format.money(config.perRequest, { exact: true })
     }
   })
   const byId = new Map(items.map((item) => [String(item.id), item]))
@@ -139,11 +138,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
               const usage = item.usage
               const percent = item.utilization ?? (item.spent ? 100 : 0)
               const reserved = item.spent ? percent * usage.held / item.spent : 0
-              const reset = new Date(usage.resetsAt).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                timeZone: "UTC"
-              })
+              const reset = utc.date(usage.resetsAt)
 
               return (
                 <tbody key={id} className="block border-hairline [&+tbody]:border-t">
@@ -180,10 +175,10 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                     <td className="col-span-full grid min-w-0 gap-1.5 @min-[800px]:col-span-1">
                       <div className="flex flex-wrap items-baseline gap-x-1">
                         <span className="text-[13px] font-medium" title={item.used}>
-                          {spendSummary(item.spent)}
+                          {format.money(item.spent)}
                         </span>
-                        <span className="text-fg-muted">of {usd(Number(item.limit))}</span>
-                        <span className="ml-auto text-fg-muted">{Number(percent.toFixed(1))}%</span>
+                        <span className="text-fg-muted">of {format.money(Number(item.limit), { exact: true })}</span>
+                        <span className="ml-auto text-fg-muted">{format.percent(percent / 100)}</span>
                       </div>
                       <div
                         role="meter"
@@ -208,7 +203,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                       className="col-span-full text-[13px] font-medium @min-[800px]:col-span-1 @min-[800px]:text-right"
                       title={item.remaining}
                     >
-                      {spendSummary(usage.remaining)}
+                      {format.money(usage.remaining)}
                       <span className="text-xs font-normal text-fg-muted @min-[800px]:hidden"> available</span>
                     </td>
                     <td
@@ -228,7 +223,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                       <td colSpan={7} className="block">
                         <dl className="grid grid-cols-2 gap-4 border-t border-hairline bg-panel/40 p-4 @min-[720px]:grid-cols-4">
                           {[
-                            ["Spent", usd(usage.settled)],
+                            ["Spent", format.money(usage.settled, { exact: true })],
                             ["Reserved", item.held],
                             ["Available", item.remaining],
                             ["Next reset", item.resetTime],

@@ -17,6 +17,7 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ClockIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
@@ -64,6 +65,7 @@ const schedules: ReadonlyArray<{ readonly id: typeof FlowSchedule.Type; readonly
 
 function CreateFlow({ close }: { close: () => void }) {
   const { notify } = useScreen()
+  const format = useFormat()
   const save = useWrite(saveFlow)
   const [id] = useState(() => crypto.randomUUID())
   const [app, setApp] = useState("")
@@ -91,7 +93,7 @@ function CreateFlow({ close }: { close: () => void }) {
     const call = calls.find((item) => item.id === receipt)
 
     return call && humanize(call.operation) + " / " + (call.target ?? "") + " / " +
-        new Date(call.started).toLocaleString()
+        format.when(call.started, Date.now())
   }
 
   // The first step sets the workflow's app. Removing every step lets another app's calls back in.
@@ -244,6 +246,8 @@ type Flow = Atom.Success<typeof flowsAtom>[number]
 
 function FlowCard({ flow }: { flow: Flow }) {
   const { notify } = useScreen()
+  const format = useFormat()
+  const now = Date.now()
   const control = useWrite(controlFlow(flow.id))
   const [remove, confirm] = useState(false)
   const run = (action: "run" | "pause" | "enable" | "delete") => {
@@ -260,7 +264,7 @@ function FlowCard({ flow }: { flow: Flow }) {
         <span className="ml-3 text-xs text-fg-muted">
           {flow.enabled
             ? flow.nextAt
-              ? "Next run " + new Date(flow.nextAt).toLocaleString()
+              ? "Next run " + format.when(flow.nextAt, now)
               : flow.trigger.kind === "event"
               ? humanize(flow.trigger.event)
               : "On demand"
@@ -296,7 +300,7 @@ function FlowCard({ flow }: { flow: Flow }) {
         {flow.runs.map((item) => (
           <div className="grid gap-1 border-t border-hairline pt-2 text-xs" key={item.id}>
             <p>
-              {new Date(item.updated).toLocaleString()} {humanize(item.status)} {item.reason && humanize(item.reason)}
+              {format.when(item.updated, now)} {humanize(item.status)} {item.reason && humanize(item.reason)}
             </p>
             {item.receipts.map((receipt) => (
               <code className="text-fg-muted wrap-anywhere" key={receipt}>{receipt}</code>

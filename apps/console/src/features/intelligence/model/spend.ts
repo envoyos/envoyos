@@ -1,5 +1,5 @@
 /**
- * Shared USD presentation and policy windows for AI billing.
+ * Ledger amounts, usage totals and budget scopes for AI billing.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,17 +8,9 @@ import type { budget } from "@envoyos/protocol/ai/Budgets"
 import { humanize } from "../../../lib/humanize.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
-
-/** @internal */
-export function spendSummary(amount: number) {
-  return amount > 0 && amount < 10000 ? "Under $0.01" : currency.format(amount / 1_000_000)
-}
-
 /**
- * Summarize the last 30 UTC days of daily totals without double counting individual requests.
+ * Summarize the last 30 UTC days of daily totals without double counting individual requests. `spend` is in
+ * microdollars.
  * @internal
  */
 export function thirtyDayUsage(
@@ -36,17 +28,7 @@ export function thirtyDayUsage(
     requests += Number(row.requests ?? 0)
   }
   const total = daily.reduce((sum, value) => sum + value, 0)
-  return { daily, requests, spend: spendSummary(total) }
-}
-
-/**
- * Render a ledger amount without rounding away fractional cents.
- * @stability unstable
- * @category presentation
- * @since 0.0.1
- */
-export function usd(amount: number) {
-  return dollars.format(amount / 1_000_000)
+  return { daily, requests, spend: total }
 }
 
 /**

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { useState } from "react"
 
 import { humanize } from "../../../lib/humanize.ts"
@@ -18,15 +19,6 @@ const color = (label: string, index: number) => {
 
   return result === "ok" ? palette[index % palette.length] : colors[result]
 }
-
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23"
-})
-
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
 /**
  * Compare buckets from the same signal without mixing independent log and trace clocks.
@@ -74,6 +66,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
   inspect?: (cursor: number | undefined) => void
 }) {
   const { series, times, unit } = chart
+  const format = useFormat()
   const [local, setLocal] = useState<number>()
   const cursor = inspect ? aligned : local
   const setCursor = inspect ?? setLocal
@@ -86,8 +79,10 @@ export function MetricPlot({ chart, aligned, inspect }: {
   const y = (n: number) => 100 - n * 25 / step
   const index = cursor === undefined ? undefined : Math.min(times.length - 1, cursor)
   const selected = index ?? times.length - 1
-  const valueLabel = (value: number | null | undefined) =>
-    value == null ? "—" : number.format(value) + (unit === "ms" ? " ms" : "")
+  const clock = (at: number) => format.time(at, { seconds: true })
+  const amount = (value: number) =>
+    unit === "ms" ? format.duration(value) : format.number(value, { maximumFractionDigits: 2 })
+  const valueLabel = (value: number | null | undefined) => value == null ? "—" : amount(value)
   const legendWidth = Math.max(1, ...series.flatMap((item) => item.values.map((value) => valueLabel(value).length)))
   const label = (name: string) =>
     chart.name.endsWith("severity") || chart.name.endsWith("outcome")
@@ -113,10 +108,14 @@ export function MetricPlot({ chart, aligned, inspect }: {
         aria-valuemax={times.length - 1}
         aria-valuenow={selected}
         aria-valuetext={[
-          clock.format(times[selected]),
+          clock(times[selected]),
           ...visible.map((item) =>
             item.name + " " +
-            (item.values[selected] == null ? "unavailable" : number.format(item.values[selected]) + " " + unit)
+            (item.values[selected] == null
+              ? "unavailable"
+              : unit === "ms"
+              ? format.duration(item.values[selected])
+              : format.number(item.values[selected], { maximumFractionDigits: 2 }) + " " + unit)
           )
         ].join(", ")}
         tabIndex={0}
@@ -150,8 +149,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
         {[0, 1, 2, 3, 4].map((n) => (
           <div key={n} className="absolute w-full border-t border-hairline" style={{ top: n * 25 + "%" }}>
             <span className="absolute right-full mr-2 -translate-y-1/2 text-[10px] whitespace-nowrap text-fg-muted">
-              {number.format(step * (4 - n))}
-              {unit === "ms" ? " ms" : ""}
+              {amount(step * (4 - n))}
             </span>
           </div>
         ))}
@@ -190,7 +188,13 @@ export function MetricPlot({ chart, aligned, inspect }: {
         </svg>
         <div className="absolute inset-x-0 top-full mt-2 flex justify-between text-[10px] text-fg-muted [&_time:only-child]:mx-auto">
           {[...new Set([0, Math.floor(times.length / 2), times.length - 1])].map((j) => (
-            <time key={j} title={new Date(times[j]).toISOString()}>{clock.format(times[j])}</time>
+            <time
+              key={j}
+              dateTime={new Date(times[j]).toISOString()}
+              title={format.dateTime(times[j], { seconds: true })}
+            >
+              {clock(times[j])}
+            </time>
           ))}
         </div>
         {index !== undefined && (
@@ -201,8 +205,12 @@ export function MetricPlot({ chart, aligned, inspect }: {
         )}
       </div>
       <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline pt-2 text-[11px]">
-        <time className="font-mono text-fg-muted" title={new Date(times[selected]).toISOString()}>
-          {clock.format(times[selected])}
+        <time
+          className="font-mono text-fg-muted"
+          dateTime={new Date(times[selected]).toISOString()}
+          title={format.dateTime(times[selected], { seconds: true })}
+        >
+          {clock(times[selected])}
         </time>
         {series.map(({ name }, i) => (
           <button

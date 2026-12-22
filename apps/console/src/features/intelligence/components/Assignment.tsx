@@ -7,6 +7,7 @@ import type { budget } from "@envoyos/protocol/ai/Budgets"
 import { type profile, supports, workloads } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -24,7 +25,6 @@ import { providerLabel } from "../../../lib/providers.ts"
 import { assignRole } from "../atoms/profiles.ts"
 import { roleAssignmentForm, roleNeeds } from "../model/roleAssignmentForm.ts"
 import { type DeclaredRole, roleTitle } from "../model/roles.ts"
-import { usd } from "../model/spend.ts"
 import { ModelTest } from "./ModelTest.tsx"
 
 // A profile option: its provider, name and model, or "Unassigned" for the empty choice.
@@ -55,6 +55,7 @@ export function Assignment(
   }
 ) {
   const { notify } = useScreen()
+  const format = useFormat()
   const current = draft
     ? undefined
     : profiles.find((item) => item.roles?.some((grant) => grant.app === app && grant.role === role))
@@ -278,7 +279,7 @@ export function Assignment(
             <p className="tabular-nums">
               {limits ?
                 limits.map((item) =>
-                  usd(item.limit) + "/" + item.period +
+                  format.money(item.limit, { exact: true }) + "/" + item.period +
                   (item.paused ? " paused" : item.notifyOnly ? " alert only" : "")
                 ).join(", ") || "No limit" :
                 "Unavailable"}

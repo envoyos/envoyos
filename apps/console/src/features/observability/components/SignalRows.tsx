@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon } from "@envoyos/ui/icons"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 
@@ -13,13 +14,6 @@ import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { outcome } from "../model/outcome.ts"
 import type { Signal } from "../model/signal.ts"
-
-const clock = new Intl.DateTimeFormat(undefined, {
-  hourCycle: "h23",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit"
-})
 
 function operationName(route: string) {
   if (route === "/installed/worker") return "App worker request"
@@ -36,6 +30,7 @@ function operationName(route: string) {
  */
 export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: "traces" | "logs" | "reports" }) {
   const { view, href } = useScreen()
+  const format = useFormat()
   const traces = kind !== "logs"
   const reports = kind === "reports"
   const peak = Math.max(1, ...rows.map((row) => row.durationMs ?? 0))
@@ -51,7 +46,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
           <TableHead>Operation</TableHead>
           <TableHead>{traces ? "Result" : "Level"}</TableHead>
           <TableHead>App</TableHead>
-          <TableHead>Local time</TableHead>
+          <TableHead>Time</TableHead>
           {!reports && <TableHead>{traces ? "Duration" : "Trace"}</TableHead>}
         </TableRow>
       </TableHeader>
@@ -99,8 +94,12 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
                 </span>
               </TableCell>
               <TableCell>
-                <time className="text-fg-muted whitespace-nowrap" title={at ? new Date(at).toISOString() : undefined}>
-                  {at ? clock.format(at) : "—"}
+                <time
+                  className="text-fg-muted whitespace-nowrap"
+                  dateTime={at ? new Date(at).toISOString() : undefined}
+                  title={at ? format.dateTime(at, { seconds: true }) : undefined}
+                >
+                  {at ? format.time(at, { seconds: true }) : "—"}
                 </time>
               </TableCell>
               {!reports && (

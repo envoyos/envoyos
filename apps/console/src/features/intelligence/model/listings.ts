@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { IllustrationPeople } from "@envoyos/ui/illustrations/identity"
 import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
 import { IllustrationBilling, IllustrationProcessing } from "@envoyos/ui/illustrations/lifecycle"
@@ -14,7 +15,9 @@ import { type DisplayRecord, title } from "../../../lib/displayRecord.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { type Listing, opens, type RecordView } from "../../../lib/listing.ts"
 import { UsageAppLabel } from "../components/UsageAppLabel.tsx"
-import { usd } from "./spend.ts"
+
+// Listings are module values built outside React, so they format with the default settings.
+const format = makeFormat(defaultFormatSettings)
 
 // A column whose numbers are US dollars. Filters and groups compare the formatted amount.
 function dollars(column: Column<DisplayRecord>): Column<DisplayRecord> {
@@ -22,7 +25,7 @@ function dollars(column: Column<DisplayRecord>): Column<DisplayRecord> {
     ...column,
     value: (row) => {
       const value = column.value(row)
-      return typeof value === "number" ? usd(value) : value
+      return typeof value === "number" ? format.money(value, { exact: true }) : value
     }
   }
 }

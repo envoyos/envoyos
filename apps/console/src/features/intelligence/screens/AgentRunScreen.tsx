@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Progress } from "@envoyos/ui/progress"
 import { useParams } from "@tanstack/react-router"
 
@@ -11,7 +12,6 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { agentRunAtom } from "../atoms/agents.ts"
 import { StopRun } from "../components/StopRun.tsx"
-import { usd } from "../model/spend.ts"
 
 /**
  * Show one run's limits, spend and steps, and cancel it while it is active.
@@ -21,12 +21,14 @@ import { usd } from "../model/spend.ts"
  */
 export function AgentRunScreen() {
   const screen = useScreen()
+  const format = useFormat()
   const { runId } = useParams({ from: "/_app/agent-runs/$runId" })
 
   return (
     <QueryState atom={agentRunAtom(runId)} name="agent run" pending={null}>
       {(run) => {
         const used = run.budget > 0 ? run.cost / run.budget : undefined
+        const now = Date.now()
 
         return (
           <section className="rounded-lg border border-hairline p-4">
@@ -40,7 +42,7 @@ export function AgentRunScreen() {
             <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted">
               <span>Revision {run.revision}</span>
               <span>Turn {run.turn}</span>
-              <span>Deadline {new Date(run.deadline).toLocaleString()}</span>
+              <span>Deadline {format.when(run.deadline, now)}</span>
               {run.receipt && (
                 <a className="text-accent-700 hover:underline" href={screen.href("executions", run.receipt)}>
                   Review request
@@ -50,8 +52,10 @@ export function AgentRunScreen() {
             {used !== undefined && (
               <div className="mt-3 text-xs text-fg-muted tabular-nums">
                 <p className="flex flex-wrap justify-between gap-2">
-                  <span>{usd(run.cost)} of {usd(run.budget)} spent</span>
-                  <span>{(used * 100).toFixed(1)}%</span>
+                  <span>
+                    {format.money(run.cost, { exact: true })} of {format.money(run.budget, { exact: true })} spent
+                  </span>
+                  <span>{format.percent(used)}</span>
                 </p>
                 <Progress className="mt-2 w-full" aria-label="Budget used" max={1} value={Math.min(1, used)} />
               </div>
@@ -65,7 +69,7 @@ export function AgentRunScreen() {
                       {step.operation && <code className="text-fg-muted">{step.operation}</code>}
                     </span>
                     <time className="text-fg-muted" dateTime={new Date(step.created).toISOString()}>
-                      {new Date(step.created).toLocaleTimeString()}
+                      {format.time(step.created, { seconds: true })}
                     </time>
                   </li>
                 ))}

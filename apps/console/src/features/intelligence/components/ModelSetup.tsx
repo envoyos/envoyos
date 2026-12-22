@@ -20,6 +20,7 @@ import {
 } from "@envoyos/ui/dialog"
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Boxes, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { NativeSelect } from "@envoyos/ui/native-select"
@@ -105,6 +106,7 @@ function capabilities(
 
 function ModelDialog({ current, close }: { current: Profile | undefined; close: () => void }) {
   const { notify } = useScreen()
+  const format = useFormat()
   const save = useWrite(saveProfile(current?.name ?? ""))
   const connections = useAtomValue(providersAtom)
   const catalog = useAtomValue(catalogAtom)
@@ -378,7 +380,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                     >
                       <option value="" disabled>Choose a size</option>
                       {embeddingDimension.literals.map((size) => (
-                        <option key={size} value={size}>{size.toLocaleString()} dimensions</option>
+                        <option key={size} value={size}>{format.number(size)} dimensions</option>
                       ))}
                     </NativeSelect>
                     <span className="text-xs text-fg-muted">

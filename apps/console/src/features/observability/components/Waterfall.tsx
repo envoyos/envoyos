@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react-host/Preferences"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { useState } from "react"
 
 import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
@@ -30,6 +31,7 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
   trace: Signals
   visible: ReadonlyArray<Signal>
 }) {
+  const format = useFormat()
   const { selected, select } = useSpanSelection()
   const [sortValue, setSort] = usePreference("traces.sort", "off")
   const sort = sortValue === "on"
@@ -152,7 +154,13 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
         <div className="min-w-0 max-h-[50dvh] overflow-auto @min-[920px]:h-[calc(100dvh-234px)] @min-[920px]:max-h-none">
           <div className={zoom ? "min-w-[max(160%,980px)]" : "min-w-[560px]"}>
             <div className={columns + " h-11 bg-panel/40 text-xs text-fg-muted"}>
-              <span className="font-mono">{new Date(start).toISOString().slice(11, 23)} UTC</span>
+              <time
+                className="font-mono"
+                dateTime={new Date(start).toISOString()}
+                title={new Date(start).toISOString()}
+              >
+                {format.time(start, { seconds: true })}
+              </time>
               <div
                 role="img"
                 className="relative h-7 rounded-sm border border-hairline bg-field overflow-hidden"
@@ -190,7 +198,7 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                       transform: "translate(-" + (tick === 0 ? 0 : tick === 4 ? 100 : 50) + "%, -50%)"
                     }}
                   >
-                    {Number((tick * total / 4).toFixed(2))} ms
+                    {format.duration(tick * total / 4)}
                   </span>
                 ))}
               </div>

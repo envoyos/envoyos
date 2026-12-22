@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Identifier } from "@envoyos/ui/identifier"
 import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
@@ -37,6 +38,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
   afterResponse: boolean
   navigate: (span: Signal) => void
 }) {
+  const format = useFormat()
   const [panel, setPanel] = useState("Fields")
   const [query, setQuery] = useState("")
   const parent = current.parent ? rows.find((row) => row.span === current.parent) : undefined
@@ -171,7 +173,14 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                         </dt>
                         <dd className="font-mono wrap-anywhere min-w-0">
                           {key === "at" ?
-                            new Date(Number(value)).toISOString() :
+                            (
+                              <time
+                                dateTime={new Date(Number(value)).toISOString()}
+                                title={new Date(Number(value)).toISOString()}
+                              >
+                                {format.dateTime(Number(value), { seconds: true })}
+                              </time>
+                            ) :
                             /Id$|^(trace|parent|span)$/.test(key)
                             ? <Identifier value={String(value)} />
                             : display(key, value)}

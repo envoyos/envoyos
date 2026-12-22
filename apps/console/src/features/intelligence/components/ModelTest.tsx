@@ -16,6 +16,8 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
 import { Option, Schema } from "effect"
@@ -27,16 +29,15 @@ import { failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { testModel } from "../atoms/roles.ts"
 import { examplePrompts, modelTestForm, type TestMode } from "../model/modelTestForm.ts"
-import { usd } from "../model/spend.ts"
 
 const testModes: ReadonlyArray<TestMode> = ["text", "structured", "embedding"]
 
-function failure(reason: string | undefined, size: number | undefined) {
+function failure(reason: string | undefined, size: number | undefined, format: Format) {
   switch (reason) {
     case "Malformed":
       return size === undefined
         ? "The model returned an answer the gateway couldn’t read. Check the model ID and capabilities."
-        : "The model didn’t return " + size.toLocaleString() +
+        : "The model didn’t return " + format.number(size) +
           "-dimension vectors. Change the vector size to the one the model returns, or choose another model."
     case "Budget":
       return "The request exceeds your ceiling or a spending limit. Review budgets before trying again."
@@ -90,6 +91,7 @@ function ModelTestDialog({ app, role, model, mode, close }: {
   mode: TestMode
   close: () => void
 }) {
+  const format = useFormat()
   const test = useWrite(testModel)
   const remote = model.provider !== "ollama"
   const schema = useMemo(() => modelTestForm({ app, role, model, mode }), [app, role, model, mode])
@@ -185,16 +187,17 @@ function ModelTestDialog({ app, role, model, mode, close }: {
                 <span>
                   Model responded
                   {outcome.dimension !== undefined &&
-                    " with " + outcome.dimension.toLocaleString() + "-dimension vectors"}
+                    " with " + format.number(outcome.dimension) + "-dimension vectors"}
                 </span>
-                <span className="tabular-nums">{usd(outcome.cost ?? 0)}</span>
+                <span className="tabular-nums">{format.money(outcome.cost ?? 0, { exact: true })}</span>
               </p>
             )}
             {failed && (
               <p role="alert">
                 {failure(
                   outcome && !outcome.success ? outcome.reason : failureTag(test.result),
-                  mode === "embedding" ? model.dimension : undefined
+                  mode === "embedding" ? model.dimension : undefined,
+                  format
                 )}
               </p>
             )}

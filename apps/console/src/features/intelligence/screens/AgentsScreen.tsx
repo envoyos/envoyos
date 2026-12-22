@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { PlusIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
@@ -14,7 +15,6 @@ import { agentsAtom } from "../atoms/agents.ts"
 import { AgentActions, AgentControl } from "../components/AgentPolicy.tsx"
 import { AgentSetup } from "../components/AgentSetup.tsx"
 import { agentList } from "../model/listings.ts"
-import { usd } from "../model/spend.ts"
 
 /**
  * List agents with their pause state, and pause or create them.
@@ -23,6 +23,7 @@ import { usd } from "../model/spend.ts"
  * @since 0.0.1
  */
 export function AgentsScreen() {
+  const format = useFormat()
   const [creating, setCreating] = useState(false)
 
   return (
@@ -33,7 +34,8 @@ export function AgentsScreen() {
           const rows = agents.map((agent) => ({
             ...agent,
             status: paused || agent.paused ? "Paused" : "Active",
-            ...(agent.definition && { model: agent.definition.profile, perRun: usd(agent.definition.maxCost) })
+            ...(agent.definition &&
+              { model: agent.definition.profile, perRun: format.money(agent.definition.maxCost, { exact: true }) })
           }))
           const byId = new Map(agents.map((agent) => [String(agent.id), agent]))
 

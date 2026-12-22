@@ -6,6 +6,7 @@
 import type { RequestRecord } from "@envoyos/protocol/AIBudgets"
 import { Button } from "@envoyos/ui/button"
 import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
@@ -63,16 +64,18 @@ function requestRow(request: typeof RequestRecord.Type) {
 }
 
 function Performance({ days }: { days: UsageRange }) {
+  const format = useFormat()
+
   return (
     <QueryState atom={usageSummaryAtom(days)} name="request summary" pending={<SkeletonBox height={60} />}>
       {(summary) => (
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-fg-muted [&_dd]:text-right [&_dd]:tabular-nums [&_dd]:text-fg">
           <dt>Requests</dt>
-          <dd>{summary.requests.toLocaleString()}</dd>
+          <dd>{format.number(summary.requests)}</dd>
           <dt>Failure rate</dt>
-          <dd>{summary.failureRate === null ? "—" : (summary.failureRate * 100).toFixed(1) + "%"}</dd>
+          <dd>{summary.failureRate === null ? "—" : format.percent(summary.failureRate)}</dd>
           <dt>P95 latency</dt>
-          <dd>{summary.p95 === null ? "—" : summary.p95.toLocaleString() + " ms"}</dd>
+          <dd>{summary.p95 === null ? "—" : format.duration(summary.p95)}</dd>
         </dl>
       )}
     </QueryState>

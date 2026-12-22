@@ -4,12 +4,12 @@
  * @since 0.0.1
  */
 import { AppIdentities, AppLabel } from "@envoyos/react-host/AppLabel"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ClockIcon, HashIcon, TagIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
 
-import { usd } from "../features/intelligence/model/spend.ts"
 import { type Page, pageDefinitions } from "../features/shell/model/pages.ts"
 import { bytes } from "../lib/collection.ts"
 import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
@@ -65,6 +65,7 @@ export function RecordProperties(
   }
 ) {
   const apps = use(AppIdentities)
+  const format = useFormat()
   const listed = shown
     ? shown.flatMap((key) => row[key] == null ? [] : [[key, row[key]] as [string, unknown]])
     : fields(row)
@@ -140,7 +141,7 @@ export function RecordProperties(
                   : typeof value === "string" && ["kind", "role", "section", "resource"].includes(key)
                   ? <span title={value}>{humanize(value)}</span>
                   : typeof value === "number" && units[key] === "usd"
-                  ? usd(value)
+                  ? format.money(value, { exact: true })
                   : display(key, value)}
               </dd>
             </div>

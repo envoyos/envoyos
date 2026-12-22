@@ -5,15 +5,19 @@
  */
 import { configure, definition, grant } from "@envoyos/protocol/Agents"
 import type { AgentId } from "@envoyos/sdk/Identifiers"
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { Schema, SchemaGetter } from "effect"
 
 import { isMoney, microdollars } from "./spend.ts"
+
+// Validation messages are built once, before any provider is mounted, so they use the default settings.
+const format = makeFormat(defaultFormatSettings)
 
 const whole = (label: string, minimum: number, maximum: number) =>
   Schema.String.check(
     Schema.makeFilter((text) =>
       /^[0-9]+$/.test(text.trim()) && Number(text) >= minimum && Number(text) <= maximum ||
-      "Enter " + label + " from " + minimum.toLocaleString() + " to " + maximum.toLocaleString() + "."
+      "Enter " + label + " from " + format.number(minimum) + " to " + format.number(maximum) + "."
     )
   )
 

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFormat } from "@envoyos/ui/format-provider"
 import { useState } from "react"
 
 import { display } from "../../../lib/displayValue.ts"
@@ -10,15 +11,6 @@ import { distribution } from "../model/distribution.ts"
 import type { Signals } from "../model/signal.ts"
 
 type Range = readonly [number, number]
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23"
-})
-
-const clock = (time: number) => timeFormat.format(time)
 
 /**
  * Keep the chart scale fixed while inspecting a time bucket.
@@ -32,10 +24,12 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
   range: Range | undefined
   select: (range: Range | undefined) => void
 }) {
+  const format = useFormat()
   const [hover, setHover] = useState<number>()
   const summary = distribution(rows)
   if (!summary) return null
 
+  const clock = (time: number) => format.time(time, { seconds: true })
   const { warnings, samples, first, last, width, buckets, durations, peak, errors } = summary
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
   const stats = [

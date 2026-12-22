@@ -8,6 +8,7 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { PlayIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Exit } from "effect"
@@ -21,7 +22,6 @@ import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { agentRunsAtom, operationsAtom, pauseAgents } from "../atoms/agents.ts"
-import { usd } from "../model/spend.ts"
 import { AgentSetup, RevokeAgent } from "./AgentSetup.tsx"
 
 type Agent = typeof AgentSummary.Type
@@ -99,6 +99,7 @@ export function AgentActions({ agent }: { agent: Agent }) {
 
 function AgentRecentRuns({ agent }: { agent: Agent }) {
   const { href } = useScreen()
+  const format = useFormat()
   const runs = useAtomValue(agentRunsAtom)
   const refresh = useAtomRefresh(agentRunsAtom)
 
@@ -115,6 +116,8 @@ function AgentRecentRuns({ agent }: { agent: Agent }) {
   const recent = runs.value.filter((run) => run.agent === agent.id).slice(0, 6)
   if (!recent.length) return <p className="text-fg-muted">No recent agent runs</p>
 
+  const now = Date.now()
+
   return (
     <ul className="divide-y divide-hairline rounded-xl border border-hairline">
       {recent.map((run) => (
@@ -125,7 +128,7 @@ function AgentRecentRuns({ agent }: { agent: Agent }) {
           >
             <PlayIcon size={14} className="shrink-0 text-fg-muted" />
             <span className="min-w-0 flex-1 truncate tabular-nums text-fg-muted">
-              {new Date(run.updated).toLocaleString()}
+              {format.when(run.updated, now)}
             </span>
             <Status row={{ status: run.status }} />
           </a>
@@ -137,6 +140,7 @@ function AgentRecentRuns({ agent }: { agent: Agent }) {
 
 /** @internal */
 export function AgentPolicy({ agent }: { agent: Agent }) {
+  const format = useFormat()
   const operations = useAtomValue(operationsAtom)
   const policy = agent.definition
   if (!policy) return <p className="text-fg-muted">Policy details unavailable.</p>
@@ -154,11 +158,11 @@ export function AgentPolicy({ agent }: { agent: Agent }) {
         {[
           ["Model profile", policy.profile],
           ["Input privacy", humanize(policy.privacy)],
-          ["Time limit", policy.timeout / 1000 + " s"],
-          ["Spend limit", usd(policy.maxCost)],
+          ["Time limit", format.duration(policy.timeout)],
+          ["Spend limit", format.money(policy.maxCost, { exact: true })],
           ["Turns", policy.maxTurns],
           ["Tool calls", policy.maxTools],
-          ["Tokens", policy.maxTokens.toLocaleString()],
+          ["Tokens", format.number(policy.maxTokens)],
           ["Memory", policy.memory ? "On" : "Off"],
           ["Delegates", policy.children?.length ?? 0]
         ].map(([label, value]) => (

@@ -140,6 +140,15 @@ preflight() {
   echo "HTTPS: $proxy. Private edge: 127.0.0.1:$port. New directory: $directory"
 }
 
+# Accept only a file whose single primary key is Docker's release key, so the CDN cannot add or swap keys.
+docker_key() {
+  GNUPGHOME=$(dirname "$1") gpg --show-keys --with-colons "$1" 2>/dev/null | awk -F: '
+    $1 == "pub" {keys++; primary = 1; next}
+    primary && $1 == "fpr" {fingerprint = $10; primary = 0}
+    END {exit !(keys == 1 && fingerprint == "9DC858229FC7DD38854AE2D88D81803C0EBFCD88")}
+  ' || fail "Docker's signing key did not match. Install Docker manually and run the installer again."
+}
+
 docker_packages() {
   [ "$packages" = yes ] || fail 'Install Docker Engine and Compose first, or use --install-docker on a fresh Debian or Ubuntu host.'
   [ "$(id -u)" = 0 ] || fail 'Run as root to install Docker packages.'
@@ -151,6 +160,7 @@ docker_packages() {
     *) fail 'Install Docker Engine and Compose manually on this distribution.' ;;
   esac
   [ -d /run/systemd/system ] || fail 'Automatic Docker installation requires systemd.'
+  command -v gpg >/dev/null || fail 'Install gpg to verify Docker packages, or install Docker manually.'
   for pkg in docker.io docker-ce docker-ce-cli containerd containerd.io runc podman-docker; do
     if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
       fail "Existing $pkg detected. Configure Docker manually without replacing packages."
@@ -168,6 +178,7 @@ docker_packages() {
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 "$base/gpg" -o "$tmp/key"
+  docker_key "$tmp/key"
   cat >"$tmp/source" <<EOF
 Types: deb
 URIs: $base

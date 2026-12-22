@@ -84,11 +84,15 @@
       "workspace-source": "./src/Vite.ts",
       "types": "./dist/Vite.d.ts",
       "default": "./dist/Vite.js"
+    },
+    "./panel.css": {
+      "default": "./styles/panel.css"
     }
   },
   "files": [
     "dist/**/*.js",
-    "dist/**/*.d.ts"
+    "dist/**/*.d.ts",
+    "styles/*.css"
   ],
   "dependencies": {
     "@envoyos/react": "workspace:*",

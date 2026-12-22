@@ -1,0 +1,4 @@
+/* The panel's styles: the system kit's theme and every class the panel renders, from the published builds. */
+@import "@envoyos/ui/system.css";
+
+@source "../dist";

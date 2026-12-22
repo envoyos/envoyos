@@ -28,7 +28,10 @@ type Backup = {
 
 type GuideProps = Backup & { close: () => void }
 
-/** @internal */
+/**
+ * A button that opens the setup guide for the checks left after owner setup. The backup state picks the backup step.
+ * @internal
+ */
 export function FirstRun(props: Backup) {
   const [open, setOpen] = useState(false)
 
@@ -63,6 +66,7 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
   const { href } = useScreen()
   const [step, setStep] = useState(0)
   const [manual, setManual] = useState(false)
+
   const dokploy = host?.setup ? host.setup.method === "dokploy" : manual
 
   return (

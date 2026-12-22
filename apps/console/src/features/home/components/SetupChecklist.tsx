@@ -16,14 +16,20 @@ import { infrastructureAtom } from "../../settings/atoms/services.ts"
 import { providerNeedsAttention } from "../../settings/model/providerStatus.ts"
 import { FirstRun } from "./FirstRun.tsx"
 
-/** @internal */
+/**
+ * The setup steps with their state: service checks, recovery and installed apps.
+ * @internal
+ */
 export function SetupChecklist() {
   const { href } = useScreen()
   const apps = useAtomValue(applicationsAtom)
+
   const installed = apps._tag === "Success" ? apps.value.flatMap((row) => row.installation ?? []) : []
   const ready = installed.filter((app) => app.status === "active" && app.healthy)
+
   const services = useAtomValue(infrastructureAtom)
   const backups = useAtomValue(recoveryStatusAtom)
+
   const problems = services._tag === "Success" ? services.value.filter(providerNeedsAttention) : []
   const external = backups._tag === "Success" ? recoveryReports(backups.value) : []
   const pending = external.find((report) => report.checks.some((check) => !check.passed))
@@ -85,6 +91,7 @@ export function SetupChecklist() {
       <ul className="grid divide-y divide-hairline border-t border-hairline @min-[720px]:grid-cols-3 @min-[720px]:divide-x @min-[720px]:divide-y-0">
         {checks.map((check) => {
           const kind = check.ready ? "success" : check.optional ? "neutral" : "warning"
+
           return (
             <li key={check.page} className="grid">
               <Skeleton loading={check.pending} label={check.title} className="grid [&>[skullet-pane]]:h-full">

@@ -42,6 +42,7 @@ function Summary<A>({ page, label, result, describe }: {
   describe: (value: A) => string
 }) {
   const { href } = useScreen()
+
   const [, , Icon] = pageInfo(page)
 
   return (
@@ -69,7 +70,10 @@ function Summary<A>({ page, label, result, describe }: {
   )
 }
 
-/** @internal */
+/**
+ * The workspace totals: registered apps, AI spend over 30 days and the last backup.
+ * @internal
+ */
 export function WorkspaceSummary() {
   const format = useFormat()
   const apps = useAtomValue(applicationsAtom)

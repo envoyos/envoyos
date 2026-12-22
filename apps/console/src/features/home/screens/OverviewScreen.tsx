@@ -49,6 +49,7 @@ function ReadingSkeleton({ name }: { name: PanelName }) {
 function ReadingCard({ name, reading }: { name: PanelName; reading: Reading }) {
   const format = useFormat()
   const { view: { since }, href } = useScreen()
+
   const target = pages.find(([key]) => key === name)?.[0] ?? "metrics"
   const values = "values" in reading && reading.values ? cardValues(name, reading.values) : []
   const available = values.length > 0 && reading.freshness !== "unavailable"
@@ -106,6 +107,7 @@ const diagnostics = ["database", "workflows", "storage", "errors"] as const
 function Panel({ name }: { name: PanelName }) {
   const { view } = useScreen()
   const result = useAtomValue(overviewAtom(view.since))
+
   const readings = AsyncResult.value(result)
 
   if (Option.isNone(readings)) {
@@ -126,6 +128,7 @@ function Panel({ name }: { name: PanelName }) {
 export function OverviewScreen() {
   const [setup, show] = useState(false)
   const { view } = useScreen()
+
   const overview = overviewAtom(view.since)
   const opening = useAtomValue(overview)._tag === "Initial"
   const refresh = useAtomRefresh(overview)

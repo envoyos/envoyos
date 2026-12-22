@@ -41,5 +41,5 @@ a { color: inherit; text-underline-offset: 4px; }
   svg { width: 54px; height: 40px; }
 }
 
-button {font-family: Georgia,serif}
-.drop {display:grid;border:2px dashed currentColor;padding:3rem}
+button { font-family: Georgia, serif; }
+.drop { display: grid; border: 2px dashed currentColor; padding: 3rem; }

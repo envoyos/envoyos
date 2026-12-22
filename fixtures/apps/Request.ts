@@ -1,3 +1,8 @@
+/**
+ * The request page both fixture builds share: echo and example calls, the details route and browser telemetry.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { makeClient } from "@envoyos/fixture-contract/Client"
 import { install } from "@envoyos/telemetry-browser/BrowserTelemetry"
 import * as Requests from "@envoyos/telemetry-browser/Requests"
@@ -121,7 +126,6 @@ export const connect = Effect.fn("Fixture.connect")(
 
     yield* Effect.callback<void>((resume) => {
       const listeners = new AbortController()
-
       const signal = listeners.signal
 
       form.addEventListener("submit", (event) => {

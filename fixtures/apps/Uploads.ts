@@ -1,3 +1,8 @@
+/**
+ * Resumable upload controls for the `?uploads` fixture view.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { abortUpload, upload, UploadError, type UploadOptions } from "@envoyos/client/Uploads"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"

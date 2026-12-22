@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Desktop } from "@envoyos/sdk/Desktop"
+import type { Handler } from "@envoyos/sdk/Intents"
 
 import type { Scenario } from "./scenarios.ts"
 
@@ -19,6 +20,8 @@ export interface CastApp {
   readonly name: string
   readonly host: string
   readonly desktop?: typeof Desktop.Type | undefined
+  /** What the app offers to open or receive from other apps through Home. */
+  readonly handles?: ReadonlyArray<Handler> | undefined
 }
 
 /**
@@ -123,13 +126,44 @@ const journal: CastApp = {
   }
 }
 
-const tide: CastApp = { id: "tide", name: "Tide", host: "tide.example.com" }
+const tide: CastApp = {
+  id: "tide",
+  name: "Tide",
+  host: "tide.example.com",
+  handles: [{
+    id: "task",
+    action: "share",
+    title: "Add as a task",
+    accepts: { text: true },
+    operation: { name: "add_task", version: 1 }
+  }]
+}
 
-const named = ["Recipes", "Photos", "Budget", "Garden", "Reading"].map((name): CastApp => ({
-  id: name.toLowerCase(),
-  name,
-  host: name.toLowerCase() + ".example.com"
-}))
+// Recipes saves shared text and opens Journal entries, so an intent can offer more than one app.
+const recipes: CastApp = {
+  id: "recipes",
+  name: "Recipes",
+  host: "recipes.example.com",
+  handles: [
+    {
+      id: "save",
+      action: "share",
+      title: "Save as a recipe",
+      accepts: { text: true },
+      operation: { name: "save", version: 1 }
+    },
+    { id: "entry", action: "open", title: "Open in Recipes", accepts: { kinds: ["journal/entry"] }, path: "/from" }
+  ]
+}
+
+const named = [
+  recipes,
+  ...["Photos", "Budget", "Garden", "Reading"].map((name): CastApp => ({
+    id: name.toLowerCase(),
+    name,
+    host: name.toLowerCase() + ".example.com"
+  }))
+]
 
 // Heavy rows are generated, so the scenario stays one line per kind of record.
 const generated = Array.from({ length: 24 }, (_, index): CastApp => ({

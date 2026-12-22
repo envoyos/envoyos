@@ -25,6 +25,7 @@ import { pushDeviceAtom } from "../features/notifications/atoms/push.ts"
 import { accountActions } from "./actions/account.ts"
 import { activityActions } from "./actions/activity.ts"
 import { desktopActions } from "./actions/desktop.ts"
+import { intentActions } from "./actions/intents.ts"
 import { notificationActions } from "./actions/notifications.ts"
 import { areaLabels, HomeApi } from "./api.ts"
 import { castOf } from "./cast.ts"
@@ -41,7 +42,13 @@ import { makeWorld } from "./world/World.ts"
  * @category actions
  * @since 0.0.1
  */
-export const actions = [...accountActions, ...desktopActions, ...activityActions, ...notificationActions]
+export const actions = [
+  ...accountActions,
+  ...desktopActions,
+  ...intentActions,
+  ...activityActions,
+  ...notificationActions
+]
 
 /**
  * The store of `scenario`. A scenario with an owner starts signed in as the owner; a fresh install starts signed out.

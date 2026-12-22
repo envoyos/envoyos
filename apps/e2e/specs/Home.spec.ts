@@ -6,7 +6,7 @@ import { expect } from "@playwright/test"
 import { openPanel } from "../fixtures/ConsolePreview.ts"
 import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
-import { origins } from "../fixtures/Origins.ts"
+import { origins, previewOrigins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 
 // Each test builds its own state, in a preview world, with mocked routes or on a page no other test changes, so the
@@ -332,4 +332,26 @@ previewTest("Home restores desktop preferences and launches registered actions",
   await shortcut.getByRole("button", { name: "Create" }).focus()
   await page.keyboard.press("Enter")
   await expect(page.getByRole("listbox", { name: "Desktop shortcuts" }).getByText("Chapter one")).toBeVisible()
+})
+
+previewTest("Home sends text an app shares to the app the owner picks, once", async ({ page }) => {
+  const intent = previewOrigins.home + "/intent/00000000-0000-4000-8000-000000000401"
+  const heading = page.getByRole("heading", { level: 1 })
+  const apps = page.getByRole("list", { name: "Apps" })
+
+  // The page names the source app from the world, whatever the address claims.
+  await page.goto(intent + "?preview=household&source=Tide")
+  await expect(heading).toHaveText("Journal wants to share text")
+  await expect(page.getByText("Milk, eggs, flour and two lemons")).toBeVisible()
+  await expect(apps.getByRole("button")).toHaveText(["Add as a taskTide", "Save as a recipeRecipes"])
+
+  await apps.getByRole("button", { name: /Add as a task/ }).click()
+  await expect(heading).toHaveText("Sent to Tide")
+
+  await page.reload()
+  await expect(heading).toHaveText("This request was already sent")
+  await expect(apps).toHaveCount(0)
+
+  await page.goto(previewOrigins.home + "/intent/00000000-0000-4000-8000-000000000402?preview=household")
+  await expect(heading).toHaveText("This request expired")
 })

@@ -120,6 +120,7 @@
 @source "../../../packages/sdk/src/Resource.ts";
 @source "../../../packages/sdk/src/Session.ts";
 @source "../../../packages/sdk/src/Sharing.ts";
+@source "../../../packages/sdk/src/Storage.ts";
 @source "../../../packages/sdk/src/Telegram.ts";
 @source "../../../packages/sdk/src/Widgets.ts";
 @source "../../../packages/telemetry-browser/src/BrowserTelemetry.ts";

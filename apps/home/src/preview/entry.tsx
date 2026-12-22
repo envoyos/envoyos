@@ -1,5 +1,5 @@
 /**
- * The preview's two pages: the desktop at `/` and the account flow at `/auth`. Each builds the tab's preview once,
+ * The preview's pages: the desktop at `/`, the account flow at `/auth` and the intent page at `/intent/<id>`. Each builds the tab's preview once,
  * hands its seams to a fresh Home registry and renders the real screens beside the panel. `root.tsx` renders them.
  * @stability unstable
  * @since 0.0.1
@@ -26,6 +26,7 @@ import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 import { ClockFormat } from "../features/home/components/ClockFormat.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
+import { IntentScreen } from "../features/intents/screens/IntentScreen.tsx"
 import { HomeApi } from "./api.ts"
 import { install, preview } from "./install.ts"
 import { sections } from "./panel/sections.tsx"
@@ -184,6 +185,28 @@ export function AccountPreview({ scenario }: { readonly scenario: Scenario }) {
     <>
       <tab.runtime.Boundary>
         <Account state={tab.state} />
+      </tab.runtime.Boundary>
+      <Panel preview={tab.panel} sections={sections} />
+    </>
+  )
+}
+
+/**
+ * The intent page for intent `id` of `scenario`, as the owner, beside the panel. It shares the desktop's tab, so a
+ * sent item shows in the desktop's activity.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function IntentPreview({ scenario, id }: { readonly scenario: Scenario; readonly id: string }) {
+  const tab = use(tabOf(scenario, "home"))
+
+  return (
+    <>
+      <tab.runtime.Boundary>
+        <Preferences surface="home" preview theme={bindTheme}>
+          <IntentScreen id={id} />
+        </Preferences>
       </tab.runtime.Boundary>
       <Panel preview={tab.panel} sections={sections} />
     </>

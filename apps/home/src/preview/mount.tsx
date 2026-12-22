@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from "react"
 
+import type { Page } from "./root.tsx"
 import type { Scenario } from "./scenarios.ts"
 
 /**
@@ -14,7 +15,7 @@ import type { Scenario } from "./scenarios.ts"
  * @category components
  * @since 0.0.1
  */
-export function PreviewMount({ scenario, page }: { readonly scenario: Scenario; readonly page: "home" | "auth" }) {
+export function PreviewMount({ scenario, page }: { readonly scenario: Scenario; readonly page: Page }) {
   const container = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

@@ -6,6 +6,7 @@
 @source "../../../packages/api/src/Identity.ts";
 @source "../../../packages/api/src/Installations.ts";
 @source "../../../packages/api/src/Intelligence.ts";
+@source "../../../packages/api/src/Intents.ts";
 @source "../../../packages/api/src/Notifications.ts";
 @source "../../../packages/api/src/Overview.ts";
 @source "../../../packages/api/src/Security.ts";
@@ -99,6 +100,7 @@
 @source "../../../packages/sdk/src/Resource.ts";
 @source "../../../packages/sdk/src/Session.ts";
 @source "../../../packages/sdk/src/Sharing.ts";
+@source "../../../packages/sdk/src/Storage.ts";
 @source "../../../packages/sdk/src/Telegram.ts";
 @source "../../../packages/sdk/src/Widgets.ts";
 @source "../../../packages/telemetry-browser/src/BrowserTelemetry.ts";

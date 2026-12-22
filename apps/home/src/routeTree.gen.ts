@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as AuthRouteImport } from "./routes/auth"
+import { Route as AppIntentIntentIdRouteImport } from "./routes/_app/intent/$intentId"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -22,31 +23,40 @@ const AuthRoute = AuthRouteImport.update({
   path: "/auth",
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppIntentIntentIdRoute = AppIntentIntentIdRouteImport.update({
+  id: "/_app/intent/$intentId",
+  path: "/intent/$intentId",
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/auth": typeof AuthRoute
+  "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/auth": typeof AuthRoute
+  "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/": typeof IndexRoute
   "/auth": typeof AuthRoute
+  "/_app/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/auth"
+  fullPaths: "/" | "/auth" | "/intent/$intentId"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/auth"
-  id: "__root__" | "/" | "/auth"
+  to: "/" | "/auth" | "/intent/$intentId"
+  id: "__root__" | "/" | "/auth" | "/_app/intent/$intentId"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  AppIntentIntentIdRoute: typeof AppIntentIntentIdRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -65,12 +75,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    "/_app/intent/$intentId": {
+      id: "/_app/intent/$intentId"
+      path: "/intent/$intentId"
+      fullPath: "/intent/$intentId"
+      preLoaderRoute: typeof AppIntentIntentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  AppIntentIntentIdRoute: AppIntentIntentIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

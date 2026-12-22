@@ -20,6 +20,7 @@ import { devicePushAtom, disablePushAtom, enablePushAtom } from "../../src/featu
 import * as Account from "../../src/preview/actions/account.ts"
 import { notify, readAll, requestApproval, settleApproval } from "../../src/preview/actions/activity.ts"
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
+import { sendIntent } from "../../src/preview/actions/intents.ts"
 import { disableChannel, registerPush } from "../../src/preview/actions/notifications.ts"
 import { HomeApi } from "../../src/preview/api.ts"
 import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
@@ -28,6 +29,7 @@ import { actions, install, preview, store } from "../../src/preview/install.ts"
 import { pages } from "../../src/preview/panel/pages.ts"
 import { type Scenario, scenarios } from "../../src/preview/scenarios.ts"
 import { pairing, recoveryCodes } from "../../src/preview/world/account.ts"
+import { sharedText } from "../../src/preview/world/intents.ts"
 import { channelId } from "../../src/preview/world/notifications.ts"
 import { makeWorld, type World } from "../../src/preview/world/World.ts"
 
@@ -71,6 +73,7 @@ it.effect("replays every action to the same world", () =>
       Account.enter("pairing"),
       setAppState("journal", "failed"),
       recordGoal(journal, "Travel", true),
+      sendIntent(sharedText, "tide", "task"),
       notify("journal", "Backup finished"),
       readAll(),
       requestApproval("journal"),

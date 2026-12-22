@@ -8,6 +8,7 @@ import type { Cast } from "../cast.ts"
 import { type Account, makeAccount } from "./account.ts"
 import { type Activity, makeActivity } from "./activity.ts"
 import { type Desktop, makeDesktop } from "./desktop.ts"
+import { type Intents, makeIntents } from "./intents.ts"
 import { makeNotifications, type Notifications } from "./notifications.ts"
 
 /**
@@ -20,6 +21,7 @@ export interface World {
   readonly now: number
   readonly account: Account
   readonly desktop: Desktop
+  readonly intents: Intents
   readonly activity: Activity
   readonly notifications: Notifications
 }
@@ -34,6 +36,7 @@ export const makeWorld = (cast: Cast, now: number): World => ({
   now,
   account: makeAccount(cast, now),
   desktop: makeDesktop(cast, now),
+  intents: makeIntents(cast, now),
   activity: makeActivity(cast, now),
   notifications: makeNotifications(cast, now)
 })

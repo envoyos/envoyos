@@ -9,6 +9,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { HomeApi } from "../api.ts"
 import { desktop } from "./dashboard.ts"
 import { identity } from "./identity.ts"
+import { intentRoutes } from "./intents.ts"
 import { notificationRoutes } from "./notifications.ts"
 import { security } from "./security.ts"
 
@@ -20,6 +21,6 @@ import { security } from "./security.ts"
  */
 export const server = (origin: string) =>
   HttpApiBuilder.layer(HomeApi).pipe(
-    Layer.provide([...identity(origin), ...desktop, ...notificationRoutes]),
+    Layer.provide([...identity(origin), ...desktop, ...intentRoutes, ...notificationRoutes]),
     Layer.provide(security)
   )

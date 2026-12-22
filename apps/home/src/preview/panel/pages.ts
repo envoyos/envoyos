@@ -6,6 +6,7 @@
  */
 import type { PageList } from "@envoyos/preview/Pages"
 
+import { expiredText, sharedText } from "../world/intents.ts"
 import type { World } from "../world/World.ts"
 
 /**
@@ -26,6 +27,15 @@ export const pages: PageList<World> = (world) => [
         []
     ]
   },
+  ...world.intents.items.length > 0 ?
+    [{
+      title: "Open and share",
+      pages: [
+        { label: "Share a list", path: "/intent/" + sharedText, session: "owner", hint: "Journal shares text." },
+        { label: "Expired request", path: "/intent/" + expiredText, session: "owner" }
+      ]
+    }] :
+    [],
   {
     title: "Account",
     pages: [{ label: "Sign in", path: "/auth", session: "signedOut", hint: "Pick the screen in Account." }]

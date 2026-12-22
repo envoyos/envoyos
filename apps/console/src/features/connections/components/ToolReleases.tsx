@@ -6,6 +6,7 @@
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Textarea } from "@envoyos/ui/textarea"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
@@ -111,7 +112,11 @@ export function ToolReleases() {
       <summary className="cursor-pointer px-4 py-3 font-medium">
         Tool releases{" "}
         <span className="ml-2 text-xs text-fg-muted">
-          {pending ? pending + " awaiting review" : "Import signed tools"}
+          {list._tag === "Initial"
+            ? "Loading releases…"
+            : pending
+            ? pending + " awaiting review"
+            : "Import signed tools"}
         </span>
       </summary>
       <section className="grid min-w-0 gap-3 border-t border-hairline p-4">
@@ -158,6 +163,17 @@ export function ToolReleases() {
           </p>
         )}
         {AsyncResult.isFailure(list) && <p role="alert">Couldn’t load releases. Refresh to try again.</p>}
+        {list._tag === "Initial" && (
+          <div role="status" className="grid gap-3">
+            <span className="sr-only">Loading releases</span>
+            {["42%", "36%"].map((width) => (
+              <div key={width} className="grid gap-2 border-t border-hairline pt-3">
+                <SkeletonBox width={width} height={14} />
+                <SkeletonBox width="100%" height={72} radius={8} />
+              </div>
+            ))}
+          </div>
+        )}
         {rows.map((row) => (
           <Review
             key={row.id}

@@ -24,6 +24,9 @@ import { display } from "../lib/displayValue.ts"
 import type { View } from "../lib/routeView.ts"
 import { Status, statusKind } from "./Status.tsx"
 
+// The most recent rows a panel lists. Its loading placeholder renders the same number.
+const recentRows = 6
+
 interface Section {
   readonly label: string
   readonly Icon: SystemIcon
@@ -114,11 +117,16 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
   const { Icon, time, Mark, strip = false, prefix = "" } = section
   const nameOf = section.name ?? title
   const label = heading ?? section.label
+  // The placeholder fills every row the panel shows, so the panels below it do not move when the rows arrive.
   const visible: ReadonlyArray<DisplayRecord> = loading
-    ? (strip ? ["Recent execution", "Scheduled execution", "Previous execution"] : ["Recent activity"])
-      .map((name) => ({ name, status: "Completed", [time]: Date.now() }))
+    ? Array.from({ length: recentRows }, (_, index) => ({
+      id: "loading-" + index,
+      name: "Recent activity",
+      status: "Completed",
+      [time]: Date.now()
+    }))
     : rows
-  const recent = visible.slice(0, 6)
+  const recent = visible.slice(0, recentRows)
   const history = visible.slice(0, 24).reverse()
 
   return (

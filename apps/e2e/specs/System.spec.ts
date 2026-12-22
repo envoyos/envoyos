@@ -1982,3 +1982,54 @@ previewTest("Console imports OpenAPI and rehearses scoped reads and writes local
   await expect(flow.locator("summary")).toContainText("Completed")
   await expect(flow.locator("code")).toHaveCount(2)
 })
+
+previewTest("returns focus after retrying a run", async ({ page }) => {
+  // Drive thumbnails, the household's newest failed run.
+  await page.goto(
+    origins.api.replace("api.", "console.") + "/runs/00000004-0000-4000-8000-000000000001?preview=household"
+  )
+  const retry = page.getByLabel("Properties", { exact: true }).getByRole("button", { name: "Retry run" })
+  await retry.click()
+  await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+
+  // The retry button if it is still on the page, else the page heading.
+  const focused = await page.evaluate(() => {
+    const active = document.activeElement
+    return active?.tagName === "H1" || active?.textContent?.trim() === "Retry run"
+  })
+  expect(focused).toBe(true)
+})
+
+previewTest("disabling a webhook offers an undo", async ({ page }) => {
+  await page.goto(
+    origins.api.replace("api.", "console.") + "/webhooks/0000000a-0000-4000-8000-000000000001?preview=household"
+  )
+  await page.getByRole("button", { name: "Disable webhook" }).click()
+
+  const toast = page.getByRole("status").filter({ hasText: "Webhook disabled" })
+  await expect(toast).toBeVisible()
+  await expect(page.getByRole("button", { name: "Enable webhook" })).toBeVisible()
+  await toast.getByRole("button", { name: "Undo" }).click()
+
+  await expect(page.getByRole("status").filter({ hasText: "Webhook enabled" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Disable webhook" })).toBeVisible()
+})
+
+previewTest("asks before pausing every agent", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/agents?preview=household")
+  const pause = page.getByRole("button", { name: "Pause all agents" })
+  await pause.click()
+
+  const confirm = page.getByRole("dialog", { name: "Pause all agents?" })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole("button", { name: "Cancel" }).click()
+  await expect(confirm).toHaveCount(0)
+  // Cancelling wrote nothing: the agents still run and focus is back on the button.
+  await expect(pause).toBeFocused()
+
+  await pause.click()
+  await confirm.getByRole("button", { name: "Pause agents" }).click()
+  await expect(page.getByRole("status").filter({ hasText: "All agents paused" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Resume all agents" })).toBeVisible()
+})

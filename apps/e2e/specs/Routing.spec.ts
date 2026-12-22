@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { closePanel, openPanel } from "../fixtures/ConsolePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
@@ -117,8 +118,77 @@ previewTest("the Console 404 link navigates without loading a new document", asy
     if (request.resourceType() === "document") documents.push(request.url())
   })
   await page.goto(origins.api.replace("api.", "console.") + "/missing?preview")
-  await page.getByRole("link", { name: "Back to overview" }).click()
-
+  // The unknown page renders inside the shell, so the navigation is already there.
   await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "This page doesn’t exist." })).toBeVisible()
+  await page.getByRole("link", { name: "Go to the overview" }).click()
+
+  await expect(page).toHaveURL(/\/\?preview/)
   expect(documents).toHaveLength(1)
+})
+
+previewTest("shows a missing run inside the shell with a way back", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/runs/does-not-exist?preview=household")
+
+  await expect(page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link").first()).toBeVisible()
+  await expect(page.getByRole("heading", { name: "We couldn’t find this run" })).toBeVisible()
+  await page.getByRole("main").getByRole("link", { name: "Back to runs" }).click()
+  await expect(page).toHaveURL(/\/runs\?.*preview=household/)
+})
+
+previewTest("offers a retry when the workspace is slow to open", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview=household")
+  const panel = await openPanel(page, "Network")
+  await panel.getByRole("combobox", { name: "Runs and jobs" }).selectOption("loading")
+  await closePanel(page)
+
+  // The setting persists for the scenario, so the reload's first read never answers.
+  await page.clock.install()
+  await page.reload()
+  const main = page.getByRole("main")
+  await expect(page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link").first()).toBeVisible()
+  await expect(main.getByText("Still connecting…")).toHaveCount(0)
+
+  await page.clock.fastForward(10_000)
+  const retry = main.getByRole("button", { name: "Try again" })
+  await expect(main.getByText("Still connecting…")).toBeVisible()
+  await expect(retry).toBeVisible()
+
+  const restore = await openPanel(page, "Network")
+  await restore.getByRole("combobox", { name: "Runs and jobs" }).selectOption("normal")
+  await closePanel(page)
+  await retry.click()
+  await expect(main.getByRole("region", { name: "Runs by status" })).toBeVisible()
+  await expect(main.getByText("Still connecting…")).toHaveCount(0)
+})
+
+previewTest("opens mobile navigation as a dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview=household")
+  const open = page.getByRole("button", { name: "Open navigation" })
+  await open.click()
+
+  const drawer = page.getByRole("dialog", { name: "Navigation" })
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByRole("button", { name: "Close navigation" })).toBeFocused()
+  // The scrim takes pointer dismissal only, so Tab stays on the drawer's own controls.
+  for (let stop = 0; stop < 30; stop++) {
+    await page.keyboard.press("Tab")
+    expect(await drawer.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  }
+
+  await page.keyboard.press("Escape")
+  await expect(drawer).toHaveCount(0)
+  await expect(open).toBeFocused()
+})
+
+previewTest("names the command palette", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/?preview=household")
+  await expect(page.getByRole("navigation", { name: "Console", exact: true })).toBeVisible()
+  await page.keyboard.press("ControlOrMeta+k")
+
+  const palette = page.getByRole("dialog", { name: "Search Console" })
+  await expect(palette).toBeVisible()
+  await palette.getByRole("textbox").fill("no such thing")
+  await expect(palette.getByRole("status")).toHaveText("No matches for “no such thing”. Try a page name or a run ID.")
 })

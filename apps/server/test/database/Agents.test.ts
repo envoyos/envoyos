@@ -151,107 +151,223 @@ const profile = Effect.fnUntraced(function*(owner: Parameters<typeof configure>[
   })
 })
 
+type Receiver = Effect.Success<ReturnType<typeof providerReceiver>>
+
+type Fixture = Receiver & Effect.Success<typeof model>
+
+// Each case gets its own owner from the provider receiver. A pass and a trigger dispatch reach every owner, and later
+// cases publish the same events, so every agent of the owner stops when the case ends.
+const agents = Effect.fnUntraced(function*<A, E, R>(test: (fixture: Fixture) => Effect.Effect<A, E, R>) {
+  const { runtime } = yield* Postgres
+  const receiver = yield* providerReceiver(callback)
+  const fixture = { ...receiver, ...(yield* model) }
+
+  return yield* Effect.gen(function*() {
+    yield* profile(fixture.owner)
+
+    return yield* test(fixture).pipe(Effect.ensuring(Runs.stop(fixture.owner, true).pipe(Effect.orDie)))
+  }).pipe(Effect.provide(fixture.settings), Effect.provide([runtime, fixture.services]))
+})
+
+// Connects a Google account, binds its primary calendar to `alpha` and saves an agent granted the calendar write.
+const connected = Effect.fnUntraced(function*({ owner, challenges }: Receiver) {
+  const consent = yield* OAuth.start(owner, callback, { label: "Work", operations: [calendar] })
+  const parameters = new URL(consent.url).searchParams
+
+  challenges.set("work", parameters.get("code_challenge") ?? "")
+
+  const connection = yield* connectOAuth(owner, callback, parameters.get("state") ?? "", "work")
+
+  yield* discoverTargets(owner, connection.id, "calendar")
+
+  const slot = yield* Bindings.assign(owner, {
+    app: "alpha",
+    connection: connection.id,
+    slot: "calendar",
+    environment: "development",
+    target: "primary",
+    kind: "calendar",
+    operations: [calendar]
+  })
+  const definition = {
+    ...policy,
+    grants: [{ binding: slot.id, revision: slot.revision, target: "primary", operation: calendar }]
+  }
+  const agent = yield* Definitions.save(owner, { app: "alpha", definition })
+
+  return { connection, slot, definition, agent }
+})
+
+type Agent = Effect.Success<ReturnType<typeof connected>>["agent"]
+
+// Submits a scheduling task and runs two passes, so the model proposes the calendar write and the run waits for it.
+const awaitingApproval = Effect.fnUntraced(function*(owner: Receiver["owner"], agent: Agent) {
+  const input = { task: "Schedule", key: randomUUID(), revision: agent.revision }
+  const { id } = yield* Runs.submit(owner, "alpha", agent.id, input)
+
+  yield* tick(owner.apps)
+  yield* tick(owner.apps)
+
+  return { id, input, view: yield* Runs.inspect(owner, id) }
+})
+
+// Approves the proposed write of a run that waits for approval.
+const approved = Effect.fnUntraced(function*(owner: Receiver["owner"], agent: Agent) {
+  const { id, view } = yield* awaitingApproval(owner, agent)
+  if (!view.receipt) return yield* Effect.die("Missing approval reference: " + view.status)
+
+  const action = yield* review(owner, view.receipt)
+  yield* decide(owner, view.receipt, { action: "approve", digest: action.receipt.digest })
+
+  return id
+})
+
+// Saves three event-triggered agents: `scheduled` on created items with the calendar grant, `other` on the same event
+// without grants, and `retried` on updated items with the calendar grant.
+const triggered = Effect.fnUntraced(function*(fixture: Receiver) {
+  const { owner } = fixture
+  const db = yield* Database
+  const setup = yield* connected(fixture)
+  const automatic = { ...setup.definition, automaticTask: "Schedule", event: "fixture.item.created" }
+  const scheduled = yield* Definitions.save(owner, { app: "alpha", definition: automatic })
+  const other = yield* Definitions.save(owner, { app: "alpha", definition: { ...automatic, grants: [] } })
+  const retried = yield* Definitions.save(owner, {
+    app: "alpha",
+    definition: { ...automatic, event: "fixture.item.updated" }
+  })
+
+  const created = db.transaction((tx) => publish(tx, { app: "alpha", name: automatic.event, id: randomUUID() }))
+  const updated = db.transaction((tx) => publish(tx, { app: "alpha", name: "fixture.item.updated", id: randomUUID() }))
+  const waiting = (agent: typeof retried.id) => db.select().from(pendingEvents).where(eq(pendingEvents.agent, agent))
+  const disconnect = (state: "active" | "disconnected") =>
+    db.update(connections).set({ state }).where(eq(connections.id, setup.connection.id))
+  const history = (agent: typeof retried.id) =>
+    Effect.map(Runs.history(owner), (runs) => runs.filter((run) => run.agent === agent))
+
+  return { ...setup, db, automatic, scheduled, other, retried, created, updated, waiting, disconnect, history }
+})
+
+// Publishes one created and one updated item while the connection is down, so `retried` holds one failed event.
+const backedOff = Effect.fnUntraced(function*(fixture: Receiver) {
+  const scenario = yield* triggered(fixture)
+  const { owner } = fixture
+
+  yield* scenario.created
+  yield* scenario.updated
+  yield* scenario.disconnect("disconnected")
+  yield* triggers(owner.apps)
+  const [failed] = yield* scenario.waiting(scenario.retried.id)
+
+  return { ...scenario, failed }
+})
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
-  it.effect("rechecks tool authority after approval and fences cancelled and stale runs", () => Effect.gen(function*() {
-    const { runtime } = yield* Postgres
-    const { owner, services, challenges, writes } = yield* providerReceiver(callback)
-    const { prompts, settings } = yield* model
-
-    yield* Effect.gen(function*() {
-      yield* profile(owner)
-
-      const consent = yield* OAuth.start(owner, callback, { label: "Work", operations: [calendar] })
-      const parameters = new URL(consent.url).searchParams
-
-      challenges.set("work", parameters.get("code_challenge") ?? "")
-
-      const connection = yield* connectOAuth(
-        owner,
-        callback,
-        parameters.get("state") ?? "",
-        "work"
-      )
-
-      yield* discoverTargets(owner, connection.id, "calendar")
-
-      const slot = yield* Bindings.assign(owner, {
-        app: "alpha",
-        connection: connection.id,
-        slot: "calendar",
-        environment: "development",
-        target: "primary",
-        kind: "calendar",
-        operations: [calendar]
-      })
-      const definition = {
-        ...policy,
-        grants: [{ binding: slot.id, revision: slot.revision, target: "primary", operation: calendar }]
-      }
-      const agent = yield* Definitions.save(owner, { app: "alpha", definition })
-
-      const pending = { task: "Schedule", key: randomUUID(), revision: agent.revision }
-      const beforePause = yield* Runs.submit(owner, "alpha", agent.id, pending)
+  it.effect("refuses a new run while its app is paused", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { agent } = yield* connected(fixture)
 
       yield* Runs.stop(owner, true, "alpha")
-      assert.isTrue((yield* Runs.list(owner))[0].paused)
-      assert.isFalse((yield* Runs.list(owner))[0].globalPaused)
-      yield* Runs.submit(owner, "alpha", agent.id, pending).pipe(
-        expectFailure({ _tag: "IntegrationError", reason: "Denied" })
-      )
 
-      yield* Runs.stop(owner, false, "alpha")
-      assert.strictEqual((yield* Runs.inspect(owner, beforePause.id)).status, "cancelled")
+      const [state] = yield* Runs.list(owner)
+      assert.isTrue(state.paused)
+      assert.isFalse(state.globalPaused)
+      yield* Runs.submit(owner, "alpha", agent.id, { task: "Schedule", key: randomUUID(), revision: agent.revision })
+        .pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+    })))
 
-      const approved = Effect.fnUntraced(function*(target = agent) {
-        const input = { task: "Schedule", key: randomUUID(), revision: target.revision }
-        const { id } = yield* Runs.submit(owner, "alpha", target.id, input)
-
-        assert.strictEqual((yield* Runs.submit(owner, "alpha", target.id, input)).id, id)
-        yield* Runs.inspect(owner, id, "beta").pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
-
-        yield* tick(owner.apps)
-        yield* tick(owner.apps)
-
-        const view = yield* Runs.inspect(owner, id)
-
-        assert.strictEqual(view.status, "waiting_approval", view.reason ?? "")
-        assert.isNotNull(view.receipt)
-
-        if (!view.receipt) return yield* Effect.die("Missing approval reference")
-
-        const action = yield* review(owner, view.receipt)
-
-        assert.deepStrictEqual(action.request.input, appointment)
-
-        yield* decide(owner, view.receipt, { action: "approve", digest: action.receipt.digest })
-
-        return id
+  it.effect("cancels a run queued before its app paused", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { agent } = yield* connected(fixture)
+      const queued = yield* Runs.submit(owner, "alpha", agent.id, {
+        task: "Schedule",
+        key: randomUUID(),
+        revision: agent.revision
       })
 
-      const cancelled = yield* approved()
+      yield* Runs.stop(owner, true, "alpha")
+      yield* Runs.stop(owner, false, "alpha")
+
+      assert.strictEqual((yield* Runs.inspect(owner, queued.id)).status, "cancelled")
+    })))
+
+  it.effect("returns the same run for a repeated submission key", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { agent } = yield* connected(fixture)
+      const input = { task: "Schedule", key: randomUUID(), revision: agent.revision }
+
+      const { id } = yield* Runs.submit(owner, "alpha", agent.id, input)
+
+      assert.strictEqual((yield* Runs.submit(owner, "alpha", agent.id, input)).id, id)
+    })))
+
+  it.effect("hides a run from another app", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { agent } = yield* connected(fixture)
+
+      const { id } = yield* Runs.submit(owner, "alpha", agent.id, {
+        task: "Schedule",
+        key: randomUUID(),
+        revision: agent.revision
+      })
+
+      yield* Runs.inspect(owner, id, "beta").pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
+    })))
+
+  it.effect("holds a proposed tool call for approval with the model's input", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner, writes } = fixture
+      const { agent } = yield* connected(fixture)
+
+      const { view } = yield* awaitingApproval(owner, agent)
+
+      assert.strictEqual(view.status, "waiting_approval", view.reason ?? "")
+      if (!view.receipt) return assert.fail("Missing approval reference")
+      assert.deepStrictEqual((yield* review(owner, view.receipt)).request.input, appointment)
+      assert.deepStrictEqual(writes, [])
+    })))
+
+  it.effect("writes nothing for a run cancelled after approval", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner, writes } = fixture
+      const { agent } = yield* connected(fixture)
+      const cancelled = yield* approved(owner, agent)
 
       yield* Runs.cancel(owner, cancelled)
       yield* tick(owner.apps)
 
       assert.deepStrictEqual(writes, [])
+    })))
 
-      const first = yield* approved()
+  it.effect("writes once when two passes race over an approved run", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner, writes } = fixture
+      const { agent } = yield* connected(fixture)
+      const id = yield* approved(owner, agent)
 
       yield* Effect.all([tick(owner.apps), tick(owner.apps)], { concurrency: 2 })
       yield* tick(owner.apps)
 
       assert.deepStrictEqual(writes, ["work"])
-      assert.strictEqual((yield* Runs.inspect(owner, first)).answer, "Done")
+      assert.strictEqual((yield* Runs.inspect(owner, id)).answer, "Done")
+    })))
 
-      // The worker completes the write and stops before it records the result. History keeps no result to replay.
+  // The worker completes the write and stops before it records the result. History keeps no result to replay.
+  it.effect("fails a run whose write result was lost instead of writing again", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner, writes, prompts } = fixture
+      const { definition } = yield* connected(fixture)
       const recorder = yield* Definitions.save(owner, {
         app: "alpha",
         definition: { ...definition, name: "recorder", timeout: 600000 }
       })
-      const lost = yield* approved(recorder)
+      const lost = yield* approved(owner, recorder)
 
       yield* withoutTable("agents.steps", tick(owner.apps)).pipe(Effect.ignore)
-      assert.deepStrictEqual(writes, ["work", "work"])
+      assert.deepStrictEqual(writes, ["work"])
       assert.strictEqual((yield* Runs.inspect(owner, lost)).status, "running")
 
       // Later tests read the shared clock, so expire the lease in place instead of advancing time.
@@ -260,93 +376,112 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       yield* tick(owner.apps)
 
       assert.containsSubset(yield* Runs.inspect(owner, lost), { status: "failed", reason: "ResultLost" })
-      assert.deepStrictEqual(writes, ["work", "work"])
+      assert.deepStrictEqual(writes, ["work"])
       assert.isFalse(prompts.some((prompt) => /data\\*":null/.test(prompt)))
+    })))
 
-      const stale = yield* approved()
+  it.effect("fails an approved run without writing once its agent revision is revoked", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner, writes } = fixture
+      const { agent } = yield* connected(fixture)
+      const stale = yield* approved(owner, agent)
 
       yield* Definitions.revoke(owner, agent.id, agent.revision)
       yield* tick(owner.apps)
 
-      assert.deepStrictEqual(writes, ["work", "work"])
+      assert.deepStrictEqual(writes, [])
       assert.strictEqual((yield* Runs.inspect(owner, stale)).status, "failed")
-      yield* Runs.inspect(owner, first).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+    })))
 
-      const db = yield* Database
-      const automatic = {
-        ...definition,
-        automaticTask: "Schedule",
-        event: "fixture.item.created"
-      }
-      const scheduled = yield* Definitions.save(owner, { app: "alpha", definition: automatic })
-      const other = yield* Definitions.save(owner, { app: "alpha", definition: { ...automatic, grants: [] } })
-      const retried = yield* Definitions.save(owner, {
-        app: "alpha",
-        definition: { ...automatic, event: "fixture.item.updated" }
-      })
-      const updated = (id: string) =>
-        db.transaction((tx) => publish(tx, { app: "alpha", name: "fixture.item.updated", id }))
-      const waiting = (agent: typeof retried.id) =>
-        db.select().from(pendingEvents).where(eq(pendingEvents.agent, agent))
-      const disconnect = (state: "active" | "disconnected") =>
-        db.update(connections).set({ state }).where(eq(connections.id, connection.id))
+  it.effect("hides the completed runs of a revoked agent revision", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { agent } = yield* connected(fixture)
+      const completed = yield* approved(owner, agent)
+      yield* tick(owner.apps)
+      yield* tick(owner.apps)
+      assert.strictEqual((yield* Runs.inspect(owner, completed)).answer, "Done")
 
-      yield* db.transaction((tx) => publish(tx, { app: "alpha", name: automatic.event, id: randomUUID() }))
-      yield* updated(randomUUID())
-      yield* disconnect("disconnected")
-      yield* triggers(owner.apps)
-      const history = yield* Runs.history(owner)
-      assert.isFalse(history.some((run) => run.agent === scheduled.id || run.agent === retried.id))
-      assert.isTrue(history.some((run) => run.agent === other.id && run.status === "queued"))
+      yield* Definitions.revoke(owner, agent.id, agent.revision)
+      yield* tick(owner.apps)
 
-      // The failed event backs off, and a later event of the same agent goes ahead of it.
-      const [failed] = yield* waiting(retried.id)
+      yield* Runs.inspect(owner, completed).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
+    })))
+
+  it.effect("starts only the event-triggered agents whose tools are reachable", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { scheduled, retried, other, history } = yield* backedOff(fixture)
+
+      assert.isEmpty(yield* history(scheduled.id))
+      assert.isEmpty(yield* history(retried.id))
+      assert.containsSubset(yield* history(other.id), [{ status: "queued" }])
+    })))
+
+  it.effect("backs off a failed event and lets a later event of the same agent go ahead", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { retried, failed, updated, waiting, disconnect, history } = yield* backedOff(fixture)
+
       assert.strictEqual(failed.attempts, 1)
       assert.isNotNull(failed.retryAt)
 
       yield* disconnect("active")
-      yield* updated(randomUUID())
+      yield* updated
       yield* triggers(owner.apps)
-      assert.isTrue((yield* Runs.history(owner)).some((run) => run.agent === retried.id && run.status === "queued"))
-      assert.deepStrictEqual((yield* waiting(retried.id)).map((row) => row.event), [failed.event])
 
-      // The fifth failure parks the agent for review and drops the event.
+      assert.containsSubset(yield* history(retried.id), [{ status: "queued" }])
+      assert.deepStrictEqual((yield* waiting(retried.id)).map((row) => row.event), [failed.event])
+    })))
+
+  it.effect("parks an agent for review on the fifth failure of an event and drops the event", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { db, retried, waiting, history } = yield* backedOff(fixture)
+
       yield* db.update(pendingEvents).set({ attempts: 4, retryAt: null }).where(eq(pendingEvents.agent, retried.id))
-      yield* disconnect("disconnected")
       yield* triggers(owner.apps)
-      const parked = (yield* Runs.history(owner)).filter((run) => run.agent === retried.id && run.status === "failed")
+
+      const parked = (yield* history(retried.id)).filter((run) => run.status === "failed")
       assert.lengthOf(parked, 1)
       assert.include(parked[0].reason, "Review tool grants")
       assert.lengthOf(yield* waiting(retried.id), 0)
+    })))
 
-      // The backoff of the first agent's event ends, so the revocation below reaches it.
+  it.effect("fails an event-triggered agent once after its binding is revoked, even under racing dispatchers", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { db, slot, scheduled, waiting, disconnect, history } = yield* backedOff(fixture)
+
+      // The backoff of the event ends, so the revocation below reaches it.
       yield* disconnect("active")
       yield* db.update(pendingEvents).set({ retryAt: null }).where(eq(pendingEvents.agent, scheduled.id))
       yield* Bindings.revoke(owner, slot.id, slot.revision)
       yield* Effect.all([triggers(owner.apps), triggers(owner.apps)], { concurrency: 2 })
       yield* triggers(owner.apps)
-      const failures = (yield* Runs.history(owner)).filter((run) => run.agent === scheduled.id)
+
+      const failures = yield* history(scheduled.id)
       assert.lengthOf(failures, 1)
       assert.strictEqual(failures[0].status, "failed")
       assert.include(failures[0].reason, "Review tool grants")
+      assert.lengthOf(yield* waiting(scheduled.id), 1)
+    })))
 
-      assert.lengthOf(yield* db.select().from(pendingEvents).where(eq(pendingEvents.agent, scheduled.id)), 1)
+  it.effect("starts the corrected revision of an agent whose binding was revoked", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { slot, automatic, scheduled, created, history } = yield* triggered(fixture)
 
+      yield* Bindings.revoke(owner, slot.id, slot.revision)
       const corrected = yield* Definitions.save(owner, {
         app: "alpha",
         previous: scheduled,
         definition: { ...automatic, grants: [] }
       })
-      yield* db.transaction((tx) => publish(tx, { app: "alpha", name: automatic.event, id: randomUUID() }))
+      yield* created
       yield* triggers(owner.apps)
-      assert.isTrue(
-        (yield* Runs.history(owner)).some((run) =>
-          run.agent === corrected.id && run.revision === corrected.revision && run.status === "queued"
-        )
-      )
-      yield* Runs.stop(owner, true)
-    }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
-  }))
+
+      assert.containsSubset(yield* history(corrected.id), [{ revision: corrected.revision, status: "queued" }])
+    })))
 
   it.effect("runs a scheduled fan-out within its parent budget and expires private results", () =>
     Effect.gen(function*() {

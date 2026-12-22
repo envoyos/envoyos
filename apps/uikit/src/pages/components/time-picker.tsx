@@ -1,72 +1,14 @@
-import { useCallback, useState } from "react"
-
-import { ClockIcon } from "@envoyos/ui/icons"
-import { TimePicker } from "@envoyos/ui/time-picker"
-
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import OfficeHours, { source as officeHoursSource } from "../../examples/time-picker/OfficeHours.tsx?example"
+import Reminder, { source as reminderSource } from "../../examples/time-picker/Reminder.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
   title: "Time picker",
   group: "Forms",
-  order: 19,
+  order: 22,
   lead: "Pick a time of day on a 24-hour clock, or a 12-hour one, every quarter hour.",
   uses: ["@ui-sdk/react/select"]
-}
-
-// Office hours, as an example of times that can't be chosen: before 09:00 and from 18:00.
-const outsideHours = (minutes: number) => minutes < 9 * 60 || minutes >= 18 * 60
-
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC"
-})
-const named = (minutes: number) => clock.format(minutes * 60_000)
-
-function Readout({ children }: { readonly children: string }) {
-  return (
-    <p className="flex items-center gap-2 text-sm text-fg-muted">
-      <ClockIcon aria-hidden="true" className="size-4 text-icon" />
-      <span className="tabular-nums">{children}</span>
-    </p>
-  )
-}
-
-function Reminder() {
-  const [time, setTime] = useState<number | null>(21 * 60 + 30)
-  const change = useCallback((minutes: number) => setTime(minutes), [])
-  return (
-    <div className="flex w-56 flex-col items-center gap-4">
-      <TimePicker value={time} onValueChange={change} aria-label="Reminder time" className="w-full" />
-      <Readout>{time === null ? "No time yet" : `Reminder at ${named(time)}`}</Readout>
-    </div>
-  )
-}
-
-function availability(minutes: number) {
-  if (outsideHours(minutes)) return 0
-  return minutes < 12 * 60 ? 0.75 : minutes < 14 * 60 ? 0.25 : 1
-}
-
-function OfficeHours() {
-  const [time, setTime] = useState<number | null>(null)
-  const change = useCallback((minutes: number) => setTime(minutes), [])
-  return (
-    <div className="flex w-56 flex-col items-center gap-4">
-      <TimePicker
-        value={time}
-        onValueChange={change}
-        isDisabled={outsideHours}
-        shading={availability}
-        placeholder="Pick a time"
-        aria-label="Call time"
-        className="w-full"
-      />
-      <Readout>{time === null ? "09:00 to 18:00" : `Call at ${named(time)}`}</Readout>
-    </div>
-  )
 }
 
 const PROPS = [
@@ -103,16 +45,13 @@ export default function TimePickerPage() {
   return (
     <>
       <Section title="A time">
-        <Preview height="lg" code={`<TimePicker value={minutes} onValueChange={setMinutes} />`}>
+        <Preview height="lg" code={reminderSource}>
           <Reminder />
         </Preview>
       </Section>
 
       <Section title="Times that can't be chosen">
-        <Preview
-          height="lg"
-          code={`<TimePicker value={minutes} onValueChange={setMinutes} isDisabled={outsideHours} shading={availability} />`}
-        >
+        <Preview height="lg" code={officeHoursSource}>
           <OfficeHours />
         </Preview>
         <Note>

@@ -1,30 +1,13 @@
-import { useCallback, useState } from "react"
-
-import { SortMenu } from "@envoyos/ui/sort-menu"
-
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import Sorted, { source as sortedSource } from "../../examples/sort-menu/Sorted.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
   title: "Sort menu",
   group: "Forms",
-  order: 20,
+  order: 24,
   lead: "How a list is ordered: a small quiet button naming the order in use, and a menu of the others.",
   uses: ["@ui-sdk/react/menu"]
-}
-
-type Order = "expiring" | "newest" | "oldest"
-
-const ORDERS: ReadonlyArray<{ readonly value: Order; readonly label: string }> = [
-  { value: "expiring", label: "Expiring soonest" },
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" }
-]
-
-function Sorted() {
-  const [order, setOrder] = useState<Order>("expiring")
-  const change = useCallback((next: Order) => setOrder(next), [])
-  return <SortMenu options={ORDERS} value={order} onValueChange={change} label="Sort suggestions" />
 }
 
 const PROPS = [
@@ -42,10 +25,7 @@ export default function SortMenuPage() {
   return (
     <>
       <Section title="Sorting a list">
-        <Preview
-          height="md"
-          code={`<SortMenu options={ORDERS} value={order} onValueChange={setOrder} label="Sort suggestions" />`}
-        >
+        <Preview height="md" code={sortedSource}>
           <Sorted />
         </Preview>
         <Note>

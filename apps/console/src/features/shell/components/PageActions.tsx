@@ -1,4 +1,4 @@
-import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { RefreshCwIcon, Search } from "@envoyos/ui/icons"
 
@@ -24,8 +24,8 @@ export function PageActions({ collapsed, search, refresh, update }: {
         <ViewMenu
           label="Time range"
           value={since}
-          options={windows}
-          change={(value) => update("since", value)}
+          options={plainOptions(windows)}
+          onValueChange={(value) => update("since", value)}
         />
       )}
       <IconButton

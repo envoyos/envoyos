@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
 import { useState } from "react"
 
 import { QueryState } from "../../../components/QueryState.tsx"
@@ -83,8 +83,8 @@ function Errors({ errors: { summaries, reported, failures, unavailable } }: { er
               <ViewMenu
                 label="Failed operation"
                 value={selected || "All operations"}
-                options={["All operations", ...[...operations].sort()]}
-                change={(name) => setOperation(name === "All operations" ? "" : name)}
+                options={plainOptions(["All operations", ...[...operations].sort()])}
+                onValueChange={(name) => setOperation(name === "All operations" ? "" : name)}
               />
             )}
           </div>

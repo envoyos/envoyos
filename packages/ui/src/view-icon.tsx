@@ -1,3 +1,8 @@
+/**
+ * Filled symbols for collection toolbars: filter, display, layouts and field kinds.
+ * @stability unstable
+ * @since 0.0.1
+ */
 const symbols = {
   "filter": [
     "0 0 16 16",
@@ -41,10 +46,21 @@ const symbols = {
   ]
 } as const
 
-/** Compact filled symbols for collection toolbars and filter menus. */
+/**
+ * The name of every view icon.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
 export const viewIcons = Object.keys(symbols) as ReadonlyArray<keyof typeof symbols>
 
-export function ViewIcon({ name, size = 16 }: { name: keyof typeof symbols; size?: number }) {
+/**
+ * Compact filled symbols for collection toolbars and filter menus. Decorative: name the control that holds it.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function ViewIcon({ name, size = 16 }: { readonly name: keyof typeof symbols; readonly size?: number }) {
   const [viewBox, path] = symbols[name]
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox={viewBox} fill="currentColor">

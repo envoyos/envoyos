@@ -15,20 +15,24 @@ export const meta: PageMeta = {
 
 type Order = "expiring" | "newest" | "oldest"
 
-const ORDERS: ReadonlyArray<readonly [Order, string]> = [
-  ["expiring", "Expiring soonest"],
-  ["newest", "Newest first"],
-  ["oldest", "Oldest first"]
+const ORDERS: ReadonlyArray<{ readonly value: Order; readonly label: string }> = [
+  { value: "expiring", label: "Expiring soonest" },
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" }
 ]
 
 function Sorted() {
   const [order, setOrder] = useState<Order>("expiring")
   const change = useCallback((next: Order) => setOrder(next), [])
-  return <SortMenu orders={ORDERS} value={order} onValueChange={change} label="Sort suggestions" />
+  return <SortMenu options={ORDERS} value={order} onValueChange={change} label="Sort suggestions" />
 }
 
 const PROPS = [
-  { name: "orders", type: "ReadonlyArray<[value, label]>", description: "The orders offered, in the menu's order." },
+  {
+    name: "options",
+    type: "ReadonlyArray<{ value, label }>",
+    description: "The orders offered, in the menu's order."
+  },
   { name: "value", type: "string", description: "The order in use, named on the button and checked in the menu." },
   { name: "onValueChange", type: "(value) => void", description: "Runs with the order picked." },
   { name: "label", type: "string", default: "\"Sort\"", description: "What is sorted: the menu's title." }
@@ -40,7 +44,7 @@ export default function SortMenuPage() {
       <Section title="Sorting a list">
         <Preview
           height="md"
-          code={`<SortMenu orders={ORDERS} value={order} onValueChange={setOrder} label="Sort suggestions" />`}
+          code={`<SortMenu options={ORDERS} value={order} onValueChange={setOrder} label="Sort suggestions" />`}
         >
           <Sorted />
         </Preview>

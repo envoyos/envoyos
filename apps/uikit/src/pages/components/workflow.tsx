@@ -59,8 +59,8 @@ export default function Workflow() {
           raised
           label="Example state"
           value={state}
-          options={Object.keys(states)}
-          change={(value) => setState(value as keyof typeof states)}
+          options={Object.keys(states).map((name) => ({ value: name, label: name }))}
+          onValueChange={(value) => setState(value as keyof typeof states)}
         />
       </header>
       <div className="grid min-w-0 gap-5 p-5 sm:p-8">

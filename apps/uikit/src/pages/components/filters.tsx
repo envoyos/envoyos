@@ -28,16 +28,18 @@ const tasks: ReadonlyArray<{ name: string; status: StatusKind; owner: string; da
   { day: 14, name: "Archive old builds", status: "backlog", owner: "Engineering" },
   { day: 9, name: "Replace icons", status: "canceled", owner: "Design" }
 ]
-const fields = [{ field: "status", label: "Status" }, { field: "owner", label: "Team" }]
+const fields = [{ value: "status", label: "Status" }, { value: "owner", label: "Team" }]
 function statusLabel(kind: StatusKind) {
   return kind === "progress" ? "In progress" : kind[0]!.toUpperCase() + kind.slice(1)
 }
-const labels = new Map(tasks.map(({ status }) => [statusLabel(status), status]))
-function renderStatus(_label: string, value: string) {
-  return <Status kind={labels.get(value)!}>{value}</Status>
+const statuses = [...new Set(tasks.map(({ status }) => status))]
+const statusOptions = statuses.map((status) => ({ value: status, label: statusLabel(status) }))
+const kindOf = (value: string) => statuses.find((status) => status === value) ?? "neutral"
+function renderStatus({ value, label }: { readonly value: string; readonly label: string }) {
+  return <Status kind={kindOf(value)}>{label}</Status>
 }
 function Collection() {
-  const [selected, select] = useState<ReadonlyArray<string>>(["In progress", "Planned"])
+  const [selected, select] = useState<ReadonlyArray<string>>(["progress", "planned"])
   const [exclude, setExclude] = useState(false)
   const [hidden, hide] = useState<ReadonlyArray<string>>([])
   const [layout, setLayout] = useState<ViewLayout>("Table")
@@ -46,8 +48,14 @@ function Collection() {
     select(next)
     if (!next.length) setExclude(false)
   }
-  const choices = { label: "Status", options: [...labels.keys()], value: selected, change, renderValue: renderStatus }
-  const rows = tasks.filter((row) => !selected.length || selected.some((v) => labels.get(v) === row.status) !== exclude)
+  const choices = {
+    label: "Status",
+    options: statusOptions,
+    value: selected,
+    onValueChange: change,
+    renderOption: renderStatus
+  }
+  const rows = tasks.filter((row) => !selected.length || selected.includes(row.status) !== exclude)
   if (layout === "Timeline") rows.sort((a, b) => a.day - b.day)
   else if (order === "Name") rows.sort((a, b) => a.name.localeCompare(b.name))
   return (
@@ -66,23 +74,29 @@ function Collection() {
         </AddFilterMenu>
         <DisplayMenu
           changed={layout !== "Table" || !!hidden.length || order !== "Default"}
-          reset={() => {
+          onReset={() => {
             hide([])
             sort("Default")
             setLayout("Table")
           }}
         >
           <div className="space-y-5 px-4 pt-4 pb-3">
-            <LayoutPicker value={layout} change={setLayout} />
+            <LayoutPicker value={layout} onValueChange={setLayout} />
             {layout !== "Timeline" && (
               <div className="flex items-center justify-between text-fg-muted">
-                Ordering<ViewMenu label="Ordering" raised options={["Default", "Name"]} value={order} change={sort} />
+                Ordering<ViewMenu
+                  label="Ordering"
+                  raised
+                  options={[{ value: "Default", label: "Default" }, { value: "Name", label: "Name" }]}
+                  value={order}
+                  onValueChange={sort}
+                />
               </div>
             )}
           </div>
           <DisplayProperties>
             <p className="mb-3 text-fg-muted">Display properties</p>
-            <PropertyPicker options={fields} hidden={hidden} change={hide} />
+            <PropertyPicker options={fields} hidden={hidden} onValueChange={hide} />
           </DisplayProperties>
         </DisplayMenu>
       </div>
@@ -95,12 +109,12 @@ function Collection() {
             positive={selected.length === 1 ? "is" : "is any of"}
             onRemove={() => change([])}
             summary={selected.length === 1
-              ? renderStatus("", selected[0]!)
+              ? <Status kind={kindOf(selected[0] ?? "")}>{statusLabel(kindOf(selected[0] ?? ""))}</Status>
               : (
                 <FilterSummary
                   values={selected}
                   plural="statuses"
-                  renderMark={(v) => <StatusMark kind={labels.get(v)!} />}
+                  renderMark={(v) => <StatusMark kind={kindOf(v)} />}
                 />
               )}
           >
@@ -148,13 +162,15 @@ export default function FiltersPage() {
         </Preview>
       </Section>
       <Section title="Search and select multiple values">
-        <Preview code={"<FilterMenu label=\"Team\" all=\"All teams\" options={teams} value={value} change={change} />"}>
+        <Preview
+          code={"<FilterMenu label=\"Team\" all=\"All teams\" options={teams} value={value} onValueChange={change} />"}
+        >
           <FilterMenu
             label="Team"
             all="All teams"
-            options={["Design", "Engineering", "Support"]}
+            options={["Design", "Engineering", "Support"].map((team) => ({ value: team, label: team }))}
             value={value}
-            change={change}
+            onValueChange={change}
           />
         </Preview>
       </Section>

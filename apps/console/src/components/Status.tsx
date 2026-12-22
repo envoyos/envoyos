@@ -7,6 +7,7 @@ import { Status as StatusLabel, type StatusKind } from "@envoyos/ui/status"
 import { type DisplayRecord, state } from "../lib/displayRecord.ts"
 import { humanize } from "../lib/humanize.ts"
 
+/** @internal */
 export function statusKind(name: string): StatusKind {
   if (/^(completed|succeeded|done|finished|configured|linked|allowed|allow|ok)$/i.test(name)) return "success"
   if (

@@ -5,7 +5,7 @@
  */
 import { FilterMenu } from "@envoyos/ui/filter-menu"
 
-import { renderFilterValue } from "../../../components/ViewMenu.tsx"
+import { renderFilterOption, useFilterOptions } from "../../../components/ViewMenu.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { View } from "../../../lib/routeView.ts"
 
@@ -26,30 +26,26 @@ export function TraceFilters({ view, traces, update }: {
   const { identities } = useInstalledApps()
   const apps = new Set(["system", ...[...identities.values()].map(({ slug }) => slug)])
   const selected = view.app?.split(",") ?? []
+  const appOptions = useFilterOptions("Application")
   for (const app of selected) apps.add(app)
 
   return (
     <>
       <FilterMenu
-        renderValue={renderFilterValue}
+        renderOption={renderFilterOption("Application")}
         label="Application"
         all={allApps}
         value={selected}
-        options={[...apps].sort()}
-        change={(values) => update("app", values.join(","))}
+        options={appOptions([...apps].sort())}
+        onValueChange={(values) => update("app", values.join(","))}
       />
       {traces && (
         <FilterMenu
-          renderValue={renderFilterValue}
           label="Trace type"
           all="All traces"
-          value={Object.entries(modes).filter(([key]) => view.mode.includes(key)).map(([, label]) => label)}
-          options={Object.values(modes)}
-          change={(values) =>
-            update(
-              "mode",
-              Object.entries(modes).filter(([, label]) => values.includes(label)).map(([key]) => key).join(",")
-            )}
+          value={Object.keys(modes).filter((key) => view.mode.includes(key))}
+          options={Object.entries(modes).map(([value, label]) => ({ value, label }))}
+          onValueChange={(values) => update("mode", values.join(","))}
         />
       )}
     </>

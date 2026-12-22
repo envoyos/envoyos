@@ -115,9 +115,9 @@ export function UsageChart(
           <ViewMenu
             raised
             label="Date range"
-            value={rangeLabel(days)}
-            options={usageRanges.map(rangeLabel)}
-            change={(value) => changeDays(usageRanges.find((range) => rangeLabel(range) === value) ?? 30)}
+            value={String(days)}
+            options={usageRanges.map((range) => ({ value: String(range), label: rangeLabel(range) }))}
+            onValueChange={(value) => changeDays(usageRanges.find((range) => String(range) === value) ?? 30)}
           />
         </header>
         {!summary.length ?

@@ -1,6 +1,9 @@
+/**
+ * A quiet button that shows and changes how a list is ordered.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useCallback } from "react"
-
-import { ArrowDownUpIcon } from "./icons.tsx"
 
 import {
   DropdownMenu,
@@ -11,10 +14,17 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "./dropdown-menu.tsx"
+import { ArrowDownUpIcon } from "./icons.tsx"
 
+/**
+ * Props for `SortMenu`.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
+ */
 export interface SortMenuProps<A extends string> {
   /** The orders offered, with their labels, in the menu's order. */
-  readonly orders: ReadonlyArray<readonly [A, string]>
+  readonly options: ReadonlyArray<{ readonly value: A; readonly label: string }>
   readonly value: A
   readonly onValueChange: (value: A) => void
   /** What is sorted, for the trigger's name: "Sort suggestions". */
@@ -25,15 +35,18 @@ export interface SortMenuProps<A extends string> {
 /**
  * How a list is ordered: a small quiet button with the sort icon and the order in use, opening a menu of the orders
  * with the one in use checked.
+ * @category components
+ * @stability unstable
+ * @since 0.0.1
  */
 export function SortMenu<A extends string>(
-  { orders, value, onValueChange, label = "Sort", className }: SortMenuProps<A>
+  { options, value, onValueChange, label = "Sort", className }: SortMenuProps<A>
 ) {
   const change = useCallback((next: unknown) => {
-    const picked = orders.find(([order]) => order === next)
-    if (picked !== undefined) onValueChange(picked[0])
-  }, [onValueChange, orders])
-  const current = orders.find(([order]) => order === value)?.[1] ?? value
+    const picked = options.find((option) => option.value === next)
+    if (picked !== undefined) onValueChange(picked.value)
+  }, [onValueChange, options])
+  const current = options.find((option) => option.value === value)?.label ?? value
 
   return (
     <DropdownMenu>
@@ -50,8 +63,10 @@ export function SortMenu<A extends string>(
         <DropdownMenuGroup>
           <DropdownMenuLabel>{label}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={value} onValueChange={change}>
-            {orders.map(([order, words]) => (
-              <DropdownMenuRadioItem key={order} value={order} closeOnSelect>{words}</DropdownMenuRadioItem>
+            {options.map((option) => (
+              <DropdownMenuRadioItem key={option.value} value={option.value} closeOnSelect>
+                {option.label}
+              </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>

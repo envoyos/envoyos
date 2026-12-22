@@ -5,7 +5,7 @@
  */
 import type { RequestRecord } from "@envoyos/protocol/AIBudgets"
 import { Button } from "@envoyos/ui/button"
-import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
@@ -161,8 +161,8 @@ export function UsageScreen() {
                           raised
                           label="Group by"
                           value={group}
-                          options={Object.values(groups)}
-                          change={setGroup}
+                          options={plainOptions(Object.values(groups))}
+                          onValueChange={setGroup}
                         />
                       </div>
                     )}

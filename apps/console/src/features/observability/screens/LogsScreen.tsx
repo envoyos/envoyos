@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
@@ -72,8 +72,8 @@ function LogList({ logs }: { logs: Signals }) {
             <ViewMenu
               label="Minimum severity"
               value={view.level ?? "All levels"}
-              options={["All levels", "info", "warning", "error"]}
-              change={(value) => update("level", value === "All levels" ? "all" : value)}
+              options={plainOptions(["All levels", "info", "warning", "error"])}
+              onValueChange={(value) => update("level", value === "All levels" ? "all" : value)}
             />
           </>
         }

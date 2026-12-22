@@ -323,13 +323,10 @@ export function InvoicesTable({
         <DropdownMenuContent align="end">
           <FilterChoices
             label="Show invoices"
-            options={STATUSES}
+            options={STATUSES.map((value) => ({ value, label: STATUS[value].label }))}
             value={shown}
-            change={setShown}
-            renderValue={(_, value) => {
-              const status = STATUS[value as Payment["status"]]
-              return <Badge tone={status.tone}>{status.label}</Badge>
-            }}
+            onValueChange={setShown}
+            renderOption={({ value, label }) => <Badge tone={STATUS[value as Payment["status"]].tone}>{label}</Badge>}
           />
         </DropdownMenuContent>
       </DropdownMenu>

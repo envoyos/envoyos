@@ -45,20 +45,22 @@ export function DisplayOptions(
   const dates = columns.filter((c) => c.date)
   const ordering = [{ id: "name", label: "Name" }, ...columns]
   const options = layout === "Timeline" ? dates : groups
-  const labelOf = (fields: ReadonlyArray<{ id: string; label: string }>, empty: string) => (_: string, id: string) =>
-    fields.find((c) => c.id === id)?.label ?? empty
+  const choicesOf = (fields: ReadonlyArray<{ id: string; label: string }>, empty?: string) => [
+    ...(empty === undefined ? [] : [{ value: none, label: empty }]),
+    ...fields.map(({ id, label }) => ({ value: id, label }))
+  ]
   return (
     <DisplayMenu
       changed={layout !== defaults.layout || !!order || group !== defaults.group ||
         !Equal.equals(hidden, defaults.hidden)}
-      reset={() => change(defaults)}
+      onReset={() => change(defaults)}
     >
       <div className="space-y-5 px-4 pt-4 pb-3">
         <LayoutPicker
           value={layout}
           board={!!groups.length}
           timeline={!!dates.length}
-          change={(name) =>
+          onValueChange={(name) =>
             change({
               ...settings,
               layout: name,
@@ -86,9 +88,8 @@ export function DisplayOptions(
                   raised
                   label={layout === "Timeline" ? "Date field" : "Grouping"}
                   value={group || none}
-                  renderValue={labelOf(options, "No grouping")}
-                  options={[...(["Board", "Timeline"].includes(layout) ? [] : [none]), ...options.map((c) => c.id)]}
-                  change={(value) => change({ ...settings, rowGroup: "", group: value === none ? "" : value })}
+                  options={choicesOf(options, layout === "Table" ? "No grouping" : undefined)}
+                  onValueChange={(value) => change({ ...settings, rowGroup: "", group: value === none ? "" : value })}
                 />
               </div>
             </>
@@ -99,13 +100,11 @@ export function DisplayOptions(
                 raised
                 label="Rows"
                 value={settings.rowGroup || none}
-                renderValue={labelOf(groups, "No grouping")}
-                options={[
-                  none,
-                  ...groups.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup))
-                    .map((c) => c.id)
-                ]}
-                change={(value) => change({ ...settings, rowGroup: value === none ? "" : value })}
+                options={choicesOf(
+                  groups.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup)),
+                  "No grouping"
+                )}
+                onValueChange={(value) => change({ ...settings, rowGroup: value === none ? "" : value })}
               />
             </>
           )}
@@ -125,9 +124,8 @@ export function DisplayOptions(
               raised
               label="Ordering"
               value={order || none}
-              renderValue={labelOf(ordering, "Default")}
-              options={[none, ...ordering.map((c) => c.id)]}
-              change={(value) =>
+              options={choicesOf(ordering, "Default")}
+              onValueChange={(value) =>
                 change({
                   ...settings,
                   order: value === none ? "" : value,
@@ -152,9 +150,9 @@ export function DisplayOptions(
         <PropertyPicker
           options={columns.filter((c) => c.id !== group && (layout !== "Board" || c.id !== settings.rowGroup)).map((
             { id, label }
-          ) => ({ field: id, label }))}
+          ) => ({ value: id, label }))}
           hidden={hidden}
-          change={(hidden) => change({ ...settings, hidden })}
+          onValueChange={(hidden) => change({ ...settings, hidden })}
         />
       </DisplayProperties>
     </DisplayMenu>

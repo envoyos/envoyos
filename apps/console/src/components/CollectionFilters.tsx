@@ -24,7 +24,7 @@ import { useHotkey } from "@tanstack/react-hotkeys"
 import { useState } from "react"
 import { type Conditions, empty, type Facts, periods, type Rule } from "../lib/collection.ts"
 import { statusKind } from "./Status.tsx"
-import { FilterValue, renderFilterValue } from "./ViewMenu.tsx"
+import { FilterValue, renderFilterOption, useFilterOptions } from "./ViewMenu.tsx"
 
 function FieldIcon({ column }: { column: Facts }) {
   if (column.date) return <ViewIcon name="date" />
@@ -71,6 +71,7 @@ function Values({ column, props, edit = false }: { column: Facts; props: Props; 
   const [to, setTo] = useState(range?.[1] ?? "")
   const presentation = useFilterPresentation()
   const [phrase, setPhrase] = useState(value[0] ?? "")
+  const options = useFilterOptions(column.label)
   if (column.id === "text") {
     return (
       <>
@@ -84,12 +85,12 @@ function Values({ column, props, edit = false }: { column: Facts; props: Props; 
   return (
     <>
       <FilterChoices
-        renderValue={renderFilterValue}
+        renderOption={renderFilterOption(column.label)}
         selectedFirst={edit}
         label={column.label}
-        options={column.date ? periods : column.options}
+        options={options(column.date ? periods : column.options)}
         value={value}
-        change={(values) => update(props, column.id, values)}
+        onValueChange={(values) => update(props, column.id, values)}
       />
       {column.date && (
         <>

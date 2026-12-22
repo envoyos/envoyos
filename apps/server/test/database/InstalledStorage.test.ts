@@ -1,6 +1,6 @@
 /**
- * Installed apps' object storage: reservations, writes, quota, downloads and deletion, and how provider calls stay
- * outside authorization transactions.
+ * Installed apps' object storage: reservations, writes, quota, downloads, listing, previews and deletion, and how
+ * provider calls stay outside authorization transactions.
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, describe, layer } from "@effect/vitest"
@@ -9,12 +9,13 @@ import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { InstalledSession } from "@envoyos/runtime/Installed"
 import * as Storage from "@envoyos/runtime/Storage"
-import { OwnerId } from "@envoyos/sdk/Identifiers"
+import { ObjectId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { FilePage, SignedDownload } from "@envoyos/sdk/Storage"
 import { revisions } from "@envoyos/settings/Schema"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import type { StorageConfig } from "@envoyos/storage/StorageConfig"
 import { head } from "@envoyos/storage/uploads/Multipart"
-import { uploads } from "@envoyos/storage/uploads/Schema"
+import { objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Deferred, Effect, Exit, Fiber, Ref, Schema, Stream } from "effect"
@@ -25,7 +26,7 @@ import { randomUUID } from "node:crypto"
 
 import type { ProcessingSettings } from "../../src/config/ProcessingSettings.ts"
 import { storageAvailability, storageOperation } from "../../src/modules/storage/Installed.ts"
-import { installedContext } from "../fixtures/Installation.ts"
+import { installedContext, seedInstallation } from "../fixtures/Installation.ts"
 import { allAllocations, identified, inStorage, textCollection } from "../fixtures/InstalledStorage.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
 import { asRequest } from "../fixtures/Request.ts"
@@ -141,6 +142,97 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Installed storage", (it) => 
       })))
   })
 
+  describe("listing", () => {
+    // One published file, then `count` more rows on its blob, three to a millisecond so the pages split ties.
+    const seeded = Effect.fnUntraced(function*(count: number) {
+      const context = yield* installedContext
+      const { db, invoke } = context
+      const body = Buffer.from("abc")
+      const input = { bytes: body.length, sha256: sha256Hex(body), name: "note.txt", mediaType: "text/plain" }
+      const put = Effect.fnUntraced(function*() {
+        const { id } = yield* invoke("objects.reserve", { ...input, key: randomUUID() }).pipe(
+          Effect.flatMap(identified)
+        )
+        yield* invoke("objects.write", { id, body: body.toString("base64") })
+        return (yield* invoke("objects.publish", { id, consent: false }).pipe(Effect.flatMap(identified))).id
+      })
+
+      const first = yield* put()
+      const [row] = yield* db.select().from(objects).where(eq(objects.id, ObjectId.make(first)))
+      const rows = Array.from({ length: count }, (_, index) => {
+        const id = ObjectId.make(randomUUID())
+        return { ...row, id, rootId: id, createdAt: row.createdAt + 1 + Math.floor(index / 3) }
+      })
+      if (rows.length) yield* db.insert(objects).values(rows)
+      const list = (payload: Schema.Json) =>
+        invoke("objects.list", payload).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(FilePage))
+        )
+
+      return { ...context, row, put, list, ids: [first, ...rows.map(({ id }) => id)] }
+    })
+
+    it.effect("pages 450 files as 200, 200 and 50 without repeats while a new upload lands", () =>
+      inStorage(Effect.gen(function*() {
+        const { put, list, ids } = yield* seeded(449)
+
+        const first = yield* list({ limit: 200 })
+        yield* TestClock.adjust("1 hour")
+        const added = yield* put()
+        const second = yield* list({ limit: 200, cursor: first.next })
+        const third = yield* list({ limit: 200, cursor: second.next })
+
+        const pages = [first, second, third]
+        const listed = pages.flatMap((page) => page.items.map(({ id }) => id))
+        assert.deepStrictEqual(pages.map((page) => page.items.length), [200, 200, 50])
+        assert.isNull(third.next)
+        assert.deepStrictEqual([...listed].sort(), [...ids].sort())
+        assert.notInclude(listed, added)
+        assert.strictEqual((yield* list({ limit: 1 })).items[0].id, added)
+      })))
+
+    it.effect("lists a file's preview only by its source and signs a link to it", () =>
+      inStorage(Effect.gen(function*() {
+        const { db, row, list, invoke } = yield* seeded(0)
+        assert.isNull(yield* invoke("objects.read", { id: row.id, preview: true }))
+
+        const id = ObjectId.make(randomUUID())
+        yield* db.insert(objects).values({
+          ...row,
+          id,
+          rootId: id,
+          sourceId: row.id,
+          variant: "auto-preview",
+          collectionId: null
+        })
+
+        assert.deepStrictEqual((yield* list({ limit: 10 })).items.map((item) => item.id), [row.id])
+        assert.containsSubset((yield* list({ limit: 10, source: row.id })).items, [
+          { id, sourceId: row.id, variant: "auto-preview" }
+        ])
+
+        const link = yield* invoke("objects.read", { id: row.id, preview: true }).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(SignedDownload))
+        )
+        const fetched = Buffer.from(yield* Effect.flatMap(HttpClient.get(link.url), (response) => response.arrayBuffer))
+        assert.strictEqual(fetched.toString(), "abc")
+      })))
+
+    it.effect("refuses a listing to an app without the read grant", () =>
+      inStorage(Effect.gen(function*() {
+        const { invoke } = yield* seedInstallation({ grants: ["storage.objects.reserve", "storage.objects.write"] })
+
+        yield* invoke("objects.list", { limit: 10 }).pipe(expectFailure({ _tag: "Forbidden" }))
+      })))
+
+    it.effect("refuses a cursor it did not issue", () =>
+      inStorage(Effect.gen(function*() {
+        const { list } = yield* seeded(0)
+
+        yield* list({ limit: 10, cursor: "1.x" }).pipe(expectFailure({ _tag: "Invalid", field: "cursor" }))
+      })))
+  })
+
   describe("quota", () => {
     // Two published versions fill the six-byte collection.
     const full = Effect.gen(function*() {
@@ -208,7 +300,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Installed storage", (it) => 
       })
     })))
 
-  it.effect("streams an upload through the SDK, failing an expired part and a body that does not match", () =>
+  it.effect("streams an upload and its reads through the SDK, failing an expired part and a body that does not match", () =>
     inStorage(Effect.gen(function*() {
       const { actor, installation, input, wire } = yield* textCollection
       const served = yield* Effect.context<Served>()
@@ -238,6 +330,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Installed storage", (it) => 
         assert.strictEqual((yield* Storage.capacity("draft")).reserved, proposal.bytes)
         const result = yield* Storage.uploadStream("draft", proposal, stream)
         assert.strictEqual((yield* Storage.download("draft", result.id)).sha256, proposal.sha256)
+        const read = yield* Stream.runCollect(Storage.readStream("draft", result.id))
+        assert.isTrue(Buffer.concat(read).equals(chunk))
+        const part = yield* Stream.runCollect(Storage.readStream("draft", result.id, { start: 5, end: 9 }))
+        assert.isTrue(Buffer.concat(part).equals(chunk.subarray(5, 10)))
         yield* Storage.remove("draft", result.id)
         yield* Storage.uploadStream("draft", { ...proposal, key: randomUUID() }, Stream.succeed(Buffer.from("abc")))
           .pipe(

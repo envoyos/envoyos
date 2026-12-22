@@ -12,12 +12,12 @@ import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { ObjectId, ShareId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
-import { Collection, Reservation } from "@envoyos/sdk/Storage"
+import { Collection, FileQuery, Reservation } from "@envoyos/sdk/Storage"
 import { shares } from "@envoyos/sharing/Schema"
 import { createShare, revokeShare } from "@envoyos/sharing/shares/Issue"
 import type { Transact } from "@envoyos/sharing/shares/Resolution"
 import { type Access, UploadError } from "@envoyos/storage/Contract"
-import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
+import { lookup, mutate, page, statistics, thumbnail } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { checkCollection, collectionId } from "@envoyos/storage/uploads/Collections"
 import { authorize, pending } from "@envoyos/storage/uploads/Lifecycle"
@@ -44,6 +44,7 @@ const target = Schema.Struct({ id })
 const part = Schema.Struct({ id, offset: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) })
 const cancel = Schema.Struct({ id, abort: Schema.Literal(true) })
 const download = Schema.Struct({ id, download: Schema.Literal(true) })
+const preview = Schema.Struct({ id, preview: Schema.Literal(true) })
 const signed = Schema.Struct({ id, number: Schema.Int })
 const inline = Schema.Struct({ id, body: Schema.String.check(Schema.isMaxLength(1398104)) })
 const publish = Schema.Struct({ id, consent: Schema.Boolean })
@@ -200,6 +201,32 @@ export const storageOperation = Effect.fn("Installed.storage")(
         return { id, name, mediaType, bytes, sha256, version }
       })
     }
+    if (operation === "storage.objects.list") {
+      // The issuer authorizes listing with the read grant, which other callers of this function may not have checked.
+      if (!installation.grants.includes("storage.objects.read")) return yield* new Forbidden()
+      if (!Schema.is(FileQuery)(payload)) return yield* new Invalid()
+
+      const { cursor, limit, root, source } = payload
+      if (root && source) return yield* new Invalid()
+      if (source) yield* file(source)
+
+      const filter = source ? { sourceId: source } : { collectionId: collection, ...(root ? { rootId: root } : {}) }
+      const result = yield* page(tx, access, now, { filter, limit, ...(cursor === undefined ? {} : { cursor }) })
+      const items = result.items.map(({ id, name, mediaType, bytes, sha256, version, rootId, createdAt, ...row }) => ({
+        id,
+        name,
+        mediaType,
+        bytes,
+        sha256,
+        version,
+        rootId,
+        createdAt,
+        ...(row.sourceId ? { sourceId: row.sourceId } : {}),
+        ...(row.variant ? { variant: row.variant } : {})
+      }))
+
+      return { items, next: result.next }
+    }
     if (operation === "storage.objects.read") {
       if (Schema.is(Schema.Struct({ capacity: Schema.Literal(true) }))(payload)) {
         const { stored, reserved, reclaimable, limit } = yield* statistics(tx, access)
@@ -208,6 +235,13 @@ export const storageOperation = Effect.fn("Installed.storage")(
       if (!Schema.is(target)(payload)) return yield* new Invalid()
       const row = yield* file(payload.id)
       const provider = yield* StorageProvider
+      if (Schema.is(preview)(payload)) {
+        const image = yield* thumbnail(tx, access, row.id, now)
+        if (!image) return null
+
+        const url = yield* provider.signRead(image.location, image.key, image.name)
+        return { url, bytes: image.bytes, sha256: image.sha256 }
+      }
       if (Schema.is(download)(payload)) {
         const url = yield* provider.signRead(row.location, row.key, row.name)
         return { url, bytes: row.bytes, sha256: row.sha256 }

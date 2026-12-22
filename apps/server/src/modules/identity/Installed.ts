@@ -14,6 +14,7 @@ import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
+import { capabilityOf } from "@envoyos/sdk/Storage"
 import { eq } from "drizzle-orm"
 import { Effect, Schema, Stream } from "effect"
 import * as ByteSize from "effect/ByteSize"
@@ -148,6 +149,7 @@ const authorize = Effect.fnUntraced(
             "storage.objects.write",
             "storage.objects.publish",
             "storage.objects.read",
+            "storage.objects.list",
             "storage.objects.delete",
             "intelligence.use",
             "notifications.send",
@@ -209,7 +211,7 @@ const authorize = Effect.fnUntraced(
     }
 
     const { decision } = yield* current(decide(client, {
-      operation: request.operation,
+      operation: capabilityOf(request.operation),
       resource: request.resource
     }))
     if (

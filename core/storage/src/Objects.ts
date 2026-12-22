@@ -5,9 +5,9 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { Missing } from "@envoyos/sdk/Errors"
+import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import type { ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
-import { and, desc, eq, inArray, isNull, notExists, or, sum } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, isNull, lt, notExists, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import type { Access } from "./Contract.ts"
@@ -18,6 +18,8 @@ import { blobs, collections, nativeObjects, objects, processingJobs, quotas, upl
 type Scope = { readonly app: string; readonly owner: PrincipalId }
 const live = ({ app, owner }: Scope, now: number) =>
   and(eq(objects.app, app), eq(objects.owner, owner), liveObject(now))
+// `<createdAt>.<id>` of the last row on the previous page.
+const cursorPattern = /^(\d{1,16})\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
 const metadata = {
   id: objects.id,
   name: objects.name,
@@ -92,6 +94,78 @@ export const catalog = Effect.fnUntraced(
     ).orderBy(desc(objects.createdAt), objects.id)
   }
 )
+
+/**
+ * Pages live metadata newest first by `(createdAt desc, id)`. A file published while a caller pages sorts before the
+ * cursor, so later pages never repeat one. `next` is an opaque cursor, `null` on the last page, and a cursor this
+ * function did not return fails `Invalid`. `collectionId` scopes files and versions. Derivatives are listed only by
+ * `sourceId`, since generated previews belong to no collection. The caller checks that the source is in scope.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const page = Effect.fnUntraced(
+  function*(
+    tx: Transaction,
+    scope: Scope,
+    now: number,
+    query: {
+      readonly filter: { collectionId: string; rootId?: ObjectId } | { sourceId: ObjectId }
+      readonly cursor?: string
+      readonly limit: number
+    }
+  ) {
+    const { filter, cursor, limit } = query
+    const position = cursor === undefined ? undefined : cursorPattern.exec(cursor)
+    if (cursor !== undefined && !position) return yield* new Invalid({ field: "cursor" })
+
+    const rows = yield* tx.select(metadata).from(objects).where(
+      and(
+        live(scope, now),
+        "sourceId" in filter
+          ? eq(objects.sourceId, filter.sourceId)
+          : and(
+            eq(objects.collectionId, filter.collectionId),
+            filter.rootId ? eq(objects.rootId, filter.rootId) : isNull(objects.sourceId)
+          ),
+        position
+          ? or(
+            lt(objects.createdAt, Number(position[1])),
+            and(eq(objects.createdAt, Number(position[1])), gt(objects.id, position[2] as ObjectId))
+          )
+          : undefined
+      )
+    ).orderBy(desc(objects.createdAt), objects.id).limit(limit + 1)
+
+    const items = rows.slice(0, limit)
+    const last = items.at(-1)
+    return { items, next: rows.length > limit && last ? last.createdAt + "." + last.id : null }
+  }
+)
+
+/**
+ * Resolves the newest live thumbnail of a file and its blob, as `lookup` does. Upload processing writes
+ * `auto-preview` and a processing job writes `job-thumbnail`.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const thumbnail = Effect.fnUntraced(function*(tx: Transaction, scope: Scope, sourceId: ObjectId, now: number) {
+  const [row] = yield* tx.select({ ...metadata, key: blobs.key, location: blobs.location }).from(objects).innerJoin(
+    blobs,
+    eq(objects.blobId, blobs.id)
+  ).where(
+    and(
+      live(scope, now),
+      eq(objects.sourceId, sourceId),
+      inArray(objects.variant, ["auto-preview", "job-thumbnail"]),
+      isNull(blobs.deletedAt)
+    )
+  ).orderBy(desc(objects.createdAt), objects.id).limit(1)
+  return row
+})
 
 /**
  * Reports the quota, reservations and physical bytes still eligible for reclamation. Takes no lock, so it never waits

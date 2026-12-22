@@ -124,7 +124,9 @@ export const objects = storage.table("objects", {
   index("object_purge").on(r.deletedAt).where(sql`${r.deletedAt} is not null`),
   index("object_blob").on(r.blobId),
   index("object_derivatives").on(r.sourceId, r.variant),
-  index("object_collection").on(r.collectionId)
+  index("object_collection").on(r.collectionId),
+  // Serves `storage.objects.list`, which pages a collection by `(created_at desc, id)`.
+  index("object_page").on(r.collectionId, r.createdAt.desc(), r.id).where(sql`${r.deletedAt} is null`)
 ])
 
 /**

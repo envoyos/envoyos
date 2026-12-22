@@ -6,6 +6,8 @@
 import {
   Capacity,
   type Collection,
+  FilePage,
+  type FileQuery,
   type Reservation,
   SignedDownload,
   StorageFailure,
@@ -205,6 +207,100 @@ export const download = Effect.fn("Storage.download")(function*(resource: string
   const value = yield* invoke(yield* InstalledSession, "storage.objects.read", resource, { id, download: true })
   return yield* Schema.decodeUnknownEffect(SignedDownload)(value)
 })
+
+/**
+ * Page a collection newest first, up to `limit` files (default 100, at most 200). Pass the previous page's `next` as
+ * `cursor`. `root` lists one file's versions and `source` its derivatives, each tagged with its `variant`.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Storage.list")(
+  function*(resource: string, query: Partial<typeof FileQuery.Type> = {}) {
+    const value = yield* invoke(yield* InstalledSession, "storage.objects.list", resource, { limit: 100, ...query })
+    return yield* Schema.decodeUnknownEffect(FilePage)(value)
+  }
+)
+
+/**
+ * Request a signed download for a file's newest thumbnail, or `None` while it has none. The link is a bearer
+ * credential like `download`.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const preview = Effect.fn("Storage.preview")(function*(resource: string, id: string) {
+  const value = yield* invoke(yield* InstalledSession, "storage.objects.read", resource, { id, preview: true })
+  return yield* Schema.decodeUnknownEffect(Schema.OptionFromNullOr(SignedDownload))(value)
+})
+
+/**
+ * Stream a file of any size through a signed download, for a backend that cannot hold it in memory. A full read
+ * checks the size and SHA-256 at the end and fails `Integrity` after the last chunk when either differs, so act on
+ * the bytes only once the stream completes. `range` names inclusive byte offsets, clamped to the file, and is sent as
+ * an HTTP `Range`. A ranged read checks its length but not the digest. A provider that ignores `Range` still sends
+ * the whole file, which this read trims.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const readStream = (
+  resource: string,
+  id: string,
+  range?: { readonly start: number; readonly end?: number | undefined }
+) =>
+  Stream.unwrap(Effect.gen(function*() {
+    const signed = yield* download(resource, id)
+    const start = range?.start ?? 0
+    const end = Math.min(range?.end ?? signed.bytes - 1, signed.bytes - 1)
+    if (range && (!Number.isSafeInteger(start) || start < 0 || start > end)) {
+      return yield* new StorageFailure({ reason: "Invalid" })
+    }
+
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient)
+    // Never follow a redirect with private bytes or attach a provider URL to a trace.
+    const response = yield* client.get(signed.url, range ? { headers: { range: "bytes=" + start + "-" + end } } : {})
+      .pipe(
+        Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", credentials: "omit" }),
+        Effect.timeout("120 seconds"),
+        Effect.mapError(() => new StorageFailure({ reason: "Unavailable" }))
+      )
+    if (response.status === 401 || response.status === 403) return yield* new StorageFailure({ reason: "Expired" })
+    if (response.status !== 200 && !(range && response.status === 206)) {
+      return yield* new StorageFailure({ reason: "Unavailable" })
+    }
+
+    const body = response.stream.pipe(Stream.mapError(() => new StorageFailure({ reason: "Unavailable" })))
+    const length = end - start + 1
+    const hash = createHash("sha256")
+    let received = 0
+    let position = 0
+    const bytes = response.status === 206 || start === 0 && end === signed.bytes - 1 ? body : body.pipe(
+      Stream.map((chunk) => {
+        const from = position
+        position += chunk.length
+        return chunk.subarray(Math.max(0, start - from), Math.max(0, end + 1 - from))
+      }),
+      Stream.takeUntil(() => position > end),
+      Stream.filter((chunk) => chunk.length > 0)
+    )
+    const verified = Stream.suspend(() =>
+      received === length && (range || hash.digest("hex") === signed.sha256)
+        ? Stream.empty
+        : Stream.fail(new StorageFailure({ reason: "Integrity" }))
+    )
+
+    return bytes.pipe(
+      Stream.mapEffect((chunk) => {
+        received += chunk.length
+        if (received > length) return Effect.fail(new StorageFailure({ reason: "Integrity" }))
+        if (!range) hash.update(chunk)
+        return Effect.succeed(chunk)
+      }),
+      Stream.concat(verified)
+    )
+  }))
 
 const sendPart = Effect.fnUntraced(
   function*(resource: string, id: string, number: number, body: Uint8Array<ArrayBuffer>) {

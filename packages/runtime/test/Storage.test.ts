@@ -1,5 +1,6 @@
 /**
  * Streaming uploads: resuming a transfer without resending received parts, and refusing bytes that do not match.
+ * Streaming reads: checking the digest of a whole file and trimming a range the provider ignored.
  */
 import { assert, describe, it } from "@effect/vitest"
 import { InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
@@ -9,7 +10,7 @@ import { FetchHttpClient } from "effect/http"
 import { createHash, randomUUID } from "node:crypto"
 
 import { InstalledSession } from "../src/Installed.ts"
-import { uploadStream } from "../src/Storage.ts"
+import { readStream, uploadStream } from "../src/Storage.ts"
 
 const content = "0123456789"
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex")
@@ -118,5 +119,80 @@ describe("Storage.uploadStream", () => {
 
       assert.deepStrictEqual(parts.map(({ body }) => body), ["0123", "4567"])
       assert.deepStrictEqual(operations.at(-1), { operation: "storage.objects.write", payload: { id, abort: true } })
+    }))
+})
+
+// Core signs a download for `file` and the object store serves `served`, split into 64 KiB chunks as a socket would.
+const downloads = (file: Buffer, served: Buffer = file) => {
+  const ranges: Array<string | null> = []
+  const session: typeof InstalledSession.Service = {
+    installation: InstallationId.make(randomUUID()),
+    name: "Drive",
+    actor: { id: "owner", kind: "owner", fresh: false },
+    revision: 1,
+    csrf: "proof",
+    invoke: () =>
+      Effect.succeed({
+        url: "https://bucket.example/file",
+        bytes: file.length,
+        sha256: createHash("sha256").update(file).digest("hex")
+      }),
+    check: () => Effect.die("unexpected check")
+  }
+  const read = <E, R>(stream: Stream.Stream<Uint8Array, E, R>) =>
+    Stream.runCollect(stream).pipe(
+      Effect.map((chunks) => Buffer.concat(chunks)),
+      Effect.provideService(InstalledSession, session),
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => {
+        ranges.push(new Request(url, init).headers.get("range"))
+        const chunks = Array.from(
+          { length: Math.ceil(served.length / 65536) },
+          (_, index) => served.subarray(index * 65536, (index + 1) * 65536)
+        )
+        const body = new ReadableStream<Uint8Array>({
+          pull: (controller) => {
+            const chunk = chunks.shift()
+            if (chunk) controller.enqueue(chunk)
+            else controller.close()
+          }
+        })
+        return Promise.resolve(new Response(body, { status: 200 }))
+      }),
+      Effect.provide(FetchHttpClient.layer)
+    )
+
+  return { ranges, read }
+}
+
+describe("Storage.readStream", () => {
+  const file = Buffer.from(Array.from({ length: 5 * 1024 ** 2 }, (_, index) => index % 251))
+
+  it.effect("streams a 5 MiB file whose bytes match its digest", () =>
+    Effect.gen(function*() {
+      const { ranges, read } = downloads(file)
+
+      const bytes = yield* read(readStream("files", objectId))
+
+      assert.isTrue(bytes.equals(file))
+      assert.deepStrictEqual(ranges, [null])
+    }))
+
+  it.effect("fails with Integrity when one served byte differs from the file", () =>
+    Effect.gen(function*() {
+      const tampered = Buffer.from(file)
+      tampered[3 * 1024 ** 2] ^= 1
+      const { read } = downloads(file, tampered)
+
+      yield* read(readStream("files", objectId)).pipe(expectFailure({ _tag: "StorageFailure", reason: "Integrity" }))
+    }))
+
+  it.effect("requests a range and trims the whole file a provider sends instead", () =>
+    Effect.gen(function*() {
+      const { ranges, read } = downloads(file)
+
+      const bytes = yield* read(readStream("files", objectId, { start: 70000, end: 200000 }))
+
+      assert.isTrue(bytes.equals(file.subarray(70000, 200001)))
+      assert.deepStrictEqual(ranges, ["bytes=70000-200000"])
     }))
 })

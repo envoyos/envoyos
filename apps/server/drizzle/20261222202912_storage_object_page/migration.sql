@@ -1,0 +1,1 @@
+CREATE INDEX "object_page" ON "storage"."objects" ("collection_id","created_at" DESC NULLS LAST,"id") WHERE "deleted_at" is null;

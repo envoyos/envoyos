@@ -8,6 +8,7 @@ import { Schema, Struct } from "effect"
 import { ObjectId, Uuid } from "./Identifiers.ts"
 
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
+const variant = Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/))
 const file = {
   name: Schema.NonEmptyString.check(Schema.isMaxLength(255), Schema.isPattern(/^[^\p{Cc}]+$/u)),
   mediaType: Schema.String.check(Schema.isPattern(/^[\w+.-]{1,127}\/[\w+.-]{1,127}$/)),
@@ -27,7 +28,7 @@ export const Upload = Schema.Struct({
   key: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
   previousId: Schema.optionalKey(ObjectId),
   sourceId: Schema.optionalKey(ObjectId),
-  variant: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/))),
+  variant: Schema.optionalKey(variant),
   collectionId: Schema.optionalKey(Uuid),
   temporary: Schema.optionalKey(Schema.Boolean)
 })
@@ -64,6 +65,55 @@ export const Transfer = Schema.Struct({
  * @since 0.0.1
  */
 export const StoredFile = Schema.Struct({ ...file, id: ObjectId, version: Schema.Int })
+
+/**
+ * One page request over a collection, newest first. `cursor` is the opaque `next` of the previous page. `root` lists
+ * the versions of one file and `source` lists the derivatives of one file. Without either, the page holds the
+ * collection's files of every version and no derivatives.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const FileQuery = Schema.Struct({
+  cursor: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
+  root: Schema.optionalKey(ObjectId),
+  source: Schema.optionalKey(ObjectId)
+})
+
+/**
+ * A listed version. `createdAt` is in Unix milliseconds. `rootId` names the first version of the file. A derivative
+ * carries the file it was made from in `sourceId` and its kind in `variant`, such as `auto-preview`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ListedFile = Schema.Struct({
+  ...StoredFile.fields,
+  rootId: ObjectId,
+  createdAt: Schema.Int,
+  sourceId: Schema.optionalKey(ObjectId),
+  variant: Schema.optionalKey(variant)
+})
+
+/**
+ * One page of files. `next` is `null` on the last page. Files published after the first page sort before the cursor,
+ * so later pages never repeat a file.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const FilePage = Schema.Struct({ items: Schema.Array(ListedFile), next: Schema.NullOr(Schema.String) })
+
+/**
+ * The capability that authorizes an installed storage operation. Listing is a read, so `storage.objects.list` needs
+ * `storage.objects.read`. Every other operation is its own capability.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const capabilityOf = (operation: string) =>
+  operation === "storage.objects.list" ? "storage.objects.read" : operation
 
 /**
  * Collection limits in bytes and milliseconds. Zero retention means no scheduled expiry.

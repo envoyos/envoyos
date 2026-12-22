@@ -58,3 +58,15 @@ for profile in data background static; do
     )
   done
 done
+
+# Each cross-app example builds from the packed release, type-checks and passes its own tests.
+for example in provides uses subscribes; do
+  app="example-$example"
+  node envoyos.mjs create app "$app" --profile background --headless --example "$example" --lockfile
+  (
+    cd "$app"
+    pnpm install --frozen-lockfile
+    pnpm check
+    echo "Verified the $example example"
+  )
+done

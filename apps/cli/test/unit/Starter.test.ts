@@ -30,7 +30,11 @@ const profiles = [
   ["data", "--headless"],
   ["background", "--custom"],
   ["background", "--system"],
-  ["background", "--headless"]
+  ["background", "--headless"],
+  // Each cross-app example compiles, and the uses example's test runs against a fake Notes app.
+  ["background", "--headless", "provides"],
+  ["background", "--system", "uses"],
+  ["background", "--headless", "subscribes"]
 ] as const
 
 // A generated app installs from the registry. The check links each dependency to the workspace copy instead, and
@@ -93,7 +97,9 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
           ["console"],
           ["../escape"],
           ["notes", "--headless", "--system"],
-          ["utility", "--profile", "static", "--headless"]
+          ["utility", "--profile", "static", "--headless"],
+          ["linked", "--example", "uses"],
+          ["notes", "--profile", "background", "--example", "uses"]
         ],
         (args) => spawner.exitCode(create(...args)),
         { concurrency: 3 }
@@ -141,20 +147,19 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: "envoyos-starter-" })
         yield* fs.copyFile("dprint.json", path.join(directory, "dprint.json"))
 
-        const results = yield* Effect.forEach(profiles, ([profile, mode]) =>
+        const results = yield* Effect.forEach(profiles, ([profile, mode, example]) =>
           Effect.gen(function*() {
-            const cwd = path.join(directory, profile + mode)
+            const cwd = path.join(directory, profile + mode + (example ?? ""))
+            // The uses and subscribes examples call an app named notes, so they cannot be it.
+            const id = example === "uses" || example === "subscribes" ? "tasks" : "notes"
+            const args = ["create", "app", id, "--profile", profile, mode, ...example ? ["--example", example] : []]
             yield* fs.makeDirectory(cwd)
             const created = yield* spawner.exitCode(
-              ChildProcess.make("node", [cli.entry, "create", "app", "notes", "--profile", profile, mode], {
-                cwd,
-                stdout: "ignore",
-                stderr: "ignore"
-              })
+              ChildProcess.make("node", [cli.entry, ...args], { cwd, stdout: "ignore", stderr: "ignore" })
             )
-            assert.strictEqual(created, 0, "create app notes --profile " + profile + " " + mode)
+            assert.strictEqual(created, 0, args.join(" "))
 
-            const root = path.join(cwd, "notes")
+            const root = path.join(cwd, id)
             yield* linkDependencies(root)
             const tsc = path.resolve("node_modules/.bin/tsc")
             const vitest = path.resolve("node_modules/.bin/vitest")
@@ -163,12 +168,15 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
               run(tsc, ["--noEmit", "-p", "tsconfig.check.json"], root),
               ...profile === "data" && mode === "--system"
                 ? [run(vitest, ["run", "--config", "vitest.check.config.mjs", "test/Preview.test.ts"], root)]
+                : [],
+              ...example === "uses"
+                ? [run(vitest, ["run", "--config", "vitest.check.config.mjs", "test/Linked.test.ts"], root)]
                 : []
             ], { concurrency: "unbounded" })
             const failed = checks.filter(({ exitCode }) => exitCode !== 0)
 
             return {
-              label: profile + " " + mode,
+              label: args.join(" "),
               exitCode: failed.length,
               output: failed.map(({ output }) => output).join("\n")
             }

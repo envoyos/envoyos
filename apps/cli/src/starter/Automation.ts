@@ -6,6 +6,8 @@
 import { make } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
+import { type Example, exampleWorker } from "./Examples.ts"
+
 /**
  * The manifest fields a background app adds: the `note.cleanup` job, and the `note.search` job behind the
  * `search_notes` operation it provides to MCP. The tool appears to the owner's MCP clients once the owner grants
@@ -47,17 +49,21 @@ export const automationManifest = {
 }
 
 /**
- * The generated `server/Automation.ts`, which enqueues and runs the Notes cleanup job and runs the search tool's job.
+ * The generated `server/Automation.ts`, which enqueues and runs the Notes cleanup job, runs the search tool's job and
+ * runs the jobs of a cross-app `example`.
  * @internal
  */
-export const automationFiles = {
-  "server/Automation.ts": `import { OutboxError } from "@envoyos/runtime/Outbox"
+export const automationFiles = (example?: Example) => {
+  const { external, local, handlers } = exampleWorker(example)
+
+  return {
+    "server/Automation.ts": `import { OutboxError } from "@envoyos/runtime/Outbox"
 import { dispatchOutbox, run, WorkerError } from "@envoyos/runtime/Worker"
-import { Effect, Schedule, Schema } from "effect"
+${external}import { Effect, Schedule, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 import { application } from "../app.ts"
-
+${local}
 export const intent = (installation: string, owner: string, revision: number, id: string, workspace: string) => ({
   installation,
   owner,
@@ -101,7 +107,7 @@ const work = run(application, {
       const notes = yield* search(query)
 
       return { notes: notes.map(({ id, title }) => ({ id, title })) }
-    })
+    })${handlers}
 })
 
 // A configuration mismatch, a rejected claim or a missing setting fails the same way on every attempt.
@@ -126,4 +132,5 @@ export const worker = Effect.all([supervise(work), supervise(dispatchOutbox(appl
   discard: true
 })
 `
+  }
 }

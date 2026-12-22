@@ -8,6 +8,7 @@ import { Argument, Command, Flag } from "effect/cli"
 
 import { CliUsage } from "./Failure.ts"
 import { author, create } from "./starter/Commands.ts"
+import { examples } from "./starter/Examples.ts"
 
 /**
  * Commands that create and author independent applications from the embedded starter.
@@ -48,6 +49,10 @@ export const workspaceCommands = [
       preview: Flag.Boolean("preview").pipe(
         Flag.withDefault(false),
         Flag.withDescription("List proposed files without writing them.")
+      ),
+      example: Flag.Literals("example", examples).pipe(
+        Flag.optional,
+        Flag.withDescription("Add a cross-app example to a background app: provides, uses or subscribes.")
       )
     },
     ({ kind, ...options }) =>

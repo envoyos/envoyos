@@ -9,6 +9,7 @@ import { Schema } from "effect"
 
 import { automationFiles, automationManifest } from "./Automation.ts"
 import { development, developmentFiles } from "./Development.ts"
+import { type Example, exampleFiles, exampleManifest, exampleReadme } from "./Examples.ts"
 import { serverFiles } from "./Server.ts"
 import { webDependencies, webFiles } from "./web/Files.ts"
 
@@ -18,20 +19,23 @@ const sorted = (record: Record<string, string>) =>
   Object.fromEntries(Object.entries(record).sort(([left], [right]) => left < right ? -1 : 1))
 
 /**
- * Every file of a generated application, keyed by path, for one interface mode and profile.
+ * The manifest of a generated application, for one interface mode, profile and cross-app example. Throws when the
+ * combination breaks the manifest rules, for example an example that uses the app itself.
  * @internal
  */
-export function project(
+export function starterManifest(
   id: string,
   name: string,
   mode: "system" | "custom" | "headless",
-  profile: "data" | "background" | "static" = "data"
+  profile: "data" | "background" | "static" = "data",
+  example?: Example
 ) {
   const browser = mode !== "headless"
-  const system = mode === "system"
   const tool = profile === "static"
   const jobs = profile === "background"
-  const decoded = Schema.decodeUnknownSync(Manifest)(
+  const added = example ? exampleManifest(example) : undefined
+
+  return Schema.decodeUnknownSync(Manifest)(
     {
       format: 1,
       id,
@@ -44,7 +48,13 @@ export function project(
         required: tool ? [] : ["notes.read", "notes.write", ...jobs ? ["jobs.run"] : []],
         optional: tool
           ? []
-          : ["telemetry.emit", "notifications.send", "sharing.documents", ...jobs ? ["mcp.tools"] : []]
+          : [
+            "telemetry.emit",
+            "notifications.send",
+            "sharing.documents",
+            ...jobs ? ["mcp.tools"] : [],
+            ...added?.optional ?? []
+          ]
       },
       ...tool ? {} : {
         notifications: ["review"],
@@ -52,10 +62,36 @@ export function project(
         access: { actions: ["notes.read", "notes.write"], tester: true },
         resources: [{ name: "note", label: "Note" }]
       },
-      ...jobs ? automationManifest : {}
+      ...jobs ?
+        {
+          jobs: [...automationManifest.jobs, ...added?.jobs ?? []],
+          provides: [...automationManifest.provides, ...added?.provides ?? []],
+          ...added?.uses ? { uses: added.uses } : {}
+        } :
+        {}
     },
     { onExcessProperty: "error" }
   )
+}
+
+/**
+ * Every file of a generated application, keyed by path, for one interface mode, profile and cross-app example.
+ * `contract` is the generated contract file the `uses` example calls through.
+ * @internal
+ */
+export function project(
+  id: string,
+  name: string,
+  mode: "system" | "custom" | "headless",
+  profile: "data" | "background" | "static" = "data",
+  example?: Example,
+  contract?: string
+) {
+  const browser = mode !== "headless"
+  const system = mode === "system"
+  const tool = profile === "static"
+  const jobs = profile === "background"
+  const decoded = starterManifest(id, name, mode, profile, example)
 
   const web = browser ? webDependencies(system, tool) : { dependencies: {}, devDependencies: {} }
   const packageJson = {
@@ -86,6 +122,7 @@ export function project(
       "@types/node": "26.6.12",
       typescript: "7.0.2",
       vitest: "5.1.2",
+      ...example === "uses" ? { "@envoyos/testing": platformVersion } : {},
       ...web.devDependencies
     }),
     // dprint keeps these after the dependencies.
@@ -104,7 +141,8 @@ export function project(
         ".github/workflows/release.yml": developmentFiles[".github/workflows/release.yml"]
       } :
       { ...developmentFiles, ...serverFiles(jobs), "Dev.ts": development(!browser) },
-    ...jobs ? automationFiles : {},
+    ...jobs ? automationFiles(example) : {},
+    ...exampleFiles(example, contract),
     ".node-version": "26.15.0\n",
     "package.json": json(packageJson),
     "tsconfig.json": json({
@@ -174,7 +212,7 @@ ${
   jobs
     ? "Installed owner deletes enqueue note.cleanup in the same transaction. Open Runs in Console for the history. Local and guest deletes clean up immediately.\nGrant the optional mcp.tools capability to offer the search_notes tool to your MCP clients, such as Claude. The worker runs each call as a note.search job over your private notes.\n"
     : ""
-}`
+}${exampleReadme(example)}`
 }
 Verify with pnpm check, envoyos app build and envoyos app release --dry-run.
 Build the image with docker build -t ${id}:local . after verification.

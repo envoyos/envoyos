@@ -11,8 +11,9 @@ import { Argument, Command, Flag, Prompt } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { CliPrecondition, CliUsage } from "../Failure.ts"
-import { contract } from "./Contract.ts"
-import { project } from "./Project.ts"
+import { contract, generate } from "./Contract.ts"
+import { type Example, provider } from "./Examples.ts"
+import { project, starterManifest } from "./Project.ts"
 import { ImageRegistry, publish, ReleaseFeed } from "./Release.ts"
 
 /**
@@ -29,8 +30,10 @@ export const create = Effect.fn("Starter.create")(function*(options: {
   custom: boolean
   system: boolean
   preview: boolean
+  example: Option.Option<Example>
 }) {
   const { app, headless, custom, system, interactive, preview } = options
+  const example = Option.getOrUndefined(options.example)
 
   if (
     !Schema.is(applicationId)(app) || app.length > 59 || app.startsWith("pg-") ||
@@ -43,6 +46,15 @@ export const create = Effect.fn("Starter.create")(function*(options: {
 
   if ([custom, headless, system].filter(Boolean).length > 1) {
     return yield* new CliUsage({ message: "Choose one of --system, --custom or --headless." })
+  }
+
+  if (example && options.profile !== "background") {
+    return yield* new CliUsage({ message: "Use --example with --profile background. Cross-app examples run jobs." })
+  }
+  if ((example === "uses" || example === "subscribes") && app === provider) {
+    return yield* new CliUsage({
+      message: "The " + example + " example calls the " + provider + " app. Choose another application ID."
+    })
   }
 
   const fs = yield* FileSystem.FileSystem
@@ -69,7 +81,12 @@ export const create = Effect.fn("Starter.create")(function*(options: {
   if (mode === "headless" && options.profile === "static") {
     return yield* new CliUsage({ message: "Static tools require a browser interface." })
   }
-  const files = Object.entries(project(app, name, mode, options.profile))
+  // The uses example calls the contract a `notes` app built from `--example provides` offers, generated the way
+  // `envoyos app contract` generates it from a release.
+  const generated = example === "uses"
+    ? (yield* generate(starterManifest(provider, "Notes", "headless", "background", "provides"))).source
+    : undefined
+  const files = Object.entries(project(app, name, mode, options.profile, example, generated))
 
   if (preview || interactive) yield* Console.log(files.map(([file]) => path.join(app, file)).join("\n"))
   if (preview || (interactive && !(yield* Prompt.Confirm({ message: "Create these files?", initial: true })))) return
@@ -95,7 +112,11 @@ export const create = Effect.fn("Starter.create")(function*(options: {
       })
     }
   }
-  yield* Console.log(`Created ${app} (${options.profile}, ${mode}).\n  cd ${app}\n  pnpm install\n  pnpm dev`)
+  yield* Console.log(
+    `Created ${app} (${options.profile}, ${mode}${
+      example ? ", " + example + " example" : ""
+    }).\n  cd ${app}\n  pnpm install\n  pnpm dev`
+  )
 })
 
 const metadata = Schema.fromJsonString(Schema.Struct({

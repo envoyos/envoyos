@@ -22,7 +22,10 @@ const message = (meta: { readonly isTouched: boolean; readonly errors: ReadonlyA
     : undefined
 }
 
-/** @internal */
+/**
+ * The form that opens a link, with a passphrase field and an optional sign-in action.
+ * @internal
+ */
 export function PassphraseForm({ onOpen, signIn, onSignIn }: {
   onOpen: (passphrase: string) => void
   signIn?: string | undefined

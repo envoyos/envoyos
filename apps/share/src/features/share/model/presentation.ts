@@ -14,7 +14,10 @@ const format = makeFormat(defaultFormatSettings)
 /** The server's buffered scan limit, `processingLimit` in `@envoyos/storage/Contract`. @internal */
 export const scanLimit = 16 * 1024 ** 2
 
-/** @internal */
+/**
+ * The recipient message for a failed upload.
+ * @internal
+ */
 export function uploadFailure(code: string | undefined) {
   if (code === "PayloadTooLarge") return "This file is larger than the " + format.bytes(scanLimit) + " scan limit."
 

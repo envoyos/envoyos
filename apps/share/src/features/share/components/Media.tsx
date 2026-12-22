@@ -9,7 +9,10 @@ import { mediaKind } from "../model/presentation.ts"
 
 const unavailable = "Preview unavailable for this file."
 
-/** @internal */
+/**
+ * An inline image, audio or video preview, hidden while the item is concealed.
+ * @internal
+ */
 export function Media({ file, url, concealed }: {
   file: { readonly name: string; readonly mediaType: string }
   url: string

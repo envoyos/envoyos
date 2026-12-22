@@ -12,7 +12,10 @@ import { useEffect, useRef, useState } from "react"
 import type { Upload } from "../model/shareState.ts"
 import { Envelope } from "./Envelope.tsx"
 
-/** @internal */
+/**
+ * A file picker and drop zone that shows the caller's upload state.
+ * @internal
+ */
 export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
   upload: Upload
   example?: File | undefined

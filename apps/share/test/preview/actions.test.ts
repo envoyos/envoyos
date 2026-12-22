@@ -1,3 +1,6 @@
+/**
+ * Tests that the preview actions replay from the saved log and that the scenarios cover every action.
+ */
 // oxlint-disable-next-line import/no-unassigned-import -- the share atoms read `location` when they load
 import "./browser.ts"
 

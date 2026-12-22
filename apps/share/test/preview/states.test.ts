@@ -1,3 +1,6 @@
+/**
+ * Tests the recipient screens that Share reaches against the preview server.
+ */
 // oxlint-disable-next-line import/no-unassigned-import -- the share atoms read `location` when they load
 import "./browser.ts"
 

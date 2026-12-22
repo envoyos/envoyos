@@ -5,7 +5,10 @@
  */
 import { type ReactNode, useId } from "react"
 
-/** @internal */
+/**
+ * A layered folder that frames a single-action view.
+ * @internal
+ */
 export function Envelope({ children }: { children: ReactNode }) {
   const id = useId()
 

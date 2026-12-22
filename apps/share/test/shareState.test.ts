@@ -1,3 +1,6 @@
+/**
+ * Tests how the recipient's screen is derived from the link, redemption and document revision.
+ */
 import { assert, it } from "@effect/vitest"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { Cause } from "effect"

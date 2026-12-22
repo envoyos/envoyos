@@ -1,3 +1,6 @@
+/**
+ * Tests that every preview link and panel section renders in every scenario.
+ */
 // oxlint-disable-next-line import/no-unassigned-import -- the share atoms read `location` when they load
 import "./browser.ts"
 

@@ -14,7 +14,10 @@ import { Media } from "./Media.tsx"
 
 const titles = { File: "", Collection: "Shared collection", Document: "Shared document", Text: "Shared text" }
 
-/** @internal */
+/**
+ * The opened item with its download, inline preview and comment form.
+ * @internal
+ */
 export function Reader({ grant, item = Item.Text({}), hidden, fileHref, concealed, onDownload, children }: {
   grant?: Grant | undefined
   item?: Exclude<Item, { _tag: "Drop" }> | undefined

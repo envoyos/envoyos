@@ -11,7 +11,10 @@ import { useEffect, useRef } from "react"
 
 const limit = 4096
 
-/** @internal */
+/**
+ * A message or comment form for the recipient.
+ * @internal
+ */
 export function Composer({ mode, value, onChange, onSubmit }: {
   mode: "comment" | "upload"
   value: string

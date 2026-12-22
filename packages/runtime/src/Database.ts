@@ -74,7 +74,7 @@ const applied = Effect.fnUntraced(function*(app: string, plan: ReadonlyArray<{ d
  * @category migrations
  * @since 0.0.1
  */
-export const verify = Effect.fn("App.verify")(function*(app: string, steps: typeof history.Type) {
+export const verify = Effect.fn("Database.verify")(function*(app: string, steps: typeof history.Type) {
   const plan = yield* prepare(app, steps)
   const count = yield* applied(app, plan).pipe(
     Effect.mapError((error) => error instanceof MigrationError ? error : new MigrationError({ reason: "Database" }))
@@ -89,7 +89,7 @@ export const verify = Effect.fn("App.verify")(function*(app: string, steps: type
  * @category migrations
  * @since 0.0.1
  */
-export const migrate = Effect.fn("App.migrate")(function*(app: string, steps: typeof history.Type) {
+export const migrate = Effect.fn("Database.migrate")(function*(app: string, steps: typeof history.Type) {
   const plan = yield* prepare(app, steps)
   const sql = yield* PgClient.PgClient
   return yield* sql.withTransaction(Effect.gen(function*() {

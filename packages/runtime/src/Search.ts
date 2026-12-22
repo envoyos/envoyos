@@ -5,6 +5,7 @@
  */
 import type { Projection } from "@envoyos/sdk/Search"
 import { Effect } from "effect"
+
 import { InstalledSession } from "./Installed.ts"
 
 /**

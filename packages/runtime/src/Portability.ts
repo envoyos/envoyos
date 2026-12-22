@@ -71,15 +71,17 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
   const bytesRequired = yield* validate(archive)
   const { manifest } = archive
   const conflicts: Array<string> = []
+
   if (!Schema.is(Reference.fields.installation)(target.installation)) {
     return yield* new ImportRejected({ reason: "InvalidContent" })
   }
+
   if (target.allowImport !== true) conflicts.push("Import denied")
   if (!Number.isSafeInteger(target.availableBytes) || target.availableBytes < bytesRequired) {
     conflicts.push("Insufficient storage")
   }
-
   if (manifest.application !== target.application) conflicts.push("Wrong application")
+
   const objects = new Set(manifest.objects.map((file) => file.id))
   if (objects.size !== manifest.objects.length) conflicts.push("Duplicate attachment IDs")
 
@@ -94,6 +96,7 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
     const hex = hash([target.installation, manifest.application, key(origin)])
     const id = [hex.slice(0, 8), hex.slice(8, 12), "8" + hex.slice(13, 16), "8" + hex.slice(17, 20), hex.slice(20, 32)]
       .join("-")
+
     if (target.occupied.has(id)) conflicts.push("Already present " + origin.id)
     revisions.set(key(origin), origin.revision)
     mapped.set(key(origin), { ...origin, installation: target.installation, id, revision: 1 })
@@ -102,6 +105,7 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
       if (!objects.has(attachment)) conflicts.push("Missing attachment " + attachment)
     }
   }
+
   for (const id of objects) if (!referenced.has(id)) conflicts.push("Unreferenced attachment " + id)
 
   const records = manifest.records.map(({ origin, links }) => ({
@@ -113,14 +117,18 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
         target.replacements?.find(({ from }) =>
           key(from) === key(link.target) && from.revision === link.target.revision
         )?.to
+
       if (!replacement) {
         conflicts.push("Unresolved " + link.relation + " link to " + link.target.id)
         return []
       }
+
       return [{ relation: link.relation, target: replacement }]
     })
   }))
+
   const review = hash([archive.sha256, target.installation, records, conflicts])
+
   return yield* Schema.decodeUnknownEffect(Report, { onExcessProperty: "error" })({
     destination: target.installation,
     review,

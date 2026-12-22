@@ -16,7 +16,7 @@ const sameOperation = Schema.toEquivalence(Operation)
  * @category access
  * @since 0.0.1
  */
-export const authorize = Effect.fn("App.authorize")(function*(
+export const authorize = Effect.fn("Access.authorize")(function*(
   request: typeof Operation.Type,
   grants: ReadonlyArray<typeof Grant.Type>
 ) {

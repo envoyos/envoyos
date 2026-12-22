@@ -15,7 +15,7 @@ import { authorize } from "./Access.ts"
  * @category operations
  * @since 0.0.1
  */
-export const runAuthorized = Effect.fn("App.runAuthorized")(function*<M extends Manifest, A, E, R>(
+export const runAuthorized = Effect.fn("Session.runAuthorized")(function*<M extends Manifest, A, E, R>(
   manifest: M,
   capability: NoInfer<M["capabilities"]["required" | "optional"][number]>,
   resource: string,

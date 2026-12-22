@@ -10,6 +10,7 @@ import * as connections from "../../src/preview/actions/connections.ts"
 import * as Data from "../../src/preview/actions/data.ts"
 import * as Domains from "../../src/preview/actions/domains.ts"
 import * as Execution from "../../src/preview/actions/execution.ts"
+import * as flows from "../../src/preview/actions/flows.ts"
 import * as intelligence from "../../src/preview/actions/intelligence.ts"
 import * as Machines from "../../src/preview/actions/machines.ts"
 import * as observability from "../../src/preview/actions/observability.ts"
@@ -283,9 +284,20 @@ const entries: ReadonlyArray<Store.Entry> = [
   connections.denySetup(localId("setup", 1)),
   tools.proposeTools("triage"),
   tools.publishTools(localId("package", 2), "example-triage-2", "activate"),
-  connections.importApi("Status page", "status", "https://status.example.com", ["getStatus"]),
-  tools.saveFlow(previewId("flow", 2), "Digest", [completedRead], { kind: "manual" }, "pause"),
-  tools.controlFlow(previewId("flow", 1), "run"),
+  connections.importApi("Status page", "https://status.example.com", [{
+    id: "openapi.status.getStatus",
+    description: "Read the status",
+    method: "GET",
+    path: "/status",
+    auth: "",
+    query: [],
+    params: [],
+    properties: {},
+    required: []
+  }], false),
+  flows.saveFlow(previewId("flow", 2), "Digest", [completedRead], { kind: "manual" }, "pause"),
+  flows.controlFlow(previewId("flow", 1), "run"),
+  flows.advanceFlows(),
   tools.scheduleSync(inbox, 1, "google.gmail.messages.get", 3_600_000),
   tools.changeSync(localId("sync", 1), "pause"),
   webhooks.createWebhook("Relay", ["release.published"], {

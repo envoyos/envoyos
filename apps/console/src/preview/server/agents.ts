@@ -34,7 +34,7 @@ export const agentsFixtures = {
         const slots = world.cast.connections.bindings.filter((binding) => binding.app === app.slug)
 
         return {
-          id: app.slug,
+          id: app.id,
           name: app.name,
           installed: true,
           tools: slots.length > 0,

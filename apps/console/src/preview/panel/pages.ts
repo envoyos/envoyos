@@ -81,7 +81,8 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
     })),
   bindings: (world) =>
     world.connections.bindings.slice(0, 1).map((binding) => ({
-      label: "App access: " + binding.app + " " + binding.slot,
+      label: "App access: " +
+        (world.cast.platform.apps.find((app) => app.id === binding.app)?.name ?? binding.app) + " " + binding.slot,
       path: "/bindings/" + binding.id
     })),
   webhooks: (world) =>

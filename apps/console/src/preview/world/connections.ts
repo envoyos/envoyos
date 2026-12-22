@@ -6,6 +6,7 @@
  * @since 0.0.1
  */
 import type { oauthProvider } from "@envoyos/protocol/Integrations"
+import type { Route } from "@envoyos/protocol/OpenApi"
 import type { Setup } from "@envoyos/sdk/Connections"
 import { BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import type { Schema } from "effect"
@@ -14,6 +15,7 @@ import type { Cast, CastAccount, CastBinding } from "../cast.ts"
 import { previewId, previewTraceId } from "../ids.ts"
 import type { Served } from "../served.ts"
 import { localId } from "./localIds.ts"
+import { installationIdOf } from "./spend.ts"
 import { builtIn } from "./toolRuns.ts"
 import { type Webhook, type WebhookHistory, webhooks } from "./webhooks.ts"
 
@@ -53,6 +55,40 @@ export type Execution = Served<"integrations", "history">[number] & {
 export type ImportedOperation = Served<"integrations", "operations">[number]
 
 /**
+ * A document route as actions record it. Actions take JSON, which an interface does not satisfy, so the fields are
+ * mapped into an object type.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ImportedRoute = { readonly [K in keyof Route]: Route[K] }
+
+/**
+ * The operations the server compiles from the routes an owner selected: named, described and risk-rated by the
+ * document, with every change waiting for approval.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const importedOperations = (
+  routes: ReadonlyArray<Pick<Route, "id" | "description" | "method" | "auth" | "oauth">>
+): ReadonlyArray<ImportedOperation> =>
+  routes.map((route) => {
+    const risk = route.method === "GET" ? "read" : route.method === "DELETE" ? "delete" : "write"
+
+    return {
+      name: route.id,
+      description: route.description,
+      provider: "openapi",
+      target: "server",
+      risk,
+      scopes: route.oauth?.required ?? (route.auth ? [route.auth] : []),
+      paged: false,
+      approval: risk !== "read"
+    }
+  })
+
+/**
  * The connections slice. `sequence` grows with every record an action creates, so new ids never repeat.
  * @stability unstable
  * @category models
@@ -65,8 +101,12 @@ export interface ConnectionsSlice {
   readonly registrations: Served<"integrations", "registrations">
   readonly setups: ReadonlyArray<typeof Setup.Type & { readonly app: string }>
   readonly imported: ReadonlyArray<ImportedOperation>
+  /** The document routes behind `imported`, by operation name, so reads and checks follow the document. */
+  readonly routes: ReadonlyArray<ImportedRoute>
   readonly packages: Served<"integrations", "toolPackages">
   readonly flows: Served<"integrations", "flows">
+  /** Each saved flow's step inputs, by flow id. The server keeps them sealed with the flow; the history omits them. */
+  readonly flowInputs: Readonly<Record<string, ReadonlyArray<Execution["input"]>>>
   readonly executions: ReadonlyArray<Execution>
   readonly syncs: Served<"integrations", "syncs">
   readonly webhooks: ReadonlyArray<Webhook>
@@ -142,14 +182,20 @@ const accountOf = (cast: CastAccount, index: number, now: number, household: boo
   }
 }
 
-const bindingOf = (cast: CastBinding, accounts: ReadonlyArray<Account>, index: number): Binding => {
+const bindingOf = (
+  cast: CastBinding,
+  installation: string,
+  accounts: ReadonlyArray<Account>,
+  index: number
+): Binding => {
   const account = accounts.find((item) => item.id === cast.account)
   const provider = account?.provider ?? "google"
   const grant = grantOf(provider)
 
   return {
     id: BindingId.make(cast.id),
-    app: cast.app,
+    // The server names the bound app by its installation id; the cast names it by slug.
+    app: installation,
     slot: cast.slot,
     environment: "production",
     connection: cast.account,
@@ -327,7 +373,9 @@ export const packageOf = (
 export const connections = (cast: Cast, now: number): ConnectionsSlice => {
   const household = cast.scenario === "household" || cast.scenario === "heavy"
   const accounts = cast.connections.accounts.map((account, index) => accountOf(account, index, now, household))
-  const bindings = cast.connections.bindings.map((binding, index) => bindingOf(binding, accounts, index))
+  const bindings = cast.connections.bindings.map((binding, index) =>
+    bindingOf(binding, installationIdOf(cast, binding.app), accounts, index)
+  )
   const runs = { fresh: 0, setup: 1, household: 3, heavy: 400 }[cast.scenario]
   const executions = executionsOf(bindings, runs, now)
   const configured = cast.scenario === "fresh" ? [] : ["google", "github"]
@@ -346,13 +394,14 @@ export const connections = (cast: Cast, now: number): ConnectionsSlice => {
       ? [{
         id: localId("setup", 1),
         app: "journal",
-        slot: "calendar",
+        slot: "inbox",
         url: "/bindings?setup=" + localId("setup", 1),
         expires: now + 50 * minute,
         state: "pending"
       }]
       : [],
     imported: [],
+    routes: [],
     packages: household
       ? [
         packageOf(localId("package", 2), "triage", 2, "draft"),
@@ -367,7 +416,7 @@ export const connections = (cast: Cast, now: number): ConnectionsSlice => {
         trigger: { kind: "cron", expression: "0 7 * * *", timezone: "Europe/London" },
         onFailure: "pause",
         nextAt: now + 22 * hour,
-        steps: [{ app: "tide", operation: executions[0].operation, target: "me", account: "Personal" }],
+        steps: [{ app: executions[0].app, operation: executions[0].operation, target: "me", account: "Personal" }],
         runs: [{
           id: localId("flowRun", 1),
           status: "completed",
@@ -377,6 +426,7 @@ export const connections = (cast: Cast, now: number): ConnectionsSlice => {
         }]
       }]
       : [],
+    flowInputs: household && executions[0] ? { [previewId("flow", 1)]: [executions[0].input] } : {},
     executions,
     syncs: inbox
       ? bindings.slice(0, cast.scenario === "heavy" ? 30 : 1).map((binding, index) => ({

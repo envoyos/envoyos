@@ -11,10 +11,11 @@ import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
-import type { Account, Binding } from "../world/connections.ts"
+import { type Account, type Binding, importedOperations, type ImportedRoute } from "../world/connections.ts"
 import { localId } from "../world/localIds.ts"
 import type { World } from "../world/World.ts"
 import { type JsonObject, next, type Outcome, replace, update } from "./connectionsChange.ts"
+import { flowActions } from "./flows.ts"
 import { toolActions } from "./tools.ts"
 import { webhookActions } from "./webhooks.ts"
 
@@ -315,29 +316,19 @@ export const denySetup = Store.defineAction("connections.denySetup", (world: Wor
 })
 
 /**
- * Import operations from an OpenAPI document as a new account with its own tools.
+ * Import operations from an OpenAPI document as a new account with its own tools. `oauth` marks an account the owner
+ * signed in to rather than one holding an API key.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
 export const importApi = Store.defineAction(
   "connections.importApi",
-  (world: World, label: string, namespace: string, server: string, selected: ReadonlyArray<string>) =>
-    Result.map(connectAccount.apply(world, "openapi", label, server, false), ({ world: connected, events }) => ({
-      world: update(connected, ({ imported }) => ({
-        imported: [
-          ...selected.map((operation) => ({
-            name: namespace + "." + operation,
-            description: "Imported from " + label,
-            provider: "openapi",
-            target: "server",
-            risk: "read",
-            scopes: [],
-            paged: false,
-            approval: false
-          })),
-          ...imported
-        ]
+  (world: World, label: string, origin: string, selected: ReadonlyArray<ImportedRoute>, oauth: boolean) =>
+    Result.map(connectAccount.apply(world, "openapi", label, origin, oauth), ({ world: connected, events }) => ({
+      world: update(connected, ({ imported, routes }) => ({
+        imported: [...importedOperations(selected), ...imported],
+        routes: [...selected, ...routes]
       })),
       events
     }))
@@ -359,8 +350,10 @@ export const clearConnections = Store.defineAction(
       bindings: [],
       setups: [],
       imported: [],
+      routes: [],
       packages: [],
       flows: [],
+      flowInputs: {},
       executions: [],
       syncs: [],
       webhooks: [],
@@ -389,5 +382,6 @@ export const connectionsActions: ReadonlyArray<Store.AnyAction<World>> = [
   denySetup,
   clearConnections,
   ...toolActions,
+  ...flowActions,
   ...webhookActions
 ]

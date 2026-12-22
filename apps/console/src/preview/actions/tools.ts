@@ -16,8 +16,6 @@ import { builtIn } from "../world/toolRuns.ts"
 import type { World } from "../world/World.ts"
 import { type JsonObject, next, type Outcome, replace, update } from "./connectionsChange.ts"
 
-const minute = 60_000
-
 // --- Tool requests ------------------------------------------------------------------------------------------------
 
 /**
@@ -194,84 +192,6 @@ export const publishTools = Store.defineAction(
   }
 )
 
-/**
- * Save a tool flow from completed requests, or replace a saved one.
- * @stability unstable
- * @category actions
- * @since 0.0.1
- */
-export const saveFlow = Store.defineAction(
-  "connections.saveFlow",
-  (world: World, id: string, name: string, receipts: ReadonlyArray<string>, trigger: JsonObject, onFailure: string) => {
-    const steps = receipts.flatMap((receipt) => {
-      const execution = world.connections.executions.find((item) => item.id === receipt)
-      const account = world.connections.accounts.find((item) => item.id === execution?.connection)
-
-      return execution
-        ? [{
-          app: execution.app,
-          operation: execution.operation,
-          target: execution.target,
-          account: account?.label ?? ""
-        }]
-        : []
-    })
-    if (steps.length !== receipts.length) return Result.fail(new Missing({}))
-    const flow = {
-      id,
-      name,
-      enabled: true,
-      trigger: trigger as ConnectionsSlice["flows"][number]["trigger"],
-      onFailure,
-      nextAt: trigger.kind === "manual" ? null : world.now + 60 * minute,
-      steps,
-      runs: []
-    }
-
-    return Store.change(
-      update(world, ({ flows }) => ({
-        flows: flows.some((item) => item.id === id) ? replace(flows, id, () => flow) : [flow, ...flows]
-      })),
-      { resource: "integration", id, name: "flow.saved" }
-    )
-  }
-)
-
-/**
- * Run, pause, enable or delete a saved flow. A run completes at once with the flow's receipts.
- * @stability unstable
- * @category actions
- * @since 0.0.1
- */
-export const controlFlow = Store.defineAction(
-  "connections.controlFlow",
-  (world: World, id: string, action: "run" | "pause" | "enable" | "delete"): Outcome<Missing | Conflict> => {
-    const flow = world.connections.flows.find((item) => item.id === id)
-    if (!flow) return Result.fail(new Missing({}))
-    if (action === "run" && !flow.enabled) return Result.fail(new Conflict({}))
-    const run = {
-      id: localId("flowRun", next(world)),
-      status: "completed",
-      updated: world.now,
-      receipts: flow.runs[0]?.receipts ?? [],
-      reason: null
-    }
-
-    return Store.change(
-      update(world, ({ flows, sequence }) => ({
-        flows: action === "delete"
-          ? flows.filter((item) => item.id !== id)
-          : replace(flows, id, (item) =>
-            action === "run"
-              ? { ...item, runs: [run, ...item.runs] }
-              : { ...item, enabled: action === "enable" }),
-        sequence: sequence + 1
-      })),
-      { resource: "integration", id, name: "flow." + action }
-    )
-  }
-)
-
 // --- Syncs --------------------------------------------------------------------------------------------------------
 
 /**
@@ -354,8 +274,6 @@ export const toolActions: ReadonlyArray<Store.AnyAction<World>> = [
   loseTool,
   proposeTools,
   publishTools,
-  saveFlow,
-  controlFlow,
   scheduleSync,
   changeSync
 ]

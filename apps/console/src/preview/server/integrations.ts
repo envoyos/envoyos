@@ -10,8 +10,9 @@ import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
 import { consentOrigins } from "@envoyos/protocol/Integrations"
+import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
-import { Effect } from "effect"
+import { Effect, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import {
@@ -25,18 +26,18 @@ import {
   requestSetup,
   testAccount
 } from "../actions/connections.ts"
+import { advanceFlows, controlFlow, saveFlow } from "../actions/flows.ts"
 import {
   changeSync,
-  controlFlow,
   decideTool,
   proposeTools,
   publishTools,
   resumeTool,
   runTool,
-  saveFlow,
   scheduleSync
 } from "../actions/tools.ts"
 import type { Account, Execution } from "../world/connections.ts"
+import { verifyPublisher } from "../world/publisher.ts"
 import { builtIn, operations as catalogue } from "../world/toolRuns.ts"
 import type { World } from "../world/World.ts"
 
@@ -127,14 +128,21 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       const current = yield* world
       const item = builtIn(params.name)
       if (item) return { name: item.name, input: item.input, output: item.output }
-      if (!current.connections.imported.some((operation) => operation.name === params.name)) {
-        return yield* new Missing({})
-      }
+      const route = current.connections.routes.find((item) => item.id === params.name)
+      if (!route) return yield* new Missing({})
 
+      // The server describes an imported operation by the document's own parameters.
       return {
         name: params.name,
-        input: { dialect: "draft-2020-12", schema: { type: "object", properties: {} }, definitions: {} },
-        output: { type: "object" }
+        input: {
+          schema: {
+            type: "object",
+            properties: route.properties,
+            required: route.required,
+            additionalProperties: false
+          }
+        },
+        output: { schema: {} }
       }
     }),
     previewOperation: Effect.fnUntraced(function*({ params, payload }) {
@@ -142,6 +150,9 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       const binding = current.connections.bindings.find((item) => item.id === payload.binding && item.active)
       if (!binding || binding.app !== params.app) return yield* new Missing({})
       if (!binding.operations.includes(payload.operation)) return yield* new Invalid({ field: "operation" })
+      // An imported operation accepts only the parameters its document declares.
+      const route = current.connections.routes.find((item) => item.id === payload.operation)
+      if (route && !routeInput(route, payload.input)) return yield* new Invalid({ field: "input" })
       const today = Math.floor(current.now / 86_400_000) * 86_400_000
       const used =
         current.connections.executions.filter((item) => item.binding === binding.id && item.started >= today).length
@@ -152,7 +163,8 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         target: binding.target,
         operation: payload.operation,
         inputFields: Object.keys(payload.input),
-        approval: builtIn(payload.operation)?.approval ?? false,
+        approval: builtIn(payload.operation)?.approval ??
+          current.connections.imported.find((item) => item.name === payload.operation)?.approval ?? false,
         dailyRemaining: limit === undefined ? null : Math.max(0, limit - used)
       }
     }),
@@ -186,12 +198,15 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     discoverApi: ({ payload }) =>
       Effect.succeed({
         ...payload,
+        // The provider's sign-in page is outside the preview, so sign-in lands back on this Console.
+        authorization: location.origin + "/accounts",
         callback: "https://api.envoyos.example/integrations/openapi/" + clientKey + "/callback",
         registration: "https://api.envoyos.example/integrations/openapi/" + clientKey + "/client.json",
         metadata: true,
         issuerParameter: true,
         saved: false,
-        scopes: ["read"],
+        // The metadata offers refresh tokens, so the owner can ask for offline access.
+        scopes: ["read", "offline_access"],
         methods: ["none", "client_secret_basic"],
         resource: payload.origin
       }),
@@ -201,10 +216,25 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         return { url: (account.origin || "https://auth.example.com") + "/authorize?state=preview" }
       }
 
-      return { url: payload.discovery.authorization + "?response_type=code&state=preview" }
+      // The owner signs in at once: the account is imported and Console opens where the callback would land.
+      const selected = selectRoutes(payload.source, true)
+      if (Result.isFailure(selected)) return yield* new Invalid({ field: "source" })
+      const { origin, routes } = selected.success
+      const next = yield* Store.act(importApi, payload.source.label, origin, routes, true)
+      const query = new URLSearchParams({
+        preview: next.cast.scenario,
+        oauth: "connected",
+        imported: newest(next).id
+      })
+
+      return { url: location.origin + "/accounts?" + query }
     }),
     importOpenApi: Effect.fnUntraced(function*({ payload }) {
-      const next = yield* Store.act(importApi, payload.label, payload.namespace, payload.server, payload.selected)
+      // The server resolves the selection against the document; the account's target is the API's origin.
+      const selected = selectRoutes(payload)
+      if (Result.isFailure(selected)) return yield* new Invalid({ field: "selected" })
+      const { origin, routes } = selected.success
+      const next = yield* Store.act(importApi, payload.label, origin, routes, false)
       return { id: newest(next).id }
     }),
     connections: () => Effect.map(world, read.connections),
@@ -250,6 +280,11 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     }),
     targets: Effect.fnUntraced(function*({ params, payload }) {
       const account = yield* accountById(yield* world, params.id)
+      // An imported API has one target, its server origin, as the server discovers it.
+      if (account.provider === "openapi") {
+        if (payload.kind !== "server" || !account.origin) return yield* new Invalid({ field: "kind" })
+        return { targets: [{ kind: payload.kind, id: account.origin, label: account.origin }], next: null }
+      }
       const label = account.provider === "github" ? "alex/" : account.label + " "
 
       return {
@@ -314,8 +349,15 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       return binding
     }),
     toolPackages: () => Effect.map(world, read.toolPackages),
-    proposeTools: Effect.fnUntraced(function*() {
-      const next = yield* Store.act(proposeTools, "triage")
+    proposeTools: Effect.fnUntraced(function*({ payload }) {
+      // The server checks the publisher's signature over the exact descriptor bytes before it reads them.
+      yield* verifyPublisher(payload).pipe(Effect.mapError(() => new Invalid({ field: "signature" })))
+      const descriptor = yield* Effect.try({
+        try: () => JSON.parse(payload.descriptor) as { readonly id?: unknown },
+        catch: () => new Invalid({ field: "descriptor" })
+      })
+      if (typeof descriptor.id !== "string") return yield* new Invalid({ field: "descriptor" })
+      const next = yield* Store.act(proposeTools, descriptor.id)
       return { id: next.connections.packages[0]!.id }
     }),
     publishTools: Effect.fnUntraced(function*({ payload }) {
@@ -368,7 +410,9 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       }
     }),
     decide: Effect.fnUntraced(function*({ params, payload }) {
-      const next = yield* Store.act(decideTool, params.id, payload.digest, payload.action)
+      yield* Store.act(decideTool, params.id, payload.digest, payload.action)
+      // A flow waiting on this request resumes on the runner's next pass.
+      const next = yield* Store.act(advanceFlows)
       return receipt(yield* executionById(next, params.id))
     }),
     syncs: () => Effect.map(world, read.syncs),

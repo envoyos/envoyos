@@ -355,7 +355,8 @@ const schedulesOf = (cast: Cast, now: number): ReadonlyArray<Schedule> =>
     })
   )
 
-const subscriberIds = ["search-index", "webhooks", "automations", "inbox"] as const
+// The server's event consumers, by the ids it registers them under.
+const subscriberIds = ["live", "search", "webhooks", "inbox"] as const
 
 // The events an app publishes, by slug. Platform events come from the system app.
 const eventNames: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>> = {
@@ -402,7 +403,7 @@ const eventsOf = (cast: Cast, runs: ReadonlyArray<Run>, now: number): ReadonlyAr
 const deliveriesOf = (events: ReadonlyArray<Event>): ReadonlyArray<Delivery> =>
   events.flatMap((event, index) => {
     const subscribers = event.resource === "file" || event.resource === "upload"
-      ? ["search-index", "automations"]
+      ? ["search", "webhooks"]
       : event.resource === "run"
       ? ["webhooks", "inbox"]
       : ["webhooks"]

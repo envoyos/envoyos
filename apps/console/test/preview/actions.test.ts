@@ -121,7 +121,7 @@ const entries: ReadonlyArray<Store.Entry> = [
   }),
   Execution.replayEvent(previewId("event", 0), "Retry after the fix", null),
   Execution.failDelivery(previewId("event", 0), "webhooks"),
-  Execution.configureSubscriber("search-index", "paused", 4),
+  Execution.configureSubscriber("search", "paused", 4),
   Execution.changeRule({ _tag: "pause", id: previewId("rule", 0), paused: true, revision: 1 }),
   Activity.readNotification(previewId("notification", 0)),
   Activity.archiveNotification(previewId("notification", 1)),

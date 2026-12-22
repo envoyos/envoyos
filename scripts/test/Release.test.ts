@@ -573,7 +573,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       // TZ reads only IANA names. Intl alone would also accept an offset.
       for (const zone of ["+05:30", "Mars/Olympus"]) {
         yield* resolveEnvironment(project, Redacted.make({ ...defaults, OS_BACKUP_ZONE: zone })).pipe(
-          expectFailure({ _tag: "ConfigError" })
+          expectFailure({ _tag: "HostStateInvalid", file: ".env" })
         )
       }
 

@@ -5,7 +5,7 @@
  */
 import { secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Option, Path, Redacted, Stream } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { ChildProcess } from "effect/process"
 
 import { awaitDocker, docker } from "./Docker.ts"
 import { routingContainers } from "./DomainProxy.ts"

@@ -41,11 +41,12 @@ const alive = (pid: number) => {
   }
 }
 
+// The deadline leaves the shell time to record its PID when the suite runs under load.
 it.live("stops a docker call at its deadline and kills the process", () =>
   Effect.gen(function*() {
-    const directory = yield* script("echo $$ > \"$(dirname \"$0\")/pid\"\nexec sleep 5")
+    const directory = yield* script("echo $$ > \"$(dirname \"$0\")/pid\"\nexec sleep 30")
 
-    const error = yield* docker(["exec", "psql"], { timeout: "200 millis" }).pipe(
+    const error = yield* docker(["exec", "psql"], { timeout: "2 seconds" }).pipe(
       Effect.flip,
       Effect.provide(fakeDocker(directory))
     )

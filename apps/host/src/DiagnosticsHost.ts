@@ -131,7 +131,7 @@ export const setResources = Effect.fn("Agent.setResources")(
     ) return yield* new RecoveryRefused({ message: "Restore the matching deployment kit.", reason: "Mismatch" })
     const profile = signed.release.manifest.database
     const issue = poolProblem(profile, connections)
-    if (issue) return yield* new CapacityExceeded({ message: issue })
+    if (issue) return yield* issue
     const previous = yield* resourceLimits(path, profile)
     if (equalLimits(previous, next)) return
     if (!equalLimits(previous, expected)) {

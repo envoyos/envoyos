@@ -126,7 +126,8 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
 
       const host = yield* failure(["service", "--once"])
       assert.notStrictEqual(host.exitCode, 0)
-      assert.notInclude(host.stderr, "\n")
+      // A host precondition prints its sentence, then the next step on its own line.
+      assert.match(host.stderr, /^This directory is not an EnvoyOS installation\.\n[^\n]*envoyos install\.$/)
       assert.notInclude(host.stderr, "at ")
     }))
 

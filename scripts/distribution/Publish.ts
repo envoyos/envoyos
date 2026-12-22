@@ -5,7 +5,6 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { ReleaseRejected } from "@envoyos/host/HostError"
 import { channelOf, encodeRelease, type Release } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 
@@ -20,7 +19,7 @@ Effect.gen(function*() {
   const tag = "v" + version
   const channel = yield* Effect.fromOption(channelOf(version)).pipe(
     Effect.mapError(() =>
-      new ReleaseRejected({ message: "VERSION " + version + " is not a release version.", reason: "Version" })
+      new ReleaseRejected({ message: "VERSION " + version + " is not a release version.", reason: "Input" })
     )
   )
   const revision = yield* Config.NonEmptyString("GITHUB_SHA")

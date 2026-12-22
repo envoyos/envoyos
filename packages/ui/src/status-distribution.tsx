@@ -16,12 +16,12 @@ import { statusColor, type StatusKind } from "./status.tsx"
  * @since 0.0.1
  */
 export function StatusDistribution({ label, items, selected, toggle, level = 3 }: {
-  label: string
+  readonly label: string
   /** The label's heading level in the page outline. */
-  level?: 2 | 3 | 4
-  items: ReadonlyArray<{ name: string; kind: StatusKind; count: number }>
-  selected: ReadonlyArray<string>
-  toggle: (name: string) => void
+  readonly level?: 2 | 3 | 4
+  readonly items: ReadonlyArray<{ readonly name: string; readonly kind: StatusKind; readonly count: number }>
+  readonly selected: ReadonlyArray<string>
+  readonly toggle: (name: string) => void
 }) {
   const format = useFormat()
   const [highlight, setHighlight] = useState("")

@@ -281,7 +281,7 @@ type CheckableProps<T> = Omit<T, "className" | "children"> & {
   readonly icon?: ReactNode
 }
 
-function CheckboxMark({ elevated = false }: { elevated?: boolean }) {
+function CheckboxMark({ elevated = false }: { readonly elevated?: boolean }) {
   return (
     <span
       className={cn(
@@ -314,7 +314,7 @@ export function DropdownMenuCheckboxItem({
   children,
   icon,
   ...props
-}: CheckableProps<ComponentProps<typeof MenuCheckboxItemPrimitive>> & { indicator?: "start" | "end" }) {
+}: CheckableProps<ComponentProps<typeof MenuCheckboxItemPrimitive>> & { readonly indicator?: "start" | "end" }) {
   return (
     <MenuCheckboxItemPrimitive {...props} className={cn(itemBase, indicator === "start" && "ps-2!", className)}>
       {indicator === "start" && <CheckboxMark elevated />}
@@ -405,10 +405,10 @@ function focusMenuSearch(input: HTMLInputElement | null) {
  * @since 0.0.1
  */
 export function DropdownMenuSearch({ value, onChange, placeholder, shortcut }: {
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  shortcut?: string
+  readonly value: string
+  readonly onChange: (value: string) => void
+  readonly placeholder: string
+  readonly shortcut?: string
 }) {
   return (
     <label className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1.5 flex h-9 items-center gap-2 border-b-[0.5px] border-hairline bg-popover px-3.5 text-[13px] font-[450] tracking-normal">

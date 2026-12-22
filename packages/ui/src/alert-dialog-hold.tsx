@@ -218,6 +218,6 @@ export function AlertDialogHoldAction({
   )
 }
 
-function preventDefault(event: { preventDefault: () => void }) {
+function preventDefault(event: { readonly preventDefault: () => void }) {
   event.preventDefault()
 }

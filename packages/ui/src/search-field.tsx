@@ -47,8 +47,8 @@ export function InputClear({
  * @since 0.0.1
  */
 export function SearchField({ className, leading, trailing, ...props }: ComponentProps<typeof InputGroupInput> & {
-  leading?: ReactNode
-  trailing?: ReactNode
+  readonly leading?: ReactNode
+  readonly trailing?: ReactNode
 }) {
   const labels = useUiLabels()
 

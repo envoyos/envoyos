@@ -1,4 +1,5 @@
 import { previewBundle } from "@envoyos/preview/Vite"
+import { themeBoot } from "@envoyos/ui/theme-boot"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
@@ -40,6 +41,7 @@ export default defineConfig({
   envDir: false,
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
   plugins: [
+    themeBoot(),
     tailwindcss(),
     router(),
     viteReact(),

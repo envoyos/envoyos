@@ -11,7 +11,18 @@ import { cn } from "./lib/cn.ts"
 import { SegmentedControl, SegmentedControlItem } from "./segmented-control.tsx"
 import { useTheme } from "./theme-preference.ts"
 
-export { bindTheme, initializeTheme, THEME_BOOT_SCRIPT, type ThemePreference, useTheme } from "./theme-preference.ts"
+export {
+  bindTheme,
+  createThemeStore,
+  initializeTheme,
+  type ThemePreference,
+  type ThemeState,
+  type ThemeStore,
+  themeStore,
+  type ThemeStoreOptions,
+  useTheme,
+  workspaceTheme
+} from "./theme-preference.ts"
 
 const OPTIONS = [
   { value: "light", label: "Light", Icon: SunIcon },

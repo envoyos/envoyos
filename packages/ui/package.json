@@ -443,6 +443,11 @@
       "types": "./dist/theme.d.ts",
       "default": "./dist/theme.js"
     },
+    "./theme-boot": {
+      "workspace-source": "./src/theme-boot.ts",
+      "types": "./dist/theme-boot.d.ts",
+      "default": "./dist/theme-boot.js"
+    },
     "./theme-preference": {
       "workspace-source": "./src/theme-preference.ts",
       "types": "./dist/theme-preference.d.ts",

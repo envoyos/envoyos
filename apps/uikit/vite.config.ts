@@ -1,3 +1,4 @@
+import { themeBoot } from "@envoyos/ui/theme-boot"
 import tailwindcss from "@tailwindcss/vite"
 import viteReact from "@vitejs/plugin-react"
 import { defineConfig, parseSync, type Plugin } from "vite"
@@ -31,5 +32,5 @@ export default defineConfig(({ mode }) => ({
   build: { outDir: "dist/web", emptyOutDir: true },
   base: mode === "artifact" ? "./" : "/",
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
-  plugins: [pageMetadata, tailwindcss(), viteReact()]
+  plugins: [pageMetadata, themeBoot(), tailwindcss(), viteReact()]
 }))

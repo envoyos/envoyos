@@ -20,10 +20,6 @@
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"UI kit","description":"Explore the workspace design system, compare light and dark themes and test accessible controls, icons, typography and motion in interactive examples.","applicationCategory":"ProductivityApplication","operatingSystem":"Web","image":"/assets/icon-512.png"}</script>
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1011" />
-    <!-- Applies the stored theme before first paint; mirrors THEME_BOOT_SCRIPT in @envoyos/ui/theme. -->
-    <script>
-      (()=>{try{var p=localStorage.getItem("workspace-theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light"}catch(e){}})()
-    </script>
   </head>
   <body>
     <div id="app"></div>

@@ -8,7 +8,8 @@ import { Schema } from "effect"
 
 /**
  * The manifest fields a background app adds: the `note.cleanup` job, and the `note.search` job behind the
- * `search_notes` MCP tool. The tool appears to the owner's MCP clients once the owner grants `mcp.tools`.
+ * `search_notes` operation it provides to MCP. The tool appears to the owner's MCP clients once the owner grants
+ * `mcp.tools`.
  * @internal
  */
 export const automationManifest = {
@@ -31,14 +32,17 @@ export const automationManifest = {
       concurrency: 4,
       input: Schema.Struct({ query: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)) }),
       output: Schema.Struct({ notes: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String })) }),
-      capabilities: ["mcp.tools", "notes.read"]
+      capabilities: ["notes.read"]
     })
   ],
-  tools: [{
+  provides: [{
     name: "search_notes",
+    version: 1,
     job: "note.search",
+    title: "Search notes",
     description: "Find the owner's private notes whose title contains the query.",
-    risk: "read" as const
+    risk: "read" as const,
+    audiences: ["mcp" as const]
   }]
 }
 

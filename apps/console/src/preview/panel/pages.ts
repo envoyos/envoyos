@@ -1,6 +1,7 @@
 /**
  * Every Console page for the panel's Go to list and the route test: one entry per page definition, grouped by
- * navigation section, plus each record page the world has a record for and the pages to review as another session.
+ * navigation section, plus each record page the world has a record for, the pages to review as another session and
+ * the not-found states.
  *
  * Each domain keeps its own block in `records` and `hints`. Add a record page by giving its page key a builder.
  * @stability unstable
@@ -9,6 +10,7 @@
 import type { Page as PreviewPage, PageList } from "@envoyos/preview/Pages"
 
 import { groups, type Page, pageDefinitions } from "../../features/shell/model/pages.ts"
+import { previewId } from "../ids.ts"
 import type { World } from "../world/World.ts"
 
 const pathOf = (page: Page) => pageDefinitions[page].path ?? "/" + page
@@ -159,6 +161,14 @@ export const pages: PageList<World> = (world) => [
       { label: "Overview as a guest", path: "/", session: "guest", hint: "A guest is refused the owner's pages." },
       { label: "Overview signed out", path: "/", session: "signedOut", hint: "Shows the sign-in screen." },
       { label: "Overview after the session expired", path: "/", session: "expired" }
+    ]
+  },
+  {
+    title: "Not found",
+    pages: [
+      // No world numbers its runs this high, so the server answers `Missing`.
+      { label: "A deleted run", path: "/runs/" + previewId("run", 0xfffff), hint: "Shows the not-found state." },
+      { label: "An unknown page", path: "/no-such-page" }
     ]
   }
 ]

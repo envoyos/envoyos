@@ -29,7 +29,7 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-      bytes: 509952,
+      bytes: 513024,
       files: 14
     },
     {
@@ -46,8 +46,8 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
       route: "/",
       document: "index.html",
       modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 529408,
-      files: 15
+      bytes: 541696,
+      files: 16
     }
   ],
   share: [{ route: "/", document: "index.html", modules: ["src/features/share/share.ts"], bytes: 200704, files: 3 }],

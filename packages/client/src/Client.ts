@@ -4,20 +4,23 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { workspaceGroup } from "@envoyos/api/Workspace"
+import { workspaceGroup } from "@envoyos/api/Settings"
 import { credentials } from "@envoyos/sdk/Client"
 import { HttpClient, HttpClientRequest } from "effect/http"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
+
+import * as Endpoint from "./Endpoint.ts"
 
 /**
- * Reads settings and searches through the authenticated application prefix.
+ * Reads settings and searches through the authenticated application prefix. The callers come from
+ * `@envoyos/client/Endpoint`, so a screen that reads its settings does not load `HttpApiClient`. Requires an
+ * `HttpClient`.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
 export const workspaceClient = (baseUrl: string | URL, csrf?: string) =>
-  HttpApiClient.fromGroup(workspaceGroup("workspace"), {
+  Endpoint.group(workspaceGroup("workspace"), {
     baseUrl,
     transformClient: csrf ? authenticated(csrf) : credentials
   })

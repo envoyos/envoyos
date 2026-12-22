@@ -5,13 +5,8 @@
  * @since 0.0.1
  */
 import { SessionActor } from "@envoyos/api/Security"
-import {
-  publicSearch,
-  systemSettings,
-  workspaceGroup,
-  workspaceMaintenance,
-  workspaceSearch
-} from "@envoyos/api/Workspace"
+import { publicSearch, systemSettings, workspaceGroup, workspaceSearch } from "@envoyos/api/Settings"
+import { workspaceMaintenance } from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"

@@ -24,7 +24,7 @@ export const mountLive = Effect.fnUntraced(function*(baseUrl: URL, app: string, 
   document.querySelector("article")!.append(view)
 
   const client = yield* makeClient(baseUrl)
-  const workspace = yield* workspaceClient(baseUrl)
+  const workspace = workspaceClient(baseUrl)
   const changes = subscribe({
     baseUrl,
     app,

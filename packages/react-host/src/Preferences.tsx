@@ -59,7 +59,7 @@ const exchange = Effect.fnUntraced(
     if (!connection || connection._tag === "Live" && !connection.csrf) return yield* new Unavailable()
 
     const base = connectionOrigin(connection) + "/system"
-    const client = yield* workspaceClient(base, connection._tag === "Live" ? connection.csrf : undefined)
+    const client = workspaceClient(base, connection._tag === "Live" ? connection.csrf : undefined)
     const read = Effect.gen(function*() {
       const record = yield* client.read({ params })
       const current = yield* Schema.decodeUnknownEffect(documentSchema)(record.value)

@@ -67,6 +67,9 @@ export function OpenApiDialog(
   const [oauth, setOauth] = useState<typeof importApi.Type>()
   const [useOAuth, setUseOAuth] = useState(true)
   const [grant, setGrant] = useState(false)
+  // The names the document suggests. `useForm` resets an untouched form to changed defaults on render, so they live
+  // here rather than only in `form.reset`.
+  const [defaults, setDefaults] = useState<OpenApiImportValues>({ label: "", namespace: "", secret: "" })
   const routes = review?.routes ?? []
   const auth = [...new Set(routes.filter((r) => selected.includes(r.id) && r.auth).map((r) => r.auth))]
   const chosen = routes.filter((r) => selected.includes(r.id))
@@ -75,7 +78,7 @@ export function OpenApiDialog(
   const keyed = auth.length === 1 && !signIn
   const schema = review ? openApiImportForm({ ...review, selected }, keyed) : OpenApiImportValues
   const form = useForm({
-    defaultValues: { label: "", namespace: "", secret: "" } satisfies OpenApiImportValues,
+    defaultValues: defaults,
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value }) => {
       if (!review) return
@@ -122,12 +125,14 @@ export function OpenApiDialog(
     setReview({ ...inspected.success, document: doc, server: url })
     setSelected([])
     setError("")
-    form.reset({
+    const suggested = {
       label: title,
       namespace: requirement?.operations[0]?.split(".")[1] ??
         title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40),
       secret: ""
-    })
+    }
+    setDefaults(suggested)
+    form.reset(suggested)
   }
 
   if (grant) return <BindingDialog initialAccount={account} close={close} />

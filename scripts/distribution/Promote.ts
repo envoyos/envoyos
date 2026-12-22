@@ -9,13 +9,14 @@ import { decodeRelease } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 import { verify } from "node:crypto"
 
+import { releasePublicKey } from "./Publisher.ts"
 import { History, planRelease } from "./ReleasePlan.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { join } = yield* Path.Path
   const dir = yield* Config.NonEmptyString("RELEASE_DIR")
-  const key = yield* Config.NonEmptyString("RELEASE_PUBLIC_KEY")
+  const key = yield* releasePublicKey
   const version = yield* Config.NonEmptyString("VERSION")
   const revision = yield* Config.NonEmptyString("GITHUB_SHA")
   const history = yield* Schema.decodeEffect(History)(yield* fs.readFileString(join(dir, "history.json")))

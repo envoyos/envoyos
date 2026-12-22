@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
-import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
+import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from "node:crypto"
 
 /**
  * Signed release number with optional preview channel and zero-based build number.
@@ -100,8 +100,8 @@ export function compareVersions(left: string, right: string): number {
  * @category encoding
  * @since 0.0.1
  */
-export function encodeRelease(release: Release, privateKey: string): string {
-  const key = createPrivateKey(privateKey)
+export function encodeRelease(release: Release, privateKey: string | KeyObject): string {
+  const key = typeof privateKey === "string" ? createPrivateKey(privateKey) : privateKey
   if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 signing key")
 
   const bytes = Buffer.from(JSON.stringify(Schema.decodeSync(manifest)(release)))

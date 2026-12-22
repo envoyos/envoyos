@@ -6,10 +6,10 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { encodeRelease, type Release } from "@envoyos/host/Manifest"
-import { Config, Effect, FileSystem, Path, Redacted, Schema } from "effect"
-import { createPublicKey } from "node:crypto"
+import { Config, Effect, FileSystem, Path, Schema } from "effect"
 
 import { readPins } from "./Images.ts"
+import { releaseSigner } from "./Publisher.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -20,14 +20,7 @@ Effect.gen(function*() {
   const channel = version.includes("-beta.") ? "beta" : version.includes("-rc.") ? "rc" : "stable"
   const revision = yield* Config.NonEmptyString("GITHUB_SHA")
   const repository = yield* Config.NonEmptyString("GITHUB_REPOSITORY")
-  const key = yield* Config.Redacted("RELEASE_SIGNING_KEY")
-  const publicKey = yield* Effect.try({
-    try: () => createPublicKey(Redacted.value(key)).export({ type: "spki", format: "pem" }).toString(),
-    catch: () => "Invalid signing key"
-  })
-
-  const expected = yield* Config.NonEmptyString("RELEASE_PUBLIC_KEY")
-  if (expected.trim() !== publicKey.trim()) return yield* Effect.fail("Signing key mismatch")
+  const { key, pem } = yield* releaseSigner
   const migrations = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
     yield* fs.readFileString(join(output, "migrations.json"))
   )
@@ -58,7 +51,7 @@ Effect.gen(function*() {
     migrations
   }
 
-  const signed = yield* Effect.try(() => encodeRelease(release, Redacted.value(key)))
+  const signed = yield* Effect.try(() => encodeRelease(release, key))
 
   const template = yield* fs.readFileString("infrastructure/dokploy/compose.yaml")
   const images: Record<string, string> = release.images
@@ -68,5 +61,5 @@ Effect.gen(function*() {
   )
   yield* fs.writeFileString(join(output, "dokploy.yaml"), compose)
   yield* fs.writeFileString(join(output, channel + ".json"), signed)
-  yield* fs.writeFileString(join(output, "release.pub"), publicKey)
+  yield* fs.writeFileString(join(output, "release.pub"), pem)
 }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)

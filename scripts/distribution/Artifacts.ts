@@ -5,24 +5,17 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Config, Effect, FileSystem, Path, Redacted } from "effect"
-import { createPrivateKey, createPublicKey, sign } from "node:crypto"
+import { Config, Effect, FileSystem, Path } from "effect"
+import { sign } from "node:crypto"
 
-import { publisher } from "./Publisher.ts"
+import { publisher, releaseSigner } from "./Publisher.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { join } = yield* Path.Path
   const dir = yield* Config.NonEmptyString("RELEASE_DIR")
-  const { installer, pem, repository, version } = yield* publisher
-  const secret = yield* Config.Redacted("RELEASE_SIGNING_KEY")
-  const key = yield* Effect.try({
-    try: () => createPrivateKey(Redacted.value(secret)),
-    catch: () => "Invalid signing key."
-  })
-  if (createPublicKey(key).export({ type: "spki", format: "pem" }).toString() !== pem) {
-    return yield* Effect.fail("RELEASE_SIGNING_KEY does not match RELEASE_PUBLIC_KEY.")
-  }
+  const { installer, repository, version } = yield* publisher
+  const { key } = yield* releaseSigner
 
   yield* fs.writeFileString(join(dir, "install.sh"), installer)
   const checksums = ["# envoyos " + version]

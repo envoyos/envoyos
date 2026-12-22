@@ -6,8 +6,10 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { WallpaperCatalog } from "@envoyos/protocol/WallpaperArchive"
-import { Config, Effect, FileSystem, Redacted, Schema } from "effect"
-import { createPrivateKey, createPublicKey, sign } from "node:crypto"
+import { Effect, FileSystem, Schema } from "effect"
+import { sign } from "node:crypto"
+
+import { releaseSigner } from "./Publisher.ts"
 
 const directory = "apps/home/dist/wallpapers/"
 
@@ -28,19 +30,7 @@ Effect.gen(function*() {
     }
   }
 
-  const pem = yield* Config.NonEmptyString("RELEASE_PUBLIC_KEY")
-  const secret = yield* Config.Redacted("RELEASE_SIGNING_KEY")
-  const key = yield* Effect.try({
-    try: () => createPrivateKey(Redacted.value(secret)),
-    catch: () => "Invalid release signing key."
-  })
-
-  if (
-    key.asymmetricKeyType !== "ed25519" ||
-    createPublicKey(key).export({ type: "spki", format: "pem" }).trim() !== pem.trim()
-  ) {
-    return yield* Effect.fail("Set RELEASE_SIGNING_KEY to the Ed25519 key matching RELEASE_PUBLIC_KEY.")
-  }
+  const { key } = yield* releaseSigner
 
   const envelope = {
     payload: Buffer.from(bytes).toString("base64"),

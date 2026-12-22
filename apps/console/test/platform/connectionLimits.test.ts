@@ -1,3 +1,6 @@
+/**
+ * Tests the resource limits form of a managed app against the available capacity.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

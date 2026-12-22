@@ -73,6 +73,7 @@ const choices: ReadonlyArray<
     ]
   }
 ]
+
 const modes = { environment: "Deployment defaults", managed: "Managed in Console", disabled: "Off" }
 
 const consequences: Record<Provider, string> = {
@@ -106,6 +107,7 @@ function CredentialsForm({ choice, target, managed, amazon, setAmazon, disabled,
   send: (mode: "apply" | "test", fields: Record<string, string>, keep: ReadonlyArray<string>) => void
 }) {
   const schema = useMemo(() => providerCredentialsForm(choice.id, { managed, amazon }), [choice.id, managed, amazon])
+
   const bucketTarget = choice.id === "r2" || choice.id === "backup"
   const defaultValues: Record<string, string> = {
     account: target?.endpoint.slice(8, 40) ?? "",
@@ -221,18 +223,23 @@ function CredentialsForm({ choice, target, managed, amazon, setAmazon, disabled,
   )
 }
 
-/** @internal */
+/**
+ * Lists the object storage, backup, Telegram and Axiom providers with their status, and edits, tests or disables one.
+ * @internal
+ */
 export function ProviderSettings({ status, send, disabled, rows, history }: Props) {
   const format = useFormat()
   const now = Date.now()
   const [edit, select] = useState<
     { choice: typeof choices[number]; mode: "apply" | "disable" | "environment"; revision: number }
   >()
+  const [amazon, setAmazon] = useState(false)
+
   const selected = edit?.choice.id
   const target = selected === "backup" ? status.archive : selected === "r2" ? status.files : undefined
-  const [amazon, setAmazon] = useState(false)
   const service = { r2: "Object storage", backup: "Backups", telegram: "Telegram", axiom: "Observability" }
   const apps = selected && rows.find((row) => row.name === service[selected])?.apps
+
   return (
     <section className="border-t pt-3">
       <h3 className="font-medium">Provider credentials</h3>
@@ -247,6 +254,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
         const prefix = "configuration " + id + " "
         const receipts = history.filter((row) => row.action.startsWith(prefix))
         const last = receipts.find((row) => row.phase === "complete" && / (apply|test)$/.test(row.action))
+
         return (
           <div key={id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0 grid gap-1 wrap-anywhere">

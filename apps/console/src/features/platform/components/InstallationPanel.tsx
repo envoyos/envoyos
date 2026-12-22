@@ -40,11 +40,14 @@ type Edit = typeof Change.Type
 function TestAccess({ app, operation, close }: { app: App; operation: string; close: () => void }) {
   const check = useWrite(simulateAccess(app.id))
   const [resource, setResource] = useState(app.slug)
+
   const decision = Option.getOrUndefined(AsyncResult.value(check.result))
   const { reset } = check
   const payload = decodeSimulation({ operation, resource: resource.trim() })
   const [attempted, attempt] = useState(false)
+
   const invalid = attempted && Option.isNone(payload)
+
   return (
     <Dialog
       open
@@ -116,8 +119,10 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
   const { notify } = useScreen()
   const write = useWrite(changeInstallation(app.id))
   const [name, setName] = useState(app.name)
+
   const payload = decodeChange(change.action === "rename" ? { ...change, name: name.trim() } : change)
   const [attempted, attempt] = useState(false)
+
   const invalid = attempted && Option.isNone(payload)
   const [title, description] = {
     disable: [
@@ -142,6 +147,7 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
     write.reset()
     close()
   }
+
   return (
     <Dialog
       open
@@ -227,7 +233,9 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
 function Permissions({ app, review }: { app: App; review: (change: Edit) => void }) {
   const [grants, setGrants] = useState(app.grants)
   const [test, setTest] = useState("")
+
   const changed = app.optional.some((item) => grants.includes(item) !== app.grants.includes(item))
+
   return (
     <section className="grid min-w-0 gap-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -254,6 +262,7 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
         )}
         {[...app.required, ...app.optional].map((operation) => {
           const required = app.required.includes(operation)
+
           return (
             <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={operation}>
               <div className="mr-auto grid min-w-0 gap-1">
@@ -297,9 +306,11 @@ function Permissions({ app, review }: { app: App; review: (change: Edit) => void
 export function InstallationPanel({ app }: { app: App }) {
   const format = useFormat()
   const [change, setChange] = useState<Edit>()
+
   const { status, revision } = app
   const active = status === "active"
   const editable = active || status === "disabled"
+
   return (
     <>
       <section className="min-w-0 divide-y divide-hairline rounded-lg border border-hairline">

@@ -18,12 +18,17 @@ function destinations(origins?: ReadonlyArray<string>) {
   return "Publisher expects " + origins.join(", ") + ". The container can also reach other destinations."
 }
 
-/** @internal */
+/**
+ * Shows an install plan's signed publisher claims apart from the limits the managed host enforces.
+ * @internal
+ */
 export function TrustReview({ plan }: { plan: typeof Review.Type }) {
   const format = useFormat()
+
   const added = plan.grants.filter((permission) => !plan.previous.includes(permission))
   const removed = plan.previous.filter((permission) => !plan.grants.includes(permission))
   const site = plan.connections === 0
+
   return (
     <section aria-label="Installation details" className="grid min-w-0 gap-3 wrap-anywhere">
       <p className="font-medium">{plan.origin}</p>

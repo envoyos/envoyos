@@ -52,5 +52,6 @@ export function MachineName({ row }: { row: NamedMachine }) {
  */
 export function ApplicationLabel({ row }: { row: ApplicationRow }) {
   const { href } = useScreen()
+
   return <ApplicationIdentity app={row} detail={href("applications", row.id)} />
 }

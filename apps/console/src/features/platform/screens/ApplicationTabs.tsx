@@ -61,9 +61,11 @@ function Activity({ atom, page }: {
 
 function Machines({ app }: { app: string }) {
   const { href } = useScreen()
+
   const atom = applicationMachinesAtom(app)
   const result = useAtomValue(atom)
   const retry = useAtomRefresh(atom)
+
   const machines: ReadonlyArray<Machine> = Option.getOrElse(AsyncResult.value(result), () => [])
   const rows = useMachineRows(machines)
 
@@ -89,6 +91,7 @@ function Machines({ app }: { app: string }) {
 export function ApplicationOverviewTab() {
   const app = useApplication()
   if (!app) return null
+
   const { installation } = app
   const id = policyId(app)
 
@@ -127,6 +130,7 @@ function HostRelease() {
     onSome: (releases) => releases[0]
   })
   if (!release) return <span>Unavailable</span>
+
   const version = release.version.replace(/^v/, "")
   const { revision } = release
 
@@ -169,6 +173,7 @@ export function ApplicationDeploymentsTab() {
   const { href } = useScreen()
   const app = useApplication()
   if (!app) return null
+
   const { installation } = app
   const version = app.version?.replace(/^v/, "") ?? ""
   const capabilities = installation ? [] : app.capabilities
@@ -258,6 +263,7 @@ export function ApplicationSettingsTab() {
   const app = useApplication()
   if (!app) return null
   if (!app.installation) return <ApplicationAccess key={app.id} app={app} />
+
   const id: InstallationId = app.installation.id
 
   return (

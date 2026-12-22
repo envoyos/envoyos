@@ -5,7 +5,10 @@
  */
 import type { ReactNode } from "react"
 
-/** @internal */
+/**
+ * Lists label and value pairs as a description list.
+ * @internal
+ */
 export function Readings({ items }: { items: ReadonlyArray<readonly [string, ReactNode]> }) {
   return (
     <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,144px),1fr))] gap-x-5 gap-y-3 py-2 text-xs">

@@ -88,6 +88,7 @@ export const applicationSettingsForm = ({ fields, configured, publisher }: {
           if (clear[key]) return [[key, ""]]
 
           const value = values[key] ?? ""
+
           return value ? [[key, value]] : []
         }))
       ),

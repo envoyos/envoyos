@@ -1,3 +1,8 @@
+/**
+ * The releases reported by the running server.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useParams } from "@tanstack/react-router"
 
 import { QueryState } from "../../../components/QueryState.tsx"

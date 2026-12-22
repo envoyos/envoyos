@@ -24,8 +24,10 @@ export function WorkloadHistory({ runs, trace }: { runs: Workload["runs"]; trace
   const format = useFormat()
   const [failed, setFailed] = useState(false)
   if (!runs.length) return null
+
   const issues = runs.filter((item) => item.status === "failed" || item.status === "timed_out")
   const visible = failed && issues.length ? issues : runs
+
   return (
     <Dialog>
       <DialogTrigger size="sm" variant="secondary">

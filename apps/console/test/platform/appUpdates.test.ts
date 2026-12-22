@@ -1,3 +1,6 @@
+/**
+ * Tests the per-app update override form.
+ */
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 

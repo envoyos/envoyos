@@ -48,6 +48,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
   const write = useWrite(inviteGuest(app.id))
   const [visible, setVisible] = useState(false)
   const [review, setReview] = useState(false)
+
   const read = access.actions.filter(readsRecords)
   const schema = guestInviteForm(app.revision)
   const defaultValues: typeof GuestInviteValues.Encoded = {
@@ -57,6 +58,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
     days: "7",
     actions: read
   }
+
   const form = useForm({
     defaultValues,
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
@@ -66,6 +68,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
       void write.submit(Schema.decodeSync(schema)(value))
     }
   })
+
   const invitation = Option.getOrUndefined(AsyncResult.value(write.result))
 
   if (!read.length) return <p className="text-sm text-fg-muted">Enable a guest read permission to invite people.</p>
@@ -75,8 +78,10 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
       open={visible}
       onOpenChange={(open) => {
         if (write.pending) return
+
         setVisible(open)
         if (open) return
+
         write.reset()
         form.reset(defaultValues)
         setReview(false)

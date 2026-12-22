@@ -17,6 +17,7 @@ import type { ApplicationRow } from "../model/application.ts"
 export function ApplicationIdentity({ app, detail }: { app: ApplicationRow; detail?: string }) {
   const installed = app.installation
   const { host } = app
+
   return (
     <div className="flex min-w-0 max-w-full items-center gap-3">
       <AppMark app={app.id} large />

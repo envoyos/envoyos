@@ -27,7 +27,10 @@ const stages = {
   blocked: "Recovery blocked"
 } satisfies Record<Receipt["stage"], string>
 
-/** @internal */
+/**
+ * Shows a restore's stage and outcome, and offers `repair` when the restore needs it.
+ * @internal
+ */
 export function RestoreStatus({ receipt, disabled, repair }: {
   receipt: Receipt
   disabled: boolean
@@ -35,6 +38,7 @@ export function RestoreStatus({ receipt, disabled, repair }: {
 }) {
   const format = useFormat()
   const { href } = useScreen()
+
   const { slug, stage, scheduled, removed, suppressed, uncertain, quarantined } = receipt
   const active = restoreActive(stage)
   const blocked = stage === "blocked"

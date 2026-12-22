@@ -1,3 +1,8 @@
+/**
+ * One release reported by the running server: its version, readiness, revision and capabilities.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { buttonVariants } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -27,10 +32,13 @@ export function DeploymentScreen() {
   const { href } = useScreen()
   const { deploymentId } = useParams({ from: "/_app/deployments/$deploymentId" })
   const deployments = Option.getOrElse(AsyncResult.value(useAtomValue(deploymentsAtom)), () => [])
+
   const selected = deployments.find(({ id }) => id === deploymentId)
   if (!selected) return null
+
   const capabilities = selected.capabilities ?? []
   const version = selected.version.replace(/^v/, "")
+
   return (
     <section className="@container overflow-hidden rounded-xl border border-hairline">
       <header className="flex flex-wrap items-center justify-between gap-3 bg-panel/50 p-4">

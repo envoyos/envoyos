@@ -24,6 +24,7 @@ import type { MachineInspection } from "../model/machine.ts"
 export function MachineActivity({ machine }: { machine: MachineInspection }) {
   const format = useFormat()
   const { href } = useScreen()
+
   const { capacity: approved, advertised: reported, capabilities, attempts } = machine
   const expired = machine.expires !== null && machine.expires <= Date.now()
   const slots = machine.online && !machine.draining && !machine.revoked && !expired &&
@@ -37,6 +38,7 @@ export function MachineActivity({ machine }: { machine: MachineInspection }) {
     "col-start-1 row-start-2 text-xs tabular-nums text-fg-muted @min-[540px]:col-auto @min-[540px]:row-auto"
   const duration =
     "col-start-2 row-start-2 text-right text-xs tabular-nums text-fg-muted @min-[540px]:col-auto @min-[540px]:row-auto @min-[540px]:text-left"
+
   return (
     <div className="@container grid min-w-0 gap-4">
       <section className="overflow-hidden rounded-xl border border-hairline">

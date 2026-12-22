@@ -110,7 +110,9 @@ function PolicyForm({ policy, slugs, send, disabled }: {
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               >
-                {[1, 6, 12, 24].map((n) => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
+                {[1, 6, 12, 24].map((hours) => (
+                  <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>
+                ))}
               </NativeSelect>
             </Field>
           )}
@@ -165,12 +167,15 @@ function PolicyForm({ policy, slugs, send, disabled }: {
  */
 export function AppUpdates({ host, send, disabled }: Props) {
   const format = useFormat()
+
   const updates = host.updates
   if (!updates) return <p>Waiting for the first host inventory.</p>
+
   const { policy, scheduled, items, approval } = updates
   const eligible = items.filter((item) => !item.reason)
   const count = eligible.length
   const held = eligible.some((item) => restoring(host, item.id))
+
   return (
     <>
       <p>
@@ -194,7 +199,7 @@ export function AppUpdates({ host, send, disabled }: Props) {
                 action: "review",
                 source: "review:" + prior.digest,
                 grants: prior.grants,
-                label: new URL(app.origin).hostname.split(".")[0]!
+                label: new URL(app.origin).hostname.split(".")[0]
               })}
             >
               Review rollback to {prior.version}
@@ -215,6 +220,7 @@ export function AppUpdates({ host, send, disabled }: Props) {
       {updates.errors.map((message) => <p role="alert" key={message}>{message}</p>)}
       {items.map((item) => {
         const app = host.managed.find((row) => row.id === item.id)
+
         return (
           <div className="grid gap-1 border-t pt-3" key={item.id}>
             <strong>{humanize(item.slug)} {item.current} → {item.version}</strong>

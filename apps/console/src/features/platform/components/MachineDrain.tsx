@@ -35,6 +35,7 @@ function Drain({ machine, id }: { machine: Machine; id: DeviceId }) {
   const { notify } = useScreen()
   const write = useWrite(drainMachine(id))
   const [open, setOpen] = useState(false)
+
   const action = machineActions.drain.available(machine)
     ? machineActions.drain
     : machineActions.enable.available(machine)

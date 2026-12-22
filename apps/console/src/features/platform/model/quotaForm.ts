@@ -21,11 +21,13 @@ const places = 1e10
 export function gigabytes(value: number) {
   const fraction = Math.round((value % gigabyte) / gigabyte * places)
   const whole = Math.floor(value / gigabyte) + (fraction === places ? 1 : 0)
+
   return (whole + "." + String(fraction % places).padStart(10, "0")).replace(/\.?0+$/, "")
 }
 
 function toBytes(text: string) {
   const [whole, fraction = ""] = text.trim().split(".")
+
   return Number(whole) * gigabyte + Math.round(Number("0." + fraction) * gigabyte)
 }
 

@@ -57,6 +57,7 @@ function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since
       </section>
     )
   }
+
   return (
     <section
       aria-label="Resource metrics"
@@ -73,8 +74,11 @@ function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since
           measurementScope(row, since),
           ...unavailable
             ? []
-            : values.slice(1).map(([name, n]) => measurementName(name) + " " + measurementValue(name, n, format))
+            : values.slice(1).map(([name, reading]) =>
+              measurementName(name) + " " + measurementValue(name, reading, format)
+            )
         ].filter(Boolean).join(". ")
+
         return (
           <article key={row.name} className="flex min-w-0 flex-col rounded-xl border border-hairline bg-panel/40 p-4">
             <header className="flex items-center justify-between gap-2">

@@ -61,6 +61,7 @@ function AccessControls({ app, workload }: { app: string; workload: Workload }) 
   const { notify } = useScreen()
   const write = useWrite(setCapability(app))
   const [pending, setPending] = useState("")
+
   const items = permissions.filter(([key]) => workload.capabilities.includes(key))
   if (!items.length) return <p className="text-fg-muted">This app has no access settings.</p>
 
@@ -105,8 +106,10 @@ function QuotaDialog({ app, name, usage, close }: {
   const { notify } = useScreen()
   const write = useWrite(setQuota(app))
   const [previous] = useState(usage.limit)
+
   const minimum = usage.stored + usage.reserved
   const format = useFormat()
+
   const schema = quotaForm(minimum, format.bytes(minimum))
   const form = useForm({
     defaultValues: { limit: gigabytes(previous) },
@@ -188,6 +191,7 @@ function QuotaDialog({ app, name, usage, close }: {
 function StorageUsage({ app, name, usage }: { app: string; name: string; usage: Workload["storage"] }) {
   const format = useFormat()
   const [editing, setEditing] = useState(false)
+
   const { limit, reserved, stored } = usage
   const used = stored + reserved
   const available = Math.max(0, limit - used)
@@ -224,6 +228,7 @@ function Schedules({ app, workload, trace }: { app: string; workload: Workload; 
   const { notify } = useScreen()
   const change = useWrite(setSchedule(app))
   const [saving, setSaving] = useState("")
+
   const jobs = [...workload.schedules].sort((a, b) => (a.nextRun ?? Infinity) - (b.nextRun ?? Infinity))
 
   return (
@@ -310,6 +315,7 @@ function Resources({ app, name, workload, trace }: {
  */
 export function ApplicationResources({ app }: { app: ApplicationRow }) {
   const { href } = useScreen()
+
   const id = policyId(app)
   const trace = (key: string) => href("traces", key)
 

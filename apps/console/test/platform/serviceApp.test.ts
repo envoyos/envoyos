@@ -1,3 +1,6 @@
+/**
+ * Tests how Console names installed and static apps.
+ */
 import { assert, describe, it } from "@effect/vitest"
 import type { Installed } from "@envoyos/api/Installations"
 import { InstallationId } from "@envoyos/sdk/Identifiers"

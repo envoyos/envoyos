@@ -1,3 +1,6 @@
+/**
+ * Tests the descriptions of the runtime actions on a managed app.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { hostActionDescriptions } from "../../src/features/platform/model/hostActions.ts"

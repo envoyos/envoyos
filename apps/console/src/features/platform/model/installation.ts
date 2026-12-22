@@ -7,7 +7,10 @@ import type { Installed } from "@envoyos/api/Installations"
 import type { Agent, Managed } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
 
-/** @internal */
+/**
+ * The collection row for an installed app. An active app that fails its health check shows as unhealthy.
+ * @internal
+ */
 export function installationRow(app: typeof Installed.Type) {
   return {
     id: app.slug,
@@ -20,7 +23,10 @@ export function installationRow(app: typeof Installed.Type) {
   }
 }
 
-/** @internal */
+/**
+ * Whether the host is still restoring the app `id`.
+ * @internal
+ */
 export function restoring(host: typeof Agent.Type, id: string) {
   return host.restores?.some((row) => row.id === id && restoreActive(row.stage)) ?? false
 }

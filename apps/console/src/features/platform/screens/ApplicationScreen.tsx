@@ -75,6 +75,7 @@ function Application({ app }: { app: ApplicationRow }) {
     const link = selectedTab.current
     const nav = link?.parentElement
     if (!link || !nav) return
+
     const left = link.offsetLeft
     const right = left + link.offsetWidth
     if (left < nav.scrollLeft) nav.scrollLeft = left

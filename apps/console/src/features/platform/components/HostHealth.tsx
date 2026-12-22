@@ -40,12 +40,15 @@ function Resources(
   }
 ) {
   const format = useFormat()
+
   const schema = connectionLimitsForm({ minimum, allowance, current: expected })
+
   const form = useForm({
     defaultValues: connectionLimitsValues(expected),
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value }) => {
       if (disabled) return
+
       send({
         action: "resources",
         id: app.id,
@@ -138,11 +141,14 @@ function Resources(
  */
 export function HostHealth({ host, send, disabled }: Actions & { host: typeof Agent.Type }) {
   const format = useFormat()
+
   const snapshot = host.diagnostics
   if (!snapshot) return <p className="text-sm">Host diagnostics unavailable. Check the host service and PostgreSQL.</p>
+
   const { capacity, connections, containers, databases, incidents, apps } = snapshot
   const now = Date.now()
   const size = (mib: number) => format.bytes(mib * mebibyte)
+
   return (
     <section className="grid min-w-0 gap-3 text-sm" aria-label="Host health">
       <div>
@@ -198,7 +204,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         if (!app) return null
 
         const reason = diagnosis(sample, snapshot.sampledAt)
-        const db = databases.find((row) => row.workload === "app" && row.name === app.slug)
+        const database = databases.find((row) => row.workload === "app" && row.name === app.slug)
         const errors = logs?.filter((entry) => entry.level === "Error").length
 
         return (
@@ -212,10 +218,13 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
               items={[
                 ["CPU", app.cpu || undefined],
                 ["Memory", app.cpu ? app.memory : undefined],
-                ["Database size", db ? format.bytes(db.bytes) : app.static ? undefined : "Unavailable"],
+                ["Database size", database ? format.bytes(database.bytes) : app.static ? undefined : "Unavailable"],
                 [
                   "App connections",
-                  db && (db.limit === null ? db.runtimeSessions : db.runtimeSessions + " of " + db.limit)
+                  database &&
+                  (database.limit === null
+                    ? database.runtimeSessions
+                    : database.runtimeSessions + " of " + database.limit)
                 ]
               ]}
             />
@@ -391,8 +400,9 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
       </details>
       {apps.map(({ id, limits, profile }) => {
         const app = host.managed.find((item) => item.id === id)
-        const db = databases.find((row) => row.workload === "app" && row.name === app?.slug)
-        const allocated = Math.max(db?.limit ?? limits.connections, db?.runtimeSessions ?? 0)
+        const database = databases.find((row) => row.workload === "app" && row.name === app?.slug)
+        const allocated = Math.max(database?.limit ?? limits.connections, database?.runtimeSessions ?? 0)
+
         return app?.status === "active"
           ? (
             <Resources

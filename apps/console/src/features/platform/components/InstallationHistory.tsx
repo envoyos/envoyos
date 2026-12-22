@@ -11,6 +11,7 @@ import { DownloadIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
+
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { humanize } from "../../../lib/humanize.ts"
@@ -20,19 +21,24 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
   const [filter, setFilter] = useState("")
   const format = useFormat()
   const now = Date.now()
+
   const events = history.events.filter((event) =>
     [...Object.values(event), humanize(event.action)].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
   )
+
   function download() {
     const url = URL.createObjectURL(
       new Blob([JSON.stringify({ application: slug, ...history, events }, null, 2)], { type: "application/json" })
     )
+
     const anchor = document.createElement("a")
     anchor.href = url
     anchor.download = slug + "-audit.json"
     anchor.click()
+
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+
   return (
     <section className="grid min-w-0 gap-3">
       <header className="flex flex-wrap items-center gap-3">
@@ -49,7 +55,7 @@ function HistoryList({ history, slug }: { history: typeof History.Type; slug: st
           aria-label="Filter audit history"
           placeholder="Search events or people"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(event) => setFilter(event.target.value)}
         />
         <Button variant="secondary" size="sm" disabled={!events.length} onClick={download}>
           <DownloadIcon size={14} />Export JSON

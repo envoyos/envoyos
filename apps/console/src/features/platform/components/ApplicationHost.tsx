@@ -80,6 +80,7 @@ function ActionDialog({ app, action, send, disabled, close }: {
         configured={app.configured}
         onSubmit={(settings) => {
           if (disabled) return
+
           send({ ...target, action, settings })
           close()
         }}
@@ -142,6 +143,7 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
   const { origin } = useRouteContext({ from: "__root__" })
   const format = useFormat()
   const [action, choose] = useState<HostAction>()
+
   const { id, slug, status } = app
 
   const actions: Array<HostAction> = status === "removed"
@@ -216,6 +218,7 @@ function Approval(
   }
 ) {
   const [grants, setGrants] = useState(plan.optional.filter((key) => plan.grants.includes(key)))
+
   const changed = plan.optional.some((key) => grants.includes(key) !== plan.grants.includes(key))
   const decline = (
     <Button
@@ -279,6 +282,7 @@ function Approval(
             publisher={plan.official ? undefined : plan.publisher}
             onSubmit={(settings) => {
               if (disabled) return
+
               send({ action: "apply", approval: plan.approval, publisher: plan.publisher, settings })
             }}
           >
@@ -319,36 +323,46 @@ function Host(
   const [commandId, setCommandId] = useState("")
   const [error, setError] = useState("")
   const [label, setLabel] = useState("")
+
   const latest = host.history[0]
   const receipt = host.history.find((item) => item.id === pending)
   const busy = write.pending || !!pending || latest?.phase === "running"
   const offline = host.offline
+
   // A finished host request can change the installed apps, so the list refetches once it settles.
   useEffect(() => {
     if (!receipt || receipt.phase === "running") return
+
     setPending("")
     refreshApplications()
   }, [receipt, refreshApplications])
+
   const send: Send = (request) => {
     setError("")
+
     void write.submit(request).then((exit) => {
       if (exit._tag === "Failure") {
         setError(
           failureMessage(AsyncResult.fromExit(exit)) ??
             "Couldn’t queue this request. Refresh, check the host and sign in again if needed."
         )
+
         return
       }
+
       setCommandId(exit.value.id)
       setPending(exit.value.id)
       refresh()
     })
   }
+
   const plan = host.review
   const disabled = busy || offline || stale
+
   if (installationId) {
     const app = host.managed.find((item) => item.id === installationId)
     if (!app) return null
+
     const command = host.history.find((item) => item.id === commandId)
 
     return (
@@ -454,6 +468,7 @@ function Host(
                     return
                   }
                   if (file.size > 150000) return setError("Choose a signed release under 150 kB.")
+
                   void file.text().then((source) => send({ action: "review", source, label, grants: [] })).catch(() =>
                     setError("Couldn’t read this release.")
                   )
@@ -511,6 +526,7 @@ export function ApplicationHost({ updatesOnly = false, installationId }: {
 } = {}) {
   const result = useAtomValue(hostStatusAtom)
   const refresh = useAtomRefresh(hostStatusAtom)
+
   const host = Option.getOrUndefined(AsyncResult.value(result))
   if (host) {
     return (

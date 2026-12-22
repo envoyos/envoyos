@@ -9,7 +9,10 @@ import { Effect, FileSystem, Path, Redacted } from "effect"
 import { databaseUrl, type LocalApp } from "./Applications.ts"
 import { DevSetupInvalid } from "./DevError.ts"
 
-/** @internal The stop command needs the same network names even after the app directories are gone. */
+/**
+ * The live stack's internal networks. The stop command needs the same names after the app directories are gone.
+ * @internal
+ */
 export const networks = { frontend: { internal: true }, applications: { internal: true } }
 
 const system = ["home", "console", "share"]

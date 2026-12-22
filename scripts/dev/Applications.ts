@@ -266,7 +266,10 @@ COMMIT;`
   )
 })
 
-/** @internal Never advertise a failed startup as a healthy installation. */
+/**
+ * Fail when a local app container is not healthy, so a failed startup is never advertised as an installation.
+ * @internal
+ */
 export const checkStartup = Effect.fn("Dev.checkStartup")(function*(project: string, apps: ReadonlyArray<LocalApp>) {
   for (const { id, slug } of apps) {
     const container = project + "-app-" + slug + "-1"

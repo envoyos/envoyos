@@ -2,7 +2,8 @@ FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e63
 WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
-RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
+COPY infrastructure/pnpm.sh /usr/local/bin/install-pnpm
+RUN sh /usr/local/bin/install-pnpm
 COPY scripts/package.json scripts/
 COPY apps/host/package.json apps/host/
 COPY packages packages

@@ -29,7 +29,8 @@ COPY core/notifications/package.json core/notifications/
 COPY core/workflows/package.json core/workflows/
 COPY packages/client/package.json packages/client/
 COPY apps/server/package.json apps/server/
-RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
+COPY infrastructure/pnpm.sh /usr/local/bin/install-pnpm
+RUN sh /usr/local/bin/install-pnpm
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 
 FROM dependencies AS build

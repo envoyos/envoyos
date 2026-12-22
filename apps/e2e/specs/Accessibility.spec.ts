@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import { expect, type Page } from "@playwright/test"
+import { readFileSync } from "node:fs"
 
 import { environment } from "../fixtures/Environment.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
@@ -10,7 +11,17 @@ const { console: consoleOrigin, home, share } = previewOrigins
 const themes = ["light", "dark"] as const
 
 // The Console pages split into this many tests per theme, so Playwright's workers scan them in parallel.
-const shards = 6
+const shards = 4
+
+// Every Console page without a record parameter, read from the router's generated tree so a new page joins the scan.
+const routeTree = readFileSync(new URL("../../console/src/routeTree.gen.ts", import.meta.url), "utf8")
+const routes = routeTree.slice(routeTree.indexOf("fullPaths:"), routeTree.indexOf("fileRoutesByTo:"))
+const consolePages = [
+  ...new Set([...routes.matchAll(/"(\/[^"$]*)"/g)].map(([, path]) => path!.replace(/(.)\/$/, "$1")))
+]
+  // `/overview` redirects to `/`, which the list already has.
+  .filter((path) => path !== "/overview")
+  .sort()
 
 // Serious and critical WCAG 2.2 AA violations fail the scan. Minor and moderate ones are review items, not gates.
 async function scan(page: Page) {
@@ -49,30 +60,26 @@ async function violations(page: Page) {
   return scan(page)
 }
 
-// The Console's pages are the links in its navigation landmarks, read from the page so new pages join the scan.
-async function consolePages(page: Page) {
-  const paths = new Set<string>(["/"])
-  const read = async () => {
-    const links = page.getByRole("navigation").locator("a[href^=\"/\"]")
-    // The shell renders after the session opens, so an early read would find only the overview.
-    await expect(links.first(), page.url()).toBeVisible()
-    for (
-      const href of await links.evaluateAll((links) => links.map((link) => link.getAttribute("href")!))
-    ) paths.add(href.split("?")[0]!)
-  }
+// Moves to `path` the way a link in the app does, without reloading. A reload would rebuild the preview, which costs
+// about 20 times more than the route change, and the preview world stays the same in this tab either way.
+async function visit(page: Page, path: string) {
+  await page.locator("main").waitFor()
+  const [before, title] = await page.evaluate(() => [location.pathname, document.title])
+  if (path === before) return
 
-  await page.goto(consoleOrigin + "/?preview=household")
-  await read()
-  // A set visits what joins it while it is iterated, so this follows section links found on each page.
-  for (const path of paths) {
-    await page.goto(consoleOrigin + path + "?preview=household")
-    await read()
-  }
-
-  return [...paths].sort()
+  await page.evaluate((path) => {
+    const link = document.createElement("a")
+    link.href = path
+    document.querySelector("main")!.append(link)
+    link.click()
+    link.remove()
+  }, path)
+  // The URL changes before the route's code loads, and the old screen stays until then. Each page sets its own title
+  // once it renders, so the title says the new page is on screen.
+  await page.waitForFunction((title) => document.title !== title, title)
 }
 
-// `TEST_A11Y_PATHS` checks only the listed pages, which skips the walk while fixing a known failure.
+// `TEST_A11Y_PATHS` checks only the listed pages while fixing a known failure.
 const chosen = environment.accessibilityPaths.split(",").map((path) => path.trim()).filter(Boolean)
 
 for (const theme of themes) {
@@ -83,16 +90,12 @@ for (const theme of themes) {
     for (let shard = 0; shard < shards; shard++) {
       previewTest(
         "Console pages, part " + (shard + 1) + " of " + shards + ", have no serious accessibility violations",
-        async ({ page, liveRequests }) => {
-          previewTest.setTimeout(120_000)
-          liveRequests.allow(
-            consoleOrigin + "/search",
-            "The Console's search page shares its path with Core's search API, and the scan opens it as a document"
-          )
-          const paths = chosen.length ? chosen : await consolePages(page)
+        async ({ page }) => {
+          const paths = (chosen.length ? chosen : consolePages).filter((_, index) => index % shards === shard)
           const found: Array<string> = []
-          for (const path of paths.filter((_, index) => index % shards === shard)) {
-            await page.goto(consoleOrigin + path + "?preview=household")
+          await page.goto(consoleOrigin + "/?preview=household")
+          for (const path of paths) {
+            await visit(page, path)
             found.push(...await violations(page))
           }
           expect(found).toEqual([])

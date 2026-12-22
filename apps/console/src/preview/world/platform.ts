@@ -12,7 +12,7 @@ import { DeviceId, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
 import type { Served } from "../served.ts"
-import { digestOf, type Host, hostOf } from "./host.ts"
+import { digestOf, homeAddress, type Host, hostOf } from "./host.ts"
 import { dashboards } from "./installed.ts"
 
 /**
@@ -299,6 +299,21 @@ const installationOf = (cast: Cast, now: number): PlatformSlice["installation"] 
   }
 }
 
+// An app the host registers from its own configuration rather than installs. It has no installation, so the owner
+// assigns its model roles and may add new ones.
+const registeredOf = (cast: Cast): ReadonlyArray<Application> =>
+  cast.scenario === "household" || cast.scenario === "heavy"
+    ? [{
+      id: "analytics",
+      name: "Analytics",
+      host: "analytics." + homeAddress.domain,
+      proxy: false,
+      capabilities: ["web", "jobs"],
+      modelRoles: ["reports"],
+      commands: []
+    }]
+    : []
+
 /**
  * Build the platform slice from the cast.
  * @stability unstable
@@ -310,7 +325,7 @@ export const platform = (cast: Cast, now: number): PlatformSlice => {
 
   return {
     release: { version: platformVersion, revision: "preview", ready: true, capabilities: [] },
-    applications: [],
+    applications: registeredOf(cast),
     installed,
     audits: Object.fromEntries(
       installed.map((app, index) => [app.id, auditOf(app, now - (cast.platform.apps.length - index) * day)])

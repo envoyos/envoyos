@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client"
 
 import { useShareState } from "./features/share/hooks/useShareState.ts"
 import { ShareScreen } from "./features/share/screens/ShareScreen.tsx"
-import { Preview, scenarios } from "./preview/Preview.tsx"
+import { scenarios } from "./preview/scenarios.ts"
 
 initializeTheme()
 
@@ -24,7 +24,8 @@ function LiveShare({ fragment }: { fragment: string }) {
 }
 
 if (state) {
-  root.render(<Preview scenario={state} />)
+  // Recipients never need the preview, so it loads only when asked for.
+  void import("./preview/Preview.tsx").then(({ Preview }) => root.render(<Preview scenario={state} />))
 } else if (import.meta.env.DEV && location.hostname === "localhost") {
   root.render(
     <main className="grid min-h-dvh place-items-center">

@@ -4,28 +4,13 @@
  * @since 0.0.1
  */
 import { PreviewPanel } from "@envoyos/react-host/Preview"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import type { ShareActions } from "../features/share/hooks/useShareState.ts"
-import { uploadFailure } from "../features/share/model/presentation.ts"
+import { scanLimit, uploadFailure } from "../features/share/model/presentation.ts"
 import { type Grant, idleUpload, Item, type Progress, ShareState, Upload } from "../features/share/model/shareState.ts"
 import { ShareScreen } from "../features/share/screens/ShareScreen.tsx"
-
-/** @internal */
-export const scenarios = {
-  share: "Passphrase",
-  file: "Download",
-  text: "Text preview",
-  document: "Document review",
-  collection: "Collection",
-  drop: "Upload file",
-  uploading: "Upload progress",
-  unscannable: "File too large to scan",
-  upload: "Send text",
-  empty: "Empty collection",
-  expired: "Expired link",
-  retry: "Access check"
-} as const
+import { scenarios } from "./scenarios.ts"
 
 const notes = `Release checklist
 
@@ -112,11 +97,37 @@ export function Preview({ scenario }: { scenario: string }) {
   const [notice, setNotice] = useState<string | undefined>(
     scenario === "unscannable" ? uploadFailure("PayloadTooLarge") : undefined
   )
+  // The file the simulated upload is sending. The `uploading` scenario starts without one, so it holds still.
+  const [sending, setSending] = useState<File>()
+  const [cleared, setCleared] = useState(false)
   const upload = state._tag === "Uploading"
     ? Upload.Running({ progress: state.progress })
     : state._tag === "UploadPaused"
     ? Upload.Paused({ progress: state.progress })
+    : cleared
+    ? Upload.Idle({ discard: false, resume: false, cleared })
     : idleUpload
+
+  useEffect(() => {
+    if (!sending || state._tag !== "Uploading") return
+
+    const timer = window.setTimeout(() => {
+      const { grant, progress } = state
+      const transferred = progress.transferred + 4
+
+      if (transferred < progress.total) {
+        return setState(ShareState.Uploading({ grant, progress: { ...progress, transferred } }))
+      }
+
+      setSending(undefined)
+      setCleared(true)
+      setState(ShareState.Ready({ grant, item: Item.Drop(), loading: false }))
+      // The preview scans every file, as an installation with a scanner configured does.
+      setNotice(sending.size > scanLimit ? uploadFailure("PayloadTooLarge") : "Preview complete. No file was sent.")
+    }, 150)
+
+    return () => window.clearTimeout(timer)
+  }, [sending, state])
   const sent = (content: string) => {
     setNotice(content ? "Preview only. Nothing was sent." : undefined)
     return Promise.resolve(!!content)
@@ -136,7 +147,17 @@ export function Preview({ scenario }: { scenario: string }) {
     sendText: sent,
     comment: sent,
     chooseFile: () => setNotice(undefined),
-    sendFile: () => setNotice("Preview complete. No file was sent."),
+    sendFile: (file) => {
+      if (!("grant" in state)) return
+
+      setSending(file)
+      setCleared(false)
+      setNotice(undefined)
+      setState(ShareState.Uploading({
+        grant: state.grant,
+        progress: state._tag === "UploadPaused" ? state.progress : { phase: "uploading", transferred: 0, total: 100 }
+      }))
+    },
     pause: () => {
       if (state._tag === "Uploading") {
         setState(ShareState.UploadPaused({ grant: state.grant, progress: state.progress }))
@@ -152,7 +173,7 @@ export function Preview({ scenario }: { scenario: string }) {
         state={state}
         upload={upload}
         notice={notice}
-        busy={false}
+        busy={upload._tag === "Running"}
         concealed={false}
         actions={actions}
         links={{

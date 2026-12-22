@@ -111,10 +111,10 @@ const localDatabase = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const file = ".env.dev.local"
   if (!(yield* fs.exists(file))) {
-    yield* fs.writeFileString(file, \`COMPOSE_PROJECT_NAME=app-\${randomBytes(12).toString("hex")}\\nPOSTGRES_PASSWORD=\${randomBytes(32).toString("hex")}\\n\`, {
-      mode: 0o600,
-      flag: "wx"
-    })
+    const project = "COMPOSE_PROJECT_NAME=app-" + randomBytes(12).toString("hex")
+    const password = "POSTGRES_PASSWORD=" + randomBytes(32).toString("hex")
+
+    yield* fs.writeFileString(file, project + "\\n" + password + "\\n", { mode: 0o600, flag: "wx" })
   }
 
   const provider = yield* ConfigProvider.fromDotEnv({ path: file })
@@ -122,19 +122,26 @@ const localDatabase = Effect.gen(function*() {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const compose = ["compose", "--env-file", file]
   const env = { POSTGRES_PASSWORD: secret }
+
   const code = yield* spawner.exitCode(ChildProcess.make("docker", [...compose, "up", "-d", "--wait", "postgres"], {
-    env, extendEnv: true, stdout: "inherit", stderr: "inherit"
+    env,
+    extendEnv: true,
+    stdout: "inherit",
+    stderr: "inherit"
   }))
   if (code !== 0) return yield* Effect.fail("Check Docker Compose and run pnpm dev:logs.")
 
-  const endpoint = yield* spawner.string(ChildProcess.make("docker", [...compose, "port", "postgres", "5432"], {
-    env, extendEnv: true
+  const output = yield* spawner.string(ChildProcess.make("docker", [...compose, "port", "postgres", "5432"], {
+    env,
+    extendEnv: true
   }))
-  if (!/^127\\.0\\.0\\.1:\\d+$/.test(endpoint.trim())) return yield* Effect.fail("Postgres must bind to loopback.")
+  const endpoint = output.trim()
+  if (!/^127\\.0\\.0\\.1:\\d+$/.test(endpoint)) return yield* Effect.fail("Postgres must bind to loopback.")
 
-  yield* Console.log(\`PostgreSQL at \${endpoint.trim()}. Run pnpm dev:logs / dev:stop / dev:reset (deletes local data)\`)
+  yield* Console.log("PostgreSQL is at " + endpoint + ". Run pnpm dev:logs, pnpm dev:stop or pnpm dev:reset.")
+  yield* Console.log("pnpm dev:reset deletes the local database.")
 
-  return Redacted.make(\`postgresql://app:\${encodeURIComponent(Redacted.value(secret))}@\${endpoint.trim()}/app\`)
+  return Redacted.make("postgresql://app:" + encodeURIComponent(Redacted.value(secret)) + "@" + endpoint + "/app")
 })
 
 const dev = Effect.gen(function*() {
@@ -142,24 +149,36 @@ const dev = Effect.gen(function*() {
   const configured = yield* Config.option(Config.Redacted("DATABASE_URL"))
   const url = Option.isSome(configured) ? configured.value : yield* localDatabase
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const run = Effect.fnUntraced(function*(command: string, args: Array<string>, env: Record<string, string | Redacted.Redacted<string>>) {
+
+  const run = Effect.fnUntraced(function*(
+    command: string,
+    args: Array<string>,
+    env: Record<string, string | Redacted.Redacted<string>>
+  ) {
     const code = yield* spawner.exitCode(ChildProcess.make(command, args, {
-      env, extendEnv: true, stdout: "inherit", stderr: "inherit"
+      env,
+      extendEnv: true,
+      stdout: "inherit",
+      stderr: "inherit"
     }))
-    if (code !== 0) return yield* Effect.fail(\`\${command} exited with status \${code}\`)
+    if (code !== 0) return yield* Effect.fail(command + " exited with status " + code)
   })
 
-  yield* Console.log(\`Local API at http://127.0.0.1:\${port}/health. Ctrl+C stops the application.\`)
-  const api = run("node", ["--watch", "server/Main.ts"], {
-    HOST: "127.0.0.1", PORT: String(port), DATABASE_URL: url
-  })
-` + (headless ? "  yield* api" : `  const webPort = yield* Config.Port("WEB_PORT").pipe(Config.withDefault(5173))
+  yield* Console.log("Local API at http://127.0.0.1:" + port + "/health. Ctrl+C stops the application.")
+  const api = run("node", ["--watch", "server/Main.ts"], { HOST: "127.0.0.1", PORT: String(port), DATABASE_URL: url })
+` + (headless ?
+    `
+  yield* api
+` :
+    `  const webPort = yield* Config.Port("WEB_PORT").pipe(Config.withDefault(5173))
   const web = run("pnpm", ["exec", "vite", "web", "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
-    API_PORT: String(port), DATABASE_URL: ""
+    API_PORT: String(port),
+    DATABASE_URL: ""
   })
 
-  yield* Effect.raceFirst(api, web)`) + `
-})
+  yield* Effect.raceFirst(api, web)
+`) +
+  `})
 
 dev.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)
 `

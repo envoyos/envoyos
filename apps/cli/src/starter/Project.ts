@@ -10,9 +10,12 @@ import { Schema } from "effect"
 import { automationFiles, automationManifest } from "./Automation.ts"
 import { development, developmentFiles } from "./Development.ts"
 import { serverFiles } from "./Server.ts"
-import { webDependencies, webFiles } from "./Web.ts"
+import { webDependencies, webFiles } from "./web/Files.ts"
 
 const json = (value: object) => JSON.stringify(value, null, 2) + "\n"
+
+const sorted = (record: Record<string, string>) =>
+  Object.fromEntries(Object.entries(record).sort(([left], [right]) => left < right ? -1 : 1))
 
 /** @internal */
 export function project(
@@ -49,20 +52,18 @@ export function project(
     { onExcessProperty: "error" }
   )
 
+  const web = browser ? webDependencies(system, tool) : { dependencies: {}, devDependencies: {} }
   const packageJson = {
     name: id,
     version: decoded.version,
     private: true,
     type: "module",
-    packageManager: "pnpm@12.29.0",
-    engines: { node: ">=26.15.0 <27" },
     scripts: {
       ...tool ? { dev: "vite web --host 127.0.0.1" } : {
         dev: "node Dev.ts",
         "dev:logs": "docker compose --env-file .env.dev.local logs postgres",
         "dev:stop": "docker compose --env-file .env.dev.local down",
         "dev:reset": "docker compose --env-file .env.dev.local down --volumes",
-
         migrate: "node server/Migrate.ts",
         start: "node dist/server/Main.js"
       },
@@ -70,28 +71,21 @@ export function project(
       check: (browser ? "vite build web && " : "") + "tsc --noEmit && vitest run",
       build: (browser ? "vite build web && " : "") + "tsc -p tsconfig.server.json"
     },
-    dependencies: {
+    dependencies: sorted({
       ...tool ? {} : { "@effect/platform-node": "4.2.1", "@envoyos/runtime": platformVersion },
       "@envoyos/sdk": platformVersion,
       effect: "4.2.1",
-      ...(browser ?
-        {
-          ...tool ? {} : { "@effect/atom-react": "4.2.1", "@envoyos/react": platformVersion },
-          ...(system ? { "@envoyos/ui": platformVersion } : {}),
-          react: "19.3.1",
-          "react-dom": "19.3.1",
-          ...webDependencies
-        } :
-        {})
-    },
-    devDependencies: {
-      "@effect/vitest": "4.2.1",
-      ...tool ? {} : { "@envoyos/testing": platformVersion },
+      ...web.dependencies
+    }),
+    devDependencies: sorted({
       "@types/node": "26.6.12",
       typescript: "7.0.2",
       vitest: "5.1.2",
-      ...(browser ? { "@types/react": "19.3.3", "@types/react-dom": "19.3.0", vite: "8.4.2" } : {})
-    }
+      ...web.devDependencies
+    }),
+    // dprint keeps these after the dependencies.
+    packageManager: "pnpm@12.29.0",
+    engines: { node: ">=26.15.0 <27" }
   }
   const server = ["app.ts", "server/**/*.ts", "shared/**/*.ts"]
 
@@ -161,25 +155,24 @@ Save a note with the command below. Reuse the same operation UUID only for ident
 
     curl http://127.0.0.1:4100/api/notes --json '{"operation":"79e26fb2-7236-4581-80b5-41cb6536ce31","title":"First","content":"Hello"}'
 
-Import a UTF-8 text file in the browser or use the API above. Review reminders require an installed owner session and the optional notifications.send grant. Saving and exporting work without it.
+Review reminders require an installed owner session and the optional notifications.send grant. Saving and exporting work without it.
 By default only the owner sees private notes. Open a named shared list with /?workspace=family or /api/notes?workspace=family. Use the same name in the Console invitation. Shared names start with a lowercase letter, contain up to 48 lowercase letters, digits or hyphens, and cannot start with test-. Anyone granted that workspace can export its notes. Revoking access retains contributions.
 Sharing one note requires an installed owner session and the optional sharing.documents grant. Open Share on a private note. Review the title and text. Keep the current version or include later edits. Give the recipient the link and send any passphrase separately.
 Reopen Share to read comments and revoke a link. Deleting the note stops access. Recipients keep any copies they saved.
-Testers get a separate example list. Revoking access blocks reads and writes. The app removes test data hourly after the original expiry, or on the next start. Only owners can send reminders.
+Testers get a separate example list. Revoking access blocks reads and writes. The app removes test data within an hour after the grant ends, or on the next start. Only owners can send reminders.
 Restart pnpm dev and read /api/notes. Download /api/archive before removal.
 Stop the database with pnpm dev:stop. Only pnpm dev:reset deletes the development volume.
 For schema changes append version 2 in server/Migrations.ts and restart twice.
 Production runs migrations separately with node dist/server/Migrate.js. Sign in via /auth/login.
 ${
   jobs
-    ? "Installed owner deletes enqueue note.cleanup in the same transaction. Check Console → Runs for execution history. Local and guest deletes clean up immediately."
+    ? "Installed owner deletes enqueue note.cleanup in the same transaction. Open Runs in Console for the history. Local and guest deletes clean up immediately.\n"
     : ""
-}
-`
+}`
 }
 Verify with pnpm check, envoyos app build and envoyos app release --dry-run.
 Build the image with docker build -t ${id}:local . after verification.
 `,
-    ...browser ? webFiles(name, system, tool, jobs) : {}
+    ...browser ? webFiles(id, name, system, tool, jobs) : {}
   } satisfies Record<string, string>
 }

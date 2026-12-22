@@ -1,0 +1,55 @@
+/**
+ * The generated `web/vite.config.ts`. A data app adds asset delivery, file routes and the local API proxy.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { imports } from "./Imports.ts"
+
+/** @internal */
+export const viteConfig = (tool: boolean) =>
+  imports([
+    !tool && "import { assetDelivery } from \"@envoyos/runtime/Server\"",
+    "import tailwindcss from \"@tailwindcss/vite\"",
+    !tool && "import { tanstackRouter } from \"@tanstack/router-plugin/vite\"",
+    "import react from \"@vitejs/plugin-react\"",
+    "import { defineConfig } from \"vite\""
+  ]) +
+  `
+// Server modules must never reach the browser bundle.
+const server = ["/@envoyos/runtime/", "/@effect/platform-node/", "/server/", "__vite-browser-external"]
+
+export default defineConfig({
+  envDir: false,
+  publicDir: false,
+  plugins: [${
+    tool ? "" : `
+    assetDelivery(),
+    tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),`
+  }
+    tailwindcss(),
+    react(),
+    {
+      name: "browser-boundary",
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== "chunk") continue
+
+          for (const file of Object.keys(chunk.modules)) {
+            if (file.startsWith("node:") || server.some((part) => file.includes(part))) {
+              this.error("Server import in browser bundle: " + file)
+            }
+          }
+        }
+      }
+    }
+  ],
+  server: {
+    host: "127.0.0.1",
+    strictPort: true${
+      tool ? "" : `,
+    proxy: { "/api": { target: "http://127.0.0.1:" + (process.env.API_PORT ?? "4100"), changeOrigin: false } }`
+    }
+  },
+  build: { outDir: "../dist/web", emptyOutDir: true }
+})
+`

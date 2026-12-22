@@ -14,7 +14,10 @@ import { reject } from "./Errors.ts"
 
 type Grant = NonNullable<typeof Profiles.profile.Type["roles"]>[number]
 
-/** @internal */
+/**
+ * Whether an application name is an installed application's ID rather than a built-in caller.
+ * @internal
+ */
 export const installed = Schema.is(Uuid)
 
 const validate = Effect.fnUntraced(function*(
@@ -46,7 +49,12 @@ const validate = Effect.fnUntraced(function*(
   }
 })
 
-/** @internal */
+/**
+ * Reads the intelligence role an installed application's manifest declares and locks the installation row for
+ * share. Fails with `Denied` when the application is not active, healthy and granted `intelligence.use`, or does not
+ * declare the role.
+ * @internal
+ */
 export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, role: string) {
   if (!Schema.is(InstallationId)(app)) return yield* reject("Denied")
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
@@ -62,7 +70,13 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
   return declaration
 })
 
-/** @internal */
+/**
+ * Checks a new profile revision against the owner's other profiles: no provider change under existing role
+ * grants, only applications the caller can reach, one profile per application role and, when enabled, a valid
+ * fallback for each grant.
+ * Fails with `Conflict`, `Denied` or `Invalid`.
+ * @internal
+ */
 export const validateRevision = Effect.fnUntraced(function*(
   tx: Transaction,
   apps: ReadonlyArray<string>,

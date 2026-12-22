@@ -16,6 +16,9 @@ const details = Schema.Struct({
 })
 
 /**
+ * Converts the usage block of a final Responses or Chat Completions body to billable counts. Missing cache and
+ * reasoning details count as zero.
+ *
  * @stability unstable
  * @category conversions
  * @since 0.0.1
@@ -24,6 +27,7 @@ export function counts(usage: ResponseUsage | ChatCompletionUsage, tools: number
   const responses = "input_tokens" in usage
   const input = responses ? usage.input_tokens_details : usage.prompt_tokens_details
   const output = responses ? usage.output_tokens_details : usage.completion_tokens_details
+
   return {
     input: responses ? usage.input_tokens : usage.prompt_tokens,
     output: responses ? usage.output_tokens : usage.completion_tokens,

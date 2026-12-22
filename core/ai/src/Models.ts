@@ -79,7 +79,11 @@ export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
   return yield* currentProfiles(yield* Database, principal.owner)
 })
 
-/** @internal */
+/**
+ * Lists the owner's current profile revisions in this deployment, by name, with an empty role list when none is
+ * set.
+ * @internal
+ */
 export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Database["Service"], owner: OwnerId) {
   const environment = yield* deployment
   const rows = yield* db.select().from(profiles).where(and(

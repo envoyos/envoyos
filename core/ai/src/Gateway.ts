@@ -22,7 +22,11 @@ import { validators } from "./generation/Structured.ts"
 import { access, type GatewayRequest, type Profile, resolve } from "./Models.ts"
 import { dispatch, prepare } from "./providers/Transport.ts"
 
-/** @internal */
+/**
+ * Whether a failed generation may have billed. Unknown, conflicting, interrupted and malformed outcomes are
+ * `unresolved`; other failures are `uncharged` unless the error already says otherwise.
+ * @internal
+ */
 export const chargeStatus = (error: AIError) =>
   error.charge ??
     (["Unknown", "Conflict", "Interrupted", "Malformed"].includes(error.reason)

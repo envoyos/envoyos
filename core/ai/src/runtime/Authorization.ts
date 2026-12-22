@@ -17,6 +17,8 @@ import { AIError, reject } from "../Errors.ts"
 import { access, type Profile, resolve } from "../Models.ts"
 
 /**
+ * The caller, application, role and model profile a turn was approved for. Every attempt must still match it.
+ *
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -29,6 +31,9 @@ export interface Binding {
 }
 
 /**
+ * Maps any authorization or ledger failure to an SDK `AiError`. The method says whether a budget or the dispatch
+ * refused the attempt; the description never names the profile or the cause.
+ *
  * @stability unstable
  * @category errors
  * @since 0.0.1
@@ -39,10 +44,16 @@ export const unavailable = (error: unknown) => AiError.make({
   reason: new AiError.InvalidRequestError({ description: "The model profile or budget is unavailable." })
 })
 
-/** @internal */
+/**
+ * Classifies a failed or interrupted attempt for the ledger. Rate limits and authentication failures settle at zero
+ * usage; everything else keeps the usage the provider reported.
+ *
+ * @internal
+ */
 export function failure(cause: Cause.Cause<AiError.AiError>) {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause))
   if (!error) return Cause.hasInterrupts(cause) ? "Interrupted" : "Unknown"
+
   switch (error.reason._tag) {
     case "RateLimitError":
     case "QuotaExhaustedError":
@@ -55,6 +66,11 @@ export function failure(cause: Cause.Cause<AiError.AiError>) {
 }
 
 /**
+ * Checks one SDK attempt against its turn's binding, reserves its full context in the budget ledger and returns the
+ * provider key with a `settle` function that records the attempt's final usage. Fails with `unavailable` when the
+ * request is malformed, the profile changed since the turn began, a required mode or tool is missing, the key is
+ * gone or the budget refuses the reservation.
+ *
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -84,11 +100,14 @@ export const authorize = Effect.fnUntraced(function*(
       vision = true
       return undefined
     }
+
     return value
   })
+
   if (!request.maxTokens || !Number.isSafeInteger(request.maxTokens) || request.maxTokens < 1 || !prompt) {
     return yield* reject("Denied")
   }
+
   const input = {
     profile: role,
     revision: selected.revision,
@@ -97,6 +116,7 @@ export const authorize = Effect.fnUntraced(function*(
     maxTokens: request.maxTokens
   }
   const [profile] = yield* resolve(principal, app, input, streaming)
+
   if (
     profile.name !== selected.name || profile.revision !== selected.revision ||
     profile.provider !== request.provider || profile.provider !== selected.provider ||
@@ -104,7 +124,9 @@ export const authorize = Effect.fnUntraced(function*(
     (vision && !profile.modes.includes("vision")) ||
     (request.structured && !profile.modes.includes("structured"))
   ) return yield* reject("Denied")
+
   const apiKey = yield* access(principal, profile)
+
   if (!apiKey) return yield* reject("Denied")
 
   const db = yield* Database

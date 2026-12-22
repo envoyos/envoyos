@@ -41,7 +41,7 @@ const options = Effect.fnUntraced(function*(get: Atom.FnContext, onProgress?: Up
 })
 
 /**
- * Send one file, or resume its saved checkpoint. Write `Atom.Interrupt` to pause.
+ * Send one file, or resume its saved checkpoint. To pause, set `uploadAtom` to `Paused`, then write `Atom.Interrupt`.
  * @stability unstable
  * @category atoms
  * @since 0.0.1
@@ -75,8 +75,7 @@ export const sendFileAtom = shareRuntime.fn<File>()(Effect.fnUntraced(function*(
               cleared: false
             })
           ))
-    }),
-    Effect.onInterrupt(() => Effect.sync(() => get.set(uploadAtom, Upload.Paused({ progress }))))
+    })
   )
 }))
 

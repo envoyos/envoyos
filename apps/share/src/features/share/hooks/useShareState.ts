@@ -222,7 +222,11 @@ export function useShareState(fragment: string): ShareView & { readonly actions:
       setAction(undefined)
       runSendFile(selected)
     },
-    pause: () => runSendFile(Atom.Interrupt),
+    pause: () => {
+      // Interrupting the write disposes its context, so its own interrupt handler cannot record the pause.
+      if (upload._tag === "Running") setUpload(Upload.Paused({ progress: upload.progress }))
+      runSendFile(Atom.Interrupt)
+    },
     discard: () => {
       setAction("discard")
       runDiscard()

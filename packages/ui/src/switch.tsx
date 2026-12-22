@@ -30,9 +30,10 @@ const thumb = cva(
   {
     variants: {
       size: {
-        sm: "size-2.5 group-data-checked/switch:translate-x-2",
-        md: "size-3.5 group-data-checked/switch:translate-x-2.5",
-        lg: "size-[22px] group-data-checked/switch:translate-x-[18px]"
+        // Right-to-left tracks start at the right, so the checked thumb moves left.
+        sm: "size-2.5 group-data-checked/switch:translate-x-2 rtl:group-data-checked/switch:-translate-x-2",
+        md: "size-3.5 group-data-checked/switch:translate-x-2.5 rtl:group-data-checked/switch:-translate-x-2.5",
+        lg: "size-[22px] group-data-checked/switch:translate-x-[18px] rtl:group-data-checked/switch:-translate-x-[18px]"
       }
     },
     defaultVariants: { size: "md" }

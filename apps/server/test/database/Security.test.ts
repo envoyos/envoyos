@@ -11,7 +11,7 @@ import { HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 
-import { ownerSession } from "../../src/platform/http/Security.ts"
+import { ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const api = HttpApi.make("security").add(

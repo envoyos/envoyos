@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto"
 
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
-import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { serverServices } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 

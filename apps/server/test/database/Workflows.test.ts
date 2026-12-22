@@ -31,7 +31,7 @@ import { wakes } from "../fixtures/Wakes.ts"
 
 import { management } from "../../src/modules/workflows/Http.ts"
 import { changeCapability, workloads } from "../../src/modules/workspace/Workloads.ts"
-import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseHourly, exerciseWorker } from "./InstalledJobs.ts"
 

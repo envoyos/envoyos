@@ -30,7 +30,7 @@ import { createServer } from "node:http"
 
 import { searchEmbedder } from "../../src/modules/ai/SearchEmbedder.ts"
 import { operations } from "../../src/modules/workspace/http.ts"
-import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { asMigrator } from "../fixtures/Migrator.ts"
 import { fixtureVector, receiver } from "../fixtures/Model.ts"
 import { configured, serverServices } from "../fixtures/ServerServices.ts"

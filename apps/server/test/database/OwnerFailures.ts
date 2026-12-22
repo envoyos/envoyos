@@ -14,7 +14,7 @@ import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { dashboardRoutes } from "../../src/modules/system/Dashboard.ts"
 import { ownerRoutes } from "../../src/modules/system/http.ts"
 import { installationRoutes } from "../../src/modules/system/Installations.ts"
-import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { Postgres } from "../setup/Postgres.ts"
 

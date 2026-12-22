@@ -39,7 +39,7 @@ import { randomUUID } from "node:crypto"
 import { suggestFilters } from "../../src/modules/ai/Filters.ts"
 import { intelligenceRoutes } from "../../src/modules/ai/Http.ts"
 import { designWidget } from "../../src/modules/ai/WidgetDesign.ts"
-import { ownerSession } from "../../src/platform/http/Security.ts"
+import { ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { receiver } from "../fixtures/Model.ts"
 import { Postgres } from "../setup/Postgres.ts"
 

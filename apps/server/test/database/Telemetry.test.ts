@@ -23,7 +23,7 @@ import { randomUUID } from "node:crypto"
 
 import { consumers } from "../../src/modules/events/Dispatch.ts"
 import { telemetryRoutes } from "../../src/modules/telemetry/Http.ts"
-import { ownerSession } from "../../src/platform/http/Security.ts"
+import { ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 

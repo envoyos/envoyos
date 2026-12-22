@@ -10,7 +10,8 @@ import { HttpBody, HttpClient, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import * as BrowserSession from "../../src/modules/identity/Middleware.ts"
-import { freshSignIn, ownerSession, signedRelay } from "../../src/platform/http/Security.ts"
+import { signedRelay } from "../../src/platform/http/security/Relay.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 
 const ok = Schema.Struct({ ok: Schema.Boolean })
 

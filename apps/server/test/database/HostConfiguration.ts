@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto"
 
 import { consumeDomainProof } from "../../src/modules/system/DomainAccess.ts"
 import { installationRoutes } from "../../src/modules/system/Installations.ts"
-import { freshSignIn, ownerSession } from "../../src/platform/http/Security.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"

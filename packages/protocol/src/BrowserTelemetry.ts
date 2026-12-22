@@ -49,7 +49,51 @@ export const location = Schema.Struct({
 export const traceId = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/))
 
 /**
- * A single measurement. Durations use milliseconds and CLS uses a unitless score.
+ * Upper bounds of the duration histogram buckets in milliseconds. The last bucket holds everything above them.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const durationBoundaries = [10, 25, 50, 100, 200, 500, 1000, 1800, 2500, 4000, 8000, 15000, 30000] as const
+
+/**
+ * The status class of a finished API request. `network` is a request that never got a response.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const requestStatus = Schema.Literals(["2xx", "3xx", "4xx", "5xx", "network"])
+
+/**
+ * An API route with identifiers replaced by `:id`, such as `GET /system/runs/:id`.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const requestRoute = Schema.String.check(
+  Schema.isPattern(/^(GET|POST|PUT|PATCH|DELETE) \/[A-Za-z0-9/:._-]{0,120}$/)
+)
+
+/**
+ * One histogram bucket: its index in `durationBoundaries`, the request count and the summed duration in
+ * milliseconds.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const requestBucket = Schema.Tuple([
+  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: durationBoundaries.length })),
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })),
+  Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 36000000000 }))
+])
+
+/**
+ * A single measurement. Durations use milliseconds and CLS uses a unitless score. `requests` is the histogram of one
+ * route and status class over one flush interval.
  *
  * @stability unstable
  * @category schemas
@@ -57,14 +101,15 @@ export const traceId = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/))
  */
 export const observation = Schema.Union([
   Schema.TaggedStruct("duration", {
-    operation: Schema.Literals(["TTFB", "LCP", "INP", "FCP", "load", "navigation", "api"]),
+    operation: Schema.Literals(["TTFB", "LCP", "INP", "FCP", "load", "navigation"]),
     value: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 3600000 }))
   }),
   Schema.TaggedStruct("shift", { value: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100 })) }),
   Schema.TaggedStruct("resource", {}),
-  Schema.TaggedStruct("api_failure", {
-    status: Schema.Literals(["network", "4xx", "5xx"]),
-    traceId: Schema.optionalKey(traceId)
+  Schema.TaggedStruct("requests", {
+    route: requestRoute,
+    status: requestStatus,
+    buckets: Schema.Array(requestBucket).check(Schema.isBetweenLength(1, durationBoundaries.length + 1))
   }),
   Schema.TaggedStruct("error", {
     type: errorType,

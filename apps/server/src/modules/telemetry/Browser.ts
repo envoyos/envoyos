@@ -5,23 +5,35 @@
  * @since 0.0.1
  */
 import { browserGroup } from "@envoyos/api/BrowserTelemetry"
-import type { observation } from "@envoyos/protocol/BrowserTelemetry"
+import { durationBoundaries, type observation } from "@envoyos/protocol/BrowserTelemetry"
 import { Conflict, RateLimited } from "@envoyos/sdk/Errors"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import { Clock, Effect, Metric, Option } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-const observe = Effect.fnUntraced(function*(app: string, event: typeof observation.Type) {
-  if (event._tag === "duration") {
-    return yield* Metric.update(
-      Metric.withAttributes(
-        Metric.histogram("platform_browser_duration_ms", {
-          boundaries: [10, 25, 50, 100, 200, 500, 1000, 1800, 2500, 4000, 8000, 15000, 30000]
-        }),
-        { app, operation: event.operation }
-      ),
-      event.value
+/**
+ * Record one observation from `app`. A `requests` histogram is replayed bucket by bucket at the bucket's mean, which
+ * keeps every bucket count and the total duration exact.
+ *
+ * @internal
+ */
+export const observe = Effect.fnUntraced(function*(app: string, event: typeof observation.Type) {
+  const duration = (attributes: Record<string, string>) =>
+    Metric.withAttributes(
+      Metric.histogram("platform_browser_duration_ms", { boundaries: durationBoundaries }),
+      { app, ...attributes }
     )
+
+  if (event._tag === "duration") return yield* Metric.update(duration({ operation: event.operation }), event.value)
+
+  if (event._tag === "requests") {
+    const metric = duration({ operation: "api", route: event.route, status: event.status })
+
+    for (const [, count, sum] of event.buckets) {
+      for (let index = 0; index < count; index++) yield* Metric.update(metric, sum / count)
+    }
+
+    return
   }
 
   if (event._tag === "shift") {
@@ -34,24 +46,16 @@ const observe = Effect.fnUntraced(function*(app: string, event: typeof observati
     )
   }
 
-  const status = event._tag === "api_failure" ? event.status : "error"
-
   yield* Metric.update(
     Metric.withAttributes(Metric.counter("platform_browser_events_total", { incremental: true }), {
       app,
       operation: event._tag,
-      status
+      status: "error"
     }),
     1
   )
 
   if (event._tag === "resource") return
-
-  if (event._tag === "api_failure") {
-    if (event.traceId) yield* Effect.annotateCurrentSpan("browser.trace_id", event.traceId)
-
-    return
-  }
 
   const reporter = yield* Effect.serviceOption(ErrorReporter)
 

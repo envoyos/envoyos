@@ -4,19 +4,20 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { observation, traceId } from "@envoyos/protocol/BrowserTelemetry"
-import { Effect, Exit, FiberSet, Schema } from "effect"
+import { observation } from "@envoyos/protocol/BrowserTelemetry"
+import { Effect, FiberSet, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { observeErrors } from "./Errors.ts"
 import { observePerformance } from "./Performance.ts"
+import type { Histograms } from "./Requests.ts"
 
 const valid = Schema.is(observation)
 
-const isTrace = Schema.is(traceId)
-
 /**
- * Install once per app scope. Pass the resulting client to the app API and the error callback to React.
+ * Install once per app scope. Request durations come from `requests`, which the app's API client records into with
+ * `Requests.observe`; every 5 seconds the open histograms become one `requests` observation per route and status
+ * class. Pass the error callback to React.
  *
  * @stability unstable
  * @category operations
@@ -25,7 +26,8 @@ const isTrace = Schema.is(traceId)
 export const install = Effect.fnUntraced(function*<E>(
   base: URL,
   revision: string,
-  session: Effect.Effect<{ readonly csrf: string }, E>
+  session: Effect.Effect<{ readonly csrf: string }, E>,
+  requests: Histograms
 ) {
   const transport = HttpClient.withScope(yield* HttpClient.HttpClient)
   const run = yield* FiberSet.makeRuntime<never, void, never>()
@@ -91,7 +93,13 @@ export const install = Effect.fnUntraced(function*<E>(
     if (event._tag === "error" || pending.length >= 16) flush()
   }
 
-  const timer = window.setInterval(flush, 5000)
+  function tick() {
+    for (const event of requests.drain()) emit(event)
+
+    flush()
+  }
+
+  const timer = window.setInterval(tick, 5000)
 
   yield* Effect.addFinalizer(() => Effect.sync(() => {
     listeners.abort()
@@ -104,7 +112,7 @@ export const install = Effect.fnUntraced(function*<E>(
 
   observePerformance(emit, signal)
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) flush()
+    if (document.hidden) tick()
   }, { signal })
 
   run(session.pipe(Effect.match({
@@ -118,29 +126,6 @@ export const install = Effect.fnUntraced(function*<E>(
     }
   })))
 
-  const client = HttpClient.transformResponse(yield* HttpClient.HttpClient, (request) => Effect.suspend(() => {
-    const started = performance.now()
-
-    return request.pipe(Effect.onExit((exit) => Effect.sync(() => {
-      emit({ _tag: "duration", operation: "api", value: performance.now() - started })
-
-      if (Exit.isFailure(exit)) {
-        if (!Exit.hasInterrupts(exit)) emit({ _tag: "api_failure", status: "network" })
-        return
-      }
-
-      if (exit.value.status < 400) return
-
-      const trace = exit.value.headers["x-trace-id"]
-
-      emit({
-        _tag: "api_failure",
-        status: exit.value.status < 500 ? "4xx" : "5xx",
-        ...isTrace(trace) ? { traceId: trace } : {}
-      })
-    })))
-  }))
-
   const navigation = (started: number) => {
     window.requestAnimationFrame(() => emit({
       _tag: "duration",
@@ -149,5 +134,5 @@ export const install = Effect.fnUntraced(function*<E>(
     }))
   }
 
-  return { client, capture, navigation, dropped: () => dropped }
+  return { capture, navigation, dropped: () => dropped }
 })

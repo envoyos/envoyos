@@ -6,6 +6,8 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { ArrowUpRightIcon } from "@envoyos/ui/icons"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
@@ -28,11 +30,12 @@ import type { MetricsPage } from "../model/metricsPage.ts"
  */
 export function MetricsScreen() {
   const { view, href } = useScreen()
-  const { identities } = useInstalledApps()
+  // Registered apps report traffic too, so every app gets a dashboard, not only installed ones.
+  const { applications } = useInstalledApps()
   const options = new Set([
     "",
     "system",
-    ...[...identities.values()].map(({ slug }) => slug),
+    ...Option.getOrElse(AsyncResult.value(applications), () => []).map(({ id }) => id),
     ...view.app?.split(",") ?? []
   ])
 

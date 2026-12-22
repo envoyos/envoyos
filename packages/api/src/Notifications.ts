@@ -174,3 +174,13 @@ export const pushGroup = <const App extends string>(app: App) =>
     OpenApi.Description,
     "Send the __Host-" + app + " session cookie, and x-csrf on POST."
   )
+
+/**
+ * Home's push registration under the system session, at `/system/notifications/push-key` and
+ * `/system/notifications/push`. Core records the request's `Origin` as the channel origin.
+ *
+ * @stability unstable
+ * @category groups
+ * @since 0.0.1
+ */
+export const systemPush = pushGroup("system").prefix("/system")

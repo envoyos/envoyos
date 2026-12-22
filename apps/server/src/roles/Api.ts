@@ -85,7 +85,8 @@ export const apiContract = (config: ServerConfig) => {
     webhookRoutes(ids),
     webhookRelayRoutes(ids),
     notifications(ids),
-    ...ids.map((app) => pushRegistration(ids, app)),
+    // Home registers its devices under the system surface.
+    ...[...ids, "system"].map((app) => pushRegistration(ids, app)),
     ...ids.map((app) => live(ids, app)),
     systemLiveRoutes(ids),
     ...ids.map(runRoutes),

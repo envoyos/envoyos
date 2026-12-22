@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { resolve } from "node:path"
-import { defineConfig, type Plugin } from "vite"
+import { build, defineConfig, type Plugin, type UserConfig } from "vite"
 
 // Packages run in frame documents loaded by URL, so they take the frame policy instead of inheriting Home's.
 const frames: Record<string, string> = {
@@ -35,6 +35,60 @@ const frameDocuments = (): Plugin => ({
   }
 })
 
+// The service worker must sit at the site root to cover every Home page, and the browser fetches it by a fixed URL, so it
+// is one classic script with no imports. It bundles on its own, so the page's chunks never share its modules.
+const serviceWorker = (): Plugin => {
+  let page: UserConfig = {}
+  let root = ""
+
+  const bundle = (mode: string) =>
+    build({
+      configFile: false,
+      envDir: false,
+      publicDir: false,
+      logLevel: "warn",
+      root,
+      mode,
+      ...page.resolve && { resolve: page.resolve },
+      build: {
+        write: false,
+        minify: mode === "production",
+        rolldownOptions: { input: resolve(root, "src/sw.ts"), output: { format: "iife", entryFileNames: "sw.js" } }
+      }
+    }).then((result) => {
+      const chunk =
+        (Array.isArray(result) ? result.flatMap((one) => one.output) : "output" in result ? result.output : [])
+          .find((file) => file.type === "chunk" && file.isEntry)
+      if (chunk?.type !== "chunk") throw new Error("The service worker bundle has no entry chunk")
+
+      return chunk.code
+    })
+
+  return {
+    name: "envoyos-service-worker",
+    config(config) {
+      page = config
+    },
+    configResolved(config) {
+      root = config.root
+    },
+    async generateBundle() {
+      this.emitFile({ type: "asset", fileName: "sw.js", source: await bundle("production") })
+    },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if ((request.url ?? "").split("?")[0] !== "/sw.js") return next()
+
+        bundle("development").then((source) => {
+          response.setHeader("content-type", "text/javascript; charset=utf-8")
+          response.setHeader("cache-control", "no-cache")
+          response.end(source)
+        }, next)
+      })
+    }
+  }
+}
+
 export default defineConfig({
   envDir: false,
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
@@ -44,6 +98,7 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
     viteReact(),
     frameDocuments(),
+    serviceWorker(),
     // The page's styles cover the preview and the frame documents are the page's alone, so the bundle needs only React.
     previewBundle({ entry: resolve(import.meta.dirname, "src/preview/root.tsx"), plugins: [viteReact()] })
   ],

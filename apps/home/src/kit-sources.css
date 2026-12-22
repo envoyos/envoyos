@@ -6,6 +6,7 @@
 @source "../../../packages/api/src/Identity.ts";
 @source "../../../packages/api/src/Installations.ts";
 @source "../../../packages/api/src/Intelligence.ts";
+@source "../../../packages/api/src/Notifications.ts";
 @source "../../../packages/api/src/Overview.ts";
 @source "../../../packages/api/src/Security.ts";
 @source "../../../packages/api/src/Settings.ts";

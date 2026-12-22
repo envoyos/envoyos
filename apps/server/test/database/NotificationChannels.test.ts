@@ -1,20 +1,106 @@
+import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, proof as csrfProof } from "@envoyos/identity/Sessions"
 import * as Channels from "@envoyos/notifications/Channels"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { deliver } from "@envoyos/notifications/Transport"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { sql } from "drizzle-orm"
-import { Effect, Fiber } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { Effect, Fiber, Layer, Option } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { randomUUID } from "node:crypto"
 
-import { call, origin } from "../fixtures/NotificationOwner.ts"
+import { PushSettings } from "../../src/config/PushSettings.ts"
+import { notifications, pushRegistration } from "../../src/modules/notifications/Http.ts"
+import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
+import { call, now, origin } from "../fixtures/NotificationOwner.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
+// Home's own registration routes and the channel list, behind the owner's system session.
+const homeServer = Effect.gen(function*() {
+  const { runtime } = yield* Postgres
+  const { services } = yield* receiver
+  const push = pushRegistration([], "system")
+  const owner = notifications([])
+
+  return HttpRouter.serve(
+    HttpApiBuilder.layer(HttpApi.make("workspace").add(push.group).add(owner.group)).pipe(
+      Layer.provide([push.layer, owner.layer]),
+      Layer.provide([ownerSession([]), freshSignIn])
+    ),
+    { disableListenLog: true, disableLogger: true }
+  ).pipe(
+    Layer.provide([
+      Layer.succeed(PushSettings, { publicKey: Option.some("public-key") }),
+      services
+    ]),
+    Layer.provideMerge(NodeHttpServer.layerTest),
+    Layer.provideMerge(runtime)
+  )
+})
+
 layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) => {
+  it.effect("registers this Home device for push as a verified channel under Home's origin", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const token = randomUUID()
+        const [family] = yield* db.insert(families).values({
+          subject: randomUUID(),
+          digest: randomUUID(),
+          kind: "owner",
+          verified: now,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+
+        const headers = {
+          host,
+          origin: "https://home.example.test",
+          cookie: appCookie("system") + "=" + token,
+          "x-csrf": csrfProof(token, "system")
+        }
+        const key = yield* client.execute(HttpClientRequest.get("/system/notifications/push-key", { headers }))
+        const registered = yield* client.execute(
+          HttpClientRequest.post("/system/notifications/push", { headers }).pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              label: "Home on this Mac",
+              destination: {
+                kind: "push",
+                device: "home-device-1",
+                endpoint: "https://fcm.googleapis.com/fcm/send/device-1",
+                keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) }
+              }
+            })
+          )
+        )
+        const listed = yield* client.execute(HttpClientRequest.get("/system/notifications/channels", { headers }))
+
+        assert.deepStrictEqual(yield* key.json, { publicKey: "public-key" })
+        assert.containsSubset(yield* registered.json, { verification: "verified" })
+        assert.containsSubset(yield* listed.json, [{
+          label: "Home on this Mac",
+          kind: "push",
+          origin: "https://home.example.test",
+          device: "home-device-1",
+          verified: now,
+          disabled: null
+        }])
+      }).pipe(Effect.provide(yield* homeServer))
+    }).pipe(Effect.scoped))
+
   it.effect("routes email and verified phone destinations through separate transports", () =>
     Effect.gen(function*() {
       const { forward, token, calls, mail } = yield* receiver

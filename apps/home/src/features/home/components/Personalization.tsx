@@ -1,5 +1,6 @@
 /**
- * The panel that edits desktop preferences for wallpapers, shortcuts and widgets.
+ * The panel that edits desktop preferences for wallpapers, shortcuts and widgets, and, for a signed-in owner, this
+ * device's notifications.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,7 +10,7 @@ import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-co
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch } from "@envoyos/ui/theme"
-import { useId, useState } from "react"
+import { lazy, Suspense, useId, useState } from "react"
 
 import { Volume } from "../../wallpapers/sound/Volume.tsx"
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
@@ -19,6 +20,13 @@ import { defaultScene } from "../model/gallery.ts"
 import { Picture } from "./Picture.tsx"
 import { WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
+
+// Only an owner who opens this section loads the push code.
+const DeviceNotifications = lazy(() =>
+  import("../../notifications/components/DeviceNotifications.tsx").then((module) => ({
+    default: module.DeviceNotifications
+  }))
+)
 
 function Choices(
   { name, options, value, change }: {
@@ -76,9 +84,10 @@ function Clock() {
 }
 /** @internal */
 export function Personalization(
-  { prefs: p, preview, board, openLibrary }: {
+  { prefs: p, preview, signedIn, board, openLibrary }: {
     prefs: ReturnType<typeof usePersonalization>
     preview: boolean
+    signedIn: boolean
     board: DesktopBoard
     openLibrary: () => void
   }
@@ -91,7 +100,9 @@ export function Personalization(
           name="Personalization"
           value={section}
           change={setSection}
-          options={["Wallpaper", "Desktop", "Widgets"]}
+          options={signedIn
+            ? ["Wallpaper", "Desktop", "Widgets", "Notifications"]
+            : ["Wallpaper", "Desktop", "Widgets"]}
         />
       </div>
       {section === "Wallpaper" && (
@@ -201,6 +212,11 @@ export function Personalization(
         </div>
       )}
       {section === "Widgets" && <WidgetSettings board={board} visible={p.widgets} toggleVisible={p.toggleWidgets} />}
+      {section === "Notifications" && (
+        <Suspense fallback={<p className="text-xs text-fg-muted" role="status">Loading notification settings…</p>}>
+          <DeviceNotifications />
+        </Suspense>
+      )}
     </div>
   )
 }

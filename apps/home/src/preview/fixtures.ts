@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { dashboard } from "@envoyos/api/Dashboard"
+import type { notifications, systemPush } from "@envoyos/api/Notifications"
 import type { DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Overview"
 import { previewOrigin } from "@envoyos/client/Connection"
 import type * as Testing from "@envoyos/preview/Testing"
@@ -96,5 +97,11 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
  */
 export const fixtures = {
   dashboard: { home },
-  dashboardBootstrap: { bootstrap: (world: World) => bootstrapFor(world, "owner") }
-} satisfies Testing.Fixtures<typeof dashboard | typeof dashboardBootstrap, World>
+  dashboardBootstrap: { bootstrap: (world: World) => bootstrapFor(world, "owner") },
+  notifications: { channels: (world: World) => world.notifications.channels },
+  // Any key works: the simulated device never reaches a push service.
+  "push:system": { key: (_: World) => ({ publicKey: "preview-vapid-public-key" }) }
+} satisfies Testing.Fixtures<
+  typeof dashboard | typeof dashboardBootstrap | typeof notifications | typeof systemPush,
+  World
+>

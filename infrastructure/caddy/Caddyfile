@@ -45,6 +45,11 @@
     header ?Cache-Control "no-cache"
     file_server
   }
+  # Home's service worker keeps a fixed root URL, so the browser revalidates it on every update check.
+  handle /sw.js {
+    header Cache-Control "no-cache"
+    file_server
+  }
   @navigation {
     method GET HEAD
     path_regexp ^/([^.]*)$

@@ -285,6 +285,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
                   openLibrary={() => show("wallpapers")}
                   prefs={personal}
                   preview={preview}
+                  signedIn={scope !== "local"}
                 />
               </Suspense>
             )}

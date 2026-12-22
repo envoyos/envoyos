@@ -16,9 +16,11 @@ import { AtomRegistry } from "effect/reactivity"
 
 import { homeAtom } from "../../src/atoms/home.ts"
 import { passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
+import { devicePushAtom, disablePushAtom, enablePushAtom } from "../../src/features/notifications/atoms/push.ts"
 import * as Account from "../../src/preview/actions/account.ts"
 import { notify, readAll, requestApproval, settleApproval } from "../../src/preview/actions/activity.ts"
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
+import { disableChannel, registerPush } from "../../src/preview/actions/notifications.ts"
 import { HomeApi } from "../../src/preview/api.ts"
 import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
 import { fixtures } from "../../src/preview/fixtures.ts"
@@ -26,6 +28,7 @@ import { actions, install, preview, store } from "../../src/preview/install.ts"
 import { pages } from "../../src/preview/panel/pages.ts"
 import { type Scenario, scenarios } from "../../src/preview/scenarios.ts"
 import { pairing, recoveryCodes } from "../../src/preview/world/account.ts"
+import { channelId } from "../../src/preview/world/notifications.ts"
 import { makeWorld, type World } from "../../src/preview/world/World.ts"
 
 const now = Date.UTC(2026, 11, 22, 9)
@@ -87,7 +90,10 @@ it.effect("replays every action to the same world", () =>
       Account.enter("setupBrowser"),
       Account.setUp("sam", "a-setup-password", "Home", null),
       Account.enter("restore"),
-      Account.restore("alex", "a-restored-password")
+      Account.restore("alex", "a-restored-password"),
+      registerPush(origin, "device-1", "Home on macOS"),
+      registerPush(origin, "device-1", "Home on macOS"),
+      disableChannel(channelId(2))
     ]
   }))
 
@@ -137,6 +143,48 @@ it.effect("signs in through the real account atoms with the scenario's passkey a
     const refused = yield* Effect.flip(AtomRegistry.getResult(registry, passwordAtom, { suspendOnWaiting: true }))
 
     assert.strictEqual(refused._tag, "Unauthorized")
+    vi.unstubAllGlobals()
+  }).pipe(
+    Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))
+
+it.effect("turns push on for this device through the real atoms, after the owner verifies again, and off", () =>
+  Effect.gen(function*() {
+    const registry = AtomRegistry.make()
+    yield* install(registry)
+
+    const saved = new Map<string, string>()
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value)
+    })
+    const write = (atom: typeof enablePushAtom) => {
+      registry.mount(atom)
+      registry.set(atom, undefined)
+
+      return AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true })
+    }
+    const state = () => AtomRegistry.getResult(registry, devicePushAtom, { suspendOnWaiting: true })
+
+    yield* Store.configure((current) => ({ ...current, session: "ownerStale" }))
+    assert.strictEqual((yield* Effect.flip(write(enablePushAtom)))._tag, "FreshSignInRequired")
+    assert.deepStrictEqual(yield* state(), { _tag: "Off" })
+
+    yield* Store.configure((current) => ({ ...current, session: "owner" }))
+    yield* write(enablePushAtom)
+    const on = yield* state()
+
+    assert.strictEqual(on._tag, "On")
+    assert.containsSubset(on, {
+      channel: { kind: "push", label: "Home on this browser", verified: now, disabled: null }
+    })
+
+    registry.mount(disablePushAtom)
+    registry.set(disablePushAtom, { channel: on._tag === "On" ? on.channel.id : undefined })
+    yield* AtomRegistry.getResult(registry, disablePushAtom, { suspendOnWaiting: true })
+
+    assert.deepStrictEqual(yield* state(), { _tag: "Off" })
+    assert.strictEqual((yield* Store.read<World>()).notifications.channels.at(-1)?.disabled, now)
     vi.unstubAllGlobals()
   }).pipe(
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))

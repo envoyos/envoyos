@@ -46,7 +46,9 @@ export const buildKit = Effect.tryPromise(() => build({
 // code. Phase 16 raised Home `/auth` by 2 KiB (typed terminal schemas) and Share by 2 KiB (browser telemetry). Phase 17
 // moved Home's API reads to endpoint callers, which left out the typed client and every API group: Home `/` fell by
 // 37 KiB and `/auth` by 4 KiB, which now loads two small protocol chunks of its own. Per-landing chunk groups and
-// inlined common chunks made every landing larger, so Home keeps the automatic chunks.
+// inlined common chunks made every landing larger, so Home keeps the automatic chunks. Phase 18 gave Home lazy push
+// settings, which read the channel contracts that sign-in reads for invitation mailboxes. Those contracts now sit in a
+// shared chunk of their own, so `/auth` loads the same code in one more file: 251 B more (23 December 2026).
 const landings = {
   home: [
     {
@@ -60,8 +62,8 @@ const landings = {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 306176,
-      files: 10
+      bytes: 307200,
+      files: 11
     }
   ],
   console: [

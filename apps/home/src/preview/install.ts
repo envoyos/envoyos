@@ -1,6 +1,6 @@
 /**
  * Home's preview for one tab: the store over the scenario's world, the in-page server, the software authenticator
- * with the scenario's passkeys, and the seams Home's registry reads. Nothing else in Home branches on preview.
+ * with the scenario's passkeys, a simulated push device, and the seams Home's registry reads. Nothing else in Home branches on preview.
  * @stability unstable
  * @since 0.0.1
  */
@@ -21,11 +21,14 @@ import type { AtomRegistry } from "effect/reactivity"
 import { credentialsAtom, identityTransportAtom } from "../features/account/atoms/identity.ts"
 import { isCreationOptions, isRequestOptions } from "../features/account/atoms/passkeys.ts"
 import { CeremonyCancelled, PasskeyRequired } from "../features/account/model/accountErrors.ts"
+import { pushDeviceAtom } from "../features/notifications/atoms/push.ts"
 import { accountActions } from "./actions/account.ts"
 import { activityActions } from "./actions/activity.ts"
 import { desktopActions } from "./actions/desktop.ts"
+import { notificationActions } from "./actions/notifications.ts"
 import { areaLabels, HomeApi } from "./api.ts"
 import { castOf } from "./cast.ts"
+import { previewPush } from "./device.ts"
 import { previewApp, type Scenario, scenarios } from "./scenarios.ts"
 import { sessions } from "./server/security.ts"
 import { server } from "./server/server.ts"
@@ -38,7 +41,7 @@ import { makeWorld } from "./world/World.ts"
  * @category actions
  * @since 0.0.1
  */
-export const actions = [...accountActions, ...desktopActions, ...activityActions]
+export const actions = [...accountActions, ...desktopActions, ...activityActions, ...notificationActions]
 
 /**
  * The store of `scenario`. A scenario with an owner starts signed in as the owner; a fresh install starts signed out.
@@ -92,8 +95,8 @@ export const preview = (
   ).pipe(Layer.provideMerge(store(scenario, options)))
 
 /**
- * Give Home's registry the preview's API connection, live stream, identity transport and passkey prompt, and return
- * what the panel needs.
+ * Give Home's registry the preview's API connection, live stream, identity transport, passkey prompt and push device,
+ * and return what the panel needs.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -107,6 +110,7 @@ export const install = Effect.fnUntraced(function*(registry: AtomRegistry.AtomRe
   registry.set(apiConnectionAtom, { _tag: "Preview", fetch })
   registry.set(liveSourceAtom, yield* Live.source)
   registry.set(identityTransportAtom, Endpoint.layerFetch(fetch))
+  registry.set(pushDeviceAtom, previewPush())
   const credentialJson = Effect.flatMap((credential: unknown) =>
     Schema.decodeUnknownEffect(Schema.Json)(credential).pipe(Effect.mapError(() => new PasskeyRequired()))
   )

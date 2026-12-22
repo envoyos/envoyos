@@ -14,36 +14,24 @@ import {
   DialogTrigger
 } from "@envoyos/ui/dialog"
 import { useFormat } from "@envoyos/ui/format-provider"
-import {
-  ArrowRightIcon,
-  BellIcon,
-  BotIcon,
-  InboxIcon,
-  MailIcon,
-  MessageCircleIcon,
-  MoonIcon,
-  SendIcon,
-  TestTubeIcon
-} from "@envoyos/ui/icons"
+import { ArrowRightIcon, BellIcon, BotIcon, InboxIcon, MoonIcon, SendIcon, TestTubeIcon } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
-import { Confirm } from "../../../components/Confirm.tsx"
 import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
-import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { channelsAtom, checkTelegram, disableChannel, inviteTelegram, testNotification } from "../atoms/channels.ts"
+import { channelsAtom, checkTelegram, inviteTelegram, testNotification } from "../atoms/channels.ts"
 import { preferencesAtom } from "../atoms/delivery.ts"
+import { ChannelRow } from "../components/ChannelRow.tsx"
 import { DeliveryRule } from "../components/DeliveryRule.tsx"
-import { AddEmailChannel, VerifyChannel } from "../components/EmailChannel.tsx"
+import { AddEmailChannel } from "../components/EmailChannel.tsx"
 import { NotificationsSkeleton } from "../components/SettingsSkeleton.tsx"
 import { type Channel, verifiedKinds } from "../model/channel.ts"
 import type { Preference } from "../model/deliveryRuleForm.ts"
 import { channelLabel } from "../model/schedule.ts"
-import { channelActions } from "../model/settingsActions.ts"
 
 const states = {
   unconfigured: "Add a Telegram bot in Services, then check the connection.",
@@ -131,78 +119,6 @@ function DeliveryCheck() {
   )
 }
 
-function ChannelIcon({ kind }: { kind: Channel["kind"] }) {
-  const Icon = kind === "email" ? MailIcon : kind === "telegram" ? SendIcon : MessageCircleIcon
-
-  return <Icon size={18} />
-}
-
-function DisableChannel({ channel, close }: { channel: Channel; close: () => void }) {
-  const { notify } = useScreen()
-  const disable = useWrite(disableChannel(channel.id))
-
-  const action = channelActions.disable
-
-  return (
-    <Confirm
-      title={action.label + "?"}
-      action={action.label}
-      danger={action.danger}
-      pending={disable.pending}
-      failure={disable.result._tag === "Failure" && !disable.pending
-        ? failureMessage(disable.result) ?? "Couldn’t disable the channel. Check your connection and try again."
-        : undefined}
-      onCancel={close}
-      onConfirm={() =>
-        void disable.submit().then((exit) => {
-          if (exit._tag !== "Success") return
-
-          notify(action.receipt)
-          close()
-        })}
-    >
-      <p className="wrap-anywhere">{channel.label}</p>
-      <p>Alerts stop going to this channel. Your inbox still receives them.</p>
-    </Confirm>
-  )
-}
-
-function ChannelRow({ channel }: { channel: Channel }) {
-  const [confirming, confirm] = useState(false)
-  const [verifying, verify] = useState(false)
-
-  return (
-    <article className="flex flex-wrap items-center gap-3 p-4">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
-        <ChannelIcon kind={channel.kind} />
-      </span>
-      <div className="min-w-0 flex-[1_1_7rem]">
-        <h3 className="font-medium wrap-anywhere">{channel.label}</h3>
-        <p className="mt-1 text-xs text-fg-muted">{channelLabel(channel.kind)}</p>
-      </div>
-      <Status
-        row={{
-          status: channel.disabled !== null
-            ? "Disabled"
-            : channel.verified !== null
-            ? "Verified"
-            : channel.kind === "telegram"
-            ? "Reconnect"
-            : "Pending verification"
-        }}
-      />
-      {channelActions.verify.available(channel) && (
-        <Button variant="secondary" size="sm" onClick={() => verify(true)}>{channelActions.verify.label}</Button>
-      )}
-      {channelActions.disable.available(channel) && (
-        <Button variant="ghost" size="sm" onClick={() => confirm(true)}>{channelActions.disable.label}</Button>
-      )}
-      {verifying && <VerifyChannel channel={channel} close={() => verify(false)} />}
-      {confirming && <DisableChannel channel={channel} close={() => confirm(false)} />}
-    </article>
-  )
-}
-
 function ConnectTelegram() {
   const { result, submit, reset } = useWrite(inviteTelegram)
   const format = useFormat()
@@ -253,8 +169,26 @@ function ConnectTelegram() {
   )
 }
 
+function PushDevices({ channels }: { channels: ReadonlyArray<Channel> }) {
+  return (
+    <section className="grid gap-3" aria-labelledby="push-devices">
+      <div className="grid gap-1">
+        <h2 id="push-devices" className="text-sm font-medium text-ink">Push devices</h2>
+        <p className="text-xs text-fg-muted">
+          Browsers that show alerts even when EnvoyOS is closed. Turn push on in Home, under Personalization, then
+          Notifications.
+        </p>
+      </div>
+      <div className="rounded-xl border border-hairline divide-y divide-hairline">
+        {channels.map((channel) => <ChannelRow key={channel.id} channel={channel} />)}
+        {!channels.length && <p className="p-4 text-fg-muted">No device receives push yet.</p>}
+      </div>
+    </section>
+  )
+}
+
 /**
- * The delivery channels, with the Inbox first, and the rules that route alerts to them.
+ * The delivery channels, with the Inbox first, then the push devices and the rules that route alerts to them.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -288,14 +222,17 @@ export function NotificationsScreen() {
                 </span>
                 <ArrowRightIcon size={16} className="text-fg-muted" />
               </a>
-              {channels.map((channel) => <ChannelRow key={channel.id} channel={channel} />)}
-              {!channels.length && (
+              {channels.filter((channel) => channel.kind !== "push").map((channel) => (
+                <ChannelRow key={channel.id} channel={channel} />
+              ))}
+              {!channels.some((channel) => channel.kind !== "push") && (
                 <p className="p-4 text-fg-muted">
                   Inbox still receives alerts. Connect a channel to receive copies outside Console.
                 </p>
               )}
             </div>
           </section>
+          <PushDevices channels={channels.filter((channel) => channel.kind === "push")} />
           <DeliverySummary verified={verifiedKinds(channels)} />
           <DeliveryCheck />
         </PageColumn>

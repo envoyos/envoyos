@@ -30,8 +30,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm circular
       - run: pnpm conventions
-      - name: Check the generated stacks
-        run: node --conditions=workspace-source scripts/bin.ts topology --check
+      - run: pnpm topology:check
       # tsc and tsrs stamp their build info with different compiler versions, so each keeps its own cache.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -109,6 +108,8 @@ jobs:
           docker compose \
             -f infrastructure/portable/compose.yaml \
             -f infrastructure/portable/valkey.yaml config --quiet --no-interpolate
+          docker compose -f infrastructure/dokploy/compose.yaml config --quiet --no-interpolate
+          sh scripts/test/BackupSlot.sh
           node scripts/dist/bin.js --version
   database:
     runs-on: ubuntu-latest

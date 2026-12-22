@@ -143,6 +143,23 @@ export const OwnerId = PrincipalId.pipe(Schema.brand("OwnerId"))
 export type OwnerId = typeof OwnerId.Type
 
 /**
+ * A guest the owner invited. Guests get a random UUID when they enrol a passkey. A `GuestId` is a `PrincipalId`, but
+ * not the other way round.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const GuestId = PrincipalId.pipe(Schema.brand("GuestId"))
+
+/**
+ * A decoded `GuestId`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type GuestId = typeof GuestId.Type
+
+/**
  * One durable job run. It stays fixed across retries.
  * @stability unstable
  * @category schemas

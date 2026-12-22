@@ -133,6 +133,7 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
           <DialogTitle>Review charge</DialogTitle>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
@@ -194,13 +195,9 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline py-4">
             <DialogClose disabled={settle.pending}>Cancel</DialogClose>
-            <form.Subscribe selector={(state) => state.canSubmit}>
-              {(canSubmit) => (
-                <Button type="submit" size="lg" loading={settle.pending} disabled={settle.pending || !canSubmit}>
-                  Confirm charge
-                </Button>
-              )}
-            </form.Subscribe>
+            <Button type="submit" size="lg" loading={settle.pending} disabled={settle.pending}>
+              Confirm charge
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

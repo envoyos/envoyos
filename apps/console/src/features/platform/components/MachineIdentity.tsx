@@ -93,6 +93,7 @@ export function MachineIdentity({ machine }: {
           <DialogTitle>Edit machine</DialogTitle>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
@@ -148,9 +149,7 @@ export function MachineIdentity({ machine }: {
           </DialogBody>
           <DialogFooter>
             <DialogClose size="md" variant="ghost">Cancel</DialogClose>
-            <form.Subscribe selector={(state) => state.canSubmit}>
-              {(canSubmit) => <Button type="submit" disabled={!canSubmit}>Save</Button>}
-            </form.Subscribe>
+            <Button type="submit">Save</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
@@ -42,6 +43,8 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
   const decision = Option.getOrUndefined(AsyncResult.value(check.result))
   const { reset } = check
   const payload = decodeSimulation({ operation, resource: resource.trim() })
+  const [attempted, attempt] = useState(false)
+  const invalid = attempted && Option.isNone(payload)
   return (
     <Dialog
       open
@@ -61,15 +64,17 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
+            attempt(true)
             if (Option.isSome(payload)) void check.submit(payload.value)
           }}
         >
           <DialogBody className="grid gap-3">
-            <label className="grid gap-2 text-left">
-              Resource<Input
-                required
+            <Field className="text-left" invalid={invalid}>
+              <FieldLabel>Resource</FieldLabel>
+              <Input
                 maxLength={256}
                 disabled={check.pending}
                 value={resource}
@@ -78,7 +83,8 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
                   setResource(event.target.value)
                 }}
               />
-            </label>
+              {invalid && <FieldError role="alert">Enter the resource to check.</FieldError>}
+            </Field>
             {decision && (
               <div role="status" className="grid gap-1 rounded-lg border border-hairline bg-field p-3 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -96,7 +102,7 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
           </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button variant="ghost" type="button" />}>Close</DialogClose>
-            <Button type="submit" loading={check.pending} disabled={Option.isNone(payload) || check.pending}>
+            <Button type="submit" loading={check.pending} disabled={check.pending}>
               Check access
             </Button>
           </DialogFooter>
@@ -111,6 +117,8 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
   const write = useWrite(changeInstallation(app.id))
   const [name, setName] = useState(app.name)
   const payload = decodeChange(change.action === "rename" ? { ...change, name: name.trim() } : change)
+  const [attempted, attempt] = useState(false)
+  const invalid = attempted && Option.isNone(payload)
   const [title, description] = {
     disable: [
       "Disable app",
@@ -147,8 +155,10 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
+            attempt(true)
             if (Option.isNone(payload)) return
 
             void write.submit(payload.value).then((exit) => {
@@ -161,15 +171,16 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
         >
           <DialogBody className="grid gap-3">
             {change.action === "rename" && (
-              <label className="grid gap-2 text-left">
-                Display name<Input
-                  required
+              <Field className="text-left" invalid={invalid}>
+                <FieldLabel>Display name</FieldLabel>
+                <Input
                   disabled={write.pending}
                   maxLength={128}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
-              </label>
+                {invalid && <FieldError role="alert">Enter a display name of up to 128 characters.</FieldError>}
+              </Field>
             )}
             {change.action === "grants" &&
               app.optional.filter((item) => app.grants.includes(item) !== change.grants.includes(item)).map((item) => (
@@ -201,8 +212,8 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
             <Button
               type="submit"
               loading={write.pending}
-              disabled={write.pending || Option.isNone(payload) ||
-                (payload.value.action === "rename" && payload.value.name === app.name)}
+              disabled={write.pending ||
+                (Option.isSome(payload) && payload.value.action === "rename" && payload.value.name === app.name)}
             >
               {change.action === "rename" ? "Save name" : title}
             </Button>

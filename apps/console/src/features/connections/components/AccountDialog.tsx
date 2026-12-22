@@ -193,6 +193,7 @@ function ProviderDialog(
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
@@ -229,7 +230,7 @@ function ProviderDialog(
                     <FieldLabel>Account name</FieldLabel>
                     <Input
                       maxLength={128}
-                      placeholder="Personal"
+                      placeholder="e.g. Personal"
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.currentTarget.value)}

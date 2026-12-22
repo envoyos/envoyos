@@ -78,8 +78,8 @@ export const applicationSettingsForm = ({ fields, configured, publisher }: {
       return !missing || { path: ["values", missing.key], issue: "Enter " + missing.label + "." }
     }),
     Schema.makeFilter((values) =>
-      publisher === undefined || values.publisher.trim() === publisher ||
-      { path: ["publisher"], issue: "The fingerprint doesn’t match this publisher." }
+      publisher === undefined || values.publisher === publisher ||
+      { path: ["publisher"], issue: "Enter the fingerprint exactly as the publisher shows it." }
     )
   ).pipe(
     Schema.decodeTo(Schema.Record(Schema.String, Schema.String), {

@@ -67,6 +67,7 @@ export function McpClientSetup({ request }: { request: string }) {
 
   return (
     <form
+      noValidate
       aria-label="Review MCP access"
       className="@container min-w-0"
       onSubmit={(event) => {

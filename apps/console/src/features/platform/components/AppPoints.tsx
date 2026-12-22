@@ -133,6 +133,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()

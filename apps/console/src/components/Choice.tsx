@@ -3,17 +3,19 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Field, FieldError } from "@envoyos/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
 /**
  * A select of stable values. `render` draws an option's id in the trigger and the list, in place of its name and icon.
- * An empty string is a real option when `options` lists it; otherwise an empty value shows the placeholder.
+ * An empty string is a real option when `options` lists it; otherwise an empty value shows the placeholder. `error`
+ * shows under the select and marks it invalid.
  * @internal
  */
 export function Choice(
-  { label, labelHidden = false, options, value, change, render, disabled = false, loading = false }: {
+  { label, labelHidden = false, options, value, change, render, disabled = false, loading = false, error }: {
     label: string
     /** The trigger keeps `label` as its accessible name, for a choice whose caller shows its own heading. */
     labelHidden?: boolean
@@ -23,6 +25,7 @@ export function Choice(
     render?: (id: string) => ReactNode
     disabled?: boolean
     loading?: boolean
+    error?: string | undefined
   }
 ) {
   const choices = options.map((option) => typeof option === "string" ? { id: option, name: option } : option)
@@ -67,9 +70,10 @@ export function Choice(
   if (labelHidden) return select
 
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <Field className="grid min-w-0 gap-1.5" invalid={!!error}>
       <span>{label}</span>
       {select}
-    </div>
+      {error && <FieldError role="alert">{error}</FieldError>}
+    </Field>
   )
 }

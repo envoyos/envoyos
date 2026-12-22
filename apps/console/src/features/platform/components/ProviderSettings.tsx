@@ -149,6 +149,7 @@ function CredentialsForm({ choice, target, managed, amazon, setAmazon, disabled,
 
   return (
     <form
+      noValidate
       autoComplete="off"
       onSubmit={(event) => {
         event.preventDefault()
@@ -357,6 +358,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
               ) :
               (
                 <form
+                  noValidate
                   onSubmit={(event) => {
                     event.preventDefault()
                     send({

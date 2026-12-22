@@ -116,6 +116,7 @@ export function ToolReleases() {
       </summary>
       <section className="grid min-w-0 gap-3 border-t border-hairline p-4">
         <form
+          noValidate
           className="grid gap-3"
           onSubmit={(event) => {
             event.preventDefault()
@@ -139,19 +140,15 @@ export function ToolReleases() {
               </Field>
             )}
           </form.Field>
-          <form.Subscribe selector={(state) => state.values.release.trim() === ""}>
-            {(empty) => (
-              <Button
-                type="submit"
-                className="justify-self-start"
-                variant="secondary"
-                loading={stage.pending}
-                disabled={stage.pending || empty}
-              >
-                Import for review
-              </Button>
-            )}
-          </form.Subscribe>
+          <Button
+            type="submit"
+            className="justify-self-start"
+            variant="secondary"
+            loading={stage.pending}
+            disabled={stage.pending}
+          >
+            Import for review
+          </Button>
         </form>
         {stage.result._tag === "Failure" && (
           <p role="alert">

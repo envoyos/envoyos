@@ -183,6 +183,7 @@ function AddProviderDialog({ close }: { close: () => void }) {
       close={close}
     >
       <form
+        noValidate
         className="flex min-h-0 flex-col"
         onSubmit={(event) => {
           event.preventDefault()
@@ -211,7 +212,7 @@ function AddProviderDialog({ close }: { close: () => void }) {
                 <FieldLabel>Connection name</FieldLabel>
                 <Input
                   maxLength={80}
-                  placeholder="Production"
+                  placeholder="e.g. Production"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
@@ -262,6 +263,7 @@ function RotateDialog({ connection, close }: { connection: Connection; close: ()
       close={close}
     >
       <form
+        noValidate
         className="flex min-h-0 flex-col"
         onSubmit={(event) => {
           event.preventDefault()

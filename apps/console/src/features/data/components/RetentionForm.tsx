@@ -144,7 +144,6 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
     }
   })
   const draft = useStore(form.store, (state) => state.values)
-  const valid = useStore(form.store, (state) => state.canSubmit)
   const clean = samePolicy(draft, basis.draft)
 
   function follow() {
@@ -163,6 +162,7 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
 
   return (
     <form
+      noValidate
       className="grid max-w-[840px] gap-5 px-3 py-4 @min-[720px]:px-[22px]"
       onSubmit={(event) => {
         event.preventDefault()
@@ -250,7 +250,7 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
         })}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" loading={saving} disabled={pending || saving || !valid || clean || stale}>
+        <Button type="submit" loading={saving} disabled={pending || saving || clean || stale}>
           Save changes
         </Button>
         {stale && (

@@ -141,6 +141,8 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
   const sameAs = (model: string) => current?.provider === provider && current?.model === model
 
   const [model, setModel] = useState(current?.model ?? "")
+  // The connection lives outside the form, so its error shows once the owner tries to save.
+  const [attempted, attempt] = useState(false)
   const chosen = model || (custom ? "" : options[0] ?? "")
   const entry = entryFor(chosen)
   const same = sameAs(chosen)
@@ -218,10 +220,12 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!loadingModel) void form.handleSubmit()
+            attempt(true)
+            if (!loadingModel && provider) void form.handleSubmit()
           }}
         >
           <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
@@ -234,7 +238,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                       readOnly={!!current}
                       tabIndex={current ? -1 : 0}
                       className="read-only:text-fg-muted"
-                      placeholder="quick-replies"
+                      placeholder="e.g. quick-replies"
                       maxLength={128}
                       value={field.state.value}
                       onBlur={field.handleBlur}
@@ -264,6 +268,11 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                   { id: "ollama", provider: "ollama", name: "Ollama (local)", enabled: true }
                 ]}
               />
+              {attempted && !provider && (
+                <p role="alert" className="text-xs font-medium text-danger-fg sm:col-start-2">
+                  Choose a connection first.
+                </p>
+              )}
             </div>
             {AsyncResult.isFailure(connections) && <p role="alert">Couldn’t load connections.</p>}
             {AsyncResult.isSuccess(connections) && !choices.length && (
@@ -446,7 +455,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
             <Button
               type="submit"
               loading={save.pending}
-              disabled={save.pending || loadingModel || !provider || !chosen.trim()}
+              disabled={save.pending || loadingModel}
             >
               Save profile
             </Button>

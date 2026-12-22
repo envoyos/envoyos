@@ -31,7 +31,7 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
   publisher?: string | undefined
   className?: string
   onSubmit: (settings: Readonly<Record<string, string>>) => void
-  children: (parts: { inputs: ReactNode; canSubmit: boolean }) => ReactNode
+  children: (parts: { inputs: ReactNode }) => ReactNode
 }) {
   const schema = applicationSettingsForm({ fields, configured, publisher })
   const form = useForm({
@@ -154,15 +154,14 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
 
   return (
     <form
+      noValidate
       className={className}
       onSubmit={(event) => {
         event.preventDefault()
         void form.handleSubmit()
       }}
     >
-      <form.Subscribe selector={(state) => state.canSubmit}>
-        {(canSubmit) => children({ inputs, canSubmit })}
-      </form.Subscribe>
+      {children({ inputs })}
     </form>
   )
 }

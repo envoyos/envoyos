@@ -125,6 +125,7 @@ function ModelTestDialog({ app, role, model, mode, close }: {
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()

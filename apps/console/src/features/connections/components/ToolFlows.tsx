@@ -202,17 +202,20 @@ function CreateFlow({ close }: { close: () => void }) {
           </div>
           <form.Field name="background">
             {(field) => (
-              <label className="flex items-start gap-2">
-                <Checkbox
-                  checked={field.state.value}
-                  onCheckedChange={(value) => field.handleChange(value === true)}
-                />
-                <span>
-                  Allow these calls to run in the background.<span className="block text-xs text-fg-muted">
-                    Writes still need your approval in execution history.
+              <Field invalid={!!fieldError(field.state.meta)}>
+                <label className="flex items-start gap-2">
+                  <Checkbox
+                    checked={field.state.value}
+                    onCheckedChange={(value) => field.handleChange(value === true)}
+                  />
+                  <span>
+                    Allow these calls to run in the background.<span className="block text-xs text-fg-muted">
+                      Writes still need your approval in execution history.
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+                {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
+              </Field>
             )}
           </form.Field>
           {AsyncResult.isFailure(receipts) && (
@@ -226,19 +229,9 @@ function CreateFlow({ close }: { close: () => void }) {
         </DialogBody>
         <DialogFooter>
           <DialogClose disabled={save.pending}>Cancel</DialogClose>
-          <form.Subscribe
-            selector={(state) => !state.values.name.trim() || !state.values.background || !state.values.receipts.length}
-          >
-            {(incomplete) => (
-              <Button
-                loading={save.pending}
-                disabled={save.pending || incomplete}
-                onClick={() => void form.handleSubmit()}
-              >
-                Save request
-              </Button>
-            )}
-          </form.Subscribe>
+          <Button loading={save.pending} disabled={save.pending} onClick={() => void form.handleSubmit()}>
+            Save request
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

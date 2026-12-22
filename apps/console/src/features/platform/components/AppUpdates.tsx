@@ -50,6 +50,7 @@ function PolicyForm({ policy, slugs, send, disabled }: {
 
   return (
     <form
+      noValidate
       className="grid gap-3 pt-3"
       onSubmit={(event) => {
         event.preventDefault()
@@ -74,7 +75,7 @@ function PolicyForm({ policy, slugs, send, disabled }: {
                 <FieldLabel>Time zone</FieldLabel>
                 <Input
                   value={field.state.value}
-                  placeholder="Asia/Kolkata"
+                  placeholder="e.g. Asia/Kolkata"
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                 />
@@ -91,9 +92,7 @@ function PolicyForm({ policy, slugs, send, disabled }: {
               <Field invalid={!!error}>
                 <FieldLabel>Hour (0–23)</FieldLabel>
                 <Input
-                  type="number"
-                  min={0}
-                  max={23}
+                  inputMode="numeric"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
@@ -151,16 +150,9 @@ function PolicyForm({ policy, slugs, send, disabled }: {
         Automatic updates run one at a time. Permission or configuration changes need review. Saving clears the current
         schedule and requests a new check.
       </p>
-      <form.Subscribe selector={(state) => [state.canSubmit, state.errors.length > 0] as const}>
-        {([canSubmit, invalid]) => (
-          <>
-            {invalid && <p role="alert">Check the time zone, hour and owner/repository names.</p>}
-            <Button className="justify-self-start" type="submit" disabled={disabled || !canSubmit}>
-              Save update policy
-            </Button>
-          </>
-        )}
-      </form.Subscribe>
+      <Button className="justify-self-start" type="submit" disabled={disabled}>
+        Save update policy
+      </Button>
     </form>
   )
 }

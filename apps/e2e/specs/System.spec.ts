@@ -1227,6 +1227,31 @@ previewTest("a webhook's write result stays with that webhook", async ({ page })
   await expect(page.locator("main [role=alert]")).toHaveCount(0)
 })
 
+previewTest("marks an invalid webhook URL", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/webhooks?preview=household")
+  await page.getByRole("button", { name: "Add webhook" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add webhook" })
+  const name = dialog.getByRole("textbox", { name: "Name" })
+
+  await dialog.getByRole("button", { name: "Create webhook" }).click()
+  await expect(name).toHaveAttribute("aria-invalid", "true")
+  await expect(name).toHaveAccessibleDescription("Enter a name of up to 80 characters.")
+
+  await name.fill("Release events")
+  await dialog.getByRole("combobox", { name: "Direction" }).click()
+  await page.getByRole("option", { name: "outgoing" }).click()
+  await dialog.getByRole("combobox", { name: "Application" }).click()
+  await page.getByRole("option").first().click()
+  const destination = dialog.getByRole("textbox", { name: "Destination" })
+  await destination.fill("http://hooks.example.com/releases")
+  await dialog.getByRole("textbox", { name: "Events" }).fill("release.published")
+  await dialog.getByLabel("Signing key").fill("whsec_" + Buffer.alloc(32, 1).toString("base64"))
+  await dialog.getByRole("button", { name: "Create webhook" }).click()
+
+  await expect(destination).toHaveAttribute("aria-invalid", "true")
+  await expect(destination).toHaveAccessibleDescription("Enter an address starting with https://.")
+})
+
 previewTest("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/machines?preview=household")
   await page.getByRole("link", { name: /vps-primary/ }).click()

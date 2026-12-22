@@ -53,6 +53,7 @@ export function Confirm({ title, action, danger, pending, disabled, failure, onC
     >
       <DialogContent showClose={false} morph={false} className="w-[min(480px,calc(100%-2rem))]">
         <form
+          noValidate
           className="overflow-y-auto overscroll-contain p-5 text-left [&_p]:my-2 [&_p]:text-fg-muted [&_p]:wrap-anywhere [&_label]:grid [&_label]:gap-1.5 [&_label]:mt-3 [&_footer]:flex [&_footer]:justify-end [&_footer]:gap-2 [&_footer]:mt-5"
           onSubmit={(event) => {
             event.preventDefault()

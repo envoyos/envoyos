@@ -185,6 +185,7 @@ export function OpenApiDialog(
           ) :
           (
             <form
+              noValidate
               className="flex min-h-0 flex-col"
               onSubmit={(event) => {
                 event.preventDefault()
@@ -209,7 +210,6 @@ export function OpenApiDialog(
                           setSource(event.target.value)
                           setServer("")
                         }}
-                        required
                       />
                       <label className="grid gap-1.5">
                         Server URL<Input

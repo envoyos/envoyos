@@ -55,6 +55,7 @@ function Frame({ title, description, pending, close, submit, children, footer }:
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
@@ -116,7 +117,7 @@ function RotateKey({ webhook, close }: { webhook: Webhook; close: () => void }) 
           <TextField
             label="Signing key"
             type="password"
-            placeholder="whsec_…"
+            placeholder="e.g. whsec_…"
             autoComplete="new-password"
             value={field.state.value}
             error={fieldError(field.state.meta)}
@@ -179,17 +180,9 @@ function AddWebhook({ close }: { close: () => void }) {
             close={close}
             submit={() => void form.handleSubmit()}
             footer={
-              <form.Subscribe selector={(state) => state.values.scope}>
-                {(scope) => (
-                  <Button
-                    type="submit"
-                    loading={add.pending}
-                    disabled={add.pending || !choices.some((item) => item.id === scope)}
-                  >
-                    Create webhook
-                  </Button>
-                )}
-              </form.Subscribe>
+              <Button type="submit" loading={add.pending} disabled={add.pending}>
+                Create webhook
+              </Button>
             }
           >
             <form.Field name="label">
@@ -225,6 +218,7 @@ function AddWebhook({ close }: { close: () => void }) {
                   loading={AsyncResult.isInitial(source)}
                   value={field.state.value}
                   change={field.handleChange}
+                  error={fieldError(field.state.meta)}
                 />
               )}
             </form.Field>
@@ -249,7 +243,7 @@ function AddWebhook({ close }: { close: () => void }) {
                   <TextField
                     label="Destination"
                     type="url"
-                    placeholder="https://…"
+                    placeholder="e.g. https://hooks.example.com/events"
                     value={field.state.value}
                     error={fieldError(field.state.meta)}
                     change={field.handleChange}
@@ -262,7 +256,7 @@ function AddWebhook({ close }: { close: () => void }) {
               {(field) => (
                 <TextField
                   label="Events"
-                  placeholder="issue.created, issue.updated"
+                  placeholder="e.g. issue.created, issue.updated"
                   value={field.state.value}
                   error={fieldError(field.state.meta)}
                   change={field.handleChange}
@@ -275,7 +269,7 @@ function AddWebhook({ close }: { close: () => void }) {
                 <TextField
                   label="Signing key"
                   type="password"
-                  placeholder="whsec_…"
+                  placeholder="e.g. whsec_…"
                   autoComplete="new-password"
                   value={field.state.value}
                   error={fieldError(field.state.meta)}

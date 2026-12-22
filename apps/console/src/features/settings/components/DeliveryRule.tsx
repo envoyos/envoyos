@@ -112,6 +112,7 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()

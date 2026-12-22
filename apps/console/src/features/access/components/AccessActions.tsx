@@ -10,7 +10,7 @@ import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
-import { useForm, useStore } from "@tanstack/react-form"
+import { useForm } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
 import { type ReactNode, useMemo, useState } from "react"
 
@@ -97,13 +97,10 @@ function ApproveGuest({ guest, close }: { guest: Guest & { readonly guest: strin
     onSubmit: ({ meta }) => meta.send({ action: "confirm", guestId: guest.guest })
   })
 
-  const valid = useStore(form.store, (state) => state.canSubmit)
-
   return (
     <AccessConfirm
       id={guest.id}
       action={guestActions.confirm}
-      disabled={!valid}
       request={(send) => void form.handleSubmit({ send })}
       close={close}
     >

@@ -146,6 +146,8 @@ export function BindingDialog(
   const [operations, setOperations] = useState<ReadonlyArray<string>>(
     initialAccount ? [] : current?.operations ?? []
   )
+  // Selections live outside the form, so their errors show once the owner tries to save.
+  const [attempted, attempt] = useState(false)
   const choices = AsyncResult.isSuccess(apps) ? apps.value.filter(canUseAccounts) : []
   const active = AsyncResult.isSuccess(accounts)
     ? accounts.value.filter((item) =>
@@ -219,7 +221,7 @@ export function BindingDialog(
     onSubmit: ({ value }) => {
       const values = { ...value, slot: slotOf(value.slot) }
       const chosen = selection(values.slot)
-      if (write.pending || pending || blocked || !chosen) return
+      if (write.pending || pending || blocked || !chosen || !app || !target || !operations.length) return
 
       return write.submit(Schema.decodeSync(bindingForm(chosen, Date.now()))(values)).then((exit) => {
         if (Exit.isFailure(exit)) return
@@ -247,9 +249,11 @@ export function BindingDialog(
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
+            attempt(true)
             void form.handleSubmit()
           }}
         >
@@ -283,6 +287,7 @@ export function BindingDialog(
                 value={app}
                 change={setApp}
                 disabled={!!current || !!request}
+                error={attempted && !app ? "Choose an application." : undefined}
               />
               <Choice
                 label="Account"
@@ -293,6 +298,7 @@ export function BindingDialog(
                   icon: <AccountMark provider={item.provider} />
                 }))}
                 value={account}
+                error={attempted && !account ? "Choose an account." : undefined}
                 change={(id) => {
                   setAccount(id)
                   setKind(needed?.kind ?? "")
@@ -317,7 +323,7 @@ export function BindingDialog(
                   <Field invalid={!!fieldError(field.state.meta)}>
                     <FieldLabel>Slot</FieldLabel>
                     <Input
-                      placeholder="research"
+                      placeholder="e.g. research"
                       value={field.state.value}
                       readOnly={!!current || !!request}
                       onBlur={field.handleBlur}
@@ -357,6 +363,9 @@ export function BindingDialog(
                     else if (names) setOperations((previous) => previous.filter((name) => names.includes(name)))
                   }}
                 />
+                {attempted && !target && (
+                  <p role="alert" className="text-xs font-medium text-danger-fg sm:col-span-2">Choose a target.</p>
+                )}
               </div>
             )}
             {target && (
@@ -375,6 +384,11 @@ export function BindingDialog(
                     <span className="sr-only">Loading operations</span>
                     {operations.map((operation) => <SkeletonBox key={operation} width="75%" height={16} />)}
                   </div>
+                )}
+                {attempted && !operations.length && (
+                  <p role="alert" className="px-1.5 text-xs font-medium text-danger-fg">
+                    Choose at least one operation.
+                  </p>
                 )}
                 {grantable.map((item) => {
                   const name = item.name
@@ -434,8 +448,7 @@ export function BindingDialog(
             <Button
               type="submit"
               loading={write.pending}
-              disabled={insufficient || write.pending || !stage || pending || !!blocked || !app || !target ||
-                !operations.length || !provider}
+              disabled={insufficient || write.pending || !stage || pending || !!blocked}
             >
               Save access
             </Button>

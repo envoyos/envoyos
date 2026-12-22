@@ -149,14 +149,15 @@ export function DomainDraft(
 
   return (
     <form
+      noValidate
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
         void form.handleSubmit()
       }}
     >
-      <form.Subscribe selector={(state) => ({ values: state.values, valid: state.canSubmit })}>
-        {({ values, valid }) => {
+      <form.Subscribe selector={(state) => state.values}>
+        {(values) => {
           const cloudflare = managesDns(values, current)
 
           return values.step === "draft" ?
@@ -187,7 +188,7 @@ export function DomainDraft(
                 {values.transport !== "managed" && check("wildcard", "Use a wildcard record and certificate")}
                 {domainAddress(values).domain !== current.domain &&
                   check("automatic", "Manage DNS with Cloudflare")}
-                <Button type="submit" disabled={!valid || busy}>Review addresses</Button>
+                <Button type="submit" disabled={busy}>Review addresses</Button>
               </>
             ) :
             (
@@ -212,7 +213,7 @@ export function DomainDraft(
                   <Button type="button" variant="secondary" onClick={() => form.setFieldValue("step", "draft")}>
                     Back
                   </Button>
-                  <Button type="submit" disabled={busy || !valid}>
+                  <Button type="submit" disabled={busy}>
                     {cloudflare ? "Preview DNS changes" : "Start verification"}
                   </Button>
                 </div>

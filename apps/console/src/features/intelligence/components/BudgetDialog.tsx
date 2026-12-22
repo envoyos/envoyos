@@ -140,6 +140,7 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()

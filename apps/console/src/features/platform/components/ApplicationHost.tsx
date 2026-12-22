@@ -282,10 +282,10 @@ function Approval(
               send({ action: "apply", approval: plan.approval, publisher: plan.publisher, settings })
             }}
           >
-            {({ inputs, canSubmit }) => (
+            {({ inputs }) => (
               <>
                 {inputs}
-                <Button type="submit" className="justify-self-start" disabled={disabled || !canSubmit}>
+                <Button type="submit" className="justify-self-start" disabled={disabled}>
                   {plan.reinstall
                     ? "Reinstall with retained data"
                     : plan.update

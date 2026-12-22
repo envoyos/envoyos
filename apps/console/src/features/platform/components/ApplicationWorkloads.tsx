@@ -139,6 +139,7 @@ function QuotaDialog({ app, name, usage, close }: {
           </DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()

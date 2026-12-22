@@ -90,6 +90,7 @@ export function WorkerPolicyDialog({ policy, close }: { policy: WorkerPolicy; cl
           <DialogDescription>Choose when jobs run and how many can run at once.</DialogDescription>
         </DialogHeader>
         <form
+          noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()

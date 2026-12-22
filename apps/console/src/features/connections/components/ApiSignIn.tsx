@@ -8,6 +8,7 @@ import { apiSignIn, discovery, type providerSetup } from "@envoyos/protocol/Open
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DialogBody, DialogFooter } from "@envoyos/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Option, Redacted, Schema } from "effect"
@@ -15,6 +16,7 @@ import { type ComponentProps, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { useWrite } from "../../../hooks/useWrite.ts"
+import { fieldError } from "../../../lib/fieldError.ts"
 import { authorizeApi, discoverApi } from "../atoms/accounts.ts"
 import { rememberSetup } from "../model/setupReturn.ts"
 
@@ -25,6 +27,8 @@ const decodeDiscovery = Schema.decodeUnknownOption(discovery)
 type Setup = typeof providerSetup.Type
 
 type Source = typeof importApi.Type
+
+const filled = (missing: string) => Schema.String.check(Schema.makeFilter((text) => text.trim() !== "" || missing))
 
 const methods = [
   { id: "none", name: "Public client (PKCE)" },
@@ -144,21 +148,39 @@ export function ApiSignIn({ source, routes, back, setup }: {
     }
   })
 
-  const input = (name: keyof typeof form.state.values, props: Omit<ComponentProps<typeof Input>, "name">) => (
-    <form.Field name={name}>
-      {(field) => (
-        <Input
-          {...props}
-          value={field.state.value}
-          onBlur={field.handleBlur}
-          onChange={(event) => field.handleChange(event.currentTarget.value)}
-        />
-      )}
+  // `missing` is the error a required field shows when it is left empty.
+  const input = (
+    name: keyof typeof form.state.values,
+    label: string,
+    props: Omit<ComponentProps<typeof Input>, "name" | "required">,
+    missing?: string
+  ) => (
+    <form.Field
+      name={name}
+      validators={missing === undefined ? {} : { onChange: Schema.toStandardSchemaV1(filled(missing)) }}
+    >
+      {(field) => {
+        const error = fieldError(field.state.meta)
+
+        return (
+          <Field invalid={!!error}>
+            <FieldLabel>{label}</FieldLabel>
+            <Input
+              {...props}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(event) => field.handleChange(event.currentTarget.value)}
+            />
+            {error && <FieldError role="alert">{error}</FieldError>}
+          </Field>
+        )
+      }}
     </form.Field>
   )
 
   return (
     <form
+      noValidate
       className="flex min-h-0 flex-col"
       onSubmit={(event) => {
         event.preventDefault()
@@ -184,20 +206,12 @@ export function ApiSignIn({ source, routes, back, setup }: {
                 ]}
                 change={(v) => setManual(v === "manual")}
               />
-              <label className="grid gap-1.5">
-                Issuer URL (optional){input("issuer", { placeholder: origin })}
-              </label>
+              {input("issuer", "Issuer URL (optional)", { placeholder: origin })}
               {manual && (
                 <>
-                  <label className="grid gap-1.5">
-                    Authorization URL{input("authorization", { required: true })}
-                  </label>
-                  <label className="grid gap-1.5">
-                    Token URL{input("token", { required: true })}
-                  </label>
-                  <label className="grid gap-1.5">
-                    Revocation URL (optional){input("revocation", {})}
-                  </label>
+                  {input("authorization", "Authorization URL", {}, "Enter the authorization URL.")}
+                  {input("token", "Token URL", {}, "Enter the token URL.")}
+                  {input("revocation", "Revocation URL (optional)", {})}
                 </>
               )}
               {(invalid || discover.failure !== undefined) && (
@@ -244,23 +258,18 @@ export function ApiSignIn({ source, routes, back, setup }: {
                   <p className="text-xs text-fg-muted">
                     Register this redirect URI with your provider. EnvoyOS saves the client for future sign-ins.
                   </p>
-                  <label className="grid gap-1.5">
-                    Client ID{input("clientId", { autoComplete: "off", required: true, maxLength: 2048 })}
-                  </label>
+                  {input("clientId", "Client ID", { autoComplete: "off", maxLength: 2048 }, "Enter the client ID.")}
                 </>
               )}
               {(mode === "manual" || mode === "register") && (
                 <Choice label="Client authentication" options={methods} value={method} change={setMethod} />
               )}
               {mode === "manual" && method !== "none" && (
-                <label className="grid gap-1.5">
-                  Client secret{input("clientSecret", {
-                    type: "password",
-                    autoComplete: "new-password",
-                    required: true,
-                    maxLength: 2048
-                  })}
-                </label>
+                input("clientSecret", "Client secret", {
+                  type: "password",
+                  autoComplete: "new-password",
+                  maxLength: 2048
+                }, "Enter the client secret.")
               )}
               <section className="grid gap-2">
                 <strong>Permissions</strong>
@@ -278,9 +287,7 @@ export function ApiSignIn({ source, routes, back, setup }: {
                     </label>
                   ))}
                 </div>
-                <label className="grid gap-1.5">
-                  Additional scopes{input("scopes", { placeholder: "Separate with spaces" })}
-                </label>
+                {input("scopes", "Additional scopes", { placeholder: "Separate with spaces" })}
                 <p className="text-xs text-fg-muted">
                   EnvoyOS renews access when the provider issues a refresh token. Some providers require offline_access.
                 </p>

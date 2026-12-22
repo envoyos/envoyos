@@ -92,6 +92,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
 
   return (
     <form
+      noValidate
       className="flex min-h-0 flex-col"
       onSubmit={(event) => {
         event.preventDefault()

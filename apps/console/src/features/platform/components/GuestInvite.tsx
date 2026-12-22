@@ -110,6 +110,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
           ) :
           (
             <form
+              noValidate
               className="min-h-0 flex flex-col"
               onSubmit={(event) => {
                 event.preventDefault()
@@ -274,13 +275,9 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                       Cancel
                     </DialogClose>
                   )}
-                <form.Subscribe selector={(state) => state.canSubmit}>
-                  {(canSubmit) => (
-                    <Button type="submit" loading={write.pending} disabled={write.pending || !canSubmit}>
-                      {review ? "Create invitation" : "Review invitation"}
-                    </Button>
-                  )}
-                </form.Subscribe>
+                <Button type="submit" loading={write.pending} disabled={write.pending}>
+                  {review ? "Create invitation" : "Review invitation"}
+                </Button>
               </DialogFooter>
             </form>
           )}

@@ -533,9 +533,8 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       assert.strictEqual(initial.edge, "OS_DOMAIN=test.example.org\nOS_NAME=Studio 42\n")
       assert.notInclude(Redacted.value(initial.server), "TIDE_AUDIT_IP_SALT")
       assert.include(Redacted.value(initial.server), "AXIOM_TOKEN=private")
-      assert.strictEqual(
-        yield* Effect.flip(readEnvironment(root, input + "OS_NAME=Duplicate\n")),
-        "Duplicate setting OS_NAME in .env"
+      yield* readEnvironment(root, input + "OS_NAME=Duplicate\n").pipe(
+        expectFailure({ _tag: "HostStateInvalid", file: ".env" })
       )
 
       const project = "os-0123456789abcdef"
@@ -548,20 +547,20 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       const privateHost = yield* resolveEnvironment(project, Redacted.make(local))
       assert.deepStrictEqual(privateHost.httpsHosts, addresses(local.OS_DOMAIN, false))
       for (const invalid of [{ OS_HTTPS: "external" }, { OS_HOME_SUBDOMAIN: "home" }, { OS_HTTPS_APPS: "app" }]) {
-        assert.strictEqual(
-          yield* Effect.flip(resolveEnvironment(project, Redacted.make({ ...local, ...invalid }))),
-          "The private setup hostname requires local HTTPS without app or Home labels."
+        const error = yield* resolveEnvironment(project, Redacted.make({ ...local, ...invalid })).pipe(
+          expectFailure({ _tag: "HostStateInvalid", file: ".env" })
         )
+        assert.include(error.message, "private setup hostname")
       }
       const managed = { ...defaults, OS_HTTPS: "managed", OS_HTTPS_APPS: "tide" }
       const secure = yield* resolveEnvironment(project, Redacted.make(managed))
       assert.deepStrictEqual(secure.httpsHosts, [...addresses(host.config.domain, false), "tide.test.example.org"])
       assert.notInclude(composeEnvironment(Redacted.make(managed)).edge, "OS_HTTPS")
       for (const labels of ["api", "a,b,a", "foo.test", "foo\nlocalhost"]) {
-        assert.strictEqual(
-          yield* Effect.flip(resolveEnvironment(project, Redacted.make({ ...managed, OS_HTTPS_APPS: labels }))),
-          "Use distinct app labels in OS_HTTPS_APPS, for example tide,notes."
+        const error = yield* resolveEnvironment(project, Redacted.make({ ...managed, OS_HTTPS_APPS: labels })).pipe(
+          expectFailure({ _tag: "HostStateInvalid", file: ".env" })
         )
+        assert.include(error.message, "OS_HTTPS_APPS")
       }
       assert.deepStrictEqual(host.limits, {
         OS_LOG_MAX_SIZE_MB: 10,
@@ -616,22 +615,18 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       assert.notInclude(Redacted.value(output.server), "reader-only")
       assert.notInclude(output.edge, "reader-only")
 
-      const objects = "Supply the storage bucket, HTTPS origin and read-only credentials for object backups."
       for (
-        const [change, message] of [
-          [
-            { RESTORE_OBJECT_BUCKET: "replacement" },
-            "Supply replacement credentials only in the archive restore-files shell."
-          ],
-          [{ BACKUP_OBJECT_BUCKET: "private-archive" }, objects],
-          [{ BACKUP_MAX_MB: "0" }, "BACKUP_MAX_MB must be a positive integer below 1000000000."],
-          [{ STORAGE_BUCKET: "private-archive" }, objects]
+        const [change, subject] of [
+          [{ RESTORE_OBJECT_BUCKET: "replacement" }, "restore-files"],
+          [{ BACKUP_OBJECT_BUCKET: "private-archive" }, "object backups"],
+          [{ BACKUP_MAX_MB: "0" }, "BACKUP_MAX_MB"],
+          [{ STORAGE_BUCKET: "private-archive" }, "object backups"]
         ] as const
       ) {
-        assert.strictEqual(
-          yield* Effect.flip(validateEnvironment(Redacted.make({ ...Redacted.value(custom), ...change }))),
-          message
+        const error = yield* validateEnvironment(Redacted.make({ ...Redacted.value(custom), ...change })).pipe(
+          expectFailure({ _tag: "HostStateInvalid", file: ".env" })
         )
+        assert.include(error.message, subject)
       }
 
       for (const key of Object.keys(next.limits)) {
@@ -642,7 +637,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
           project,
           Redacted.make({ ...defaults, [key]: key === "OS_BACKUP_HOUR" ? "24" : "0" })
         ).pipe(
-          expectFailure({ _tag: "ConfigError" })
+          expectFailure({ _tag: "HostStateInvalid", file: ".env" })
         )
         assert.include(error.message, key)
       }

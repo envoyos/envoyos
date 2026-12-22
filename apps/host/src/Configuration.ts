@@ -14,6 +14,7 @@ import {
   resolveEnvironment,
   validateEnvironment
 } from "./Environment.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage, ReviewChanged } from "./HostError.ts"
 import { type Host, write } from "./Installation.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -35,7 +36,7 @@ export function example(full: boolean, app: string) {
     if (
       !keys.length || !["home", "auth", "console", "share"].includes(app)
     ) {
-      return Effect.fail("Unknown app " + app)
+      return Effect.fail(new HostUsage({ message: "Unknown app " + app + ". Use home, auth, console or share." }))
     }
 
     return Console.log(keys.map((key) => "# " + key + "=").join("\n"))
@@ -65,15 +66,24 @@ export const prepared = Effect.fnUntraced(function*(host: Host, input?: string) 
   const source = yield* validateEnvironment(yield* readEnvironment(".", input))
   const next = yield* resolveEnvironment(host.config.project, source)
   if (host.state && next.config.domain !== host.config.domain) {
-    return yield* Effect.fail("Change OS_DOMAIN in Console Settings so the new address can be verified.")
+    return yield* new HostStateInvalid({
+      message: "Change OS_DOMAIN in Console Settings so the new address can be verified.",
+      file: ".env"
+    })
   }
 
   if (host.state && next.home !== host.home) {
-    return yield* Effect.fail("Change OS_HOME_SUBDOMAIN in Console Settings so the new address can be verified.")
+    return yield* new HostStateInvalid({
+      message: "Change OS_HOME_SUBDOMAIN in Console Settings so the new address can be verified.",
+      file: ".env"
+    })
   }
 
   if (host.state && !!next.httpsHosts.length !== !!host.httpsHosts.length) {
-    return yield* Effect.fail("Choose managed or external HTTPS at installation. Keep the current proxy mode.")
+    return yield* new HostStateInvalid({
+      message: "Choose managed or external HTTPS at installation. Keep the current proxy mode.",
+      file: ".env"
+    })
   }
 
   return { ...host, ...next }
@@ -91,14 +101,19 @@ const changes = (host: Host, next: Host) => {
 export const configure = Effect.fnUntraced(
   function*(host: Host, mode: "validate" | "plan" | "apply") {
     const fs = yield* FileSystem.FileSystem
-    const input = yield* fs.readFileString(".env")
+    const readInput = fs.readFileString(".env").pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read .env.", file: ".env" }))
+    )
+    const input = yield* readInput
     const desired = yield* prepared(host, input)
     const changed = changes(host, desired)
 
     const active = "state/providers/settings.json"
-    if (host.state && (yield* fs.exists(active))) {
-      const { status } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ProviderFile))(
-        yield* fs.readFileString(active)
+    const unreadable = new HostStateInvalid({ message: "The provider settings are unreadable.", file: active })
+    if (host.state && (yield* fs.exists(active).pipe(Effect.mapError(() => unreadable)))) {
+      const { status } = yield* fs.readFileString(active).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ProviderFile))),
+        Effect.mapError(() => unreadable)
       )
       const shadowed = changed.filter((key) =>
         /^RATE_LIMIT_(WEBHOOKS|INSTALLED|MCP)_RPM$/.test(key) ||
@@ -108,7 +123,12 @@ export const configure = Effect.fnUntraced(
         (status.axiom !== "environment" &&
           /^(AXIOM_(DOMAIN|READ_TOKEN|LOGS|TRACES|METRICS|DIRECT_TOKEN)|TELEMETRY_(ENDPOINT|PROVIDER))$/.test(key))
       )
-      if (shadowed.length) return yield* Effect.fail("Managed in Console Settings: " + shadowed.join(", "))
+      if (shadowed.length) {
+        return yield* new HostStateInvalid({
+          message: "Change " + shadowed.join(", ") + " in Console Settings, not in .env.",
+          file: ".env"
+        })
+      }
     }
     if (mode === "validate") return yield* Console.log("Valid host settings and branding.")
     if (mode === "plan") {
@@ -120,14 +140,21 @@ export const configure = Effect.fnUntraced(
       return yield* Console.log(host.state ? "Apply may restart services." : "Run deploy to install.")
     }
 
-    if (!host.state) return yield* Effect.fail("Run deploy first.")
+    if (!host.state) {
+      return yield* new HostPrecondition({
+        message: "This installation is not deployed yet.",
+        next: "Run envoyos deploy."
+      })
+    }
     const before = yield* runtime(host, host.state.current)
     const after = yield* runtime(desired, host.state.current)
     yield* after.compose(["config", "--quiet"])
 
     yield* Effect.gen(function*() {
       yield* after.start
-      if ((yield* fs.readFileString(".env")) !== input) return yield* Effect.fail(".env changed during apply.")
+      if ((yield* readInput) !== input) {
+        return yield* new ReviewChanged({ message: ".env changed during apply. Review it and apply again." })
+      }
       yield* after.compose(["exec", "-T", "agent", "node", "/opt/agent.mjs", "invalidate-kit"])
       yield* saveEnvironment(desired)
     }).pipe(Effect.onError(() => before.start.pipe(Effect.orDie)))

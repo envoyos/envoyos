@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from "node:crypto"
 
 /**
@@ -15,6 +15,31 @@ import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from 
 export const Version = Schema.String.check(
   Schema.isPattern(/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}(?:-(?:beta|rc)\.(?:0|[1-9]\d{0,8}))?$/)
 )
+const channel = Schema.Literals(["stable", "beta", "rc"])
+
+/**
+ * Update channel a release is published on.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Channel = typeof channel.Type
+
+/**
+ * The channel of a release version: `stable` without a prerelease, otherwise `beta` or `rc`. Returns `none` for
+ * anything that is not a release version, such as a development or alpha build.
+ * @stability unstable
+ * @category parsing
+ * @since 0.0.1
+ */
+export function channelOf(version: string): Option.Option<Channel> {
+  if (!Schema.is(Version)(version)) return Option.none()
+
+  const stage = version.split(/[-.]/)[3]
+
+  return Option.some(stage === "beta" || stage === "rc" ? stage : "stable")
+}
+
 const image = Schema.String.check(
   Schema.isPattern(
     /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery|maintenance|agent|collector)@sha256:[a-f0-9]{64}$/
@@ -38,7 +63,7 @@ const url = Schema.String.check(Schema.makeFilter((value) => {
 const manifest = Schema.Struct({
   version: Version,
   revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
-  channel: Schema.Literals(["stable", "beta", "rc"]),
+  channel,
   images: Schema.Struct({
     server: image,
     web: image,
@@ -52,7 +77,7 @@ const manifest = Schema.Struct({
   installer: Schema.Struct({ url, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
   migrations: Schema.Array(migration)
 }).check(
-  Schema.makeFilter((value) => value.channel === (value.version.split(/[-.]/)[3] ?? "stable")),
+  Schema.makeFilter((value) => Option.contains(channelOf(value.version), value.channel)),
   Schema.makeFilter(({ images }) =>
     (["server", "web", "maintenance", "agent", "collector"] as const).every((role) =>
       images[role].includes("/" + role + "@")
@@ -123,7 +148,7 @@ export function decodeRelease(raw: string, publicKey: string): Release {
 export function releaseHistory(raw: string, publicKey: string) {
   return Schema.decodeSync(Schema.fromJsonString(Schema.Struct({
     version: Version,
-    channel: Schema.Literals(["stable", "beta", "rc"]),
+    channel,
     migrations: Schema.NonEmptyArray(migration)
   })))(verifiedPayload(raw, publicKey))
 }

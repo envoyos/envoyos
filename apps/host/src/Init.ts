@@ -8,15 +8,22 @@ import { Command, Flag, Prompt } from "effect/cli"
 import { stdin } from "node:process"
 
 import { settings } from "./Environment.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { initialize } from "./Installation.ts"
+import { channelOf } from "./Manifest.ts"
 import { addresses } from "./Setup.ts"
 
 declare const __CLI_VERSION__: string
 declare const __PUBLISHER_PEM__: string
 declare const __DEFAULT_FEED__: string
 
-const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "development"
-const channel = Schema.decodeUnknownSync(settings.fields.channel)(version.split(/[-.]/)[3] ?? "stable")
+/**
+ * The update channel of this build, or `stable` for a development or unpublished prerelease build.
+ * @internal
+ */
+export const defaultChannel = () =>
+  Option.getOrElse(channelOf(typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : ""), () => "stable" as const)
+
 const publisher = typeof __PUBLISHER_PEM__ === "string" ? __PUBLISHER_PEM__ : ""
 const channels = typeof __DEFAULT_FEED__ === "string" ? __DEFAULT_FEED__ : ""
 
@@ -55,8 +62,8 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
       feed: Flag.String("feed").pipe(Flag.withDescription("Signed channel directory URL"), Flag.withDefault(channels)),
       key: Flag.String("key").pipe(Flag.withDescription("Trusted Ed25519 public PEM file"), Flag.optional),
       channel: Flag.Literals("channel", settings.fields.channel.literals).pipe(
-        Flag.withDefault(channel),
-        Flag.withDescription("Update channel (default " + channel + ")")
+        Flag.optional,
+        Flag.withDescription("Update channel (default: the channel of this build, or stable)")
       ),
       mode: Flag.Literals("mode", settings.fields.mode.literals).pipe(Flag.withDefault("notify" as const)),
       nonInteractive: Flag.Boolean("non-interactive").pipe(
@@ -67,10 +74,20 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
     Effect.fnUntraced(function*(options) {
       const fs = yield* FileSystem.FileSystem
       const interactive = !options.nonInteractive && !options.domain && stdin.isTTY
-      if (!interactive && !options.domain) return yield* Effect.fail("Supply --domain with the installation domain.")
-      const pem = Option.isSome(options.key) ? yield* fs.readFileString(options.key.value) : publisher
+      if (!interactive && !options.domain) {
+        return yield* new HostUsage({ message: "Supply --domain with the installation domain." })
+      }
+      const pem = yield* Option.match(options.key, {
+        onNone: () => Effect.succeed(publisher),
+        onSome: (file) =>
+          fs.readFileString(file).pipe(
+            Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the publisher key file.", file }))
+          )
+      })
       if (!pem || !options.feed) {
-        return yield* Effect.fail("Supply --key <publisher.pem> and --feed <channel-directory-url> for this build.")
+        return yield* new HostUsage({
+          message: "Supply --key <publisher.pem> and --feed <channel-directory-url> for this build."
+        })
       }
 
       let domain = options.domain.trim().toLowerCase()
@@ -120,7 +137,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
             !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) ||
             ![access, secret].every((value) => /^[a-zA-Z0-9+/=._~-]+$/.test(Redacted.value(value)))
           ) {
-            return yield* Effect.fail("Check the R2 origin, private bucket and credentials.")
+            return yield* new HostUsage({ message: "Check the R2 origin, private bucket and credentials." })
           }
           const reader = []
           if (
@@ -135,7 +152,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
               ![id, key].every((value) => /^[a-zA-Z0-9+/=._~-]+$/.test(Redacted.value(value))) ||
               Redacted.value(id) === Redacted.value(access)
             ) {
-              return yield* Effect.fail("Supply a separate R2 key with read and list access.")
+              return yield* new HostUsage({ message: "Supply a separate R2 key with read and list access." })
             }
             reader.push(
               "BACKUP_OBJECT_ENDPOINT=" + endpoint,
@@ -171,7 +188,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
             !origin || origin.protocol !== "https:" || origin.origin !== endpoint || !/^[a-z0-9.-]+$/.test(bucket) ||
             ![access, secret].every((value) => /^[a-zA-Z0-9+/=._~-]+$/.test(Redacted.value(value)))
           ) {
-            return yield* Effect.fail("Invalid backup origin, bucket or credentials.")
+            return yield* new HostUsage({ message: "Check the backup origin, bucket and credentials." })
           }
           backup = Redacted.make([
             "BACKUP_ENDPOINT=" + endpoint,
@@ -210,7 +227,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         pem,
         feed: options.feed,
         mode: options.mode,
-        channel: options.channel
+        channel: Option.getOrElse(options.channel, defaultChannel)
       })
       yield* Console.log(
         domain === "workspace.localhost"
@@ -226,7 +243,18 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         if (options.browserSetup) {
           yield* Console.log("The first visitor to complete setup within 10 minutes of startup becomes the owner.")
         }
-        yield* after
+        yield* after.pipe(
+          Effect.catch((error) =>
+            Console.error(error instanceof Error ? error.message : String(error)).pipe(
+              Effect.andThen(
+                new HostPrecondition({
+                  message: "The installation is configured, but its first deploy failed.",
+                  next: "Fix the problem above, then run envoyos deploy."
+                })
+              )
+            )
+          )
+        )
         return yield* Console.log(
           "Run envoyos setup to verify DNS and HTTPS. Save a recovery kit with envoyos kit. Review Backups in Console."
         )

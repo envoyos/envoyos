@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { compareVersions, Version } from "@envoyos/host/Manifest"
-import { Schema } from "effect"
+import { channelOf, compareVersions } from "@envoyos/host/Manifest"
+import { Option, Schema } from "effect"
 
 /**
  * Minimal GitHub release fields required to rebuild the published changelog.
@@ -24,24 +24,26 @@ export const History = Schema.fromJsonString(Schema.Array(Schema.Struct({
  * @since 0.0.1
  */
 export function planRelease(history: typeof History.Type, version: string) {
-  const valid = Schema.is(Version)
-  if (!valid(version)) throw new Error("Invalid platform version")
+  const channel = channelOf(version)
+  if (Option.isNone(channel)) throw new Error("Invalid platform version")
 
   const published = history
-    .filter((release) => release.tag_name.startsWith("v") && valid(release.tag_name.slice(1)))
+    .filter((release) => release.tag_name.startsWith("v") && Option.isSome(channelOf(release.tag_name.slice(1))))
     .map((release) => ({ version: release.tag_name.slice(1), notes: release.body ?? "" }))
     .sort((a, b) => compareVersions(b.version, a.version))
 
-  const stable = published.filter((release) => !release.version.includes("-"))
+  const on = (name: "stable" | "beta" | "rc") => (release: { readonly version: string }) =>
+    Option.contains(channelOf(release.version), name)
+  const stable = published.filter(on("stable"))
   const prior = {
     stable: stable[0]?.version,
-    beta: published.find((release) => release.version.includes("-beta."))?.version,
-    rc: published.find((release) => release.version.includes("-rc."))?.version
+    beta: published.find(on("beta"))?.version,
+    rc: published.find(on("rc"))?.version
   }
 
   if (published.length && compareVersions(version, published[0].version) <= 0) {
     throw new Error("Release must advance v" + published[0].version)
   }
 
-  return { version, channel: version.split(/[-.]/)[3] ?? "stable", stable, prior }
+  return { version, channel: channel.value, stable, prior }
 }

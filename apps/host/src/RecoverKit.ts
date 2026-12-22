@@ -4,13 +4,13 @@
  * @since 0.0.1
  */
 import { secretHex } from "@envoyos/crypto/Random"
-import { Console, Effect, FileSystem, Path, Redacted, Stream } from "effect"
-import { ChildProcess } from "effect/process"
+import { Console, Effect, FileSystem, Option, Path, Redacted, Stream } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { awaitDocker, docker } from "./Docker.ts"
 import { DockerFailed, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
 import { download, installation, write, writeText } from "./Installation.ts"
-import { decodeRelease } from "./Manifest.ts"
+import { channelOf, decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -103,7 +103,7 @@ export const recoveryRelease = Effect.fnUntraced(function*(manifest: string, key
   if (!publisher || (!manifest && !feed)) {
     return yield* new HostUsage({ message: "This build requires --manifest and --key." })
   }
-  const channel = version.split(/[-.]/)[3] ?? "stable"
+  const channel = Option.getOrElse(channelOf(version), () => "stable")
   const url = feed.replace(/\/channels$/, "/v" + version) + "/" + channel + ".json"
   const raw = manifest ? yield* fs.readFileString(manifest) : (yield* download(url, 1048576)).toString()
   const release = yield* Effect.try({

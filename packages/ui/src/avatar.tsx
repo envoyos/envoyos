@@ -34,15 +34,21 @@ export type AvatarProps =
     readonly name: string
     readonly src?: string
     readonly color?: string
+    /** A visible name sits beside it, so screen readers skip the avatar instead of reading the name twice. */
+    readonly decorative?: boolean
     readonly className?: string
     readonly children?: ReactNode
   }
 
-/** Shows the image once it loads; until then, or if it fails, the initial on a colour picked from the name. */
+/**
+ * Shows the image once it loads; until then, or if it fails, the initial on a colour picked from the name. Either
+ * one is an image named after the person, unless `decorative`.
+ */
 export function Avatar({
   name,
   src,
   color,
+  decorative = false,
   size,
   shape,
   className,
@@ -54,20 +60,25 @@ export function Avatar({
   return (
     <AvatarRoot
       {...props}
+      {...(decorative ? { "aria-hidden": true } : {})}
       className={cn(avatarVariants({ size, shape }), className)}
     >
       {src ?
         (
           <AvatarImage
             src={src}
-            alt={name}
+            alt={decorative ? "" : name}
             // Profile images often come from third-party hosts; withhold the page address.
             referrerPolicy="no-referrer"
             className="absolute inset-0 size-full object-cover opacity-0 data-[loading-status=loaded]:opacity-100"
           />
         ) :
         null}
-      <AvatarFallback aria-label={name} style={surface} className="grid size-full place-items-center leading-none">
+      <AvatarFallback
+        {...(decorative ? {} : { role: "img", "aria-label": name })}
+        style={surface}
+        className="grid size-full place-items-center leading-none"
+      >
         {children ?? initialsOf(name)}
       </AvatarFallback>
     </AvatarRoot>

@@ -9,9 +9,10 @@ import { generateKeyPairSync } from "node:crypto"
 import process from "node:process"
 
 import { operatorHost } from "../src/AppOperator.ts"
-import { readSigned, signRelease } from "../src/AppRelease.ts"
+import { signRelease } from "../src/AppRelease.ts"
 import { containerUsage, diagnostics } from "../src/DiagnosticsHost.ts"
 import { inspectManaged } from "../src/ManagedInspection.ts"
+import { readTide, tideCatalog } from "./fixtures/Tide.ts"
 
 const project = "os-0123456789abcdef"
 const id = "0c63f4d7-f189-4cb1-a25c-11d1e7cee90e"
@@ -72,7 +73,7 @@ it.effect("refreshes an unchanged app with one usage sample and republishes its 
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const cwd = process.cwd()
-    const { release } = yield* readSigned(path.resolve("scripts/catalog/tide.json"))
+    const { release } = yield* readTide(path.resolve(tideCatalog))
     yield* fs.makeDirectory("research/scratchpad", { recursive: true })
     const root = path.resolve(yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "agent-" }))
     yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))

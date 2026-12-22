@@ -17,7 +17,7 @@ import { attach, Deployment, detach, migrate, render } from "../src/AppCompose.t
 import { databaseName, dropDatabase, provision, updateConnections } from "../src/AppDatabase.ts"
 import type { OperatorHost } from "../src/AppOperator.ts"
 import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../src/AppPoints.ts"
-import { readSigned, signRelease } from "../src/AppRelease.ts"
+import { signRelease } from "../src/AppRelease.ts"
 import { environment } from "../src/AppSettings.ts"
 import { recover } from "../src/AppState.ts"
 import { docker, psql } from "../src/Docker.ts"
@@ -27,12 +27,13 @@ import { readRestore } from "../src/RestoreState.ts"
 import { releaseWork, settleWork } from "../src/RestoreWork.ts"
 import { write, writeText } from "../src/StateFile.ts"
 import { postgresImage } from "./fixtures/Images.ts"
+import { readTide, tideCatalog } from "./fixtures/Tide.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const file = yield* Config.NonEmptyString("POINT_TIDE_RELEASE").pipe(Config.withDefault("scripts/catalog/tide.json"))
+  const file = yield* Config.NonEmptyString("POINT_TIDE_RELEASE").pipe(Config.withDefault(tideCatalog))
   // Keep the immutable image but sign the rehearsal profile with a disposable publisher.
-  const { release: tide } = yield* readSigned(file)
+  const { release: tide } = yield* readTide(file)
   const database = { minimum: 5, recommended: 12, listeners: 0, workflows: 0, requiresIssuer: true }
   const manifest = yield* Schema.decodeUnknownEffect(Release.fields.manifest)({
     ...tide.manifest,

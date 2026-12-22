@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, Fiber, Schema } from "effect"
+import { useAtomValue } from "@effect/atom-react"
+import { Effect, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
-import { useEffect, useState } from "react"
+import { AsyncResult, Atom } from "effect/reactivity"
 
 import { installation } from "@envoyos/react/Branding"
 
@@ -48,33 +49,28 @@ function identify({ name, image }: typeof Profile.Type, app: string) {
   }
 }
 
+type App = "home" | "auth" | "console"
+
+// Failures settle to null so callers stop waiting and keep the bundled identity.
+const ownerAtom = Atom.family((app: App) =>
+  Atom.make(load.pipe(
+    Effect.timeout("4 seconds"),
+    Effect.tap((owner) => Effect.sync(() => identify(owner, app))),
+    Effect.orElseSucceed(() => null)
+  ))
+)
+
+// Previews never contact the installation, so they read an atom that never loads.
+const idle = Atom.make(AsyncResult.initial<typeof Profile.Type | null>())
+
 /**
  * Keep the bundled identity during previews and while the installation is unreachable.
  * @stability unstable
  * @category hooks
  * @since 0.0.1
  */
-export function useOwner(preview: boolean, app: "home" | "auth" | "console") {
-  const [profile, setProfile] = useState<typeof Profile.Type | null>()
+export function useOwner(preview: boolean, app: App) {
+  const result = useAtomValue(preview ? idle : ownerAtom(app))
 
-  useEffect(() => {
-    if (preview) return
-
-    const fiber = Effect.runFork(load.pipe(
-      Effect.timeout("4 seconds"),
-      Effect.match({
-        onSuccess: (owner) => {
-          identify(owner, app)
-          setProfile(owner)
-        },
-        onFailure: () => setProfile(null)
-      })
-    ))
-
-    return () => {
-      Effect.runFork(Fiber.interrupt(fiber))
-    }
-  }, [preview, app])
-
-  return preview ? undefined : profile
+  return AsyncResult.getOrElse(result, () => undefined)
 }

@@ -21,7 +21,23 @@ export const composeSettings = {
   OS_VALKEY_MEMORY_MB: Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 32, maximum: 16384 })),
     "OS_VALKEY_MEMORY_MB"
-  ).pipe(Config.withDefault(128))
+  ).pipe(Config.withDefault(128)),
+  // An IANA name the backup container's tzdata resolves. Intl also accepts offsets such as `+05:30`, which TZ does not.
+  OS_BACKUP_ZONE: Config.schema(
+    Schema.String.check(Schema.makeFilter((zone) => /^[A-Za-z][\w+-]*(?:\/[\w+-]+)*$/.test(zone) && knownZone(zone))),
+    "OS_BACKUP_ZONE"
+  ).pipe(Config.withDefault("UTC")),
+  OS_BACKUP_HOUR: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })), "OS_BACKUP_HOUR")
+    .pipe(Config.withDefault(3))
+}
+
+// `Intl.supportedValuesOf` omits `UTC` and current names such as `Asia/Kolkata`, so ask the formatter instead.
+function knownZone(zone: string) {
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: zone }).resolvedOptions().timeZone !== ""
+  } catch {
+    return false
+  }
 }
 
 const hostKeys = [
@@ -56,7 +72,11 @@ export const settings = Schema.Struct({
 export type Settings = typeof settings.Type
 
 /** @internal */
-export function initialEnvironment(config: Omit<Settings, "project">, name = "") {
+export function initialEnvironment(
+  config: Omit<Settings, "project">,
+  name = "",
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+) {
   return [
     "OS_DOMAIN=" + config.domain,
     ...name ? ["OS_NAME=\"" + name + "\""] : [],
@@ -65,6 +85,7 @@ export function initialEnvironment(config: Omit<Settings, "project">, name = "")
     "OS_UPDATE_MODE=" + config.mode,
     "OS_PORT=" + config.port,
     "OS_VALKEY=" + config.valkey,
+    "OS_BACKUP_ZONE=" + zone,
     ""
   ].join("\n")
 }

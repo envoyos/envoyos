@@ -563,7 +563,19 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
           "Use distinct app labels in OS_HTTPS_APPS, for example tide,notes."
         )
       }
-      assert.deepStrictEqual(host.limits, { OS_LOG_MAX_SIZE_MB: 10, OS_LOG_MAX_FILES: 3, OS_VALKEY_MEMORY_MB: 128 })
+      assert.deepStrictEqual(host.limits, {
+        OS_LOG_MAX_SIZE_MB: 10,
+        OS_LOG_MAX_FILES: 3,
+        OS_VALKEY_MEMORY_MB: 128,
+        OS_BACKUP_ZONE: "UTC",
+        OS_BACKUP_HOUR: 3
+      })
+      // TZ reads only IANA names. Intl alone would also accept an offset.
+      for (const zone of ["+05:30", "Mars/Olympus"]) {
+        yield* resolveEnvironment(project, Redacted.make({ ...defaults, OS_BACKUP_ZONE: zone })).pipe(
+          expectFailure({ _tag: "ConfigError" })
+        )
+      }
 
       const custom = yield* validateEnvironment(Redacted.make({
         ...defaults,
@@ -572,6 +584,8 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
         OS_LOG_MAX_SIZE_MB: "25",
         OS_LOG_MAX_FILES: "5",
         OS_VALKEY_MEMORY_MB: "512",
+        OS_BACKUP_ZONE: "Asia/Kolkata",
+        OS_BACKUP_HOUR: "0",
         BACKUP_BUCKET: "private-archive",
         BACKUP_ENDPOINT: "https://objects.example.org",
         BACKUP_ACCESS_KEY_ID: "test",
@@ -586,7 +600,13 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
       const output = composeEnvironment(custom)
       assert.strictEqual(next.home, "home.test.example.org")
       assert.equal(next.platformConnections, 32)
-      assert.deepStrictEqual(next.limits, { OS_LOG_MAX_SIZE_MB: 25, OS_LOG_MAX_FILES: 5, OS_VALKEY_MEMORY_MB: 512 })
+      assert.deepStrictEqual(next.limits, {
+        OS_LOG_MAX_SIZE_MB: 25,
+        OS_LOG_MAX_FILES: 5,
+        OS_VALKEY_MEMORY_MB: 512,
+        OS_BACKUP_ZONE: "Asia/Kolkata",
+        OS_BACKUP_HOUR: 0
+      })
       assert.include(Redacted.value(output.server), "HTTP_LOG_MODE=failures")
       assert.notInclude(output.edge, "HTTP_LOG_MODE")
       assert.include(Redacted.value(output.backup), "BACKUP_SECRET_ACCESS_KEY=archive-only")
@@ -618,7 +638,10 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
         assert.notInclude(output.edge, key)
         assert.notInclude(Redacted.value(output.server), key)
 
-        const error = yield* resolveEnvironment(project, Redacted.make({ ...defaults, [key]: "0" })).pipe(
+        const error = yield* resolveEnvironment(
+          project,
+          Redacted.make({ ...defaults, [key]: key === "OS_BACKUP_HOUR" ? "24" : "0" })
+        ).pipe(
           expectFailure({ _tag: "ConfigError" })
         )
         assert.include(error.message, key)

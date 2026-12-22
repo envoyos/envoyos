@@ -256,6 +256,9 @@ services:
     env_file:
       - path: ${BACKUP_ENV:?provide backup environment}
         format: raw
+    environment:
+      OS_BACKUP_ZONE: ${OS_BACKUP_ZONE:-UTC}
+      OS_BACKUP_HOUR: ${OS_BACKUP_HOUR:-3}
     volumes:
       - socket:/var/run/postgresql:ro
       - ./secrets/archive_key:/keys/backup/archive_key:ro

@@ -115,22 +115,22 @@ services:
       ENGINE_PASSWORD_FILE: /keys/server/engine_password
       VAULT_FILE: /keys/server/vault
       ARCHIVE_KEY_FILE: /keys/server/archive_key
-      STORAGE_PROVIDER: null
-      STORAGE_ACCESS_KEY_ID: null
-      STORAGE_SECRET_ACCESS_KEY: null
-      STORAGE_BUCKET: null
-      STORAGE_ENDPOINT: null
-      STORAGE_REGION: null
-      TELEGRAM_BOT_TOKEN: null
-      TELEGRAM_BOT_USERNAME: null
-      TELEGRAM_WEBHOOK_SECRET: null
-      TELEMETRY_PROVIDER: null
-      TELEMETRY_ENDPOINT: null
-      AXIOM_READ_TOKEN: null
-      AXIOM_DOMAIN: null
-      AXIOM_LOGS: null
-      AXIOM_TRACES: null
-      AXIOM_METRICS: null
+      STORAGE_PROVIDER:
+      STORAGE_ACCESS_KEY_ID:
+      STORAGE_SECRET_ACCESS_KEY:
+      STORAGE_BUCKET:
+      STORAGE_ENDPOINT:
+      STORAGE_REGION:
+      TELEGRAM_BOT_TOKEN:
+      TELEGRAM_BOT_USERNAME:
+      TELEGRAM_WEBHOOK_SECRET:
+      TELEMETRY_PROVIDER:
+      TELEMETRY_ENDPOINT:
+      AXIOM_READ_TOKEN:
+      AXIOM_DOMAIN:
+      AXIOM_LOGS:
+      AXIOM_TRACES:
+      AXIOM_METRICS:
     volumes:
       - reports:/run/backup-reports/core:ro
       - requests:/exchange/in
@@ -171,7 +171,7 @@ services:
       OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
       OS_NAME: ${OS_NAME:-Workspace}
       API_UPSTREAM: envoyos-private-api:8080
-      SHARE_STORAGE_ORIGIN: null
+      SHARE_STORAGE_ORIGIN:
     volumes: [provider_origin:/provider-origin:ro]
     read_only: true
     cap_drop: [ALL]
@@ -201,10 +201,10 @@ services:
     environment:
       GOMEMLIMIT: 100MiB
       GOMAXPROCS: "1"
-      AXIOM_DOMAIN: null
-      AXIOM_LOGS: null
-      AXIOM_TRACES: null
-      AXIOM_METRICS: null
+      AXIOM_DOMAIN:
+      AXIOM_LOGS:
+      AXIOM_TRACES:
+      AXIOM_METRICS:
     secrets: [axiom_token]
     read_only: true
     cap_drop: [ALL]
@@ -271,19 +271,21 @@ services:
         condition: service_healthy
     networks: [archive]
     environment:
-      STORAGE_BUCKET: null
-      STORAGE_ENDPOINT: null
-      BACKUP_OBJECT_BUCKET: null
-      BACKUP_OBJECT_ENDPOINT: null
-      BACKUP_OBJECT_REGION: null
-      BACKUP_OBJECT_ACCESS_KEY_ID: null
-      BACKUP_OBJECT_SECRET_ACCESS_KEY: null
-      BACKUP_MAX_MB: null
-      BACKUP_RESERVE_MB: null
-      BACKUP_ENDPOINT: null
-      BACKUP_BUCKET: null
-      BACKUP_ACCESS_KEY_ID: null
-      BACKUP_SECRET_ACCESS_KEY: null
+      OS_BACKUP_ZONE: ${OS_BACKUP_ZONE:-UTC}
+      OS_BACKUP_HOUR: ${OS_BACKUP_HOUR:-3}
+      STORAGE_BUCKET:
+      STORAGE_ENDPOINT:
+      BACKUP_OBJECT_BUCKET:
+      BACKUP_OBJECT_ENDPOINT:
+      BACKUP_OBJECT_REGION:
+      BACKUP_OBJECT_ACCESS_KEY_ID:
+      BACKUP_OBJECT_SECRET_ACCESS_KEY:
+      BACKUP_MAX_MB:
+      BACKUP_RESERVE_MB:
+      BACKUP_ENDPOINT:
+      BACKUP_BUCKET:
+      BACKUP_ACCESS_KEY_ID:
+      BACKUP_SECRET_ACCESS_KEY:
     volumes:
       - files:/files:ro
       - providers_config:/providers:ro

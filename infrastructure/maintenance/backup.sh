@@ -3,8 +3,16 @@ set -eu
 umask 077
 cd /var/lib/postgresql
 prefix=postgres
-# UTC day boundary shifted to 21:00 UTC (02:30 IST).
-slot() { echo "$(( ($(date +%s) + 10800) / 86400 ))"; }
+# A backup day starts at OS_BACKUP_HOUR in the owner's OS_BACKUP_ZONE. Prints the day of the given or current time.
+slot() {
+  zone=${OS_BACKUP_ZONE:-UTC} hour=${OS_BACKUP_HOUR:-3}
+  test -f "/usr/share/zoneinfo/$zone" || { echo "Unknown OS_BACKUP_ZONE $zone" >&2; exit 2; }
+  case "$hour" in ''|*[!0-9]*|0?*) echo "Invalid OS_BACKUP_HOUR" >&2; exit 2 ;; esac
+  test "$hour" -le 23 || { echo "Invalid OS_BACKUP_HOUR" >&2; exit 2; }
+  now=${1:-$(date +%s)}
+  case "$now" in *[!0-9]*) echo "Give the time in seconds since 1970" >&2; exit 2 ;; esac
+  TZ="$zone" date -d "@$(( now - hour * 3600 ))" +%Y%m%d
+}
 
 case "${1:-schedule}" in
   schedule)
@@ -28,8 +36,9 @@ case "${1:-schedule}" in
   health)
     test -s last-success && test "$(($(date +%s) - $(cat last-success)))" -lt 93600
     exit $? ;;
+  slot) slot "${2:-}"; exit ;;
   due|now|list|check|drill|recover|publish-files|replicate|points) ;;
-  *) echo 'Use now, list, check, drill or recover.' >&2; exit 2 ;;
+  *) echo 'Use now, list, check, drill, recover or slot.' >&2; exit 2 ;;
 esac
 
 exec 9>backup.lock

@@ -124,5 +124,5 @@ export function render(stack: Stack, pins: ReadonlyMap<string, Pin>) {
     }
   })
 
-  return header + "\n" + note + document.toString({ lineWidth: 0, flowCollectionPadding: false })
+  return header + "\n" + note + document.toString({ lineWidth: 0, flowCollectionPadding: false, nullStr: "" })
 }

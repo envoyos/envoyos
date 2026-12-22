@@ -64,6 +64,8 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     OS_LOG_MAX_SIZE_MB: String(host.limits.OS_LOG_MAX_SIZE_MB),
     OS_LOG_MAX_FILES: String(host.limits.OS_LOG_MAX_FILES),
     OS_VALKEY_MEMORY_MB: String(host.limits.OS_VALKEY_MEMORY_MB),
+    OS_BACKUP_ZONE: host.limits.OS_BACKUP_ZONE,
+    OS_BACKUP_HOUR: String(host.limits.OS_BACKUP_HOUR),
     SERVER_IMAGE: release.images.server,
     SERVER_ENV: server,
     EDGE_ENV: edge,

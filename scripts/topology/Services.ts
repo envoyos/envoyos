@@ -509,6 +509,9 @@ const agent: LongService = {
   }
 }
 
+// The backup day starts at this hour in the owner's zone. `envoyos init` records the host's zone.
+const day = { OS_BACKUP_ZONE: "${OS_BACKUP_ZONE:-UTC}", OS_BACKUP_HOUR: "${OS_BACKUP_HOUR:-3}" }
+
 const backup: LongService = {
   name: "backup",
   lifetime: "long",
@@ -526,6 +529,7 @@ const backup: LongService = {
         group_add: ["1000"],
         networks: ["providers"],
         env_file: raw("${BACKUP_ENV:?provide backup environment}"),
+        environment: day,
         volumes: [
           "socket:/var/run/postgresql:ro",
           "./secrets/archive_key:/keys/backup/archive_key:ro",
@@ -544,21 +548,24 @@ const backup: LongService = {
         group_add: ["1000"],
         depends_on: { server: healthy },
         networks: ["archive"],
-        environment: passed([
-          "STORAGE_BUCKET",
-          "STORAGE_ENDPOINT",
-          "BACKUP_OBJECT_BUCKET",
-          "BACKUP_OBJECT_ENDPOINT",
-          "BACKUP_OBJECT_REGION",
-          "BACKUP_OBJECT_ACCESS_KEY_ID",
-          "BACKUP_OBJECT_SECRET_ACCESS_KEY",
-          "BACKUP_MAX_MB",
-          "BACKUP_RESERVE_MB",
-          "BACKUP_ENDPOINT",
-          "BACKUP_BUCKET",
-          "BACKUP_ACCESS_KEY_ID",
-          "BACKUP_SECRET_ACCESS_KEY"
-        ]),
+        environment: {
+          ...day,
+          ...passed([
+            "STORAGE_BUCKET",
+            "STORAGE_ENDPOINT",
+            "BACKUP_OBJECT_BUCKET",
+            "BACKUP_OBJECT_ENDPOINT",
+            "BACKUP_OBJECT_REGION",
+            "BACKUP_OBJECT_ACCESS_KEY_ID",
+            "BACKUP_OBJECT_SECRET_ACCESS_KEY",
+            "BACKUP_MAX_MB",
+            "BACKUP_RESERVE_MB",
+            "BACKUP_ENDPOINT",
+            "BACKUP_BUCKET",
+            "BACKUP_ACCESS_KEY_ID",
+            "BACKUP_SECRET_ACCESS_KEY"
+          ])
+        },
         volumes: [
           "files:/files:ro",
           "providers_config:/providers:ro",

@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 go install filippo.io/age/cmd/age@v1.4.0
 RUN CGO_ENABLED=0 go install filippo.io/age/cmd/age-keygen@v1.4.0
 FROM restic/restic:0.20.0@sha256:c907f4b76cf63e41517573a37b0319ff78b83db524aac3401a1cf54521d8f2a4 AS restic
 FROM pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
-RUN apt-get update && apt-get install -y --no-install-recommends jq libatomic1 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends jq libatomic1 tzdata-legacy && rm -rf /var/lib/apt/lists/*
 COPY --from=encryption /go/bin/age-keygen /usr/local/bin/age-keygen
 COPY --from=encryption /go/bin/age /usr/local/bin/age
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic

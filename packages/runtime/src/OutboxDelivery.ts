@@ -47,7 +47,7 @@ const outboxReason = (failure: IssuerFailure): OutboxError["reason"] => {
  * @category constructors
  * @since 0.0.1
  */
-export const sender = Effect.fn("Outbox.sender")(function*(manifest: Manifest) {
+export const sender = Effect.fn("Worker.sender")(function*(manifest: Manifest) {
   const issuer = yield* RuntimeConfig.issuer
   const installation = yield* RuntimeConfig.installation
   const credential = yield* RuntimeConfig.credential

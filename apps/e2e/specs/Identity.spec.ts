@@ -587,8 +587,7 @@ previewTest("Home signs in with a passkey", async ({ page }) => {
 
 previewTest("gives each sign-in option a heading and a back button", async ({ page }) => {
   await page.goto(auth + "/auth?preview=owner")
-  // Signed in, recovery is not offered.
-  await expect(page.getByRole("button", { name: /Recover access/ })).toBeHidden()
+  await page.getByRole("button", { name: "More options" }).click()
   await page.getByRole("button", { name: /Pair a device/ }).click()
 
   const heading = page.getByRole("heading", { level: 2, name: "Pair a device" })

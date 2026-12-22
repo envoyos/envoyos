@@ -1,9 +1,9 @@
-import { type ComponentProps, createContext, use, useCallback, useMemo } from "react"
+import { type ComponentProps, createContext, use, useMemo } from "react"
 
 import { Toggle as TogglePrimitive, ToggleGroup as ToggleGroupPrimitive } from "@ui-sdk/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { toggleVariants } from "./toggle.tsx"
 
@@ -79,14 +79,7 @@ export function ToggleGroup({
   onValueChange,
   ...props
 }: ToggleGroupProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<ToggleGroupProps["onValueChange"]>>(
-    (value, details) => {
-      trigger("selection")
-      onValueChange?.(value, details)
-    },
-    [onValueChange, trigger]
-  )
+  const change = useHapticHandler("selection", onValueChange)
   const look = useMemo(() => ({ variant, size, tone }), [size, tone, variant])
   return (
     <GroupContext value={look}>

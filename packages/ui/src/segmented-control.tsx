@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useCallback } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import {
   SegmentedControl as SegmentedControlRoot,
@@ -7,7 +7,7 @@ import {
 } from "@ui-sdk/react/segmented-control"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 const root = cva(
@@ -45,14 +45,7 @@ export function SegmentedControl({
   onValueChange,
   ...props
 }: SegmentedControlProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<SegmentedControlProps["onValueChange"]>>(
-    (value, details) => {
-      trigger("selection")
-      onValueChange?.(value, details)
-    },
-    [onValueChange, trigger]
-  )
+  const change = useHapticHandler("selection", onValueChange)
   return (
     <SegmentedControlRoot
       {...props}

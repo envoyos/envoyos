@@ -2,7 +2,7 @@ import { type ComponentProps, useCallback, useMemo } from "react"
 
 import { Slider as SliderRoot, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 
 const BUBBLE = [
@@ -37,18 +37,11 @@ export function Slider({
   defaultValue,
   ...props
 }: SliderProps) {
-  const trigger = useHaptics()
   const initial = value ?? defaultValue ?? 0
   const count = Array.isArray(initial) ? initial.length : 1
   const labels = thumbLabels ?? (count === 1 ? SINGLE_LABELS : RANGE_LABELS)
   const thumbs = useMemo(() => Array.from({ length: count }, (_, index) => index), [count])
-  const commit = useCallback<NonNullable<SliderProps["onValueCommit"]>>(
-    (next, details) => {
-      trigger("selection")
-      onValueCommit?.(next, details)
-    },
-    [onValueCommit, trigger]
-  )
+  const commit = useHapticHandler("selection", onValueCommit)
   const bubble = useCallback(
     (state: { readonly thumbValue: number }) => (
       <span aria-hidden="true" className={BUBBLE}>

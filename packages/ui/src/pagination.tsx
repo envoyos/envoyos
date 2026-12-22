@@ -12,7 +12,7 @@ import {
 import { LayoutGroup, motion, MotionConfig } from "motion/react"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { spring } from "./lib/motion.ts"
@@ -52,15 +52,8 @@ function renderLinkContent(state: { readonly page: number; readonly current: boo
 /** The current page's pill slides to the page you pick. */
 export function Pagination({ className, labels = false, onPageChange, ...props }: PaginationProps) {
   const id = useId()
-  const haptic = useHaptics()
   const text = useUiLabels()
-  const change = useCallback<NonNullable<RootProps["onPageChange"]>>(
-    (page, details) => {
-      haptic("selection")
-      onPageChange?.(page, details)
-    },
-    [haptic, onPageChange]
-  )
+  const change = useHapticHandler("selection", onPageChange)
   const renderList = useCallback(
     ({ items }: { readonly items: ReadonlyArray<number | string> }) => (
       <>

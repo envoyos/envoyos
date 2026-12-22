@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useCallback } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import {
   Combobox as ComboboxRoot,
@@ -20,7 +20,7 @@ import {
 } from "@ui-sdk/react/combobox"
 import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
@@ -236,14 +236,7 @@ export type ComboboxItemProps =
   }
 
 export function ComboboxItem({ className, children, icon, onClick, ...props }: ComboboxItemProps) {
-  const haptic = useHaptics()
-  const press = useCallback(
-    (event: Parameters<NonNullable<ComboboxItemProps["onClick"]>>[0]) => {
-      haptic("selection")
-      onClick?.(event)
-    },
-    [haptic, onClick]
-  )
+  const press = useHapticHandler("selection", onClick)
   return (
     <ComboboxItemPrimitive {...props} onClick={press} className={cn(listItem, className)}>
       {icon ?

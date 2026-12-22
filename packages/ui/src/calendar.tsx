@@ -14,7 +14,7 @@ import {
 import { motion, useReducedMotion } from "motion/react"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 
@@ -81,7 +81,6 @@ export function Calendar({
   onValueChange,
   ...props
 }: CalendarProps) {
-  const haptic = useHaptics()
   const reduced = useReducedMotion()
   // The month on screen and which side it paged in from, updated together.
   const [paging, setPaging] = useState<{ readonly month: string | undefined; readonly direction: number }>({
@@ -101,13 +100,7 @@ export function Calendar({
     [onMonthChange]
   )
 
-  const changeValue = useCallback<NonNullable<RootProps["onValueChange"]>>(
-    (value, details) => {
-      haptic("selection")
-      onValueChange?.(value, details)
-    },
-    [haptic, onValueChange]
-  )
+  const changeValue = useHapticHandler("selection", onValueChange)
 
   const initial = useMemo(
     () => (reduced || month === undefined ? false : { opacity: 0, x: direction * 16 }),

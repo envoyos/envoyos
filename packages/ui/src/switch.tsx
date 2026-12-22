@@ -1,9 +1,9 @@
-import { type ComponentProps, useCallback } from "react"
+import type { ComponentProps } from "react"
 
 import { Switch as SwitchPrimitive, SwitchThumb } from "@ui-sdk/react/switch"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 
 const track = cva(
@@ -47,14 +47,7 @@ export type SwitchProps =
   & { readonly className?: string }
 
 export function Switch({ className, size, onCheckedChange, ...props }: SwitchProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<SwitchProps["onCheckedChange"]>>(
-    (checked, details) => {
-      trigger("selection")
-      onCheckedChange?.(checked, details)
-    },
-    [onCheckedChange, trigger]
-  )
+  const change = useHapticHandler("selection", onCheckedChange)
   return (
     <SwitchPrimitive {...props} onCheckedChange={change} className={cn(track({ size }), className)}>
       <SwitchThumb className={thumb({ size })} />

@@ -1,9 +1,9 @@
-import { type ComponentProps, useCallback } from "react"
+import type { ComponentProps } from "react"
 
 import { Toggle as TogglePrimitive, ToggleIcon as ToggleIconPrimitive } from "@ui-sdk/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export const toggleVariants = cva(
@@ -58,14 +58,7 @@ export type ToggleProps =
   & { readonly className?: string }
 
 export function Toggle({ className, variant, size, tone, onPressedChange, ...props }: ToggleProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<ToggleProps["onPressedChange"]>>(
-    (pressed, details) => {
-      trigger("selection")
-      onPressedChange?.(pressed, details)
-    },
-    [onPressedChange, trigger]
-  )
+  const change = useHapticHandler("selection", onPressedChange)
   return (
     <TogglePrimitive
       {...props}

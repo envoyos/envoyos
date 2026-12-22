@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useCallback } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import {
   Autocomplete as AutocompleteRoot,
@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/react/autocomplete"
 import { SearchIcon, XIcon } from "./icons.tsx"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
@@ -138,14 +138,7 @@ export function AutocompleteItem({
   onClick,
   ...props
 }: AutocompleteItemProps) {
-  const haptic = useHaptics()
-  const press = useCallback(
-    (event: Parameters<NonNullable<AutocompleteItemProps["onClick"]>>[0]) => {
-      haptic("selection")
-      onClick?.(event)
-    },
-    [haptic, onClick]
-  )
+  const press = useHapticHandler("selection", onClick)
   return (
     <AutocompleteItemPrimitive
       {...props}

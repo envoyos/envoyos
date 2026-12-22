@@ -1,4 +1,4 @@
-import { type ComponentProps, useCallback } from "react"
+import type { ComponentProps } from "react"
 
 import {
   Checkbox as CheckboxPrimitive,
@@ -7,7 +7,7 @@ import {
 } from "@ui-sdk/react/checkbox"
 import { motion } from "motion/react"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 
@@ -65,14 +65,7 @@ export type CheckboxProps =
  * Inside a label it doesn't dim itself when disabled, since the label already dims the whole row.
  */
 export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<CheckboxProps["onCheckedChange"]>>(
-    (checked, details) => {
-      trigger("selection")
-      onCheckedChange?.(checked, details)
-    },
-    [onCheckedChange, trigger]
-  )
+  const change = useHapticHandler("selection", onCheckedChange)
   return (
     <CheckboxPrimitive
       {...props}

@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, type ReactNode, use, useCallback } from "react"
+import { type ComponentProps, createContext, type ReactNode, use } from "react"
 
 import {
   CalendarDay,
@@ -19,7 +19,7 @@ import {
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.tsx"
 
 import { calendarGridClass, dayClass, navButton, weekdayClass } from "./calendar.tsx"
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
 import { floatingSurface, POPUP_OFFSET } from "./lib/overlays-styles.ts"
@@ -43,15 +43,8 @@ export function DatePicker(props: DatePickerProps) {
 }
 
 function DatePickerField({ className, onValueChange, children, ...props }: DatePickerProps) {
-  const haptic = useHaptics()
   const anchor = useFieldAnchor()
-  const change = useCallback<NonNullable<RootProps["onValueChange"]>>(
-    (value, details) => {
-      haptic("selection")
-      onValueChange?.(value, details)
-    },
-    [haptic, onValueChange]
-  )
+  const change = useHapticHandler("selection", onValueChange)
   return (
     <DatePickerRoot
       {...props}

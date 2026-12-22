@@ -1,21 +1,14 @@
-import { type ComponentProps, type ReactNode, useCallback } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { Radio as RadioPrimitive, RadioGroup as RadioGroupPrimitive, RadioIndicator } from "@ui-sdk/react/radio"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 export type RadioGroupProps = ClassNameProp<ComponentProps<typeof RadioGroupPrimitive>>
 
 export function RadioGroup({ className, onValueChange, ...props }: RadioGroupProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<RadioGroupProps["onValueChange"]>>(
-    (value, details) => {
-      trigger("selection")
-      onValueChange?.(value, details)
-    },
-    [onValueChange, trigger]
-  )
+  const change = useHapticHandler("selection", onValueChange)
   return (
     <RadioGroupPrimitive
       {...props}

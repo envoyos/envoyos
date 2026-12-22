@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useCallback } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import {
   Select as SelectRoot,
@@ -17,7 +17,7 @@ import {
 import type { VariantProps } from "class-variance-authority"
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
 
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
@@ -112,14 +112,7 @@ export type SelectItemProps =
   }
 
 export function SelectItem({ className, children, icon, onClick, ...props }: SelectItemProps) {
-  const haptic = useHaptics()
-  const press = useCallback(
-    (event: Parameters<NonNullable<SelectItemProps["onClick"]>>[0]) => {
-      haptic("selection")
-      onClick?.(event)
-    },
-    [haptic, onClick]
-  )
+  const press = useHapticHandler("selection", onClick)
   return (
     <SelectItemPrimitive {...props} onClick={press} className={cn(listItem, className)}>
       {icon ?

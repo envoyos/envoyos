@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef } from "react"
+import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef } from "react"
 
 import { WebHaptics } from "web-haptics"
 
@@ -53,4 +53,24 @@ export function HapticsProvider({
 
 export function useHaptics(): Trigger {
   return use(HapticsContext)
+}
+
+/**
+ * Wraps a caller's event handler so the device taps `kind` first, then the handler runs with the same arguments.
+ * The result stays stable while `kind` and `handler` do, so it can go straight to a primitive's event prop.
+ *
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useHapticHandler<Args extends ReadonlyArray<unknown>>(
+  kind: HapticKind,
+  handler: ((...args: Args) => unknown) | undefined
+): (...args: Args) => void {
+  const trigger = useHaptics()
+
+  return useCallback((...args: Args) => {
+    trigger(kind)
+    handler?.(...args)
+  }, [handler, kind, trigger])
 }

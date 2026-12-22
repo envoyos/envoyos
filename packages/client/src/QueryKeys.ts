@@ -49,9 +49,7 @@ const resources = {
   usage: resource("usage"),
   mcp: resource("mcp"),
   telemetry: resource("telemetry"),
-  settings: resource("settings"),
-  // Catch-alls for Console features that have not moved to their own resources yet.
-  inventory: resource("inventory")
+  settings: resource("settings")
 } as const
 
 /**

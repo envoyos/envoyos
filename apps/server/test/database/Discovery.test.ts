@@ -10,7 +10,7 @@ import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Capability discovery", (it) => {
-  it.effect("reports an unknown platform capability as denied even when the owner granted it", () =>
+  it.effect("reports an unknown platform capability as unavailable even when the owner granted it", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
 
@@ -34,8 +34,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Capability discovery", (it) =>
         const discover = (operation: string) =>
           db.transaction((tx) => availability(app, operation, "entry").pipe(asRequest({ ...request, tx })))
 
-        assert.deepStrictEqual(yield* discover("jobs.cancel"), { _tag: "Denied" })
-        assert.deepStrictEqual(yield* discover("storage.objects.rename"), { _tag: "Denied" })
+        assert.deepStrictEqual(yield* discover("jobs.cancel"), { _tag: "Unavailable" })
+        assert.deepStrictEqual(yield* discover("storage.objects.rename"), { _tag: "Unavailable" })
         assert.deepStrictEqual(yield* discover("entries.read"), { _tag: "Available" })
         assert.deepStrictEqual(yield* discover("events.publish"), { _tag: "Available" })
       }).pipe(Effect.provide([runtime, TelegramConfig.layer]))

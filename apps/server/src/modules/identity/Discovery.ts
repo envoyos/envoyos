@@ -25,6 +25,7 @@ const available: Availability = { _tag: "Available" } as const
 const missing = { _tag: "NotConfigured" } as const
 const refused = { _tag: "Denied" } as const
 const disabled = { _tag: "Disabled" } as const
+const unsupported = { _tag: "Unavailable" } as const
 
 // Capabilities the platform implements. Other names in these namespaces do not exist.
 const platform = Schema.Literals([
@@ -102,7 +103,8 @@ export const availability = Effect.fn("Installed.discovery")(function*(
   if (access.decision !== "allow") return refused
 
   // An app-defined operation is a permission the app enforces itself, so the grant decision is its availability.
-  if (!Schema.is(platform)(operation)) return namespaces.has(operation.split(".")[0]) ? refused : available
+  // A name in a platform namespace that this platform does not implement cannot work, whatever the grant says.
+  if (!Schema.is(platform)(operation)) return namespaces.has(operation.split(".")[0]) ? unsupported : available
 
   const manifest = client.release.manifest
   const owner = actor?.kind === "owner" ? actor.id : undefined

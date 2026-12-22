@@ -17,8 +17,8 @@ previewTest(
     await page.goto(origins.console + "/runs?preview=household")
     const chart = page.getByRole("region", { name: "Runs by status" })
     await chart.getByRole("button", { name: /failed/i }).click()
-    // The household has two failed runs; Drive thumbnails is the newest.
-    await expect(page.locator("main tbody tr")).toHaveCount(2)
+    // The household has three failed runs, one of them Journal's event delivery; Drive thumbnails is the newest.
+    await expect(page.locator("main tbody tr")).toHaveCount(3)
     await page.locator("main tbody tr [data-record]").first().click()
     const properties = page.getByLabel("Properties", { exact: true })
     await expect(properties.getByRole("link", { name: "View logs" })).toHaveAttribute(

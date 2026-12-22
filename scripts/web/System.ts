@@ -66,54 +66,70 @@ const documents = (rows: ReadonlyArray<Landing>) => {
   return modules
 }
 
+// Builds one app and measures its landings. Returns the printed rows and the failures, so apps can build at once and
+// still report in a fixed order.
+const buildApp = Effect.fnUntraced(function*(name: string, releaseKey: string) {
+  const rows: Array<string> = []
+  const failures: Array<string> = []
+  const result = yield* Effect.tryPromise(() => build({
+    define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
+    plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(landings[name]!) })],
+    root: "apps/" + name,
+    configFile: "apps/" + name + "/vite.config.ts"
+  }))
+
+  if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)
+
+  if (name === "console") {
+    const screens = ["features/data/screens/", "features/settings/screens/"].map((folder) =>
+      resolve("apps/console/src", folder)
+    )
+    const leaks = screensInLayout(result.output, resolve("apps/console/src/routes/_app.tsx"), screens)
+    if (leaks.length) failures.push("console _app loads page screens: " + leaks.join(", "))
+  }
+
+  for (const landing of landings[name]!) {
+    const cost = landingCost(result.output, landing, resolve("apps/" + name))
+    const waves = cost.late.length ? 2 : 1
+    const label = name + " " + landing.route
+    rows.push(
+      label + " (" + landing.document + "): " + cost.bytes + " bytes compressed, limit " + landing.bytes + ", " +
+        cost.files.length + " files" + (landing.files ? ", limit " + landing.files : "") + ", " + waves +
+        (waves === 1 ? " wave" : " waves")
+    )
+
+    if (cost.bytes > landing.bytes) failures.push(label + " exceeds its compressed budget: " + cost.bytes)
+    if (landing.files && cost.files.length > landing.files) {
+      failures.push(label + " loads " + cost.files.length + " files, limit " + landing.files)
+    }
+    if (cost.late.length) {
+      failures.push(label + " loads chunks in a second wave: " + cost.late.join(", "))
+    }
+  }
+
+  return { rows, failures }
+})
+
 /**
  * Build each app, then check every landing's compressed bytes, files and request waves before staging local sites.
- * Every landing is measured and printed before the build fails, so one report shows every row.
+ * Every landing is measured and printed before the build fails, so one report shows every row. The apps build at once.
+ * `WEB_APPS` (for example `console,home`) builds only those apps, for a faster loop while changing one of them.
  * @stability unstable
  * @category building
  * @since 0.0.1
  */
 export const buildSystem = Effect.gen(function*() {
   const releaseKey = yield* Config.String("RELEASE_PUBLIC_KEY").pipe(Config.withDefault(""))
-  const failures: Array<string> = []
+  const chosen = yield* Config.String("WEB_APPS").pipe(Config.withDefault(""))
+  const apps = Object.keys(landings)
+  const names = chosen ? chosen.split(",").map((name) => name.trim()) : apps
+  const unknown = names.filter((name) => !apps.includes(name))
+  if (unknown.length) return yield* Effect.fail("Unknown WEB_APPS entries: " + unknown.join(", "))
 
-  for (const name of Object.keys(landings)) {
-    const result = yield* Effect.tryPromise(() => build({
-      define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
-      plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(landings[name]) })],
-      root: "apps/" + name,
-      configFile: "apps/" + name + "/vite.config.ts"
-    }))
+  const reports = yield* Effect.forEach(names, (name) => buildApp(name, releaseKey), { concurrency: "unbounded" })
 
-    if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)
+  for (const { rows } of reports) for (const row of rows) yield* Console.log(row)
 
-    if (name === "console") {
-      const screens = ["features/data/screens/", "features/settings/screens/"].map((folder) =>
-        resolve("apps/console/src", folder)
-      )
-      const leaks = screensInLayout(result.output, resolve("apps/console/src/routes/_app.tsx"), screens)
-      if (leaks.length) failures.push("console _app loads page screens: " + leaks.join(", "))
-    }
-
-    for (const landing of landings[name]) {
-      const cost = landingCost(result.output, landing, resolve("apps/" + name))
-      const waves = cost.late.length ? 2 : 1
-      const label = name + " " + landing.route
-      yield* Console.log(
-        label + " (" + landing.document + "): " + cost.bytes + " bytes compressed, limit " + landing.bytes + ", " +
-          cost.files.length + " files" + (landing.files ? ", limit " + landing.files : "") + ", " + waves +
-          (waves === 1 ? " wave" : " waves")
-      )
-
-      if (cost.bytes > landing.bytes) failures.push(label + " exceeds its compressed budget: " + cost.bytes)
-      if (landing.files && cost.files.length > landing.files) {
-        failures.push(label + " loads " + cost.files.length + " files, limit " + landing.files)
-      }
-      if (cost.late.length) {
-        failures.push(label + " loads chunks in a second wave: " + cost.late.join(", "))
-      }
-    }
-  }
-
+  const failures = reports.flatMap(({ failures }) => failures)
   if (failures.length) return yield* Effect.fail(failures.join("\n"))
 })

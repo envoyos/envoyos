@@ -3,9 +3,12 @@ export interface Point {
   readonly y: number
 }
 
-/** Rounds a maximum up to 1, 2, 2.5 or 5 times a power of ten so gridlines land on even numbers. */
+/**
+ * Rounds a maximum up to 1, 2, 2.5 or 5 times a power of ten so gridlines land on even numbers. An empty,
+ * zero or non-finite series gets `steps`, so the axis still draws one unit per gridline.
+ */
 export function niceMax(value: number, steps = 4): number {
-  if (value <= 0) {
+  if (!(Number.isFinite(value) && value > 0)) {
     return steps
   }
   const raw = value / steps
@@ -98,6 +101,10 @@ export function percentShares(values: ReadonlyArray<number>): ReadonlyArray<numb
 
 /** Every nth label, so an axis never shows more than `max`. */
 export function sparseLabels(count: number, max: number): ReadonlySet<number> {
+  if (count <= 0) {
+    return new Set()
+  }
+
   const every = Math.max(1, Math.ceil(count / max))
   const picks = new Set<number>()
   for (let index = 0; index < count; index += every) {

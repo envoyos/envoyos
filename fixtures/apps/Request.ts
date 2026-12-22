@@ -1,6 +1,7 @@
 import { makeClient } from "@envoyos/fixture-contract/Client"
 import { install } from "@envoyos/telemetry-browser/BrowserTelemetry"
 import * as Requests from "@envoyos/telemetry-browser/Requests"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import { HttpClient } from "effect/http"
@@ -8,6 +9,18 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { mountLive } from "./Live.ts"
 import { mountUploads } from "./Uploads.ts"
+
+/**
+ * Show a fixture page that stopped on a failure in its status line, so a browser test fails on that state instead of
+ * waiting for content that never comes. Interruption on page exit is not a failure.
+ */
+export const showFailure = <A, E, R>(page: Effect.Effect<A, E, R>) =>
+  page.pipe(Effect.catchCauseIf((cause) => !Cause.hasInterruptsOnly(cause), () =>
+    Effect.sync(() => {
+      const status = document.querySelector("output") ?? document.body.appendChild(document.createElement("output"))
+      status.textContent = "This page stopped. Refresh to try again."
+      status.dataset.state = "error"
+    })))
 
 export const connect = Effect.fn("Fixture.connect")(
   function*(

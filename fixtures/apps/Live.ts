@@ -7,6 +7,7 @@
 import { workspaceClient } from "@envoyos/client/Client"
 import { makeClient } from "@envoyos/fixture-contract/Client"
 import { subscribe } from "@envoyos/react/Live"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 
@@ -62,6 +63,12 @@ export const mountLive = Effect.fnUntraced(function*(baseUrl: URL, app: string, 
         }
       }))
     }),
+    // A defect in the subscription must not leave the last value on screen as if it were current.
+    Effect.catchCauseIf((cause) => !Cause.hasInterruptsOnly(cause), () =>
+      Effect.sync(() => {
+        view.dataset.status = "failed"
+        view.textContent = "Live updates stopped. Refresh the page."
+      })),
     Effect.forkScoped
   )
 })

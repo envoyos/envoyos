@@ -24,15 +24,6 @@ import {
   type Viewer
 } from "./Providers.ts"
 
-/**
- * Applies one provider revision to the search index.
- *
- * @stability unstable
- * @category re-exports
- * @since 0.0.1
- */
-export { upsert } from "./Indexing.ts"
-
 // The standard reciprocal rank fusion constant: a list position p adds 1 / (60 + p) to a candidate's rank.
 const fusionConstant = 60
 

@@ -3,6 +3,11 @@
 @import "./kit-sources.css";
 
 @source "./";
+/* The palette loads on demand with a stylesheet of its own, so the landing leaves out its folder and the kit parts only
+ * it renders. */
+@source not "./features/palette";
+@source not "../../../packages/ui/src/command.tsx";
+@source not "../../../packages/ui/src/toast.tsx";
 
 @media (max-width: 800px) {
   #root:has([data-desktop]) button[aria-label="Preview controls"] {

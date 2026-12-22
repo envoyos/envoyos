@@ -84,9 +84,28 @@ export const settleApproval = Store.defineAction(
 )
 
 /**
+ * The owner runs `app`'s operation `name` from the palette. Its run finishes at once.
+ * @stability unstable
+ * @category actions
+ * @since 0.0.1
+ */
+export const runOperation = Store.defineAction("activity.runOperation", (world: World, app: string, name: string) => {
+  const operation = world.shell.operations.find((candidate) => candidate.app === app && candidate.name === name)
+  if (!operation) return Result.fail(new Missing())
+
+  const id = "run-p" + (world.activity.runs.length + 1)
+  return activity(
+    world,
+    { runs: [{ id, app, title: operation.title, updated: world.now, status: "Succeeded" }, ...world.activity.runs] },
+    "run.succeeded",
+    id
+  )
+})
+
+/**
  * Every activity action.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
-export const activityActions = [notify, readAll, requestApproval, settleApproval]
+export const activityActions = [notify, readAll, requestApproval, settleApproval, runOperation]

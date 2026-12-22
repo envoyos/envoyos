@@ -8,6 +8,7 @@
 @source "../../../packages/api/src/Intelligence.ts";
 @source "../../../packages/api/src/Intents.ts";
 @source "../../../packages/api/src/Notifications.ts";
+@source "../../../packages/api/src/Operations.ts";
 @source "../../../packages/api/src/Overview.ts";
 @source "../../../packages/api/src/Security.ts";
 @source "../../../packages/api/src/Settings.ts";
@@ -117,6 +118,7 @@
 @source "../../../packages/ui/src/collapsible.tsx";
 @source "../../../packages/ui/src/color-picker.tsx";
 @source "../../../packages/ui/src/combobox.tsx";
+@source "../../../packages/ui/src/command.tsx";
 @source "../../../packages/ui/src/context-menu.tsx";
 @source "../../../packages/ui/src/copy-button.tsx";
 @source "../../../packages/ui/src/date-picker.tsx";
@@ -164,5 +166,6 @@
 @source "../../../packages/ui/src/theme-preference.ts";
 @source "../../../packages/ui/src/theme.tsx";
 @source "../../../packages/ui/src/time-picker.tsx";
+@source "../../../packages/ui/src/toast.tsx";
 @source "../../../packages/ui/src/toggle.tsx";
 @source "../../../packages/ui/src/tooltip.tsx";

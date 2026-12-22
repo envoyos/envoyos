@@ -99,8 +99,12 @@ export default defineConfig({
     viteReact(),
     frameDocuments(),
     serviceWorker(),
-    // The page's styles cover the preview and the frame documents are the page's alone, so the bundle needs only React.
-    previewBundle({ entry: resolve(import.meta.dirname, "src/preview/root.tsx"), plugins: [viteReact()] })
+    // The page's styles cover the preview and the frame documents are the page's alone. Tailwind builds only the
+    // stylesheets of the screens that load on demand, such as the palette's.
+    previewBundle({
+      entry: resolve(import.meta.dirname, "src/preview/root.tsx"),
+      plugins: [tailwindcss(), viteReact()]
+    })
   ],
   server: { host: "localhost", port: 4001, strictPort: true },
   worker: { format: "es" },

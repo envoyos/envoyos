@@ -110,6 +110,7 @@ export function DesktopBar(
             <MenubarItem value="about" icon={<InfoIcon />}>About this workspace</MenubarItem>
             <MenubarSeparator />
             <MenubarItem value="launcher" icon={<LayoutGridIcon />}>Applications</MenubarItem>
+            {!local && <MenubarItem value="search" shortcut="mod+k">Search…</MenubarItem>}
             <MenubarItem value="settings" icon={<SettingsIcon />}>Personalization…</MenubarItem>
             <MenubarItem value="wallpapers" icon={<MonitorIcon />}>Wallpapers…</MenubarItem>
             <MenubarSeparator />

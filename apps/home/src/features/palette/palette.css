@@ -1,0 +1,16 @@
+/*
+ * The palette's own utilities. Home's landing stylesheet leaves this folder and the kit parts only the palette renders
+ * out (see styles.css), so their classes load with the palette. They apply only inside `[data-shell]`, so a utility
+ * repeated here never reorders the desktop's own.
+ */
+@reference "@envoyos/ui/tailwind.css";
+
+@layer utilities {
+  @scope ([data-shell]) {
+    @tailwind utilities source(none);
+  }
+}
+
+@source "./";
+@source "../../../../../packages/ui/src/command.tsx";
+@source "../../../../../packages/ui/src/toast.tsx";

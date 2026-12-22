@@ -18,7 +18,7 @@ import { homeAtom } from "../../src/atoms/home.ts"
 import { passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
 import { devicePushAtom, disablePushAtom, enablePushAtom } from "../../src/features/notifications/atoms/push.ts"
 import * as Account from "../../src/preview/actions/account.ts"
-import { notify, readAll, requestApproval, settleApproval } from "../../src/preview/actions/activity.ts"
+import { notify, readAll, requestApproval, runOperation, settleApproval } from "../../src/preview/actions/activity.ts"
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
 import { captureText, sendIntent } from "../../src/preview/actions/intents.ts"
 import { disableChannel, registerPush } from "../../src/preview/actions/notifications.ts"
@@ -76,6 +76,7 @@ it.effect("replays every action to the same world", () =>
       sendIntent(sharedText, "tide", "task"),
       captureText("00000000-0000-4000-8000-000000000403", "tide", "inbox", "Call the plumber"),
       notify("journal", "Backup finished"),
+      runOperation("journal", "sync"),
       readAll(),
       requestApproval("journal"),
       settleApproval("approval-1"),

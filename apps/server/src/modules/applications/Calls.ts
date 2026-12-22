@@ -40,7 +40,11 @@ export interface Origin {
 // Stays inside the 30 s socket idle window the installed session relies on.
 const longest = 25000
 
-const status = (row: Run): AppCallReply["status"] => {
+/**
+ * How a caller sees a run: whether it is still going, waits for the owner, or has ended.
+ * @internal
+ */
+export const callStatus = (row: Run): AppCallReply["status"] => {
   switch (row.status) {
     case "completed":
       return "succeeded"
@@ -152,7 +156,7 @@ const answer = Effect.fnUntraced(function*(
   if (cancel) yield* cancelIn(tx, found.app, owner, id)
 
   const row = yield* inspectIn(tx, found.app, owner, id)
-  const state = status(row)
+  const state = callStatus(row)
   if (state !== "succeeded") return AppCallReply.make({ run: row.id, status: state })
 
   const { definition } = yield* workload(tx, row.app, row.job)

@@ -10,6 +10,7 @@ import { type Activity, makeActivity } from "./activity.ts"
 import { type Desktop, makeDesktop } from "./desktop.ts"
 import { type Intents, makeIntents } from "./intents.ts"
 import { makeNotifications, type Notifications } from "./notifications.ts"
+import { makeShell, type Shell } from "./shell.ts"
 
 /**
  * The whole world.
@@ -24,6 +25,7 @@ export interface World {
   readonly intents: Intents
   readonly activity: Activity
   readonly notifications: Notifications
+  readonly shell: Shell
 }
 
 /**
@@ -38,5 +40,6 @@ export const makeWorld = (cast: Cast, now: number): World => ({
   desktop: makeDesktop(cast, now),
   intents: makeIntents(cast, now),
   activity: makeActivity(cast, now),
-  notifications: makeNotifications(cast, now)
+  notifications: makeNotifications(cast, now),
+  shell: makeShell(cast, now)
 })

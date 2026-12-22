@@ -12,6 +12,7 @@ import { identity } from "./identity.ts"
 import { intentRoutes } from "./intents.ts"
 import { notificationRoutes } from "./notifications.ts"
 import { security } from "./security.ts"
+import { shellRoutes } from "./shell.ts"
 
 /**
  * The server for a page on `origin`. Passkey assertions must name that origin.
@@ -21,6 +22,6 @@ import { security } from "./security.ts"
  */
 export const server = (origin: string) =>
   HttpApiBuilder.layer(HomeApi).pipe(
-    Layer.provide([...identity(origin), ...desktop, ...intentRoutes, ...notificationRoutes]),
+    Layer.provide([...identity(origin), ...desktop, ...intentRoutes, ...notificationRoutes, ...shellRoutes]),
     Layer.provide(security)
   )

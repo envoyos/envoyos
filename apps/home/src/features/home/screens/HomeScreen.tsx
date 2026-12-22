@@ -44,6 +44,10 @@ const Personalization = lazy(() =>
 
 const Library = lazy(() => import("../components/Library.tsx").then((module) => ({ default: module.Library })))
 
+const Palette = lazy(() =>
+  import("../../palette/components/Palette.tsx").then((module) => ({ default: module.Palette }))
+)
+
 const EditShortcut = lazy(() =>
   import("../components/Library.tsx").then((module) => ({ default: module.EditShortcut }))
 )
@@ -141,8 +145,12 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const panels = usePanels(preview, folders)
   const { visible, close, editing } = panels
   const [calendar, setCalendar] = useState(false)
+  // Unset until the owner first searches. The palette then stays mounted, so a run's toast outlives the dialog.
+  const [palette, setPalette] = useState<boolean>()
 
   function show(id: string) {
+    if (id === "search") return setPalette(true)
+
     if (id === "calendar") {
       if (window.matchMedia("(max-width: 639px)").matches) panels.hide()
       setCalendar(true)
@@ -175,6 +183,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const brand = owner?.name ?? installation?.name ?? "Workspace"
   useHotkey("Mod+Shift+U", () => show("gallery"))
   useHotkey("Mod+,", () => show("settings"))
+  useHotkey("Mod+K", () => setPalette(true), { enabled: scope !== "local" })
   const front = visible.at(-1)?.id
   const windows = panels.windows.map((w) => ({
     ...w,
@@ -258,6 +267,16 @@ export function Home({ preview }: { readonly preview: boolean }) {
           </DesktopGrid>
         </div>
         <WidgetDialogs board={board} />
+        {palette !== undefined && (
+          <Suspense fallback={null}>
+            <Palette
+              open={palette}
+              onOpenChange={setPalette}
+              destinations={[...apps, ...links]}
+              activity={"/activity" + suffix}
+            />
+          </Suspense>
+        )}
         {windows.filter((w) => visible.some((v) => v.id === w.id)).map(({ id, title }) => (
           <DesktopWindow
             key={id}
@@ -325,6 +344,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
                 <a href={apps.at(-1)?.href} className="text-accent">Manage account ↗</a>
                 <dl className="mt-3 grid w-full gap-3 text-xs">
                   {[
+                    ["Search", "⌘ / Ctrl K"],
                     ["Widget gallery", "⌘ / Ctrl Shift U"],
                     ["Personalization", "⌘ / Ctrl ,"],
                     ["Move selected icon", "Alt + arrow keys"],

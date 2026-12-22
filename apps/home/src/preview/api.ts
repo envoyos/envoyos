@@ -1,7 +1,7 @@
 /**
  * The part of the platform API Home calls: the identity ceremonies, account and owner actions on the Home origin,
- * the Home bootstrap, the dashboard, the intent page, and the channels and push registration behind this device's notifications. The
- * preview serves exactly these groups.
+ * the Home bootstrap, the dashboard, the intent page, the palette's search and operations, and the channels and push registration behind this device's notifications. The preview serves
+ * exactly these groups.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,7 +9,9 @@ import { dashboard } from "@envoyos/api/Dashboard"
 import { identityAccount, identityCeremony, identityOwner } from "@envoyos/api/Identity"
 import { intents } from "@envoyos/api/Intents"
 import { notifications, systemPush } from "@envoyos/api/Notifications"
+import { operations } from "@envoyos/api/Operations"
 import { dashboardBootstrap } from "@envoyos/api/Overview"
+import { workspaceSearch } from "@envoyos/api/Settings"
 import { HttpApi } from "effect/http-api"
 
 /**
@@ -25,6 +27,8 @@ export const HomeApi = HttpApi.make("home").add(
   dashboardBootstrap,
   dashboard,
   intents,
+  workspaceSearch.prefix("/system"),
+  operations,
   notifications,
   systemPush
 )
@@ -42,6 +46,8 @@ export const areaLabels = {
   dashboardBootstrap: "Home startup",
   dashboard: "Dashboard",
   intents: "Open and share",
+  workspaceSearch: "Search",
+  operations: "Operations",
   notifications: "Notifications",
   "push:system": "Push registration"
 } as const

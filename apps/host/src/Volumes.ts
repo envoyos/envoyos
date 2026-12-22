@@ -7,6 +7,7 @@
 import { Clock, Console, Effect, FileSystem, Schema } from "effect"
 
 import { composeService, docker } from "./Docker.ts"
+import { DockerFailed, HostPrecondition, HostStateInvalid } from "./HostError.ts"
 import { type Host, type State, volumeName, write } from "./Installation.ts"
 
 const retiredVolume = Schema.Struct({
@@ -62,7 +63,14 @@ const readLedger = Effect.gen(function*() {
   if (!(yield* fs.exists(ledgerFile))) return { checkedAt: 0, volumes: [] as ReadonlyArray<Retired> }
 
   return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ledger))(yield* fs.readFileString(ledgerFile))
-})
+}).pipe(
+  Effect.mapError(() =>
+    new HostStateInvalid({ message: "Cannot read " + ledgerFile + " in the installation directory.", file: ledgerFile })
+  )
+)
+
+const notDeployed = () =>
+  new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
 
 /**
  * Record volumes that no slot references any more. A volume already on record takes the new time and reason.
@@ -112,6 +120,7 @@ const lastBackup = Effect.fnUntraced(function*(project: string) {
   if (!report) return null
 
   const { last } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({ last: Schema.Int })))(report)
+    .pipe(Effect.mapError(() => new HostStateInvalid({ message: "The backup service's last report is unreadable." })))
   return last > 0 ? last : null
 })
 
@@ -136,7 +145,9 @@ const sizes = Effect.gen(function*() {
   const output = yield* docker(["system", "df", "--verbose", "--format", "{{json .Volumes}}"], { timeout: "2 minutes" })
   const volumes = yield* Schema.decodeUnknownEffect(
     Schema.fromJsonString(Schema.NullOr(Schema.Array(Schema.Struct({ Name: Schema.String, Size: Schema.String }))))
-  )(output)
+  )(output).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Docker reported volume sizes in an unexpected format." }))
+  )
 
   return new Map((volumes ?? []).map((row) => [row.Name, row.Size]))
 })
@@ -146,7 +157,7 @@ const sizes = Effect.gen(function*() {
  * @internal
  */
 export const listVolumes = Effect.fnUntraced(function*(host: Host) {
-  if (!host.state) return yield* Effect.fail("Run deploy first.")
+  if (!host.state) return yield* notDeployed()
   const state = host.state
 
   const { names, now, retired, unrecorded } = yield* survey(host.config.project, state)
@@ -175,7 +186,7 @@ export const listVolumes = Effect.fnUntraced(function*(host: Host) {
  * @internal
  */
 export const pruneVolumes = Effect.fnUntraced(function*(host: Host) {
-  if (!host.state) return yield* Effect.fail("Run deploy first.")
+  if (!host.state) return yield* notDeployed()
   const state = host.state
 
   const { now, retired } = yield* survey(host.config.project, state)
@@ -193,7 +204,13 @@ export const pruneVolumes = Effect.fnUntraced(function*(host: Host) {
 
   yield* write(ledgerFile, { checkedAt: now, volumes: retired.filter((row) => !removed.includes(row.volume)) })
 
-  if (failed.length) return yield* Effect.fail("Could not remove database volumes. " + failed.join(" "))
+  if (failed.length) {
+    return yield* new DockerFailed({
+      message: "Could not remove database volumes. " + failed.join(" "),
+      command: "volume rm",
+      reason: "Exit"
+    })
+  }
   return removed
 })
 
@@ -209,6 +226,6 @@ export const pruneAfterBackup = Effect.fnUntraced(function*(host: Host) {
 
   yield* write(ledgerFile, { ...record, checkedAt: now })
   yield* pruneVolumes(host).pipe(
-    Effect.catch((error) => Console.error("Volume cleanup failed. " + (typeof error === "string" ? error : error._tag)))
+    Effect.catch((error) => Console.error("Volume cleanup failed. " + error.message))
   )
 })

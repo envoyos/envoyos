@@ -20,6 +20,20 @@ import { directory } from "./PointRecords.ts"
 import { proveApp } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
 
+const copy = (from: string, to: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+
+    yield* fs.copyFile(from, to)
+  }).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({
+        message: "Cannot copy " + from + " to " + to + " in the installation directory.",
+        file: from
+      })
+    )
+  )
+
 /** @internal */
 export const defaults = {
   origin: "",
@@ -54,7 +68,7 @@ export const review = Effect.fnUntraced(
     const file = "review.json"
     if (request.source === "tide") {
       const [item] = yield* catalog
-      if (!item.refresh) yield* fs.copyFile("/opt/tide.json", file)
+      if (!item.refresh) yield* copy("/opt/tide.json", file)
       else {
         const next = yield* latest("envoyos/tide", "tide", tidePublisher, item.version, "manual").pipe(
           Effect.mapError(() =>
@@ -73,9 +87,9 @@ export const review = Effect.fnUntraced(
         yield* writeText(file, next.source)
       }
     } else if (/^review:[a-f0-9]{64}$/.test(request.source)) {
-      yield* fs.copyFile(request.source.slice(7) + ".json", file)
+      yield* copy(request.source.slice(7) + ".json", file)
     } else if (/^update:[a-f0-9]{64}$/.test(request.source)) {
-      yield* fs.copyFile("updates/" + request.source.slice(7) + ".json", file)
+      yield* copy("updates/" + request.source.slice(7) + ".json", file)
     } else yield* writeText(file, request.source)
     const { release, publisher, digest } = yield* readSigned(file)
     const { id: slug, name, version, description, capabilities } = release.manifest
@@ -131,12 +145,18 @@ export const review = Effect.fnUntraced(
         Schema.Struct({ grants: Schema.Array(Schema.String), status: Schema.String })
       )(
         yield* host.request({ action: "doctor", slug })
-      )
+      ).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Unexpected application operator response." })))
       : undefined
     if (previous && previous.app.origin !== origin) {
       return yield* new HostUsage({ message: "Keep the existing origin during an update." })
     }
-    if (yield* fs.exists(directory(host, result.id) + "/stopped")) {
+    const stopped = directory(host, result.id) + "/stopped"
+    const paused = yield* fs.exists(stopped).pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "Cannot read " + stopped + " in the installation directory.", file: stopped })
+      )
+    )
+    if (paused) {
       return yield* new HostPrecondition({
         message: "Start the paused application before reviewing an update.",
         next: "Start the application."
@@ -156,7 +176,7 @@ export const review = Effect.fnUntraced(
       yield* checkDns(address, [new URL(origin).hostname.split(".")[0]!], slug)
     } else yield* proveApp(host, origin)
 
-    yield* fs.copyFile(file, result.approval + ".json")
+    yield* copy(file, result.approval + ".json")
     return {
       ...result,
       ...space,

@@ -23,7 +23,9 @@ const registrations = Schema.fromJsonString(Schema.Array(Schema.Struct({
 
 const staticProbe = Effect.fnUntraced(function*(image: string) {
   const fs = yield* FileSystem.FileSystem
-  const dir = yield* fs.makeTempDirectoryScoped()
+  const dir = yield* fs.makeTempDirectoryScoped().pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot create a temporary directory for the app check." }))
+  )
   const id = yield* Effect.acquireRelease(
     docker(["create", "--network", "none", "--entrypoint", "/false", image]),
     (id) => docker(["rm", "-v", id]).pipe(Effect.orDie)
@@ -62,7 +64,11 @@ const probe = Effect.fnUntraced(function*(postgres: string, dir: string, app: De
       COMMIT;`),
     () => sql(`DROP OWNED BY ${role}; DROP ROLE ${role};`).pipe(Effect.orDie)
   )
-  const file = yield* fs.makeTempFileScoped({ directory: dir })
+  const file = yield* fs.makeTempFileScoped({ directory: dir }).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({ message: "Cannot create the app check settings in " + dir + ".", file: dir })
+    )
+  )
   yield* writeText(
     file,
     `DATABASE_URL=postgresql://${role}:${password}@postgres:5432/${name}

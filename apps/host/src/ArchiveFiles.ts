@@ -6,13 +6,17 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { localFileKey } from "@envoyos/storage/provider/LocalFiles"
-import { Console, Effect, FileSystem, Option, Schema, Stream } from "effect"
+import { Console, Effect, FileSystem, Option, Schema, Sink, Stream } from "effect"
 import { createHash, randomUUID } from "node:crypto"
 import { dirname } from "node:path"
 
 import { HostStateInvalid, RecoveryRefused } from "./HostError.ts"
 
 const mime = (root: string, path: string) => root + "/mime-" + sha256Hex(path)
+
+// Every filesystem step names the file it touched, so the owner sees which part of the archive cache or file volume
+// could not be read or written.
+const failsAs = (message: string, file: string) => Effect.mapError(() => new HostStateInvalid({ message, file }))
 
 /** @internal */
 export const checksum = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<Uint8Array, E, R>) {
@@ -52,10 +56,11 @@ export type ArchiveIndex = ReadonlyMap<string, typeof archived.Type>
 /** @internal */
 export const readIndex = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(indexFile))) return new Map() as ArchiveIndex
+  const unreadable = failsAs("Cannot read the archive index.", indexFile)
+  if (!(yield* fs.exists(indexFile).pipe(unreadable))) return new Map() as ArchiveIndex
 
   const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, archived)))(
-    yield* fs.readFileString(indexFile)
+    yield* fs.readFileString(indexFile).pipe(unreadable)
   )
   if (Option.isSome(decoded)) return new Map(Object.entries(decoded.value)) as ArchiveIndex
 
@@ -75,7 +80,12 @@ export const cachedCopy = Effect.fnUntraced(function*(index: ArchiveIndex, row: 
   if (row.sha256 !== undefined ? entry.sha256 !== row.sha256 : entry.etag !== row.etag) return undefined
 
   const file = "recovery/" + entry.sha256
-  if (!(yield* fs.exists(file)) || Number((yield* fs.stat(file)).size) !== row.bytes) return undefined
+  const unreadable = failsAs("Cannot read an archived copy.", file)
+  if (
+    !(yield* fs.exists(file).pipe(unreadable)) || Number((yield* fs.stat(file).pipe(unreadable)).size) !== row.bytes
+  ) {
+    return undefined
+  }
 
   return { key: row.key, bytes: row.bytes, sha256: entry.sha256, type: entry.type }
 })
@@ -90,21 +100,29 @@ export const keep = Effect.fnUntraced(function*<E, R>(body: Stream.Stream<Uint8A
   const hash = createHash("sha256")
   const pending = partial + "/" + randomUUID()
 
-  yield* fs.makeDirectory(partial, { recursive: true })
+  const unwritable = failsAs("Cannot write a copy into the archive cache.", pending)
+
+  yield* fs.makeDirectory(partial, { recursive: true }).pipe(unwritable)
   yield* body.pipe(
     Stream.tap((bytes) =>
       Effect.sync(() => {
         hash.update(bytes)
       })
     ),
-    Stream.run(fs.sink(pending, { flag: "wx" }))
+    Stream.run(
+      fs.sink(pending, { flag: "wx" }).pipe(
+        Sink.mapError(() =>
+          new HostStateInvalid({ message: "Cannot write a copy into the archive cache.", file: pending })
+        )
+      )
+    )
   )
 
   const sha256 = hash.digest("hex")
   if (expected !== undefined && expected !== sha256) {
     return yield* new HostStateInvalid({ message: "A stored file does not match its recorded checksum." })
   }
-  yield* fs.rename(pending, "recovery/" + sha256)
+  yield* fs.rename(pending, "recovery/" + sha256).pipe(unwritable)
 
   return sha256
 })
@@ -118,9 +136,11 @@ export const pruneCache = Effect.fnUntraced(function*(objects: ReadonlyArray<Cop
   const listed = new Set(objects.map((row) => row.sha256))
   let removed = 0
 
-  for (const name of yield* fs.readDirectory("recovery")) {
+  for (const name of yield* fs.readDirectory("recovery").pipe(failsAs("Cannot list the archive cache.", "recovery"))) {
     if (!/^[0-9a-f]{64}$/.test(name) || listed.has(name)) continue
-    yield* fs.remove("recovery/" + name)
+    yield* fs.remove("recovery/" + name).pipe(
+      failsAs("Cannot remove an unlisted copy from the archive cache.", "recovery/" + name)
+    )
     removed++
   }
 
@@ -128,10 +148,12 @@ export const pruneCache = Effect.fnUntraced(function*(objects: ReadonlyArray<Cop
     key,
     { bytes, sha256, type, ...etag === undefined ? {} : { etag } }
   ]))
-  yield* fs.makeDirectory(partial, { recursive: true })
-  yield* fs.writeFileString(partial + "/objects.json", JSON.stringify(index))
-  yield* fs.rename(partial + "/objects.json", indexFile)
-  yield* fs.remove(partial, { recursive: true })
+  yield* Effect.gen(function*() {
+    yield* fs.makeDirectory(partial, { recursive: true })
+    yield* fs.writeFileString(partial + "/objects.json", JSON.stringify(index))
+    yield* fs.rename(partial + "/objects.json", indexFile)
+    yield* fs.remove(partial, { recursive: true })
+  }).pipe(failsAs("Cannot record the archive index.", indexFile))
 
   return removed
 })
@@ -140,27 +162,28 @@ export const pruneCache = Effect.fnUntraced(function*(objects: ReadonlyArray<Cop
 export const localProducts = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const items: Array<{ key: string; bytes: number; etag: string }> = []
-  if (!(yield* fs.exists("/files"))) return items
+  if (!(yield* fs.exists("/files").pipe(failsAs("Cannot read the local file volume.", "/files")))) return items
   const root = "/files/objects/"
   const directories = ["products", "workflows"]
 
   while (directories.length) {
     const directory = directories.pop()!
-    if (!(yield* fs.exists(root + directory))) continue
-    if ((yield* fs.lstat(root + directory)).type !== "Directory") {
+    const unreadable = failsAs("Cannot read a local object directory.", root + directory)
+    if (!(yield* fs.exists(root + directory).pipe(unreadable))) continue
+    if ((yield* fs.lstat(root + directory).pipe(unreadable)).type !== "Directory") {
       return yield* new HostStateInvalid({
         message: "Unexpected local object directory.",
         file: root + directory
       })
     }
 
-    for (const name of (yield* fs.readDirectory(root + directory)).sort()) {
+    for (const name of (yield* fs.readDirectory(root + directory).pipe(unreadable)).sort()) {
       const path = directory + "/" + name
       if (!localFileKey(path)) {
         return yield* new HostStateInvalid({ message: "Invalid local object name.", file: root + path })
       }
 
-      const info = yield* fs.lstat(root + path)
+      const info = yield* fs.lstat(root + path).pipe(failsAs("Cannot read a local object.", root + path))
       if (info.type === "Directory") {
         directories.push(path)
         continue
@@ -168,7 +191,11 @@ export const localProducts = Effect.gen(function*() {
       if (info.type !== "File") {
         return yield* new HostStateInvalid({ message: "Unexpected local object type.", file: root + path })
       }
-      const type = path.startsWith("products/") ? yield* fs.readFileString(mime("/files", path)) : ""
+      const type = path.startsWith("products/")
+        ? yield* fs.readFileString(mime("/files", path)).pipe(
+          failsAs("Cannot read a local object's content type.", mime("/files", path))
+        )
+        : ""
       // The disk provider publishes by atomic rename. Replacements change the inode.
       if (Option.isNone(info.ino) || Option.isNone(info.mtime)) {
         return yield* new HostStateInvalid({ message: "A local file has no inode or modification time.", file: path })
@@ -189,19 +216,25 @@ export const copyLocal = Effect.fnUntraced(function*(row: Entry) {
 
   let file = "/files/objects"
   for (const segment of path.split("/")) {
-    if ((yield* fs.lstat(file)).type !== "Directory") {
+    if ((yield* fs.lstat(file).pipe(failsAs("Cannot read a local file directory.", file))).type !== "Directory") {
       return yield* new HostStateInvalid({ message: "Invalid file directory.", file })
     }
     file += "/" + segment
   }
-  const info = yield* fs.lstat(file)
+  const unreadable = failsAs("Cannot read a local file.", file)
+  const info = yield* fs.lstat(file).pipe(unreadable)
   if (info.type !== "File" || Number(info.size) !== row.bytes) {
     return yield* new HostStateInvalid({ message: "Missing local file.", file })
   }
   const type = path.startsWith("products/")
-    ? yield* fs.readFileString(mime("/files", path))
+    ? yield* fs.readFileString(mime("/files", path)).pipe(
+      failsAs("Cannot read a local file's content type.", mime("/files", path))
+    )
     : "application/octet-stream"
-  const sha256 = yield* keep(fs.stream(file), row.sha256)
+  const sha256 = yield* keep(
+    fs.stream(file).pipe(Stream.mapError(() => new HostStateInvalid({ message: "Cannot read a local file.", file }))),
+    row.sha256
+  )
 
   return { key: row.key, bytes: row.bytes, sha256, type }
 })
@@ -212,7 +245,11 @@ export const restoreFiles = Effect.fnUntraced(
     const fs = yield* FileSystem.FileSystem
     const selected = objects.filter(({ key }) => includeBucket || key.startsWith("local/"))
     if (!selected.length) return
-    if ((yield* fs.lstat(root)).type !== "Directory" || (yield* fs.readDirectory(root)).length) {
+    const unreadable = failsAs("Cannot read the recovery file volume.", root)
+    if (
+      (yield* fs.lstat(root).pipe(unreadable)).type !== "Directory" ||
+      (yield* fs.readDirectory(root).pipe(unreadable)).length
+    ) {
       return yield* new RecoveryRefused({ message: "File recovery requires a fresh volume.", reason: "Occupied" })
     }
 
@@ -232,13 +269,18 @@ export const restoreFiles = Effect.fnUntraced(
       }
 
       const target = root + "/objects/" + path
-      yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o750 })
-      yield* Stream.run(fs.stream("recovery/" + row.sha256), fs.sink(target, { flag: "wx", mode: 0o640 }))
-      if ((yield* checksum(fs.stream(target))) !== row.sha256) {
+      const unwritable = failsAs("Cannot restore a file into the recovery volume.", target)
+      yield* fs.makeDirectory(dirname(target), { recursive: true, mode: 0o750 }).pipe(unwritable)
+      yield* Stream.run(fs.stream("recovery/" + row.sha256), fs.sink(target, { flag: "wx", mode: 0o640 })).pipe(
+        unwritable
+      )
+      if ((yield* checksum(fs.stream(target)).pipe(unwritable)) !== row.sha256) {
         return yield* new RecoveryRefused({ message: "Restored file differs.", reason: "Mismatch" })
       }
       if (path.startsWith("products/")) {
-        yield* fs.writeFileString(mime(root, path), row.type, { flag: "wx", mode: 0o640 })
+        yield* fs.writeFileString(mime(root, path), row.type, { flag: "wx", mode: 0o640 }).pipe(
+          failsAs("Cannot restore a file's content type.", mime(root, path))
+        )
       }
       written.set(path, row)
     }

@@ -111,7 +111,9 @@ export const setResources = Effect.fn("Agent.setResources")(
   function*(host: OperatorHost, request: typeof ResourceRequest.Type) {
     const { id, slug, revision, expected, cpu, memoryMiB, connections } = request
     const next = { cpu, memoryMiB, connections }
-    const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug }))
+    const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug })).pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Unexpected application operator response." }))
+    )
     if (row.id !== id || row.revision !== revision || row.pending || row.status !== "active") {
       return yield* new ReviewChanged({ message: "Refresh the app and check its state." })
     }
@@ -139,7 +141,9 @@ export const setResources = Effect.fn("Agent.setResources")(
     }
 
     const postgres = yield* host.postgres
-    const stopped = yield* fs.exists(path + "/stopped")
+    const stopped = yield* fs.exists(path + "/stopped").pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the app state.", file: path + "/stopped" }))
+    )
     const problem = shortage(yield* capacity(postgres), next, stopped ? 0 : previous.memoryMiB)
     if (problem) return yield* new CapacityExceeded({ message: problem })
 
@@ -183,7 +187,9 @@ const connections = Effect.fnUntraced(function*(postgres: string) {
     SELECT to_jsonb(budget) || (SELECT jsonb_build_object(${sessionCounts}) ${clients})
     FROM (${budgetSql}) budget`
   )
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConnectionBudget))(output)
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConnectionBudget))(output).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot measure the PostgreSQL connection budget." }))
+  )
 })
 
 /** @internal */
@@ -218,7 +224,9 @@ const database = Effect.fnUntraced(function*(postgres: string, name: string, lab
   'deadRows',(SELECT coalesce(sum(n_dead_tup),0) FROM pg_stat_user_tables)
  ) ${clients} AND datname=current_database()`
   )
-  const decoded = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(DatabaseStatus))(output)
+  const decoded = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(DatabaseStatus))(output).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot measure the " + label + " database." }))
+  )
   return { ...decoded, name: label }
 })
 
@@ -282,10 +290,11 @@ export function updateIncidents(
 const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyMap<string, string>, now: number) {
   const file = host.project + "-incidents.json"
   const fs = yield* FileSystem.FileSystem
-  const previous = (yield* fs.exists(file))
+  const unreadable = () => new HostStateInvalid({ message: "Cannot read the host incident history.", file })
+  const previous = (yield* fs.exists(file).pipe(Effect.mapError(unreadable)))
     ? yield* fs.readFileString(file).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Incident)))),
-      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the host incident history.", file }))
+      Effect.mapError(unreadable)
     )
     : []
   const history = updateIncidents(previous, issues, now)

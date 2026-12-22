@@ -8,12 +8,28 @@ import { admitPool, Deployment } from "./AppCompose.ts"
 import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
-import { HostBusy, HostPrecondition, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
+import {
+  HostBusy,
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  RecoveryRefused,
+  ReleaseRejected
+} from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 import { Version } from "./Manifest.ts"
 
 const hold = "platform-hold"
 const busy = "agent-busy"
+
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const present = (file: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    return yield* fs.exists(file)
+  }).pipe(Effect.mapError(() => unreadable(file)))
 
 /** @internal */
 export const withAgentSlot = Effect.fnUntraced(function*<E, R>(work: Effect.Effect<void, E, R>) {
@@ -21,8 +37,8 @@ export const withAgentSlot = Effect.fnUntraced(function*<E, R>(work: Effect.Effe
   // Publish intent before reading the other writer's marker. At most one side passes both checks.
   yield* writeText(busy, "busy")
   yield* Effect.gen(function*() {
-    if (yield* fs.exists(hold)) {
-      const until = Number(yield* fs.readFileString(hold))
+    if (yield* present(hold)) {
+      const until = Number(yield* fs.readFileString(hold).pipe(Effect.mapError(() => unreadable(hold))))
       if (until > (yield* Clock.currentTimeMillis)) return
     }
     yield* work
@@ -32,31 +48,33 @@ export const withAgentSlot = Effect.fnUntraced(function*<E, R>(work: Effect.Effe
 /** @internal */
 export const checkPlatform = Effect.fnUntraced(function*(version: string, freeze: boolean) {
   const fs = yield* FileSystem.FileSystem
-  const project = yield* Config.NonEmptyString("PROJECT")
+  const project = yield* Config.NonEmptyString("PROJECT").pipe(
+    Effect.mapError(() => new HostUsage({ message: "Set PROJECT to the installation's Compose project." }))
+  )
   if (!Schema.is(Version)(version) || !Schema.is(Deployment.fields.project)(project)) {
     return yield* new HostUsage({ message: "Invalid platform target." })
   }
   if (freeze) {
     yield* writeText(hold, String((yield* Clock.currentTimeMillis) + 180000))
-    for (let i = 0; i < 60 && (yield* fs.exists(busy)); i++) yield* Effect.sleep("1 second")
+    for (let i = 0; i < 60 && (yield* present(busy)); i++) yield* Effect.sleep("1 second")
   }
   const root = "state/applications/" + project
   yield* Effect.gen(function*() {
     if (
-      (freeze && (yield* fs.exists(busy))) || (yield* fs.exists("updating.json")) ||
-      (yield* fs.exists("domain.pending")) ||
-      (yield* fs.exists("/exchange/in/request"))
+      (freeze && (yield* present(busy))) || (yield* present("updating.json")) ||
+      (yield* present("domain.pending")) ||
+      (yield* present("/exchange/in/request"))
     ) {
       return yield* new HostBusy({
         message: "Wait for the current application operation to finish.",
         operation: "application"
       })
     }
-    if (!(yield* fs.exists(root))) return
-    for (const id of yield* fs.readDirectory(root)) {
+    if (!(yield* present(root))) return
+    for (const id of yield* fs.readDirectory(root).pipe(Effect.mapError(() => unreadable(root)))) {
       if (!Schema.is(Deployment.fields.id)(id)) continue
       const path = root + "/" + id
-      if (yield* fs.exists(path + "/pending")) {
+      if (yield* present(path + "/pending")) {
         return yield* new HostPrecondition({
           message: "An application deployment is pending.",
           next: "Finish the pending application deployment first."

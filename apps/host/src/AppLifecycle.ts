@@ -33,6 +33,26 @@ import { write, writeText } from "./Installation.ts"
 import { managedLabel, proveApp } from "./RouteProof.ts"
 import { removeStatic } from "./StaticApp.ts"
 
+const stateFailure = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read or update " + file + " in the installation directory.", file })
+
+const unexpected = () => new HostStateInvalid({ message: "Unexpected application operator response." })
+
+// Deployment files live in the installation directory, so every file failure is a state problem with its path.
+const stateFiles = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+
+  return {
+    exists: (file: string) => fs.exists(file).pipe(Effect.mapError(() => stateFailure(file))),
+    readFileString: (file: string) => fs.readFileString(file).pipe(Effect.mapError(() => stateFailure(file))),
+    makeDirectory: (directory: string, options: { readonly recursive: boolean; readonly mode: number }) =>
+      fs.makeDirectory(directory, options).pipe(Effect.mapError(() => stateFailure(directory))),
+    remove: (file: string, options: { readonly recursive?: boolean; readonly force?: boolean }) =>
+      fs.remove(file, options).pipe(Effect.mapError(() => stateFailure(file))),
+    rename: (from: string, to: string) => fs.rename(from, to).pipe(Effect.mapError(() => stateFailure(to)))
+  }
+})
+
 /** @internal */
 export const deployApplication = Effect.fn("Applications.deploy")(function*(host: OperatorHost, input: {
   onPlan?: (value: typeof plan.Type, approval: string) => void
@@ -51,7 +71,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   abort: boolean
   update: boolean
 }) {
-  const fs = yield* FileSystem.FileSystem
+  const fs = yield* stateFiles
   const { release, signed, publisher, digest } = yield* readSigned(input.file)
   if (!compatible(release)) {
     return yield* new ReleaseRejected({
@@ -78,7 +98,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     if (host.managed) {
       const installed = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(
         yield* host.request({ action: "list" })
-      )
+      ).pipe(Effect.mapError(unexpected))
       const other = installed.find((row) => row.origin === origin && row.slug !== slug)
       if (other) {
         return yield* new HostUsage({ message: origin + " belongs to " + other.slug + ". Choose another hostname." })
@@ -95,7 +115,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     )
     const { hash, id, revision } = yield* Schema.decodeUnknownEffect(
       Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int })
-    )(result)
+    )(result).pipe(Effect.mapError(unexpected))
     const previous = yield* active(root(host) + "/" + id)
     if (revision > 0 && !previous && !(yield* fs.exists(root(host) + "/" + id + "/postgres"))) {
       return yield* new HostStateInvalid({ message: "This app belongs to another deployment manager." })
@@ -149,7 +169,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       hash,
       grants,
       publisher
-    })
+    }).pipe(Effect.mapError(() => new HostUsage({ message: "Choose a loopback port from 1024 to 65535." })))
     const approval = sha256Hex(JSON.stringify(reviewed))
     yield* fs.makeDirectory(plans, { recursive: true, mode: 0o700 })
     yield* write(plans + "/" + approval, reviewed)
@@ -188,7 +208,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   }
   const approved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(plan))(
     yield* fs.readFileString(plans + "/" + input.apply)
-  )
+  ).pipe(Effect.mapError(() => stateFailure(plans + "/" + input.apply)))
   const { deployment: app, grants, hash } = approved
   if (
     sha256Hex(JSON.stringify(approved)) !== input.apply || approved.digest !== digest ||
@@ -213,7 +233,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const dir = path + "/" + input.apply
   if ((yield* fs.exists(path + "/candidate")) && (yield* fs.readFileString(path + "/candidate")) === input.apply) {
     const result = yield* host.request({ action: "doctor", slug })
-    const row = yield* Schema.decodeUnknownEffect(summary)(result)
+    const row = yield* Schema.decodeUnknownEffect(summary)(result).pipe(Effect.mapError(unexpected))
     if (yield* recover(host, row)) return yield* Console.log(JSON.stringify(result, null, 2))
   }
   const previous = yield* active(path)
@@ -250,7 +270,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   })
   const { operation, step } = yield* Schema.decodeUnknownEffect(
     Schema.Struct({ operation: Deployment.fields.id, step: Schema.Int })
-  )(pending)
+  )(pending).pipe(Effect.mapError(unexpected))
   const progress = (step: number) => host.request({ action: "progress", operation, step })
   const aborting = dir + "/aborting"
   const rollback = Effect.gen(function*() {
@@ -318,7 +338,9 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     } else if (step < 2) {
       if (!enrolled) {
         const result = yield* host.request({ action: "enroll", id, token })
-        const { credential } = yield* Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))(result)
+        const { credential } = yield* Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))(
+          result
+        ).pipe(Effect.mapError(unexpected))
         yield* writeText(dir + "/credential", credential)
       }
       yield* write(dir + "/release.json", signed)

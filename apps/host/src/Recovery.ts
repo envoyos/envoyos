@@ -14,6 +14,12 @@ import { type Host, installation, type Slot, type State, write, writeText } from
 import { verifyRecoveredApp } from "./RecoveredApp.ts"
 import { type Runtime, runtime } from "./Runtime.ts"
 
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const unwritable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot write " + file + " in the installation directory.", file })
+
 /** @internal */
 export const freshVolume = (host: Host) => host.config.project + "-" + randomBytes(8).toString("hex")
 
@@ -118,7 +124,7 @@ export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State, k
   }
   yield* Console.log("Verified local database backup", id)
   return id
-})
+}, Effect.catchTag("PlatformError", () => Effect.fail(unwritable("backups"))))
 
 /**
  * Restore an archive into the target's volume, which the caller allocates with freshVolume.
@@ -197,9 +203,13 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
   yield* db.up("postgres")
   yield* db.compose(["run", "--rm", "-T", "provision"])
   const fs = yield* FileSystem.FileSystem
-  yield* fs.makeDirectory("state/managed", { recursive: true, mode: 0o700 })
+  yield* fs.makeDirectory("state/managed", { recursive: true, mode: 0o700 }).pipe(
+    Effect.mapError(() => unwritable("state/managed"))
+  )
   yield* writeText("state/managed/recovered", id)
-  yield* fs.remove("state/scheduled-update.json", { force: true })
+  yield* fs.remove("state/scheduled-update.json", { force: true }).pipe(
+    Effect.mapError(() => unwritable("state/scheduled-update.json"))
+  )
   yield* Console.log("Verified the cluster. Confirm the old host and workers are offline before starting services.")
 })
 
@@ -211,7 +221,10 @@ export const enrollRecovery = Effect.fnUntraced(function*(
   password: Redacted.Redacted<string>
 ) {
   const fs = yield* FileSystem.FileSystem
-  if (!/^[a-f0-9]{64}$/.test(snapshot) || (yield* fs.readFileString("state/managed/recovered")) !== snapshot) {
+  const recovered = yield* fs.readFileString("state/managed/recovered").pipe(
+    Effect.mapError(() => unreadable("state/managed/recovered"))
+  )
+  if (!/^[a-f0-9]{64}$/.test(snapshot) || recovered !== snapshot) {
     return yield* new RecoveryRefused({ message: "Select the newly restored workspace.", reason: "Mismatch" })
   }
 
@@ -243,13 +256,16 @@ export const enrollRecovery = Effect.fnUntraced(function*(
     "managed/evidence/saved",
     "managed/updates.json",
     "managed/agent-busy"
-  ]) yield* fs.remove("state/" + path, { force: true })
+  ]) yield* fs.remove("state/" + path, { force: true }).pipe(Effect.mapError(() => unwritable("state/" + path)))
 
-  const env = (yield* fs.readFileString(".env")).split("\n").filter((line) =>
+  const source = yield* fs.readFileString(".env").pipe(Effect.mapError(() => unreadable(".env")))
+  const env = source.split("\n").filter((line) =>
     /^OS_(DOMAIN|NAME|ICON|HOME_SUBDOMAIN|UPDATE_FEED|UPDATE_CHANNEL|PORT|HTTPS|HTTPS_APPS|ROUTING)=/.test(line)
   )
   yield* writeText(".env", [...env, "OS_UPDATE_MODE=notify", "OS_VALKEY=false", ""].join("\n"))
-  yield* fs.remove("env/infrastructure.env", { force: true })
+  yield* fs.remove("env/infrastructure.env", { force: true }).pipe(
+    Effect.mapError(() => unwritable("env/infrastructure.env"))
+  )
   const values = Redacted.value(yield* readEnvironment("."))
   yield* write("state/installation.json", { project: db.project, values })
   yield* writeText("state/managed/evidence/generation", randomUUID(), 0o644)
@@ -278,14 +294,19 @@ export const enrollRecovery = Effect.fnUntraced(function*(
 export const recoverOwner = Effect.gen(function*() {
   const host = yield* installation
   const fs = yield* FileSystem.FileSystem
-  if (!host.state || !(yield* fs.exists("state/managed/recovered"))) {
+  const recovered = fs.exists("state/managed/recovered").pipe(
+    Effect.mapError(() => unreadable("state/managed/recovered"))
+  )
+  if (!host.state || !(yield* recovered)) {
     return yield* new RecoveryRefused({
       message: "No restored workspace. Run envoyos recover first.",
       reason: "Missing"
     })
   }
 
-  const snapshot = yield* fs.readFileString("state/managed/recovered")
+  const snapshot = yield* fs.readFileString("state/managed/recovered").pipe(
+    Effect.mapError(() => unreadable("state/managed/recovered"))
+  )
   const username = yield* Prompt.String({ message: "New owner username" })
   const password = yield* Prompt.Hidden({ message: "New password, 12 to 128 characters" })
   const confirm = yield* Prompt.Hidden({ message: "Repeat new password" })
@@ -301,4 +322,7 @@ export const recoverOwner = Effect.gen(function*() {
   yield* enrollRecovery(db, snapshot, username, password).pipe(
     Effect.ensuring(db.compose(["stop", "postgres"]).pipe(Effect.orDie))
   )
-})
+}).pipe(
+  // The owner cancelled a prompt. Stop without printing a failure.
+  Effect.catchTag("QuitError", () => Effect.interrupt)
+)

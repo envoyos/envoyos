@@ -37,7 +37,6 @@ import {
   HostPrecondition,
   HostStateInvalid,
   HostUsage,
-  isHostError,
   RecoveryRefused,
   ReviewChanged
 } from "./HostError.ts"
@@ -287,17 +286,7 @@ const initial = Effect.gen(function*() {
       yield* blockRestore(project, request.id, request.action === "restore" ? id : request.ticket, now)
       state = { ...state, restores: yield* restoreReceipts(project) }
     }
-    if (failed && !isHostError(result.failure) && typeof result.failure !== "string") {
-      yield* Effect.logError("Host request failed", result.failure)
-    }
-    const message = failed
-      ? isHostError(result.failure)
-        ? result.failure.message
-        // 16.8: groups that still fail with a string keep their sentence until the close-out converts them.
-        : typeof result.failure === "string"
-        ? result.failure
-        : "The host could not complete this operation. Check the application and host logs."
-      : "Completed"
+    const message = failed ? result.failure.message : "Completed"
     yield* refresh.pipe(Effect.catch(() => Effect.logWarning("Application inventory refresh failed.")))
     yield* publish({ ...receipt, phase: failed ? "failed" : "complete", message })
     yield* fs.remove(inbox)
@@ -326,13 +315,7 @@ const program = Effect.gen(function*() {
     case "bootstrap":
       return yield* verifySetup(command === "bootstrap", first === "--reopen").pipe(
         Effect.catch(Effect.fnUntraced(function*(error) {
-          if (isHostError(error)) yield* Console.error(error.message)
-          // 16.8: Setup.ts still fails with strings until 16.7 converts it.
-          else if (typeof error === "string") yield* Console.error(error)
-          else {
-            yield* Effect.logError("Setup check failed", error)
-            yield* Console.error("Check project configuration and the running edge and server.")
-          }
+          yield* Console.error(error.message)
           process.exitCode = 1
         }))
       )

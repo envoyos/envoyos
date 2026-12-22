@@ -107,6 +107,19 @@ export const signRelease = Effect.fn("Applications.sign")(
   }
 )
 
+const readKey = (fs: FileSystem.FileSystem, key: string) =>
+  fs.readFileString(key).pipe(
+    Effect.mapError(() => new HostUsage({ message: "Cannot read the publisher key file " + key + "." }))
+  )
+
+// Every output is created with `wx`, so an existing file fails here instead of being replaced.
+const writeNew = (fs: FileSystem.FileSystem, file: string, text: string, mode?: number) =>
+  fs.writeFileString(file, text, { flag: "wx", ...(mode === undefined ? {} : { mode }) }).pipe(
+    Effect.mapError(() =>
+      new HostUsage({ message: "Cannot create " + file + ". Choose a new file in a writable directory." })
+    )
+  )
+
 /** @internal */
 export const authorCommands = [
   Command.make(
@@ -114,9 +127,8 @@ export const authorCommands = [
     { file: Argument.String("file"), key: Flag.String("key"), output: Flag.String("output") },
     Effect.fnUntraced(function*({ file, key, output }) {
       const fs = yield* FileSystem.FileSystem
-      const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(toolRelease), {
-        onExcessProperty: "error"
-      })(yield* fs.readFileString(file)).pipe(
+      const release = yield* fs.readFileString(file).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(toolRelease), { onExcessProperty: "error" })),
         Effect.mapError(() => new HostStateInvalid({ message: "Invalid tool descriptor.", file }))
       )
       const descriptor = JSON.stringify(release)
@@ -128,8 +140,8 @@ export const authorCommands = [
           available: 65536
         })
       }
-      const signed = yield* signDescriptor(descriptor, yield* fs.readFileString(key))
-      yield* fs.writeFileString(output, JSON.stringify(signed), { flag: "wx" })
+      const signed = yield* signDescriptor(descriptor, yield* readKey(fs, key))
+      yield* writeNew(fs, output, JSON.stringify(signed))
       yield* Console.log("Signed " + release.id + " v" + release.version)
     })
   ).pipe(Command.withDescription("Sign a tool-only application for owner review.")),
@@ -139,10 +151,7 @@ export const authorCommands = [
     Effect.fnUntraced(function*({ file }) {
       const fs = yield* FileSystem.FileSystem
       const keys = generateKeyPairSync("ed25519")
-      yield* fs.writeFileString(file, keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(), {
-        flag: "wx",
-        mode: 0o600
-      })
+      yield* writeNew(fs, file, keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(), 0o600)
       yield* Console.log("Publisher fingerprint " + sha256Hex(keys.publicKey.export({ type: "spki", format: "der" })))
     })
   ).pipe(Command.withDescription("Generate a new private publisher key outside the application directory.")),
@@ -195,7 +204,7 @@ export const authorCommands = [
         image,
         minimum,
         maximum,
-        yield* fs.readFileString(key),
+        yield* readKey(fs, key),
         {
           ...platform ? { platform: { minimum: platform, ...through ? { maximum: through } : {} } } : {},
           ...notes ? { notes } : {}
@@ -210,7 +219,7 @@ export const authorCommands = [
           available: fileLimit
         })
       }
-      yield* fs.writeFileString(output, source, { flag: "wx" })
+      yield* writeNew(fs, output, source)
       yield* Console.log(JSON.stringify({ output, publisher, digest }, null, 2))
     })
   ).pipe(Command.withDescription("Sign a built application and immutable registry image digest.")),

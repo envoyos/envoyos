@@ -19,11 +19,11 @@ export { beforeUpdate, points, purgePoints, rollbackUpdate } from "./PointRecord
 
 /** @internal */
 export const runPoint = Effect.fn("Agent.runPoint")(
-  function*(
+  function*<E = never>(
     host: OperatorHost,
     request: typeof PointRequest.Type,
     ticket: string,
-    progress: (receipt: typeof RestoreReceipt.Type) => Effect.Effect<void, unknown> = () => Effect.void
+    progress: (receipt: typeof RestoreReceipt.Type) => Effect.Effect<void, E> = () => Effect.void
   ) {
     const fs = yield* FileSystem.FileSystem
     if (!host.managed) {

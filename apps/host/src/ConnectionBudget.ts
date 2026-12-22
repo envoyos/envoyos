@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { CapacityExceeded } from "./HostError.ts"
 
 /** @internal */
 export const migrationConnections = 2
@@ -49,7 +50,12 @@ FROM budget LEFT JOIN pools ON rolname = '${name}'
 `
 
 /** @internal */
-export const refusal = (result: string, requested: number) =>
-  `PostgreSQL can allocate ${
-    Math.max(0, Number(result.slice("exhausted ".length)))
-  } connections to this app. Requested ${requested}. Lower the app limit or reduce another pool.`
+export const refusal = (result: string, requested: number) => {
+  const available = Math.max(0, Number(result.slice("exhausted ".length)))
+  return new CapacityExceeded({
+    message: `PostgreSQL can allocate ${available} connections to this app. Requested ${requested}. ` +
+      "Lower the app limit or reduce another pool.",
+    required: requested,
+    available
+  })
+}

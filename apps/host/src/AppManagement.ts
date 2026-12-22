@@ -15,6 +15,11 @@ import { start } from "./AppStartup.ts"
 import { active, recover, root, summary } from "./AppState.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 
+const unexpected = () => new HostStateInvalid({ message: "Unexpected application operator response." })
+
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
 /** @internal */
 export const manageApplication = Effect.fn("Applications.manage")(
   function*(
@@ -27,7 +32,8 @@ export const manageApplication = Effect.fn("Applications.manage")(
   ) {
     const fs = yield* FileSystem.FileSystem
     const result = yield* host.request({ action: "doctor", slug })
-    const row = yield* Schema.decodeUnknownEffect(summary)(result)
+    const row = yield* Schema.decodeUnknownEffect(summary)(result).pipe(Effect.mapError(unexpected))
+    const exists = (file: string) => fs.exists(file).pipe(Effect.mapError(() => unreadable(file)))
     const { id, status } = row
     if (expected !== undefined && row.revision !== expected) {
       return yield* new ReviewChanged({ message: "The installation changed. Refresh and review again." })
@@ -61,7 +67,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
       yield* route(host, current.app, false)
     }
     if (action === "purge") {
-      if (!id || id !== confirm || status !== "removed" || !(yield* fs.exists(path))) {
+      if (!id || id !== confirm || status !== "removed" || !(yield* exists(path))) {
         return yield* new HostPrecondition({
           message: "Remove the installation first and pass --confirm <installation UUID> from its operator directory.",
           next: "Remove the installation."
@@ -78,7 +84,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
         yield* forgetVersion(current.dir, current.app)
       }
       if (current && !current.app.manual && !current.app.static) yield* purgePoints(host, current.app)
-      if (yield* fs.exists(path + "/postgres")) {
+      if (yield* exists(path + "/postgres")) {
         if (current) yield* runCompose(current.dir, current.app, "down")
         const postgres = yield* host.postgres
         if (current) yield* detach(postgres, current.app)
@@ -103,7 +109,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
       )
       if (!row.healthy) {
         const result = yield* host.request({ action: "health", slug, revision, healthy: true })
-        revision = (yield* Schema.decodeUnknownEffect(summary)(result)).revision
+        revision = (yield* Schema.decodeUnknownEffect(summary)(result).pipe(Effect.mapError(unexpected))).revision
       }
     }
     const changed = (action === "disable" && status === "disabled") || (action === "remove" && status === "removed")
@@ -115,7 +121,13 @@ export const manageApplication = Effect.fn("Applications.manage")(
         ...action === "purge" ? { id } : {},
         ...action === "lock" ? { name } : {}
       })
-    if (action === "purge") yield* fs.remove(path, { recursive: true })
+    if (action === "purge") {
+      yield* fs.remove(path, { recursive: true }).pipe(
+        Effect.mapError(() =>
+          new HostStateInvalid({ message: "Cannot remove " + path + " in the installation directory.", file: path })
+        )
+      )
+    }
     if (current && !current.app.static && (action === "disable" || action === "remove")) {
       if (current.app.manual) {
         yield* Console.log("Access revoked. Stop the manual deployment in your hosting environment.")

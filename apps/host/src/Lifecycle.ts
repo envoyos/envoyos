@@ -44,6 +44,21 @@ type Request = typeof releaseAction.Type
 
 const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))
 
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const removeSchedule = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.remove(scheduleFile)
+}).pipe(
+  Effect.mapError(() =>
+    new HostStateInvalid({
+      message: "Cannot remove " + scheduleFile + " in the installation directory.",
+      file: scheduleFile
+    })
+  )
+)
+
 const check = Effect.fnUntraced(function*(host: Host) {
   const next = yield* candidate(host)
   yield* write("checked.json", { signed: next.signed, at: yield* Clock.currentTimeMillis })
@@ -148,7 +163,7 @@ const automatic = Effect.fnUntraced(function*(host: Host) {
   const next = yield* check(host)
   const version = next.release.version
   const file = "state/failed-update.json"
-  const failed = (yield* fs.exists(file))
+  const failed = (yield* fs.exists(file).pipe(Effect.mapError(() => unreadable(file))))
     ? yield* fs.readFileString(file).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(failedUpdate)),
       Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the failed update record.", file }))
@@ -230,8 +245,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       if (!plan || plan.version !== request.version) {
         return yield* new ReviewChanged({ message: "Schedule changed. Refresh first." })
       }
-      const fs = yield* FileSystem.FileSystem
-      yield* fs.remove(scheduleFile)
+      yield* removeSchedule
       return yield* publish("Update schedule cancelled. Normal channel policy resumed.")
     }
     case "apply":
@@ -269,7 +283,9 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       }
 
       const { hour, zone } = request
-      const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false })
+      const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false }).pipe(
+        Effect.mapError(() => new HostUsage({ message: "Choose an hour from 0 to 23 and a maintenance time zone." }))
+      )
       yield* Effect.try({
         try: () => inWindow(plan, 0),
         catch: () => new HostUsage({ message: "Unknown maintenance time zone." })
@@ -423,15 +439,24 @@ export const tick = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (yield* resumeCore(host)) return
 
-  if (yield* fs.exists(requestFile)) {
+  if (yield* fs.exists(requestFile).pipe(Effect.mapError(() => unreadable(requestFile)))) {
     const request = yield* readRequest.pipe(
-      Effect.tapError(() => fs.remove(requestFile, { force: true }))
+      Effect.tapError(() =>
+        fs.remove(requestFile, { force: true }).pipe(
+          Effect.mapError(() =>
+            new HostStateInvalid({ message: "Cannot remove the rejected control request.", file: requestFile })
+          )
+        )
+      )
     )
     if (!request) return
 
     const { payload, inode } = request
 
     return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(payload).pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "The control request is not a known host action.", file: requestFile })
+      ),
       Effect.flatMap((request) => operate(host, request, inode)),
       Effect.tapError(() => publish("Request failed. Check the host logs.")),
       Effect.ensuring(removeRequest(inode).pipe(Effect.orDie))
@@ -443,7 +468,7 @@ export const tick = Effect.gen(function*() {
   const plan = yield* scheduled
   if (plan) {
     if (host.active?.version === plan.version) {
-      yield* fs.remove(scheduleFile)
+      yield* removeSchedule
       return yield* publish("Installed " + plan.version + ".")
     }
     if (plan.paused) return
@@ -467,7 +492,7 @@ export const tick = Effect.gen(function*() {
       }
       yield* write("checked.json", { signed: next.signed, at: now })
       yield* install(host, next)
-      yield* fs.remove(scheduleFile)
+      yield* removeSchedule
       yield* publish("Installed " + plan.version + ".")
     }).pipe(
       Effect.onError(() =>
@@ -476,8 +501,8 @@ export const tick = Effect.gen(function*() {
     )
   }
   for (const path of ["checked.json", "state/failed-check.json"]) {
-    if (!(yield* fs.exists(path))) continue
-    const { mtime } = yield* fs.stat(path)
+    if (!(yield* fs.exists(path).pipe(Effect.mapError(() => unreadable(path))))) continue
+    const { mtime } = yield* fs.stat(path).pipe(Effect.mapError(() => unreadable(path)))
     if (mtime._tag === "Some" && now - mtime.value.getTime() < 6 * 3600000) return
   }
 

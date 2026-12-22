@@ -6,13 +6,16 @@
 import { Effect, FileSystem } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { HostStateInvalid } from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 
 /** @internal */
 export const invalidateKit = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  yield* fs.makeDirectory("evidence", { recursive: true })
-  yield* fs.chmod("evidence", 0o755)
+  yield* fs.makeDirectory("evidence", { recursive: true }).pipe(
+    Effect.andThen(fs.chmod("evidence", 0o755)),
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot create the evidence directory.", file: "evidence" }))
+  )
   yield* writeText("evidence/generation", randomUUID(), 0o644)
 })
 
@@ -24,4 +27,6 @@ export const kitStatus = Effect.gen(function*() {
   const required = !savedAt || !(yield* fs.exists("evidence/generation")) ||
     (yield* fs.readFileString("kit-saved")) !== (yield* fs.readFileString("evidence/generation"))
   return { savedAt, required }
-})
+}).pipe(
+  Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the recovery kit status.", file: "kit-saved" }))
+)

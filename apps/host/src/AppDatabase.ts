@@ -9,6 +9,7 @@ import { Effect, Schema } from "effect"
 
 import { connectionGuard, migrationConnections, refusal } from "./ConnectionBudget.ts"
 import { docker, psql } from "./Docker.ts"
+import { HostPrecondition, HostUsage, ReviewChanged } from "./HostError.ts"
 
 /**
  * The database and runtime role name of an application, `app_<uuid without dashes>`. The migration role adds `_m`.
@@ -50,7 +51,7 @@ export const updateConnections = Effect.fnUntraced(
   function*(postgres: string, id: string, connections: number, reviewOnly = false) {
     const name = databaseName(id)
     if (!Schema.is(ResourceLimits.fields.connections)(connections)) {
-      return yield* Effect.fail("Invalid connection limit.")
+      return yield* new HostUsage({ message: "Choose a connection limit the resource presets allow." })
     }
     const result = yield* psql(
       postgres,
@@ -59,7 +60,7 @@ export const updateConnections = Effect.fnUntraced(
         (reviewOnly ? "SELECT 1;\n" : `ALTER ROLE ${name} CONNECTION LIMIT ${connections};\n`),
       { user: "postgres" }
     )
-    if (result.startsWith("exhausted ")) return yield* Effect.fail(refusal(result, connections))
+    if (result.startsWith("exhausted ")) return yield* refusal(result, connections)
   }
 )
 
@@ -80,11 +81,11 @@ export const provision = Effect.fn("Applications.provision")(
     administrator: "postgres" | "workspace" = "postgres"
   ) {
     if (!Schema.is(ResourceLimits.fields.connections)(connections)) {
-      return yield* Effect.fail("Invalid connection limit.")
+      return yield* new HostUsage({ message: "Choose a connection limit the resource presets allow." })
     }
     const name = databaseName(id)
     if (![password, migrator].every((value) => /^[a-f0-9]{64}$/.test(value))) {
-      return yield* Effect.fail("Invalid local database secret.")
+      return yield* new HostUsage({ message: "The local database secrets must be 64 hexadecimal characters." })
     }
     const query = (sql: string) => psql(postgres, "postgres", sql, { user: administrator })
 
@@ -104,15 +105,16 @@ ${applicationPrivileges(id)}
 ALTER ROLE ${name} IN DATABASE ${name} SET search_path = public;
 `
     )
-    if (result.startsWith("exhausted ")) return yield* Effect.fail(refusal(result, connections))
+    if (result.startsWith("exhausted ")) return yield* refusal(result, connections)
     const accessible = yield* query(
       `SELECT 1 FROM pg_database WHERE datallowconn AND datname <> '${name}' AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')) LIMIT 1;
 `
     )
     if (accessible) {
-      return yield* Effect.fail(
-        "The application role can connect to another database. Restrict public access before retrying."
-      )
+      return yield* new HostPrecondition({
+        message: "The application role can connect to another database.",
+        next: "Restrict public access to the other databases, then try again."
+      })
     }
 
     // \password reads the new password twice from stdin, so these two calls cannot go through psql's SQL input.
@@ -175,5 +177,9 @@ export const checkUnused = Effect.fnUntraced(function*(postgres: string, id: str
       UNION ALL SELECT 1 FROM pg_roles WHERE rolname IN ('${name}','${name}_m');`,
     { user: "postgres" }
   )
-  if (occupied) return yield* Effect.fail("The new application's database or roles already exist. Review a new plan.")
+  if (occupied) {
+    return yield* new ReviewChanged({
+      message: "The new application's database or roles already exist. Review a new plan."
+    })
+  }
 })

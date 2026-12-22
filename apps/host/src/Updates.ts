@@ -58,10 +58,37 @@ const batch = Schema.Struct({
 })
 const cache = (item: Pick<Item, "digest">) => "updates/" + item.digest + ".json"
 
+const unreadable = (name: string) =>
+  new HostStateInvalid({ message: "Cannot read " + name + " in the installation directory.", file: name })
+
+const unwritable = (name: string) =>
+  new HostStateInvalid({ message: "Cannot update " + name + " in the installation directory.", file: name })
+
+const present = (name: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    return yield* fs.exists(name)
+  }).pipe(Effect.mapError(() => unreadable(name)))
+
+const removeJournal = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.remove(journal)
+}).pipe(Effect.mapError(() => unwritable(journal)))
+
+// The operator answers doctor with the app's lock row.
+const doctor = (host: OperatorHost, slug: string) =>
+  host.request({ action: "doctor", slug }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(lock)),
+    Effect.catchTag(
+      "SchemaError",
+      () => Effect.fail(new HostStateInvalid({ message: "Unexpected application operator response." }))
+    )
+  )
+
 /** @internal */
 export const readUpdates = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(file))) return empty
+  if (!(yield* present(file))) return empty
   return yield* fs.readFileString(file).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Updates))),
     Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the application update plan.", file }))
@@ -70,7 +97,9 @@ export const readUpdates = Effect.gen(function*() {
 
 const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previous: typeof Updates.Type) {
   const fs = yield* FileSystem.FileSystem
-  yield* fs.makeDirectory("updates", { recursive: true, mode: 0o700 })
+  yield* fs.makeDirectory("updates", { recursive: true, mode: 0o700 }).pipe(
+    Effect.mapError(() => unwritable("updates"))
+  )
   const { policy } = previous
   const items: Array<Item> = []
   const errors: Array<string> = []
@@ -89,7 +118,7 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
       const candidate = yield* latest(repository, slug, old.publisher, current, mode)
       if (!candidate) return
       const { release, digest, source } = candidate
-      const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
+      const row = yield* doctor(host, slug)
       if (row.revision !== revision) return yield* new ReviewChanged({ message: "App changed" })
       const { added, removed, retained } = permissionChanges(row.grants, release.manifest.capabilities)
       const fields = release.manifest.settings ?? []
@@ -151,7 +180,7 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
   const fs = yield* FileSystem.FileSystem
   const { slug, id, revision } = item
   const app = state.managed.find((row) => row.id === id)
-  const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
+  const row = yield* doctor(host, slug)
   if (
     !app?.healthy || !(app.running || app.sleeping) || app.version !== item.current || row.status !== "active" ||
     revision !== row.revision || item.reason
@@ -166,7 +195,7 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
     host,
     {
       action: "review",
-      source: yield* fs.readFileString(cache(item)),
+      source: yield* fs.readFileString(cache(item)).pipe(Effect.mapError(() => unreadable(cache(item)))),
       label: new URL(app.origin).hostname.split(".")[0],
       grants: release.manifest.capabilities.optional.filter((key) => row.grants.includes(key))
     },
@@ -184,7 +213,7 @@ const applyBatch = Effect.fnUntraced(
   function*(host: OperatorHost, state: State, updates: typeof Updates.Type, automatic: boolean) {
     const fs = yield* FileSystem.FileSystem
     const { approval } = updates
-    const pending = yield* fs.exists(journal)
+    const pending = yield* present(journal)
     const selected = updates.items.filter((item) =>
       !item.reason && (!automatic || item.automatic && !updates.paused.includes(item.digest))
     )
@@ -233,7 +262,7 @@ const applyBatch = Effect.fnUntraced(
           paused: [...new Set([...updates.paused, item.digest])],
           errors: ["Update paused for " + item.slug + ". Check app health before trying again."]
         })
-        yield* fs.remove(journal)
+        yield* removeJournal
         return yield* new HostPrecondition({
           message: "Update stopped at " + item.slug + ".",
           next: "Check health before retrying."
@@ -243,7 +272,7 @@ const applyBatch = Effect.fnUntraced(
       yield* write(journal, work)
     }
     yield* write(file, { ...updates, at: 0, items: [], scheduled: false, errors: [] })
-    yield* fs.remove(journal)
+    yield* removeJournal
   }
 )
 
@@ -251,8 +280,7 @@ const applyBatch = Effect.fnUntraced(
 export const update = Effect.fnUntraced(
   function*(host: OperatorHost, state: State, request: typeof UpdateRequest.Type) {
     const updates = yield* readUpdates
-    const fs = yield* FileSystem.FileSystem
-    if (yield* fs.exists(journal)) {
+    if (yield* present(journal)) {
       return yield* new HostBusy({ message: "An update is still running.", operation: "update" })
     }
     switch (request.action) {
@@ -281,10 +309,9 @@ export const update = Effect.fnUntraced(
 
 /** @internal */
 export const maintenance = Effect.fnUntraced(function*(host: OperatorHost, state: State) {
-  const fs = yield* FileSystem.FileSystem
   const now = yield* Clock.currentTimeMillis
   const updates = yield* readUpdates
-  if (yield* fs.exists(journal)) {
+  if (yield* present(journal)) {
     yield* applyBatch(host, state, updates, false)
     return true
   }

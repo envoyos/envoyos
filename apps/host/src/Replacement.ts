@@ -71,7 +71,14 @@ export const listPoints = Effect.fnUntraced(function*(
   const signed = yield* recoveryRelease(source.manifest, source.key)
   const { work, host } = yield* stageKit(kit, signed)
   const fs = yield* FileSystem.FileSystem
-  const generation = (yield* fs.readFileString(work + "/state/managed/evidence/generation")).trim()
+  const generation = (yield* fs.readFileString(work + "/state/managed/evidence/generation").pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({
+        message: "The recovery kit has no installation generation.",
+        file: "state/managed/evidence/generation"
+      })
+    )
+  )).trim()
 
   // Inspect before allocating any Compose resources. All archives and inputs remain read-only.
   const raw = yield* docker([
@@ -130,11 +137,7 @@ export const inspectKit = Effect.fnUntraced(function*(
   if (separator < 1 || separator > 4096) return yield* new HostUsage({ message: "Enter the recovery passphrase." })
 
   const password = Redacted.make(body.toString("utf8", 0, separator))
-  const bytes = yield* openKit(body.subarray(separator + 1), password).pipe(
-    Effect.mapError(() =>
-      new RecoveryRefused({ message: "Check the recovery kit and its passphrase.", reason: "Mismatch" })
-    )
-  )
+  const bytes = yield* openKit(body.subarray(separator + 1), password)
   const kit = Redacted.make(bytes)
 
   const preview = yield* listPoints(kit, source).pipe(Effect.onError(() => Effect.sync(() => bytes.fill(0))))

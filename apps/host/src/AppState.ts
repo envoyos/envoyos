@@ -5,8 +5,10 @@
  */
 import { fingerprint } from "@envoyos/applications/Release"
 import { Effect, FileSystem, Schema } from "effect"
+
 import { Deployment } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
+import { HostStateInvalid } from "./HostError.ts"
 
 /** @internal */
 export const summary = Schema.Struct({
@@ -27,15 +29,33 @@ export const summary = Schema.Struct({
   origin: Schema.String
 })
 
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const unwritable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot update " + file + " in the installation directory.", file })
+
+const decodeFile = <S extends Schema.Top>(schema: S, file: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+
+    return yield* Schema.decodeUnknownEffect(schema)(yield* fs.readFileString(file))
+  }).pipe(Effect.mapError(() => unreadable(file)))
+
+const present = (file: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+
+    return yield* fs.exists(file)
+  }).pipe(Effect.mapError(() => unreadable(file)))
+
 /** @internal */
 export const active = Effect.fnUntraced(function*(path: string, pointer = "active") {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(path + "/" + pointer))) return
-  const digest = yield* Schema.decodeUnknownEffect(fingerprint)(yield* fs.readFileString(path + "/" + pointer))
+  if (!(yield* present(path + "/" + pointer))) return
+
+  const digest = yield* decodeFile(fingerprint, path + "/" + pointer)
   const dir = path + "/" + digest
-  const app = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Deployment))(
-    yield* fs.readFileString(dir + "/deployment.json")
-  )
+  const app = yield* decodeFile(Schema.fromJsonString(Deployment), dir + "/deployment.json")
   return { app, dir }
 })
 
@@ -61,16 +81,15 @@ export const root = (host: OperatorHost) => "state/applications/" + host.project
 export const recover = Effect.fnUntraced(function*(host: OperatorHost, row: typeof summary.Type) {
   const fs = yield* FileSystem.FileSystem
   const path = root(host) + "/" + row.id
-  if (!(yield* fs.exists(path + "/candidate"))) return false
-  const hash = yield* Schema.decodeUnknownEffect(fingerprint)(yield* fs.readFileString(path + "/candidate"))
-  const approved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(plan))(
-    yield* fs.readFileString(root(host) + "/plans/" + hash)
-  )
+  if (!(yield* present(path + "/candidate"))) return false
+
+  const hash = yield* decodeFile(fingerprint, path + "/candidate")
+  const approved = yield* decodeFile(Schema.fromJsonString(plan), root(host) + "/plans/" + hash)
   if (
     row.revision !== approved.revision + 1 || row.status !== "active" || row.digest !== approved.digest ||
     row.origin !== approved.deployment.origin
   ) return false
-  yield* fs.remove(path + "/pending", { force: true })
-  yield* fs.rename(path + "/candidate", path + "/active")
+  yield* fs.remove(path + "/pending", { force: true }).pipe(Effect.mapError(() => unwritable(path + "/pending")))
+  yield* fs.rename(path + "/candidate", path + "/active").pipe(Effect.mapError(() => unwritable(path + "/active")))
   return true
 })

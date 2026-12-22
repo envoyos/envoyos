@@ -1,5 +1,6 @@
 /**
- * Host-only administration commands. Run inside the private installation directory.
+ * Host-only administration commands. Run inside the private installation directory. Every command and host operation
+ * fails with the errors in `HostError.ts` and no others; that module is the host's only failure vocabulary.
  * @stability unstable
  * @since 0.0.1
  */
@@ -56,7 +57,10 @@ const withConsoleKit = Effect.fnUntraced(function*<A, E, R>(
     return yield* new HostUsage({ message: "Open an interactive terminal for the kit passphrase." })
   }
 
-  const passphrase = yield* Prompt.Hidden({ message: "Recovery kit passphrase" })
+  const passphrase = yield* Prompt.Hidden({ message: "Recovery kit passphrase" }).pipe(
+    // The owner cancelled the prompt. Stop without printing a failure.
+    Effect.catchTag("QuitError", () => Effect.interrupt)
+  )
   const bytes = yield* readKit(file, passphrase)
 
   return yield* use(Redacted.make(bytes)).pipe(Effect.ensuring(Effect.sync(() => bytes.fill(0))))
@@ -147,7 +151,15 @@ export const hostCommands = [
     Command.make("restore-files", {}, () => exclusive(Effect.gen(function*() {
       const host = yield* installation
       const fs = yield* FileSystem.FileSystem
-      if (!host.state || !(yield* fs.exists("state/managed/recovered"))) {
+      const recovered = yield* fs.exists("state/managed/recovered").pipe(
+        Effect.mapError(() =>
+          new HostStateInvalid({
+            message: "Cannot read state/managed/recovered in the installation directory.",
+            file: "state/managed/recovered"
+          })
+        )
+      )
+      if (!host.state || !recovered) {
         return yield* new HostPrecondition({
           message: "Restoring files needs a host recovered from a recovery kit.",
           next: "Recover to a blank host before restoring files."
@@ -175,7 +187,7 @@ export const hostCommands = [
     ...(["now", "list", "check", "drill"] as const).map((operation) =>
       Command.make(operation, {}, () => execute({ action: "archive", operation }))
     )
-  ])),
+  ])).pipe(Command.withDescription("Back up, verify and restore application data and files off-site")),
   Command.make("recover", {
     kit: Flag.String("kit"),
     snapshot: Flag.String("snapshot"),
@@ -242,7 +254,8 @@ export const hostCommands = [
           Effect.sync(() => {
             process.stderr.write(text)
           })
-      })
+      }),
+      Effect.catchTag("QuitError", () => Effect.interrupt)
     )
 
     yield* streamKit(file, passphrase)

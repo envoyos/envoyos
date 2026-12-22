@@ -14,7 +14,7 @@ import { docker, psql } from "./Docker.ts"
 import { renderRoutes } from "./DomainProxy.ts"
 import { HostPrecondition, HostStateInvalid, RecoveryRefused } from "./HostError.ts"
 import { restart, write } from "./HostProviders.ts"
-import { write as save } from "./Installation.ts"
+import { domainRecord, write as save } from "./Installation.ts"
 import { managedLabel } from "./RouteProof.ts"
 
 const sql = Effect.fnUntraced(function*(host: OperatorHost, query: string) {
@@ -118,7 +118,7 @@ export const discardTrial = Effect.fnUntraced(
 /** @internal */
 export const projectDomain = Effect.fnUntraced(function*(address: Address) {
   const text = JSON.stringify(address)
-  yield* write("/providers/domain.json", text)
+  yield* write(domainRecord.agent, text)
   yield* write("/provider-origin/domain.json", text)
 })
 

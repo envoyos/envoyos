@@ -11,17 +11,35 @@ import { constants, open } from "node:fs/promises"
 
 import { operatorHost } from "./AppOperator.ts"
 import { reconcile } from "./AppReconcile.ts"
+import { HostStateInvalid } from "./HostError.ts"
 import { type Host, installation, type State, upgradeProblem, write } from "./Installation.ts"
 import { compareVersions, type Release } from "./Manifest.ts"
 import { runtime } from "./Runtime.ts"
 import { retire } from "./Volumes.ts"
 
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const unwritable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot update " + file + " in the installation directory.", file })
+
+const present = (file: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    return yield* fs.exists(file)
+  }).pipe(Effect.mapError(() => unreadable(file)))
+
+const decodeFile = <S extends Schema.Top>(schema: S, file: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(yield* fs.readFileString(file))
+  }).pipe(Effect.mapError(() => unreadable(file)))
+
 // Run only after Core starts. A stopped server must not turn a completed request into a failure.
 /** @internal */
 export const reconcileApplications = Effect.fnUntraced(
   function*(host: Host) {
-    const fs = yield* FileSystem.FileSystem
-    if (!(yield* fs.exists("state/applications/" + host.config.project))) return
+    if (!(yield* present("state/applications/" + host.config.project))) return
 
     yield* reconcile(yield* operatorHost(host.config.project, host.address?.domain ?? host.config.domain))
   },
@@ -35,18 +53,14 @@ const approval = Schema.Struct({ ...releaseSchedule.fields, from: Schema.String,
 
 /** @internal */
 export const scheduled = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(scheduleFile))) return null
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(approval))(yield* fs.readFileString(scheduleFile))
+  if (!(yield* present(scheduleFile))) return null
+  return yield* decodeFile(approval, scheduleFile)
 })
 
 /** @internal */
 export const lastCheck = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists("checked.json"))) return null
-  return yield* Schema.decodeUnknownEffect(
-    Schema.fromJsonString(Schema.Struct({ signed: Schema.String, at: Schema.Number }))
-  )(yield* fs.readFileString("checked.json"))
+  if (!(yield* present("checked.json"))) return null
+  return yield* decodeFile(Schema.Struct({ signed: Schema.String, at: Schema.Number }), "checked.json")
 })
 
 /** @internal */
@@ -95,7 +109,11 @@ export const publish = Effect.fnUntraced(function*(message: string, running = fa
       } :
       {}),
     migrations: available ? available.migrations.length - host.active.migrations.length : 0
-  })
+  }).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({ message: "Cannot publish the release status.", file: "control/status.json" })
+    )
+  )
   yield* write("control/status.json", status, 0o644)
 })
 
@@ -103,19 +121,22 @@ export const publish = Effect.fnUntraced(function*(message: string, running = fa
 export const requestFile = "control/request.json"
 
 // Keep the queue occupied until completion and inspect the same inode we read.
-// oxlint-disable-next-line envoyos/no-async-function -- adapts node:fs/promises, since FileSystem cannot open with O_NOFOLLOW
-const readFile = Effect.tryPromise(async () => {
-  const fd = await open(requestFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-  try {
-    const info = await fd.stat({ bigint: true })
-    if (!info.isFile() || info.size > 2048) throw new Error("Invalid host request.")
-    const buffer = Buffer.alloc(2049)
-    const { bytesRead } = await fd.read(buffer)
-    if (BigInt(bytesRead) !== info.size) throw new Error("Host request changed.")
-    return { raw: buffer.toString("utf8", 0, bytesRead), inode: String(info.ino) }
-  } finally {
-    await fd.close()
-  }
+const readFile = Effect.tryPromise({
+  // oxlint-disable-next-line envoyos/no-async-function -- adapts node:fs/promises, since FileSystem cannot open with O_NOFOLLOW
+  try: async () => {
+    const fd = await open(requestFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    try {
+      const info = await fd.stat({ bigint: true })
+      if (!info.isFile() || info.size > 2048) throw new Error("Invalid host request.")
+      const buffer = Buffer.alloc(2049)
+      const { bytesRead } = await fd.read(buffer)
+      if (BigInt(bytesRead) !== info.size) throw new Error("Host request changed.")
+      return { raw: buffer.toString("utf8", 0, bytesRead), inode: String(info.ino) }
+    } finally {
+      await fd.close()
+    }
+  },
+  catch: () => new HostStateInvalid({ message: "The control request is not a small regular file.", file: requestFile })
 })
 
 const envelope = Schema.fromJsonString(Schema.Struct({ payload: Schema.String, mac: Schema.String }))
@@ -128,7 +149,11 @@ const envelope = Schema.fromJsonString(Schema.Struct({ payload: Schema.String, m
 export const readRequest = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { raw, inode } = yield* readFile
-  const key = Buffer.from((yield* fs.readFileString("secrets/control_key")).trim(), "hex")
+  const key = Buffer.from(
+    (yield* fs.readFileString("secrets/control_key").pipe(Effect.mapError(() => unreadable("secrets/control_key"))))
+      .trim(),
+    "hex"
+  )
   const body = Schema.decodeUnknownOption(envelope)(raw)
 
   if (Option.isSome(body)) {
@@ -171,11 +196,13 @@ export const commitSlot = Effect.fnUntraced(function*(before: State, after: Stat
 export const removeRequest = Effect.fnUntraced(function*(request: string) {
   const fs = yield* FileSystem.FileSystem
 
-  if (yield* fs.exists(requestFile)) {
-    const inode = (yield* fs.lstat(requestFile)).ino
+  yield* Effect.gen(function*() {
+    if (yield* fs.exists(requestFile)) {
+      const inode = (yield* fs.lstat(requestFile)).ino
 
-    if (inode._tag === "Some" && String(inode.value) === request) yield* fs.remove(requestFile)
-  }
+      if (inode._tag === "Some" && String(inode.value) === request) yield* fs.remove(requestFile)
+    }
+  }).pipe(Effect.mapError(() => unwritable(requestFile)))
 })
 
 /** @internal */
@@ -183,15 +210,14 @@ export const finishTransition = Effect.fnUntraced(function*(request: string | nu
   const fs = yield* FileSystem.FileSystem
 
   if (request) yield* removeRequest(request)
-  yield* fs.remove(journal)
+  yield* fs.remove(journal).pipe(Effect.mapError(() => unwritable(journal)))
 })
 
 /** @internal */
 export const resumeCore = Effect.fnUntraced(function*(host: Host) {
-  const fs = yield* FileSystem.FileSystem
-  if (!host.state || !host.active || !(yield* fs.exists(journal))) return false
+  if (!host.state || !host.active || !(yield* present(journal))) return false
 
-  const entry = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(transition))(yield* fs.readFileString(journal))
+  const entry = yield* decodeFile(transition, journal)
   const db = yield* runtime(host, host.state.current)
 
   // Only state.json commits a cutover. Never replay migrations, even if the request survived.

@@ -28,11 +28,20 @@ const record = Schema.Struct({
 export const directory = (host: OperatorHost, id: string) => "state/applications/" + host.project + "/" + id
 const file = (host: OperatorHost, id: string, point: string) => directory(host, id) + "/points/" + point + ".json"
 
+const recorded = Effect.fnUntraced(function*(path: string) {
+  const fs = yield* FileSystem.FileSystem
+
+  return yield* fs.exists(path).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot check the recovery point record.", file: path }))
+  )
+})
+
 /** @internal */
 export const load = Effect.fnUntraced(function*(host: OperatorHost, id: string, key: string) {
   const fs = yield* FileSystem.FileSystem
   const path = file(host, id, key)
-  const entry = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(record))(yield* fs.readFileString(path)).pipe(
+  const entry = yield* fs.readFileString(path).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(record))),
     Effect.mapError(() => new HostStateInvalid({ message: "The recovery point record is unreadable.", file: path }))
   )
   if (entry.point.id !== id || entry.point.point !== key) {
@@ -43,14 +52,13 @@ export const load = Effect.fnUntraced(function*(host: OperatorHost, id: string, 
 
 /** @internal */
 export const points = Effect.fnUntraced(function*(host: OperatorHost) {
-  const fs = yield* FileSystem.FileSystem
   const stored = yield* storedPoints(yield* host.postgres)
   const entries: Array<typeof Point.Type> = []
   for (const { name, point } of stored) {
     const raw = name.slice(4, 36)
     const id = [raw.slice(0, 8), raw.slice(8, 12), raw.slice(12, 16), raw.slice(16, 20), raw.slice(20)].join("-")
     if (
-      !Schema.is(Point.fields.id)(id) || !ownsPoint(id, { name, point }) || !(yield* fs.exists(file(host, id, point)))
+      !Schema.is(Point.fields.id)(id) || !ownsPoint(id, { name, point }) || !(yield* recorded(file(host, id, point)))
     ) continue
     entries.push((yield* load(host, id, point)).point)
   }
@@ -77,7 +85,12 @@ export const capture = Effect.fnUntraced(
       return yield* new ReleaseRejected({ message: "The recorded release changed.", reason: "Mismatch" })
     }
     const settings = yield* saved(dir)
-    yield* fs.makeDirectory(directory(host, app.id) + "/points", { recursive: true, mode: 0o700 })
+    const pointsDirectory = directory(host, app.id) + "/points"
+    yield* fs.makeDirectory(pointsDirectory, { recursive: true, mode: 0o700 }).pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "Cannot create the recovery point directory.", file: pointsDirectory })
+      )
+    )
     const bytes = yield* snapshot(postgres, app.id, key)
     const point = {
       id: app.id,
@@ -116,7 +129,14 @@ export const capture = Effect.fnUntraced(
         continue
       }
       yield* discard(postgres, app.id, old.point)
-      yield* fs.remove(file(host, app.id, old.point))
+      yield* fs.remove(file(host, app.id, old.point)).pipe(
+        Effect.mapError(() =>
+          new HostStateInvalid({
+            message: "Cannot remove an old recovery point record.",
+            file: file(host, app.id, old.point)
+          })
+        )
+      )
     }
   }
 )
@@ -146,8 +166,7 @@ export const beforeUpdate = Effect.fnUntraced(function*(host: OperatorHost, app:
 
 /** @internal */
 export const rollbackUpdate = Effect.fnUntraced(function*(host: OperatorHost, app: Deployment, operation: string) {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(file(host, app.id, operation)))) return
+  if (!(yield* recorded(file(host, app.id, operation)))) return
   const { dir } = yield* installed(host, app.id, app.slug)
   const { digest } = yield* readSigned(dir + "/release.json")
   const entry = yield* load(host, app.id, operation)

@@ -10,7 +10,14 @@ import { ByteSize, Clock, Console, Deferred, Effect, FileSystem, Redacted } from
 import { HttpIncomingMessage, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
-import { HostPrecondition, HostUsage, isHostError, RecoveryRefused, ReviewChanged } from "./HostError.ts"
+import {
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  isHostError,
+  RecoveryRefused,
+  ReviewChanged
+} from "./HostError.ts"
 import { authorizeRecovery, inspectKit, replaceHost } from "./Replacement.ts"
 import { page, script, stylesheet } from "./ReplacementPage.ts"
 
@@ -117,7 +124,10 @@ export const recoverBrowser = Effect.fnUntraced(function*(options: { port: numbe
   }
 
   const fs = yield* FileSystem.FileSystem
-  if ((yield* fs.readDirectory(".")).some((name) => name !== ".operation")) {
+  const unreadable = (file: string) =>
+    new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+  const entries = yield* fs.readDirectory(".").pipe(Effect.mapError(() => unreadable(".")))
+  if (entries.some((name) => name !== ".operation")) {
     return yield* new RecoveryRefused({
       message: "Open the recovery wizard from a new, empty installation directory.",
       reason: "Occupied"
@@ -143,7 +153,7 @@ export const recoverBrowser = Effect.fnUntraced(function*(options: { port: numbe
     const success = yield* session.result
     yield* Effect.sleep("1 second")
     if (!success) {
-      return yield* (yield* fs.exists("state.json"))
+      return yield* (yield* fs.exists("state.json").pipe(Effect.mapError(() => unreadable("state.json"))))
         ? new HostPrecondition({
           message: "The replacement is on disk but did not start.",
           next: "Check DNS, Docker and available ports, then retry envoyos start."
@@ -154,8 +164,17 @@ export const recoverBrowser = Effect.fnUntraced(function*(options: { port: numbe
         })
     }
     yield* Console.log("Recovery complete. Keep the old host offline and verify the new owner login.")
-  }).pipe(Effect.provide(NodeHttpServer.layer(
-    () => createServer({ requestTimeout: 120000 }),
-    { host: "127.0.0.1", port: options.port }
-  )))
+  }).pipe(
+    Effect.provide(NodeHttpServer.layer(
+      () => createServer({ requestTimeout: 120000 }),
+      { host: "127.0.0.1", port: options.port }
+    )),
+    Effect.catchTag("ServeError", () =>
+      Effect.fail(
+        new HostPrecondition({
+          message: "Cannot open the recovery link on 127.0.0.1:" + options.port + ".",
+          next: "Free that port or pass another --port."
+        })
+      ))
+  )
 })

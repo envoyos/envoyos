@@ -9,7 +9,7 @@ import { ChildProcess } from "effect/process"
 
 import { awaitDocker, docker } from "./Docker.ts"
 import { routingContainers } from "./DomainProxy.ts"
-import { DockerFailed, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
+import { DockerFailed, HostStateInvalid, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
 import { download, installation, write, writeText } from "./Installation.ts"
 import { channelOf, decodeRelease } from "./Manifest.ts"
 import { enrollRecovery, freshVolume, recoverArchive } from "./Recovery.ts"
@@ -34,6 +34,9 @@ cd /out
 test "$(sha256sum secrets/vault | cut -d' ' -f1)" = "$(cat state/managed/evidence/vault)" || {
   echo 'Recovery kit vault fingerprint mismatch.' >&2; exit 4;
 }`
+
+const unwritable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot write " + file + " in the recovery directory.", file })
 
 // The reader exits 3 for an entry outside the kit layout and 4 for a vault that does not match its fingerprint.
 const decrypt = Effect.fnUntraced(function*(kit: string | Redacted.Redacted<Buffer>, work: string, image: string) {
@@ -100,13 +103,20 @@ export const recoveryRelease = Effect.fnUntraced(function*(manifest: string, key
   const fs = yield* FileSystem.FileSystem
   const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : ""
   const feed = typeof __DEFAULT_FEED__ === "string" ? __DEFAULT_FEED__ : ""
-  const publisher = key ? yield* fs.readFileString(key) : typeof __PUBLISHER_PEM__ === "string" ? __PUBLISHER_PEM__ : ""
+  const unreadable = (file: string) => new HostUsage({ message: "Cannot read " + file + ". Check the path." })
+  const publisher = key
+    ? yield* fs.readFileString(key).pipe(Effect.mapError(() => unreadable(key)))
+    : typeof __PUBLISHER_PEM__ === "string"
+    ? __PUBLISHER_PEM__
+    : ""
   if (!publisher || (!manifest && !feed)) {
     return yield* new HostUsage({ message: "This build requires --manifest and --key." })
   }
   const channel = Option.getOrElse(channelOf(version), () => "stable")
   const url = feed.replace(/\/channels$/, "/v" + version) + "/" + channel + ".json"
-  const raw = manifest ? yield* fs.readFileString(manifest) : (yield* download(url, 1048576)).toString()
+  const raw = manifest
+    ? yield* fs.readFileString(manifest).pipe(Effect.mapError(() => unreadable(manifest)))
+    : (yield* download(url, 1048576)).toString()
   const release = yield* Effect.try({
     try: () => decodeRelease(raw, publisher),
     catch: () => new ReleaseRejected({ message: "Invalid recovery release signature.", reason: "Signature" })
@@ -142,20 +152,27 @@ export const stageKit = Effect.fnUntraced(function*(
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.resolve(".")
-  if ((yield* fs.readDirectory(root)).some((name) => name !== ".operation")) {
+  const entries = yield* fs.readDirectory(root).pipe(Effect.mapError(() => unwritable(root)))
+  if (entries.some((name) => name !== ".operation")) {
     return yield* new RecoveryRefused({ message: "Run recover in a new empty directory.", reason: "Occupied" })
   }
   if (/[,:\n\r"]/.test(root)) {
     return yield* new HostUsage({ message: "Use a recovery directory path without commas, colons or quotes." })
   }
-  yield* fs.chmod(root, 0o700)
-
-  const work = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, ".operation") })
+  const work = yield* fs.chmod(root, 0o700).pipe(
+    Effect.andThen(fs.makeTempDirectoryScoped({ directory: path.join(root, ".operation") })),
+    Effect.mapError(() => unwritable(root))
+  )
   yield* decrypt(kit, work, release.images.maintenance)
 
   const host = yield* Effect.scoped(Effect.gen(function*() {
     yield* Effect.acquireRelease(Effect.sync(() => process.chdir(work)), () => Effect.sync(() => process.chdir(root)))
-    if ((yield* fs.readFileString("publisher.pem")).trim() !== publisher.trim()) {
+    const kitPublisher = yield* fs.readFileString("publisher.pem").pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "The recovery kit has no publisher.pem.", file: "publisher.pem" })
+      )
+    )
+    if (kitPublisher.trim() !== publisher.trim()) {
       return yield* new ReleaseRejected({
         message: "The kit names a different release publisher. Use the signed release matching this kit.",
         reason: "Mismatch"
@@ -203,11 +220,17 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       message: "Use simple recovery paths without punctuation such as commas or colons."
     })
   }
-  if (typeof kit === "string" && (yield* fs.stat(kit)).type !== "File") {
-    return yield* new HostUsage({ message: "Supply an encrypted kit file." })
-  }
-  if (archive && (yield* fs.stat(path.join(archive, "repository", "config"))).type !== "File") {
-    return yield* new HostUsage({ message: "Supply the archive directory containing repository/config." })
+  const isFile = (file: string, usage: HostUsage) =>
+    fs.stat(file).pipe(
+      Effect.mapError(() => usage),
+      Effect.flatMap((info) => info.type === "File" ? Effect.void : Effect.fail(usage))
+    )
+  if (typeof kit === "string") yield* isFile(kit, new HostUsage({ message: "Supply an encrypted kit file." }))
+  if (archive) {
+    yield* isFile(
+      path.join(archive, "repository", "config"),
+      new HostUsage({ message: "Supply the archive directory containing repository/config." })
+    )
   }
   const signed = yield* recoveryRelease(input.manifest, input.key)
   const { work, host } = yield* stageKit(kit, signed)
@@ -220,12 +243,15 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
           : "Supply --archive with a copy of the local backup volume."
       })
     }
-    yield* fs.makeDirectory("backups", { mode: 0o700 })
-    yield* fs.makeDirectory("releases")
-    yield* fs.makeDirectory("control")
-    yield* fs.chmod("control", 0o1733)
+    yield* Effect.gen(function*() {
+      yield* fs.makeDirectory("backups", { mode: 0o700 })
+      yield* fs.makeDirectory("releases")
+      yield* fs.makeDirectory("control")
+      yield* fs.chmod("control", 0o1733)
+    }).pipe(Effect.mapError(() => unwritable(work)))
     // A new key only invalidates a request that was in flight on the lost host.
-    if (!(yield* fs.exists("secrets/control_key"))) yield* writeText("secrets/control_key", secretHex(), 0o444)
+    const keyed = yield* fs.exists("secrets/control_key").pipe(Effect.mapError(() => unwritable("secrets/control_key")))
+    if (!keyed) yield* writeText("secrets/control_key", secretHex(), 0o444)
     const current = { ...host.state.current, volume: freshVolume(host) }
     const db = yield* runtime(host, current)
     yield* db.compose(["config", "--quiet"])
@@ -255,14 +281,16 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
       db.compose(["down", ...exit._tag === "Failure" ? ["--volumes"] : []]).pipe(Effect.orDie)
     ))
   }))
-  for (const name of (yield* fs.readDirectory(work)).filter((name) => name !== "state.json").concat("state.json")) {
-    if (yield* fs.exists(path.join(root, name))) {
+  const restored = yield* fs.readDirectory(work).pipe(Effect.mapError(() => unwritable(work)))
+  for (const name of restored.filter((name) => name !== "state.json").concat("state.json")) {
+    const target = path.join(root, name)
+    if (yield* fs.exists(target).pipe(Effect.mapError(() => unwritable(target)))) {
       return yield* new RecoveryRefused({
         message: "Recovery directory changed. Check the target.",
         reason: "Occupied"
       })
     }
-    yield* fs.rename(path.join(work, name), path.join(root, name))
+    yield* fs.rename(path.join(work, name), target).pipe(Effect.mapError(() => unwritable(target)))
   }
   if (!input.owner) {
     yield* Console.log(

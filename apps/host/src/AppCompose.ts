@@ -204,7 +204,11 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type,
 export const render = Effect.fn("Applications.render")(
   function*(path: string, app: Deployment, credential: string, password: string) {
     const fs = yield* FileSystem.FileSystem
-    yield* fs.makeDirectory(path, { recursive: true, mode: 0o700 })
+    yield* fs.makeDirectory(path, { recursive: true, mode: 0o700 }).pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "Cannot create the application directory " + path + ".", file: path })
+      )
+    )
     const name = databaseName(app.id)
     const url = app.manual ? "" : "postgresql://" + name + ":" + password + "@postgres:5432/" + name
     yield* write(path + "/deployment.json", app)
@@ -356,7 +360,11 @@ export const migrate = Effect.fn("Applications.migrate")(
     const fs = yield* FileSystem.FileSystem
     const name = databaseName(app.id)
     const { slot, occupied } = yield* migrationSlot(postgres)
-    const file = yield* fs.makeTempFileScoped({ directory: path, prefix: "migration-" })
+    const file = yield* fs.makeTempFileScoped({ directory: path, prefix: "migration-" }).pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "Cannot create the migration settings file in " + path + ".", file: path })
+      )
+    )
     yield* writeText(file, "DATABASE_URL=postgresql://" + name + "_m:" + password + "@postgres:5432/" + name + "\n")
     yield* docker([
       "run",

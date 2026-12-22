@@ -61,18 +61,20 @@ export const writeText = Effect.fnUntraced(function*(file: string, value: string
   const temporary = path.join(directory, ".pending-" + randomUUID())
 
   yield* Effect.gen(function*() {
-    yield* Effect.scoped(Effect.gen(function*() {
-      const handle = yield* fs.open(temporary, { flag: "wx", mode })
+    yield* Effect.gen(function*() {
+      yield* Effect.scoped(Effect.gen(function*() {
+        const handle = yield* fs.open(temporary, { flag: "wx", mode })
 
-      yield* handle.writeAll(new TextEncoder().encode(value))
-      // The open mode is subject to the umask.
-      yield* fs.chmod(temporary, mode)
-      yield* handle.sync
-    }))
-    yield* fs.rename(temporary, file)
-  }).pipe(Effect.onError(() => fs.remove(temporary, { force: true }).pipe(Effect.orDie)))
+        yield* handle.writeAll(new TextEncoder().encode(value))
+        // The open mode is subject to the umask.
+        yield* fs.chmod(temporary, mode)
+        yield* handle.sync
+      }))
+      yield* fs.rename(temporary, file)
+    }).pipe(Effect.onError(() => fs.remove(temporary, { force: true }).pipe(Effect.orDie)))
 
-  yield* Effect.scoped(Effect.flatMap(fs.open(directory), (handle) => handle.sync))
+    yield* Effect.scoped(Effect.flatMap(fs.open(directory), (handle) => handle.sync))
+  }).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot write " + file + ".", file })))
 })
 
 /** @internal */

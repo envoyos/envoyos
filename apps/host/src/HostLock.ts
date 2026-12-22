@@ -20,27 +20,28 @@ const marker = /^(\d+)\.([a-z0-9-]+)\.(\d+)\.[a-f0-9-]+$/
  */
 export const processStart = Effect.fnUntraced(function*(pid: number) {
   const fs = yield* FileSystem.FileSystem
+  const unverified = (file?: string) => new HostStateInvalid({ message: "Cannot verify the host lock owner.", file })
 
   if (process.platform === "linux") {
     const file = "/proc/" + pid + "/stat"
-    if (!(yield* fs.exists(file))) return
+    if (!(yield* fs.exists(file).pipe(Effect.mapError(() => unverified(file))))) return
 
     // The command name may contain spaces and parentheses, so count fields from its closing parenthesis.
-    const stat = yield* fs.readFileString(file)
+    const stat = yield* fs.readFileString(file).pipe(Effect.mapError(() => unverified(file)))
     const start = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
-    if (!start || !/^\d+$/.test(start)) {
-      return yield* new HostStateInvalid({ message: "Cannot verify the host lock owner.", file })
-    }
+    if (!start || !/^\d+$/.test(start)) return yield* unverified(file)
 
     return start
   }
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const started = (yield* spawner.string(ChildProcess.make("ps", ["-o", "lstart=", "-p", String(pid)]))).trim()
+  const started = (yield* spawner.string(ChildProcess.make("ps", ["-o", "lstart=", "-p", String(pid)])).pipe(
+    Effect.mapError(() => unverified())
+  )).trim()
   if (!started) return
 
   const time = Date.parse(started)
-  if (!Number.isSafeInteger(time)) return yield* new HostStateInvalid({ message: "Cannot verify the host lock owner." })
+  if (!Number.isSafeInteger(time)) return yield* unverified()
 
   return String(time)
 })
@@ -51,8 +52,13 @@ export const processStart = Effect.fnUntraced(function*(pid: number) {
  */
 export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped(Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
+  const bootFile = "/proc/sys/kernel/random/boot_id"
   const boot = process.platform === "linux"
-    ? (yield* fs.readFileString("/proc/sys/kernel/random/boot_id")).trim()
+    ? (yield* fs.readFileString(bootFile).pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "Cannot read the boot ID for the host lock.", file: bootFile })
+      )
+    )).trim()
     : "host"
   const start = yield* processStart(process.pid)
   if (!start) return yield* new HostStateInvalid({ message: "Cannot verify the host lock owner." })
@@ -65,8 +71,9 @@ export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped
   yield* fs.writeFileString(staging + "/" + process.pid + "." + boot + "." + start + "." + randomUUID(), "").pipe(
     Effect.mapError(unwritable)
   )
-  if (yield* fs.exists(lock)) {
-    const owners = yield* fs.readDirectory(lock)
+  const unreadable = () => new HostStateInvalid({ message: "Cannot read the host lock.", file: lock })
+  if (yield* fs.exists(lock).pipe(Effect.mapError(unreadable))) {
+    const owners = yield* fs.readDirectory(lock).pipe(Effect.mapError(unreadable))
     const owner = owners[0]
     const match = owner?.match(marker)
 
@@ -74,7 +81,7 @@ export const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped
     if (owners.length === 1 && owner && match) {
       const alive = match[2] === boot && (yield* processStart(Number(match[1]))) === match[3]
 
-      if (!alive) yield* fs.remove(lock + "/" + owner)
+      if (!alive) yield* fs.remove(lock + "/" + owner).pipe(Effect.mapError(unwritable))
     }
   }
 
@@ -113,4 +120,9 @@ export const unlock = Effect.gen(function*() {
   const entries = yield* fs.readDirectory(lock)
   yield* Console.log("Removing the host lock. It held:", entries.length ? entries.join(", ") : "nothing")
   yield* fs.remove(lock, { recursive: true })
-})
+}).pipe(
+  Effect.catchTag(
+    "PlatformError",
+    () => Effect.fail(new HostStateInvalid({ message: "Cannot remove the host lock.", file: lock }))
+  )
+)

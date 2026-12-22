@@ -39,30 +39,42 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const { installer } = release
   const root = path.resolve(".")
   const directory = path.join(root, "releases", installer.sha256)
-  if (!(yield* fs.exists(directory))) {
+  const unwritable = new HostStateInvalid({
+    message: "Cannot store the installation archive in releases.",
+    file: "releases"
+  })
+  if (!(yield* fs.exists(directory).pipe(Effect.mapError(() => unwritable)))) {
     const bytes = yield* download(installer.url, 64 * 1024 * 1024)
     if (sha256Hex(bytes) !== installer.sha256) {
       return yield* new ReleaseRejected({ message: "Invalid installation archive digest.", reason: "Digest" })
     }
-    const temp = yield* fs.makeTempDirectoryScoped({ directory: "releases" })
+    const temp = yield* fs.makeTempDirectoryScoped({ directory: "releases" }).pipe(Effect.mapError(() => unwritable))
     const archive = path.join(temp, "installer.tgz")
-    yield* fs.writeFile(archive, bytes)
+    yield* fs.writeFile(archive, bytes).pipe(Effect.mapError(() => unwritable))
     yield* unpack(archive, temp)
-    yield* fs.remove(archive)
-    yield* fs.rename(temp, directory)
+    yield* fs.remove(archive).pipe(Effect.andThen(fs.rename(temp, directory)), Effect.mapError(() => unwritable))
   }
   const infra = path.join(directory, "infrastructure")
   const recipe = path.join(infra, "portable")
-  const files = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "state") })
+  const files = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "state") }).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({ message: "Cannot create the service settings in state.", file: "state" })
+    )
+  )
   const server = path.join(files, "server.env")
   const edge = path.join(files, "edge.env")
   const backup = path.join(files, "backup.env")
   const values = composeEnvironment(host.source)
 
-  yield* fs.writeFileString(server, Redacted.value(values.server), { mode: 0o600 })
-  yield* fs.writeFileString(edge, values.edge, { mode: 0o600 })
-
-  yield* fs.writeFileString(backup, Redacted.value(values.backup), { mode: 0o600 })
+  yield* Effect.gen(function*() {
+    yield* fs.writeFileString(server, Redacted.value(values.server), { mode: 0o600 })
+    yield* fs.writeFileString(edge, values.edge, { mode: 0o600 })
+    yield* fs.writeFileString(backup, Redacted.value(values.backup), { mode: 0o600 })
+  }).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({ message: "Cannot write the service settings in state.", file: "state" })
+    )
+  )
 
   const proxy = host.httpsHosts.length ? ["https"] : []
   const env = {

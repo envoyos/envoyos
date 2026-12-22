@@ -8,6 +8,7 @@ import { restoreActive, RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import { RestorePlan } from "@envoyos/protocol/AppRestore"
 import { Effect, FileSystem, Schema } from "effect"
 
+import { HostStateInvalid } from "./HostError.ts"
 import { write } from "./Installation.ts"
 
 const uuid = Schema.String.check(Schema.isUUID())
@@ -26,8 +27,15 @@ export const State = Schema.Struct({
 export const readRestore = Effect.fnUntraced(function*(root: string) {
   const fs = yield* FileSystem.FileSystem
   const file = root + "/restore.json"
-  if (!(yield* fs.exists(file))) return
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(State))(yield* fs.readFileString(file))
+  const unreadable = () =>
+    new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+  if (!(yield* fs.exists(file).pipe(Effect.mapError(unreadable)))) return
+
+  return yield* fs.readFileString(file).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(State))),
+    Effect.mapError(unreadable)
+  )
 })
 
 /** @internal */
@@ -35,8 +43,11 @@ export const restoreReceipts = Effect.fnUntraced(function*(project: string) {
   const fs = yield* FileSystem.FileSystem
   const root = "state/applications/" + project
   const results = []
-  if (!(yield* fs.exists(root))) return []
-  for (const id of yield* fs.readDirectory(root)) {
+  const unreadable = () =>
+    new HostStateInvalid({ message: "Cannot read " + root + " in the installation directory.", file: root })
+
+  if (!(yield* fs.exists(root).pipe(Effect.mapError(unreadable)))) return []
+  for (const id of yield* fs.readDirectory(root).pipe(Effect.mapError(unreadable))) {
     if (!Schema.is(uuid)(id)) continue
     const saved = yield* readRestore(root + "/" + id)
     if (saved?.receipt.id === id) results.push(saved.receipt)

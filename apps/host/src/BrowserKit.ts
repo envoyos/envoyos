@@ -24,9 +24,19 @@ const record = Schema.fromJsonString(Schema.Struct({
   expires: Schema.Int
 }))
 
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const unwritable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot write " + file + " in the installation directory.", file })
+
 /** @internal */
 export const openKit = Effect.fnUntraced(function*(bytes: Uint8Array, passphrase: Redacted.Redacted<string>) {
-  const raw = yield* decryptKit(bytes, passphrase)
+  const raw = yield* decryptKit(bytes, passphrase).pipe(
+    Effect.mapError(() =>
+      new RecoveryRefused({ message: "Check the recovery kit and its passphrase.", reason: "Mismatch" })
+    )
+  )
   return Buffer.from(raw.buffer, raw.byteOffset, raw.length)
 })
 
@@ -38,11 +48,7 @@ export const readKit = Effect.fnUntraced(function*(file: string, passphrase: Red
   if (info.type !== "File" || !info.size || info.size > BigInt(kitLimit)) return yield* unreadable
   const bytes = yield* fs.readFile(file).pipe(Effect.mapError(() => unreadable))
 
-  return yield* openKit(bytes, passphrase).pipe(
-    Effect.mapError(() =>
-      new RecoveryRefused({ message: "Check the recovery kit file and passphrase.", reason: "Mismatch" })
-    )
-  )
+  return yield* openKit(bytes, passphrase)
 })
 
 /** @internal */
@@ -98,11 +104,12 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
     message: "Check the installation key volumes before exporting a kit.",
     file: vault
   })
-  if (sha256Hex(yield* fs.readFile(vault)) !== (yield* fs.readFileString("evidence/vault")).trim()) {
-    return yield* invalid
-  }
+  const sealed = yield* fs.readFile(vault).pipe(Effect.mapError(() => invalid))
+  const recorded = yield* fs.readFileString("evidence/vault").pipe(Effect.mapError(() => unreadable("evidence/vault")))
+  if (sha256Hex(sealed) !== recorded.trim()) return yield* invalid
+
   for (const file of keys) {
-    const info = yield* fs.lstat(file)
+    const info = yield* fs.lstat(file).pipe(Effect.mapError(() => invalid))
     if (info.type !== "File" || !Number(info.size)) return yield* invalid
   }
 
@@ -134,6 +141,8 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
       "host",
       "providers"
     ]
+  const packFailed = () =>
+    new HostStateInvalid({ message: "Could not pack the installation files. Check them and retry." })
   const child = yield* spawner.spawn(ChildProcess.make("tar", [
     "-cf",
     "-",
@@ -149,11 +158,11 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
     "--exclude=*.dump",
     "--exclude=recovery",
     ...paths
-  ], { stdin: "ignore", stderr: "ignore" }))
+  ], { stdin: "ignore", stderr: "ignore" })).pipe(Effect.mapError(packFailed))
   const chunks: Array<Uint8Array> = []
   let length = 0
 
-  yield* Stream.runForEach(child.stdout, (chunk) => {
+  yield* Stream.runForEach(child.stdout.pipe(Stream.mapError(packFailed)), (chunk) => {
     length += chunk.length
     if (length > kitLimit - 52) {
       return Effect.fail(
@@ -167,17 +176,17 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
     chunks.push(chunk)
     return Effect.void
   })
-  if ((yield* child.exitCode) !== 0 || !length) {
-    return yield* new HostStateInvalid({ message: "Could not pack the installation files. Check them and retry." })
-  }
+  if ((yield* child.exitCode.pipe(Effect.mapError(packFailed))) !== 0 || !length) return yield* packFailed()
 
   return Buffer.concat(chunks)
 }, Effect.scoped)
 
 const confirmation = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(pending))) return
-  return yield* Schema.decodeUnknownEffect(record)(yield* fs.readFileString(pending)).pipe(
+  if (!(yield* fs.exists(pending).pipe(Effect.mapError(() => unreadable(pending))))) return
+
+  return yield* fs.readFileString(pending).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(record)),
     Effect.mapError(() =>
       new HostStateInvalid({
         message: "The pending kit confirmation is unreadable. Download a new kit.",
@@ -189,8 +198,9 @@ const confirmation = Effect.gen(function*() {
 
 const remove = Effect.fnUntraced(function*(id: string) {
   const fs = yield* FileSystem.FileSystem
-  yield* fs.remove("/exchange/out/kit-" + id, { force: true })
-  yield* fs.remove("/exchange/in/claimed-" + id, { force: true })
+  for (const file of ["/exchange/out/kit-" + id, "/exchange/in/claimed-" + id]) {
+    yield* fs.remove(file, { force: true }).pipe(Effect.mapError(() => unwritable(file)))
+  }
 })
 
 /** @internal */
@@ -206,8 +216,9 @@ export const expireKit = Effect.gen(function*() {
 export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Type, id: string, owner: string) {
   const fs = yield* FileSystem.FileSystem
   const current = yield* confirmation
-  const generation = yield* fs.readFileString(evidence)
-  if (yield* fs.exists("updating.json")) {
+  const readGeneration = fs.readFileString(evidence).pipe(Effect.mapError(() => unreadable(evidence)))
+  const generation = yield* readGeneration
+  if (yield* fs.exists("updating.json").pipe(Effect.mapError(() => unreadable("updating.json")))) {
     return yield* new HostBusy({ message: "Wait for the update to finish.", operation: "update" })
   }
 
@@ -225,7 +236,7 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
     yield* writeText("evidence/saved", generation, 0o644)
     yield* writeText("kit-saved", generation)
     yield* remove(current.id)
-    yield* fs.remove(pending)
+    yield* fs.remove(pending).pipe(Effect.mapError(() => unwritable(pending)))
     return
   }
 
@@ -238,7 +249,7 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
   const hash = sha256Hex(sha256Hex(Buffer.concat([header, Buffer.from(sha256Hex(raw), "hex")])))
   raw.fill(0)
 
-  if (generation !== (yield* fs.readFileString(evidence))) {
+  if (generation !== (yield* readGeneration)) {
     return yield* new ReviewChanged({ message: "Configuration changed during export. Try again." })
   }
 
@@ -247,6 +258,8 @@ export const runKit = Effect.fnUntraced(function*(request: typeof KitRequest.Typ
   yield* write(pending, { id, owner, generation, hash, expires })
 
   const path = "/exchange/out/kit-" + id
-  yield* fs.writeFile(path, ciphertext, { flag: "wx", mode: 0o644 })
-  yield* fs.chmod(path, 0o644)
+  yield* fs.writeFile(path, ciphertext, { flag: "wx", mode: 0o644 }).pipe(
+    Effect.andThen(fs.chmod(path, 0o644)),
+    Effect.mapError(() => unwritable(path))
+  )
 })

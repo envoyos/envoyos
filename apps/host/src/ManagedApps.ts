@@ -38,6 +38,30 @@ import { write, writeText } from "./Installation.ts"
 import { directory } from "./PointRecords.ts"
 
 type Command = typeof DeploymentRequest.Type
+
+const stateFailure = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read or update " + file + " in the installation directory.", file })
+
+const unexpected = () => new HostStateInvalid({ message: "Unexpected application operator response." })
+
+// Markers, settings and exports live in the installation directory, so a file failure is a state problem.
+const stateFiles = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+
+  return {
+    exists: (file: string) => fs.exists(file).pipe(Effect.mapError(() => stateFailure(file))),
+    readFileString: (file: string) => fs.readFileString(file).pipe(Effect.mapError(() => stateFailure(file))),
+    stat: (file: string) => fs.stat(file).pipe(Effect.mapError(() => stateFailure(file))),
+    remove: (file: string, options?: { readonly force?: boolean }) =>
+      fs.remove(file, options).pipe(Effect.mapError(() => stateFailure(file)))
+  }
+})
+
+const listed = (host: OperatorHost) =>
+  Effect.flatMap(
+    host.request({ action: "list" }),
+    (rows) => Schema.decodeUnknownEffect(Schema.Array(summary))(rows).pipe(Effect.mapError(unexpected))
+  )
 const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
   const fs = yield* FileSystem.FileSystem
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -91,7 +115,7 @@ const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
 }, Effect.scoped)
 
 const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<Command, { slug: string }>) {
-  const fs = yield* FileSystem.FileSystem
+  const fs = yield* stateFiles
   const { slug, id, revision, action } = request
   const path = directory(host, id)
   const current = yield* active(path)
@@ -101,7 +125,9 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     return yield* new HostUsage({ message: "This application is not managed here." })
   }
   const { app, dir } = current
-  const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug }))
+  const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug })).pipe(
+    Effect.mapError(unexpected)
+  )
   if (row.id !== id || row.revision !== revision || row.pending) {
     return yield* new ReviewChanged({ message: "Application changed. Refresh and try again." })
   }
@@ -205,7 +231,7 @@ export const perform = Effect.fn("Agent.perform")(
       !plan || plan.approval !== request.approval || plan.publisher !== request.publisher ||
       (!resume && plan.expires < (yield* Clock.currentTimeMillis))
     ) return yield* new ReviewChanged({ message: "Approval expired or changed. Review again." })
-    const fs = yield* FileSystem.FileSystem
+    const fs = yield* stateFiles
     const file = plan.approval + ".json"
     const signed = yield* readSigned(file)
     if (signed.digest !== plan.digest || signed.publisher !== plan.publisher || signed.release.image !== plan.image) {
@@ -230,7 +256,7 @@ export const perform = Effect.fn("Agent.perform")(
     if (!resume) yield* capacityCheck(host, plan.id, plan.connections === 0)
     yield* fetchImage(plan.image)
     if (!plan.update && plan.route === "managed") {
-      const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
+      const rows = yield* listed(host)
       yield* extendCertificates(host, [...rows, plan])
     }
     yield* deployApplication(host, {
@@ -248,7 +274,7 @@ export const perform = Effect.fn("Agent.perform")(
 
 /** @internal */
 export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, usage: Usage) {
-  const fs = yield* FileSystem.FileSystem
+  const fs = yield* stateFiles
   const postgres = yield* host.postgres
   // The edge keeps routes in tmpfs. A restarted or replaced edge starts without them.
   const edge = yield* Effect.cached(
@@ -258,7 +284,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost, us
   const slots = yield* sql(`SELECT available FROM (${budgetSql}) AS capacity`)
   const inspectionErrors: Array<string> = []
   const managed: Array<typeof Managed.Type> = []
-  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
+  const rows = yield* listed(host)
   if (yield* fs.exists("recovered")) {
     // A kit can outlive its approvals. Resume each worker only after the owner checks its data and external services.
     for (const row of rows) {

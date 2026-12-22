@@ -8,6 +8,7 @@ import { Effect, FileSystem } from "effect"
 
 import { type Deployment, workload } from "./AppCompose.ts"
 import { docker } from "./Docker.ts"
+import { HostStateInvalid } from "./HostError.ts"
 import { staticFiles } from "./StaticBundle.ts"
 
 const directory = (app: Deployment) => "/tmp/" + workload(app) + "-" + sha256Hex(app.image + ":" + app.version)
@@ -33,7 +34,11 @@ export const stageStatic = Effect.fn("Applications.stageStatic")(
   function*(edge: string, app: Deployment, pending = false) {
     const fs = yield* FileSystem.FileSystem
     const root = directory(app)
-    const dir = yield* fs.makeTempDirectoryScoped()
+    const dir = yield* fs.makeTempDirectoryScoped().pipe(
+      Effect.mapError(() =>
+        new HostStateInvalid({ message: "Cannot create a temporary directory for the static bundle." })
+      )
+    )
     const id = yield* Effect.acquireRelease(
       docker(["create", "--network", "none", "--entrypoint", "/false", app.image]),
       (id) => docker(["rm", "-v", id]).pipe(Effect.orDie)

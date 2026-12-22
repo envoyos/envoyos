@@ -11,6 +11,7 @@ import { type Deployment, runCompose } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { start } from "./AppStartup.ts"
 import { active } from "./AppState.ts"
+import { HostStateInvalid } from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 import { withAgentSlot } from "./PlatformGuard.ts"
 
@@ -19,6 +20,25 @@ const awakeBefore = 120000
 
 // Start this far ahead of `wakeAt`, so the worker is claiming when the run falls due.
 const wakeLead = 5000
+
+const unreadable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
+
+const unwritable = (file: string) =>
+  new HostStateInvalid({ message: "Cannot remove " + file + " in the installation directory.", file })
+
+// Sleep markers sit in the installation directory, so a failure to read or remove one is a state problem.
+const markers = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+
+  return {
+    exists: (file: string) => fs.exists(file).pipe(Effect.mapError(() => unreadable(file))),
+    read: (file: string) => fs.readFileString(file).pipe(Effect.mapError(() => unreadable(file))),
+    list: (directory: string) => fs.readDirectory(directory).pipe(Effect.mapError(() => unreadable(directory))),
+    remove: (file: string, options?: { readonly force?: boolean }) =>
+      fs.remove(file, options).pipe(Effect.mapError(() => unwritable(file)))
+  }
+})
 
 /**
  * Apply the sleep policy to one active, unpaused installation during a refresh and report whether it now sleeps.
@@ -38,7 +58,7 @@ export const settle = Effect.fnUntraced(function*(
     readonly idleMinutes?: number | undefined
   }
 ) {
-  const fs = yield* FileSystem.FileSystem
+  const fs = yield* markers
   const { eligible, running, work } = options
   const marker = path + "/sleeping"
   const busyAt = path + "/busy-at"
@@ -47,7 +67,7 @@ export const settle = Effect.fnUntraced(function*(
 
   if (yield* fs.exists(marker)) {
     if (eligible && !running) {
-      if ((yield* fs.readFileString(marker)) !== wakeAt) yield* writeText(marker, wakeAt)
+      if ((yield* fs.read(marker)) !== wakeAt) yield* writeText(marker, wakeAt)
       return true
     }
 
@@ -63,7 +83,7 @@ export const settle = Effect.fnUntraced(function*(
     return false
   }
 
-  const idle = now - Number(yield* fs.readFileString(busyAt))
+  const idle = now - Number(yield* fs.read(busyAt))
   if ((work.wakeAt !== null && work.wakeAt - now <= awakeBefore) || idle < (options.idleMinutes ?? 10) * 60000) {
     return false
   }
@@ -86,21 +106,21 @@ export const wakeSleeping = Effect.fnUntraced(function*<E, R>(
   inbox: string,
   connect: Effect.Effect<OperatorHost, E, R>
 ) {
-  const fs = yield* FileSystem.FileSystem
+  const fs = yield* markers
   const now = yield* Clock.currentTimeMillis
-  const markers = (yield* fs.readDirectory(inbox)).filter((name) => name.startsWith("wake-"))
-  const woken = new Set(markers.map((name) => name.slice("wake-".length)))
+  const requests = (yield* fs.list(inbox)).filter((name) => name.startsWith("wake-"))
+  const woken = new Set(requests.map((name) => name.slice("wake-".length)))
   const due: Array<string> = []
 
-  for (const id of (yield* fs.exists(root)) ? yield* fs.readDirectory(root) : []) {
+  for (const id of (yield* fs.exists(root)) ? yield* fs.list(root) : []) {
     const marker = root + "/" + id + "/sleeping"
     if (!(yield* fs.exists(marker))) continue
 
-    const wakeAt = Number((yield* fs.readFileString(marker)) || Infinity)
+    const wakeAt = Number((yield* fs.read(marker)) || Infinity)
     if (woken.has(id) || now >= wakeAt - wakeLead) due.push(id)
   }
 
-  if (!due.length && !markers.length) return
+  if (!due.length && !requests.length) return
 
   yield* withAgentSlot(Effect.gen(function*() {
     let host: OperatorHost | undefined
@@ -119,6 +139,6 @@ export const wakeSleeping = Effect.fnUntraced(function*<E, R>(
       )
     }
 
-    for (const name of markers) yield* fs.remove(inbox + "/" + name, { force: true })
+    for (const name of requests) yield* fs.remove(inbox + "/" + name, { force: true })
   }))
 })

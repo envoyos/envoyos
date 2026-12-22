@@ -34,6 +34,8 @@ export function RecoveryCodes({ codes, signInAgain, onContinue }: {
   readonly onContinue: () => void
 }) {
   const [saved, setSaved] = useState(false)
+  // The button's own "Couldn't copy" fades after a moment; this hint stays so the owner can still save the codes.
+  const [copyFailed, setCopyFailed] = useState(false)
 
   return (
     <section id="backup">
@@ -47,11 +49,18 @@ export function RecoveryCodes({ codes, signInAgain, onContinue }: {
         {codes.map((code) => <li key={code}>{code}</li>)}
       </ol>
       <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-        <CopyButton variant="secondary" size="md" value={codes.join("\n")} label="Copy all codes" />
+        <CopyButton
+          variant="secondary"
+          size="md"
+          value={codes.join("\n")}
+          label="Copy all codes"
+          onCopyError={() => setCopyFailed(true)}
+        />
         <Button variant="secondary" onClick={() => download(codes)}>
           <DownloadIcon />Download as text
         </Button>
       </div>
+      {copyFailed && <p role="alert">Couldn’t copy. Select the codes and copy them manually.</p>}
       <Label className="flex items-center gap-2 text-left">
         <Checkbox checked={saved} onCheckedChange={(checked) => setSaved(checked === true)} />
         I saved these codes

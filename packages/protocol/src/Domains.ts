@@ -140,6 +140,9 @@ export function recordsFor(address: Address, labels: ReadonlyArray<string>) {
   return hosts.map((name) => ({ name, type, content: target, proxied: address.transport === "tunnel" }))
 }
 
+// An IPv6 literal has at least two colons and one hex digit, so ":" and "::" never reach DNS as AAAA records.
+const isIpv6 = (target: string) => /^[a-f0-9:]+$/.test(target) && /[a-f0-9]/.test(target) && /:.*:/.test(target)
+
 /**
  * Explain a proposed route conflict before submitting the plan.
  * @stability unstable
@@ -160,7 +163,7 @@ export function problem(before: Address, next: Address, labels: ReadonlyArray<st
     next.transport === "tunnel" && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.cfargotunnel\.com$/.test(next.target)
   ) return "Enter the tunnel UUID followed by .cfargotunnel.com."
   if (
-    !/^[a-f0-9:]+$/.test(next.target) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(next.target) &&
+    !isIpv6(next.target) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(next.target) &&
     !Schema.is(domainName)(next.target)
   ) return "Enter the address of your edge or proxy."
   const hosts = hostsFor(next, labels)

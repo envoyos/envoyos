@@ -1531,6 +1531,10 @@ importers:
       fflate:
         specifier: 0.8.4
         version: 0.8.4
+    devDependencies:
+      '@envoyos/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   packages/react:
     dependencies:

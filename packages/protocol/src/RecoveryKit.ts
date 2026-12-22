@@ -93,9 +93,11 @@ const deriveKey = Effect.fnUntraced(function*(passphrase: Redacted.Redacted<stri
  */
 export const prepareKit = Effect.fnUntraced(function*(passphrase: Redacted.Redacted<string>) {
   const salt = crypto.getRandomValues(new Uint8Array(16))
-  const key = yield* deriveKey(passphrase, salt)
+  const derived = yield* deriveKey(passphrase, salt)
+  const key = kitHex(derived)
+  derived.fill(0)
 
-  return { action: "kit", salt: kitHex(salt), key: kitHex(key) } as const
+  return { action: "kit", salt: kitHex(salt), key } as const
 })
 
 /**
@@ -118,7 +120,7 @@ export const decryptKit = Effect.fnUntraced(function*(file: Uint8Array, passphra
   const key = yield* Effect.tryPromise({
     try: () => crypto.subtle.importKey("raw", derived, "AES-GCM", false, ["decrypt"]),
     catch: () => new RecoveryKitError({ reason: "Crypto" })
-  })
+  }).pipe(Effect.ensuring(Effect.sync(() => derived.fill(0))))
 
   return new Uint8Array(
     yield* Effect.tryPromise({

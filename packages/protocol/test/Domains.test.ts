@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { type Address, type DomainStatus, nextDomainStage } from "@envoyos/protocol/Domains"
+import { type Address, type DomainStatus, nextDomainStage, problem } from "@envoyos/protocol/Domains"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 
 const address: Address = { domain: "example.com", subdomain: true, wildcard: false, transport: "managed", target: "x" }
@@ -48,5 +48,16 @@ describe("nextDomainStage", () => {
 
   it("rolls back every step once the move expired", () => {
     assert.strictEqual(nextDomainStage(move("verify"), "confirm", 1000), "rolledBack")
+  })
+})
+
+describe("problem", () => {
+  const next: Address = { ...address, domain: "example.org", transport: "proxy" }
+
+  it("rejects IPv6 targets without an address", () => {
+    assert.deepStrictEqual(
+      [":", "::", "2001:db8::1"].map((target) => problem(address, { ...next, target }, [])),
+      ["Enter the address of your edge or proxy.", "Enter the address of your edge or proxy.", undefined]
+    )
   })
 })

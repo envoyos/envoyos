@@ -1,0 +1,4 @@
+/* The kit's real stylesheet, so tests can read computed style. Scans the kit sources the tests render. */
+@import "../../styles/tailwind.css";
+
+@source "../../src";

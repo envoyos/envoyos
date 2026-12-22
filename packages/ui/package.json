@@ -529,7 +529,8 @@
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -b --force && cp -R src/providers dist/",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build",
+    "test": "vitest run --root ../.. --project ui-browser --project packages packages/ui"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",

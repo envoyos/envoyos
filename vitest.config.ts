@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite"
 import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
 
@@ -28,14 +29,17 @@ export default defineConfig({
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),
       project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"], ["packages/ui/test/browser/**"]),
-      // Kit components render in headless Chromium, so tests can read real CSS, focus and accessibility state.
+      // Kit components render in headless Chromium with the kit's Tailwind build, so tests can read real CSS,
+      // focus and accessibility state.
       {
         extends: true as const,
+        plugins: [tailwindcss()],
         resolve: { conditions: ["workspace-source", "browser", "module", "development|production"] },
         optimizeDeps: { entries: ["packages/ui/test/browser/**/*.test.tsx"] },
         test: {
           name: "ui-browser",
           include: ["packages/ui/test/browser/**/*.test.tsx"],
+          setupFiles: ["packages/ui/test/browser/kit.css"],
           browser: {
             enabled: true,
             provider: playwright(),

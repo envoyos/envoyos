@@ -2,6 +2,7 @@ node_modules/
 dist/
 .tsbuild/
 coverage/
+.vitest/
 *.tsbuildinfo
 *.log
 .env

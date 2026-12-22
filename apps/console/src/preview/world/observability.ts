@@ -278,7 +278,7 @@ export const logLine = (index: number, at: number, app: string, traces: number):
 const volume = { fresh: [0, 0], setup: [4, 12], household: [20, 60], heavy: [240, 600] } as const
 
 /**
- * Build the observability slice from the cast and the tab's `now`. A fresh install has nothing to read yet.
+ * Build the observability slice from the cast and the tab's `now`. A fresh install reports its own host readings but no app traffic.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -296,28 +296,25 @@ export const observability = (cast: Cast, now: number): ObservabilitySlice => {
   })
 
   return {
-    readings: cast.platform.setupComplete
-      ? overview.map(([panel, values]) => ({
-        panel,
-        scope: "installation",
-        from: now - hour,
-        to: now,
-        freshness: "current",
-        collectedAt: now - 15 * second,
-        values
-      }))
-      : [],
-    summaries: cast.platform.setupComplete
-      ? Object.entries(panelValues(scale)).map(([panel, values]) => ({
-        panel: panel as typeof Panel.Type,
-        scope: "installation",
-        from: now - hour,
-        to: now,
-        freshness: "current",
-        collectedAt: now - 15 * second,
-        values
-      }))
-      : [],
+    // A fresh install still reports its own host, database and workers, so every scenario has readings.
+    readings: overview.map(([panel, values]) => ({
+      panel,
+      scope: "installation",
+      from: now - hour,
+      to: now,
+      freshness: "current",
+      collectedAt: now - 15 * second,
+      values
+    })),
+    summaries: Object.entries(panelValues(scale)).map(([panel, values]) => ({
+      panel: panel as typeof Panel.Type,
+      scope: "installation",
+      from: now - hour,
+      to: now,
+      freshness: "current",
+      collectedAt: now - 15 * second,
+      values
+    })),
     logs: Array.from(
       { length: lines },
       (_, index) => logLine(index, now - ageOf(index, lines), apps[index % apps.length]!, traces)
@@ -330,7 +327,7 @@ export const observability = (cast: Cast, now: number): ObservabilitySlice => {
       trace: previewTraceId(0),
       outcome: "error"
     }],
-    freshness: cast.platform.setupComplete ? "current" : "empty",
+    freshness: "current",
     delivery: "healthy",
     provider: cast.scenario === "setup" ? "local" : "axiom"
   }

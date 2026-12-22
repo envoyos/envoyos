@@ -192,11 +192,14 @@ export const deliveryOf = (current: World, since: typeof window.Type = "15m"): t
 // The overview cards' readings, aged like the panel summaries when the sources stop reporting.
 const readingsOf = (current: World) => {
   const { freshness, readings } = current.observability
-  if (freshness === "empty") return {}
-
+  // With no data yet the server still answers each panel, with no values in the window.
   return Object.fromEntries(readings.map((reading) => [
     reading.panel,
-    freshness === "stale" ? { ...reading, freshness, collectedAt: current.now - 45 * minute } : reading
+    freshness === "empty"
+      ? { ...reading, values: {} }
+      : freshness === "stale"
+      ? { ...reading, freshness, collectedAt: current.now - 45 * minute }
+      : reading
   ]))
 }
 

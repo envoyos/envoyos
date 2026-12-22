@@ -44,17 +44,24 @@ export type AlertProps =
     readonly icon?: ReactNode | false
     /** A button or link on the right, like "Finish setup". */
     readonly action?: ReactNode
+    /**
+     * Makes the alert a live region, for one that appears or changes after the page loads. Danger
+     * interrupts a screen reader; every other tone waits its turn.
+     */
+    readonly announce?: boolean
   }
 
-/** Danger and warning interrupt screen readers; the rest wait their turn. */
-export function Alert({ tone, title, icon, action, className, children, ...props }: AlertProps) {
+/**
+ * A message about the page. Text already on the page when it loads is read in order, so the alert is
+ * only a live region when `announce` says it arrives later.
+ */
+export function Alert({ tone, title, icon, action, announce = false, className, children, ...props }: AlertProps) {
   const key = tone ?? "neutral"
   const Icon = ICONS[key]
-  const urgent = key === "danger" || key === "warning"
   return (
     <div
+      role={announce ? key === "danger" ? "alert" : "status" : undefined}
       {...props}
-      role={urgent ? "alert" : "status"}
       className={cn(alertVariants({ tone }), className)}
     >
       {icon === false ? null : (

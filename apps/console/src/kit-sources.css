@@ -67,7 +67,6 @@
 @source "../../../packages/protocol/src/Retention.ts";
 @source "../../../packages/protocol/src/Sharing.ts";
 @source "../../../packages/protocol/src/Telemetry.ts";
-@source "../../../packages/protocol/src/ToolSources.ts";
 @source "../../../packages/protocol/src/Updates.ts";
 @source "../../../packages/protocol/src/Version.ts";
 @source "../../../packages/protocol/src/Webhooks.ts";

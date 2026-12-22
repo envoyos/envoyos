@@ -1,3 +1,6 @@
+/**
+ * How calendar windows are resolved and proposed reservations are assessed against a balance.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { assess, calendar } from "../src/Policy.ts"

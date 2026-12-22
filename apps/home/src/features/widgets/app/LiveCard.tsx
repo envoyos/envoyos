@@ -3,7 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { dashboard } from "@envoyos/api/Dashboard"
+import * as Connection from "@envoyos/client/Connection"
+import * as Endpoint from "@envoyos/client/Endpoint"
 import { origins } from "@envoyos/react/Branding"
 import { liveSourceAtom } from "@envoyos/react/Live"
 import { httpRuntime, useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
@@ -43,21 +45,23 @@ const hints = httpRuntime.atom((get) =>
 )
   .pipe(Atom.setIdleTTL(0))
 
+// The typed operator client would add every API group to the desktop's landing.
+const renderWidget = Endpoint.make(dashboard.endpoints.widget, { baseUrl: "" })
+
 const requests = Atom.family(({ installation, revision, widget, settings }: Source) =>
-  EnvoyosApiClient.runtime.fn<Action | null>()(Effect.fnUntraced(function*(action: Action | null) {
-    const api = yield* EnvoyosApiClient
+  Connection.runtime.fn<Action | null>()(Effect.fnUntraced(function*(action: Action | null) {
     const key = crypto.randomUUID()
     const input = { widget, settings, ...(action ? { action } : {}) }
 
     // Most providers answer within a read or two. Back off for slow ones, so a refresh costs about ten reads.
     for (let delay = 250, waited = 0; waited + delay <= 30000; waited += delay, delay = Math.min(delay * 2, 4000)) {
-      const snapshot = yield* api.dashboard.widget({ payload: { installation, revision, key, input } })
+      const snapshot = yield* renderWidget({ payload: { installation, revision, key, input } })
       if (snapshot) return snapshot.values
 
       yield* Effect.sleep(delay)
     }
 
-    const snapshot = yield* api.dashboard.widget({ payload: { installation, revision, key, input } })
+    const snapshot = yield* renderWidget({ payload: { installation, revision, key, input } })
     if (snapshot) return snapshot.values
 
     return yield* Effect.fail("Widget timed out")

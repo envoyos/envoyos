@@ -1,4 +1,8 @@
+/**
+ * How a delegated authority decision binds its scope and expiry, and when it limits or asks for approval.
+ */
 import { assert, it } from "@effect/vitest"
+
 import { evaluate, type Facts } from "../src/Decision.ts"
 
 it("binds delegated authority to a principal, operation, resource, installation, destination and expiry", () => {

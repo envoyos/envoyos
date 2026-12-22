@@ -12,6 +12,7 @@ import {
   toolRelease
 } from "@envoyos/protocol/Integrations"
 import { toolSources } from "@envoyos/protocol/ToolSources"
+import { Invalid } from "@envoyos/sdk/Errors"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import type { DisplayRecord } from "../../lib/displayRecord.ts"
@@ -180,7 +181,8 @@ export function toolPreview(fixtures: ReturnType<typeof createWorld>["fixtures"]
             ...proof,
             tools: mapped
           }, ...get(tools)])
-        })
+          // The API refuses an unverified or malformed release as Invalid, so preview does too.
+        }).pipe(Effect.mapError(() => new Invalid({})))
       }
       if (action === "publishTools") {
         return Effect.try(() => {

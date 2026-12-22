@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Unavailable } from "@envoyos/sdk/Errors"
+import { Invalid, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { type AsyncResult, Atom } from "effect/reactivity"
 
@@ -185,6 +185,9 @@ export function previewQuery<A, E>(
   )
 }
 
+// A fixture that refuses its input fails with `Invalid`, as the API would. Any other failure stands for an outage.
+const refusedOrUnavailable = Effect.mapError((error: unknown) => error instanceof Invalid ? error : new Unavailable({}))
+
 /**
  * A write that runs `live` in a live registry and `fixture` in a preview registry. Wrap the per-record mutation, so
  * each family entry keeps its own pending state in both modes.
@@ -204,11 +207,11 @@ export function previewQuery<A, E>(
 export function previewWrite<I, A, E>(
   live: Atom.AtomResultFn<I, A, E>,
   fixture: (input: I, preview: PreviewSource, get: Atom.FnContext) => Effect.Effect<A, unknown>
-): Atom.AtomResultFn<I, A, E | Unavailable> {
-  return Atom.fn<I>()((input, get): Effect.Effect<A, E | Unavailable> => {
+): Atom.AtomResultFn<I, A, E | Invalid | Unavailable> {
+  return Atom.fn<I>()((input, get): Effect.Effect<A, E | Invalid | Unavailable> => {
     const preview = get(previewSourceAtom)
 
-    return preview ? fixture(input, preview, get).pipe(unavailable) : get.setResult(live, input)
+    return preview ? fixture(input, preview, get).pipe(refusedOrUnavailable) : get.setResult(live, input)
   })
 }
 

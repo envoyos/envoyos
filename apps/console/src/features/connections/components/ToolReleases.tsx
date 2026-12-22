@@ -13,7 +13,7 @@ import { AsyncResult, type Atom } from "effect/reactivity"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { proposeTools, publishTools, toolPackagesAtom } from "../atoms/tools.ts"
@@ -79,6 +79,9 @@ function Review({ release, active }: { release: Release; active: Release | undef
     </article>
   )
 }
+
+// The API refuses a release it cannot verify or map as Invalid, which this names more precisely than the generic copy.
+const importRefused = "Couldn’t import this release. Check its signature, host and operation names."
 
 /**
  * Import a signed tool release for review, and activate or retire each release.
@@ -157,8 +160,9 @@ export function ToolReleases() {
         </form>
         {stage.result._tag === "Failure" && (
           <p role="alert">
-            {failureMessage(stage.result) ??
-              "Couldn’t import this release. Check its signature, host and operation names."}
+            {failureTag(stage.result) === "Invalid"
+              ? importRefused
+              : failureMessage(stage.result) ?? importRefused}
           </p>
         )}
         {AsyncResult.isFailure(list) && <p role="alert">Couldn’t load releases. Refresh to try again.</p>}

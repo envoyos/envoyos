@@ -7,7 +7,7 @@ import { invocation } from "@envoyos/protocol/Integrations"
 import { importApi, type Route } from "@envoyos/protocol/OpenApi"
 import { apiSignIn, discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
-import { Missing } from "@envoyos/sdk/Errors"
+import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Result, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
@@ -306,16 +306,20 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
         })
       }
       if (action === "previewOperation") {
-        return Effect.try(() => {
-          const { grant, tool, request, dailyRemaining } = check(row)
-          return {
-            provider: tool.provider,
-            target: grant.target,
-            operation: request.operation,
-            inputFields: Object.keys(request.input),
-            approval: tool.approval,
-            dailyRemaining
-          }
+        // The API refuses a call outside the grant or with missing fields as Invalid, so preview does too.
+        return Effect.try({
+          try: () => {
+            const { grant, tool, request, dailyRemaining } = check(row)
+            return {
+              provider: tool.provider,
+              target: grant.target,
+              operation: request.operation,
+              inputFields: Object.keys(request.input),
+              approval: tool.approval,
+              dailyRemaining
+            }
+          },
+          catch: () => new Invalid({})
         })
       }
       if (action === "runTool") {

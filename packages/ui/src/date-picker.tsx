@@ -1,14 +1,6 @@
 import { type ComponentProps, createContext, type ReactNode, use } from "react"
 
 import {
-  CalendarDay,
-  CalendarGrid,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarWeekday,
-  CalendarWeekdays,
-  CalendarWeeks,
   DatePicker as DatePickerRoot,
   DatePickerClear as DatePickerClearPrimitive,
   DatePickerContent as DatePickerContentPrimitive,
@@ -16,9 +8,9 @@ import {
   DatePickerPreset as DatePickerPresetPrimitive,
   DatePickerTrigger as DatePickerTriggerPrimitive
 } from "@ui-sdk/react/date-picker"
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.tsx"
+import { CalendarIcon, XIcon } from "./icons.tsx"
 
-import { calendarGridClass, dayClass, navButton, weekdayClass } from "./calendar.tsx"
+import { CalendarBody } from "./calendar.tsx"
 import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"
@@ -129,19 +121,6 @@ export function DatePickerClear({
   )
 }
 
-function renderWeekday(index: number) {
-  return (
-    <CalendarWeekday
-      index={index}
-      className={weekdayClass}
-    />
-  )
-}
-
-function renderDay(cell: { readonly date: string }) {
-  return <CalendarDay value={cell.date} className={dayClass} />
-}
-
 export type DatePickerContentProps =
   & ClassNameProp<
     Omit<ComponentProps<typeof DatePickerContentPrimitive>, "children">
@@ -180,17 +159,7 @@ export function DatePickerContent({
         ) :
         null}
       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-y-3">
-        <CalendarPrevious className={navButton}>
-          <ChevronLeftIcon aria-hidden="true" className="size-4" />
-        </CalendarPrevious>
-        <CalendarHeading className="m-0 text-center text-[15px] font-semibold tracking-[-0.01em]" />
-        <CalendarNext className={navButton}>
-          <ChevronRightIcon aria-hidden="true" className="size-4" />
-        </CalendarNext>
-        <CalendarGrid className={calendarGridClass(range)}>
-          <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>
-          <CalendarWeeks>{renderDay}</CalendarWeeks>
-        </CalendarGrid>
+        <CalendarBody range={range} size="md" />
       </div>
     </DatePickerContentPrimitive>
   )

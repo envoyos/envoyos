@@ -1,4 +1,4 @@
-import { type ComponentProps, useCallback, useMemo, useState } from "react"
+import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from "react"
 
 import {
   Calendar as CalendarRoot,
@@ -26,14 +26,14 @@ export type CalendarProps = Omit<RootProps, "className" | "children"> & {
   readonly bare?: boolean
 }
 
-export function calendarGridClass(range: boolean) {
+function calendarGridClass(range: boolean) {
   return cn(
     "col-span-3 border-separate border-spacing-y-2 pointer-coarse:border-spacing-y-0.5",
     range ? "border-spacing-x-0 pointer-fine:[&_td]:w-[34px]" : "border-spacing-x-2 pointer-coarse:border-spacing-x-0"
   )
 }
 
-export const navButton =
+const navButton =
   "grid size-7 pointer-coarse:size-9 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-ink active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30"
 
 /**
@@ -41,7 +41,7 @@ export const navButton =
  * circles joined by a pressed-layer band; today is accent-600 (it must read on the range band too) with a dot that follows the text colour.
  * The pick fades in rather than popping, so paging months and first render stay still.
  */
-export const dayClass = [
+const dayClass = [
   "relative table-cell size-[26px] rounded-full p-0 pointer-coarse:size-9 text-center align-middle text-xs font-normal tabular outline-none select-none",
   "transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover active:bg-pressed focus-ring",
   "data-today:text-accent-600 data-today:after:absolute data-today:after:bottom-0.5 data-today:after:left-1/2 data-today:after:size-1 data-today:after:-translate-x-1/2 data-today:after:rounded-full data-today:after:bg-current",
@@ -54,7 +54,7 @@ export const dayClass = [
   "data-range-middle:first:rounded-s-full data-range-middle:last:rounded-e-full data-range-start:last:rounded-e-full data-range-end:first:rounded-s-full"
 ].join(" ")
 
-export const weekdayClass =
+const weekdayClass =
   "table-cell h-[26px] w-[26px] p-0 pointer-coarse:w-9 text-center align-middle text-[12px] font-medium text-fg-subtle [&_abbr]:no-underline"
 
 function renderWeekday(index: number) {
@@ -68,6 +68,47 @@ function renderWeekday(index: number) {
 
 function renderDay(cell: { readonly date: string }) {
   return <CalendarDay value={cell.date} className={dayClass} />
+}
+
+const HEADING = {
+  sm: "m-0 text-center text-[13px] font-semibold tracking-[-0.01em]",
+  md: "m-0 text-center text-[15px] font-semibold tracking-[-0.01em]"
+} as const
+
+/**
+ * The month arrows, the heading and the day grid that `Calendar` and `DatePickerContent` share. It renders four
+ * cells for a three-column grid parent. `wrapGrid` wraps the day grid, so a calendar can slide it in when the month
+ * changes.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function CalendarBody({ range, size = "sm", wrapGrid }: {
+  readonly range: boolean
+  /** The heading size: `sm` on a card, `md` in a popup. */
+  readonly size?: keyof typeof HEADING
+  readonly wrapGrid?: (grid: ReactNode) => ReactNode
+}) {
+  const grid = (
+    <CalendarGrid className={calendarGridClass(range)}>
+      <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>
+      <CalendarWeeks>{renderDay}</CalendarWeeks>
+    </CalendarGrid>
+  )
+
+  return (
+    <>
+      <CalendarPrevious className={navButton}>
+        <ChevronLeftIcon aria-hidden="true" className="size-4" />
+      </CalendarPrevious>
+      <CalendarHeading className={HEADING[size]} />
+      <CalendarNext className={navButton}>
+        <ChevronRightIcon aria-hidden="true" className="size-4" />
+      </CalendarNext>
+      {wrapGrid ? wrapGrid(grid) : grid}
+    </>
+  )
 }
 
 const STILL = { opacity: 1, x: 0 } as const
@@ -106,6 +147,14 @@ export function Calendar({
     () => (reduced || month === undefined ? false : { opacity: 0, x: direction * 16 }),
     [direction, month, reduced]
   )
+  const slide = useCallback(
+    (grid: ReactNode) => (
+      <motion.div key={month ?? "initial"} initial={initial} animate={STILL} transition={ENTER} className="col-span-3">
+        {grid}
+      </motion.div>
+    ),
+    [initial, month]
+  )
 
   return (
     <CalendarRoot
@@ -118,25 +167,7 @@ export function Calendar({
         className
       )}
     >
-      <CalendarPrevious className={navButton}>
-        <ChevronLeftIcon aria-hidden="true" className="size-4" />
-      </CalendarPrevious>
-      <CalendarHeading className="m-0 text-center text-[13px] font-semibold tracking-[-0.01em]" />
-      <CalendarNext className={navButton}>
-        <ChevronRightIcon aria-hidden="true" className="size-4" />
-      </CalendarNext>
-      <motion.div
-        key={month ?? "initial"}
-        initial={initial}
-        animate={STILL}
-        transition={ENTER}
-        className="col-span-3"
-      >
-        <CalendarGrid className={calendarGridClass(props.mode === "range")}>
-          <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>
-          <CalendarWeeks>{renderDay}</CalendarWeeks>
-        </CalendarGrid>
-      </motion.div>
+      <CalendarBody range={props.mode === "range"} wrapGrid={slide} />
     </CalendarRoot>
   )
 }

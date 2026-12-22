@@ -1,6 +1,8 @@
+import { previewBundle } from "@envoyos/preview/Vite"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
+import { resolve } from "node:path"
 import { defineConfig } from "vite"
 
 // Chunk groups for the build. Every signed-in page loads `App.tsx` and renders inside the `_app` layout, so the modules
@@ -36,7 +38,9 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
-    viteReact()
+    viteReact(),
+    // The preview's own bundle has no chunk groups: the page's groups never see its modules.
+    previewBundle({ entry: resolve(import.meta.dirname, "src/preview/root.tsx"), plugins: [viteReact()] })
   ],
   server: { host: "localhost", port: 4004, strictPort: true },
   build: {

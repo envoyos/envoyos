@@ -19,7 +19,8 @@ import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
 import { type Scenario, scenarios } from "./preview/scenarios.ts"
 
 initializeTheme("account")
-const root = createRoot(document.getElementById("root")!)
+const container = document.getElementById("root")!
+const root = createRoot(container)
 const setupLink = /^\/applications\/[a-z0-9-]+$/.test(location.pathname) &&
   /^#setup=[a-f0-9-]{36}$/.test(location.hash)
 // The gate only returns one of the keys it was given.
@@ -65,18 +66,10 @@ const start = Effect.gen(function*() {
   }
   if (scenario) {
     root.render(opening)
-    const { Console, loadPreview } = yield* Effect.tryPromise(() => import("./App.tsx"))
-    const { ConsolePanel, start } = yield* Effect.tryPromise(loadPreview)
-    const { operator, preview } = yield* start(scenario)
-    root.render(
-      <Console
-        create={() => operator}
-        scenario={scenario}
-        origin={origin}
-        denied={<Denied />}
-        controls={<ConsolePanel preview={preview} />}
-      />
-    )
+    // The build ships the preview as a bundle of its own, with its own React, so it takes over the container.
+    const { start } = yield* Effect.tryPromise(() => import("./preview/root.tsx"))
+    root.unmount()
+    start(container, scenario)
     return
   }
 

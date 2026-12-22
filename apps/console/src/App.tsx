@@ -18,14 +18,6 @@ import { getRouter } from "./router.tsx"
 export { connect } from "./lib/atomRegistry.ts"
 
 /**
- * Load the local rehearsal. It shares the registry and screens with this chunk.
- * @stability unstable
- * @category loaders
- * @since 0.0.1
- */
-export const loadPreview = () => import("./preview/install.ts")
-
-/**
  * Mount one operator registry and its router. `create` runs once.
  * @stability unstable
  * @category components

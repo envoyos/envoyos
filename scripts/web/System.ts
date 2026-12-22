@@ -48,22 +48,25 @@ export const buildKit = Effect.tryPromise(() => build({
 // 37 KiB and `/auth` by 4 KiB, which now loads two small protocol chunks of its own. Per-landing chunk groups and
 // inlined common chunks made every landing larger, so Home keeps the automatic chunks. Phase 18 gave Home lazy push
 // settings, which read the channel contracts that sign-in reads for invitation mailboxes. Those contracts now sit in a
-// shared chunk of their own, so `/auth` loads the same code in one more file: 251 B more (23 December 2026).
+// shared chunk of their own, so `/auth` loads the same code in one more file: 251 B more (23 December 2026). Phase 18's
+// intent page and signed-in layout made Home's pages siblings that share the session code, so the automatic chunks
+// split it across more files. No chunk grouping we tried made a landing smaller, so Home is locked at its measured size:
+// `/` 486,242 B in 24 files, `/auth` 309,547 B in 14 files (23 December 2026).
 const landings = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 481280,
-      files: 19
+      bytes: 486400,
+      files: 24
     },
     {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 307200,
-      files: 11
+      bytes: 310272,
+      files: 14
     }
   ],
   console: [

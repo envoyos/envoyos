@@ -45,16 +45,11 @@ import { infrastructure } from "../../src/modules/workspace/Infrastructure.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { ownerSession } from "../../src/platform/http/security/Sessions.ts"
+import { allAllocations } from "../fixtures/InstalledStorage.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import {
-  allAllocations,
-  installedStorage,
-  installedStorageIsolation,
-  installedStoragePool
-} from "./InstalledStorage.ts"
 import { nativeReservation, wallpaperStorage } from "./WallpaperStorage.ts"
 
 const owner = (): Access => ({
@@ -83,34 +78,6 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
   it.effect("reserves native quota before the provider write and settles it only while the key is unchanged", () =>
     nativeReservation)
 
-  it.effect("scopes installed transfers, follows live shares and quarantines rejected versions", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      yield* installedStorage.pipe(
-        Effect.provide([
-          runtime,
-          Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer)),
-          FetchHttpClient.layer
-        ]),
-        Effect.provide(NodeServices.layer)
-      )
-    }))
-  it.effect("runs installed provider calls after the authorization commits and removes a write that lost", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      yield* installedStorageIsolation.pipe(
-        Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
-        Effect.provide(NodeServices.layer)
-      )
-    }))
-  it.effect("keeps a pooled connection free while eight installed puts wait on the provider", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      yield* TestClock.withLive(installedStoragePool).pipe(
-        Effect.provide([runtime, Credentials.optionalLayer.pipe(Layer.provide(FetchHttpClient.layer))]),
-        Effect.provide(NodeServices.layer)
-      )
-    }))
   it.effect("reports storage reachability and missing provider options without disclosing configuration", () =>
     Effect.gen(function*() {
       const { runtime, connection } = yield* Postgres

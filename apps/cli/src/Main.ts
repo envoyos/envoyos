@@ -66,13 +66,16 @@ const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
 const args = process.argv.slice(2)
 const commands = [
   ...hostCommands,
-  Command.make("apps").pipe(Command.withSubcommands(appCommands)),
+  Command.make("apps").pipe(
+    Command.withDescription("Inspect applications on the remote installation."),
+    Command.withSubcommands(appCommands)
+  ),
   ...remoteCommands,
   Command.make("operator", {}, () => operator(args.slice(1))).pipe(
     Command.withDescription("Run a privileged command inside the local server. Use operator --help for its commands.")
   ),
   wallpaper,
-  worker,
+  worker.pipe(Command.withDescription("Pair this machine as a worker, show its status or run its workloads.")),
   upgrade,
   ...workspaceCommands
 ] as const

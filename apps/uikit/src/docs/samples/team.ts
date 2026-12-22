@@ -33,45 +33,30 @@ export const avatar = (username: string): string => {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
+/** Invented people, so no fixture shows a real person. */
 export const TEAM: ReadonlyArray<Member> = [
-  { name: "shadcn", username: "shadcn", role: "Design engineer", email: "shadcn@example.com", status: "online" },
-  { name: "Theo Browne", username: "t3dotgg", role: "Founder", email: "theo@example.com", status: "online" },
-  { name: "Lee Robinson", username: "leerob", role: "Developer relations", email: "lee@example.com", status: "away" },
-  { name: "Guillermo Rauch", username: "rauchg", role: "CEO", email: "guillermo@example.com", status: "online" },
-  { name: "Dan Abramov", username: "gaearon", role: "Engineer", email: "dan@example.com", status: "offline" },
-  {
-    name: "Sindre Sorhus",
-    username: "sindresorhus",
-    role: "Open source",
-    email: "sindre@example.com",
-    status: "away"
-  },
-  { name: "Evan You", username: "yyx990803", role: "Framework author", email: "evan@example.com", status: "online" },
-  { name: "Rich Harris", username: "Rich-Harris", role: "Engineer", email: "rich@example.com", status: "offline" },
-  { name: "Kent C. Dodds", username: "kentcdodds", role: "Educator", email: "kent@example.com", status: "away" },
-  {
-    name: "Michael Arnaldi",
-    username: "mikearnaldi",
-    role: "Engineer",
-    email: "michael@example.com",
-    status: "online"
-  },
-  {
-    name: "Emil Kowalski",
-    username: "emilkowalski",
-    role: "Design engineer",
-    email: "emil@example.com",
-    status: "online"
-  },
-  { name: "Paco Coursey", username: "pacocoursey", role: "Designer", email: "paco@example.com", status: "offline" },
-  {
-    name: "Tanner Linsley",
-    username: "tannerlinsley",
-    role: "Library author",
-    email: "tanner@example.com",
-    status: "away"
-  }
+  { name: "Ana Silva", username: "ana", role: "Owner", email: "ana@example.com", status: "online" },
+  { name: "Tomás Reyes", username: "tomas", role: "Engineer", email: "tomas@example.com", status: "online" },
+  { name: "Mira Okafor", username: "mira", role: "Designer", email: "mira@example.com", status: "away" },
+  { name: "Jonah Pierce", username: "jonah", role: "Product manager", email: "jonah@example.com", status: "online" },
+  { name: "Leila Haddad", username: "leila", role: "Engineer", email: "leila@example.com", status: "offline" },
+  { name: "Kenji Watanabe", username: "kenji", role: "Data analyst", email: "kenji@example.com", status: "away" },
+  { name: "Priya Nair", username: "priya", role: "Design engineer", email: "priya@example.com", status: "online" },
+  { name: "Owen Brandt", username: "owen", role: "Support lead", email: "owen@example.com", status: "offline" },
+  { name: "Sofia Lindqvist", username: "sofia", role: "Engineer", email: "sofia@example.com", status: "away" },
+  { name: "Malik Johnson", username: "malik", role: "Marketing lead", email: "malik@example.com", status: "online" },
+  { name: "Elena Petrova", username: "elena", role: "Finance", email: "elena@example.com", status: "online" },
+  { name: "Rafael Costa", username: "rafael", role: "Engineer", email: "rafael@example.com", status: "offline" },
+  { name: "Hana Kim", username: "hana", role: "Researcher", email: "hana@example.com", status: "away" }
 ]
+
+/** The team member with this username. Throws on a miss, so a renamed fixture fails loudly. */
+export function member(username: string): Member {
+  const found = TEAM.find((person) => person.username === username)
+  if (!found) throw new Error("No sample member named " + username)
+
+  return found
+}
 
 export interface Project {
   readonly id: string
@@ -88,7 +73,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     id: "prj_1",
     name: "Website",
     description: "Marketing site and docs",
-    owner: "leerob",
+    owner: "jonah",
     status: "active",
     updated: "2h ago",
     members: 6
@@ -97,7 +82,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     id: "prj_2",
     name: "Mobile app",
     description: "iOS and Android",
-    owner: "t3dotgg",
+    owner: "tomas",
     status: "active",
     updated: "Yesterday",
     members: 4
@@ -106,7 +91,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     id: "prj_3",
     name: "Design system",
     description: "Tokens and components",
-    owner: "shadcn",
+    owner: "priya",
     status: "active",
     updated: "3d ago",
     members: 8
@@ -115,7 +100,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     id: "prj_4",
     name: "Billing",
     description: "Plans, invoices and usage",
-    owner: "rauchg",
+    owner: "ana",
     status: "paused",
     updated: "1w ago",
     members: 3
@@ -124,7 +109,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     id: "prj_5",
     name: "Analytics",
     description: "Events and dashboards",
-    owner: "tannerlinsley",
+    owner: "kenji",
     status: "active",
     updated: "5h ago",
     members: 5
@@ -133,7 +118,7 @@ export const PROJECTS: ReadonlyArray<Project> = [
     id: "prj_6",
     name: "Legacy API",
     description: "v1 endpoints",
-    owner: "gaearon",
+    owner: "leila",
     status: "archived",
     updated: "Mar 2",
     members: 2

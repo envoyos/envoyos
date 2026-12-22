@@ -130,6 +130,13 @@ const invoiceColumns = helper.columns([
   })
 ])
 
+/**
+ * The invoice columns the catalog's tables share.
+ *
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
 export const COLUMNS: DataTableColumns<InvoiceRow> = invoiceColumns
 
 export const getRowId = (row: InvoiceRow) => row.id

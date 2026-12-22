@@ -76,7 +76,13 @@ export function BulkBar<TData extends RowData>({
   )
 }
 
-/** A dark-bar action button for `bulkActions`. */
+/**
+ * A dark-bar action button for `bulkActions`.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function DataTableAction({
   children,
   onClick,

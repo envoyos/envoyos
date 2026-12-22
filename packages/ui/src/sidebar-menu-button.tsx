@@ -62,6 +62,13 @@ export function ActivePill({ pillId }: { readonly pillId: string }) {
   )
 }
 
+/**
+ * The props of `SidebarMenuButton`.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export type SidebarMenuButtonProps = Omit<ComponentProps<"button">, "children"> & {
   readonly children?: ReactNode
   /** Render a link instead, like `<Link to="/inbox" />`. It receives the button's props. */
@@ -76,6 +83,10 @@ export type SidebarMenuButtonProps = Omit<ComponentProps<"button">, "children"> 
 /**
  * The row's button or link: an icon, then the text in a `<span>`. The active item gets
  * `aria-current="page"`, and on phones pressing one closes the sheet.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export function SidebarMenuButton({
   render,

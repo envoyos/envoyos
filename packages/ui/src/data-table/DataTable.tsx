@@ -44,6 +44,13 @@ const ROW_HEIGHT = 44
 const CARD_HEIGHT = 168
 const CARD_BREAKPOINT = 640
 
+/**
+ * The DataTable's data, columns, labels and options.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export type DataTableProps<TData extends RowData> = {
   readonly data: ReadonlyArray<TData>
   readonly columns: DataTableColumns<TData>
@@ -73,6 +80,10 @@ export type DataTableProps<TData extends RowData> = {
 
 /**
  * Selection adds a checkbox column and the bulk-action bar. Each checkbox is named "Select <rowLabel>".
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export type DataTableSelection<TData extends RowData> =
   | { readonly selectable?: false; readonly rowLabel?: (row: TData) => string }
@@ -86,6 +97,10 @@ export type DataTableSelection<TData extends RowData> =
  * Sorting, debounced search, column visibility, selection, pagination or virtual scroll. Keys work while
  * the table has focus or the pointer: / search, j and k move, x selects. Escape clears the search from the
  * search field and the selection from the table.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export function DataTable<TData extends RowData>({
   data,

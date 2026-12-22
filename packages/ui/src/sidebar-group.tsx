@@ -15,6 +15,13 @@ import { useOpenState, useSidebar } from "./lib/sidebar-state.ts"
 
 const GroupContext = createContext(false)
 
+/**
+ * The props of `SidebarGroup`.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export type SidebarGroupProps = ComponentProps<"div"> & {
   /** The label becomes a button that shows and hides the group's content. */
   readonly collapsible?: boolean
@@ -23,7 +30,13 @@ export type SidebarGroupProps = ComponentProps<"div"> & {
   readonly onOpenChange?: (open: boolean) => void
 }
 
-/** A labelled section of the sidebar. In the rail, a collapsible group always shows its icons. */
+/**
+ * A labelled section of the sidebar. In the rail, a collapsible group always shows its icons.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SidebarGroup({
   collapsible = false,
   open,
@@ -56,7 +69,13 @@ const groupLabel = cn(
   "after:absolute after:inset-x-3 after:top-1/2 after:h-px after:bg-hairline after:opacity-0 after:transition-opacity after:duration-150 group-data-[collapsible=icon]/sidebar:after:opacity-100"
 )
 
-/** Wrap the text in a `<span>` so it can fade out in the rail. */
+/**
+ * Wrap the text in a `<span>` so it can fade out in the rail.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SidebarGroupLabel({ className, children, ...props }: ComponentProps<"div">) {
   const collapsible = use(GroupContext)
   const { collapsed } = useSidebar()
@@ -86,7 +105,13 @@ export function SidebarGroupLabel({ className, children, ...props }: ComponentPr
   )
 }
 
-/** A small icon button at the end of a group's label, like "New project". Give it an `aria-label`. */
+/**
+ * A small icon button at the end of a group's label, like "New project". Give it an `aria-label`.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SidebarGroupAction({ className, type = "button", ...props }: ComponentProps<"button">) {
   return (
     <button
@@ -109,6 +134,13 @@ export function SidebarGroupAction({ className, type = "button", ...props }: Com
 export const panel =
   "h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
 
+/**
+ * The body of a group. In a collapsible group it opens and closes with the label.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function SidebarGroupContent({ className, children, ...props }: ComponentProps<"div">) {
   const collapsible = use(GroupContext)
   if (!collapsible) {

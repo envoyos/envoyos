@@ -41,6 +41,13 @@ import { ArrowUpIcon } from "../icons.tsx"
 import { cn } from "../lib/cn.ts"
 import { spring } from "../lib/motion.ts"
 
+/**
+ * The TanStack Table features every DataTable uses: sorting, filtering, visibility, selection and pagination.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const dataTableFeatures = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -60,8 +67,29 @@ export const dataTableFeatures = tableFeatures({
   paginatedRowModel: createPaginatedRowModel()
 })
 
+/**
+ * The type of `dataTableFeatures`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type DataTableFeatures = typeof dataTableFeatures
+/**
+ * A row of a DataTable, as `bulkActions` and cells receive it.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type DataTableRow<TData extends RowData> = Row<DataTableFeatures, TData>
+/**
+ * What a column's `cell` renderer receives.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type DataTableCellContext<TData extends RowData, TValue = unknown> = CellContext<
   DataTableFeatures,
   TData,
@@ -69,8 +97,22 @@ export type DataTableCellContext<TData extends RowData, TValue = unknown> = Cell
 >
 // oxlint-disable-next-line typescript/no-explicit-any -- mirrors ColumnHelper.columns, which mixes value types.
 type AnyColumn<T extends RowData> = ColumnDef<DataTableFeatures, T, any>
+/**
+ * The columns a DataTable takes, as built with `dataTableColumns`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type DataTableColumns<TData extends RowData> = ReadonlyArray<AnyColumn<TData>>
 
+/**
+ * A column helper typed for the DataTable's features. Build columns with its `accessor` and `display`.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export function dataTableColumns<TData extends RowData>(): ColumnHelper<DataTableFeatures, TData> {
   return createColumnHelper<DataTableFeatures, TData>()
 }
@@ -82,7 +124,13 @@ export function dataTableColumns<TData extends RowData>(): ColumnHelper<DataTabl
  */
 export const QueryContext = createContext("")
 
-/** Bolds the part of `text` that matches the table's search. */
+/**
+ * Bolds the part of `text` that matches the table's search.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function Highlight({ text }: { readonly text: string }) {
   const query = use(QueryContext).trim().toLowerCase()
   if (!query) {

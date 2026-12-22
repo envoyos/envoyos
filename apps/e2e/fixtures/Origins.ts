@@ -9,8 +9,8 @@ import { environment } from "./Environment.ts"
 const edge = (label: string) => "https://" + (label ? label + "." : "") + "os.localhost:" + environment.port
 
 /**
- * Each site the edge serves: Home and the sign-in pages at the bare host, the fixture apps, Core, Console, Share, object
- * storage and the UI kit catalog.
+ * Each site the edge serves: Home and the sign-in pages at the bare host, the fixture apps, the linked fixture apps,
+ * Core, Console, Share, object storage and the UI kit catalog.
  *
  * @stability unstable
  * @category constructors
@@ -20,6 +20,8 @@ export const origins = {
   home: edge(""),
   alpha: edge("alpha"),
   beta: edge("beta"),
+  linkedAlpha: edge("linked-alpha"),
+  linkedBeta: edge("linked-beta"),
   api: edge("api"),
   console: edge("console"),
   share: edge("share"),

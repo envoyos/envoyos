@@ -1,17 +1,22 @@
 import { NodeServices } from "@effect/platform-node"
 import { Config, ConfigProvider, Effect, type Option, type Redacted } from "effect"
 
+const linkedApps = Config.Boolean("TEST_LINKED_APPS").pipe(Config.withDefault(false))
+
 // Without HTTPS_PORT, browser tests target the local development edge, which listens three ports above PostgreSQL.
+// `pnpm dev --app` runs another project, with its own settings file.
 const port = Effect.gen(function*() {
   const override = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(0))
   if (override) return override
 
-  const local = yield* ConfigProvider.fromDotEnv({ path: "../../.env.dev.local" })
+  const path = (yield* linkedApps) ? "../../.env.dev.apps.local" : "../../.env.dev.local"
+  const local = yield* ConfigProvider.fromDotEnv({ path })
   return (yield* Config.Port("PG_PORT").parse(local)) + 3
 })
 
 const settings = Effect.all({
   port,
+  linkedApps,
   bootstrap: Config.option(Config.Redacted("TEST_BOOTSTRAP")),
   aiFixtures: Config.Boolean("TEST_AI_FIXTURES").pipe(Config.withDefault(false)),
   toolFixtures: Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)),
@@ -25,6 +30,8 @@ interface Environment {
   readonly bootstrap: Option.Option<Redacted.Redacted>
   readonly aiFixtures: boolean
   readonly toolFixtures: boolean
+  /** The stack runs `fixtures/linked` with `pnpm dev --app fixtures/linked/alpha --app fixtures/linked/beta --link-all`. */
+  readonly linkedApps: boolean
   /** Point preview specs at the apps' Vite dev servers, so a fix shows without a rebuild. */
   readonly previewDev: boolean
   /** Set by CI runners: focused tests fail the run and every server starts fresh. */

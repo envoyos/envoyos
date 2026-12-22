@@ -100,19 +100,54 @@ export function toolsFor(app: Application, bindings: ReadonlyArray<AgentBinding>
     if (row.app !== app.id || !row.active) return []
 
     return row.operations.flatMap((operation) =>
-      Option.match(decodeGrant({ binding: row.id, revision: row.revision, target: row.target, operation }), {
-        onNone: () => [],
-        onSome: (candidate) => [{ grant: candidate, slot: row.slot, provider: row.provider }]
-      })
+      Option.match(
+        decodeGrant({ _tag: "connection", binding: row.id, revision: row.revision, target: row.target, operation }),
+        {
+          onNone: () => [],
+          onSome: (candidate) =>
+            candidate._tag === "connection" ? [{ grant: candidate, slot: row.slot, provider: row.provider }] : []
+        }
+      )
     )
   })
 }
 
 /**
- * Whether two grants name the same binding revision, target and operation.
+ * The provided operations an agent of `app` may pin: those the app holds a granted link to, offered to agents.
+ * @internal
+ */
+export function operationsFor(app: Application) {
+  return (app.operations ?? []).map(({ title, description, risk, ...grant }) => ({ grant, title, description, risk }))
+}
+
+/**
+ * Whether two grants name the same binding revision, target and operation, or the same provided operation version.
  * @internal
  */
 export function sameGrant(left: typeof Grant.Encoded, right: typeof Grant.Encoded) {
+  if (left._tag === "operation" || right._tag === "operation") {
+    return left._tag === "operation" && right._tag === "operation" && left.app === right.app &&
+      left.operation === right.operation && left.version === right.version
+  }
+
   return left.binding === right.binding && left.target === right.target && left.revision === right.revision &&
     left.operation === right.operation
+}
+
+/**
+ * A stable key for one grant, for lists.
+ * @internal
+ */
+export function grantKey(grant: typeof Grant.Encoded) {
+  return grant._tag === "operation"
+    ? grant.app + "/" + grant.operation + "@" + grant.version
+    : grant.binding + grant.operation
+}
+
+/**
+ * The name the agent sees for a grant: a connected-account operation, or a provided one as `<app>.<operation>`.
+ * @internal
+ */
+export function grantName(grant: typeof Grant.Encoded) {
+  return grant._tag === "operation" ? grant.app + "." + grant.operation : grant.operation
 }

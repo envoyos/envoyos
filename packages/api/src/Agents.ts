@@ -7,7 +7,7 @@
 import * as Agents from "@envoyos/protocol/Agents"
 import { Template } from "@envoyos/sdk/Agents"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
-import { AgentId, AgentRunId, Uuid } from "@envoyos/sdk/Identifiers"
+import { AgentId, AgentRunId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -35,6 +35,8 @@ const summary = {
   budget: Schema.Int,
   reason: Schema.NullOr(Schema.String),
   receipt: Schema.NullOr(Uuid),
+  // The provided-operation run the agent waits on or failed with.
+  call: Schema.NullOr(RunId),
   created: Schema.Int,
   updated: Schema.Int,
   deadline: Schema.Int,
@@ -97,7 +99,22 @@ export const AgentSummary = Schema.Struct({
 const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Schema.NonEmptyString) })
 
 /**
- * Eligible installation and reviewable templates for the owner editor.
+ * A provided operation an app's agents may be granted, because the app holds a granted link to it and the provider
+ * offers it to agents.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentOperation = Schema.Struct({
+  ...Agents.OperationGrant.fields,
+  title: Schema.String,
+  description: Schema.String,
+  risk: Schema.Literals(["read", "write"])
+})
+
+/**
+ * Eligible installation and reviewable templates for the owner editor. `operations` lists the provided operations
+ * its agents may use.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -108,6 +125,7 @@ export const AgentApplication = Schema.Struct({
   installed: Schema.Boolean,
   tools: Schema.Boolean,
   setup: Schema.optionalKey(Schema.Array(Schema.String)),
+  operations: Schema.optionalKey(Schema.Array(AgentOperation)),
   templates: Schema.Array(Template)
 })
 

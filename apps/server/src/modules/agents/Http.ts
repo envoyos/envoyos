@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as Definitions from "@envoyos/agents/Definitions"
+import * as Operations from "@envoyos/agents/Operations"
 import * as Runs from "@envoyos/agents/Runs"
 import { agents, forApplication } from "@envoyos/api/Agents"
 import { listActive } from "@envoyos/applications/Registry"
@@ -26,7 +27,8 @@ const authorized = (apps: ReadonlyArray<string>) => <A, E, R>(work: (actor: Prin
   ownerPrincipal(apps).pipe(Effect.flatMap(work), failed)
 
 /**
- * Only active installations with both execution grants may offer templates to the owner.
+ * Only active installations with both execution grants may offer templates to the owner. Each lists the provided
+ * operations its agents may be granted.
  * @internal
  */
 export const setup = Effect.fnUntraced(function*() {
@@ -36,19 +38,25 @@ export const setup = Effect.fnUntraced(function*() {
   if (actor.kind !== "owner") return yield* new Forbidden()
 
   const installed = yield* listActive()
-
-  return installed.filter((app) =>
+  const eligible = installed.filter((app) =>
     app.credential && !app.restoring && app.grants.includes("agents.run") && app.grants.includes("intelligence.use")
-  ).map(({ id, release, grants }) => ({
-    id,
-    name: release.manifest.name,
-    installed: true,
-    tools: grants.includes("connections.execute"),
-    setup: grants.includes("connections.execute") && grants.includes("connections.list")
-      ? release.manifest.connections?.map((item) => item.slot) ?? []
-      : [],
-    templates: release.manifest.agents ?? []
-  }))
+  )
+
+  return yield* Effect.forEach(
+    eligible,
+    ({ id, release, grants }) =>
+      Effect.map(Operations.offered(id), (operations) => ({
+        id,
+        name: release.manifest.name,
+        installed: true,
+        tools: grants.includes("connections.execute"),
+        setup: grants.includes("connections.execute") && grants.includes("connections.list")
+          ? release.manifest.connections?.map((item) => item.slot) ?? []
+          : [],
+        operations,
+        templates: release.manifest.agents ?? []
+      }))
+  )
 })
 
 /**

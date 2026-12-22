@@ -21,13 +21,15 @@ import { randomUUID } from "node:crypto"
 import { controls, type Definition, definitions, pendingEvents, runs } from "../Schema.ts"
 import { active, progress } from "../State.ts"
 import { enqueue } from "../Submission.ts"
+import { bindings as bindingGrants } from "../Tools.ts"
 
 // Ordinary submission keys are base64url digests. This namespace is reserved for one review per revision.
 const reviewKey = (id: SQLWrapper | string, revision: SQLWrapper | number) =>
   sql<string>`'review:' || ${id}::text || ':' || ${revision}::text`
 
 const needsReview = Effect.fnUntraced(function*(tx: Transaction, row: Definition, now: number) {
-  if (!row.policy.grants.length) return false
+  const grants = bindingGrants(row.policy.grants)
+  if (!grants.length) return false
 
   // Revocation and replacement advance the binding revision. An offline account can recover in place.
   const current = yield* tx.select().from(bindings).where(and(
@@ -35,10 +37,10 @@ const needsReview = Effect.fnUntraced(function*(tx: Transaction, row: Definition
     eq(bindings.environment, row.environment),
     eq(bindings.app, row.app),
     eq(bindings.active, true),
-    inArray(bindings.id, row.policy.grants.map((grant) => grant.binding))
+    inArray(bindings.id, grants.map((grant) => grant.binding))
   )).for("share")
 
-  return row.policy.grants.some((grant) => {
+  return grants.some((grant) => {
     const binding = current.find((item) => item.id === grant.binding)
     return !binding || binding.revision !== grant.revision || binding.target !== grant.target ||
       (binding.policy.expiresAt !== undefined && binding.policy.expiresAt <= now)

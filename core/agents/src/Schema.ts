@@ -10,7 +10,8 @@ import { vault } from "@envoyos/identity/Schema"
 import { executions } from "@envoyos/integrations/Schema"
 import { type Definition, type Grant, RunStatus } from "@envoyos/protocol/Agents"
 import { Environment } from "@envoyos/protocol/Integrations"
-import type { AgentId, AgentRunId, OwnerId } from "@envoyos/sdk/Identifiers"
+import type { AgentId, AgentRunId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
+import { runs as calls } from "@envoyos/workflows/Schema"
 import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
@@ -142,6 +143,8 @@ export const runs = agents.table("runs", {
   state: uuid().references(() => vault.id),
   // The integration execution the run waits on or failed with.
   receipt: uuid().references(() => executions.id, { onDelete: "set null" }),
+  // The provided-operation run the agent waits on or failed with.
+  call: uuid().$type<RunId>().references(() => calls.id, { onDelete: "set null" }),
   reason: text(),
   due: epochMillis().notNull(),
   created: epochMillis().notNull(),
@@ -157,6 +160,7 @@ export const runs = agents.table("runs", {
   index("agent_runs_agent").on(table.agent, table.revision),
   index("agent_runs_state").on(table.state),
   index("agent_runs_receipt").on(table.receipt),
+  index("agent_runs_call").on(table.call),
   index("agent_history").on(table.owner, table.created),
   // Expiry looks only at runs that still hold sealed state. Released runs keep their row until retention, and would
   // otherwise fill the front of a plain index on expires.
@@ -177,7 +181,7 @@ export const steps = agents.table("steps", {
   generation: integer().notNull(),
   kind: text({ enum: stepKinds }).notNull(),
   operation: text(),
-  // No foreign key: a model step names an AI request and a tool step names an integration execution.
+  // No foreign key: a model step names an AI request, and a tool step an integration execution or a provider run.
   reference: uuid(),
   created: epochMillis().notNull()
 }, (table) => [primaryKey({ columns: [table.run, table.generation] }), oneOf("steps_kind", table.kind, stepKinds)])

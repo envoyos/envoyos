@@ -79,6 +79,7 @@ const operationOf = (provider: string) =>
 
 const grantsOf = (cast: Cast, app: string) =>
   cast.connections.bindings.filter((binding) => binding.app === app).map((binding) => ({
+    _tag: "connection" as const,
     binding: BindingId.make(binding.id),
     revision: 1,
     operation: operationOf(cast.connections.accounts.find((account) => account.id === binding.account)?.provider ?? ""),
@@ -147,6 +148,7 @@ export const makeRun = (
     budget,
     reason: status === "failed" ? "Budget" : status === "cancelled" ? "Cancelled by the owner" : null,
     receipt: null,
+    call: null,
     created,
     updated: created + (steps.at(-1)?.offset ?? 0),
     deadline: created + 120000,

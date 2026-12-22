@@ -24,6 +24,7 @@ import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { agentRunsAtom, operationsAtom, pauseAgents } from "../atoms/agents.ts"
+import { grantKey, grantName } from "../model/agentAccess.ts"
 import { AgentSetup, RevokeAgent } from "./AgentSetup.tsx"
 
 type Agent = typeof AgentSummary.Type
@@ -216,12 +217,24 @@ export function AgentPolicy({ agent }: { agent: Agent }) {
         <h3 className="font-medium">Allowed operations</h3>
         {policy.grants.length ?
           policy.grants.map((grant) => {
+            if (grant._tag === "operation") {
+              return (
+                <p key={grantKey(grant)} className="flex flex-wrap justify-between gap-2 text-fg-muted">
+                  <span className="grid gap-1 wrap-anywhere">
+                    <span className="text-fg" title={grantName(grant)}>{humanize(grant.operation)}</span>
+                    <code>{grant.app} version {grant.version}</code>
+                  </span>
+                  <span className="flex items-center">Approval required for changes</span>
+                </p>
+              )
+            }
+
             const operation = AsyncResult.isSuccess(operations)
               ? operations.value.find((item) => item.name === grant.operation)
               : undefined
 
             return (
-              <p key={grant.binding + grant.operation} className="flex flex-wrap justify-between gap-2 text-fg-muted">
+              <p key={grantKey(grant)} className="flex flex-wrap justify-between gap-2 text-fg-muted">
                 <span className="grid gap-1 wrap-anywhere">
                   <span className="text-fg" title={grant.operation}>{humanize(grant.operation)}</span>
                   <code>{grant.target}</code>
@@ -241,7 +254,7 @@ export function AgentPolicy({ agent }: { agent: Agent }) {
               </p>
             )
           }) :
-          <p className="text-fg-muted">No connected tools</p>}
+          <p className="text-fg-muted">No tools</p>}
         {policy.skills.length > 0 && (
           <p className="wrap-anywhere text-fg-muted">
             <span className="mr-2 text-fg">Skills</span>

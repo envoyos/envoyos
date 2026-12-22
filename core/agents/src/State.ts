@@ -13,6 +13,7 @@ import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { memories } from "./library/Schema.ts"
+import { Call } from "./Operations.ts"
 import { controls, definitions, type Run, runs } from "./Schema.ts"
 import { authorize } from "./Tools.ts"
 
@@ -22,7 +23,7 @@ const checkpoint = Schema.fromJsonString(Schema.Struct({
   revision: Schema.optionalKey(Schema.Int),
   context: Schema.String,
   observations: Schema.Array(Schema.String),
-  pending: Schema.optionalKey(Invocation),
+  pending: Schema.optionalKey(Schema.Union([Invocation, Call])),
   answer: Schema.optionalKey(Schema.String),
   retries: Schema.optionalKey(Schema.Int)
 }))

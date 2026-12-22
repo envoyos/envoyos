@@ -12,7 +12,9 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import { executions } from "@envoyos/integrations/Schema"
 import type { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { runs as providerRuns } from "@envoyos/workflows/Schema"
 import { and, eq, gt, inArray, isNull, lte, min, or, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import { Clock, Effect } from "effect"
 
 import { type Run, runs, type stepKinds, steps } from "../Schema.ts"
@@ -27,9 +29,16 @@ import { active, type Checkpoint, encode, policy, progress, read } from "../Stat
  */
 export const leaseMs = 120_000
 
+// Both tables are named `runs`, so the provider's runs need an alias.
+const calls = alias(providerRuns, "calls")
+
+// A run waiting for approval is ready once the owner decided its integration execution or its provider run.
+const decided = sql`(${executions.state} not in ('pending', 'running', 'unknown')
+  or ${calls.status} <> 'waiting_approval')`
+
 /**
  * The earliest due time of a step `claim` could take, or `undefined` when none is waiting. A step waiting on an
- * unfinished approval has no due time: the execution's state change wakes the scheduler.
+ * unfinished approval has no due time: the execution's or provider run's state change wakes the scheduler.
  *
  * @stability unstable
  * @category operations
@@ -42,11 +51,11 @@ export const nextClaim = Effect.gen(function*() {
 
   const [ready] = yield* db.select({ due: min(runs.due) }).from(runs)
     .leftJoin(executions, eq(executions.id, runs.receipt))
+    .leftJoin(calls, eq(calls.id, runs.call))
     .where(and(
       eq(runs.environment, environment),
       gt(runs.deadline, now),
-      sql`(${runs.status} in ('queued', 'running') or (${runs.status} = 'waiting_approval'
-        and ${executions.state} not in ('pending', 'running', 'unknown')))`
+      or(inLiterals(runs.status, ["queued", "running"]), and(inLiterals(runs.status, ["waiting_approval"]), decided))
     ))
 
   return ready.due ?? undefined
@@ -67,17 +76,12 @@ export const claim = Effect.fnUntraced(function*(batchSize: number) {
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const rows = yield* tx.select({ id: runs.id }).from(runs)
       .leftJoin(executions, eq(executions.id, runs.receipt))
+      .leftJoin(calls, eq(calls.id, runs.call))
       .where(and(
         eq(runs.environment, environment),
         lte(runs.due, now),
         gt(runs.deadline, now),
-        or(
-          inLiterals(runs.status, ["queued", "running"]),
-          and(
-            inLiterals(runs.status, ["waiting_approval"]),
-            sql`${executions.state} not in ('pending', 'running', 'unknown')`
-          )
-        )
+        or(inLiterals(runs.status, ["queued", "running"]), and(inLiterals(runs.status, ["waiting_approval"]), decided))
       )).orderBy(runs.due, runs.id).limit(batchSize).for("update", { of: runs, skipLocked: true })
 
     if (!rows.length) return []
@@ -139,7 +143,7 @@ export const load = Effect.fnUntraced(function*(principal: Principal, row: Run) 
 })
 
 interface Transition {
-  meta: Partial<Pick<Run, "status" | "calls" | "turn" | "cost" | "receipt" | "reason">>
+  meta: Partial<Pick<Run, "status" | "calls" | "turn" | "cost" | "receipt" | "call" | "reason">>
   state?: Checkpoint
   reference?: string
   operation?: string

@@ -191,7 +191,13 @@ const connected = Effect.fnUntraced(function*({ owner, challenges }: Receiver) {
   })
   const definition = {
     ...policy,
-    grants: [{ binding: slot.id, revision: slot.revision, target: "primary", operation: calendar }]
+    grants: [{
+      _tag: "connection" as const,
+      binding: slot.id,
+      revision: slot.revision,
+      target: "primary",
+      operation: calendar
+    }]
   }
   const agent = yield* Definitions.save(owner, { app: "alpha", definition })
 

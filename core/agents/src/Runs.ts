@@ -62,6 +62,7 @@ const summary = (row: Run) => ({
   budget: row.budget,
   reason: row.reason,
   receipt: row.receipt,
+  call: row.call,
   created: row.created,
   updated: row.updated,
   deadline: row.deadline,

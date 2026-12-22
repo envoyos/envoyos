@@ -15,7 +15,7 @@ import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sd
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
-import { AppCallProof, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
+import { AgentProof, AppCallProof, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
@@ -231,7 +231,10 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
               op.resource,
               op.payload,
               tx,
-              Schema.is(TelegramProof)(checkpoint) && !Schema.is(AppCallProof)(checkpoint) ? checkpoint.link : undefined
+              Schema.is(TelegramProof)(checkpoint) && !Schema.is(AppCallProof)(checkpoint) &&
+                !Schema.is(AgentProof)(checkpoint)
+                ? checkpoint.link
+                : undefined
             )
           }
         }

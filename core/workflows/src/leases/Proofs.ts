@@ -14,6 +14,7 @@ import { Effect, Schema } from "effect"
 
 import { released } from "../Approvals.ts"
 import {
+  AgentProof,
   AppCallProof,
   asksOwner,
   AutomationProof,
@@ -57,7 +58,7 @@ export interface Handoff<E> {
 export const appCallStands = Effect.fnUntraced(function*(
   tx: Transaction,
   row: Pick<Run, "app" | "job">,
-  proof: typeof AppCallProof.Type
+  proof: Pick<typeof AppCallProof.Type, "caller" | "link" | "linkRevision" | "operation">
 ) {
   const [caller] = yield* tx.select().from(installations).where(eq(installations.id, proof.caller)).for("share")
   if (
@@ -109,6 +110,16 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
 
     return !(yield* asksOwner(tx, installation.release.manifest.provides, row.checkpoint)) ||
       (yield* released(tx, row))
+  }
+
+  if (Schema.is(AgentProof)(row.checkpoint)) {
+    const proof = row.checkpoint
+    const offered = installation.release.manifest.provides?.some((item) =>
+      item.name + "@" + item.version === proof.operation && item.job === row.job && item.audiences.includes("agents")
+    )
+    if (!offered || !(yield* appCallStands(tx, row, proof))) return false
+
+    return !(yield* asksOwner(tx, installation.release.manifest.provides, proof)) || (yield* released(tx, row))
   }
 
   if (Schema.is(ScheduleProof)(row.checkpoint)) {

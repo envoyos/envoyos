@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto"
 
 import { children, current } from "./Definitions.ts"
 import { snapshot } from "./library/Context.ts"
+import { isOperation, toolName } from "./Operations.ts"
 import { controls, type Definition, runs } from "./Schema.ts"
 import { encode, progress } from "./State.ts"
 import { authorize, covers } from "./Tools.ts"
@@ -85,7 +86,7 @@ export const enqueue = Effect.fnUntraced(function*(
       profile: policy.profile,
       run: id,
       memory: policy.memory ?? false,
-      capabilities: permitted.map((item) => item.operation)
+      capabilities: permitted.map((item) => isOperation(item) ? toolName(item) : item.operation)
     })
 
     const payload = yield* encode({ task, context: text, observations: [] })

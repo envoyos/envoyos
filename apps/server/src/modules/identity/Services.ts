@@ -3,7 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as Operations from "@envoyos/agents/Operations"
 import * as Runs from "@envoyos/agents/Runs"
+import * as Tools from "@envoyos/agents/Tools"
 import type { AIConfig } from "@envoyos/ai/AIConfig"
 import * as Budgets from "@envoyos/ai/Budgets"
 import * as Connections from "@envoyos/ai/Connections"
@@ -116,28 +118,42 @@ const agents = Effect.fnUntraced(function*(principal: Principal, app: string, re
   if (command.action === "list" && resource === "definitions") {
     const definitions = yield* Runs.list(principal)
     const catalogue = search()
-    return definitions.flatMap(({ id, name, revision, definition, paused, globalPaused }) => {
-      if (!definition) return []
-      const { profile, maxCost, maxTurns, maxTools, timeout, privacy, grants } = definition
-      return [{
-        id,
-        name,
-        revision,
-        profile,
-        maxCost,
-        maxTurns,
-        maxTools,
-        timeout,
-        privacy,
-        paused: paused || globalPaused,
-        memory: definition.memory ?? false,
-        children: definition.children?.length ?? 0,
-        tools: grants.map(({ operation, target }) => {
-          const risk = catalogue.find((item) => item.name === operation)?.risk ?? "unknown"
-          return { operation, target, risk, approval: risk !== "read" }
+    const listed = yield* Effect.forEach(
+      definitions,
+      ({ id, name, revision, definition, paused, globalPaused }) =>
+        Effect.gen(function*() {
+          if (!definition) return []
+          const { profile, maxCost, maxTurns, maxTools, timeout, privacy, grants } = definition
+          const provided = yield* Operations.list(app, Tools.operations(grants))
+          return [{
+            id,
+            name,
+            revision,
+            profile,
+            maxCost,
+            maxTurns,
+            maxTools,
+            timeout,
+            privacy,
+            paused: paused || globalPaused,
+            memory: definition.memory ?? false,
+            children: definition.children?.length ?? 0,
+            tools: [
+              ...Tools.bindings(grants).map(({ operation, target }) => {
+                const risk = catalogue.find((item) => item.name === operation)?.risk ?? "unknown"
+                return { operation, target, risk, approval: risk !== "read" }
+              }),
+              ...provided.map(({ name, grant, risk }) => ({
+                operation: name,
+                target: grant.app,
+                risk,
+                approval: risk !== "read"
+              }))
+            ]
+          }]
         })
-      }]
-    })
+    )
+    return listed.flat()
   }
 
   if (command.action === "submit") {

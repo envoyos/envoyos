@@ -13,7 +13,15 @@ import type { InstallationId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { AppCall, AppCallReply, CallTarget } from "@envoyos/sdk/Operations"
 import * as Await from "@envoyos/workflows/Await"
-import { AppCallProof, cancelIn, inspectIn, submitIn, validatePayload, workload } from "@envoyos/workflows/Installed"
+import {
+  AgentProof,
+  AppCallProof,
+  cancelIn,
+  inspectIn,
+  submitIn,
+  validatePayload,
+  workload
+} from "@envoyos/workflows/Installed"
 import type { JobError } from "@envoyos/workflows/Jobs"
 import { appCallStands } from "@envoyos/workflows/leases/Proofs"
 import { type Run, runs } from "@envoyos/workflows/Schema"
@@ -186,7 +194,13 @@ export const call = Effect.fn("Apps.call")(
       return yield* withTransaction(answer(caller.id, owner, target, command.run, command.action === "cancel"))
     }
 
-    const chain = [...(Schema.is(AppCallProof)(origin?.checkpoint) ? origin.checkpoint.chain : []), caller.id]
+    // A provider run an agent started counts the agent's app as the first caller, so it cannot call that app back.
+    const before = Schema.is(AppCallProof)(origin?.checkpoint)
+      ? origin.checkpoint.chain
+      : Schema.is(AgentProof)(origin?.checkpoint)
+      ? [origin.checkpoint.caller]
+      : []
+    const chain = [...before, caller.id]
     if (chain.length > 3) return yield* denied()
 
     const row = yield* withTransaction(submitted(caller, owner, target, command, chain, origin))

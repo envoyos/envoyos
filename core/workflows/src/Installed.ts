@@ -86,10 +86,20 @@ export const EventProof = Schema.TaggedStruct("EventProof", { link: Uuid, linkRe
 export const IntentProof = Schema.TaggedStruct("IntentProof", { intent: Uuid })
 
 /**
- * The agent run and step that called a provided operation as a tool.
+ * An agent's call of a provided operation as a tool: the agent run and its tool call number, the agent's app, the
+ * link it holds to the operation and that link's revision, the operation as `<name>@<version>`, and whether it writes.
+ * The proof carries the link, so the provider's lease steps recheck the grant without reading agent state.
  * @internal
  */
-export const AgentProof = Schema.TaggedStruct("AgentProof", { run: Uuid, step: Schema.Int })
+export const AgentProof = Schema.TaggedStruct("AgentProof", {
+  run: Uuid,
+  step: Schema.Int,
+  caller: InstallationId,
+  link: Uuid,
+  linkRevision: revision,
+  operation: Schema.String,
+  write: Schema.Boolean
+})
 
 /**
  * The provided operation Home ran for the owner, and the live widget and action when a widget ran it.
@@ -167,7 +177,8 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
 /**
  * Whether a run submitted under `proof` waits for the owner's approval. An MCP tool asks for every write. Another
  * app's call asks only when the owner set its link to `ask` or the provider marks the operation `approval: "always"`,
- * since the owner already granted it in review. A link that is gone asks.
+ * since the owner already granted it in review. An agent's call asks in those cases and for every write, as agent
+ * writes through connected accounts do. A link that is gone asks.
  * @internal
  */
 export const asksOwner = Effect.fnUntraced(function*(
@@ -175,6 +186,13 @@ export const asksOwner = Effect.fnUntraced(function*(
   provides: ReadonlyArray<Provided> | undefined,
   proof: object | null | undefined
 ) {
+  if (Schema.is(AgentProof)(proof)) {
+    const [link] = yield* tx.select({ mode: appLinks.mode }).from(appLinks).where(eq(appLinks.id, proof.link))
+    const operation = provides?.find((item) => item.name + "@" + item.version === proof.operation)
+
+    return proof.write || link?.mode !== "allow" || operation?.approval === "always"
+  }
+
   if (Schema.is(AppCallProof)(proof)) {
     const [link] = yield* tx.select({ mode: appLinks.mode }).from(appLinks).where(eq(appLinks.id, proof.link))
     const operation = provides?.find((item) => item.name + "@" + item.version === proof.operation)
@@ -212,7 +230,8 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     | typeof AutomationProof.Type
     | typeof TelegramProof.Type
     | typeof HomeProof.Type
-    | typeof AppCallProof.Type,
+    | typeof AppCallProof.Type
+    | typeof AgentProof.Type,
   source?: "interval",
   expiresAt?: number
 ) {

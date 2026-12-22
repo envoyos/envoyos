@@ -15,6 +15,7 @@ import { HttpApiBuilder } from "effect/http-api"
 
 import { cancelAgentRun, configureAgent, revokeAgent, stopAgents } from "../actions/agents.ts"
 import { nextId } from "../actions/intelligence.ts"
+import { shownLink } from "../world/links.ts"
 import type { World } from "../world/World.ts"
 import { written } from "./written.ts"
 
@@ -29,10 +30,26 @@ const world = Store.read<World>()
 export const agentsFixtures = {
   agents: {
     // Domain C: observability, intelligence and connections
-    // Every installed app may run agents; those with an account binding may also call tools.
+    // Every installed app may run agents; those with an account binding may also call tools, and each granted
+    // operation link offers that operation as a tool.
     setup: (world) =>
       world.cast.platform.apps.filter((app) => app.status === "active").map((app) => {
         const slots = world.cast.connections.bindings.filter((binding) => binding.app === app.slug)
+        const operations = world.platform.links.flatMap((row) => {
+          const link = shownLink(row, world.platform.installed)
+          if (link.caller.slug !== app.slug || link.kind !== "operation" || link.status !== "granted") return []
+          if (!link.title || !link.risk) return []
+
+          return [{
+            _tag: "operation" as const,
+            app: link.provider.slug,
+            operation: link.name,
+            version: link.version,
+            title: link.title,
+            description: link.purpose,
+            risk: link.risk
+          }]
+        })
 
         return {
           id: app.id,
@@ -40,6 +57,7 @@ export const agentsFixtures = {
           installed: true,
           tools: slots.length > 0,
           setup: slots.map((binding) => binding.slot),
+          operations,
           templates: app.slug === "tide"
             ? [
               {

@@ -11,8 +11,10 @@ import { registered, validate } from "@envoyos/integrations/providers/Operations
 import { requestSetup } from "@envoyos/integrations/Setup"
 import { Invocation } from "@envoyos/protocol/Integrations"
 import { Uuid } from "@envoyos/sdk/Identifiers"
+import { validatePayload } from "@envoyos/workflows/Installed"
 import { Effect, Schema } from "effect"
 
+import * as Operations from "../Operations.ts"
 import type { Definition, Run } from "../Schema.ts"
 import type { Checkpoint } from "../State.ts"
 import * as Tools from "../Tools.ts"
@@ -45,16 +47,27 @@ export const turn = Effect.fn("Agents.turn")(function*(
 ) {
   if (row.turn >= policy.maxTurns || row.cost > row.budget) return yield* reject("Limited")
 
-  const tools = row.calls < policy.maxTools ? yield* Tools.list(principal, row.app, row.grants) : []
-  const catalog = tools.map(({ operation, description, input, risk, target }, tool) => ({
-    tool,
-    operation,
-    description,
-    risk,
-    target,
-    input
-  }))
-  const setup = row.calls < policy.maxTools ? policy.setup ?? [] : []
+  const callable = row.calls < policy.maxTools
+  const tools = callable ? yield* Tools.list(principal, row.app, Tools.bindings(row.grants)) : []
+  const provided = callable ? yield* Operations.list(row.app, Tools.operations(row.grants)) : []
+  const catalog = [
+    ...tools.map(({ operation, description, input, risk, target }, tool) => ({
+      tool,
+      operation,
+      description,
+      risk,
+      target,
+      input
+    })),
+    ...provided.map(({ name, description, input, risk }, index) => ({
+      tool: tools.length + index,
+      operation: name,
+      description,
+      risk,
+      input
+    }))
+  ]
+  const setup = callable ? policy.setup ?? [] : []
   const prompt = [
     policy.instructions,
     state.context,
@@ -66,7 +79,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
         ...catalog,
         ...setup.map((slot, index) => ({
           operation: "Request owner setup for " + slot,
-          tool: tools.length + index,
+          tool: catalog.length + index,
           input: {},
           description: "Return an account setup link to the owner. This ends the run without granting access."
         }))
@@ -137,7 +150,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     }
   }
 
-  const slot = setup[decisionValue.tool - tools.length]
+  const slot = setup[decisionValue.tool - catalog.length]
 
   if (slot) {
     const ticket = yield* requestSetup(principal, row.app, { setup: slot })
@@ -147,6 +160,33 @@ export const turn = Effect.fn("Agents.turn")(function*(
       meta: { ...meta, calls: row.calls + 1, status: "completed" as const },
       state: { ...next, answer: "Choose an account for " + slot + " in Console. " + ticket.url },
       reference: result.id
+    }
+  }
+
+  const chosen = provided[decisionValue.tool - tools.length]
+
+  if (chosen) {
+    if (row.turn + 1 >= policy.maxTurns) return yield* reject("Denied")
+
+    const input = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject))(decisionValue.arguments)
+      .pipe(Effect.mapError(() => reject("Invalid")))
+    yield* validatePayload(chosen.input, input).pipe(Effect.mapError(() => reject("Invalid")))
+
+    return {
+      kind: "model" as const,
+      meta: { ...meta, status: "queued" as const, calls: row.calls + 1 },
+      state: {
+        ...next,
+        pending: Operations.Call.make({
+          app: chosen.grant.app,
+          operation: chosen.grant.operation,
+          version: chosen.grant.version,
+          input,
+          key: "agent." + row.id + "." + (row.calls + 1)
+        })
+      },
+      reference: result.id,
+      operation: chosen.name
     }
   }
 

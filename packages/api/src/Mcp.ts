@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Grant } from "@envoyos/protocol/Agents"
+import { BindingGrant } from "@envoyos/protocol/Agents"
 import { Activity, Client, McpRegistration, Session } from "@envoyos/protocol/Mcp"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
@@ -57,7 +57,7 @@ export const ConsentRequest = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const McpGrant = Schema.Struct({ ...Grant.fields, app: Schema.String, client: Uuid })
+export const McpGrant = Schema.Struct({ ...BindingGrant.fields, app: Schema.String, client: Uuid })
 
 /**
  * The browser receives only a validated OAuth return destination.

@@ -24,7 +24,16 @@ import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { saveAgent } from "../atoms/agents.ts"
-import { type AgentBinding, type Application, modelChoices, sameGrant, toolsFor } from "../model/agentAccess.ts"
+import {
+  type AgentBinding,
+  type Application,
+  grantKey,
+  grantName,
+  modelChoices,
+  operationsFor,
+  sameGrant,
+  toolsFor
+} from "../model/agentAccess.ts"
 import { agentForm, type AgentFormValues } from "../model/agentForm.ts"
 
 type Props = {
@@ -49,6 +58,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
 
   const options = modelChoices(app, models)
   const tools = toolsFor(app, bindings)
+  const provided = operationsFor(app)
   const missing = template?.operations?.filter((name) => !tools.some(({ grant }) => grant.operation === name))
   const schema = useMemo(
     () =>
@@ -92,7 +102,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
   const grants = useStore(form.store, (state) => state.values.grants)
 
   const selected = options.find((item) => item.id === role)
-  const stale = grants.filter((grant) => !tools.some((item) => sameGrant(grant, item.grant)))
+  const stale = grants.filter((grant) => ![...tools, ...provided].some((item) => sameGrant(grant, item.grant)))
 
   useEffect(() => {
     saving(save.pending)
@@ -229,9 +239,33 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
               </label>
             )
           })}
+          {provided.map(({ grant, title, description, risk }) => {
+            const checked = grants.some((item) => sameGrant(item, grant))
+
+            return (
+              <label
+                key={grantKey(grant)}
+                className="flex cursor-pointer items-center gap-3 rounded-lg border border-hairline p-3 hover:bg-hover"
+              >
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={(on) =>
+                    form.setFieldValue(
+                      "grants",
+                      on ? [...grants, grant] : grants.filter((item) => !sameGrant(item, grant))
+                    )}
+                />
+                <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+                  <span title={grantName(grant)}>{title}</span>
+                  <span className="text-xs text-fg-muted">{description}</span>
+                </span>
+                <span className="text-xs text-fg-muted">{risk === "write" ? "Approval required" : "Reads only"}</span>
+              </label>
+            )
+          })}
           {!!stale.length && (
             <div className="text-xs text-warning-fg">
-              Access changed for {stale.map((item) => item.operation).join(", ")}.{" "}
+              Access changed for {stale.map(grantName).join(", ")}.{" "}
               <button
                 type="button"
                 className="underline"
@@ -248,7 +282,7 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
                 <a href={href("bindings")} className="underline">Manage app access</a>
               </p>
             )
-            : !tools.length && <p className="text-xs text-fg-muted">No connected tools for this app.</p>}
+            : !tools.length && !provided.length && <p className="text-xs text-fg-muted">No tools for this app.</p>}
         </section>
         <section className="grid gap-3 border-t border-hairline pt-4">
           <h3 className="font-medium">Limits per run</h3>

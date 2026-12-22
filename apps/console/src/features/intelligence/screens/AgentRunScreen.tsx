@@ -50,6 +50,11 @@ export function AgentRunScreen() {
                   Review request
                 </a>
               )}
+              {run.call && (
+                <a className="text-accent-700 hover:underline" href={screen.href("runs", run.call)}>
+                  Review app call
+                </a>
+              )}
             </div>
             {used !== undefined && (
               <div className="mt-3 text-xs text-fg-muted tabular-nums">

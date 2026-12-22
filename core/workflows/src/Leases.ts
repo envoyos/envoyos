@@ -16,6 +16,7 @@ import { Clock, Context, Effect, Metric, Schema } from "effect"
 
 import { dispatchOrder } from "./DispatchPolicy.ts"
 import {
+  AgentProof,
   AppCallProof,
   AutomationProof,
   ScheduleProof,
@@ -215,7 +216,9 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       })
       yield* transition(tx, row, worker, "claimed", { status: "running" })
 
-      const caller = Schema.is(AppCallProof)(row.checkpoint) ? row.checkpoint : undefined
+      const caller = Schema.is(AppCallProof)(row.checkpoint) || Schema.is(AgentProof)(row.checkpoint)
+        ? row.checkpoint
+        : undefined
       // `permitted` just found the caller active, so its row is there.
       const [calling] = caller
         ? yield* tx.select({ slug: installations.slug }).from(installations).where(

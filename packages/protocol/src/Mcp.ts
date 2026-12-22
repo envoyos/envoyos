@@ -7,7 +7,7 @@
 import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { Grant } from "./Agents.ts"
+import { BindingGrant } from "./Agents.ts"
 
 const native = Schema.Literals(["read", "write"])
 
@@ -45,7 +45,7 @@ export const McpRegistration = Schema.Struct({
   ongoing: Schema.Boolean,
   scopes: policies,
   discovery: Schema.Literals(["direct", "dynamic"]),
-  grants: Schema.Array(Schema.Struct({ ...Grant.fields, app: scope.fields.app })).check(
+  grants: Schema.Array(Schema.Struct({ ...BindingGrant.fields, app: scope.fields.app })).check(
     Schema.isMaxLength(consentLimits.operations)
   )
 })

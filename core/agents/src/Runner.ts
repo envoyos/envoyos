@@ -18,7 +18,9 @@ import { Workflow } from "effect/workflow"
 import { claim, commit, join, load, nextClaim, renew } from "./execution/Queue.ts"
 import { dispatch, expire } from "./execution/Triggers.ts"
 import { turn } from "./execution/Turn.ts"
+import { Call, call, toolName } from "./Operations.ts"
 import { type Run, runs } from "./Schema.ts"
+import type { Checkpoint } from "./State.ts"
 import { invoke } from "./Tools.ts"
 
 /** Another generation took the run while this worker held a step. */
@@ -35,6 +37,65 @@ export class AgentStepError extends Schema.TaggedError<AgentStepError>()("AgentS
   reason: Schema.Literal("StepFailed")
 }) {}
 
+// A provided operation's output stays durable in its run, so a later step may read it again after a lost commit.
+const called = Effect.fnUntraced(function*(
+  principal: Principal,
+  row: Run,
+  rest: Omit<Checkpoint, "pending">,
+  pending: typeof Call.Type
+) {
+  const operation = toolName(pending)
+  const outcome = yield* call(principal, { app: row.app, run: row.id, step: row.calls }, row.grants, pending)
+
+  if (outcome.status === "busy") {
+    return yield* commit(principal, row, "retry", { operation, meta: { status: "queued" }, delay: 30000 })
+  }
+
+  const reference = outcome.run
+
+  if (outcome.status === "waiting_approval") {
+    return yield* commit(principal, row, "approval", {
+      reference,
+      operation,
+      meta: { status: "waiting_approval", receipt: null, call: reference }
+    })
+  }
+
+  if (outcome.status === "running") {
+    return yield* commit(principal, row, "retry", {
+      reference,
+      operation,
+      meta: { status: "queued", receipt: null, call: reference },
+      delay: 10000
+    })
+  }
+
+  if (outcome.status !== "completed") {
+    return yield* commit(principal, row, "tool", {
+      reference,
+      operation,
+      meta: {
+        status: "failed",
+        receipt: null,
+        call: reference,
+        reason: outcome.status === "cancelled" ? "Cancelled" : "Failed"
+      }
+    })
+  }
+
+  const result = JSON.stringify({ operation, reference, data: outcome.output })
+  const observation = Buffer.byteLength(result) > 65536
+    ? JSON.stringify({ operation, reference, truncated: true })
+    : result
+
+  yield* commit(principal, row, "tool", {
+    reference,
+    operation,
+    meta: { status: "queued", receipt: null, call: null },
+    state: { ...rest, observations: [...rest.observations, observation] }
+  })
+})
+
 const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row: Run) {
   const { definition, state } = yield* load(principal, row)
   const { pending, ...rest } = state
@@ -45,6 +106,8 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
     return yield* commit(principal, row, kind, result)
   }
 
+  if (Schema.is(Call)(pending)) return yield* called(principal, row, rest, pending)
+
   const { receipt, data, next, replayed } = yield* invoke(principal, row.app, row.grants, pending, "agent")
   const reference = receipt.id
   const operation = pending.operation
@@ -53,7 +116,7 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
     return yield* commit(principal, row, "approval", {
       reference,
       operation,
-      meta: { status: "waiting_approval", receipt: reference }
+      meta: { status: "waiting_approval", receipt: reference, call: null }
     })
   }
 

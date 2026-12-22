@@ -1572,7 +1572,8 @@ policyTest("Console repairs the exact blocked restore even when the app inventor
           grants: ["console"],
           csrf: "fixture",
           actor: { id: owner, kind: "owner", fresh: true },
-          display: { revision: 1, values: {} }
+          display: { revision: 1, values: {} },
+          format: { hourCycle: "h23" }
         }
       })
     }
@@ -1653,7 +1654,8 @@ policyTest("Console resends a failed domain step with the same operation id", as
           grants: ["console"],
           csrf: "fixture",
           actor: { id: crypto.randomUUID(), kind: "owner", fresh: true },
-          display: { revision: 1, values: {} }
+          display: { revision: 1, values: {} },
+          format: { hourCycle: "h23" }
         }
       })
     }

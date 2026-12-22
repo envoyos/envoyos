@@ -25,6 +25,8 @@ export const SystemBootstrap = Schema.Struct({
   ),
   // Home and Console are not installations. The bootstrap names the platform API origin instead.
   origin: Schema.NonEmptyString,
+  // The owner's clock choice from Home's preferences. Console has no preference store of its own for it.
+  format: Schema.Struct({ hourCycle: Schema.Literals(["h23", "h12"]) }),
   guestApps: Schema.optionalKey(Schema.Array(Schema.Struct({
     id: Schema.String,
     name: Schema.String,

@@ -35,7 +35,8 @@ policyTest("an unknown machine shows a not-found state and keeps the owner signe
           grants: ["console"],
           csrf: "fixture",
           actor: { id: randomUUID(), kind: "owner", fresh: true },
-          display: { revision: 1, values: {} }
+          display: { revision: 1, values: {} },
+          format: { hourCycle: "h23" }
         }
       })
     }

@@ -14,7 +14,7 @@ import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { readUncached } from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -56,6 +56,30 @@ const launcher = Effect.fnUntraced(function*(config: ServerConfig) {
   return { guestApps, revision: sha256Base64Url(JSON.stringify([config.revision, versions])) }
 })
 
+const displayDocument = Schema.Struct({
+  version: Schema.Literal(1),
+  values: SystemBootstrap.fields.display.fields.values
+})
+const hourCycleOf = Schema.decodeUnknownOption(SystemBootstrap.fields.format.fields.hourCycle)
+
+/**
+ * Reads the display preferences of `surface` and the owner's clock choice, which Home's `time.hourCycle` preference
+ * holds for both surfaces. An absent or invalid choice is the 24-hour clock.
+ *
+ * @internal
+ */
+export const launchDisplay = Effect.fnUntraced(function*(device: string, surface: "home" | "console") {
+  const record = yield* readUncached("system", device, "ui." + surface)
+  const { values } = yield* Schema.decodeUnknownEffect(displayDocument)(record.value)
+  const home = surface === "home" ? values : (yield* Schema.decodeUnknownEffect(displayDocument)(
+    (yield* readUncached("system", device, "ui.home")).value
+  )).values
+  return {
+    display: { revision: record.revision, values },
+    format: { hourCycle: Option.getOrElse(hourCycleOf(home["time.hourCycle"]), () => "h23" as const) }
+  }
+})
+
 /**
  * Reads the startup state of a surface for the actor that `MemberSession` resolved. Only the owner may open Console.
  *
@@ -73,12 +97,6 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
   return yield* transact(
     apps,
     Effect.gen(function*() {
-      const record = yield* readUncached("system", request.cookies[deviceCookie] ?? "", "ui." + surface)
-      const { values } = yield* Schema.decodeUnknownEffect(Schema.Struct({
-        version: Schema.Literal(1),
-        values: SystemBootstrap.fields.display.fields.values
-      }))(record.value)
-
       const launch = {
         version: 1 as const,
         actor,
@@ -86,7 +104,7 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
         origin: config.branding.origins.api,
         grants: [surface],
         revision: config.revision,
-        display: { revision: record.revision, values }
+        ...yield* launchDisplay(request.cookies[deviceCookie] ?? "", surface)
       }
       if (actor.kind === "guest") return { ...launch, ...yield* launcher(config) }
 

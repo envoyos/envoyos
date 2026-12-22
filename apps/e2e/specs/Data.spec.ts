@@ -86,7 +86,8 @@ policyTest(
             grants: ["console"],
             csrf: "fixture",
             actor: { id: owner, kind: "owner", fresh: true },
-            display: { revision: 1, values: {} }
+            display: { revision: 1, values: {} },
+            format: { hourCycle: "h23" }
           }
         })
       }

@@ -18,6 +18,7 @@ import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer, Tracer } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { launchDisplay } from "../../src/modules/system/Bootstrap.ts"
 import { outsideTransaction } from "../fixtures/Isolation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -128,6 +129,29 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         yield* db.update(guests).set({ disabled: true }).where(eq(guests.id, guest.id))
         assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.home")))._tag, "Forbidden")
         assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("returns the owner's clock choice to Console", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const user = owner()
+        const launch = (surface: "home" | "console") =>
+          db.transaction((tx) => launchDisplay("desktop", surface).pipe(asRequest(call(tx, user))))
+
+        assert.deepStrictEqual((yield* launch("console")).format, { hourCycle: "h23" })
+        yield* db.transaction((tx) =>
+          write("system", "mobile", "ui.home", {
+            scope: "owner",
+            revision: 0,
+            value: { version: 1, values: { "time.hourCycle": "h12" } }
+          }).pipe(asRequest(call(tx, user)))
+        )
+        assert.deepStrictEqual((yield* launch("console")).format, { hourCycle: "h12" })
+        assert.deepStrictEqual((yield* launch("console")).display.values, {})
+        assert.deepStrictEqual((yield* launch("home")).format, { hourCycle: "h12" })
       }).pipe(Effect.provide([runtime, local]))
     }))
 

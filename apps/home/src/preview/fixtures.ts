@@ -55,6 +55,7 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
     grants: ["home"],
     revision: "preview",
     display: { revision: 0, values: {} },
+    format: { hourCycle: "h23" },
     origin: previewOrigin,
     ...guest && {
       guestApps: world.desktop.apps

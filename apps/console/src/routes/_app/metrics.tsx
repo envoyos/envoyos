@@ -13,7 +13,7 @@ import { parseRoute } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/metrics")({
-  staticData: { page: "metrics", detailPage: true, ownsData: true },
+  staticData: { page: "metrics", detailPage: true },
   loaderDeps: ({ search }) => ({ search }),
   loader: ({ context, location }) => {
     const { view } = parseRoute(location.href, "metrics")

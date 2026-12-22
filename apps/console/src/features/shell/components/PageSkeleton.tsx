@@ -1,41 +1,19 @@
 /**
- * Reserve space for the active page while its records load.
+ * The pieces each feature's loading state is built from.
  * @stability unstable
  * @since 0.0.1
  */
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { type ComponentType, lazy, Suspense } from "react"
+import type { ReactNode } from "react"
 
 import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
-import type * as DataSkeletons from "../../data/components/DataSkeletons.tsx"
-import { AutomationsSkeleton } from "../../execution/components/AutomationsSkeleton.tsx"
-import { WorkerPoliciesSkeleton } from "../../execution/components/WorkerPoliciesSkeleton.tsx"
-import { MetricCards, SignalCharts } from "../../observability/components/SignalSkeletons.tsx"
-import type { Page } from "../model/pages.ts"
 
-// These skeletons render their real screen around sample rows, so they load on demand with that page instead of
-// with the shell.
-const dataSkeleton = (name: keyof typeof DataSkeletons) =>
-  lazy(() => import("../../data/components/DataSkeletons.tsx").then((module) => ({ default: module[name] })))
-
-const pages: Partial<Record<Page, ComponentType>> = {
-  guests: AccessSkeleton,
-  shares: AccessSkeleton,
-  devices: AccessSkeleton,
-  sessions: AccessSkeleton,
-  credentials: AccessSkeleton,
-  cache: dataSkeleton("CacheSkeleton"),
-  search: dataSkeleton("SearchSkeleton"),
-  uploads: dataSkeleton("UploadsSkeleton"),
-  database: dataSkeleton("DatabaseSkeleton"),
-  storage: dataSkeleton("StorageSkeleton"),
-  backups: dataSkeleton("BackupsSkeleton"),
-  retention: dataSkeleton("RetentionSkeleton"),
-  automations: AutomationsSkeleton
-}
-
-/** @internal */
+/**
+ * A record's loading state, as a full page or as the side panel.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function InspectorSkeleton({ fullPage = false }: { fullPage?: boolean }) {
   return (
     <aside role="status" className={fullPage ? "px-[max(1rem,calc((100%-840px)/2))] pt-3 pb-20" : "console-inspector"}>
@@ -57,7 +35,13 @@ export function InspectorSkeleton({ fullPage = false }: { fullPage?: boolean }) 
   )
 }
 
-function Summary({ compact }: { compact: boolean }) {
+/**
+ * The summary card above a list, such as the run volume chart.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function SummarySkeleton({ compact }: { compact: boolean }) {
   return (
     <div
       className={"mx-3 mt-4 mb-2 grid content-between rounded-xl bg-panel p-4 @min-[720px]:mx-[22px] " +
@@ -73,89 +57,24 @@ function Summary({ compact }: { compact: boolean }) {
   )
 }
 
-function ResourceCards() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading resources"
-      className="mx-auto grid max-w-6xl gap-3 p-3 @min-[510px]:grid-cols-2 @min-[720px]:p-[22px] @min-[820px]:grid-cols-3"
-    >
-      {Array.from({ length: 6 }, (_, index) => (
-        <div
-          key={index}
-          className="grid min-h-[142px] min-w-0 content-between rounded-xl border border-hairline bg-panel/40 p-4"
-        >
-          <SkeletonBox width="55%" height={12} />
-          <SkeletonBox width="36%" height={20} />
-          <SkeletonBox width="100%" height={40} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function AccessSkeleton() {
-  const { view } = useScreen()
-  const single = view.page === "sessions" || view.page === "credentials"
-
-  return (
-    <div
-      role="status"
-      aria-label="Loading access"
-      className="mx-auto grid max-w-[1040px] gap-4 px-3 pt-5 @min-[720px]:px-[22px]"
-    >
-      <div className="flex items-center justify-between">
-        <SkeletonBox width="35%" height={32} />
-        <SkeletonBox width={88} height={24} />
-      </div>
-      <SkeletonBox width={single ? 100 : 194} height={20} />
-      <div className="grid divide-y divide-hairline rounded-xl border border-hairline">
-        {(single ? [1] : [1, 2, 3]).map((index) => (
-          <div className="flex items-center gap-3 p-4" key={index}>
-            <SkeletonBox width={38} height={38} radius={10} />
-            <div className="mr-auto grid gap-2">
-              <SkeletonBox width={96} height={13} />
-              <SkeletonBox width={72} height={11} />
-            </div>
-            <SkeletonBox width="40%" height={single ? 74 : 24} />
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function GenericPageSkeleton() {
+/**
+ * A list's loading state: optional parts above the rows, the rows, then `children`.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ListSkeleton({ heading = false, chips = false, above, children }: {
+  /** The heading row with an action, as on Accounts or Agents. */
+  heading?: boolean
+  /** The filter chips row, as on Queues. */
+  chips?: boolean
+  /** A chart or summary between the chips and the rows. */
+  above?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <>
-      <Summary compact={false} />
-      <CollectionSkeleton />
-    </>
-  )
-}
-
-/** @internal */
-export function PageSkeleton({ detail }: { detail: boolean }) {
-  const { view, name } = useScreen()
-  const { page } = view
-  if (detail && page !== "traces") return <InspectorSkeleton fullPage />
-  const Layout = pages[page]
-  if (Layout) {
-    return (
-      <Suspense fallback={<GenericPageSkeleton />}>
-        <Layout />
-      </Suspense>
-    )
-  }
-
-  if (page === "metrics" || page === "errors") return <MetricCards metrics={page === "metrics"} name={name} />
-  if (page === "infrastructure") return <ResourceCards />
-
-  return (
-    <>
-      {["accounts", "bindings", "webhooks", "agents", "mcp", "providers"].includes(
-        page
-      ) && (
+      {heading && (
         <div className="mx-3 mt-4 grid gap-2 @min-[720px]:mx-[22px]">
           <div className="flex h-6 items-center justify-between">
             <SkeletonBox width="34%" height={13} />
@@ -163,16 +82,15 @@ export function PageSkeleton({ detail }: { detail: boolean }) {
           </div>
         </div>
       )}
-      {page === "queues" && (
+      {chips && (
         <div className="flex gap-2 px-3 pt-4 pb-1 @min-[720px]:px-[22px]">
           <SkeletonBox width={98} height={24} radius={12} />
           <SkeletonBox width={90} height={24} radius={12} />
         </div>
       )}
-      {(page === "logs" || page === "traces" && !detail) && <SignalCharts />}
-      {["machines", "runs"].includes(page) && <Summary compact={page === "runs"} />}
+      {above}
       <CollectionSkeleton />
-      {page === "queues" && <WorkerPoliciesSkeleton />}
+      {children}
     </>
   )
 }

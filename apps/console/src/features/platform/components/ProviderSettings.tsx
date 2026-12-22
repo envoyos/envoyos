@@ -12,13 +12,14 @@ import { NativeSelect } from "@envoyos/ui/native-select"
 import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
-import { type Entry, humanize } from "../../../lib/records.ts"
+import type { DisplayRecord } from "../../../lib/displayRecord.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 type Provider = typeof ProviderRequest.Type["provider"]
 type Props = {
   status: typeof HostProviders.Type
   history: typeof Agent.Type["history"]
-  rows: ReadonlyArray<Entry>
+  rows: ReadonlyArray<DisplayRecord>
   disabled: boolean
   send: (request: typeof ProviderRequest.Type) => void
 }

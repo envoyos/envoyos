@@ -8,8 +8,8 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import { sampleAtom } from "../../../atoms/samples.ts"
-import type { View } from "../../../lib/records.ts"
+import type { View } from "../../../lib/routeView.ts"
+import { sampleAtom } from "../../observability/atoms/samples.ts"
 
 const decodeSummary = Schema.decodeUnknownEffect(panelSummary)
 

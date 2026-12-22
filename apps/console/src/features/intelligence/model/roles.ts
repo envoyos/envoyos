@@ -5,7 +5,7 @@
  */
 import type { DeclaredRole as Declared } from "@envoyos/api/Intelligence"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 /**
  * A role an installed app declares, with the modes and features its model must support.

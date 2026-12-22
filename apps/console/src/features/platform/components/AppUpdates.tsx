@@ -13,7 +13,7 @@ import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { AppUpdatesForm, type AppUpdatesValues, appUpdatesValues } from "../model/appUpdateOverrideForm.ts"
 import { restoring } from "../model/installation.ts"
 

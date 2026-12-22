@@ -7,7 +7,7 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useRouterState } from "@tanstack/react-router"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"

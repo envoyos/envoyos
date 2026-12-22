@@ -17,7 +17,7 @@ const folder = Schema.decodeUnknownOption(Folder)
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/inbox")({
-  staticData: { page: "inbox", ownsData: true },
+  staticData: { page: "inbox" },
   validateSearch: (search) => ({
     ...listSearch(search),
     folder: Option.getOrElse(folder(search.folder), (): Folder => "all")

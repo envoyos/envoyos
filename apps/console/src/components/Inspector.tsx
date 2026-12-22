@@ -10,7 +10,7 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import type { AsyncResult, Atom } from "effect/reactivity"
+import { AsyncResult, Atom } from "effect/reactivity"
 import { type ReactNode, useEffect, useRef } from "react"
 
 import { DeviceMark } from "../features/access/components/DeviceMark.tsx"
@@ -18,12 +18,14 @@ import { MachineIcon, MachineIdentity } from "../features/platform/components/Ma
 import { machineIcon } from "../features/platform/model/machine.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
-import { actions, type Change, labels } from "../lib/recordActions.ts"
-import { type Entry, recordName, title, type View } from "../lib/records.ts"
+import { type DisplayRecord, recordName, title } from "../lib/displayRecord.ts"
+import type { View } from "../lib/routeView.ts"
 import { RecordHistory } from "./RecordHistory.tsx"
 import { AppLink } from "./RecordLinks.tsx"
 import { RecordProperties } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
+
+const noHistory = Atom.make(AsyncResult.success<ReadonlyArray<DisplayRecord>>([]))
 
 /**
  * Escape returns to the list. Links retain the selected time window.
@@ -32,31 +34,28 @@ import { Status } from "./Status.tsx"
  * @since 0.0.1
  */
 export function Inspector(
-  { operator, row, view, href, act, close, fullPage, related, controls, children, properties }: {
+  { operator, row, view, href, close, fullPage, related = noHistory, controls, children, properties }: {
     children?: ReactNode | ((trace: string) => ReactNode)
     /** The fields the properties view shows. */
     properties?: ReadonlyArray<string> | undefined
     fullPage: boolean
-    /** The record's history, for a route that owns its reads. Defaults to the page's legacy detail read. */
-    related?: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Entry>, unknown>> | undefined
-    /** The record's actions, for a feature that binds its own writes. Replaces the legacy action buttons. */
+    /** The record's history. Without it, the inspector shows none. */
+    related?: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<DisplayRecord>, unknown>> | undefined
+    /** The record's actions, which the feature binds to its own writes. */
     controls?: ReactNode
     operator: ReturnType<typeof bind>
-    row: Entry
+    row: DisplayRecord
     view: View
     href: (page: Page, id?: string) => string
-    act: (action: Change["action"], row: Entry) => void
     close: () => void
   }
 ) {
-  const history = related ?? operator.detail(view).atom
-  const result = useAtomValue(history)
-  const refresh = useAtomRefresh(history)
+  const result = useAtomValue(related)
+  const refresh = useAtomRefresh(related)
   const activity = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? activity.find((item) => item.trace)?.trace ?? "").split(":")[0]
   const audit = view.page === "audit"
   const execution = view.page === "workflows" || view.page === "runs" || view.page === "schedules"
-  const buttons = actions(view.page, row)
   const exit = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -110,15 +109,7 @@ export function Inspector(
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          {controls ?? buttons.map((action) => (
-            <Button
-              key={action}
-              variant="secondary"
-              onClick={() => act(action, row)}
-            >
-              {labels[action]}
-            </Button>
-          ))}
+          {controls}
           <Status row={row} />
         </div>
       </div>
@@ -139,7 +130,7 @@ export function Inspector(
         <RecordProperties row={row} view={view} href={href} trace={trace} shown={properties} />
       )}
       {view.page !== "machines" && (activity.length > 0 || result._tag === "Initial") && (
-        <Skeleton<ReadonlyArray<Entry>>
+        <Skeleton<ReadonlyArray<DisplayRecord>>
           label="Loading activity"
           id={"history-" + view.page}
           data={result._tag === "Success" ? activity : undefined}

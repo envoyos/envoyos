@@ -10,7 +10,8 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
 import { raw } from "../../../lib/collection.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { schedulesAtom } from "../atoms/schedules.ts"
 
 /**

@@ -22,7 +22,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { bytes } from "../../../lib/collection.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { applicationAtom } from "../atoms/applications.ts"
 import { restoring } from "../model/installation.ts"
 import { RestoreStatus } from "./RestoreStatus.tsx"

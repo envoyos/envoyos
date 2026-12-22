@@ -11,16 +11,16 @@ import { workerStatus } from "@envoyos/protocol/Workflows"
 import { Conflict, Invalid } from "@envoyos/sdk/Errors"
 import { Effect, Option, Schema } from "effect"
 
+import type { PreviewAction, PreviewChange } from "../atoms/preview.ts"
 import { samePolicy } from "../features/intelligence/model/spend.ts"
-import type { Change } from "../lib/recordActions.ts"
-import type { Entry } from "../lib/records.ts"
+import type { DisplayRecord } from "../lib/displayRecord.ts"
 import { rehearse } from "./world/automations.ts"
 import type { createWorld } from "./world/console.ts"
 import { domainPreview } from "./world/domains.ts"
 import { hostDefaults, previewInstallationAction } from "./world/installed.ts"
 
 // Each preview tab has its own world, so only a form read before the last save in this tab is stale.
-function changeRetention(rows: Array<Entry>, row: Entry) {
+function changeRetention(rows: Array<DisplayRecord>, row: DisplayRecord) {
   const [status] = rows
   const change = Schema.decodeUnknownOption(RetentionChange)(row)
 
@@ -44,7 +44,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     { id: "notes", label: "Notes", allowedOperations: ["google.drive.files.get", "google.drive.files.rename"] },
     { id: "report", label: "Report", allowedOperations: ["google.drive.files.get"] }
   ]
-  return (action: Change["action"]) => ({ row }: Pick<Change, "row" | "value">) =>
+  return (action: PreviewAction) => ({ row }: Pick<PreviewChange, "row" | "value">) =>
     action === "changeRetention" ? changeRetention(fixtures.retention, row) : Effect.sync(() => {
       if (action === "retryStep" || action === "confirmStep" || action === "cancelWorkflow") {
         const run = runs.find((item) => item.id === row.id)
@@ -421,7 +421,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
         for (const guest of fixtures.guests) if (guest.guest === row.guest) Object.assign(guest, { revoked: true })
         return
       }
-      const changes: Record<string, Entry> = {
+      const changes: Record<string, DisplayRecord> = {
         retry: { status: "completed", failure: null, updated: Date.now() },
         cancel: { status: "cancelled" },
         pause: { paused: true },
@@ -456,7 +456,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
 }
 
 /** @internal */
-export function previewHostSettings(apps: ReadonlyArray<Entry>) {
+export function previewHostSettings(apps: ReadonlyArray<DisplayRecord>) {
   let previous = hostDefaults
   return {
     domain: domainPreview(apps),

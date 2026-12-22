@@ -12,7 +12,7 @@ import { useState } from "react"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { channelsAtom } from "../atoms/channels.ts"
 import { preferencesAtom } from "../atoms/delivery.ts"
 import { installedAppsAtom } from "../atoms/installation.ts"

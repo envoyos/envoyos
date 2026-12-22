@@ -12,7 +12,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/webhooks")({
-  staticData: { page: "webhooks", detailPage: true, ownsData: true },
+  staticData: { page: "webhooks", detailPage: true },
   loader: ({ context }) => preload(context.registry, webhooksAtom),
   pendingComponent: ConnectionsSkeleton,
   errorComponent: RouteFailure,

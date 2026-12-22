@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import { platformQueries } from "../../platform/atoms/platform.ts"
+import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
 
 /**
@@ -25,11 +25,7 @@ export type ServiceApp = ReturnType<typeof serviceApp>
  * @since 0.0.1
  */
 export const serviceAppsAtom = previewQuery(
-  Atom.make((get) =>
-    platformQueries.applications(previewView("applications"), get).pipe(
-      Effect.map((rows): ReadonlyArray<ServiceApp> => rows.map(serviceApp))
-    )
-  ),
+  Atom.mapResult(applicationsAtom, (rows): ReadonlyArray<ServiceApp> => rows.map(serviceApp)),
   (preview, get) =>
     preview.list(previewView("applications"), get).pipe(
       Effect.map((rows): ReadonlyArray<ServiceApp> => rows.map(serviceApp))

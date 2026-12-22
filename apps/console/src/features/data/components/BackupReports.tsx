@@ -5,8 +5,9 @@
  */
 import { StatusValue } from "../../../components/Status.tsx"
 import { bytes } from "../../../lib/collection.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { Readings } from "../../platform/components/Readings.tsx"
 import { recoveryReports } from "../model/backupReports.ts"
 

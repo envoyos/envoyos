@@ -3,8 +3,10 @@ import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Schema } from "effect"
 
+import { previewPageSizes } from "../../atoms/preview.ts"
 import type { Page } from "../../features/shell/model/pages.ts"
-import { type Entry, pageSizes, type View } from "../../lib/records.ts"
+import type { DisplayRecord } from "../../lib/displayRecord.ts"
+import type { View } from "../../lib/routeView.ts"
 import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
 import { retentionWorld } from "./retention.ts"
@@ -71,7 +73,7 @@ export function createWorld(scenario: string) {
     }),
     values: { [unit]: value, ...(id === "database" ? { database_connections: 8, database_connection_limit: 100 } : {}) }
   }))
-  const fixtures: Record<Page, Array<Entry>> = {
+  const fixtures: Record<Page, Array<DisplayRecord>> = {
     automations: [automationWorld(now)],
     overview: samples,
     inbox: [
@@ -939,7 +941,7 @@ export function createWorld(scenario: string) {
       )
     }
     if (page === "traces" && id !== trace) {
-      const roots: Array<Entry> = Array.from({ length: scenario === "large" ? 100 : 40 }, (_, index) => ({
+      const roots: Array<DisplayRecord> = Array.from({ length: scenario === "large" ? 100 : 40 }, (_, index) => ({
         id: String(index),
         trace: trace.slice(0, -3) + index.toString(16).padStart(3, "0"),
         app: apps[index % 8],
@@ -975,7 +977,7 @@ export function createWorld(scenario: string) {
     if (page === "ai-access") return fixtures.models
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
     const rows = fixtures[page === "activity" ? "events" : page]
-    const size = pageSizes[page]
+    const size = previewPageSizes[page]
     if (scenario !== "large" || !size) return rows
 
     const start = before ? rows.findIndex((row) => row.id === before) + 1 : 0

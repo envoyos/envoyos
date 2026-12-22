@@ -12,7 +12,7 @@ import { preload } from "../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/deployments/$deploymentId")({
-  staticData: { page: "deployments", detailPage: true, ownsData: true },
+  staticData: { page: "deployments", detailPage: true },
   loader: ({ context }) => preload(context.registry, deploymentsAtom),
   errorComponent: RouteFailure,
   component: DeploymentScreen

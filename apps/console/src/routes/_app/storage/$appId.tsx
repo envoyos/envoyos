@@ -14,7 +14,7 @@ import { parseRoute } from "../../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/storage/$appId")({
-  staticData: { page: "storage", detailPage: true, ownsData: true },
+  staticData: { page: "storage", detailPage: true },
   loader: ({ context, location }) =>
     preload(context.registry, storageAtom(parseRoute(location.href, "storage").view.before), uploadsAtom("")),
   errorComponent: RouteFailure,

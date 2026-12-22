@@ -10,8 +10,8 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { SampleStatus } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { measurementName, measurementScope, measurementValue } from "../../observability/model/measurements.ts"
-import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
 import { infrastructureAtom } from "../atoms/infrastructure.ts"
+import { InfrastructureSkeleton } from "../components/InfrastructureSkeleton.tsx"
 import type { ResourceReading } from "../model/resourceReading.ts"
 
 const metricLabels = new Map([
@@ -35,7 +35,7 @@ export function InfrastructureScreen() {
     <QueryState
       atom={infrastructureAtom(view.since)}
       name="resource readings"
-      pending={<PageSkeleton detail={false} />}
+      pending={<InfrastructureSkeleton />}
     >
       {(rows) => <Readings rows={rows} since={view.since} />}
     </QueryState>

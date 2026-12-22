@@ -9,15 +9,15 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, type PreviewSource, previewView } from "../../../atoms/preview.ts"
-import type { Entry } from "../../../lib/records.ts"
+import type { DisplayRecord } from "../../../lib/displayRecord.ts"
 import { policyId } from "../model/application.ts"
 import { applicationsAtom } from "./applications.ts"
 
 // The overview panels render rows through the shared activity panel, which reads untyped entries.
-const entries = (rows: ReadonlyArray<Entry>): ReadonlyArray<Entry> => rows
+const entries = (rows: ReadonlyArray<DisplayRecord>): ReadonlyArray<DisplayRecord> => rows
 
 // Runs and events come as cursor pages. The overview shows the newest page only.
-const newest = ({ items }: { readonly items: ReadonlyArray<Entry> }): ReadonlyArray<Entry> => items
+const newest = ({ items }: { readonly items: ReadonlyArray<DisplayRecord> }): ReadonlyArray<DisplayRecord> => items
 
 // Preview fixtures name installed apps by slug, while the live API names them by installation ID.
 const previewRows =

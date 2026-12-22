@@ -14,7 +14,7 @@ import { useState } from "react"
 
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
 import { bindingsAtom, denySetup, setupAccount } from "../atoms/bindings.ts"
 import type { Account } from "../model/account.ts"

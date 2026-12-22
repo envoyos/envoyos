@@ -1,5 +1,7 @@
 import { Schema } from "effect"
-import { display, type Entry, humanize, keyOf, state, title } from "./records.ts"
+import { type DisplayRecord, keyOf, state, title } from "./displayRecord.ts"
+import { display } from "./displayValue.ts"
+import { humanize } from "./humanize.ts"
 
 export const ruleSet = Schema.Struct({
   any: Schema.Boolean,
@@ -90,7 +92,7 @@ const fields = [
 ] as const
 
 /** @stability unstable */
-export function raw(row: Entry, field: string) {
+export function raw(row: DisplayRecord, field: string) {
   if (field === "schedule" && typeof row.rule === "object" && row.rule) {
     const rule = row.rule as { expression?: string; timezone?: string; everyMs?: number; kind?: string }
     return [
@@ -135,7 +137,7 @@ export const activityFields = [
 ] as const
 
 /** @stability unstable */
-export function columns(rows: ReadonlyArray<Entry>, activity = false, usage = false) {
+export function columns(rows: ReadonlyArray<DisplayRecord>, activity = false, usage = false) {
   const available = activity
     ? [...fields, ...activityFields]
     : usage
@@ -204,7 +206,7 @@ export function within(value: number, period: string, now: Date) {
 }
 
 /** @stability unstable */
-export function matchesRules(row: Entry, conditions: Conditions, dates: ReadonlySet<string>, now: Date) {
+export function matchesRules(row: DisplayRecord, conditions: Conditions, dates: ReadonlySet<string>, now: Date) {
   const match = (rule: Rule) => {
     const value = raw(row, rule.field)
     if (rule.field === "text") {
@@ -219,7 +221,7 @@ export function matchesRules(row: Entry, conditions: Conditions, dates: Readonly
 }
 
 /** @stability unstable */
-export function orderRows(rows: Array<Entry>, field: string, descending: boolean) {
+export function orderRows(rows: Array<DisplayRecord>, field: string, descending: boolean) {
   if (!field) return rows
   return rows.sort((left, right) => {
     const a = raw(left, field), b = raw(right, field)
@@ -232,7 +234,7 @@ export function orderRows(rows: Array<Entry>, field: string, descending: boolean
 }
 
 /** @stability unstable */
-export function caption(row: Entry, field: string) {
+export function caption(row: DisplayRecord, field: string) {
   const value = raw(row, field)
   if (field === "bytes" && typeof value === "number") return bytes(value)
   return value === "" ? "—" : field === "progress" ? value + "%" : display(field, value)

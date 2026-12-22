@@ -9,7 +9,7 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import type { View } from "../../../lib/records.ts"
+import type { View } from "../../../lib/routeView.ts"
 import { OverviewPanel, overviewPanels, type Readings } from "../model/readings.ts"
 
 // Preview rows carry a fixed trend in `readings`, so the cards draw a line without waiting for live samples.

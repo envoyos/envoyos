@@ -3,35 +3,28 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
+import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { Launcher, type LauncherHandle } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
-import { useQuery } from "@envoyos/react/Requests"
-import { launchMark, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { MenuIcon, PanelLeftIcon } from "@envoyos/ui/icons"
-import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
-import { Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
-import { unreadAtom } from "../../activity/atoms/inbox.ts"
-import { providersAtom } from "../../intelligence/atoms/providers.ts"
+import { useEffect, useRef, useState } from "react"
 
-import { LoadFailure } from "../../../components/LoadFailure.tsx"
-import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { type Change, receipts } from "../../../lib/recordActions.ts"
-import { type Entry, keyOf, recordName, title } from "../../../lib/records.ts"
+import { refreshPreloaded } from "../../../lib/preload.ts"
+import { parseRoute } from "../../../lib/routeView.ts"
 import { ScreenContext } from "../../../providers/ScreenContext.tsx"
+import { unreadAtom } from "../../activity/atoms/inbox.ts"
+import { providersAtom } from "../../intelligence/atoms/providers.ts"
 import { LiveUpdates } from "../components/LiveUpdates.tsx"
 import { Navigation } from "../components/Navigation.tsx"
 import { PageActions } from "../components/PageActions.tsx"
-import { InspectorSkeleton, PageSkeleton } from "../components/PageSkeleton.tsx"
-import { OpeningWorkspace } from "../components/ScreenState.tsx"
 import { SectionHeading } from "../components/SectionHeading.tsx"
 import { SectionTabs } from "../components/SectionTabs.tsx"
 import { useSidebar } from "../hooks/useSidebar.ts"
@@ -40,16 +33,6 @@ import { favorite } from "../model/favorites.ts"
 import { linksFor } from "../model/links.ts"
 import { pages } from "../model/pages.ts"
 import { parentOf, sectionOf, settingsPages, workspaceArea, workspaceLinks } from "../model/sidebar.ts"
-
-import { refreshPreloaded } from "../../../lib/preload.ts"
-import { collectionOnly, listView, parseRoute } from "../../../lib/routeView.ts"
-
-const Inspector = lazy(() =>
-  import("../../../components/Inspector.tsx").then(({ Inspector }) => ({ default: Inspector }))
-)
-const LegacyConfirm = lazy(() =>
-  import("../../../components/LegacyConfirm.tsx").then(({ LegacyConfirm }) => ({ default: LegacyConfirm }))
-)
 
 // Same-origin links the shell routes itself. Hash links, new tabs and downloads stay with the browser.
 function internalAnchor(target: EventTarget | null) {
@@ -73,6 +56,7 @@ export function Workspace(
 ) {
   useEffect(() => {
     launchMark("navigation")
+    launchMark("useful")
   }, [])
   const router = useRouter()
   const current = useRouterState({ select: (s) => s.location.href })
@@ -80,34 +64,18 @@ export function Workspace(
   const loaderData = useRouterState({ select: (state) => state.matches.at(-1)?.loaderData })
   const { url, params, page, name, view } = parseRoute(current, route?.page ?? "overview")
   const { since, id, mode } = view
-  const list = listView(view)
-  const owned = !!route?.ownsData
-  const { result, refresh: refreshPage } = useQuery(owned ? operator.idle : operator.list(list))
-  const refresh = owned ? () => refreshPreloaded(operator.runtime.registry, loaderData) : refreshPage
-  const [opening, setOpening] = useState(true)
-  useEffect(() => {
-    if (result._tag !== "Initial") setOpening(false)
-  }, [result._tag])
-  useEffect(() => {
-    if (result._tag === "Success") launchMark("useful")
-  }, [result])
+  const refresh = () => refreshPreloaded(operator.runtime.registry, loaderData)
 
   const providers = useAtomValue(providersAtom)
-  const refreshProviders = useAtomRefresh(providersAtom)
   const unread = AsyncResult.getOrElse(useAtomValue(unreadAtom), () => 0)
   const intelligence = providers._tag === "Success" && !providers.value.length ? "providers" : "usage"
   const { available, identities } = useInstalledApps()
-  const loaded = AsyncResult.value(result)
-  const records = Option.getOrElse(loaded, () => [])
-  const rows = records
-  const selected = id && page !== "traces" ? rows.find((row) => keyOf(row) === id) : undefined
   const [rail, setRail] = usePreference(
     scenario ? "console.demo.rail" : "console.rail",
     installation?.defaults?.sidebar ?? "open"
   )
   const collapsed = rail === "closed"
   const [mobile, setMobile] = useState(false)
-  const [change, setChange] = useState<Change | null>(null)
   const [message, setMessage] = useState("")
   const launcher = useRef<LauncherHandle>(null)
   const intent = useRef<{ anchor: HTMLAnchorElement; timer: ReturnType<typeof setTimeout> }>(undefined)
@@ -136,28 +104,8 @@ export function Workspace(
 
   useEffect(() => () => clearTimeout(intent.current?.timer), [])
 
-  function act(action: Change["action"], row: Entry) {
-    setChange({ action, row, key: crypto.randomUUID(), value: "" })
-  }
-
-  const application = page === "applications" ? selected : undefined
-  const fullPage = !!route?.detailPage
-  const detailRoute = !!id && (page === "applications" || page === "traces" || fullPage)
-  const inspecting = !!selected && !application && !fullPage
-  const [overlay, setOverlay] = useState(() => matchMedia("(max-width: 980px)").matches)
-  useEffect(() => {
-    const narrow = matchMedia("(max-width: 980px)")
-    const updateOverlay = () => setOverlay(narrow.matches)
-    narrow.addEventListener("change", updateOverlay)
-    return () => narrow.removeEventListener("change", updateOverlay)
-  }, [])
-  const heading = selected
-    ? typeof selected.app === "string" && title(selected) === selected.app
-      ? identities.get(selected.app)?.name ?? appName(selected.app)
-      : recordName(page, selected)
-    : page === "traces" && id
-    ? id
-    : undefined
+  const detailRoute = !!id && !!route?.detailPage
+  const heading = detailRoute && route?.recordHeading ? id : undefined
   const area = workspaceArea(page, params)
   const currentPin = favorite(view, params, heading)
   const [parent, sectionName] = parentOf(page)
@@ -172,15 +120,15 @@ export function Workspace(
       : descriptions[page]
     document.title = page === "overview"
       ? brand?.seoTitle ?? name
-      : page === "traces" && id
-      ? "Trace"
+      : detailRoute && route?.title
+      ? route.title
       : page === "settings"
       ? sectionTitle
       : name
     document.querySelector("meta[name=\"description\"]")?.setAttribute("content", description)
     document.querySelector("meta[property=\"og:title\"]")?.setAttribute("content", document.title)
     document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", description)
-  }, [page, name, id, sectionTitle])
+  }, [page, name, detailRoute, route?.title, sectionTitle])
 
   useEffect(() => {
     if (!mobile) return
@@ -208,19 +156,13 @@ export function Workspace(
     return () => clearTimeout(timer)
   }, [message])
 
-  if (opening && result._tag === "Initial") return <OpeningWorkspace collapsed={collapsed} />
-
   return (
     <ScreenContext
       value={{
         operator,
         view,
-        rows,
-        pending: result._tag === "Initial",
-        selected,
         href,
         name,
-        act,
         close,
         notify: setMessage
       }}
@@ -235,7 +177,7 @@ export function Workspace(
             ) {
               return
             }
-            if (event.key === "Escape" && !change && !launcher.current?.open) {
+            if (event.key === "Escape" && !launcher.current?.open) {
               if (mobile) setMobile(false)
               else if (id) close()
             }
@@ -315,9 +257,7 @@ export function Workspace(
                 page={page}
                 title={sectionTitle}
                 parent={parent}
-                heading={detailRoute && !heading && result._tag === "Initial"
-                  ? <SkeletonBox width={100} height={13} />
-                  : heading}
+                heading={heading}
                 href={href}
               />
               <PageActions collapsed={collapsed} search={search} refresh={refresh} update={update} />
@@ -325,51 +265,12 @@ export function Workspace(
             {!detailRoute && <SectionTabs page={page} href={href} params={params} />}
             <div className="relative flex min-h-0 flex-1">
               <section
-                inert={overlay && inspecting}
                 className="console-page @container isolate min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]"
-                key={page + (view.inbox ?? "") + view.before + since + (view.level ?? "") + mode + (list.app ?? "") +
-                  (page === "traces" || page === "applications" ? id : "")}
+                key={page + (view.inbox ?? "") + view.before + since + (view.level ?? "") + mode + (view.app ?? "") +
+                  (detailRoute ? id : "")}
               >
-                {owned ? <Outlet /> : result._tag === "Initial" && page !== "overview" ?
-                  <PageSkeleton detail={detailRoute} /> :
-                  result._tag === "Failure" && Option.isNone(loaded) ?
-                  <LoadFailure name={name} offline={scenario === "offline" || !navigator.onLine} retry={refresh} /> :
-                  (
-                    <>
-                      {result._tag === "Failure" && <RefreshFailed retry={refresh} />}
-                      {id && !selected && page !== "traces" && page !== "machines" && (
-                        <div className="bg-panel px-[22px] py-2 text-xs text-fg-muted [&_a]:underline">
-                          This item isn’t in the current results. <a href={href(page)}>Back to results</a>
-                        </div>
-                      )}
-                      {(scenario === "stale" || scenario === "partial") && (
-                        <div
-                          role="status"
-                          className="border-b border-hairline bg-warning/5 px-5 py-2 text-xs text-fg-muted"
-                        >
-                          {scenario === "stale"
-                            ? "These results may be out of date."
-                            : "Some results are missing. Refresh to try again."}
-                        </div>
-                      )}
-                      <Outlet />
-                    </>
-                  )}
+                <Outlet />
               </section>
-              {inspecting && (
-                <Suspense fallback={<InspectorSkeleton />}>
-                  <Inspector
-                    fullPage={false}
-                    key={id}
-                    view={view}
-                    row={selected}
-                    operator={operator}
-                    href={href}
-                    act={act}
-                    close={close}
-                  />
-                </Suspense>
-              )}
             </div>
           </main>
           <Launcher
@@ -396,45 +297,9 @@ export function Workspace(
                 app: app.slug,
                 name: app.name,
                 href: scenario ? href("applications", app.slug) : app.origin
-              })),
-              ...(collectionOnly.has(page)
-                ? []
-                : rows.filter((row) => page !== "applications" || !row.installation).slice(0, 50)).map((row) => ({
-                  name: recordName(page, row),
-                  keywords: title(row),
-                  href: page === "traces"
-                    ? href(page, String(row.trace ?? id)) +
-                      (id && row.span ? "&span=" + encodeURIComponent(String(row.span)) : "")
-                    : href(page, keyOf(row))
-                }))
+              }))
             ]}
           />
-          {change && (
-            <Suspense fallback={<p className="sr-only" role="status">Opening…</p>}>
-              <LegacyConfirm
-                operator={operator}
-                change={change}
-                cancel={() => setChange(null)}
-                complete={(receipt) => {
-                  setChange(null)
-                  if (
-                    change.action === "reconnect" && !scenario && Predicate.isObject(receipt) &&
-                    typeof receipt.url === "string"
-                  ) {
-                    location.assign(receipt.url)
-                    return
-                  }
-
-                  if (scenario) {
-                    if (page === "providers") refreshProviders()
-                    refresh()
-                    if (selected) operator.detail(view).invalidate()
-                  }
-                  setMessage(receipts[change.action] ?? "Change saved")
-                }}
-              />
-            </Suspense>
-          )}
           {message && (
             <div
               className="popup-surface fixed bottom-16 right-4 max-w-[calc(100vw-2rem)] wrap-anywhere rounded-xl bg-popover px-4 py-3 shadow-menu"

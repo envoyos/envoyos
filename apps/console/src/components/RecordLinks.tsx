@@ -5,7 +5,8 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
 import { useScreen } from "../hooks/useScreen.ts"
-import { display, type Entry, keyOf } from "../lib/records.ts"
+import { type DisplayRecord, keyOf } from "../lib/displayRecord.ts"
+import { display } from "../lib/displayValue.ts"
 import { collectionOnly } from "../lib/routeView.ts"
 import { destinations } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
@@ -33,7 +34,7 @@ export function notificationTarget(resource: unknown) {
 }
 
 /** @stability unstable */
-export function RecordId({ row }: { row: Entry }) {
+export function RecordId({ row }: { row: DisplayRecord }) {
   const { view, href } = useScreen()
   const target = notificationTarget(row.resource)
   const id = keyOf(row)
@@ -50,7 +51,7 @@ export function RecordId({ row }: { row: Entry }) {
 }
 
 /** @stability unstable */
-export function SampleStatus({ row, details }: { row: Entry; details?: string }) {
+export function SampleStatus({ row, details }: { row: DisplayRecord; details?: string }) {
   const label = typeof row.collectedAt === "number"
     ? "Last updated " + display("at", row.collectedAt)
     : "Update time unavailable"

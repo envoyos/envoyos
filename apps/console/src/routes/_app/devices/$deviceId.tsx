@@ -12,7 +12,7 @@ import { preload } from "../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/devices/$deviceId")({
-  staticData: { page: "devices", detailPage: true, ownsData: true },
+  staticData: { page: "devices", detailPage: true },
   loaderDeps: ({ search }) => ({ before: String(Reflect.get(search, "before") ?? "") }),
   loader: ({ context, deps }) => preload(context.registry, devicesAtom(deps.before)),
   errorComponent: RouteFailure,

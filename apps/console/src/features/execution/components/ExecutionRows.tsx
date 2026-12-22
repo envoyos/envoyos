@@ -11,7 +11,8 @@ import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { raw } from "../../../lib/collection.ts"
-import { display, keyOf, state } from "../../../lib/records.ts"
+import { keyOf, state } from "../../../lib/displayRecord.ts"
+import { display } from "../../../lib/displayValue.ts"
 
 /**
  * The fields a row of this list reads. Runs, schedules and schedule occurrences all fit.

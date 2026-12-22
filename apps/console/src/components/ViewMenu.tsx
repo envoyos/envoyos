@@ -3,7 +3,7 @@ import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { providerLabel } from "../features/connections/model/accountProviders.ts"
 import { providerName } from "../features/intelligence/model/providerName.ts"
 import { useScreen } from "../hooks/useScreen.ts"
-import { humanize } from "../lib/records.ts"
+import { humanize } from "../lib/humanize.ts"
 import { StatusValue } from "./Status.tsx"
 
 export function FilterValue({ label, value }: { label: string; value: string }) {

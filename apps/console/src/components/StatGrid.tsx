@@ -1,12 +1,12 @@
 import { RowActions } from "../features/intelligence/components/RowActions.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
-import { display, keyOf, title } from "../lib/records.ts"
+import { type DisplayRecord, keyOf, title } from "../lib/displayRecord.ts"
+import { display } from "../lib/displayValue.ts"
 import { SampleStatus } from "./RecordLinks.tsx"
 
 /** @stability unstable */
-export function StatGrid({ items: readings }: { items?: ReturnType<typeof useScreen>["rows"] }) {
-  const { rows: all, name } = useScreen()
-  const rows = readings ?? all
+export function StatGrid({ items: rows }: { items: ReadonlyArray<DisplayRecord> }) {
+  const { name } = useScreen()
   const items = rows.filter((row) => row.name !== "Last sample")
   if (!items.length) {
     return <p role="status" className="p-5 text-fg-muted">No readings for {name} yet</p>

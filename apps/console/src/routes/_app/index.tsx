@@ -13,7 +13,7 @@ import { windowOf } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/")({
-  staticData: { page: "overview", ownsData: true },
+  staticData: { page: "overview" },
   loaderDeps: ({ search }) => ({ since: windowOf(Reflect.get(search, "since")) }),
   loader: ({ context, deps }) => preload(context.registry, overviewAtom(deps.since)),
   errorComponent: RouteFailure,

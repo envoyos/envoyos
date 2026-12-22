@@ -13,7 +13,7 @@ import { listSearch } from "../../lib/routeSearch.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/events")({
-  staticData: { page: "events", detailPage: true, ownsData: true },
+  staticData: { page: "events", detailPage: true },
   validateSearch: listSearch,
   loaderDeps: ({ search }) => ({ before: search.before ?? "", id: search.id }),
   loader: ({ context, deps }) =>

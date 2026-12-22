@@ -5,7 +5,7 @@
  */
 import { useParams } from "@tanstack/react-router"
 
-import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
+import { InspectorSkeleton, ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
 
 /**
  * The list or detail skeleton, whichever the URL opens.
@@ -16,5 +16,5 @@ import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
 export function DeploymentsSkeleton() {
   const { deploymentId } = useParams({ strict: false })
 
-  return <PageSkeleton detail={!!deploymentId} />
+  return deploymentId ? <InspectorSkeleton fullPage /> : <ListSkeleton />
 }

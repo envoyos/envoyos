@@ -9,8 +9,9 @@ import { HistoryIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
+import { display } from "../../../lib/displayValue.ts"
 import { attemptDuration } from "../../../lib/elapsed.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import type { Workload } from "../model/workload.ts"
 
 /**

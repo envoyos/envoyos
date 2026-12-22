@@ -1,11 +1,11 @@
 /**
- * The Machines pending state. Route `pendingComponent`s are not code-split, so this module stays light.
+ * The Machines page's loading state. Route `pendingComponent`s are not code-split, so this module stays light.
  * @stability unstable
  * @since 0.0.1
  */
 import { useParams } from "@tanstack/react-router"
 
-import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
+import { InspectorSkeleton, ListSkeleton, SummarySkeleton } from "../../shell/components/PageSkeleton.tsx"
 
 /**
  * The list or detail skeleton, whichever the URL opens.
@@ -16,5 +16,7 @@ import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
 export function MachinesSkeleton() {
   const { machineId } = useParams({ strict: false })
 
-  return <PageSkeleton detail={!!machineId} />
+  if (machineId) return <InspectorSkeleton fullPage />
+
+  return <ListSkeleton above={<SummarySkeleton compact={false} />} />
 }

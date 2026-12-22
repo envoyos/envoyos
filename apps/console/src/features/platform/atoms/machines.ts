@@ -13,7 +13,7 @@ import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 import { previewQuery, type PreviewSource, previewView, previewWrite } from "../../../atoms/preview.ts"
-import type { Entry } from "../../../lib/records.ts"
+import type { DisplayRecord } from "../../../lib/displayRecord.ts"
 import { policyId } from "../model/application.ts"
 import { Machine, MachineInspection } from "../model/machine.ts"
 import { applicationsAtom } from "./applications.ts"
@@ -22,7 +22,7 @@ import { applicationsAtom } from "./applications.ts"
 const previewMachines = (preview: PreviewSource, get: Atom.AtomContext) =>
   preview.list(previewView("machines"), get).pipe(
     Effect.flatMap((rows) =>
-      Schema.decodeUnknownEffect(Schema.Array(Machine))(rows.map((row: Entry) => ({
+      Schema.decodeUnknownEffect(Schema.Array(Machine))(rows.map((row: DisplayRecord) => ({
         label: row.name,
         expires: null,
         revoked: false,

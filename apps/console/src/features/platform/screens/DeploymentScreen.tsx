@@ -8,7 +8,8 @@ import { AsyncResult } from "effect/reactivity"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
 import { deploymentsAtom } from "../atoms/deployments.ts"
 

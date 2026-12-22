@@ -7,8 +7,8 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import { sampleAtom } from "../../../atoms/samples.ts"
-import type { View } from "../../../lib/records.ts"
+import type { View } from "../../../lib/routeView.ts"
+import { sampleAtom } from "../../observability/atoms/samples.ts"
 import { ResourceReading } from "../model/resourceReading.ts"
 
 const decodeReadings = Schema.decodeUnknownEffect(Schema.Array(ResourceReading))

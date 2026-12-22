@@ -6,7 +6,8 @@
 import type { panelSummary } from "@envoyos/protocol/Telemetry"
 
 import { bytes } from "../../../lib/collection.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 /**
  * One counter on a telemetry dashboard. `name` is a provider metric key (`p95_seconds`) or, for sampled counters, a

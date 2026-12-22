@@ -23,7 +23,7 @@ import { useState } from "react"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { activityDetail, activityName, needsAttention, type Upload } from "../model/uploadActivity.ts"
 
 function activity(row: Upload) {

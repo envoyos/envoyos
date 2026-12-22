@@ -7,8 +7,8 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 import { toolPreview } from "./world/toolPreview.ts"
 
+import { previewPageSizes } from "../atoms/preview.ts"
 import { bind } from "../lib/atomRegistry.ts"
-import { pageSizes } from "../lib/records.ts"
 import { previewActions, previewHostSettings } from "./actions.ts"
 import { createWorld } from "./world/console.ts"
 import { previewHost } from "./world/host.ts"
@@ -66,7 +66,7 @@ export function preview(scenario: string) {
           if (view.page === "inbox" && view.inbox) {
             const start = view.before ? fixtures.inbox.findIndex((row) => row.id === view.before) + 1 : 0
             const unread = fixtures.inbox.slice(start).filter((row) => row.status === "Unread")
-            return view.inbox === "count" ? [{ count: unread.length }] : unread.slice(0, pageSizes.inbox)
+            return view.inbox === "count" ? [{ count: unread.length }] : unread.slice(0, previewPageSizes.inbox)
           }
           const items = [...records(view)]
           if (view.page === "accounts") return items.map((item) => ({ ...item, environment: "production" }))

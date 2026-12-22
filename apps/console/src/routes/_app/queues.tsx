@@ -13,7 +13,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/queues")({
-  staticData: { page: "queues", ownsData: true },
+  staticData: { page: "queues" },
   loader: ({ context }) => preload(context.registry, queuedRunsAtom, workerPoliciesAtom),
   pendingComponent: ExecutionSkeleton,
   errorComponent: RouteFailure,

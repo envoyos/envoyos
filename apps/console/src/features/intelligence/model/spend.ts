@@ -6,7 +6,7 @@
 import type { budget } from "@envoyos/protocol/ai/Budgets"
 import type { BudgetUsage } from "@envoyos/protocol/AIBudgets"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { providerName } from "./providerName.ts"
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })

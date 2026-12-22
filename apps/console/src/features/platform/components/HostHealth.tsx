@@ -13,7 +13,7 @@ import { Schema } from "effect"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { connectionLimitsForm, connectionLimitsValues } from "../model/connectionLimitsForm.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
 import { Readings } from "./Readings.tsx"

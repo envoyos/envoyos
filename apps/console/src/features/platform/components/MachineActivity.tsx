@@ -10,8 +10,9 @@ import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { attemptDuration } from "../../../lib/elapsed.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import type { MachineInspection } from "../model/machine.ts"
 
 /**

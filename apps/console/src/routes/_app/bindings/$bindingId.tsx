@@ -13,7 +13,7 @@ import { preload } from "../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/bindings/$bindingId")({
-  staticData: { page: "bindings", detailPage: true, ownsData: true },
+  staticData: { page: "bindings", detailPage: true },
   loader: ({ context }) => preload(context.registry, bindingsAtom, executionsAtom),
   errorComponent: RouteFailure,
   component: BindingScreen

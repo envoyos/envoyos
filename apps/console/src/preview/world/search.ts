@@ -10,7 +10,7 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { followBuild, type SearchModelSource } from "../../features/data/atoms/searchModels.ts"
-import type { Entry } from "../../lib/records.ts"
+import type { DisplayRecord } from "../../lib/displayRecord.ts"
 
 type Model = typeof SearchModel.Type
 
@@ -47,7 +47,7 @@ function active(now: number): Model {
  */
 export function searchPreview(
   scenario: string,
-  assigned: () => ReadonlyArray<Entry>
+  assigned: () => ReadonlyArray<DisplayRecord>
 ): SearchModelSource {
   const now = Date.now()
   let models: ReadonlyArray<Model> = scenario === "empty" ? [] : [active(now)]

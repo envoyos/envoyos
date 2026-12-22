@@ -9,7 +9,7 @@ import { Option, Schema } from "effect"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { toolSchemaAtom } from "../atoms/tools.ts"
 
 const readObject = Schema.decodeUnknownOption(Schema.JsonObject)

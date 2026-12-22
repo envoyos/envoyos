@@ -15,7 +15,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { proposeTools, publishTools, toolPackagesAtom } from "../atoms/tools.ts"
 import { ToolReleaseForm } from "../model/toolReleaseForm.ts"
 

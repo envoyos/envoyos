@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { Status as StatusLabel, type StatusKind } from "@envoyos/ui/status"
-import { type Entry, humanize, state } from "../lib/records.ts"
+import { type DisplayRecord, state } from "../lib/displayRecord.ts"
+import { humanize } from "../lib/humanize.ts"
 
 export function statusKind(name: string): StatusKind {
   if (/^(completed|succeeded|done|finished|configured|linked|allowed|allow|ok)$/i.test(name)) return "success"
@@ -47,7 +48,7 @@ export function statusKind(name: string): StatusKind {
  * @category components
  * @since 0.0.1
  */
-export function Status({ row }: { row: Entry }) {
+export function Status({ row }: { row: DisplayRecord }) {
   return <StatusValue name={state(row)} />
 }
 

@@ -1,4 +1,4 @@
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 /** @internal */
 export function triggerName(topic: string, app: string | undefined) {

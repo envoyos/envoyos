@@ -6,7 +6,9 @@
 
 import { HistoryIcon } from "@envoyos/ui/icons"
 import { ExecutionRows } from "../features/execution/components/ExecutionRows.tsx"
-import { display, type Entry, fields, humanize, state, title } from "../lib/records.ts"
+import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
+import { display, fields } from "../lib/displayValue.ts"
+import { humanize } from "../lib/humanize.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import { ApplicationPanel } from "./ApplicationPanel.tsx"
 import { Status, statusLabel } from "./Status.tsx"
@@ -19,7 +21,7 @@ import { TimelineStep } from "./TimelineStep.tsx"
  * @since 0.0.1
  */
 export function RecordHistory(
-  { entries, view: { page }, href }: Pick<Screen, "view" | "href"> & { entries: ReadonlyArray<Entry> }
+  { entries, view: { page }, href }: Pick<Screen, "view" | "href"> & { entries: ReadonlyArray<DisplayRecord> }
 ) {
   const history = entries.filter((item) => fields(item).some(([key]) => !["id", "trace", "key"].includes(key)))
 

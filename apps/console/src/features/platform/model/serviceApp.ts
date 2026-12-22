@@ -7,16 +7,16 @@ import { Installed } from "@envoyos/api/Installations"
 import { appName } from "@envoyos/react-host/AppLabel"
 import { Option, Schema } from "effect"
 
-import { type Entry, keyOf } from "../../../lib/records.ts"
+import { type DisplayRecord, keyOf } from "../../../lib/displayRecord.ts"
 
 const installation = Schema.decodeUnknownOption(Installed)
 
 /**
- * The slug, policy ID and name of an untyped application row, for screens that still read the legacy page
- * projection. Typed screens read `ApplicationRow` and `policyId` instead.
+ * The slug, policy ID and name of an application row. An installed app is named by its installation UUID, and a
+ * static app, or a row whose installation does not decode, by its slug.
  * @internal
  */
-export function serviceApp(row: Entry) {
+export function serviceApp(row: DisplayRecord) {
   const slug = keyOf(row)
   const installed = Option.getOrUndefined(installation(row.installation))
 

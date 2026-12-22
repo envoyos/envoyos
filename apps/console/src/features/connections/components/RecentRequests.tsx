@@ -11,7 +11,8 @@ import { AsyncResult } from "effect/reactivity"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, humanize } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { executionsAtom } from "../atoms/approvals.ts"
 import type { Execution } from "../model/toolOperation.ts"
 

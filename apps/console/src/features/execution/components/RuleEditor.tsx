@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/se
 import { useForm, useStore } from "@tanstack/react-form"
 import { Schema } from "effect"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { catalogOptionId, removeStep } from "../model/ruleSteps.ts"
 import { triggerName } from "../model/triggerName.ts"
 

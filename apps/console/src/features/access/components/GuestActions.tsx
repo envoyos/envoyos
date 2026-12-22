@@ -1,5 +1,5 @@
 import { Checkbox } from "@envoyos/ui/checkbox"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 /** @internal */
 export function GuestActions({ available, selected, update }: {

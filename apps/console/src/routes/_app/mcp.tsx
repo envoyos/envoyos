@@ -18,7 +18,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/mcp")({
-  staticData: { page: "mcp", ownsData: true },
+  staticData: { page: "mcp" },
   loader: ({ context }) =>
     preload(context.registry, mcpClientsAtom, mcpSessionsAtom, mcpGrantsAtom, mcpCatalogueAtom, mcpHistoryAtom),
   pendingComponent: IntelligenceSkeleton,

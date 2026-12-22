@@ -15,7 +15,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { moveStorage, storagePlacementAtom } from "../atoms/storage.ts"
 
 type Destination = "primary" | "local" | "release"

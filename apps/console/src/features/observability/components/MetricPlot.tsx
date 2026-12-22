@@ -5,7 +5,7 @@
  */
 import { useState } from "react"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import type { MetricChart } from "../model/metrics.ts"
 import { outcome } from "../model/outcome.ts"
 

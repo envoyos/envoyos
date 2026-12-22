@@ -8,9 +8,9 @@ import { Effect, Result, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import { sampleAtom } from "../../../atoms/samples.ts"
 import { type ErrorsPage, errorsPage } from "../model/errorsPage.ts"
 import { deliveryAtom } from "./delivery.ts"
+import { sampleAtom } from "./samples.ts"
 import { fromSources } from "./sources.ts"
 import { tracesAtom } from "./traces.ts"
 

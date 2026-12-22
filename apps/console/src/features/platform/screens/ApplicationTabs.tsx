@@ -15,7 +15,8 @@ import type { ReactNode } from "react"
 
 import { ActivityPanel } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { type Entry, humanize } from "../../../lib/records.ts"
+import type { DisplayRecord } from "../../../lib/displayRecord.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { ApplicationAccounts } from "../../connections/components/ApplicationAccounts.tsx"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import { applicationEventsAtom, applicationRunsAtom, applicationSchedulesAtom } from "../atoms/activity.ts"
@@ -38,7 +39,7 @@ function useApplication(): ApplicationRow | undefined {
 }
 
 function Activity({ atom, page }: {
-  atom: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Entry>, unknown>>
+  atom: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<DisplayRecord>, unknown>>
   page: "runs" | "events" | "schedules"
 }) {
   const { href } = useScreen()

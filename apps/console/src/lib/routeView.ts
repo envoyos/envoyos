@@ -8,8 +8,26 @@ import { installation } from "@envoyos/react/Branding"
 import { Option, Schema } from "effect"
 
 import { type Page, pages } from "../features/shell/model/pages.ts"
-import type { ConsoleContext } from "../routes/__root.tsx"
-import type { View } from "./records.ts"
+
+/**
+ * Scope window and cursor to the current route.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface View {
+  readonly page: Page
+  readonly since: "5m" | "15m" | "1h" | "6h" | "24h"
+  readonly id: string
+  readonly before: string
+  readonly area?: "domains" | "delivery"
+  readonly inbox?: "unread" | "count"
+  readonly journalGeneration?: number
+  readonly trace?: string
+  readonly level?: "error" | "warning" | "info"
+  readonly app?: string
+  readonly mode: "all" | "slow" | "failures" | "slow,failures"
+}
 
 /**
  * Supported telemetry windows.
@@ -29,6 +47,12 @@ export function windowOf(since: unknown): View["since"] {
   return windows.find((value) => value === since) ?? installation?.defaults?.timeRange ?? "1h"
 }
 
+/**
+ * Pages whose rows open no record of their own, so `?id=` selects nothing.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
 export const collectionOnly = new Set<Page>([
   "automations",
   "inbox",
@@ -100,34 +124,4 @@ export function parseRoute(current: string, page: Page) {
     mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"
   }
   return { url, params, page, name, Icon, view }
-}
-
-/**
- * Load runs directly even when they have left the recent list.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export function listView(view: View): View {
-  // Usage filters the same daily totals and requests locally across applications.
-  if (view.page === "usage") {
-    const { app: _app, ...usage } = view
-    return usage
-  }
-  return { ...view, id: view.page === "traces" || view.page === "runs" ? view.id : "" }
-}
-
-/**
- * Start the screen atom in the grant registry without blocking navigation.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export function preloadView(page: Page) {
-  return ({ context, location }: { context: ConsoleContext; location: { href: string } }) => {
-    const { view } = parseRoute(location.href, page)
-    const { operator } = context
-
-    operator.runtime.registry.get(operator.list(listView(view)).atom)
-  }
 }

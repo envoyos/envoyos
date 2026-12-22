@@ -7,7 +7,7 @@ import { FilterMenu } from "@envoyos/ui/filter-menu"
 
 import { renderFilterValue } from "../../../components/ViewMenu.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
-import type { View } from "../../../lib/records.ts"
+import type { View } from "../../../lib/routeView.ts"
 
 const modes = { slow: "Slow", failures: "Failed" }
 const allApps = "All applications"

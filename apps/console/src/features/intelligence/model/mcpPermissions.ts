@@ -8,10 +8,10 @@ import type { mcpRegistration } from "@envoyos/protocol/Mcp"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Option, Schema } from "effect"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import type { AgentBinding } from "./agentAccess.ts"
 
-type Operation = typeof mcpRegistration.Type["grants"][number]
+type McpGrant = typeof mcpRegistration.Type["grants"][number]
 
 const bindingId = Schema.decodeUnknownOption(BindingId)
 
@@ -36,7 +36,7 @@ export function connectedPermissions(rows: ReadonlyArray<AgentBinding>) {
       onNone: () => [],
       onSome: (binding) =>
         operations.map((operation) => {
-          const grant: Operation = { app, binding, revision, target, operation }
+          const grant: McpGrant = { app, binding, revision, target, operation }
 
           return { key: JSON.stringify([binding, revision, target, operation]), grant, title: humanize(operation) }
         })

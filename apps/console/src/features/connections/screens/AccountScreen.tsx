@@ -11,7 +11,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
 import { bindingsAtom } from "../atoms/bindings.ts"
 import { AccountActions } from "../components/AccountActions.tsx"

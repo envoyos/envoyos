@@ -7,11 +7,11 @@ import { Button } from "@envoyos/ui/button"
 import { type ReactNode, useState } from "react"
 
 import { ResourceList } from "../../../components/ResourceList.tsx"
-import type { Entry } from "../../../lib/records.ts"
+import type { DisplayRecord } from "../../../lib/displayRecord.ts"
 import { groupCounts } from "../model/accessGroups.ts"
 
 /** @internal */
-export function AccessList<Row extends Entry & { readonly id: string }>(
+export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
   { rows, next, selected, properties, inspector, group, children, toolbar, label }: {
     rows: ReadonlyArray<Row>
     next: string | null

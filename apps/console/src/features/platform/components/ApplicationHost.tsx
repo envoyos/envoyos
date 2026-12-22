@@ -19,7 +19,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { applicationsAtom } from "../atoms/applications.ts"
 import { hostStatusAtom, manageHost } from "../atoms/host.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
@@ -34,7 +34,7 @@ type App = typeof Managed.Type
 type Plan = typeof Review.Type
 type Command = typeof Request.Type
 type Send = (request: Command) => void
-type Operation = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline">
+type HostAction = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline">
 const labels = {
   start: "Start",
   stop: "Pause",
@@ -50,7 +50,7 @@ const labels = {
 
 function ActionDialog({ app, action, send, disabled, close }: {
   app: App
-  action: Operation
+  action: HostAction
   send: Send
   disabled: boolean
   close: () => void
@@ -146,10 +146,10 @@ function ActionDialog({ app, action, send, disabled, close }: {
 
 function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boolean }) {
   const { operator } = useScreen()
-  const [action, choose] = useState<Operation>()
+  const [action, choose] = useState<HostAction>()
   const { id, slug, status } = app
 
-  const actions: Array<Operation> = status === "removed"
+  const actions: Array<HostAction> = status === "removed"
     ? ["export", "purge"]
     : status === "disabled"
     ? ["enable", "export", "remove"]

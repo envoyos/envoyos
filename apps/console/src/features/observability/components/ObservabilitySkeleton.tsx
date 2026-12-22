@@ -1,12 +1,20 @@
 /**
- * The pending state of the observability pages. Route `pendingComponent`s are not code-split, so this module stays
- * light.
+ * The observability pages' loading state. Route `pendingComponent`s are not code-split, so this module stays light.
  * @stability unstable
  * @since 0.0.1
  */
 import { useParams } from "@tanstack/react-router"
 
-import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
+import type { Page } from "../../shell/model/pages.ts"
+import { MetricCards, SignalCharts } from "./SignalSkeletons.tsx"
+
+// Metrics and Errors open on reading cards. Metrics adds its charts.
+const cards: Partial<Record<Page, { readonly metrics: boolean }>> = {
+  metrics: { metrics: true },
+  errors: { metrics: false }
+}
 
 /**
  * The page skeleton, or the trace skeleton when the URL opens one trace.
@@ -16,6 +24,11 @@ import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
  */
 export function ObservabilitySkeleton() {
   const { traceId } = useParams({ strict: false })
+  const { view: { page }, name } = useScreen()
 
-  return <PageSkeleton detail={!!traceId} />
+  const card = cards[page]
+
+  if (card) return <MetricCards metrics={card.metrics} name={name} />
+
+  return <ListSkeleton above={!traceId && <SignalCharts />} />
 }

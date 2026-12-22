@@ -6,7 +6,8 @@
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display, recordName } from "../../../lib/records.ts"
+import { recordName } from "../../../lib/displayRecord.ts"
+import { display } from "../../../lib/displayValue.ts"
 import type { Run } from "../model/run.ts"
 import { RunActions } from "./RunActions.tsx"
 

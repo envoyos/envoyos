@@ -9,8 +9,7 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { pageSizes } from "../../../lib/records.ts"
+import { previewPageSizes, previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
 import { Delivery, Event, type EventsPage } from "../model/event.ts"
 
 const decodeEvents = Schema.decodeUnknownEffect(Schema.Array(Event))
@@ -36,7 +35,7 @@ export const eventsAtom = Atom.family((before: string) =>
         // The fixture world slices pages by count, so a full page stands for a following one.
         Effect.map((items) => ({
           items,
-          next: items.length === pageSizes.events ? items[items.length - 1]!.id : null
+          next: items.length === previewPageSizes.events ? items[items.length - 1]!.id : null
         }))
       )
   )

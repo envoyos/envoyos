@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import type { Share } from "./access.ts"
 
 function scope(share: Share) {

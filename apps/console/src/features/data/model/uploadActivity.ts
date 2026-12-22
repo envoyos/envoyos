@@ -5,7 +5,7 @@
  */
 import type { UploadActivity } from "@envoyos/api/Dashboard"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 /**
  * One transfer or processing job.

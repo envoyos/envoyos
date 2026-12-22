@@ -5,7 +5,7 @@ import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import type { Dashboard } from "../../features/observability/model/dashboard.ts"
 import { installationRow } from "../../features/platform/model/installation.ts"
-import type { Entry } from "../../lib/records.ts"
+import type { DisplayRecord } from "../../lib/displayRecord.ts"
 
 /** @internal */
 export const hostDefaults: typeof HostProviders.Type = {
@@ -113,9 +113,9 @@ export function previewInstallations(now: number) {
 
 /** @internal */
 export function previewInstallationAction(
-  fixtures: { applications: Array<Entry>; guests: Array<Entry> },
+  fixtures: { applications: Array<DisplayRecord>; guests: Array<DisplayRecord> },
   action: "simulateAccess" | "changeInstallation" | "inviteGuest",
-  row: Entry
+  row: DisplayRecord
 ) {
   const index = fixtures.applications.findIndex((item) =>
     Schema.is(Installed)(item.installation) && item.installation.id === row.id

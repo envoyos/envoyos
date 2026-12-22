@@ -14,7 +14,7 @@ import { parseRoute } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/database")({
-  staticData: { page: "database", detailPage: false, ownsData: true },
+  staticData: { page: "database", detailPage: false },
   loader: ({ context, location }) =>
     preload(context.registry, databaseAtom(parseRoute(location.href, "database").view.since)),
   pendingComponent: DataPending,

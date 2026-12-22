@@ -7,10 +7,10 @@ import { type Address, type DomainStatus, hostsFor, pendingDomain, recordsFor } 
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 
 import type { DomainPreview } from "../../features/settings/model/domain.ts"
-import type { Entry } from "../../lib/records.ts"
+import type { DisplayRecord } from "../../lib/displayRecord.ts"
 
 /** @internal */
-export function domainPreview(apps: ReadonlyArray<Entry>): DomainPreview {
+export function domainPreview(apps: ReadonlyArray<DisplayRecord>): DomainPreview {
   let current: Address = {
     domain: "example.com",
     subdomain: true,

@@ -8,7 +8,8 @@ import { useState } from "react"
 
 import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
 
-import { display, title } from "../../../lib/records.ts"
+import { title } from "../../../lib/displayRecord.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { outcome } from "../model/outcome.ts"
 import type { Signal, Signals } from "../model/signal.ts"
 import { SpanInspector } from "./SpanInspector.tsx"

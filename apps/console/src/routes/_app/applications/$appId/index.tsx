@@ -17,7 +17,7 @@ import { preload } from "../../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/applications/$appId/")({
-  staticData: { page: "applications", ownsData: true },
+  staticData: { page: "applications", detailPage: true },
   loader: ({ context }) => preload(context.registry, applicationsAtom),
   errorComponent: RouteFailure,
   component: ApplicationOverviewTab

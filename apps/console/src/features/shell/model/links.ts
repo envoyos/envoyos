@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { View } from "../../../lib/records.ts"
+import type { View } from "../../../lib/routeView.ts"
 import type { Page } from "./pages.ts"
 import { sectionOf } from "./sidebar.ts"
 

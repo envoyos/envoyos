@@ -29,7 +29,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { controlFlow, flowInputAtom, flowReceiptsAtom, flowsAtom, saveFlow } from "../atoms/flows.ts"
 import { flowForm, type FlowFormValues, type FlowSchedule } from "../model/flowForm.ts"
 

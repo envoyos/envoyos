@@ -23,7 +23,7 @@ import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { ProviderSettings } from "../../platform/components/ProviderSettings.tsx"
 import type { ServiceCheck } from "../atoms/services.ts"
 import { RuntimeSettingsForm } from "../model/hostSettingsForm.ts"

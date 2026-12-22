@@ -12,7 +12,7 @@ import { preload } from "../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/agent-runs/$runId")({
-  staticData: { page: "agent-runs", detailPage: true, ownsData: true },
+  staticData: { page: "agent-runs", detailPage: true },
   loader: ({ context, params }) => preload(context.registry, agentRunsAtom, agentRunAtom(params.runId)),
   errorComponent: RouteFailure,
   component: AgentRunScreen

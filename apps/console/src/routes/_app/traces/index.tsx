@@ -13,7 +13,7 @@ import { parseRoute } from "../../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/traces/")({
-  staticData: { page: "traces", ownsData: true },
+  staticData: { page: "traces" },
   loaderDeps: ({ search }) => ({ search }),
   loader: ({ context, location }) => preload(context.registry, tracesAtom(parseRoute(location.href, "traces").view)),
   pendingComponent: ObservabilitySkeleton,

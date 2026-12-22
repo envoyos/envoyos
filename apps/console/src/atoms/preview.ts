@@ -7,20 +7,133 @@ import { Unavailable } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { type AsyncResult, Atom } from "effect/reactivity"
 
-import type { Change } from "../lib/recordActions.ts"
-import type { Entry, View } from "../lib/records.ts"
-import type { Operation } from "./operation.ts"
+import type { Page } from "../features/shell/model/pages.ts"
+import type { DisplayRecord } from "../lib/displayRecord.ts"
+import type { View } from "../lib/routeView.ts"
 
 /**
- * The preview world's reads and writes, as the legacy page projections see them.
+ * The simulated writes the preview world answers.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type PreviewAction =
+  | "changeRule"
+  | "inviteGuest"
+  | "changeInstallation"
+  | "simulateAccess"
+  | "installationChange"
+  | "setCapability"
+  | "setSchedule"
+  | "quota"
+  | "changeRetention"
+  | "retry"
+  | "retryStep"
+  | "confirmStep"
+  | "cancelWorkflow"
+  | "cancel"
+  | "pause"
+  | "resume"
+  | "trigger"
+  | "workerPolicy"
+  | "drain"
+  | "enable"
+  | "approve"
+  | "reject"
+  | "read"
+  | "readAll"
+  | "test"
+  | "reconnect"
+  | "disconnect"
+  | "saveToken"
+  | "connectPosthog"
+  | "connectWorkspace"
+  | "connectGoogle"
+  | "setupAccount"
+  | "denySetup"
+  | "assignBinding"
+  | "runTool"
+  | "discoverApi"
+  | "authorizeApi"
+  | "importOpenApi"
+  | "proposeTools"
+  | "publishTools"
+  | "saveFlow"
+  | "controlFlow"
+  | "resumeTool"
+  | "previewOperation"
+  | "reviewOperation"
+  | "decideOperation"
+  | "discoverTargets"
+  | "addWebhook"
+  | "rotateWebhook"
+  | "changeWebhook"
+  | "unbind"
+  | "revoke"
+  | "unpublish"
+  | "confirm"
+  | "disableGuest"
+  | "narrow"
+  | "reset"
+  | "remove"
+  | "close"
+  | "addConnection"
+  | "updateConnection"
+  | "testConnection"
+  | "testModel"
+  | "checkTelegram"
+  | "testNotification"
+  | "saveProfile"
+  | "assignRole"
+  | "consentMcp"
+  | "revokeClient"
+  | "stop"
+  | "saveAgent"
+  | "revokeAgent"
+  | "pauseAgents"
+  | "settle"
+  | "inviteTelegram"
+  | "disable"
+  | "previewReplay"
+  | "replay"
+  | "redeliver"
+  | "quiet"
+  | "clear"
+  | "budget"
+  | "removeBudget"
+  | "rebuild"
+
+/**
+ * One simulated write: the record fields in `row`, its id in `params`, and the operator's input in `value`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface PreviewChange {
+  readonly row: DisplayRecord
+  readonly params: { readonly id: string }
+  readonly key: string
+  readonly value: string
+}
+
+/**
+ * Apply one simulated write to the preview world.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type PreviewWrite = (input: PreviewChange, get: Atom.FnContext) => Effect.Effect<unknown, unknown>
+
+/**
+ * The preview world's reads and writes, keyed by the route view each fixture was written for.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface PreviewSource {
-  readonly list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
-  readonly detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
-  readonly write: (action: Change["action"]) => Operation
+  readonly list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<DisplayRecord>, unknown>
+  readonly detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<DisplayRecord>, unknown>
+  readonly write: (action: PreviewAction) => PreviewWrite
 }
 
 /**
@@ -100,7 +213,25 @@ export function previewWrite<I, A, E>(
 }
 
 /**
- * The legacy view a preview fixture reads for one page.
+ * The page size of each preview fixture that pages with a cursor. A full page stands for a following one.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const previewPageSizes: Partial<Record<Page, number>> = {
+  activity: 100,
+  events: 100,
+  audit: 50,
+  inbox: 50,
+  devices: 50,
+  guests: 50,
+  credentials: 50,
+  shares: 50,
+  sessions: 50
+}
+
+/**
+ * The route view a preview fixture reads for one page.
  * @stability unstable
  * @category constructors
  * @since 0.0.1

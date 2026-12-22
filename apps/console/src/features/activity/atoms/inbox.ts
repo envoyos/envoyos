@@ -9,8 +9,7 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { pageSizes } from "../../../lib/records.ts"
+import { previewPageSizes, previewQuery, previewView, previewWrite } from "../../../atoms/preview.ts"
 import { Delivery, type Folder, type InboxPage, Notice } from "../model/notice.ts"
 
 const decodeNotices = Schema.decodeUnknownEffect(Schema.Array(Notice))
@@ -42,7 +41,7 @@ const folderAtom = Atom.family((folder: Folder) =>
             // The fixture world slices pages by count, so a full page stands for a following one.
             Effect.map((items) => ({
               items,
-              next: items.length === pageSizes.inbox ? items[items.length - 1]!.id : null
+              next: items.length === previewPageSizes.inbox ? items[items.length - 1]!.id : null
             }))
           )
     )

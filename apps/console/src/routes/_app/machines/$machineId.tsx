@@ -12,7 +12,7 @@ import { preload } from "../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/machines/$machineId")({
-  staticData: { page: "machines", detailPage: true, ownsData: true },
+  staticData: { page: "machines", detailPage: true },
   loader: ({ context, params }) => preload(context.registry, machinesAtom, machineAtom(params.machineId)),
   errorComponent: RouteFailure,
   component: MachineScreen

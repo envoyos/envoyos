@@ -21,9 +21,12 @@ export function getRouter(context: ConsoleContext) {
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     page?: Page
+    /** The route shows one record, named by the URL's record ID. */
     detailPage?: boolean
-    /** The route preloads its own atoms and renders its own states, so the shell reads no page data. Until 12.15. */
-    ownsData?: boolean
+    /** A detail route's header shows the record ID itself, for records without a name such as a trace. */
+    recordHeading?: boolean
+    /** A detail route's document title, in place of the page name. */
+    title?: string
   }
 
   interface Register {

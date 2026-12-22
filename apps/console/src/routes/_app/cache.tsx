@@ -13,7 +13,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/cache")({
-  staticData: { page: "cache", detailPage: false, ownsData: true },
+  staticData: { page: "cache", detailPage: false },
   loader: ({ context }) => preload(context.registry, cacheAtom),
   pendingComponent: DataPending,
   errorComponent: RouteFailure,

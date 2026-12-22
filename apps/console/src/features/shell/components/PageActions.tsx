@@ -13,7 +13,7 @@ export function PageActions({ collapsed, search, refresh, update }: {
   refresh: () => void
   update: (key: string, value: string) => void
 }) {
-  const { operator, view, selected } = useScreen()
+  const { view } = useScreen()
   const { page, id, since } = view
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
@@ -30,10 +30,7 @@ export function PageActions({ collapsed, search, refresh, update }: {
       )}
       <IconButton
         aria-label="Refresh"
-        onClick={() => {
-          refresh()
-          if (selected && operator.preview) operator.detail(view).invalidate()
-        }}
+        onClick={refresh}
       >
         <RefreshCwIcon size={14} />
       </IconButton>

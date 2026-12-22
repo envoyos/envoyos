@@ -1,6 +1,3 @@
-import { EnvoyosApiClient } from "@envoyos/client/Atoms"
-import type { filterRequest } from "@envoyos/protocol/Filters"
-import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -14,16 +11,13 @@ import {
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
-import { Atom } from "effect/reactivity"
 import { useState } from "react"
+
+import { suggestFilters } from "../atoms/filterSuggestion.ts"
 import { useScreen } from "../hooks/useScreen.ts"
+import { useWrite } from "../hooks/useWrite.ts"
 import { type Column, type Conditions, periods } from "../lib/collection.ts"
 import { failureTag } from "../lib/failureMessage.ts"
-
-const endpoint = EnvoyosApiClient.mutation("intelligence", "filters").pipe(Atom.setIdleTTL(0))
-const suggest = Atom.fn<{ payload: typeof filterRequest.Type }>()((input, get) => get.setResult(endpoint, input)).pipe(
-  Atom.setIdleTTL(0)
-)
 
 function previewRules(question: string, columns: Array<Column>): Conditions {
   const words = question.toLowerCase().split(/\W+/)
@@ -72,7 +66,7 @@ export function AiFilter(
   const { operator } = useScreen()
   const [question, edit] = useState("")
   const [sample, setSample] = useState<Conditions>()
-  const { result, submit } = useMutation({ registry: operator.runtime.registry, atom: suggest })
+  const { result, submit, reset } = useWrite(suggestFilters)
   const source = operator.preview ? sample : result._tag === "Success" ? result.value : undefined
   const next = source && normalize(source, columns)
   const error = failureTag(result)
@@ -98,13 +92,11 @@ export function AiFilter(
               setSample(previewRules(question, columns))
               return
             }
-            submit({
-              payload: {
-                key: crypto.randomUUID(),
-                question: question.trim(),
-                fields: columns.map((c) => c.field),
-                dates: columns.filter((c) => c.date).map((c) => c.field)
-              }
+            void submit({
+              key: crypto.randomUUID(),
+              question: question.trim(),
+              fields: columns.map((c) => c.field),
+              dates: columns.filter((c) => c.date).map((c) => c.field)
             })
           }}
         >
@@ -125,7 +117,7 @@ export function AiFilter(
               onChange={(e) => {
                 edit(e.target.value)
                 setSample(undefined)
-                operator.runtime.registry.set(suggest, Atom.Reset)
+                reset()
               }}
             />
             {result.waiting && (

@@ -13,7 +13,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/audit")({
-  staticData: { page: "audit", detailPage: true, ownsData: true },
+  staticData: { page: "audit", detailPage: true },
   loaderDeps: ({ search }) => ({ before: String(Reflect.get(search, "before") ?? "") }),
   loader: ({ context, deps }) => preload(context.registry, auditAtom(deps.before)),
   pendingComponent: AccessSkeleton,

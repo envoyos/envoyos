@@ -12,7 +12,7 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { installationHistoryAtom } from "../atoms/installations.ts"
 
 function HistoryList({ history, slug }: { history: typeof History.Type; slug: string }) {

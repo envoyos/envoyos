@@ -14,7 +14,7 @@ import {
 import { toolSources } from "@envoyos/protocol/ToolSources"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import type { Entry } from "../../lib/records.ts"
+import type { DisplayRecord } from "../../lib/displayRecord.ts"
 import type { createWorld } from "./console.ts"
 import { fingerprint, verifyPublisher } from "./publisher.ts"
 import { builtIn, toolRuns } from "./toolRuns.ts"
@@ -108,7 +108,7 @@ export function toolPreview(fixtures: ReturnType<typeof createWorld>["fixtures"]
     ),
     change: (
       action: string,
-      row: Entry,
+      row: DisplayRecord,
       value: string,
       get: Atom.FnContext
     ): Effect.Effect<unknown, unknown> | undefined => {

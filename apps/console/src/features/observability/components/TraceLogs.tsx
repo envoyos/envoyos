@@ -11,7 +11,7 @@ import { AsyncResult } from "effect/reactivity"
 
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { logsAtom } from "../atoms/logs.ts"
 import type { Signal } from "../model/signal.ts"
 

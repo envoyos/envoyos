@@ -70,7 +70,9 @@ import {
   raw,
   ruleSet
 } from "../lib/collection.ts"
-import { type Entry, humanize, keyOf, pageSizes, recordName, title, type View } from "../lib/records.ts"
+import { type DisplayRecord, recordName, title } from "../lib/displayRecord.ts"
+import { humanize } from "../lib/humanize.ts"
+import type { View } from "../lib/routeView.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { DisplayOptions, tableDefaults } from "./DisplayOptions.tsx"
@@ -186,14 +188,14 @@ export function Collection(
     toolbar?: ReactNode
     /** A chart above the list that filters it, such as runs by status. */
     summary?: (filters: { conditions: Conditions; change: (next: Conditions) => void }) => ReactNode
-    /** The server's cursor for the following page. Without it, a full page stands for a following one. */
+    /** The server's cursor for the following page. Without it, the list shows no next page link. */
     next?: string | null | undefined
     search?: { value: string; change: (term: string) => void }
-    children?: ((records: ReadonlyArray<Entry>) => ReactNode) | undefined
+    children?: ((records: ReadonlyArray<DisplayRecord>) => ReactNode) | undefined
     range?: readonly [number, number] | undefined
     clearRange?: () => void
     view: View
-    rows: ReadonlyArray<Entry>
+    rows: ReadonlyArray<DisplayRecord>
     href: Link
     name: string
   }
@@ -288,7 +290,6 @@ export function Collection(
   const customTable = active.layout === "Table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
   const filtered = range || term || conditions.rules.length > 0
   const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
-  const following = next === undefined ? rows.length === pageSizes[page] && keyOf(rows[rows.length - 1]!) : next
   const Artwork = artwork[page]
 
   return (
@@ -365,10 +366,10 @@ export function Collection(
               )}
             {!spans && records.length > limit
               ? <Button variant="ghost" onClick={() => setLimit(limit + 50)}>Show more</Button>
-              : following && (
+              : next && (
                 <a
                   className="block text-xs py-3 px-[22px] wrap-anywhere text-fg-muted"
-                  href={href(page, "", following)}
+                  href={href(page, "", next)}
                 >
                   Next page →
                 </a>

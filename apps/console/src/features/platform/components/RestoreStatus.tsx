@@ -8,7 +8,7 @@ import { Button } from "@envoyos/ui/button"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 type Receipt = typeof RestoreReceipt.Type
 

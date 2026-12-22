@@ -64,7 +64,7 @@ function Semantic({ models }: { models: ReadonlyArray<Model> }) {
 }
 
 function Models({ source }: { source: SearchModelSource }) {
-  const { operator, pending } = useScreen()
+  const { operator } = useScreen()
   const registry = operator.runtime.registry
   const { result, refresh } = useQuery({
     atom: source.models,
@@ -75,7 +75,7 @@ function Models({ source }: { source: SearchModelSource }) {
   })
   const models = result._tag === "Success" ? result.value : []
 
-  if (pending || result._tag === "Initial") return <ModelsLayout models={sample} source={source} />
+  if (result._tag === "Initial") return <ModelsLayout models={sample} source={source} />
   if (result._tag === "Failure" && !models.length) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-xs">

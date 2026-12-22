@@ -19,8 +19,14 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import { previewQuery, type PreviewSource, previewView, previewWrite } from "../../../atoms/preview.ts"
-import { pageSizes, type View } from "../../../lib/records.ts"
+import {
+  previewPageSizes,
+  previewQuery,
+  type PreviewSource,
+  previewView,
+  previewWrite
+} from "../../../atoms/preview.ts"
+import type { View } from "../../../lib/routeView.ts"
 
 // Preview writes change the fixtures in place, so each list reads this revision and rebuilds after a write.
 const previewRevision = Atom.make(0)
@@ -37,7 +43,7 @@ function previewPage<Row extends Schema.Top & Schema.Decoder<unknown>>(
 
     return preview.list({ ...previewView(page), before }, get).pipe(
       Effect.flatMap((items) =>
-        decode({ items, next: items.length === pageSizes[page] ? items.at(-1)?.id ?? null : null })
+        decode({ items, next: items.length === previewPageSizes[page] ? items.at(-1)?.id ?? null : null })
       )
     )
   }

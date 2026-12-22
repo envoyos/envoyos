@@ -8,68 +8,35 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import type { HostStatus } from "@envoyos/protocol/Agent"
 import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
-import { Cause, Data, Effect } from "effect"
-import { AsyncResult, Atom } from "effect/reactivity"
 
-import { inspect } from "../atoms/details.ts"
-import type { Operation } from "../atoms/operation.ts"
-import { queries } from "../atoms/pages.ts"
-import { previewSourceAtom } from "../atoms/preview.ts"
+import { type PreviewSource, previewSourceAtom } from "../atoms/preview.ts"
 import type { registrationsAtom } from "../features/connections/atoms/accounts.ts"
 import type { flowInputAtom, flowsAtom } from "../features/connections/atoms/flows.ts"
 import type { toolPackagesAtom, toolSchemaAtom } from "../features/connections/atoms/tools.ts"
 import type { SearchModelSource } from "../features/data/atoms/searchModels.ts"
 import type { DomainPreview } from "../features/settings/model/domain.ts"
-import type { Change } from "./recordActions.ts"
-import type { Entry, View } from "./records.ts"
 
-class RouteKey extends Data.Class<View> {}
-
-const tracked = new Set<PropertyKey>(["get", "result", "resultOnce", "once"])
-
-// Every method runs on the real context, so finalizers and dependencies stay with the projection's build.
-function trackReads(get: Atom.AtomContext, reads: Set<Atom.Atom<any>>): Atom.AtomContext {
-  return new Proxy(get, {
-    apply: (_target, _this, [atom]: [Atom.Atom<unknown>]) => {
-      reads.add(atom)
-      return get(atom)
-    },
-    get: (_target, key) => {
-      const value = Reflect.get(get, key)
-      if (typeof value !== "function") return value
-      if (!tracked.has(key)) return value.bind(get)
-
-      return (atom: Atom.Atom<unknown>, ...rest: Array<unknown>) => {
-        reads.add(atom)
-        return value.call(get, atom, ...rest)
-      }
+// A live source carries the connection. A preview source carries the fixture reads instead.
+type Source =
+  | { readonly connection: { readonly origin: string; readonly csrf: string } }
+  | PreviewSource & {
+    readonly connection?: undefined
+    readonly toolPreview?: {
+      flows: typeof flowsAtom
+      releases: typeof toolPackagesAtom
+      input: typeof flowInputAtom
+      schema: typeof toolSchemaAtom
+      registrations: typeof registrationsAtom
     }
-  })
-}
-
-interface Source {
-  toolPreview?: {
-    flows: typeof flowsAtom
-    releases: typeof toolPackagesAtom
-    input: typeof flowInputAtom
-    schema: typeof toolSchemaAtom
-    registrations: typeof registrationsAtom
+    readonly settingsPreview?: {
+      connected: boolean
+      domain: DomainPreview
+      current: typeof HostProviders.Type
+      apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
+    }
+    readonly searchPreview?: SearchModelSource
+    readonly hostPreview?: () => typeof HostStatus.Type
   }
-  settingsPreview?: {
-    connected: boolean
-    domain: DomainPreview
-    current: typeof HostProviders.Type
-    apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
-  }
-  searchPreview?: SearchModelSource
-  hostPreview?: () => typeof HostStatus.Type
-  list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
-  detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
-  write: (action: Change["action"]) => Operation
-  connection?: { origin: string; csrf: string }
-}
-
-const idleAtom = Atom.make(AsyncResult.success<ReadonlyArray<Entry>>([]))
 
 /**
  * Keep preview state and authenticated queries in separate registries.
@@ -81,77 +48,22 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   const runtime = createRuntime({ app: "system", principal, grantRevision })
   const { registry } = runtime
 
-  if (source.connection) registry.set(apiConnectionAtom, { ...source.connection, onUnauthorized: runtime.revoke })
-  else registry.set(previewSourceAtom, source)
-
-  function collection(resource: string, read: Source["list"]) {
-    const family = Atom.family((view: View) => {
-      // A projection reads endpoint atoms through `get`, and refreshing the projection alone would reuse their
-      // cached results. Refresh the read-only atoms the last build read, so Refresh and Retry refetch only this
-      // page's endpoints. Writable atoms hold local state, which a refresh would reset.
-      const reads = new Set<Atom.Atom<any>>()
-      const projection = Atom.make((get) => {
-        reads.clear()
-
-        return read(view, source.connection ? trackReads(get, reads) : get)
-      })
-
-      return Atom.readable((get) => get(projection), (refresh) => {
-        for (const atom of reads) {
-          if (!Atom.isWritable(atom)) refresh(atom)
-        }
-        refresh(projection)
-      })
-    })
-
-    return (view: View) => {
-      const atom = family(new RouteKey(view))
-
-      return {
-        registry,
-        atom,
-        app: "system",
-        resource,
-        invalidate() {
-          registry.refresh(atom)
-        }
-      }
-    }
+  if (source.connection) {
+    registry.set(apiConnectionAtom, { ...source.connection, onUnauthorized: runtime.revoke })
+  } else {
+    registry.set(previewSourceAtom, source)
   }
 
-  const commandAtom = Atom.family((action: Change["action"]) => {
-    const write = source.write(action)
-
-    return Atom.fn<Omit<Change, "action">>()((input, get) =>
-      write({ ...input, params: { id: String(input.row.id) } }, get)
-    ).pipe(Atom.setIdleTTL(0))
-  })
-
-  const list = collection("pages", source.list)
-
-  function command(action: Change["action"]) {
-    return { registry, atom: commandAtom(action) }
-  }
+  const preview = source.connection ? undefined : source
 
   return {
     runtime,
-    command,
     origin: source.connection?.origin,
     preview: !source.connection,
-    toolPreview: source.toolPreview,
-    settingsPreview: source.settingsPreview,
-    searchPreview: source.searchPreview,
-    hostPreview: source.hostPreview,
-    list,
-    detail: collection("details", source.detail),
-    // The shell reads this on routes that own their data, so it subscribes to no page projection.
-    idle: {
-      registry,
-      atom: idleAtom,
-      app: "system",
-      resource: "idle",
-      invalidate() {}
-    }
+    toolPreview: preview?.toolPreview,
+    settingsPreview: preview?.settingsPreview,
+    searchPreview: preview?.searchPreview,
+    hostPreview: preview?.hostPreview
   }
 }
 
@@ -162,20 +74,5 @@ export function bind(principal: string, grantRevision: string, source: Source) {
  * @since 0.0.1
  */
 export function connect(origin: string, { actor, csrf, revision }: SystemBootstrap) {
-  return bind(actor.id, revision, {
-    connection: { origin, csrf },
-    list: (view, get) => queries[view.page]?.(view, get) ?? Effect.succeed([]),
-    detail: inspect,
-    write: (action) => (input, get) =>
-      Effect.tryPromise(() => import("../atoms/commands.ts")).pipe(
-        Effect.flatMap(({ commands }) => {
-          const operation = commands[action]
-
-          // A feature that owns its writes never routes them here, so a missing action is a Console bug.
-          return operation
-            ? operation(input, get)
-            : Effect.die(new Cause.IllegalArgumentError("No shared operation for " + action))
-        })
-      )
-  })
+  return bind(actor.id, revision, { connection: { origin, csrf } })
 }

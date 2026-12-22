@@ -9,12 +9,12 @@ import { Effect, Result, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { previewQuery, previewView } from "../../../atoms/preview.ts"
-import { sampleAtom } from "../../../atoms/samples.ts"
 import { installedAtom } from "../../platform/atoms/applications.ts"
 import { appMetricsPage, type MetricsPage, workspaceMetrics } from "../model/metricsPage.ts"
 import type { Signals } from "../model/signal.ts"
 import { deliveryAtom } from "./delivery.ts"
 import { logsAtom } from "./logs.ts"
+import { sampleAtom } from "./samples.ts"
 import { fromSources } from "./sources.ts"
 import { tracesAtom } from "./traces.ts"
 

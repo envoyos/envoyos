@@ -5,7 +5,7 @@
  */
 import { useState } from "react"
 
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { distribution } from "../model/distribution.ts"
 import type { Signals } from "../model/signal.ts"
 

@@ -14,7 +14,7 @@ import { useHotkey } from "@tanstack/react-hotkeys"
 import { type ReactNode, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useScreen } from "../hooks/useScreen.ts"
 import type { Column } from "../lib/collection.ts"
-import { type Entry, keyedRows, recordName } from "../lib/records.ts"
+import { type DisplayRecord, keyedRows, recordName } from "../lib/displayRecord.ts"
 import { calendar, type Scale, scales } from "../lib/timeline.ts"
 
 const stamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
@@ -61,10 +61,10 @@ function ScaleMenu({ scale, change }: { scale: Scale; change: (next: Scale) => v
  * @since 0.0.1
  */
 export function RecordTimeline({ rows, field, heading, details, showApp }: {
-  rows: ReadonlyArray<Entry>
+  rows: ReadonlyArray<DisplayRecord>
   field: Column
-  heading: (row: Entry) => ReactNode
-  details: (row: Entry) => ReactNode
+  heading: (row: DisplayRecord) => ReactNode
+  details: (row: DisplayRecord) => ReactNode
   showApp: boolean
 }) {
   const { view } = useScreen()

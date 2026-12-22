@@ -13,7 +13,7 @@ import { parseRoute } from "../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/infrastructure")({
-  staticData: { page: "infrastructure", ownsData: true },
+  staticData: { page: "infrastructure" },
   loader: ({ context, location }) =>
     preload(context.registry, infrastructureAtom(parseRoute(location.href, "infrastructure").view.since)),
   pendingComponent: InfrastructureSkeleton,

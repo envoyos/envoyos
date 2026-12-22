@@ -8,7 +8,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { recordName } from "../../../lib/records.ts"
+import { recordName } from "../../../lib/displayRecord.ts"
 import { pauseSchedule, resumeSchedule, triggerSchedule } from "../atoms/schedules.ts"
 import type { Schedule } from "../model/schedule.ts"
 import { scheduleActions } from "../model/scheduleActions.ts"

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { StatusValue } from "../../../components/Status.tsx"
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { measurement, metricLabel, type Reading } from "../model/measurements.ts"
 
 /**

@@ -12,7 +12,8 @@ import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx
 import { ApplicationRow } from "../features/platform/model/application.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
-import { type Entry, humanize, keyedRows, keyOf, recordName, state, title } from "../lib/records.ts"
+import { type DisplayRecord, keyedRows, keyOf, recordName, state, title } from "../lib/displayRecord.ts"
+import { humanize } from "../lib/humanize.ts"
 import { collectionOnly } from "../lib/routeView.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
@@ -25,8 +26,12 @@ const decodeApplication = Schema.decodeUnknownOption(ApplicationRow)
 
 const MetricTrend = lazy(() => import("./MetricTrend.tsx").then(({ MetricTrend }) => ({ default: MetricTrend })))
 
-function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => string, empty: ReadonlyArray<string> = []) {
-  const groups = new Map<string, Array<Entry>>()
+function groupRecords(
+  rows: ReadonlyArray<DisplayRecord>,
+  keyOfRow: (row: DisplayRecord) => string,
+  empty: ReadonlyArray<string> = []
+) {
+  const groups = new Map<string, Array<DisplayRecord>>()
   for (const option of empty) groups.set(option, [])
   for (const row of rows) {
     const key = keyOfRow(row)
@@ -37,7 +42,7 @@ function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => stri
   return groups
 }
 
-function Property({ row, column }: { row: Entry; column: Column }) {
+function Property({ row, column }: { row: DisplayRecord; column: Column }) {
   const { href } = useScreen()
   const value = caption(row, column.field)
   if (column.field === "measurement") {
@@ -137,7 +142,8 @@ function Property({ row, column }: { row: Entry; column: Column }) {
 
 /** @stability unstable */
 export function RecordLayouts(
-  { rows, columns, settings, view, href }: Pick<Screen, "rows" | "view" | "href"> & {
+  { rows, columns, settings, view, href }: Pick<Screen, "view" | "href"> & {
+    rows: ReadonlyArray<DisplayRecord>
     columns: Array<Column>
     settings: Settings
   }
@@ -155,11 +161,11 @@ export function RecordLayouts(
     !rows.every((row) => raw(row, c.field) === title(row))
   )
   const target = view.page === "queues" ? "runs" : view.page
-  const link = (row: Entry) =>
+  const link = (row: DisplayRecord) =>
     target === "traces"
       ? typeof row.trace === "string" ? href("traces", row.trace) : undefined
       : href(target, keyOf(row))
-  function label(row: Entry) {
+  function label(row: DisplayRecord) {
     if (view.page === "inbox") return <Notification item={row} />
     if (view.page === "machines") {
       return (

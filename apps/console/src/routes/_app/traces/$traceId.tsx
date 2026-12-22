@@ -13,7 +13,7 @@ import { parseRoute } from "../../../lib/routeView.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/traces/$traceId")({
-  staticData: { page: "traces", ownsData: true },
+  staticData: { page: "traces", detailPage: true, recordHeading: true, title: "Trace" },
   loaderDeps: ({ search }) => ({ search }),
   loader: ({ context, location, params }) =>
     preload(context.registry, traceAtom(params.traceId)(parseRoute(location.href, "traces").view.since)),

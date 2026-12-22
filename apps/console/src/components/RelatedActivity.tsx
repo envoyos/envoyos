@@ -15,8 +15,9 @@ import { schedulesAtom } from "../features/execution/atoms/schedules.ts"
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 
 import type { Page } from "../features/shell/model/pages.ts"
-import type { bind } from "../lib/atomRegistry.ts"
-import { display, type Entry, keyOf, recordName, state, type View } from "../lib/records.ts"
+import { type DisplayRecord, keyOf, recordName, state } from "../lib/displayRecord.ts"
+import { display } from "../lib/displayValue.ts"
+import type { View } from "../lib/routeView.ts"
 import { Status } from "./Status.tsx"
 
 const sections = {
@@ -30,21 +31,19 @@ const sections = {
   events: ["Recent events", ZapIcon, "occurred"]
 } as const
 
-// Execution pages own typed reads, so their panels read the newest page from them.
-const owned: Partial<Record<keyof typeof sections, Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Entry>, unknown>>>> =
-  {
-    runs: Atom.mapResult(runsAtom(""), ({ items }) => items),
-    events: Atom.mapResult(eventsAtom(""), ({ items }) => items),
-    schedules: schedulesAtom
-  }
+// Each panel reads the newest page of its resource.
+const sources = {
+  runs: Atom.mapResult(runsAtom(""), ({ items }): ReadonlyArray<DisplayRecord> => items),
+  events: Atom.mapResult(eventsAtom(""), ({ items }): ReadonlyArray<DisplayRecord> => items),
+  schedules: schedulesAtom
+} satisfies Record<string, Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<DisplayRecord>, unknown>>>
 
 interface Props {
   label?: string
-  renderRows?: (rows: ReadonlyArray<Entry>) => ReactNode
-  match: (row: Entry) => boolean
+  renderRows?: (rows: ReadonlyArray<DisplayRecord>) => ReactNode
+  match: (row: DisplayRecord) => boolean
   view: View
   href: (page: Page, id?: string) => string
-  operator: ReturnType<typeof bind>
 }
 
 /**
@@ -54,9 +53,9 @@ interface Props {
  * @since 0.0.1
  */
 export function RelatedActivity(
-  { match, view, operator, page, href, renderRows, label }: Props & { page: keyof typeof sections }
+  { match, view, page, href, renderRows, label }: Props & { page: keyof typeof sources }
 ) {
-  const source = owned[page] ?? operator.list({ ...view, page, id: "", before: "" }).atom
+  const source = sources[page]
   const result = useAtomValue(source)
   const refresh = useAtomRefresh(source)
   const rows = result._tag === "Success" ? result.value.filter(match) : []
@@ -86,16 +85,16 @@ export function ActivityPanel({ page, href, renderRows, label: heading, loading,
   page: keyof typeof sections
   href: (page: Page, id?: string) => string
   label?: string | undefined
-  renderRows?: ((rows: ReadonlyArray<Entry>) => ReactNode) | undefined
+  renderRows?: ((rows: ReadonlyArray<DisplayRecord>) => ReactNode) | undefined
   loading: boolean
   failed: boolean
-  rows: ReadonlyArray<Entry>
+  rows: ReadonlyArray<DisplayRecord>
   retry: () => void
   id: string
 }) {
   const [defaultLabel, Icon, time] = sections[page]
   const label = heading ?? defaultLabel
-  const visible: ReadonlyArray<Entry> = loading
+  const visible: ReadonlyArray<DisplayRecord> = loading
     ? (page === "runs" ? ["Recent execution", "Scheduled execution", "Previous execution"] : ["Recent activity"])
       .map((name) => ({ name, status: "Completed", [time]: Date.now() }))
     : rows

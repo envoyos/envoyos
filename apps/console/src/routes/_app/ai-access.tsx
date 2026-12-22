@@ -14,7 +14,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/ai-access")({
-  staticData: { page: "ai-access", ownsData: true },
+  staticData: { page: "ai-access" },
   loader: ({ context }) => preload(context.registry, profilesAtom, rolesAtom, budgetsAtom),
   pendingComponent: RoleAccessSkeleton,
   errorComponent: RouteFailure,

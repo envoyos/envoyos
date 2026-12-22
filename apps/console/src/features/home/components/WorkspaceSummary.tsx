@@ -3,21 +3,23 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useQuery } from "@envoyos/react/Requests"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { AsyncResult } from "effect/reactivity"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { elapsedSeconds } from "../../../lib/elapsed.ts"
-import type { Entry } from "../../../lib/records.ts"
-import { backupReports } from "../../data/model/backupReports.ts"
+import { recoveryStatusAtom } from "../../data/atoms/recovery.ts"
+import { recoveryReports } from "../../data/model/backupReports.ts"
+import { costsAtom } from "../../intelligence/atoms/usage.ts"
 import { thirtyDayUsage } from "../../intelligence/model/spend.ts"
 import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
 
-function backup(rows: ReadonlyArray<Entry>) {
-  const snapshots = backupReports(rows).flatMap((report) => report.checks.filter((check) => check.kind === "snapshot"))
+function backup(summary: Readonly<Record<string, number>>) {
+  const snapshots = recoveryReports(summary).flatMap((report) =>
+    report.checks.filter((check) => check.kind === "snapshot")
+  )
 
   if (!snapshots.length) return "Unavailable"
 
@@ -66,14 +68,11 @@ function Summary<A>({ page, label, result, describe }: {
   )
 }
 
-const list = { since: "1h", id: "", before: "", mode: "all" } as const
-
 /** @internal */
 export function WorkspaceSummary() {
-  const { operator } = useScreen()
   const apps = useAtomValue(applicationsAtom)
-  const usage = useQuery(operator.list({ ...list, page: "usage" })).result
-  const backups = useQuery(operator.list({ ...list, page: "backups" })).result
+  const usage = useAtomValue(costsAtom(30))
+  const backups = useAtomValue(recoveryStatusAtom)
 
   return (
     <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">

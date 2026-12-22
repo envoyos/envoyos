@@ -3,28 +3,29 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useQuery } from "@envoyos/react/Requests"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { ArrowUpRight } from "@envoyos/ui/icons"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { StatusMark } from "@envoyos/ui/status"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { backupReports } from "../../data/model/backupReports.ts"
+import { recoveryStatusAtom } from "../../data/atoms/recovery.ts"
+import { recoveryReports } from "../../data/model/backupReports.ts"
 import { applicationsAtom } from "../../platform/atoms/applications.ts"
+import { infrastructureAtom } from "../../settings/atoms/services.ts"
 import { providerNeedsAttention } from "../../settings/model/providerStatus.ts"
 import { FirstRun } from "./FirstRun.tsx"
 
 /** @internal */
 export function SetupChecklist() {
-  const { operator, view, href } = useScreen()
+  const { href } = useScreen()
   const apps = useAtomValue(applicationsAtom)
   const installed = apps._tag === "Success" ? apps.value.flatMap((row) => row.installation ?? []) : []
   const ready = installed.filter((app) => app.status === "active" && app.healthy)
-  const { result: services } = useQuery(operator.list({ ...view, page: "services", id: "", before: "" }))
-  const { result: backups } = useQuery(operator.list({ ...view, page: "backups", id: "", before: "" }))
+  const services = useAtomValue(infrastructureAtom)
+  const backups = useAtomValue(recoveryStatusAtom)
   const problems = services._tag === "Success" ? services.value.filter(providerNeedsAttention) : []
-  const external = backups._tag === "Success" ? backupReports(backups.value) : []
+  const external = backups._tag === "Success" ? recoveryReports(backups.value) : []
   const pending = external.find((report) => report.checks.some((check) => !check.passed))
   const checks = [
     {

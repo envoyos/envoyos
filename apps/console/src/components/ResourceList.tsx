@@ -7,7 +7,7 @@ import { Outlet } from "@tanstack/react-router"
 import type { ComponentProps, ReactNode } from "react"
 
 import { useScreen } from "../hooks/useScreen.ts"
-import type { Entry } from "../lib/records.ts"
+import type { DisplayRecord } from "../lib/displayRecord.ts"
 import { Collection } from "./Collection.tsx"
 import { Inspector } from "./Inspector.tsx"
 
@@ -19,13 +19,13 @@ import { Inspector } from "./Inspector.tsx"
  */
 export function ResourceList(
   props: {
-    rows?: ReturnType<typeof useScreen>["rows"]
+    rows: ReadonlyArray<DisplayRecord>
     /** The server cursor of the next page, for a route that owns its rows. */
     next?: string | null | undefined
     /** The fields the open record's properties view shows. */
     properties?: ReadonlyArray<string> | undefined
-    /** The open record, for a route that owns its rows. Defaults to the shell's selection. */
-    selected?: Entry | undefined
+    /** The open record, when the URL names one. */
+    selected?: DisplayRecord | undefined
     header?: ReactNode
     toolbar?: ReactNode
     inspector?: ReactNode
@@ -36,8 +36,7 @@ export function ResourceList(
   }
 ) {
   const screen = useScreen()
-  const rows = props.rows ?? screen.rows
-  const selected = props.selected ?? screen.selected
+  const { rows, selected } = props
   return (
     <>
       <div

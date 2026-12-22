@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
+import { ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
 
 /**
  * The list skeleton.
@@ -12,5 +12,5 @@ import { PageSkeleton } from "../../shell/components/PageSkeleton.tsx"
  * @since 0.0.1
  */
 export function ActivitySkeleton() {
-  return <PageSkeleton detail={false} />
+  return <ListSkeleton />
 }

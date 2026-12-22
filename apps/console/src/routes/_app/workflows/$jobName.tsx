@@ -14,7 +14,7 @@ import { preload } from "../../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/workflows/$jobName")({
-  staticData: { page: "workflows", detailPage: true, ownsData: true },
+  staticData: { page: "workflows", detailPage: true },
   loader: ({ context }) => preload(context.registry, jobsAtom, runsAtom(""), schedulesAtom),
   errorComponent: RouteFailure,
   component: WorkflowScreen

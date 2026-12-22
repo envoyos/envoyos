@@ -12,7 +12,7 @@ import { AsyncResult } from "effect/reactivity"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { uploadsAtom } from "../atoms/uploads.ts"
 import { activityName } from "../model/uploadActivity.ts"
 

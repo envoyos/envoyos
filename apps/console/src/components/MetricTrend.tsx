@@ -8,10 +8,10 @@ import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
 import { measurementName, measurementValue } from "../features/observability/model/measurements.ts"
-import type { Entry } from "../lib/records.ts"
+import type { DisplayRecord } from "../lib/displayRecord.ts"
 
 /** @stability unstable */
-export function MetricTrend({ row, since }: { row: Entry; since?: string }) {
+export function MetricTrend({ row, since }: { row: DisplayRecord; since?: string }) {
   const [name, value] = Object.entries(row.values ?? {})[0] ?? [String(row.name), row.value]
   if (row.freshness === "unavailable" || typeof value !== "number") {
     return <span className="block mt-3 h-10" aria-hidden="true" />
@@ -28,7 +28,7 @@ export function MetricTrend({ row, since }: { row: Entry; since?: string }) {
   )
 }
 
-function Trend({ row, name, value }: { row: Entry; name: string; value: number }) {
+function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: number }) {
   const [history, setHistory] = useState<ReadonlyArray<{ at: number; value: number }>>([])
   const [hover, setHover] = useState<number>()
   const preview = Array.isArray(row.readings)

@@ -6,8 +6,7 @@
 import { Effect, Schema } from "effect"
 import type { Atom } from "effect/reactivity"
 
-import type { PreviewSource } from "../../../atoms/preview.ts"
-import type { Change } from "../../../lib/recordActions.ts"
+import type { PreviewAction, PreviewSource } from "../../../atoms/preview.ts"
 
 /**
  * Apply one connections action to the preview world, as the legacy preview fixtures expect it: the record fields in
@@ -20,7 +19,7 @@ import type { Change } from "../../../lib/recordActions.ts"
 export function previewChange(
   preview: PreviewSource,
   get: Atom.FnContext,
-  action: Change["action"],
+  action: PreviewAction,
   row: Readonly<Record<string, unknown>>,
   refresh: ReadonlyArray<Atom.Atom<unknown>> = []
 ): Effect.Effect<unknown, unknown> {

@@ -1,10 +1,15 @@
+/**
+ * One telemetry panel's sample per time window, shared by every screen that reads it.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { panel } from "@envoyos/protocol/Telemetry"
 import { Data } from "effect"
 import { Atom } from "effect/reactivity"
 
-import type { View } from "../lib/records.ts"
+import type { View } from "../../../lib/routeView.ts"
 
 class SampleKey extends Data.Class<{ name: typeof panel.Type; since: View["since"] }> {}
 

@@ -13,7 +13,9 @@ import { accountProviders, isAccountProvider } from "../features/connections/mod
 import { usd } from "../features/intelligence/model/spend.ts"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { bytes } from "../lib/collection.ts"
-import { display, type Entry, fields, humanize, state, title } from "../lib/records.ts"
+import { type DisplayRecord, state, title } from "../lib/displayRecord.ts"
+import { display, fields } from "../lib/displayValue.ts"
+import { humanize } from "../lib/humanize.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import { StatusValue } from "./Status.tsx"
 
@@ -51,7 +53,7 @@ const propertyNames = new Map([
  */
 export function RecordProperties(
   { row, view, href, trace, shown }: Pick<Screen, "view" | "href"> & {
-    row: Entry
+    row: DisplayRecord
     trace: string
     /** The fields to show, in this order. A typed screen passes them, so a new field never shows by accident. */
     shown?: ReadonlyArray<string> | undefined

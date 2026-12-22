@@ -11,7 +11,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Result, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
-import type { Entry } from "../../lib/records.ts"
+import type { DisplayRecord } from "../../lib/displayRecord.ts"
 import type { createWorld } from "./console.ts"
 import snapshot from "./operations.snap?raw"
 
@@ -84,7 +84,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
     })
   }
 
-  function check(row: Entry) {
+  function check(row: DisplayRecord) {
     const request = Schema.decodeUnknownSync(invocation)(row)
     const grant = binding(request.binding)
     const account = findAccount(grant?.connection)
@@ -121,7 +121,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
     return { grant, account, tool, request, dailyRemaining }
   }
 
-  function run(row: Entry, source: string) {
+  function run(row: DisplayRecord, source: string) {
     const { grant, account, tool, request } = check(row)
     const receipt = {
       id: crypto.randomUUID(),
@@ -199,7 +199,7 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
       return step
     },
     run,
-    change(action: string, row: Entry): Effect.Effect<unknown, unknown> | undefined {
+    change(action: string, row: DisplayRecord): Effect.Effect<unknown, unknown> | undefined {
       if (action === "discoverApi") {
         return Effect.try(() => {
           const input = Schema.decodeUnknownSync(discovery)(row)

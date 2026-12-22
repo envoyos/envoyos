@@ -8,7 +8,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { recordName } from "../../../lib/records.ts"
+import { recordName } from "../../../lib/displayRecord.ts"
 import { approveRun, rejectRun } from "../atoms/approvals.ts"
 import type { Approval } from "../model/approval.ts"
 import { approvalActions } from "../model/approvalActions.ts"

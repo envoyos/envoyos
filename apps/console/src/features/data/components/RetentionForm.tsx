@@ -16,7 +16,7 @@ import { useAtomRefresh } from "@envoyos/react/Runtime"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { display } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { changeRetention, retentionAtom } from "../atoms/retention.ts"
 import {
   categoryNames,

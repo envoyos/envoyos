@@ -12,8 +12,8 @@ import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { failureTag } from "../../../lib/failureMessage.ts"
-import { display } from "../../../lib/records.ts"
 import type { SearchModelSource } from "../atoms/searchModels.ts"
 
 type Model = typeof SearchModel.Type

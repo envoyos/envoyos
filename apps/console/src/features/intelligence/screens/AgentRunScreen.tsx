@@ -8,7 +8,7 @@ import { useParams } from "@tanstack/react-router"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { agentRunAtom } from "../atoms/agents.ts"
 import { StopRun } from "../components/StopRun.tsx"
 import { usd } from "../model/spend.ts"

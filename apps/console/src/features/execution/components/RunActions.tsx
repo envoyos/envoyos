@@ -10,7 +10,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { recordName } from "../../../lib/records.ts"
+import { recordName } from "../../../lib/displayRecord.ts"
 import { cancelRun, retryRun } from "../atoms/runs.ts"
 import type { Run } from "../model/run.ts"
 import { runActions } from "../model/runActions.ts"

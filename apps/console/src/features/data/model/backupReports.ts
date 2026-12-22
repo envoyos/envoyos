@@ -5,16 +5,6 @@
  */
 
 /**
- * The backup page's rows as the overview reads them: one `{ name, value, section: "Recovery" }` row per reading.
- * @internal
- */
-export function backupReports(rows: ReadonlyArray<{ readonly [key: string]: unknown }>) {
-  return recoveryReports(Object.fromEntries(
-    rows.filter((row) => row.section === "Recovery").map((row) => [String(row.name), Number(row.value)])
-  ))
-}
-
-/**
  * Group the backup service's flat readings into one report per repository, with each check's outcome and the next
  * step when it did not pass.
  * @stability unstable

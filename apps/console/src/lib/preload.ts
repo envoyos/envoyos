@@ -25,7 +25,7 @@ export interface Preloaded {
  *
  * ```ts
  * export const Route = createFileRoute("/_app/runs/$runId")({
- *   staticData: { page: "runs", ownsData: true },
+ *   staticData: { page: "runs" },
  *   loader: ({ context, params }) => preload(context.registry, runAtom(params.runId)),
  *   pendingComponent: RunSkeleton,
  *   errorComponent: RouteFailure,

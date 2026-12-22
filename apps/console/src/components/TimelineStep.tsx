@@ -6,7 +6,7 @@
 import { StatusMark } from "@envoyos/ui/status"
 import type { ReactNode } from "react"
 
-import { display } from "../lib/records.ts"
+import { display } from "../lib/displayValue.ts"
 import { statusKind } from "./Status.tsx"
 
 /**

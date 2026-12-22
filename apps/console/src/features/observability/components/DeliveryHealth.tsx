@@ -5,7 +5,8 @@
  */
 import type { delivery } from "@envoyos/protocol/Telemetry"
 
-import { display, humanize } from "../../../lib/records.ts"
+import { display } from "../../../lib/displayValue.ts"
+import { humanize } from "../../../lib/humanize.ts"
 
 /**
  * Exported and dropped counts since the API started, with the provider each signal goes to.

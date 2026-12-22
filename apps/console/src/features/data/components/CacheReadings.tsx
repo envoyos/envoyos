@@ -7,7 +7,7 @@ import type { CacheStatistics } from "@envoyos/api/Workspace"
 import { DatabaseIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
 
-import { humanize } from "../../../lib/records.ts"
+import { humanize } from "../../../lib/humanize.ts"
 import { Reading, ReadingPanel } from "./ReadingPanel.tsx"
 
 /**

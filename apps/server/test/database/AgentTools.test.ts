@@ -102,15 +102,15 @@ const seedApps = Effect.gen(function*() {
   const grant = (name: "create" | "find") =>
     OperationGrant.make({ app: notes.installation.slug, operation: name, version: 1 })
 
-  // The agent's tool call, as a model turn records it, with a fresh run and key.
-  const invoke = (name: "create" | "find", step = 1) =>
-    Operations.call(principal, { app: planner.installation.id, run: randomUUID(), step }, [grant(name)], {
+  // The agent's tool call, as a model turn records it, with a fresh run and key unless a step repeats one.
+  const invoke = (name: "create" | "find", step = 1, run: string = randomUUID(), key = randomUUID()) =>
+    Operations.call(principal, { app: planner.installation.id, run, step }, [grant(name)], {
       _tag: "operation",
       app: notes.installation.slug,
       operation: name,
       version: 1,
       input: { title: "Agenda" },
-      key: "agent." + randomUUID() + "." + step
+      key: "agent." + key + "." + step
     })
 
   const runsOfNotes = planner.db.select().from(runs).where(eq(runs.app, notes.installation.id))
@@ -178,12 +178,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
       assert.containsSubset((yield* runsOfNotes)[0], { status: "failed", failure: "Denied" })
     })))
 
-  it.effect("hold an agent's write for the owner's approval, then run it with the agent's app as the caller", () =>
+  it.effect("hold an agent's write for the owner's approval, then run it and resume the agent with its output", () =>
     inRuntime(Effect.gen(function*() {
       const { planner, worker, principal, link, invoke, runsOfNotes } = yield* seedApps
       const granted = yield* link("create")
+      const agentRun = randomUUID()
+      const key = randomUUID()
 
-      const made = yield* invoke("create")
+      const made = yield* invoke("create", 1, agentRun, key)
       assert.strictEqual(made.status, "waiting_approval")
 
       const [run] = yield* runsOfNotes
@@ -204,7 +206,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
       if (!pending) return yield* Effect.die("No approval was requested")
       yield* decide(pending.id, principal.owner, pending.digest, "approve")
 
-      assert.containsSubset(yield* worker.claim, {
+      const lease = yield* worker.claim
+      assert.containsSubset(lease, {
         id: run!.id,
         caller: {
           installation: planner.installation.id,
@@ -213,5 +216,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
           version: 1
         }
       })
+      const { generation } = yield* Schema.decodeUnknownEffect(Schema.Struct({ generation: Schema.Int }))(lease)
+      yield* worker.poll({ _tag: "Complete", id: run!.id, generation, output: { id: "n1" } })
+
+      // The agent's next step repeats the pending call, which finds the approved run and reads its output.
+      assert.deepStrictEqual(yield* invoke("create", 1, agentRun, key), {
+        status: "completed",
+        run: run!.id,
+        output: { id: "n1" }
+      })
+      assert.lengthOf(yield* runsOfNotes, 1)
     })))
 })

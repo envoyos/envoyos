@@ -8,7 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { compareVersions, releaseHistory } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path } from "effect"
 
-import { publisher } from "./Publisher.ts"
+import { publisher, ReleaseRejected } from "./Publisher.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -34,7 +34,10 @@ Effect.gen(function*() {
     const previous = yield* Effect.try(() => releaseHistory(raw, publicKey))
 
     if (previous.channel !== name || previous.version !== expected || compareVersions(version, previous.version) <= 0) {
-      return yield* Effect.fail("Release must advance " + name)
+      return yield* new ReleaseRejected({
+        reason: "Order",
+        message: version + " must advance the signed " + name + " head " + expected + "."
+      })
     }
 
     // Beta resets change the baseline. The installed CLI still rejects divergent upgrade histories.
@@ -44,7 +47,10 @@ Effect.gen(function*() {
     ) continue
 
     if (!previous.migrations.every((entry, index) => migrations[index] === entry)) {
-      return yield* Effect.fail("Cannot rewrite published " + name + " migrations")
+      return yield* new ReleaseRejected({
+        reason: "Order",
+        message: "Cannot rewrite published " + name + " migrations. Add a new migration instead."
+      })
     }
   }
 

@@ -9,14 +9,15 @@ import { Config, Data, Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto"
 
 /**
- * A release step refused to sign or publish: the key is unusable (`Signature`), or two inputs that must agree do not
- * (`Mismatch`).
+ * A release step refused to sign or publish: a key or signature is unusable (`Signature`), two inputs that must agree
+ * do not (`Mismatch`), a required input is absent (`Missing`), the release does not advance its published history
+ * (`Order`), or a setting is malformed (`Input`).
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class ReleaseRejected extends Data.TaggedError("ReleaseRejected")<{
-  readonly reason: "Signature" | "Mismatch"
+  readonly reason: "Signature" | "Mismatch" | "Missing" | "Order" | "Input"
   readonly message: string
 }> {}
 
@@ -98,7 +99,10 @@ export const publisher = Effect.gen(function*() {
   const version = yield* Config.NonEmptyString("VERSION")
   const repository = yield* Config.NonEmptyString("GITHUB_REPOSITORY")
   if (!Schema.is(Version)(version) || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
-    return yield* Effect.fail("Invalid release version or repository.")
+    return yield* new ReleaseRejected({
+      reason: "Input",
+      message: "VERSION must be a release version and GITHUB_REPOSITORY an owner/name pair."
+    })
   }
 
   const pem = yield* releasePublicKey

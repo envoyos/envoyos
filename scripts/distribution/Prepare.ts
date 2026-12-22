@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import { ReleaseRejected } from "./Publisher.ts"
 import { History, planRelease } from "./ReleasePlan.ts"
 
 Effect.gen(function*() {
@@ -20,7 +21,8 @@ Effect.gen(function*() {
   const history = yield* Schema.decodeEffect(History)(yield* fs.readFileString(join(root, "history.json")))
   const { prior, stable, version, channel } = yield* Effect.try({
     try: () => planRelease(history, record.version),
-    catch: (error) => String(error)
+    // planRelease throws only Errors that carry an owner-facing sentence.
+    catch: (error) => new ReleaseRejected({ reason: "Order", message: (error as Error).message })
   })
   yield* fs.writeFileString(join(root, "channel"), channel)
 
@@ -30,7 +32,12 @@ Effect.gen(function*() {
     if (!tag) continue
 
     const check = ChildProcess.make("git", ["merge-base", "--is-ancestor", "refs/tags/v" + tag, "HEAD"])
-    if ((yield* git.exitCode(check)) !== 0) return yield* Effect.fail("Missing previous revision v" + tag)
+    if ((yield* git.exitCode(check)) !== 0) {
+      return yield* new ReleaseRejected({
+        reason: "Missing",
+        message: "HEAD does not contain v" + tag + ". Release from a commit after it."
+      })
+    }
   }
 
   const notes = record.notes

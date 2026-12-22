@@ -9,7 +9,7 @@ import { encodeRelease, type Release } from "@envoyos/host/Manifest"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 
 import { readPins } from "./Images.ts"
-import { fillImages, releaseSigner } from "./Publisher.ts"
+import { fillImages, ReleaseRejected, releaseSigner } from "./Publisher.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -28,7 +28,9 @@ Effect.gen(function*() {
   const pins = yield* readPins
   const pin = (name: string) =>
     Effect.fromNullishOr(pins.get(name)?.ref).pipe(
-      Effect.mapError(() => "infrastructure/images.Dockerfile does not list " + name)
+      Effect.mapError(() =>
+        new ReleaseRejected({ reason: "Missing", message: "Add " + name + " to infrastructure/images.Dockerfile." })
+      )
     )
   const release: Release = {
     version,

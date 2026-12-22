@@ -10,6 +10,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { relative } from "node:path"
 import { argv, cwd } from "node:process"
 
+import { ReleaseRejected } from "./Publisher.ts"
+
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const decode = Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({
@@ -29,7 +31,12 @@ Effect.gen(function*() {
     const archived = new Set(yield* fs.readDirectory(".changeset/pre"))
     const duplicate = (yield* fs.readDirectory(".changeset")).find((name) => archived.has(name))
 
-    if (duplicate) return yield* Effect.fail("Rename changeset already in prerelease history: " + duplicate)
+    if (duplicate) {
+      return yield* new ReleaseRejected({
+        reason: "Order",
+        message: "Rename .changeset/" + duplicate + ". It is already in prerelease history."
+      })
+    }
   }
 
   yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({
@@ -63,13 +70,22 @@ Effect.gen(function*() {
       (publish && pkg.name !== path.replace("packages/", "@envoyos/")) ||
       (path === "apps/cli" && pkg.name !== "@envoyos/cli")
     ) {
-      return yield* Effect.fail("Unexpected release package, version or visibility in " + path)
+      return yield* new ReleaseRejected({
+        reason: "Mismatch",
+        message: "Unexpected release package, version or visibility in " + path + ". Match the CLI version " + version +
+          "."
+      })
     }
 
     if (!released || path === ".") continue
     const changelog = yield* fs.readFileString(path + "/CHANGELOG.md")
     const [heading, body] = changelog.split(/^## /m)[1]?.split(/\n([\s\S]*)/) ?? []
-    if (heading !== version) return yield* Effect.fail("Missing current changelog in " + path)
+    if (heading !== version) {
+      return yield* new ReleaseRejected({
+        reason: "Missing",
+        message: path + "/CHANGELOG.md has no entry for " + version + ". Run pnpm release:version."
+      })
+    }
 
     // Changesets repeats a shared entry in every affected package and appends dependency bookkeeping.
     for (const entry of body.split(/^(?=- |### )/m)) {
@@ -80,18 +96,35 @@ Effect.gen(function*() {
     }
   }
 
-  if (publicPaths.size) return yield* Effect.fail("Missing public packages: " + [...publicPaths].join(", "))
+  if (publicPaths.size) {
+    return yield* new ReleaseRejected({
+      reason: "Missing",
+      message: "The workspace lacks the public packages " + [...publicPaths].join(", ") + "."
+    })
+  }
 
   const source =
     "/**\n * Platform release generated from the CLI package.\n * @stability unstable\n * @category constants\n * @since 0.0.1\n */\nexport const platformVersion = \"" +
     version + "\"\n"
   const path = "packages/protocol/src/Version.ts"
   if (write) yield* fs.writeFileString(path, source)
-  if ((yield* fs.readFileString(path)) !== source) return yield* Effect.fail("Stale platform version")
+  if ((yield* fs.readFileString(path)) !== source) {
+    return yield* new ReleaseRejected({
+      reason: "Mismatch",
+      message: "Stale platform version in " + path + ". Run pnpm release:version."
+    })
+  }
   if (!released) return
-  if (!notes.size) return yield* Effect.fail("Missing release notes")
+  if (!notes.size) {
+    return yield* new ReleaseRejected({ reason: "Missing", message: "Add a changeset with release notes." })
+  }
 
   const record = JSON.stringify({ version, notes: [...notes].join("\n") }, null, 2) + "\n"
   if (write) yield* fs.writeFileString("release.json", record)
-  if ((yield* fs.readFileString("release.json")) !== record) return yield* Effect.fail("Stale release record")
+  if ((yield* fs.readFileString("release.json")) !== record) {
+    return yield* new ReleaseRejected({
+      reason: "Mismatch",
+      message: "Stale release record. Run pnpm release:version."
+    })
+  }
 }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)

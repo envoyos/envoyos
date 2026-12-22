@@ -9,7 +9,7 @@ import { WallpaperCatalog } from "@envoyos/protocol/WallpaperArchive"
 import { Effect, FileSystem, Schema } from "effect"
 import { sign } from "node:crypto"
 
-import { releaseSigner } from "./Publisher.ts"
+import { ReleaseRejected, releaseSigner } from "./Publisher.ts"
 
 const directory = "apps/home/dist/wallpapers/"
 
@@ -19,14 +19,17 @@ Effect.gen(function*() {
   const catalog = yield* Schema.decodeEffect(Schema.fromJsonString(WallpaperCatalog))(new TextDecoder().decode(bytes))
 
   if (new Set(catalog.offers.map((offer) => offer.version)).size !== 1) {
-    return yield* Effect.fail("Use one version for the wallpaper release.")
+    return yield* new ReleaseRejected({ reason: "Mismatch", message: "Use one version for the wallpaper release." })
   }
 
   for (const offer of catalog.offers) {
     const archive = yield* fs.readFile(directory + offer.sha256 + ".zip")
 
     if (archive.byteLength !== offer.bytes || sha256Hex(archive) !== offer.sha256) {
-      return yield* Effect.fail("Rebuild the wallpaper pack for " + offer.id + " in " + offer.quality + " quality.")
+      return yield* new ReleaseRejected({
+        reason: "Mismatch",
+        message: "Rebuild the wallpaper pack for " + offer.id + " in " + offer.quality + " quality."
+      })
     }
   }
 

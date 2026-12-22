@@ -45,9 +45,11 @@ export const toggleVariants = cva(
         warning: "[--toggle-tone:var(--color-warning)]"
       },
       size: {
-        sm: "h-6 min-w-6 rounded-xs px-1.5 text-xs [&_svg]:size-3.5",
-        md: "h-7 min-w-7 rounded-sm px-2 text-[13px] [&_svg]:size-4",
-        lg: "h-8 min-w-8 rounded-sm px-2.5 text-[13px] [&_svg]:size-4"
+        sm: "h-(--control-sm) min-w-(--control-sm) rounded-xs px-1.5 text-xs [&_svg]:size-3.5",
+        md:
+          "h-(--control-md) min-w-(--control-md) pointer-coarse:h-(--control-touch) rounded-sm px-2 text-[13px] [&_svg]:size-4",
+        lg:
+          "h-(--control-lg) min-w-(--control-lg) pointer-coarse:h-(--control-touch) rounded-sm px-2.5 text-[13px] [&_svg]:size-4"
       }
     },
     defaultVariants: { variant: "ghost", size: "md", tone: "accent" }

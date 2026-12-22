@@ -112,7 +112,7 @@ export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
         >
           <Trash2Icon />Discard unfinished upload
         </Button>
-        <Button type="submit" shape="rounded" size="lg" disabled={!file} className="h-9 px-4 max-sm:w-full">
+        <Button type="submit" shape="rounded" size="lg" disabled={!file} className="px-4 max-sm:w-full">
           <CloudUpload />
           <span id="send-label">
             {upload._tag === "Paused" || upload._tag === "Idle" && upload.resume ? "Resume upload" : "Send file"}

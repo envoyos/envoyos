@@ -10,7 +10,7 @@ import { ease } from "./lib/motion.ts"
 // `aria-invalid` lands on the hidden input, not the root, so invalid styles key off `:has()`. Class
 // names stay literal so Tailwind finds them.
 const SLOT = [
-  "relative grid h-10 w-9 min-w-7 place-items-center rounded-sm bg-field text-base font-medium tabular-nums text-fg sm:h-11 sm:w-10",
+  "relative grid h-(--control-lg) w-9 min-w-7 place-items-center rounded-sm bg-field text-base font-medium tabular-nums text-fg sm:h-(--control-touch) sm:w-10",
   "transition-[background-color,box-shadow,color] duration-200 ease-snappy",
   "data-active:z-10 data-active:bg-bg data-active:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)] dark:data-active:bg-field",
   "data-filled:animate-pop-in motion-reduce:animate-none",

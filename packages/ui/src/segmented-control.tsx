@@ -15,9 +15,9 @@ const root = cva(
   {
     variants: {
       size: {
-        sm: "h-8 text-xs",
-        md: "h-9 text-[13px]",
-        lg: "h-10 rounded-lg text-[13px] [--seg-inner:7px]"
+        sm: "h-(--control-sm) text-xs",
+        md: "h-(--control-md) pointer-coarse:h-(--control-touch) text-[13px]",
+        lg: "h-(--control-lg) pointer-coarse:h-(--control-touch) rounded-lg text-[13px] [--seg-inner:7px]"
       },
       block: { true: "flex w-full", false: "" }
     },

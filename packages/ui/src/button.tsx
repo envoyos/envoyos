@@ -39,15 +39,16 @@ export const buttonVariants = cva(
       },
       size: {
         custom: "",
-        xs: "h-5 px-1.5 text-[11px] [&_svg]:size-3",
-        sm: "h-6 px-2 text-xs [&_svg]:size-3.5",
-        md: "h-7 px-2.5 text-xs [&_svg]:size-3.5",
-        lg: "h-8 px-3 text-[13px] [&_svg]:size-4",
-        xl: "h-10 px-4 text-sm [&_svg]:size-4",
-        "icon-xs": "size-5 [&_svg]:size-3",
-        "icon-sm": "size-6 [&_svg]:size-3.5",
-        icon: "size-7 [&_svg]:size-4",
-        "icon-lg": "size-8 [&_svg]:size-4"
+        xs: "h-(--control-xs) px-1.5 text-[11px] [&_svg]:size-3",
+        sm: "h-(--control-sm) px-2 text-xs [&_svg]:size-3.5",
+        md: "h-(--control-md) pointer-coarse:h-(--control-touch) px-2.5 text-xs [&_svg]:size-3.5",
+        lg: "h-(--control-lg) pointer-coarse:h-(--control-touch) px-3 text-[13px] [&_svg]:size-4",
+        // lg's height with roomier text, for a lone form submit.
+        xl: "h-(--control-lg) pointer-coarse:h-(--control-touch) px-4 text-sm [&_svg]:size-4",
+        "icon-xs": "size-(--control-xs) [&_svg]:size-3",
+        "icon-sm": "size-(--control-sm) [&_svg]:size-3.5",
+        icon: "size-(--control-md) [&_svg]:size-4",
+        "icon-lg": "size-(--control-lg) [&_svg]:size-4"
       },
       shape: {
         rounded: "rounded-md",

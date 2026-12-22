@@ -56,7 +56,7 @@ export function Composer({ mode, value, onChange, onSubmit }: {
         <span className="text-xs text-fg-muted tabular-nums">
           {value.length.toLocaleString()} / {limit.toLocaleString()}
         </span>
-        <Button type="submit" shape="rounded" size="lg" disabled={!value.length} className="h-9">
+        <Button type="submit" shape="rounded" size="lg" disabled={!value.length}>
           <Send />
           {comment ? "Send comment" : "Send text"}
         </Button>

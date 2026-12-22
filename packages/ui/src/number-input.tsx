@@ -15,12 +15,15 @@ import { fieldSurface } from "./input.tsx"
 import { cn } from "./lib/cn.ts"
 
 const STEP = [
-  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm surface-control text-fg",
+  "grid shrink-0 place-items-center rounded-sm surface-control text-fg",
   "transition-[background-color,scale,opacity] duration-150 hover:bg-bg-2 focus-ring",
   "data-disabled:pointer-events-none data-disabled:opacity-35",
   // A disabled field already dims as a whole; its steppers must not fade a second time.
   "group-has-[input:disabled]/number:opacity-100!"
 ].join(" ")
+
+// Each stepper fills the well's height less its 4px inset, so the corners nest at every size.
+const STEP_SIZE = { sm: "size-5", md: "size-6 pointer-coarse:size-9", lg: "size-8 pointer-coarse:size-9" } as const
 
 export type NumberInputProps =
   & Omit<
@@ -34,6 +37,7 @@ export type NumberInputProps =
     /** Text after the number, like a currency. Dragging it scrubs the value. */
     readonly unit?: string
     readonly "aria-label"?: string
+    readonly size?: keyof typeof STEP_SIZE
   }
 
 /** Steppers repeat while held, the wheel steps while focused, and the unit scrubs on drag. */
@@ -43,6 +47,7 @@ export function NumberInput({
   placeholder,
   unit,
   "aria-label": ariaLabel,
+  size = "md",
   ...props
 }: NumberInputProps) {
   const trigger = useHaptics()
@@ -51,11 +56,11 @@ export function NumberInput({
     <NumberInputRoot {...props} className={cn("w-full", className)}>
       <NumberInputGroup
         className={cn(
-          fieldSurface(),
+          fieldSurface({ size }),
           "group/number flex items-center gap-2 px-1 data-scrubbing:bg-bg dark:data-scrubbing:bg-field"
         )}
       >
-        <NumberInputDecrement aria-label="Decrease" className={STEP} onClick={tick}>
+        <NumberInputDecrement aria-label="Decrease" className={cn(STEP, STEP_SIZE[size])} onClick={tick}>
           <MinusIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
         </NumberInputDecrement>
         <NumberInputControl
@@ -71,7 +76,7 @@ export function NumberInput({
             </NumberInputScrubArea>
           ) :
           null}
-        <NumberInputIncrement aria-label="Increase" className={STEP} onClick={tick}>
+        <NumberInputIncrement aria-label="Increase" className={cn(STEP, STEP_SIZE[size])} onClick={tick}>
           <PlusIcon aria-hidden="true" className="size-4" strokeWidth={2.25} />
         </NumberInputIncrement>
       </NumberInputGroup>

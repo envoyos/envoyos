@@ -18,7 +18,7 @@ const ICON =
 const SIZES = {
   sm: { root: "ps-3 pe-1", toggle: "size-5 rounded-xs [&_svg]:size-4" },
   md: { root: "ps-3 pe-1", toggle: "size-6 pointer-coarse:size-9 rounded-xs [&_svg]:size-4" },
-  lg: { root: "ps-4 pe-1", toggle: "size-9 rounded-xs [&_svg]:size-[18px]" }
+  lg: { root: "ps-4 pe-1", toggle: "size-8 pointer-coarse:size-9 rounded-xs [&_svg]:size-[18px]" }
 } as const
 
 export type PasswordInputProps = Omit<ComponentProps<typeof PasswordInputRoot>, "className"> & {

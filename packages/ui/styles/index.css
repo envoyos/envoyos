@@ -102,6 +102,16 @@
   --color-chart-2: #eb6834;
   --color-chart-3: #29998a;
 
+  /*
+   * Control heights. Every button, field, select, toggle and segmented control reads these, so an app
+   * sets its own density by redefining them. md and lg grow to the touch floor on coarse pointers.
+   */
+  --control-xs: 20px;
+  --control-sm: 24px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --control-touch: 44px;
+
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;

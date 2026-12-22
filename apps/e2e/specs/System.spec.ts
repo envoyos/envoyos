@@ -1817,7 +1817,7 @@ previewTest(
     await expect(dialog).toContainText("is:unread")
     const save = dialog.getByRole("button", { name: "Save request" })
     await save.click()
-    await expect(dialog.getByText("Allow these calls to run in the background to save the workflow.")).toBeVisible()
+    await expect(dialog.getByText("Allow these calls to run in the background to save the request.")).toBeVisible()
     await dialog.getByRole("checkbox").click()
     await save.click()
     await expect(dialog).toHaveCount(0)

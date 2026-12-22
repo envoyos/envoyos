@@ -80,7 +80,7 @@ export const flowForm = (id: string) =>
     schedule: FlowSchedule,
     onFailure: saveFlow.fields.onFailure,
     background: Schema.Boolean.check(
-      Schema.makeFilter((allowed) => allowed || "Allow these calls to run in the background to save the workflow.")
+      Schema.makeFilter((allowed) => allowed || "Allow these calls to run in the background to save the request.")
     )
   }).pipe(
     Schema.decodeTo(saveFlow, {

@@ -24,9 +24,36 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
       }))
     ),
   machines: (world) =>
-    world.platform.machines.slice(0, 1).map((machine) => ({ label: machine.label, path: "/machines/" + machine.id }))
+    world.platform.machines.slice(0, 1).map((machine) => ({ label: machine.label, path: "/machines/" + machine.id })),
 
   // Domain B: execution, activity, access and data
+  runs: (world) => {
+    const { runs } = world.execution
+    const picks = [
+      ["Failed run", runs.find((run) => run.status === "failed")],
+      ["Run waiting on its journal", runs.find((run) => run.status === "reconciling")],
+      ["Running run", runs.find((run) => run.status === "running")]
+    ] as const
+
+    return picks.flatMap(([label, run]) => run ? [{ label, path: "/runs/" + run.id }] : [])
+  },
+  workflows: (world) =>
+    world.execution.jobs.slice(0, 1).map((job) => ({ label: "Workflow " + job.name, path: "/workflows/" + job.name })),
+  schedules: (world) =>
+    world.execution.schedules.slice(0, 1).map((schedule) => ({
+      label: "Schedule of " + schedule.job,
+      path: "/schedules/" + schedule.id
+    })),
+  devices: (world) =>
+    world.access.devices.slice(0, 1).map((device) => ({
+      label: "Device " + device.name,
+      path: "/devices/" + device.id
+    })),
+  storage: (world) =>
+    world.data.allocations.slice(0, 1).map((allocation) => ({
+      label: "Storage of " + allocation.app,
+      path: "/storage/" + allocation.id
+    }))
 
   // Domain C: observability, intelligence and connections
 }
@@ -39,9 +66,22 @@ const hints: Partial<Record<Page, string>> = {
   machines: "Typical household has one online and one offline machine. Platform pairs, drains and revokes them.",
   settings: "Platform moves the domain through each stage and arms the fresh sign-in failure.",
   notifications: "Settings sets the Telegram link and makes verification codes wrong.",
-  updates: "Platform sets the release and arms the update failure. Typical household has a Drive update waiting."
+  updates: "Platform sets the release and arms the update failure. Typical household has a Drive update waiting.",
 
   // Domain B: execution, activity, access and data
+  runs:
+    "Typical household has a failed, a running and a reconciling run. Heavy pages 10,000. Execution sets any state.",
+  queues: "Execution backs a queue up or drains it.",
+  approvals: "Typical household has one waiting. Execution sends a new one.",
+  schedules: "Execution pauses, resumes or skips a schedule.",
+  events: "Typical household has a failed and a quarantined delivery. Heavy pages 2,000.",
+  inbox: "Activity sends normal and urgent notifications.",
+  guests: "Typical household has two guests, one waiting for approval and one unclaimed invitation.",
+  backups: "Typical household reports a passing backup. Data fails it or restores a point.",
+  storage: "Data fills an app's storage near its quota.",
+  uploads: "Data pauses, resumes and completes uploads.",
+  retention: "Data makes the saved revision stale, so Save shows the conflict.",
+  search: "Data rebuilds the index and builds a new model."
 
   // Domain C: observability, intelligence and connections
 }

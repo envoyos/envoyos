@@ -9,10 +9,10 @@ import type { recovery } from "@envoyos/api/Recovery"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { unsimulated } from "@envoyos/preview/Transport"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { resumeCredentials } from "../actions/data.ts"
 import type { World } from "../world/World.ts"
 
 const world = Store.read<World>()
@@ -26,7 +26,8 @@ const world = Store.read<World>()
 export const recoveryFixtures = {
   recovery: {
     // Domain B: execution, activity, access and data
-    status: (world) => world.data.recovery
+    status: (world) => world.data.recovery,
+    suspended: (world) => world.data.suspended
   }
 } satisfies Testing.Fixtures<typeof recovery, World>
 
@@ -40,6 +41,10 @@ export const recoveryGroup = HttpApiBuilder.group(EnvoyosApi, "recovery", (handl
   handlers.handleAll({
     // Domain B: execution, activity, access and data
     status: () => Effect.map(world, recoveryFixtures.recovery.status),
-    suspended: () => unsimulated("recovery", "suspended"),
-    resume: () => unsimulated("recovery", "resume")
+    suspended: () => Effect.map(world, recoveryFixtures.recovery.suspended),
+    resume: Effect.fnUntraced(function*({ payload }) {
+      yield* Store.act(resumeCredentials, payload.service, payload.count)
+
+      return { service: payload.service, resumed: payload.count }
+    })
   }))

@@ -21,7 +21,22 @@ export const idKinds = {
   machine: 16,
   receipt: 17,
   channel: 18,
-  operation: 19
+  operation: 19,
+  // Domain B: execution, activity, access and data. Numbered from 0x20 so other domains can add kinds below it.
+  event: 0x20,
+  schedule: 0x21,
+  approval: 0x22,
+  session: 0x23,
+  device: 0x24,
+  share: 0x25,
+  credential: 0x26,
+  audit: 0x27,
+  upload: 0x28,
+  rule: 0x29,
+  automationRun: 0x2a,
+  delivery: 0x2b,
+  resource: 0x2c,
+  invitation: 0x2d
 } as const
 
 /**

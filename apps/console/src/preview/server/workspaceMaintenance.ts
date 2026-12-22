@@ -9,11 +9,11 @@ import type { workspaceMaintenance } from "@envoyos/api/Workspace"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { unsimulated } from "@envoyos/preview/Transport"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { activateModel, addModel, changeRetention, rebuildSearch, setQuota } from "../actions/data.ts"
 import { blockCapability, pauseSchedule } from "../actions/platform.ts"
 import { changeRelease } from "../actions/release.ts"
 import type { World } from "../world/World.ts"
@@ -31,7 +31,12 @@ export const workspaceMaintenanceFixtures = {
     // Domain A: platform, settings and overview
     installation: (world) => world.platform.installation,
     infrastructure: (world) => world.platform.services,
-    workloads: (world) => world.platform.workloads
+    workloads: (world) => world.platform.workloads,
+    // Domain B: execution, activity, access and data
+    cache: (world) => world.data.cache,
+    status: (world) => world.data.search,
+    models: (world) => world.data.models,
+    retention: (world) => world.data.retention
   }
 } satisfies Testing.Fixtures<typeof workspaceMaintenance, World>
 
@@ -70,14 +75,29 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       }),
 
       // Domain B: execution, activity, access and data
-      quota: () => unsimulated("workspaceMaintenance", "quota"),
-      cache: () => unsimulated("workspaceMaintenance", "cache"),
-      status: () => unsimulated("workspaceMaintenance", "status"),
-      rebuild: () => unsimulated("workspaceMaintenance", "rebuild"),
-      models: () => unsimulated("workspaceMaintenance", "models"),
-      addModel: () => unsimulated("workspaceMaintenance", "addModel"),
-      activateModel: () => unsimulated("workspaceMaintenance", "activateModel"),
-      retention: () => unsimulated("workspaceMaintenance", "retention"),
-      changeRetention: () => unsimulated("workspaceMaintenance", "changeRetention")
+      quota: Effect.fnUntraced(function*({ payload }) {
+        const next = yield* Store.act(setQuota, payload.app, payload.limit, payload.previous)
+        const allocation = next.data.allocations.find((each) => each.id === payload.app || each.app === payload.app)!
+
+        return { stored: allocation.bytes, reserved: allocation.reserved, limit: allocation.limit }
+      }),
+      cache: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.cache),
+      status: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.status),
+      rebuild: Effect.fnUntraced(function*() {
+        return (yield* Store.act(rebuildSearch)).data.search.rebuilds[0]!
+      }),
+      models: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.models),
+      addModel: Effect.fnUntraced(function*({ payload }) {
+        return (yield* Store.act(addModel, payload.privacy)).data.models
+      }),
+      activateModel: Effect.fnUntraced(function*({ payload }) {
+        return (yield* Store.act(activateModel, payload.key)).data.models
+      }),
+      retention: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.retention),
+      changeRetention: Effect.fnUntraced(function*({ payload }) {
+        const next = yield* Store.act(changeRetention, payload.revision, payload.policy)
+
+        return { revision: next.data.retention.revision }
+      })
     })
 )

@@ -79,9 +79,25 @@ export interface Cast {
   readonly execution: {
     /** How many runs the history holds. The execution slice generates them. */
     readonly runs: number
+    /** How many events the history holds. */
+    readonly events: number
   }
   readonly access: {
     readonly guests: ReadonlyArray<CastPerson>
+    /** How many paired devices, shares and audit records the owner has. */
+    readonly devices: number
+    readonly shares: number
+    readonly audit: number
+  }
+  readonly activity: {
+    /** How many notifications the inbox holds. */
+    readonly notifications: number
+  }
+  readonly data: {
+    /** Whether an external backup repository reports to the server. */
+    readonly backups: boolean
+    /** How many pending uploads and processing jobs the storage activity holds. */
+    readonly uploads: number
   }
   /** Observability, intelligence and connections (domain C). */
   readonly intelligence: {
@@ -145,16 +161,16 @@ const guests: ReadonlyArray<CastPerson> = [
 ]
 
 const execution: Record<Scenario, Cast["execution"]> = {
-  fresh: { runs: 0 },
-  setup: { runs: 3 },
-  household: { runs: 40 },
-  heavy: { runs: 10_000 }
+  fresh: { runs: 0, events: 0 },
+  setup: { runs: 3, events: 4 },
+  household: { runs: 40, events: 60 },
+  heavy: { runs: 10_000, events: 2_000 }
 }
 
 const access: Record<Scenario, Cast["access"]> = {
-  fresh: { guests: [] },
-  setup: { guests: [] },
-  household: { guests },
+  fresh: { guests: [], devices: 0, shares: 0, audit: 0 },
+  setup: { guests: [], devices: 1, shares: 0, audit: 2 },
+  household: { guests, devices: 3, shares: 3, audit: 12 },
   heavy: {
     guests: [
       ...guests,
@@ -163,8 +179,25 @@ const access: Record<Scenario, Cast["access"]> = {
         name: "Guest " + (index + 1),
         email: "guest" + (index + 1) + "@example.com"
       }))
-    ]
+    ],
+    devices: 120,
+    shares: 120,
+    audit: 1_000
   }
+}
+
+const activity: Record<Scenario, Cast["activity"]> = {
+  fresh: { notifications: 0 },
+  setup: { notifications: 2 },
+  household: { notifications: 12 },
+  heavy: { notifications: 600 }
+}
+
+const data: Record<Scenario, Cast["data"]> = {
+  fresh: { backups: false, uploads: 0 },
+  setup: { backups: false, uploads: 1 },
+  household: { backups: true, uploads: 6 },
+  heavy: { backups: true, uploads: 300 }
 }
 
 // --- Domain C: observability, intelligence and connections --------------------------------------------------------
@@ -193,5 +226,7 @@ export const castOf = (scenario: Scenario): Cast => ({
   platform: platform[scenario],
   execution: execution[scenario],
   access: access[scenario],
+  activity: activity[scenario],
+  data: data[scenario],
   intelligence: intelligence[scenario]
 })

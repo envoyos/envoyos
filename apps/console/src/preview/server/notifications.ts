@@ -9,14 +9,16 @@ import type { notifications } from "@envoyos/api/Notifications"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { unsimulated } from "@envoyos/preview/Transport"
-import { Conflict, FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { readAllNotifications, readNotification } from "../actions/activity.ts"
 import { disableChannel, registerChannel, savePreference, verifyChannel } from "../actions/settings.ts"
 import { previewId } from "../ids.ts"
+import { deliveryHistoryOf, inboxOf } from "../world/activity.ts"
 import type { World } from "../world/World.ts"
+import { cursorPage } from "./cursorPage.ts"
 
 const world = Store.read<World>()
 
@@ -39,7 +41,8 @@ export const notificationsFixtures = {
     telegramCheck: (world) => ({ state: world.settings.telegram, checkedAt: world.now }),
 
     // Domain B: execution, activity, access and data
-    unread: (world) => ({ count: world.activity.notifications.filter((item) => item.read === null).length })
+    list: (world) => cursorPage(inboxOf(world.activity), undefined, 50, (item) => item.id),
+    unread: (world) => ({ count: inboxOf(world.activity).filter((item) => item.read === null).length })
   }
 } satisfies Testing.Fixtures<typeof notifications, World>
 
@@ -96,9 +99,29 @@ export const notificationsGroup = HttpApiBuilder.group(EnvoyosApi, "notification
     }),
 
     // Domain B: execution, activity, access and data
-    list: () => unsimulated("notifications", "list"),
+    list: Effect.fnUntraced(function*({ query }) {
+      const items = inboxOf((yield* world).activity).filter((item) =>
+        (query.unread === undefined || (item.read === null) === (query.unread === "true")) &&
+        (!query.app || item.content.app === query.app) &&
+        (!query.category || item.content.category === query.category)
+      )
+
+      return cursorPage(items, query.before, 50, (item) => item.id)
+    }),
     unread: () => Effect.map(world, notificationsFixtures.notifications.unread),
-    readAll: () => unsimulated("notifications", "readAll"),
-    inspect: () => unsimulated("notifications", "inspect"),
-    read: () => unsimulated("notifications", "read")
+    readAll: Effect.fnUntraced(function*() {
+      const { count } = notificationsFixtures.notifications.unread(yield* world)
+      yield* Store.act(readAllNotifications)
+
+      return { count }
+    }),
+    inspect: Effect.fnUntraced(function*({ params }) {
+      const notification = inboxOf((yield* world).activity).find((item) => item.id === params.id)
+      if (!notification) return yield* new Missing({})
+
+      return deliveryHistoryOf(notification)
+    }),
+    read: Effect.fnUntraced(function*({ params }) {
+      return notificationsFixtures.notifications.unread(yield* Store.act(readNotification, params.id))
+    })
   }))

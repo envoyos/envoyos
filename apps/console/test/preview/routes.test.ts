@@ -32,27 +32,7 @@ const pendingA: ReadonlyArray<Page> = [
 
 const pendingB: ReadonlyArray<Page> = [
   // Domain B: execution, activity, access and data
-  "automations",
-  "workflows",
-  "runs",
-  "schedules",
-  "queues",
-  "events",
-  "approvals",
-  "activity",
-  "inbox",
-  "guests",
-  "shares",
-  "sessions",
-  "devices",
-  "credentials",
-  "audit",
-  "storage",
-  "uploads",
-  "cache",
-  "search",
   "backups",
-  "retention",
   "database"
 ]
 

@@ -5,17 +5,31 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { accessPageSize } from "@envoyos/api/Access"
 import type { dashboard } from "@envoyos/api/Dashboard"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { unsimulated } from "@envoyos/preview/Transport"
+import { Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { changeAccess } from "../actions/access.ts"
+import { moveStorage } from "../actions/data.ts"
+import { listedUploads } from "../world/data.ts"
 import type { World } from "../world/World.ts"
+import { cursorPage } from "./cursorPage.ts"
 
 const world = Store.read<World>()
+
+const byId = (record: { readonly id: string }) => record.id
+
+const accessPage = <A extends { readonly id: string }>(items: ReadonlyArray<A>, before?: string) =>
+  cursorPage(items, before, accessPageSize, byId)
+
+// Upload activity pages on `<time>.<id>`: a transfer's creation or a job's last attempt.
+const uploadCursor = (upload: World["data"]["uploads"][number]) =>
+  (upload.section === "Transfer" ? upload.created : upload.updated) + "." + upload.id
 
 /**
  * What each simulated read of `dashboard` serves, built from the world.
@@ -45,7 +59,17 @@ export const dashboardFixtures = {
         heartbeat: machine.heartbeat,
         draining: machine.draining
       }))
-    })
+    }),
+    // Domain B: execution, activity, access and data
+    storage: (world) => cursorPage(world.data.allocations, undefined, 100, byId),
+    uploads: (world) => cursorPage(listedUploads(world.data), undefined, 100, uploadCursor),
+    storagePlacement: (world) => world.data.placement,
+    accessSessions: (world) => accessPage(world.access.sessions),
+    accessDevices: (world) => accessPage(world.access.devices),
+    accessGuests: (world) => accessPage(world.access.guests),
+    accessCredentials: (world) => accessPage(world.access.credentials),
+    accessShares: (world) => accessPage(world.access.shares),
+    accessAudit: (world) => accessPage(world.access.audit)
   }
 } satisfies Testing.Fixtures<typeof dashboard, World>
 
@@ -63,16 +87,46 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
     home: () => Effect.map(world, dashboardFixtures.dashboard.home),
 
     // Domain B: execution, activity, access and data
-    runOrigin: () => unsimulated("dashboard", "runOrigin"),
-    storage: () => unsimulated("dashboard", "storage"),
-    uploads: () => unsimulated("dashboard", "uploads"),
-    storagePlacement: () => unsimulated("dashboard", "storagePlacement"),
-    moveStorage: () => unsimulated("dashboard", "moveStorage"),
-    changeAccess: () => unsimulated("dashboard", "changeAccess"),
-    accessSessions: () => unsimulated("dashboard", "accessSessions"),
-    accessDevices: () => unsimulated("dashboard", "accessDevices"),
-    accessGuests: () => unsimulated("dashboard", "accessGuests"),
-    accessCredentials: () => unsimulated("dashboard", "accessCredentials"),
-    accessShares: () => unsimulated("dashboard", "accessShares"),
-    accessAudit: () => unsimulated("dashboard", "accessAudit")
+    // The trace that started a run is the one its id spells, as the event stream records it.
+    runOrigin: Effect.fnUntraced(function*({ params }) {
+      const run = (yield* world).execution.runs.find((candidate) => candidate.id === params.id)
+      if (!run) return yield* new Missing({})
+
+      return [{ id: run.id, trace: run.id.replaceAll("-", "") }]
+    }),
+    storage: Effect.fnUntraced(function*({ query }) {
+      return cursorPage((yield* world).data.allocations, query.before, 100, byId)
+    }),
+    uploads: Effect.fnUntraced(function*({ query }) {
+      return cursorPage(listedUploads((yield* world).data), query.before, 100, uploadCursor)
+    }),
+    storagePlacement: () => Effect.map(world, dashboardFixtures.dashboard.storagePlacement),
+    moveStorage: Effect.fnUntraced(function*({ payload }) {
+      yield* Store.act(moveStorage, payload.destination, payload.revision)
+
+      return { ok: true }
+    }),
+    changeAccess: Effect.fnUntraced(function*({ params, payload }) {
+      yield* Store.act(changeAccess, params.id, payload)
+
+      return { id: params.id }
+    }),
+    accessSessions: Effect.fnUntraced(function*({ query }) {
+      return accessPage((yield* world).access.sessions, query.before)
+    }),
+    accessDevices: Effect.fnUntraced(function*({ query }) {
+      return accessPage((yield* world).access.devices, query.before)
+    }),
+    accessGuests: Effect.fnUntraced(function*({ query }) {
+      return accessPage((yield* world).access.guests, query.before)
+    }),
+    accessCredentials: Effect.fnUntraced(function*({ query }) {
+      return accessPage((yield* world).access.credentials, query.before)
+    }),
+    accessShares: Effect.fnUntraced(function*({ query }) {
+      return accessPage((yield* world).access.shares, query.before)
+    }),
+    accessAudit: Effect.fnUntraced(function*({ query }) {
+      return accessPage((yield* world).access.audit, query.before)
+    })
   }))

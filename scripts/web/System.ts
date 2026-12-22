@@ -40,22 +40,25 @@ export const buildKit = Effect.tryPromise(() => build({
 // the one shared formatter to Home and Share, the kit sidebar and toaster to Console before sign-in, and split Home's
 // recovery codes and pairing review out of `/auth`, which leaves five more shared chunks on Home `/`. Home and Console
 // stay above their 150 KiB and 250 KiB goals, held by React, the Effect runtime with Schema, and the kit form and motion
-// code. Phase 16 raised Home `/auth` by 2 KiB (typed terminal schemas) and Share by 2 KiB (browser telemetry).
+// code. Phase 16 raised Home `/auth` by 2 KiB (typed terminal schemas) and Share by 2 KiB (browser telemetry). Phase 17
+// moved Home's API reads to endpoint callers, which left out the typed client and every API group: Home `/` fell by
+// 37 KiB and `/auth` by 4 KiB, which now loads two small protocol chunks of its own. Per-landing chunk groups and
+// inlined common chunks made every landing larger, so Home keeps the automatic chunks.
 const landings: Record<string, ReadonlyArray<Landing>> = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-      bytes: 519168,
+      bytes: 481280,
       files: 19
     },
     {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 310272,
-      files: 8
+      bytes: 306176,
+      files: 10
     }
   ],
   console: [

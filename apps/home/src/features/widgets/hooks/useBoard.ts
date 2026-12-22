@@ -5,13 +5,15 @@
  */
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
-import { Effect, Option } from "effect"
+import { useAtomSet } from "@envoyos/react/Runtime"
+import { Cause, Exit, Option } from "effect"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 
 import { useWidgets } from "../../home/hooks/useWidgets.ts"
 import type { Widget } from "../../home/model/widgets.ts"
+import { removeMediaAtom } from "../atoms/media.ts"
 import { type Board, createTile, decodeBoard, sizes, type Tile } from "../model/board.ts"
-import { nativeTemplates, removeNativeMedia } from "../native/catalog.tsx"
+import { nativeTemplates } from "../native/catalog.tsx"
 import { useWebWidgets } from "../web/WebWidgets.tsx"
 
 /** @internal */
@@ -23,6 +25,7 @@ export function useBoard(
 ) {
   const classic = useWidgets(items)
   const scope = useHomeScope()
+  const removeMedia = useAtomSet(removeMediaAtom(scope), { mode: "promiseExit" })
   const [raw, write] = usePreference("home.widgets.board", "{}", "json")
   const stored = useMemo<Board>(
     () => Option.getOrElse(decodeBoard(raw), () => ({ tiles: [], favorites: [], locked: false })),
@@ -186,11 +189,11 @@ export function useBoard(
     else if (entry) classic.toggle(entry)
     if (!commit({ tiles: state.tiles.filter((t) => t.id !== tile.id) })) return
     if (["native/photos", "native/music"].includes(tile.template)) {
-      Effect.runFork(
-        removeNativeMedia(scope, tile.id).pipe(
-          Effect.catch(() => Effect.sync(() => notify("Could not remove this device’s media.")))
-        )
-      )
+      void removeMedia(tile.id).then((exit) => {
+        if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+          notify("Could not remove this device’s media.")
+        }
+      })
     }
     select("")
   }

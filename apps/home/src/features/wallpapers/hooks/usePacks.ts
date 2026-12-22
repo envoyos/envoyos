@@ -3,9 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, Fiber } from "effect"
+import { useAtomSet } from "@envoyos/react/Runtime"
+import { Cause, Effect, Exit } from "effect"
+import { Atom } from "effect/reactivity"
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import { installedPacksAtom, packTaskAtom } from "../atoms/packs.ts"
 import { type Installed, mergeOffers, type Offer, packStorage, shipped } from "../model/packCatalog.ts"
 
 type Action = { kind: "refresh" } | { kind: "download"; offer: Offer } | { kind: "remove"; id: string }
@@ -27,30 +30,27 @@ export function usePacks(preview: boolean, removed: (id: string) => void) {
   const [checkedAt, checked] = useState<number>()
   const [error, report] = useState("")
   const last = useRef<Action | undefined>(undefined)
-  const task = useRef<Fiber.Fiber<void> | undefined>(undefined)
+  const running = useRef(false)
   const [attempt, reload] = useState(0)
+  const list = useAtomSet(installedPacksAtom(preview), { mode: "promiseExit" })
+  const runTask = useAtomSet(packTaskAtom(preview))
 
   useEffect(() => {
-    const fiber = Effect.runFork(storage.list.pipe(Effect.match({
-      onSuccess: (items) => {
-        setInstalled(new Map(items.map((item) => [item.id, item])))
-        setOffers((current) => mergeOffers(current, items))
-        setLoading(false)
-      },
-      onFailure: (message) => {
-        report(message)
-        setLoading(false)
-      }
-    })))
+    void list().then((exit) => {
+      if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) return
 
-    return () => {
-      Effect.runFork(Fiber.interrupt(fiber))
-      if (task.current) Effect.runFork(Fiber.interrupt(task.current))
-    }
-  }, [storage, attempt])
+      if (Exit.isSuccess(exit)) {
+        setInstalled(new Map(exit.value.map((item) => [item.id, item])))
+        setOffers((current) => mergeOffers(current, exit.value))
+      } else {
+        report(String(Cause.squash(exit.cause)))
+      }
+      setLoading(false)
+    })
+  }, [list, attempt])
 
   function start(action: Action) {
-    if (task.current || loading) return
+    if (running.current || loading) return
 
     report("")
     last.current = action
@@ -89,7 +89,8 @@ export function usePacks(preview: boolean, removed: (id: string) => void) {
       setInstalled((current) => new Map(current).set(item.id, item))
     })
 
-    task.current = Effect.runFork(job.pipe(
+    running.current = true
+    runTask(job.pipe(
       Effect.timeout("2 minutes"),
       Effect.catch((error) =>
         Effect.sync(() => report(typeof error === "string" ? error : "The download timed out. Try again."))
@@ -97,7 +98,7 @@ export function usePacks(preview: boolean, removed: (id: string) => void) {
       Effect.ensuring(Effect.sync(() => {
         progress(undefined)
         setChecking(false)
-        task.current = undefined
+        running.current = false
       }))
     ))
   }
@@ -117,7 +118,7 @@ export function usePacks(preview: boolean, removed: (id: string) => void) {
     refresh: () => start({ kind: "refresh" }),
     remove: (id: string) => start({ kind: "remove", id }),
     cancel() {
-      if (task.current) Effect.runFork(Fiber.interrupt(task.current))
+      if (running.current) runTask(Atom.Interrupt)
     },
     dismiss: () => report(""),
     retry() {

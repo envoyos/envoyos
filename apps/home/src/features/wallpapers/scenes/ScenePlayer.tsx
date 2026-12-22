@@ -4,10 +4,12 @@
  * @since 0.0.1
  */
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
+import { useAtomSet } from "@envoyos/react/Runtime"
 import { useMediaQuery } from "@envoyos/ui/media-query"
-import * as Effect from "effect/Effect"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { Cause, Exit } from "effect"
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 
+import { type Artwork, close, closeUnused, type Decoded, sceneArtworkAtom } from "../atoms/sceneArtwork.ts"
 import { paintHills, paintScene } from "./Layers.ts"
 
 interface Props {
@@ -41,48 +43,6 @@ function darkness(lighting: Scene["lighting"], elapsed: number, dark: boolean) {
   }
 }
 
-// Decode sequentially so a collection of large photos never needs full resolution in memory together.
-function decodeArtwork(blob: Blob) {
-  return Effect.tryPromise(() => createImageBitmap(blob).then((bitmap) => {
-    const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height))
-
-    if (scale === 1) return bitmap
-
-    const scaled = document.createElement("canvas")
-    const context = scaled.getContext("2d")
-
-    // Without a 2D context the full-size bitmap still draws, at the memory cost scaling avoids.
-    if (!context) return bitmap
-
-    try {
-      scaled.width = Math.max(1, Math.round(bitmap.width * scale))
-      scaled.height = Math.max(1, Math.round(bitmap.height * scale))
-      context.drawImage(bitmap, 0, 0, scaled.width, scaled.height)
-
-      return scaled
-    } finally {
-      bitmap.close()
-    }
-  }))
-}
-
-type Artwork = HTMLCanvasElement | ImageBitmap
-
-function close(artwork: Artwork) {
-  if (artwork instanceof ImageBitmap) artwork.close()
-}
-
-// Close each artwork of `from` that `keep` does not hold.
-function closeUnused(
-  from: ReadonlyMap<string, { readonly artwork: Artwork }>,
-  keep: ReadonlyMap<string, { readonly artwork: Artwork }>
-) {
-  const kept = new Set([...keep.values()].map(({ artwork }) => artwork))
-  for (const { artwork } of from.values()) {
-    if (!kept.has(artwork)) close(artwork)
-  }
-}
-
 /** @internal */
 export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onReady, onError }: Props) {
   const fail = useEffectEvent(() => onError?.())
@@ -99,50 +59,37 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
 
   // Decoded artwork by path, with the blob it came from. A reload reuses what is still shown and closes a bitmap
   // only after the images that replace it are set, so a frame never draws a closed bitmap.
-  const decoded = useRef(new Map<string, { readonly blob: Blob; readonly artwork: Artwork }>())
+  const decoded = useRef<Decoded>(new Map())
+  const player = useId()
+  const decode = useAtomSet(sceneArtworkAtom(player), { mode: "promiseExit" })
 
   useEffect(() => {
     if (!paths) return
 
-    let cancelled = false
-    const previous = decoded.current
-    const loaded = new Map<string, { readonly blob: Blob; readonly artwork: Artwork }>()
+    let current = true
+    const request = { paths: paths.split("\n"), files, previous: decoded.current }
 
-    Effect.runFork(
-      Effect.forEach(paths.split("\n"), (path) => Effect.gen(function*() {
-        if (cancelled) return
+    void decode(request).then((exit) => {
+      if (Exit.isFailure(exit)) {
+        if (current && !Cause.hasInterruptsOnly(exit.cause)) fail()
+        return
+      }
 
-        const blob = files.get(path)
+      // A superseded call resolves with the newer request's result, which that request commits itself.
+      const { loaded } = exit.value
 
-        if (!blob) return yield* Effect.fail("Missing scene image." as const)
+      if (exit.value.request !== request) return
+      if (!current) return closeUnused(loaded, decoded.current)
 
-        const kept = previous.get(path)
-        const artwork = kept?.blob === blob ? kept.artwork : yield* decodeArtwork(blob)
-
-        if (!cancelled) loaded.set(path, { blob, artwork })
-        else if (artwork !== kept?.artwork) close(artwork)
-      })).pipe(Effect.match({
-        onFailure: () => {
-          if (cancelled) return
-
-          closeUnused(loaded, previous)
-          fail()
-        },
-        onSuccess: () => {
-          if (cancelled) return
-
-          setImages(new Map([...loaded].map(([path, entry]) => [path, entry.artwork])))
-          closeUnused(previous, loaded)
-          decoded.current = loaded
-        }
-      }))
-    )
+      setImages(new Map([...loaded].map(([path, entry]) => [path, entry.artwork])))
+      closeUnused(request.previous, loaded)
+      decoded.current = loaded
+    })
 
     return () => {
-      cancelled = true
-      if (decoded.current !== loaded) closeUnused(loaded, previous)
+      current = false
     }
-  }, [files, paths])
+  }, [decode, files, paths])
 
   useEffect(() => () => {
     setImages(new Map())

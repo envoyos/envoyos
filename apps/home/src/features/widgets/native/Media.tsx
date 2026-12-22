@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { useHomeScope } from "@envoyos/react-host/Preferences"
+import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -18,25 +19,19 @@ import {
   PlusIcon,
   Trash2Icon
 } from "@envoyos/ui/icons"
-import { Effect, Fiber } from "effect"
+import { Cause, Exit } from "effect"
 import { useEffect, useRef, useState } from "react"
 
-import { deviceTransaction } from "../../../lib/deviceDatabase.ts"
 import coast from "../../../wallpapers/thumb/kamakura.webp"
+import { loadMediaAtom, saveMediaAtom } from "../atoms/media.ts"
 import { bounded, type NativeProps } from "./types.ts"
 
-function mediaStore<A>(scope: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<A>) {
-  return deviceTransaction(
-    { name: "home.widgetMedia." + scope, store: "media" },
-    mode,
-    run,
-    "Can’t access media. Check browser storage."
-  )
-}
+// Device storage fails with the message to show.
+function failure(cause: Cause.Cause<string>) {
+  const reason = Cause.squash(cause)
 
-/** @internal */
-export const removeNativeMedia = (scope: string, instance: string) =>
-  mediaStore(scope, "readwrite", (store) => store.delete(instance))
+  return typeof reason === "string" ? reason : "Can’t access media. Check browser storage."
+}
 
 /** @internal */
 export function Media(props: NativeProps) {
@@ -59,23 +54,20 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
   const [url, source] = useState("")
   const file = files[index]
   const interval = bounded(settings.interval, 3, 3600, 15)
+  const load = useAtomSet(loadMediaAtom(scope)(instance), { mode: "promiseExit" })
+  const save = useAtomSet(saveMediaAtom(scope)(instance), { mode: "promiseExit" })
 
   useEffect(() => {
     if (sample) return
-    const task = Effect.runFork(
-      mediaStore(scope, "readonly", (store): IDBRequest<Array<File> | undefined> => store.get(instance)).pipe(
-        Effect.match({
-          onFailure: fail,
-          onSuccess: (list) => set(list ?? [])
-        }),
-        Effect.tap(() => Effect.sync(() => wait(false)))
-      )
-    )
 
-    return () => {
-      Effect.runFork(Fiber.interrupt(task))
-    }
-  }, [scope, instance, sample])
+    void load().then((exit) => {
+      if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) return
+
+      if (Exit.isSuccess(exit)) set(exit.value)
+      else fail(failure(exit.cause))
+      wait(false)
+    })
+  }, [load, sample])
 
   useEffect(() => {
     if (!file) return
@@ -104,15 +96,19 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
       audio?.pause()
       return
     }
-    const task = Effect.runFork(
-      Effect.tryPromise(() => audio.play()).pipe(Effect.catch(() => Effect.sync(() => {
-        play(false)
-        fail("Can’t play this track.")
-      })))
-    )
+
+    let current = true
+
+    // `play` rejects when the browser refuses the source or autoplay. A pause from the cleanup also rejects it.
+    audio.play().catch(() => {
+      if (!current) return
+
+      play(false)
+      fail("Can’t play this track.")
+    })
 
     return () => {
-      Effect.runFork(Fiber.interrupt(task))
+      current = false
       audio.pause()
     }
   }, [playing, active, url])
@@ -129,20 +125,18 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
     wait(true)
     play(false)
     fail("")
-    const write = list.length
-      ? mediaStore(scope, "readwrite", (store) => store.put(list, instance)).pipe(Effect.asVoid)
-      : removeNativeMedia(scope, instance)
-    Effect.runFork(write.pipe(
-      Effect.match({
-        onFailure: fail,
-        onSuccess: () => {
-          set(list)
-          pause(false)
-          select(0)
-        }
-      }),
-      Effect.tap(() => Effect.sync(() => wait(false)))
-    ))
+    void save(list).then((exit) => {
+      if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) return
+
+      if (Exit.isSuccess(exit)) {
+        set(list)
+        pause(false)
+        select(0)
+      } else {
+        fail(failure(exit.cause))
+      }
+      wait(false)
+    })
   }
 
   function step(amount: number) {

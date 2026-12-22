@@ -17,7 +17,7 @@ import {
   ZapIcon
 } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
-import { Effect, Fiber, Option } from "effect"
+import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
@@ -35,23 +35,27 @@ function Storage({ active, sample }: Pick<NativeProps, "active" | "sample">) {
 
   useEffect(() => {
     if (!active && !sample) return
+
+    let current = true
+
+    // A browser without the Storage API throws on access, which the chain also reads as no estimate.
     function measure() {
-      return Effect.runFork(
-        Effect.tryPromise(() => navigator.storage.estimate()).pipe(
-          Effect.match({ onSuccess: set, onFailure: () => set({}) })
-        )
+      void Promise.resolve().then(() => navigator.storage.estimate()).then(
+        (next) => {
+          if (current) set(next)
+        },
+        () => {
+          if (current) set({})
+        }
       )
     }
 
-    let job = measure()
-    const timer = sample ? undefined : setInterval(() => {
-      Effect.runFork(Fiber.interrupt(job))
-      job = measure()
-    }, 60000)
+    measure()
+    const timer = sample ? undefined : setInterval(measure, 60000)
 
     return () => {
+      current = false
       clearInterval(timer)
-      Effect.runFork(Fiber.interrupt(job))
     }
   }, [active, sample])
 

@@ -5,10 +5,12 @@
  */
 import { usePreference } from "@envoyos/react/Access"
 import { PreferenceContext } from "@envoyos/react/Preferences"
-import { Effect, Fiber, Schema } from "effect"
+import { useAtomSet } from "@envoyos/react/Runtime"
+import { Cause, Effect, Exit, Schema } from "effect"
 import { use, useEffect, useMemo, useState } from "react"
 
 import { useWallpaperCloud } from "../atoms/cloud.ts"
+import { libraryLoadAtom, libraryTaskAtom, quarantineAtom } from "../atoms/library.ts"
 import { type Artwork, deviceStorage } from "../model/storage.ts"
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(
@@ -30,6 +32,9 @@ export function useLibrary(scope: string) {
   const [busy, setBusy] = useState(false)
   const [selected, select] = useState("")
   const [attempt, retry] = useState(0)
+  const startLoad = useAtomSet(libraryLoadAtom(scope), { mode: "promiseExit" })
+  const startTask = useAtomSet(libraryTaskAtom(scope), { mode: "promiseExit" })
+  const saveQuarantined = useAtomSet(quarantineAtom(scope), { mode: "promiseExit" })
   const remote = useMemo(() => {
     const result = decode(index)
 
@@ -65,32 +70,31 @@ export function useLibrary(scope: string) {
         )
       }
     })
-    const task = Effect.runFork(load.pipe(
+
+    void startLoad(load.pipe(
       Effect.catch((message) => Effect.sync(() => report(message))),
       Effect.tap(() => Effect.sync(() => setLoading(false)))
     ))
-
-    return () => {
-      Effect.runFork(Fiber.interrupt(task))
-    }
-  }, [storage, cloud, remote, attempt])
+  }, [storage, cloud, remote, attempt, startLoad])
 
   function run(job: Effect.Effect<unknown, unknown>) {
     if (busy) return
 
     setBusy(true)
     report("")
-    Effect.runFork(job.pipe(
-      Effect.catchCause((cause) => Effect.sync(() => {
-        const failure = cause.reasons.find((reason) => reason._tag === "Fail")
-        report(
-          typeof failure?.error === "string"
-            ? failure.error
-            : "Couldn’t finish. Check the file, connection and available storage."
-        )
-      })),
-      Effect.ensuring(Effect.sync(() => setBusy(false)))
-    ))
+    void startTask(job).then((exit) => {
+      setBusy(false)
+
+      if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return
+
+      const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail")
+
+      report(
+        typeof failure?.error === "string"
+          ? failure.error
+          : "Couldn’t finish. Check the file, connection and available storage."
+      )
+    })
   }
 
   const store = Effect.fnUntraced(function*(item: Artwork) {
@@ -105,7 +109,9 @@ export function useLibrary(scope: string) {
     const next = { ...item, trusted: false, quarantined: true }
 
     replace(next)
-    Effect.runFork(storage.save(next).pipe(Effect.catch((reason) => Effect.sync(() => report(reason)))))
+    void saveQuarantined(next).then((exit) => {
+      if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) report(String(Cause.squash(exit.cause)))
+    })
   }
 
   const sync = Effect.fnUntraced(function*(item: Artwork) {

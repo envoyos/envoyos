@@ -39,8 +39,6 @@ import { Device, Workspace } from "./System.tsx"
 import { Focus, Organizer } from "./Tasks.tsx"
 import type { NativeProps } from "./types.ts"
 
-export { removeNativeMedia } from "./Media.tsx"
-
 /** @internal */
 export interface NativeTemplate {
   id: string

@@ -10,7 +10,8 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { Boxes, DownloadIcon, PlusIcon, Trash2Icon, UploadIcon } from "@envoyos/ui/icons"
 import { useRef, useState } from "react"
 
-import type { LocalWidget, useWebWidgets } from "./useWebWidgets.ts"
+import type { LocalWidget } from "../atoms/webWidgets.ts"
+import type { useWebWidgets } from "./useWebWidgets.ts"
 
 export { useWebWidgets } from "./useWebWidgets.ts"
 export { WebCard, WebSettings } from "./WebCard.tsx"

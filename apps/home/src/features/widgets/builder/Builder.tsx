@@ -9,7 +9,7 @@ import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowUpIcon, ChevronLeftIcon, PlusIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Textarea } from "@envoyos/ui/textarea"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
@@ -152,13 +152,10 @@ export function Builder({ board }: { board: DesktopBoard }) {
   const back = () => board.build("")
 
   function copy() {
-    Effect.runFork(
-      Effect.tryPromise(() => navigator.clipboard.writeText(source)).pipe(
-        Effect.match({
-          onSuccess: () => report("Layout copied"),
-          onFailure: () => report("Copy failed. Select the layout and copy it manually.")
-        })
-      )
+    // Without a secure context `navigator.clipboard` is missing, which the chain reports as a failed copy.
+    void Promise.resolve().then(() => navigator.clipboard.writeText(source)).then(
+      () => report("Layout copied"),
+      () => report("Copy failed. Select the layout and copy it manually.")
     )
   }
 

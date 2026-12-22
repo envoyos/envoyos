@@ -15,7 +15,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+      - name: Check the release record (${{ steps.setup.outputs.cache }})
+        run: pnpm release:check
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm circular
+      - run: pnpm conventions
+      - name: Check the generated stacks
+        run: node --conditions=workspace-source scripts/bin.ts topology --check
+      - run: pnpm typecheck
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+      - name: Run every Vitest project (${{ steps.setup.outputs.cache }})
+        run: pnpm test
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,9 +53,8 @@ jobs:
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
-      - name: Check (${{ steps.setup.outputs.cache }})
-        run: pnpm check
-      - run: bash scripts/test/Distribution.sh
+      - name: Check tracked files for personal data (${{ steps.setup.outputs.cache }})
+        run: bash scripts/test/Distribution.sh
       - run: sh scripts/test/ReleaseTrain.sh
       - run: bash scripts/test/Npm.sh
       - run: pnpm build
@@ -38,7 +66,17 @@ jobs:
             -f infrastructure/portable/compose.yaml \
             -f infrastructure/portable/valkey.yaml config --quiet --no-interpolate
           node scripts/dist/bin.js --version
-      - run: pnpm test:database
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+      - name: Run the database tests (${{ steps.setup.outputs.cache }})
+        run: pnpm test:database
   consumer:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,8 +84,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: pnpm test:consumer
+      - id: setup
+        uses: ./.github/actions/setup
+      - name: Install the packed packages in a consumer project (${{ steps.setup.outputs.cache }})
+        run: pnpm test:consumer
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,8 +95,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
+      - id: setup
+        uses: ./.github/actions/setup
+      - name: Install Chromium (${{ steps.setup.outputs.cache }})
+        run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
       - run: echo '127.0.0.1 os.localhost ui.os.localhost alpha.os.localhost beta.os.localhost api.os.localhost console.os.localhost share.os.localhost storage.os.localhost' | sudo tee -a /etc/hosts
       - name: Exercise identity, storage and workspace services with a loopback model
         env:
@@ -67,7 +109,7 @@ jobs:
           AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 PROVIDER_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey &
           dev=$!
           trap 'kill "$model" || true; pnpm dev:stop' EXIT
-          for attempt in {1..180}; do
+          for _ in {1..180}; do
             kill -0 "$dev"
             if curl -kfs --max-time 2 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null; then break; fi
             sleep 1

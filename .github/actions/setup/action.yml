@@ -16,12 +16,16 @@ runs:
       shell: bash
       run: |
         echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
-        echo "key=pnpm-${{ runner.os }}-${{ runner.arch }}-$(node -v)-$(pnpm -v)-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json', '.npmrc', 'patches/**') }}" >> "$GITHUB_OUTPUT"
+        prefix="pnpm-${{ runner.os }}-${{ runner.arch }}-$(node -v)-$(pnpm -v)-"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json', '.npmrc', 'patches/**') }}" >> "$GITHUB_OUTPUT"
     - id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.path }}
         key: ${{ steps.store.outputs.key }}
+        # A store from an older lockfile still holds most packages; install fetches only the difference.
+        restore-keys: ${{ steps.store.outputs.prefix }}
     - shell: bash
       run: pnpm install --frozen-lockfile
     - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'

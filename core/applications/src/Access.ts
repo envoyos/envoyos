@@ -174,7 +174,7 @@ export const decideWith = (
  * @category operations
  * @since 0.0.1
  */
-export const decide = Effect.fn("Registry.decide")(
+export const decide = Effect.fn("Access.decide")(
   function*(row: Installation, input: { operation: string; resource: string }, simulation = false) {
     const actor = yield* CurrentActor
     const { now } = yield* RequestContext

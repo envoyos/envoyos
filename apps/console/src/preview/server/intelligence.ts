@@ -225,7 +225,12 @@ export const intelligenceGroup = HttpApiBuilder.group(EnvoyosApi, "intelligence"
       const taken = current.intelligence.evaluations.map((item) => item.id)
       const report = payload.profiles.flatMap((name, index) =>
         payload.cases.map((test, run): typeof EvaluationEntry.Type => {
-          const profile = current.intelligence.profiles.find((item) => item.name === name)
+          // Each entry names a role of the app, which resolves to the profile granted it. A pinned profile must be that
+          // one, so the test reaches the model the owner saw.
+          const profile = current.intelligence.profiles.find((item) =>
+            (item.name === name || item.roles?.some((grant) => grant.app === payload.app && grant.role === name)) &&
+            (payload.pinnedProfile === undefined || item.name === payload.pinnedProfile)
+          )
           if (!profile?.enabled) {
             return { profile: name, name: test.name, duration: 0, success: false, reason: "Profile unavailable" }
           }
@@ -242,7 +247,8 @@ export const intelligenceGroup = HttpApiBuilder.group(EnvoyosApi, "intelligence"
             accuracy: test.expected.length ? 0.9 : null,
             citations: test.citations.length ? 1 : null,
             cost: Math.round((profile.pricing?.input ?? 0) / 1000),
-            tools: []
+            tools: [],
+            ...test.input.mode === "embedding" && profile.dimension !== undefined && { dimension: profile.dimension }
           }
         })
       )

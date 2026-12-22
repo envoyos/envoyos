@@ -45,6 +45,9 @@ const pending = Effect.fnUntraced(function*(request: string) {
   return found
 })
 
+// The client's callback is a real local server outside the preview, so Console returns to its client list instead.
+const backToClients = (current: World) => "/mcp?preview=" + encodeURIComponent(current.cast.scenario)
+
 /**
  * The `mcp` handlers.
  * @stability unstable
@@ -62,18 +65,18 @@ export const mcpGroup = HttpApiBuilder.group(EnvoyosApi, "mcp", (handlers) =>
       return consent
     }),
     approve: Effect.fnUntraced(function*({ payload }) {
-      const { redirect } = yield* pending(payload.request)
+      yield* pending(payload.request)
       const current = yield* world
       const id = nextId("mcpClient", current.intelligence.mcp.clients.map((item) => item.id))
       yield* Store.act(addMcpClient, id, "", payload)
 
-      return { redirect: redirect + "?code=preview" }
+      return { redirect: backToClients(current) }
     }),
     deny: Effect.fnUntraced(function*({ payload }) {
-      const { redirect } = yield* pending(payload.request)
+      yield* pending(payload.request)
       yield* Store.act(denyMcpConsent, payload.request)
 
-      return { redirect: redirect + "?error=access_denied" }
+      return { redirect: backToClients(yield* world) }
     }),
     revoke: Effect.fnUntraced(function*({ params }) {
       yield* Store.act(removeMcpClient, params.id)

@@ -150,8 +150,11 @@
 @source "../../../packages/ui/src/illustrations/workspace.tsx";
 @source "../../../packages/ui/src/input.tsx";
 @source "../../../packages/ui/src/kbd.tsx";
+@source "../../../packages/ui/src/labels.tsx";
 @source "../../../packages/ui/src/lib/cn.ts";
 @source "../../../packages/ui/src/lib/data-chart.ts";
+@source "../../../packages/ui/src/lib/field-anchor.tsx";
+@source "../../../packages/ui/src/lib/floating-arrow.tsx";
 @source "../../../packages/ui/src/lib/media-query.ts";
 @source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
@@ -164,6 +167,7 @@
 @source "../../../packages/ui/src/project-status.tsx";
 @source "../../../packages/ui/src/provider-mark.tsx";
 @source "../../../packages/ui/src/reorder-list.tsx";
+@source "../../../packages/ui/src/search-field.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";
 @source "../../../packages/ui/src/select.tsx";
 @source "../../../packages/ui/src/sheet.tsx";

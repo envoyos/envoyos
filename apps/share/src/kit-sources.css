@@ -111,7 +111,9 @@
 @source "../../../packages/ui/src/icons.tsx";
 @source "../../../packages/ui/src/input.tsx";
 @source "../../../packages/ui/src/kbd.tsx";
+@source "../../../packages/ui/src/labels.tsx";
 @source "../../../packages/ui/src/lib/cn.ts";
+@source "../../../packages/ui/src/lib/floating-arrow.tsx";
 @source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
 @source "../../../packages/ui/src/logo.tsx";

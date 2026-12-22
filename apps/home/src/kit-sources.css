@@ -124,6 +124,7 @@
 @source "../../../packages/telemetry-browser/src/Histogram.ts";
 @source "../../../packages/telemetry-browser/src/Performance.ts";
 @source "../../../packages/telemetry-browser/src/Requests.ts";
+@source "../../../packages/ui/src/alert-dialog-hold.tsx";
 @source "../../../packages/ui/src/alert-dialog.tsx";
 @source "../../../packages/ui/src/button.tsx";
 @source "../../../packages/ui/src/calendar.tsx";
@@ -146,7 +147,10 @@
 @source "../../../packages/ui/src/input.tsx";
 @source "../../../packages/ui/src/kbd.tsx";
 @source "../../../packages/ui/src/label.tsx";
+@source "../../../packages/ui/src/labels.tsx";
 @source "../../../packages/ui/src/lib/cn.ts";
+@source "../../../packages/ui/src/lib/field-anchor.tsx";
+@source "../../../packages/ui/src/lib/floating-arrow.tsx";
 @source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
 @source "../../../packages/ui/src/lib/select-styles.ts";
@@ -158,6 +162,7 @@
 @source "../../../packages/ui/src/number-input.tsx";
 @source "../../../packages/ui/src/popover.tsx";
 @source "../../../packages/ui/src/progress.tsx";
+@source "../../../packages/ui/src/search-field.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";
 @source "../../../packages/ui/src/select.tsx";
 @source "../../../packages/ui/src/sheet.tsx";

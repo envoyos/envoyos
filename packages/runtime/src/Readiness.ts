@@ -32,8 +32,11 @@ export const recordWorkerContact = Effect.fnUntraced(function*(connected: boolea
   yield* Ref.set(yield* WorkerContact, { at, connected })
 })
 
-// Any failure, including a timeout, reads as an unreachable issuer. The scope releases the unread body.
-const reach = (client: HttpClient.HttpClient, issuer: string) =>
+/**
+ * Any failure, including a timeout, reads as an unreachable issuer. The scope releases the unread body.
+ * @internal
+ */
+export const reach = (client: HttpClient.HttpClient, issuer: string) =>
   HttpClient.withScope(client).get(issuer + "/health/ready").pipe(
     Effect.map((response) => response.status === 200),
     Effect.scoped,

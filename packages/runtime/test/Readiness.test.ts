@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest"
 import { Effect, Fiber } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { MigrationError } from "../src/Database.ts"
-import { probe } from "../src/Readiness.ts"
+import { probe, reach } from "../src/Readiness.ts"
 
 it.effect("shares concurrent checks, expires success, cancels a blocked read and recovers", () =>
   Effect.gen(function*() {
@@ -55,3 +56,24 @@ it.effect("requires a matching journal, the signed minimum and only required iss
   assert.equal((yield* mismatch).database, "migration")
   assert.isNull((yield* mismatch).lastSuccess)
 }))
+
+it.effect("reports an issuer that answers 503 as unavailable", () =>
+  Effect.gen(function*() {
+    const urls: Array<string> = []
+    const client = HttpClient.make((request) => {
+      urls.push(request.url)
+      return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 503 })))
+    })
+    const check = yield* probe(
+      Effect.void,
+      Effect.succeed({ used: 1, max: 5 }),
+      5,
+      reach(client, "https://api.example.org"),
+      true
+    )
+    const status = yield* check
+
+    assert.deepStrictEqual(urls, ["https://api.example.org/health/ready"])
+    assert.strictEqual(status.issuer, "unavailable")
+    assert.isFalse(status.ready)
+  }))

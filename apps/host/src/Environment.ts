@@ -3,12 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { corePoolLimit, enginePoolLimit } from "@envoyos/database/DatabaseConfig"
 import { brandingKeys, resolveBranding } from "@envoyos/protocol/Branding"
 import { DomainName } from "@envoyos/protocol/Domains"
 import { ReleaseStatus } from "@envoyos/protocol/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Redacted, Schema } from "effect"
-import { createHash } from "node:crypto"
 
 import { HostStateInvalid } from "./HostError.ts"
 
@@ -337,7 +337,7 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
       return valid ? yield* fs.readFile(file) : yield* invalid
     }).pipe(Effect.catchTag("PlatformError", () => Effect.fail(invalid)))
 
-    assets.set(value, createHash("sha256").update(contents).digest("hex"))
+    assets.set(value, sha256Hex(contents))
   }
 
   return Redacted.make({ ...values, OS_ASSET_REVISION: [...assets].map(([path, hash]) => path + ":" + hash).join(",") })

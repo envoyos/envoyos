@@ -1,5 +1,7 @@
 /**
- * Static fixture builds consumed by local development and release staging.
+ * Fixture builds: the static routing sites consumed by local development and release staging, and the linked
+ * reference apps `pnpm dev --app` installs. Those bundle from workspace sources, because their images copy `dist/`
+ * instead of installing the published SDK, which lags the platform they test.
  * @stability unstable
  * @since 0.0.1
  */
@@ -62,6 +64,8 @@ export const buildFixtures = Effect.gen(function*() {
 
     yield* fs.writeFileString(`${root}/dist/revision.txt`, revision + "\n")
   }
+
+  yield* buildLinked
 })
 
 const compile = (root: string, revision: string) =>
@@ -86,3 +90,61 @@ const compile = (root: string, revision: string) =>
         )
     )
   )
+
+/**
+ * The linked reference app directories, provider first.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const linkedApps: ReadonlyArray<string> = ["fixtures/linked/alpha", "fixtures/linked/beta"]
+
+const bundle = (root: string) =>
+  Effect.tryPromise({
+    try: () =>
+      build({
+        root,
+        configFile: false,
+        envDir: false,
+        publicDir: false,
+        logLevel: "warn",
+        resolve: { conditions: ["workspace-source", "node", "import", "module", "default"] },
+        ssr: { noExternal: true, target: "node" },
+        build: {
+          ssr: true,
+          target: "node26",
+          outDir: "dist",
+          emptyOutDir: true,
+          minify: false,
+          sourcemap: false,
+          rolldownOptions: {
+            input: { app: "app.ts", "server/Main": "server/Main.ts", "server/Migrate": "server/Migrate.ts" },
+            output: { format: "es", entryFileNames: "[name].js", chunkFileNames: "chunks/[name]-[hash].js" }
+          }
+        }
+      }),
+    catch: () => new FixtureBuildFailed({ message: "Could not bundle " + root + ". Check its server sources." })
+  })
+
+/**
+ * Bundles each linked app's declaration, server and migrations into its `dist/`.
+ *
+ * @stability unstable
+ * @category building
+ * @since 0.0.1
+ */
+export const buildLinked = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+
+  for (const root of linkedApps) {
+    yield* bundle(root)
+
+    for (const file of ["app.js", "server/Main.js", "server/Migrate.js"]) {
+      if (!(yield* fs.exists(root + "/dist/" + file))) {
+        return yield* new FixtureBuildFailed({
+          message: "The " + root + " bundle has no " + file + ". Check its build."
+        })
+      }
+    }
+  }
+})

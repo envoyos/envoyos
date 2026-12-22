@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomValue } from "@envoyos/react/Runtime"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -26,6 +26,7 @@ import { AsyncResult, type Atom } from "effect/reactivity"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
@@ -85,7 +86,7 @@ function CreateFlow({ close }: { close: () => void }) {
     onSubmit: ({ value }) =>
       save.submit(Schema.decodeSync(flowForm(id))(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
-        notify("Workflow saved")
+        notify("Request saved")
         close()
       })
   })
@@ -114,7 +115,7 @@ function CreateFlow({ close }: { close: () => void }) {
     >
       <DialogContent className="sm:w-[540px]">
         <DialogHeader>
-          <DialogTitle>Save workflow</DialogTitle>
+          <DialogTitle>Save request</DialogTitle>
           <DialogDescription>
             Choose successful Console calls from the last 24 hours in the order they should run. Each step reuses its
             original input.
@@ -124,7 +125,7 @@ function CreateFlow({ close }: { close: () => void }) {
           <form.Field name="name">
             {(field) => (
               <Field invalid={!!fieldError(field.state.meta)}>
-                <FieldLabel>Workflow name</FieldLabel>
+                <FieldLabel>Request name</FieldLabel>
                 <Input
                   value={field.state.value}
                   maxLength={128}
@@ -192,7 +193,7 @@ function CreateFlow({ close }: { close: () => void }) {
               {(field) => (
                 <Choice
                   label="If a step fails"
-                  options={[{ id: "pause", name: "Pause workflow" }, { id: "continue", name: "Wait for next run" }]}
+                  options={[{ id: "pause", name: "Pause request" }, { id: "continue", name: "Wait for next run" }]}
                   value={field.state.value}
                   change={(value) => field.handleChange(value === "continue" ? "continue" : "pause")}
                 />
@@ -232,7 +233,7 @@ function CreateFlow({ close }: { close: () => void }) {
                 disabled={save.pending || incomplete}
                 onClick={() => void form.handleSubmit()}
               >
-                Save workflow
+                Save request
               </Button>
             )}
           </form.Subscribe>
@@ -244,16 +245,24 @@ function CreateFlow({ close }: { close: () => void }) {
 
 type Flow = Atom.Success<typeof flowsAtom>[number]
 
+const receipts = {
+  run: "Run started",
+  pause: "Request paused",
+  enable: "Request enabled",
+  delete: "Request deleted"
+} as const
+
 function FlowCard({ flow }: { flow: Flow }) {
   const { notify } = useScreen()
   const format = useFormat()
   const now = Date.now()
   const control = useWrite(controlFlow(flow.id))
   const [remove, confirm] = useState(false)
-  const run = (action: "run" | "pause" | "enable" | "delete") => {
-    confirm(false)
+  const run = (action: keyof typeof receipts) => {
     void control.submit({ key: crypto.randomUUID(), action }).then((exit) => {
-      if (Exit.isSuccess(exit)) notify("Workflow updated")
+      if (!Exit.isSuccess(exit)) return
+      confirm(false)
+      notify(receipts[action])
     })
   }
 
@@ -288,13 +297,25 @@ function FlowCard({ flow }: { flow: Flow }) {
           >
             {flow.enabled ? "Pause" : "Enable"}
           </Button>
-          <Button variant="ghost" disabled={control.pending} onClick={() => remove ? run("delete") : confirm(true)}>
-            {remove ? "Confirm deletion" : "Delete"}
-          </Button>
+          <Button variant="ghost" disabled={control.pending} onClick={() => confirm(true)}>Delete</Button>
         </div>
-        {control.result._tag === "Failure" && (
+        {remove && (
+          <Confirm
+            title={"Delete " + flow.name + "?"}
+            action="Delete request"
+            danger
+            pending={control.pending}
+            failure={control.failure &&
+              (failureMessage(control.result) ?? "Couldn’t delete this request. Try again.")}
+            onConfirm={() => run("delete")}
+            onCancel={() => confirm(false)}
+          >
+            <p>Scheduled runs stop. Past results stay in history.</p>
+          </Confirm>
+        )}
+        {!remove && control.result._tag === "Failure" && (
           <p role="alert">
-            {failureMessage(control.result) ?? "Couldn’t update the workflow. Verify your session and try again."}
+            {failureMessage(control.result) ?? "Couldn’t update this request. Try again."}
           </p>
         )}
         {flow.runs.map((item) => (
@@ -313,33 +334,37 @@ function FlowCard({ flow }: { flow: Flow }) {
 }
 
 /**
- * The owner's saved workflows, each with its controls, and the dialog that saves a new one.
+ * The owner's saved requests, each with its controls, and the dialog that saves a new one.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ToolFlows() {
   const list = useAtomValue(flowsAtom)
+  const retry = useAtomRefresh(flowsAtom)
   const [creating, create] = useState(false)
 
   return (
-    <section className="mb-4 grid gap-2">
+    <section className="mx-3 mt-4 mb-4 grid gap-2 @min-[720px]:mx-[22px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-medium">
-          <ClockIcon className="size-4 text-fg-muted" />Saved workflows
+          <ClockIcon className="size-4 text-fg-muted" />Saved requests
         </h2>
         <Button variant="secondary" onClick={() => create(true)}>
-          <PlusIcon />New workflow
+          <PlusIcon />New request
         </Button>
       </div>
       {creating && <CreateFlow close={() => create(false)} />}
       {AsyncResult.isSuccess(list) ?
         list.value.map((flow) => <FlowCard key={flow.id} flow={flow} />) :
+        AsyncResult.isFailure(list) ?
         (
-          <p role="status">
-            {AsyncResult.isFailure(list) ? "Couldn’t load workflows. Refresh to try again." : "Loading workflows…"}
-          </p>
-        )}
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            Couldn’t load saved requests. Try again.
+            <Button size="sm" variant="secondary" onClick={retry}>Try again</Button>
+          </div>
+        ) :
+        <p role="status">Loading saved requests…</p>}
     </section>
   )
 }

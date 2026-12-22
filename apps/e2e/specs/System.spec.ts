@@ -1758,19 +1758,19 @@ previewTest(
 )
 
 previewTest(
-  "Console saves reviewed tool calls and pauses a workflow without live requests",
+  "Console saves reviewed tool calls and pauses a saved request without live requests",
   async ({ page, baseURL }) => {
     const origin = baseURL ?? origins.api.replace("api.", "console.")
     await page.goto(origin + "/executions?preview=household")
     // The household's Google account waits for consent, and a workflow step through it would fail until it is given.
     await previewAct(page, "Connections", "Reauthorize")
-    await page.getByRole("button", { name: "New workflow" }).click()
-    const dialog = page.getByRole("dialog", { name: "Save workflow" })
-    await dialog.getByLabel("Workflow name").fill("Inbox review")
+    await page.getByRole("button", { name: "New request" }).click()
+    const dialog = page.getByRole("dialog", { name: "Save request" })
+    await dialog.getByLabel("Request name").fill("Inbox review")
     await dialog.getByRole("combobox", { name: "Add a step" }).click()
     await page.getByRole("option").first().click()
     await expect(dialog).toContainText("is:unread")
-    const save = dialog.getByRole("button", { name: "Save workflow" })
+    const save = dialog.getByRole("button", { name: "Save request" })
     await expect(save).toBeDisabled()
     await dialog.getByRole("checkbox").click()
     await save.click()
@@ -1781,6 +1781,11 @@ previewTest(
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole("button", { name: "Pause", exact: true }).click()
     await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
+    await page.getByRole("button", { name: "Delete", exact: true }).click()
+    const removal = page.getByRole("dialog", { name: "Delete Inbox review?" })
+    await removal.getByRole("button", { name: "Delete request" }).click()
+    await expect(page.getByText("Request deleted")).toBeVisible()
+    await expect(page.getByText("Inbox review", { exact: true })).toHaveCount(0)
     await page.goto(origin + "/integrations?preview=household")
     await page.getByText("Tool releases", { exact: false }).first().click()
     const field = page.getByLabel("Signed release (JSON)")
@@ -1865,15 +1870,15 @@ previewTest("Console imports OpenAPI and rehearses scoped reads and writes local
   await toolsJourney(page, origin, true)
   const back = page.getByRole("button", { name: "Back", exact: true })
   await back.click()
-  await page.getByRole("button", { name: "New workflow" }).click()
-  const dialog = page.getByRole("dialog", { name: "Save workflow" })
-  await dialog.getByLabel("Workflow name").fill("Book review")
+  await page.getByRole("button", { name: "New request" }).click()
+  const dialog = page.getByRole("dialog", { name: "Save request" })
+  await dialog.getByLabel("Request name").fill("Book review")
   for (const operation of [/add.?book/i, /search.?books/i]) {
     await dialog.getByRole("combobox", { name: "Add a step" }).click()
     await page.getByRole("option", { name: operation }).click()
   }
   await dialog.getByRole("checkbox").click()
-  await dialog.getByRole("button", { name: "Save workflow" }).click()
+  await dialog.getByRole("button", { name: "Save request" }).click()
   await page.getByText("Book review", { exact: true }).click()
   const flow = page.locator("details").filter({ hasText: "Book review" })
   await flow.getByRole("button", { name: "Run now" }).click()

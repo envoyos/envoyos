@@ -141,7 +141,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
         demo: false,
         role: index === 0 ? "contributor" : "reader",
         workspace: "family",
-        actions: index === 0 ? ["notes.read", "notes.write", "files.read"] : ["files.read"],
+        actions: index === 0 ? ["notes.read", "notes.write"] : ["files.read"],
         revision: 1,
         redeemUntil: now - 99 * day,
         createdAt: now - (100 + index) * day,
@@ -212,13 +212,17 @@ export const access = (cast: Cast, now: number): AccessSlice => {
         at: now - (index * 17 + 33) * minute,
         trace: previewId("audit", index).replaceAll("-", "")
       }
-      if (index % 3 !== 1) return { ...base, action: index % 3 === 0 ? "device.approve" : "session.create" }
+      // Each share was created once; the remaining slots record sign-ins.
+      const share = (index - 1) / 3
+      if (index % 3 !== 1 || share >= cast.access.shares) {
+        return { ...base, action: index % 3 === 0 ? "device.approve" : "session.create" }
+      }
 
       return {
         ...base,
         action: "share.create",
         actor: "owner",
-        target: previewId("share", 0),
+        target: previewId("share", share),
         audience: "link" as const,
         resource: "document" as const,
         resourceId: previewId("resource", 100_000),

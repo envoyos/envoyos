@@ -18,7 +18,13 @@ import {
   problem,
   recordsFor
 } from "@envoyos/protocol/Domains"
-import { configurationPlan, type ConfigurationRequest, type HostProviders } from "@envoyos/protocol/HostProviders"
+import {
+  configurationPlan,
+  type ConfigurationRequest,
+  type HostProviders,
+  runtimeDefaults,
+  serviceDefaults
+} from "@envoyos/protocol/HostProviders"
 import type { UpdateRequest } from "@envoyos/protocol/Updates"
 import { Conflict, type Missing } from "@envoyos/sdk/Errors"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
@@ -28,7 +34,7 @@ import { previewId } from "../ids.ts"
 import { catalogApps, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
 import { optionalGrants } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
-import { install, uninstall, update, withHost, withManaged, withReceipt } from "./installations.ts"
+import { install, uninstall, update, withHost, withManaged, withPlatform, withReceipt } from "./installations.ts"
 
 type Outcome = Result.Result<Store.Change<World>, Missing | Conflict>
 
@@ -234,15 +240,35 @@ const configuration = (world: World, request: typeof ConfigurationRequest.Type):
   const plan = providers && configurationPlan(providers, request.edit)
   if (!providers || !plan || (plan.restart && !request.approveRestart)) return Result.fail(new Conflict({}))
 
-  const next = withHost(world, (host) => ({
-    ...host,
-    providers: {
-      ...providersAfter(providers, request, plan.revision, world.now),
-      history: [{ ...plan, operation: request.operation, at: world.now }, ...providers.history ?? []]
-    }
-  }))
+  const { settings } = world.platform
+  const applied = {
+    revision: providers.revision,
+    runtime: providers.runtime ?? runtimeDefaults,
+    services: providers.services ?? serviceDefaults
+  }
+  // A rollback brings back what the revision before the current one applied.
+  const restored = request.edit.action === "rollback"
+    ? settings.find((item) => item.revision === providers.revision - 1)
+    : undefined
+  const after = providersAfter(providers, request, plan.revision, world.now)
+  const next = withHost(
+    withPlatform(world, { settings: [applied, ...settings] }),
+    (host) => ({
+      ...host,
+      providers: {
+        ...after,
+        ...restored && { runtime: restored.runtime, services: restored.services },
+        history: [{ ...plan, operation: request.operation, at: world.now }, ...providers.history ?? []]
+      }
+    })
+  )
 
-  return done(next, "configuration", plan.changes.join(". ") + ".", request.operation)
+  // The host names the receipt after the edit, as Console matches it to clear the draft.
+  const edit = request.edit.action === "provider"
+    ? request.edit.provider + " " + request.edit.mode
+    : request.edit.action
+
+  return done(next, "configuration " + edit, plan.changes.join(". ") + ".", request.operation)
 }
 
 const stageMessages: Record<DomainStage, string> = {

@@ -171,7 +171,8 @@ const workers: ReadonlyArray<CastApp> = [
   slug: slug!,
   name: name!,
   publisher: "Studio North",
-  web: true,
+  // Library has no web interface, so Console names its host without linking it.
+  web: slug !== "library",
   status: "active",
   healthy: true
 }))

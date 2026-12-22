@@ -6,6 +6,7 @@
  */
 import type { History, Installed } from "@envoyos/api/Installations"
 import type { Application } from "@envoyos/protocol/Application"
+import type { HostProviders } from "@envoyos/protocol/HostProviders"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { DeviceId, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 
@@ -66,6 +67,23 @@ export interface PlatformSlice {
   readonly workloads: ReadonlyArray<Workload>
   readonly services: Served<"workspaceMaintenance", "infrastructure">
   readonly faults: PlatformFaults
+  /**
+   * The runtime and service settings each earlier host revision applied, newest first. The host keeps them so a
+   * rollback can restore them; the receipt history only names the changes.
+   */
+  readonly settings: ReadonlyArray<HostSettingsRevision>
+}
+
+/**
+ * The runtime and service settings one host revision applied.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface HostSettingsRevision {
+  readonly revision: number
+  readonly runtime: NonNullable<typeof HostProviders.Type["runtime"]>
+  readonly services: NonNullable<typeof HostProviders.Type["services"]>
 }
 
 const minute = 60_000
@@ -104,6 +122,25 @@ export const optionalGrants = [
   "notifications.send"
 ]
 
+const guestAccessOf: Record<string, NonNullable<typeof Installed.Type["guestAccess"]>> = {
+  tide: { actions: ["tide.timeline.read", "tide.notes.write"], tester: true },
+  journal: { actions: ["notes.read", "notes.write"], tester: true }
+}
+
+// The accounts an app's manifest asks for. Journal's inbox has no binding yet, so a setup request stays open for it.
+const connectionsOf: Record<string, NonNullable<typeof Installed.Type["connections"]>> = {
+  journal: [{
+    slot: "inbox",
+    kind: "account",
+    provider: "google",
+    purpose: "Find unread messages for your journal.",
+    required: false,
+    multiple: false,
+    scope: "user",
+    operations: ["google.gmail.messages.list"]
+  }]
+}
+
 /**
  * The installation record of `app`.
  * @stability unstable
@@ -115,7 +152,12 @@ export const installedOf = (
   lastUsed: number | null
 ): typeof Installed.Type => {
   const dashboard = dashboards[app.slug]
-  const grants = app.slug === "tide" ? tideGrants : ["storage.objects.read", "search.documents.write"]
+  const grants = app.slug === "tide"
+    ? tideGrants
+    : app.slug === "journal"
+    // Journal asks for an inbox account, so it may list and call connected accounts.
+    ? ["storage.objects.read", "search.documents.write", "connections.list", "connections.execute"]
+    : ["storage.objects.read", "search.documents.write"]
 
   return {
     id: InstallationId.make(app.id),
@@ -123,19 +165,19 @@ export const installedOf = (
     ...dashboard ? { dashboard } : {},
     name: app.name,
     defaultName: app.name,
-    nameLocked: false,
+    // The operator pins Library's name, so Console shows a locked name it cannot edit.
+    nameLocked: app.slug === "library",
     web: app.web,
     canEnable: app.status === "disabled",
-    nameSource: "publisher",
+    nameSource: app.slug === "library" ? "operator" : "publisher",
     origin: "https://" + app.slug + ".example.com",
     version: "1.0.0",
     publisher: app.publisher,
     status: app.status,
     revision: 2,
     grants,
-    ...app.slug === "tide"
-      ? { guestAccess: { actions: ["tide.timeline.read", "tide.notes.write"], tester: true } }
-      : {},
+    ...guestAccessOf[app.slug] ? { guestAccess: guestAccessOf[app.slug] } : {},
+    ...connectionsOf[app.slug] ? { connections: connectionsOf[app.slug] } : {},
     required: ["storage.objects.read"],
     optional: optionalGrants,
     healthy: app.healthy,
@@ -322,10 +364,11 @@ const registeredOf = (cast: Cast): ReadonlyArray<Application> =>
  */
 export const platform = (cast: Cast, now: number): PlatformSlice => {
   const installed = cast.platform.apps.map((app, index) => installedOf(app, now - (index + 1) * hour))
+  const registered = registeredOf(cast)
 
   return {
     release: { version: platformVersion, revision: "preview", ready: true, capabilities: [] },
-    applications: registeredOf(cast),
+    applications: registered,
     installed,
     audits: Object.fromEntries(
       installed.map((app, index) => [app.id, auditOf(app, now - (cast.platform.apps.length - index) * day)])
@@ -333,8 +376,19 @@ export const platform = (cast: Cast, now: number): PlatformSlice => {
     host: hostOf(cast, now),
     installation: installationOf(cast, now),
     machines: machinesOf(cast, now),
-    workloads: cast.platform.apps.map((app, index) => workloadOf(app, index, now)),
+    workloads: [
+      ...cast.platform.apps.map((app, index) => workloadOf(app, index, now)),
+      ...registered.map((app): Workload => ({
+        app: app.id,
+        capabilities: ["storage", "search"],
+        blocked: [],
+        storage: { stored: 120_000_000, reserved: 0, limit: 10_000_000_000 },
+        runs: [],
+        schedules: []
+      }))
+    ],
     services: servicesOf(cast, now),
-    faults: { install: false, update: false, freshSignIn: false }
+    faults: { install: false, update: false, freshSignIn: false },
+    settings: []
   }
 }

@@ -111,6 +111,17 @@ export default function PaginationPage() {
         </Preview>
       </Section>
 
+      <Section title="In a centered row">
+        <Preview
+          height="sm"
+          code={`<div className="inline-flex justify-center">\n  <Pagination pageCount={12} defaultPage={6} />\n</div>`}
+        >
+          <div className="inline-flex justify-center">
+            <Pagination pageCount={12} defaultPage={6} />
+          </div>
+        </Preview>
+      </Section>
+
       <Section title="Controlled">
         <Preview
           height="lg"

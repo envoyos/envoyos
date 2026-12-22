@@ -95,7 +95,9 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
       aria-label="Pagination"
       {...props}
       onPageChange={change}
-      className={cn("@container/pager flex w-full min-w-0 justify-center", className)}
+      // A size container takes no width from its content, so inside a shrink-to-fit parent, like a centering
+      // inline-flex row, it would collapse to 0 px. The minimum keeps the pager on screen there.
+      className={cn("@container/pager flex w-full min-w-[16rem] justify-center", className)}
     >
       <MotionConfig reducedMotion="user">
         <LayoutGroup id={id}>

@@ -96,3 +96,14 @@ previewTest("a trace's logs include other apps and the trace renders after reloa
   await expect(waterfall).toBeVisible()
   await expect(waterfall.getByRole("button", { name: /^Sync account/ }).first()).toBeVisible()
 })
+
+previewTest("shows trace and log times on the same clock", async ({ page, baseURL }) => {
+  const clock = /^\d{2}:\d{2}:\d{2}$/
+
+  await page.goto((baseURL ?? consoleOrigin) + "/logs?preview=household")
+  await expect(page.getByRole("table", { name: "Log entries" }).locator("time").first()).toHaveText(clock)
+
+  await page.goto((baseURL ?? consoleOrigin) + "/traces?preview=household")
+  await page.locator("[data-record]").first().click()
+  await expect(page.getByRole("region", { name: "Trace waterfall" }).locator("time").first()).toHaveText(clock)
+})

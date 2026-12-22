@@ -75,7 +75,6 @@ export function WorkspaceSummary() {
   const apps = useAtomValue(applicationsAtom)
   const usage = useAtomValue(costsAtom(30))
   const backups = useAtomValue(recoveryStatusAtom)
-  const format = useFormat()
 
   return (
     <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">

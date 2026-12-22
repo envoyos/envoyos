@@ -64,6 +64,7 @@ const periodEnd = (period: typeof Budget.Type["period"], start: number) => {
   if (period === "week") return start + 7 * day
 
   const date = new Date(start)
+
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
 }
 
@@ -196,7 +197,7 @@ const costRows = (workloads: ReadonlyArray<Workload>, days: number, now: number)
 
 const requestRows = (workloads: ReadonlyArray<Workload>, count: number, now: number) =>
   Array.from({ length: count }, (_, index): typeof RequestRecord.Type => {
-    const work = workloads[index % workloads.length]!
+    const work = workloads[index % workloads.length]
     const started = now - (2 + index * 7) * minute
     // The second request is still unsettled and the fourth failed at the provider.
     const unresolved = index === 1

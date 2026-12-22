@@ -239,6 +239,7 @@ export const publishInstruction = Store.defineAction(
       item.kind === instruction.kind && item.name === instruction.name
     )
     if (current && current.revision !== instruction.revision) return Result.fail(new Conflict({}))
+
     const published = { ...instruction, revision: instruction.revision + (current ? 1 : 0) }
 
     return Store.change(update(world, {
@@ -281,6 +282,7 @@ export const changeMemory = Store.defineAction(
     const memory = world.intelligence.memories.find((item) => item.id === id)
     if (!memory) return Result.fail(new Missing({}))
     if (memory.revision !== revision) return Result.fail(new Conflict({}))
+
     const changed = action === "confirm"
       ? { ...memory, confirmed: true }
       : { ...memory, pinned: action === "pin" }

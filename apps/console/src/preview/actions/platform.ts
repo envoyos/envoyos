@@ -174,6 +174,7 @@ export const setUpdateAvailable = Store.defineAction(
   (world: World, id: string, available: boolean) => {
     const managed = world.platform.host?.managed.find((app) => app.id === id)
     const updates = world.platform.host?.updates
+
     if (!managed || !updates) return Result.fail(new Missing({}))
 
     const items = updates.items.filter((item) => item.id !== id)
@@ -222,6 +223,7 @@ export const setHostState = Store.defineAction("platform.hostState", (world: Wor
   const next = withHost(present, (host) => {
     const { inspectionErrors: _errors, ...rest } = host
     const base = { ...rest, offline: state === "offline", at: state === "offline" ? world.now - 300_000 : world.now }
+
     if (state !== "degraded") return base
 
     return {

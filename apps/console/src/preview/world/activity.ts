@@ -126,7 +126,8 @@ export const activity = (cast: Cast, now: number): ActivitySlice => {
       return approvalRequested(slugs.get(approval.app) ?? "system", approval.id, approval.job)
     }
 
-    const notice = notices[index % notices.length]!
+    const notice = notices[index % notices.length]
+
     return { ...notice, app: apps[index % apps.length]?.slug ?? "system", dedupe: "notice:" + index }
   }
 

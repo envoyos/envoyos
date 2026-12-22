@@ -50,6 +50,7 @@ export const changeRelease = Store.defineAction(
           if (world.platform.faults.update) {
             return { ...current, result: "Update to " + request.version + " failed its health check. Rolled back." }
           }
+
           return {
             ...current,
             version: request.version,
@@ -69,6 +70,7 @@ export const changeRelease = Store.defineAction(
         }
       }
     })()
+
     return Store.change(withPlatform(world, { installation: next }), settingsEvent)
   }
 )

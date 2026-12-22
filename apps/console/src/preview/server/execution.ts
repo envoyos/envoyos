@@ -25,6 +25,7 @@ import {
 import { attemptsOf, dispatchOf, journalOf, type Run, runProgressOf } from "../world/execution.ts"
 import type { World } from "../world/World.ts"
 import { cursorPage } from "./cursorPage.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -69,9 +70,9 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
     policies: () => Effect.map(world, executionFixtures.execution.policies),
     policy: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(changePolicy, params.id, payload)
-      const { dispatch: _, ...policy } = executionFixtures.execution.policies(next).find((each) =>
-        each.app === params.id
-      )!
+      const { dispatch: _, ...policy } = yield* written(
+        executionFixtures.execution.policies(next).find((each) => each.app === params.id)
+      )
 
       return policy
     }),
@@ -106,7 +107,7 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
     retry: Effect.fnUntraced(function*({ params }) {
       const next = yield* Store.act(retryRun, params.id)
 
-      return next.execution.runs[0]!
+      return next.execution.runs[0]
     }),
     signal: Effect.fnUntraced(function*({ params, payload }) {
       return yield* runOf(params.id, yield* Store.act(signalRun, params.id, payload.generation, payload.kind))
@@ -121,11 +122,15 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
     approve: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(approveRun, params.id, payload.digest)
 
-      return yield* runOf(next.execution.approvals.find((approval) => approval.id === params.id)!.run, next)
+      const approval = yield* written(next.execution.approvals.find((item) => item.id === params.id))
+
+      return yield* runOf(approval.run, next)
     }),
     reject: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(rejectRun, params.id, payload.digest)
 
-      return yield* runOf(next.execution.approvals.find((approval) => approval.id === params.id)!.run, next)
+      const approval = yield* written(next.execution.approvals.find((item) => item.id === params.id))
+
+      return yield* runOf(approval.run, next)
     })
   }))

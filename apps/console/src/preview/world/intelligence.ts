@@ -178,6 +178,7 @@ const profilesOf = (cast: Cast): ReadonlyArray<typeof Profile.Type> => profilesB
 const profilesBySlug = (cast: Cast): ReadonlyArray<typeof Profile.Type> => {
   const anthropic = cast.intelligence.providers.find((item) => item.provider === "anthropic")
   const openai = cast.intelligence.providers.find((item) => item.provider === "openai")
+
   if (!anthropic) return []
   if (cast.scenario === "setup") return [draftProfile(anthropic.id)]
 

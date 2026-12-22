@@ -38,12 +38,15 @@ export const runTool = Store.defineAction(
     source: string
   ): Outcome<Missing | Conflict | Invalid | Reauthorize> => {
     if (world.connections.executions.some((item) => item.key === key)) return Store.change(world)
+
     const grant = world.connections.bindings.find((item) => item.id === binding && item.active)
     if (!grant) return Result.fail(new Missing({}))
     if (grant.revision !== revision) return Result.fail(new Conflict({}))
     if (!grant.operations.includes(operation)) return Result.fail(new Invalid({ field: "operation" }))
+
     const account = world.connections.accounts.find((item) => item.id === grant.connection)
     if (account?.state !== "active") return Result.fail(new Reauthorize({ connection: grant.connection }))
+
     const approval = builtIn(operation)?.approval ??
       world.connections.imported.find((item) => item.name === operation)?.approval ?? false
     const id = previewId("execution", next(world))
@@ -212,6 +215,7 @@ export const scheduleSync = Store.defineAction(
     const grant = world.connections.bindings.find((item) => item.id === binding && item.active)
     if (!grant) return Result.fail(new Missing({}))
     if (grant.revision !== revision) return Result.fail(new Conflict({}))
+
     const current = world.connections.syncs.find((item) => item.binding === binding && item.operation === operation)
     const id = current?.id ?? localId("sync", next(world))
     const sync: ConnectionsSlice["syncs"][number] = {

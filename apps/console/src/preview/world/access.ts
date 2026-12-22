@@ -68,7 +68,7 @@ export const makeShare = (options: {
   readonly guest: GuestId | null
   readonly created: number
 }): typeof AccessShare.Type => {
-  const kind = shareKinds[options.index % shareKinds.length]!
+  const kind = shareKinds[options.index % shareKinds.length]
   const audience = kind.audience === "guest" && options.guest === null ? "link" : kind.audience
 
   return {
@@ -121,7 +121,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
       ]
       : [],
     devices: Array.from({ length: cast.access.devices }, (_, index) => {
-      const [name, kind, actions] = deviceKinds[index % deviceKinds.length]!
+      const [name, kind, actions] = deviceKinds[index % deviceKinds.length]
 
       return {
         id: previewId("device", index),

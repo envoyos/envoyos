@@ -268,7 +268,7 @@ const historyOf = (cast: Cast, now: number): ReadonlyArray<typeof HostReceipt.Ty
       100 + index,
       now - (index + 1) * 6 * hour,
       index % 3 === 0 ? "scan" : "restart",
-      index % 3 === 0 ? "Checked for app updates." : "Restarted " + apps[index % apps.length]!.name + "."
+      index % 3 === 0 ? "Checked for app updates." : "Restarted " + apps[index % apps.length].name + "."
     ))
 
   return [...checks, ...[...installs].reverse()]

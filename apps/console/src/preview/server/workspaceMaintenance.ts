@@ -17,6 +17,7 @@ import { activateModel, addModel, changeRetention, rebuildSearch, setQuota } fro
 import { blockCapability, pauseSchedule } from "../actions/platform.ts"
 import { changeRelease } from "../actions/release.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -67,7 +68,7 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       requestChange: Effect.fnUntraced(function*({ payload }) {
         if ((yield* world).platform.faults.freshSignIn) return yield* new FreshSignInRequired({})
 
-        return (yield* Store.act(changeRelease, payload)).platform.installation!
+        return yield* written((yield* Store.act(changeRelease, payload)).platform.installation)
       }),
       infrastructure: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.infrastructure),
       workloads: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.workloads),
@@ -78,9 +79,8 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       }),
       schedule: Effect.fnUntraced(function*({ payload }) {
         const next = yield* Store.act(pauseSchedule, payload.app, payload.id, payload.revision, payload.paused)
-        const schedule = next.platform.workloads.find((workload) => workload.app === payload.app)!.schedules.find(
-          (item) => item.id === payload.id
-        )!
+        const workload = next.platform.workloads.find((item) => item.app === payload.app)
+        const schedule = yield* written(workload?.schedules.find((item) => item.id === payload.id))
 
         return { app: payload.app, id: schedule.id, revision: schedule.revision, paused: schedule.paused }
       }),
@@ -88,14 +88,16 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       // Domain B: execution, activity, access and data
       quota: Effect.fnUntraced(function*({ payload }) {
         const next = yield* Store.act(setQuota, payload.app, payload.limit, payload.previous)
-        const allocation = next.data.allocations.find((each) => each.id === payload.app || each.app === payload.app)!
+        const allocation = yield* written(
+          next.data.allocations.find((each) => each.id === payload.app || each.app === payload.app)
+        )
 
         return { stored: allocation.bytes, reserved: allocation.reserved, limit: allocation.limit }
       }),
       cache: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.cache),
       status: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.status),
       rebuild: Effect.fnUntraced(function*() {
-        return (yield* Store.act(rebuildSearch)).data.search.rebuilds[0]!
+        return (yield* Store.act(rebuildSearch)).data.search.rebuilds[0]
       }),
       models: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.models),
       addModel: Effect.fnUntraced(function*({ payload }) {

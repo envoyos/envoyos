@@ -37,11 +37,13 @@ const advance = (world: World, flowId: string, runId: string): Store.Change<Worl
   for (;;) {
     const flow = current.connections.flows.find((item) => item.id === flowId)
     const run = flow?.runs.find((item) => item.id === runId)
+
     if (!flow || !run || (run.status !== "ready" && run.status !== "pending")) return { world: current, events }
 
     // A waiting run holds the receipt of its current step last; a ready run has completed every receipt it holds.
     const index = run.status === "pending" ? run.receipts.length - 1 : run.receipts.length
     const step = flow.steps[index]
+
     if (!step) return { world: setRun(current, flowId, runId, { status: "completed", updated: current.now }), events }
 
     const key = "flow." + runId + "." + index
@@ -79,7 +81,10 @@ const advance = (world: World, flowId: string, runId: string): Store.Change<Worl
 
     current = outcome.success.world
     events.push(...outcome.success.events)
-    const receipt = current.connections.executions.find((item) => item.key === key)!
+    const receipt = current.connections.executions.find((item) => item.key === key)
+    // `runTool` and `resumeTool` store the receipt under `key`, so this only stops a run the simulator lost track of.
+    if (!receipt) return { world: current, events }
+
     const status = receipt.state === "completed"
       ? index + 1 === flow.steps.length ? "completed" : "ready"
       : receipt.state === "pending" || receipt.state === "running"
@@ -109,6 +114,7 @@ export const saveFlow = Store.defineAction(
       return execution ? [execution] : []
     })
     if (sources.length !== receipts.length) return Result.fail(new Missing({}))
+
     const steps = sources.map((execution) => ({
       app: execution.app,
       operation: execution.operation,
@@ -148,6 +154,7 @@ export const controlFlow = Store.defineAction(
     const flow = world.connections.flows.find((item) => item.id === id)
     if (!flow) return Result.fail(new Missing({}))
     if (action === "run" && !flow.enabled) return Result.fail(new Conflict({}))
+
     const event = { resource: "integration", id, name: "flow." + action }
 
     if (action === "run") {
@@ -189,8 +196,10 @@ export const advanceFlows = Store.defineAction("connections.advanceFlows", (worl
   const events: Array<Store.Event> = []
   for (const flow of world.connections.flows) {
     if (!flow.enabled) continue
+
     for (const run of flow.runs) {
       if (run.status !== "pending") continue
+
       const result = advance(current, flow.id, run.id)
       current = result.world
       events.push(...result.events)

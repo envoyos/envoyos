@@ -255,6 +255,7 @@ export const removeBinding = Store.defineAction(
     const binding = world.connections.bindings.find((item) => item.id === id)
     if (!binding) return Result.fail(new Missing({}))
     if (binding.revision !== revision) return Result.fail(new Conflict({}))
+
     const operations = operation === null ? binding.operations : binding.operations.filter((item) => item !== operation)
 
     return Store.change(

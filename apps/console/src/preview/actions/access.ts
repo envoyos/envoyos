@@ -45,6 +45,7 @@ const changeGuest = (world: World, guest: Guest, change: typeof AccessChange.Typ
       if (change.actions.some((action) => !guest.actions.includes(action))) {
         return Result.fail(new Invalid({ field: "actions" }))
       }
+
       return setGuest(
         world,
         { ...guest, actions: change.actions, revision: guest.revision + 1 },

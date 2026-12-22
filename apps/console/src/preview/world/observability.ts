@@ -196,7 +196,7 @@ const appsOf = (cast: Cast) => ["system", ...cast.platform.apps.map((app) => app
 
 // A query's counters, or the sum over the queries a span issued itself, as the server reports them on that span.
 const databaseOf = (timings: ReadonlyArray<Timing>, span: number) => {
-  const [operation, , , durationMs] = timings[span]!
+  const [operation, , , durationMs] = timings[span]
   if (operation.startsWith("PostgreSQL")) return { count: 1, totalMs: durationMs, maxMs: durationMs, failed: 0 }
 
   const queries = timings.filter(([child, parent]) => parent === span && child.startsWith("PostgreSQL"))
@@ -218,12 +218,12 @@ const databaseOf = (timings: ReadonlyArray<Timing>, span: number) => {
  * @since 0.0.1
  */
 export const traceSpans = (index: number, start: number, app: string): ReadonlyArray<Row> => {
-  const template = templates[index % templates.length]!
+  const template = templates[index % templates.length]
   const trace = previewTraceId(index)
   const requestId = previewId("log", 50_000 + index)
 
   return template.timings.map(([operation, parent, offset, durationMs], span) => {
-    const failed = template.failed?.span === span
+    const failure = template.failed?.span === span ? template.failed : undefined
     const database = databaseOf(template.timings, span)
 
     return {
@@ -235,9 +235,9 @@ export const traceSpans = (index: number, start: number, app: string): ReadonlyA
       parent: parent === null ? null : trace.slice(16) + parent.toString(16).padStart(2, "0"),
       requestId,
       service: operation === "Events.dispatch" ? "scheduler" : "server",
-      ...failed ? { provider: template.failed!.provider, reason: template.failed!.reason, attempt: 2 } : {},
+      ...failure ? { provider: failure.provider, reason: failure.reason, attempt: 2 } : {},
       durationMs,
-      outcome: failed ? "failed" : "completed",
+      outcome: failure ? "failed" : "completed",
       database
     }
   })
@@ -264,13 +264,13 @@ const messages = [
 export const logLine = (index: number, at: number, app: string, traces: number): Row => ({
   at,
   app,
-  operation: messages[index % messages.length]!,
+  operation: messages[index % messages.length],
   trace: traces > 0 && index % 3 ? previewTraceId(Math.floor(index / 3) % traces) : null,
   span: null,
   parent: null,
   requestId: previewId("log", index),
   durationMs: null,
-  outcome: levels[index % levels.length]!,
+  outcome: levels[index % levels.length],
   database: null
 })
 
@@ -288,9 +288,9 @@ export const observability = (cast: Cast, now: number): ObservabilitySlice => {
   const [traces, lines] = volume[cast.scenario]
   const scale = cast.scenario === "heavy" ? 12 : 1
   const roots = Array.from({ length: traces }, (_, index) => {
-    const template = templates[index % templates.length]!
+    const template = templates[index % templates.length]
     // The household's own apps take their template's traces; heavy spreads the rest over every app.
-    const app = apps.includes(template.app) ? template.app : apps[index % apps.length]!
+    const app = apps.includes(template.app) ? template.app : apps[index % apps.length]
 
     return traceSpans(index, now - ageOf(index, traces), app)
   })
@@ -317,7 +317,7 @@ export const observability = (cast: Cast, now: number): ObservabilitySlice => {
     })),
     logs: Array.from(
       { length: lines },
-      (_, index) => logLine(index, now - ageOf(index, lines), apps[index % apps.length]!, traces)
+      (_, index) => logLine(index, now - ageOf(index, lines), apps[index % apps.length], traces)
     ),
     spans: roots.flat(),
     faults: traces === 0 ? [] : [{

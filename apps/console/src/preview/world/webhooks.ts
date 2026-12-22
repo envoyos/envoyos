@@ -41,6 +41,7 @@ export const webhooks = (cast: Cast, now: number): {
 } => {
   const github = cast.connections.accounts.find((account) => account.provider === "github")
   if (!github) return { webhooks: [], histories: [] }
+
   const count = cast.scenario === "heavy" ? 20 : 2
   const webhooks: Array<Webhook> = []
   const histories: Array<WebhookHistory> = []

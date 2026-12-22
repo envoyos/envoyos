@@ -161,15 +161,15 @@ const tide: CastApp = {
   healthy: true
 }
 
-const workers: ReadonlyArray<CastApp> = [
+const workers: ReadonlyArray<CastApp> = ([
   ["drive", "Drive"],
   ["photos", "Photos"],
   ["journal", "Journal"],
   ["library", "Library"]
-].map(([slug, name], index) => ({
+] as const).map(([slug, name], index) => ({
   id: previewId("app", index + 1),
-  slug: slug!,
-  name: name!,
+  slug,
+  name,
   publisher: "Studio North",
   // Library has no web interface, so Console names its host without linking it.
   web: slug !== "library",
@@ -280,7 +280,7 @@ const heavyAccounts: ReadonlyArray<CastAccount> = [
   posthog,
   ...Array.from({ length: 27 }, (_, index) => ({
     id: previewId("account", 100 + index),
-    provider: ["google", "github", "posthog", "cloudflare", "vercel"][index % 5]!,
+    provider: ["google", "github", "posthog", "cloudflare", "vercel"][index % 5],
     label: "Account " + (index + 4)
   }))
 ]
@@ -291,7 +291,7 @@ const heavyBindings: ReadonlyArray<CastBinding> = [
   ...platform.heavy.apps.slice(5).map((app, index) => ({
     id: previewId("binding", 100 + index),
     app: app.slug,
-    account: heavyAccounts[index % heavyAccounts.length]!.id,
+    account: heavyAccounts[index % heavyAccounts.length].id,
     slot: "account"
   }))
 ]

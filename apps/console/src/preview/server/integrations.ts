@@ -40,6 +40,7 @@ import type { Account, Execution } from "../world/connections.ts"
 import { builtIn, operations as catalogue } from "../world/operations.ts"
 import { verifyPublisher } from "../world/publisher.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -85,7 +86,7 @@ const executionById = (current: World, id: string) =>
   )
 
 // The account a write just created is the newest one.
-const newest = (current: World) => current.connections.accounts[0]!
+const newest = (current: World) => current.connections.accounts[0]
 
 // A fixed 43-character key, the shape the imported API's client document and callback use.
 const clientKey = "previewPreviewPreviewPreviewPreviewPreviewP"
@@ -127,7 +128,9 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     describe: Effect.fnUntraced(function*({ params }) {
       const current = yield* world
       const item = builtIn(params.name)
+
       if (item) return { name: item.name, input: item.input, output: item.output }
+
       const route = current.connections.routes.find((item) => item.id === params.name)
       if (!route) return yield* new Missing({})
 
@@ -148,11 +151,13 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     previewOperation: Effect.fnUntraced(function*({ params, payload }) {
       const current = yield* world
       const binding = current.connections.bindings.find((item) => item.id === payload.binding && item.active)
+
       if (!binding || binding.app !== params.app) return yield* new Missing({})
       if (!binding.operations.includes(payload.operation)) return yield* new Invalid({ field: "operation" })
       // An imported operation accepts only the parameters its document declares.
       const route = current.connections.routes.find((item) => item.id === payload.operation)
       if (route && !routeInput(route, payload.input)) return yield* new Invalid({ field: "input" })
+
       const today = Math.floor(current.now / 86_400_000) * 86_400_000
       const used =
         current.connections.executions.filter((item) => item.binding === binding.id && item.started >= today).length
@@ -177,7 +182,9 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     testOperation: Effect.fnUntraced(function*({ params, payload }) {
       const current = yield* world
       const binding = current.connections.bindings.find((item) => item.id === payload.binding)
+
       if (!binding || binding.app !== params.app) return yield* new Missing({})
+
       const next = yield* Store.act(
         runTool,
         payload.binding,
@@ -187,7 +194,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         payload.key,
         "owner"
       )
-      const done = next.connections.executions.find((item) => item.key === payload.key)!
+      const done = yield* written(next.connections.executions.find((item) => item.key === payload.key))
 
       return {
         receipt: receipt(done),
@@ -219,6 +226,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       // The owner signs in at once: the account is imported and Console opens where the callback would land.
       const selected = selectRoutes(payload.source, true)
       if (Result.isFailure(selected)) return yield* new Invalid({ field: "source" })
+
       const { origin, routes } = selected.success
       const next = yield* Store.act(importApi, payload.source.label, origin, routes, true)
       const query = new URLSearchParams({
@@ -233,8 +241,10 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       // The server resolves the selection against the document; the account's target is the API's origin.
       const selected = selectRoutes(payload)
       if (Result.isFailure(selected)) return yield* new Invalid({ field: "selected" })
+
       const { origin, routes } = selected.success
       const next = yield* Store.act(importApi, payload.label, origin, routes, false)
+
       return { id: newest(next).id }
     }),
     connections: () => Effect.map(world, read.connections),
@@ -256,9 +266,11 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       if (payload.reconnect) {
         yield* accountById(yield* world, payload.reconnect)
         const next = yield* Store.act(testAccount, payload.reconnect)
+
         return connection(yield* accountById(next, payload.reconnect))
       }
       const next = yield* Store.act(connectAccount, payload.provider, payload.label, "", false)
+
       return connection(newest(next))
     }),
     posthog: Effect.fnUntraced(function*({ payload }) {
@@ -272,6 +284,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     test: Effect.fnUntraced(function*({ params }) {
       const next = yield* Store.act(testAccount, params.id)
       const account = yield* accountById(next, params.id)
+
       return { id: account.id, health: account.health, checked: account.checked ?? next.now }
     }),
     disconnect: Effect.fnUntraced(function*({ params }) {
@@ -312,12 +325,16 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       if ("status" in payload.request) {
         const { status } = payload.request
         const setup = current.connections.setups.find((item) => item.id === status)
+
         if (!setup) return yield* new Missing({})
+
         const { app: _app, ...answer } = setup
+
         return answer
       }
       const next = yield* Store.act(requestSetup, app, payload.request.setup)
-      const { app: _app, ...answer } = next.connections.setups[0]!
+      const { app: _app, ...answer } = next.connections.setups[0]
+
       return answer
     }),
     denySetup: Effect.fnUntraced(function*({ params }) {
@@ -336,16 +353,18 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         ...payload.revision === undefined ? {} : { revision: payload.revision },
         ...payload.setup ? { setup: payload.setup } : {}
       })
-      const { provider: _provider, operations: _operations, ...binding } = next.connections.bindings.find((item) =>
-        item.app === payload.app && item.slot === payload.slot && item.active
-      )!
+      const { provider: _provider, operations: _operations, ...binding } = yield* written(
+        next.connections.bindings.find((item) => item.app === payload.app && item.slot === payload.slot && item.active)
+      )
+
       return binding
     }),
     revoke: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(removeBinding, params.id, payload.revision, payload.operation ?? null)
-      const { provider: _provider, operations: _operations, ...binding } = next.connections.bindings.find((item) =>
-        item.id === params.id
-      )!
+      const { provider: _provider, operations: _operations, ...binding } = yield* written(
+        next.connections.bindings.find((item) => item.id === params.id)
+      )
+
       return binding
     }),
     toolPackages: () => Effect.map(world, read.toolPackages),
@@ -357,8 +376,10 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         catch: () => new Invalid({ field: "descriptor" })
       })
       if (typeof descriptor.id !== "string") return yield* new Invalid({ field: "descriptor" })
+
       const next = yield* Store.act(proposeTools, descriptor.id)
-      return { id: next.connections.packages[0]!.id }
+
+      return { id: next.connections.packages[0].id }
     }),
     publishTools: Effect.fnUntraced(function*({ payload }) {
       yield* Store.act(publishTools, payload.id, payload.digest, payload.action)
@@ -413,13 +434,16 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       yield* Store.act(decideTool, params.id, payload.digest, payload.action)
       // A flow waiting on this request resumes on the runner's next pass.
       const next = yield* Store.act(advanceFlows)
+
       return receipt(yield* executionById(next, params.id))
     }),
     syncs: () => Effect.map(world, read.syncs),
     schedule: Effect.fnUntraced(function*({ params, payload }) {
       const current = yield* world
       const binding = current.connections.bindings.find((item) => item.id === payload.binding)
+
       if (!binding || binding.app !== params.app) return yield* new Missing({})
+
       const next = yield* Store.act(
         scheduleSync,
         payload.binding,
@@ -427,12 +451,13 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         payload.operation,
         payload.interval
       )
-      return next.connections.syncs.find((item) =>
-        item.binding === payload.binding && item.operation === payload.operation
-      )!
+
+      return yield* written(
+        next.connections.syncs.find((item) => item.binding === payload.binding && item.operation === payload.operation)
+      )
     }),
     change: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(changeSync, params.id, payload.action)
-      return next.connections.syncs.find((item) => item.id === params.id)!
+      return yield* written(next.connections.syncs.find((item) => item.id === params.id))
     })
   }))

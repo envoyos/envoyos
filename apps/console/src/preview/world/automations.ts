@@ -61,6 +61,7 @@ export const automationInventory = (cast: Cast, now: number): typeof Inventory.T
   const apps = cast.platform.apps.slice(0, 5)
   const drive = apps.find((app) => app.slug === "drive")
   const journal = apps.find((app) => app.slug === "journal")
+
   if (!drive || !journal) return { apps: apps.map(inventoryApp), definitions: [], recent: [] }
 
   const rule = previewId("rule", 0)

@@ -21,6 +21,7 @@ import { nextReceipt } from "../actions/installations.ts"
 import { changeApp, submitHostRequest } from "../actions/platform.ts"
 import { previewId } from "../ids.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -83,6 +84,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
     planConfiguration: Effect.fnUntraced(function*({ payload }) {
       const host = (yield* world).platform.host
       const plan = host?.providers && !host.offline ? configurationPlan(host.providers, payload) : undefined
+
       if (!plan) return yield* new Conflict({})
 
       return plan
@@ -102,6 +104,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
     invite: Effect.fnUntraced(function*({ params, payload }) {
       const { platform, now } = yield* world
       const app = platform.installed.find((item) => item.id === params.id)
+
       if (!app) return yield* new Missing({})
       if (app.revision !== payload.revision) return yield* new Conflict({})
 
@@ -118,7 +121,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       if (payload.action !== "disable" && payload.action !== "reset" && payload.action !== "rename") yield* freshSignIn
       const next = yield* Store.act(changeApp, params.id, payload)
 
-      return next.platform.installed.find((app) => app.id === params.id)!
+      return yield* written(next.platform.installed.find((app) => app.id === params.id))
     }),
     audit: Effect.fnUntraced(function*({ params }) {
       const current = yield* world
@@ -131,6 +134,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       if (!app) return yield* new Missing({})
 
       const allowed = app.status === "active" && app.grants.includes(payload.operation)
+
       return {
         decision: allowed ? "allow" as const : "deny" as const,
         source: "Installation policy",

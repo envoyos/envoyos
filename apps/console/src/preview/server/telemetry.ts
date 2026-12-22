@@ -69,7 +69,7 @@ export const logsOf = (current: World, query: {
     query.since ?? "15m",
     current.observability.logs.filter((row) =>
       (!query.app || row.app === query.app) && (!query.trace || row.trace === query.trace) &&
-      (!query.level || (severity[row.outcome] ?? 0) >= severity[query.level]!)
+      (!query.level || (severity[row.outcome] ?? 0) >= severity[query.level])
     )
   )
 
@@ -152,6 +152,7 @@ export const summaryOf = (
 const countsOf = (current: World): Record<string, number> => {
   const { delivery, freshness, faults, provider } = current.observability
   if (freshness === "empty") return {}
+
   const lost = delivery === "failing" ? 0.8 : 0
   const signals = provider === "local" ? [] : (["traces", "logs", "metrics"] as const)
   const exported = { traces: 1840, logs: 6420, metrics: 9200 }

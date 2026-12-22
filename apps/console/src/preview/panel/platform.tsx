@@ -84,7 +84,7 @@ function AppControls() {
   const world = useWorld()
   const dispatch = useAtomSet(dispatchAtom("platform.appState"))
   const [chosen, pick] = useState<string | undefined>()
-  const [grant, pickGrant] = useState<string>(optionalGrants[0]!)
+  const [grant, pickGrant] = useState<string>(optionalGrants[0])
   const apps = world.platform.installed
   const app = apps.find((item) => item.id === chosen) ?? apps[0]
   const managed = world.platform.host?.managed.find((item) => item.id === app?.id)

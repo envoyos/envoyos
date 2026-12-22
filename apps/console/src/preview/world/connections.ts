@@ -265,31 +265,32 @@ export const sampleInput = (operation: string): Execution["input"] =>
 
 const executionsOf = (bindings: ReadonlyArray<Binding>, count: number, now: number): ReadonlyArray<Execution> => {
   if (bindings.length === 0) return []
+
   const [inbox, issues] = bindings
   const seeded: Array<Execution> = [
     receiptOf({
       id: previewId("execution", 1),
-      binding: inbox!,
-      operation: inbox!.operations[0]!,
+      binding: inbox,
+      operation: inbox.operations[0],
       state: "completed",
       source: "owner",
       at: now - 2 * minute,
       trace: 0,
-      input: sampleInput(inbox!.operations[0]!),
+      input: sampleInput(inbox.operations[0]),
       key: "owner-1"
     })
   ]
   if (count > 1) {
     seeded.push(receiptOf({
       id: previewId("execution", 2),
-      binding: inbox!,
-      operation: inbox!.operations[0]!,
+      binding: inbox,
+      operation: inbox.operations[0],
       state: "failed",
       source: "app",
       at: now - 6 * minute,
       trace: 1,
       reason: "Consent required",
-      input: sampleInput(inbox!.operations[0]!),
+      input: sampleInput(inbox.operations[0]),
       key: "app-2"
     }))
   }
@@ -309,7 +310,7 @@ const executionsOf = (bindings: ReadonlyArray<Binding>, count: number, now: numb
 
   // Heavy: a long history of reads across every binding, oldest last.
   const generated = Array.from({ length: Math.max(0, count - seeded.length) }, (_, index) => {
-    const binding = bindings[index % bindings.length]!
+    const binding = bindings[index % bindings.length]
     const operation = binding.operations[0] ?? "google.gmail.messages.list"
 
     return receiptOf({
@@ -341,7 +342,9 @@ export const packageOf = (
   version: number,
   state: "draft" | "active" | "retired"
 ): Served<"integrations", "toolPackages">[number] => {
-  const item = builtIn("github.issues.list")!
+  const item = builtIn("github.issues.list")
+  // `operations.snap` is generated from the registered providers, which include GitHub.
+  if (!item) throw new Error("The operation catalogue has no github.issues.list")
 
   return {
     id,

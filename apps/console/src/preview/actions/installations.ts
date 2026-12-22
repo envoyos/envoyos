@@ -5,11 +5,10 @@
  * @since 0.0.1
  */
 import type { Change as InstallationChange, Installed } from "@envoyos/api/Installations"
+import * as Store from "@envoyos/preview/Store"
 import type { HostReceipt, Managed } from "@envoyos/protocol/Agent"
 import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
-
-import * as Store from "@envoyos/preview/Store"
 
 import { previewId } from "../ids.ts"
 import { candidateOf, catalogApps, catalogOf, digestOf, type Host, managedOf, receiptOf } from "../world/host.ts"
@@ -148,6 +147,7 @@ export const withManaged = (
 export const install = (world: World, slug: string): Result.Result<Store.Change<World>, Missing | Conflict> => {
   const index = catalogApps.findIndex((app) => app.slug === slug)
   const entry = catalogApps[index]
+
   if (!entry) return Result.fail(new Missing({}))
   if (world.platform.installed.some((app) => app.slug === slug)) return Result.fail(new Conflict({}))
 
@@ -215,6 +215,7 @@ export const uninstall = (world: World, id: string): Result.Result<Store.Change<
 export const update = (world: World, id: string): Result.Result<Store.Change<World>, Missing> => {
   const managed = world.platform.host?.managed.find((app) => app.id === id)
   const app = world.platform.installed.find((item) => item.id === id)
+
   if (!managed || !app) return Result.fail(new Missing({}))
 
   const candidate = world.platform.host?.updates?.items.find((item) => item.id === id) ?? candidateOf(managed)
@@ -261,6 +262,7 @@ export const update = (world: World, id: string): Result.Result<Store.Change<Wor
 export const rollback = (world: World, id: string): Result.Result<Store.Change<World>, Missing | Conflict> => {
   const managed = world.platform.host?.managed.find((app) => app.id === id)
   const app = world.platform.installed.find((item) => item.id === id)
+
   if (!managed || !app) return Result.fail(new Missing({}))
   if (!managed.rollback) return Result.fail(new Conflict({}))
 

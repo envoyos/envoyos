@@ -235,7 +235,7 @@ const machinesOf = (cast: Cast, now: number): ReadonlyArray<Machine> => {
 
     return {
       id: DeviceId.make(previewId("machine", index)),
-      app: apps[index % apps.length]!.slug,
+      app: apps[index % apps.length].slug,
       label: machineNames[index % machineNames.length] + (index < machineNames.length ? "" : " " + (index + 1)),
       expires: null,
       revoked: false,

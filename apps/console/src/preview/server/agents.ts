@@ -16,6 +16,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { cancelAgentRun, configureAgent, revokeAgent, stopAgents } from "../actions/agents.ts"
 import { nextId } from "../actions/intelligence.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -80,13 +81,13 @@ export const agentsGroup = HttpApiBuilder.group(EnvoyosApi, "agents", (handlers)
       const current = yield* world
       const id = payload.previous?.id ?? nextId("agent", current.intelligence.agents.list.map((item) => item.id))
       const next = yield* Store.act(configureAgent, id, payload)
-      const { app, name, revision } = next.intelligence.agents.list.find((item) => item.id === id)!
+      const { app, name, revision } = yield* written(next.intelligence.agents.list.find((item) => item.id === id))
 
       return { id: AgentId.make(id), app, name, revision }
     }),
     revoke: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(revokeAgent, params.id, payload.revision)
-      const agent = next.intelligence.agents.list.find((item) => item.id === params.id)!
+      const agent = yield* written(next.intelligence.agents.list.find((item) => item.id === params.id))
 
       return { id: params.id, revision: agent.revision, active: agent.definition !== undefined }
     }),

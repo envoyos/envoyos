@@ -220,7 +220,7 @@ export const makeRun = (options: {
     sequence: done ? 3 : 2,
     failures: status === "failed" || status === "timed_out" ? 1 : 0,
     failure: status === "failed"
-      ? options.failure ?? failures[1]!
+      ? options.failure ?? failures[1]
       : status === "timed_out"
       ? "The run passed its deadline."
       : null,
@@ -234,13 +234,13 @@ const runsOf = (cast: Cast, now: number): ReadonlyArray<Run> => {
   if (apps.length === 0) return []
 
   return Array.from({ length: cast.execution.runs }, (_, index) => {
-    const app = apps[index % apps.length]!
+    const app = apps[index % apps.length]
     const names = jobsOf(app)
 
     return makeRun({
       id: previewId("run", index),
       app: app.id,
-      job: names[Math.floor(index / apps.length) % names.length]!,
+      job: names[Math.floor(index / apps.length) % names.length],
       status: statusAt(index),
       created: now - (index * 4 + 2) * minute,
       now,
@@ -374,11 +374,11 @@ const eventsOf = (cast: Cast, runs: ReadonlyArray<Run>, now: number): ReadonlyAr
     const run = runs[index % Math.max(runs.length, 1)]
     // Every third event is the platform's own record of a run; the rest come from the apps.
     const platform = index % 3 === 0 && run !== undefined
-    const app = apps[index % apps.length]!
+    const app = apps[index % apps.length]
     const own = eventNames[app.slug] ?? [[app.slug + ".item.updated", "item"] as const]
     const [name, resource] = platform
       ? [finished(run.status) ? "workflow.run." + run.status : "workflow.run.started", "run"]
-      : own[index % own.length]!
+      : own[index % own.length]
     const resourceId = platform ? run.id : previewId("resource", index)
     const id = previewId("event", index)
 

@@ -22,6 +22,7 @@ import {
 } from "../actions/execution.ts"
 import type { Schedule } from "../world/execution.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -49,6 +50,7 @@ const instants = (rule: Schedule["rule"], now: number): ReadonlyArray<number> =>
 
   const [minuteField, hourField] = rule.expression.split(" ")
   const at = Number(hourField) * 60 + Number(minuteField)
+
   if (!Number.isInteger(at)) return Array.from({ length: 5 }, (_, index) => now + (index + 1) * 60 * minute)
 
   const midnight = now - now % day
@@ -117,7 +119,7 @@ export const schedulesGroup = HttpApiBuilder.group(EnvoyosApi, "schedules", (han
     create: Effect.fnUntraced(function*({ payload }) {
       const next = yield* Store.act(saveSchedule, null, 0, definitionOf(payload))
 
-      return next.execution.schedules.at(-1)!
+      return yield* written(next.execution.schedules.at(-1))
     }),
     update: Effect.fnUntraced(function*({ params, payload }) {
       return yield* scheduleOf(
@@ -137,6 +139,6 @@ export const schedulesGroup = HttpApiBuilder.group(EnvoyosApi, "schedules", (han
     trigger: Effect.fnUntraced(function*({ params }) {
       const next = yield* Store.act(triggerSchedule, params.id)
 
-      return { run: next.execution.runs[0]!.id }
+      return { run: next.execution.runs[0].id }
     })
   }))

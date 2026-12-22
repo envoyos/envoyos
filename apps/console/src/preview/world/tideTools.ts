@@ -141,7 +141,10 @@ const tools = [
   ]
 ] as const
 
-/** @internal */
+/**
+ * Tide's tools with their access level, as the release manifest declares them.
+ * @internal
+ */
 export const tideTools = tools.map(([name, access, description]) => ({
   id: name,
   app: "tide",
@@ -201,7 +204,10 @@ const content = [
   ]
 ] as const
 
-/** @internal */
+/**
+ * Tide's prompts and resources, as the release manifest declares them.
+ * @internal
+ */
 export const tideContent = content.map(([kind, name, description]) => ({
   id: name,
   app: "tide",

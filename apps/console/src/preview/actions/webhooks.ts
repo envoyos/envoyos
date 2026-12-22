@@ -39,6 +39,7 @@ export const createWebhook = Store.defineAction(
       ? world.connections.accounts.find((item) => item.id === target.connection)
       : undefined
     if ("connection" in target && !account) return Result.fail(new Missing({}))
+
     const id = previewId("webhook", next(world))
 
     return Store.change(
@@ -121,9 +122,12 @@ export const redeliver = Store.defineAction(
   "connections.redeliver",
   (world: World, delivery: string, action: "retry" | "confirmed" | "absent"): Outcome<Missing | Conflict> => {
     const history = world.connections.histories.find((item) => item.outgoing.some(({ id }) => id === delivery))
-    if (!history) return Result.fail(new Missing({}))
-    const current = history.outgoing.find(({ id }) => id === delivery)!
+    const current = history?.outgoing.find(({ id }) => id === delivery)
+
+    if (!history || !current) return Result.fail(new Missing({}))
+
     if (current.state === "delivered") return Result.fail(new Conflict({}))
+
     const state = action === "absent" ? "failed" : "delivered"
     const generation = current.generation + (action === "retry" ? 1 : 0)
 
@@ -166,6 +170,7 @@ export const redeliver = Store.defineAction(
 export const deliverWebhook = Store.defineAction("connections.deliver", (world: World, id: string, fails: boolean) => {
   const webhook = world.connections.webhooks.find((item) => item.id === id)
   if (!webhook) return Result.fail(new Missing({}))
+
   const index = next(world)
   const delivery = previewId("webhookDelivery", index)
   const incoming = webhook.connection !== null

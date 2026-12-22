@@ -32,6 +32,7 @@ const withRuns = (world: World, machine: Machine): Machine => {
     attempts: machine.attempts.flatMap((attempt, index) => {
       const run = runs[index]
       if (!run) return []
+
       const active = !finished(run.status)
 
       return [{

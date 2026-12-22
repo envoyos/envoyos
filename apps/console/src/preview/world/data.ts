@@ -116,7 +116,7 @@ const uploadsOf = (cast: Cast, now: number): ReadonlyArray<typeof UploadActivity
   if (apps.length === 0) return []
 
   return Array.from({ length: cast.data.uploads }, (_, index): typeof UploadActivity.Type => {
-    const app = apps[(index + 1) % apps.length]!
+    const app = apps[(index + 1) % apps.length]
     const at = now - (index * 6 + 4) * minute
 
     if (index % 3 === 0) {
@@ -133,7 +133,7 @@ const uploadsOf = (cast: Cast, now: number): ReadonlyArray<typeof UploadActivity
       }
     }
 
-    const [kind, implementation] = processingKinds[index % processingKinds.length]!
+    const [kind, implementation] = processingKinds[index % processingKinds.length]
 
     return {
       section: "Processing",

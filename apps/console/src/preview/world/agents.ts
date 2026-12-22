@@ -184,8 +184,8 @@ export const agentsSlice = (cast: Cast, now: number): AgentsSlice => {
   const runs = list.length
     ? Array.from({ length: runCounts[cast.scenario] }, (_, index) => {
       // The household's runs alternate between the researcher and the curator; heavy spreads over every agent.
-      const agent = cast.scenario === "household" ? list[index < 4 ? 0 : 1]! : list[index % list.length]!
-      const status = index < statuses.length ? statuses[index]! : index % 17 === 0 ? "failed" : "completed"
+      const agent = cast.scenario === "household" ? list[index < 4 ? 0 : 1] : list[index % list.length]
+      const status = index < statuses.length ? statuses[index] : index % 17 === 0 ? "failed" : "completed"
 
       return makeRun(agent, previewId("agentRun", index + 1), status, now - (5 + index * 37) * minute, now)
     })
@@ -269,10 +269,10 @@ export const mcpSlice = (cast: Cast, now: number): McpSlice => {
   const history = active.length
     ? Array.from({ length: cast.scenario === "heavy" ? 300 : 12 }, (_, index) => ({
       id: previewId("mcpSession", 1000 + index),
-      client: active[index % active.length]!.id,
+      client: active[index % active.length].id,
       started: now - (index * 9 + 1) * minute,
       binding: index % 4 === 0 && binding ? BindingId.make(binding.id) : null,
-      operation: index % 4 === 0 ? "google.gmail.messages.list" : tideTools[index % tideTools.length]!.name,
+      operation: index % 4 === 0 ? "google.gmail.messages.list" : tideTools[index % tideTools.length].name,
       trace: previewTraceId(6000 + index),
       state: index % 11 === 3 ? "failed" : "completed"
     }))

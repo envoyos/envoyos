@@ -79,6 +79,7 @@ export const setRunStatus = Store.defineAction(
     Result.flatMap(find(world.execution.runs, (run) => run.id === id), (run) => {
       const next = settle(run, status, world.now)
       const updated = setRun(world, next)
+
       if (status !== "failed") return Store.change(updated, runEvent(next))
 
       const slug = world.cast.platform.apps.find((app) => app.id === run.app)?.slug ?? "system"
@@ -169,6 +170,7 @@ export const cancelRun = Store.defineAction(
       if (finished(run.status)) return Result.fail(new Conflict({}))
 
       const next = settle(run, "cancelled", world.now)
+
       return Store.change(setRun(world, next), runEvent(next))
     })
 )
@@ -209,6 +211,7 @@ export const signalRun = Store.defineAction(
       if (run.status !== "waiting_signal" || run.generation !== generation) return Result.fail(new Conflict({}))
 
       const next = settle(run, kind === "absent" ? "failed" : "running", world.now, "The awaited record was absent.")
+
       return Store.change(setRun(world, next), runEvent(next))
     })
 )
@@ -360,6 +363,7 @@ export const backUpQueue = Store.defineAction(
           (run) => run.app === app && (run.status === "waiting_capacity" || run.status === "queued"),
           (run) => settle(run, "completed", world.now)
         )
+
         return Store.change(withExecution(world, { runs }), { resource: "run", id: app, name: "workflow.run.updated" })
       }
 
@@ -375,7 +379,7 @@ export const backUpQueue = Store.defineAction(
 
       return Store.change(
         withExecution(world, { runs: [...backlog.reverse(), ...world.execution.runs] }),
-        { resource: "run", id: backlog[0]!.id, name: "workflow.run.created" }
+        { resource: "run", id: backlog[0].id, name: "workflow.run.created" }
       )
     })
 )
@@ -385,6 +389,7 @@ const setSchedule = (world: World, id: string, revision: number | null, change: 
     if (revision !== null && schedule.revision !== revision) return Result.fail(new Conflict({}))
 
     const next = { ...change(schedule), revision: schedule.revision + 1 }
+
     return Store.change(
       withExecution(world, { schedules: replace(world.execution.schedules, (each) => each.id === id, () => next) })
     )
@@ -479,6 +484,7 @@ export const saveSchedule = Store.defineAction(
       lastSkippedAt: null,
       skipReason: null
     }
+
     return Store.change(withExecution(world, { schedules: [...world.execution.schedules, schedule] }))
   }
 )
@@ -634,6 +640,7 @@ const rehearse = (
       if (current !== undefined && current.revision !== change.revision) return Result.fail(new Conflict({}))
 
       const id = change.id ?? previewId("rule", inventory.definitions.length + 1)
+
       return Result.succeed({
         inventory: {
           ...inventory,
@@ -668,6 +675,7 @@ const rehearse = (
       if (rule === undefined) return Result.fail(new Missing({}))
 
       const id = previewId("automationRun", inventory.recent.length)
+
       return Result.succeed({
         inventory: {
           ...inventory,
@@ -693,6 +701,7 @@ const rehearse = (
       if (!inventory.recent.some((run) => run.id === change.id)) return Result.fail(new Missing({}))
 
       const state = change._tag === "decide" && !change.approve ? "rejected" : "queued"
+
       return Result.succeed({
         inventory: {
           ...inventory,

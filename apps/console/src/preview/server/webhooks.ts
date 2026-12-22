@@ -14,6 +14,7 @@ import { HttpApiBuilder } from "effect/http-api"
 
 import { configureWebhook, createWebhook, redeliver, rotateWebhook } from "../actions/webhooks.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -55,7 +56,7 @@ export const webhooksGroup = HttpApiBuilder.group(EnvoyosApi, "webhooks", (handl
           ? { connection: payload.connection }
           : { app: payload.app, destination: payload.destination }
       )
-      const { id, version } = next.connections.webhooks[0]!
+      const { id, version } = next.connections.webhooks[0]
 
       return { id, version }
     }),
@@ -70,15 +71,16 @@ export const webhooksGroup = HttpApiBuilder.group(EnvoyosApi, "webhooks", (handl
     history: Effect.fnUntraced(function*({ params }) {
       const history = (yield* world).connections.histories.find((item) => item.webhook === params.id)
       if (!history) return yield* new Missing({})
+
       const { webhook: _webhook, ...served } = history
 
       return served
     }),
     replay: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(redeliver, params.id, payload.action)
-      const delivery = next.connections.histories.flatMap((item) => item.outgoing).find((item) =>
-        item.id === params.id
-      )!
+      const delivery = yield* written(
+        next.connections.histories.flatMap((item) => item.outgoing).find((item) => item.id === params.id)
+      )
 
       return { id: delivery.id, state: delivery.state }
     })

@@ -44,9 +44,12 @@ export const configureAgent = Store.defineAction(
   "intelligence.configureAgent",
   (world: World, id: string, request: typeof Configure.Type): Outcome<Missing | Conflict> => {
     const list = world.intelligence.agents.list
-    const current = request.previous && list.find((item) => item.id === request.previous!.id)
-    if (request.previous && !current) return Result.fail(new Missing({}))
-    if (current && current.revision !== request.previous!.revision) return Result.fail(new Conflict({}))
+    const { previous } = request
+    const current = previous && list.find((item) => item.id === previous.id)
+
+    if (previous && !current) return Result.fail(new Missing({}))
+    if (previous && current && current.revision !== previous.revision) return Result.fail(new Conflict({}))
+
     const saved = {
       id: AgentId.make(current ? current.id : id),
       app: request.app,
@@ -79,6 +82,7 @@ export const revokeAgent = Store.defineAction(
     const agent = world.intelligence.agents.list.find((item) => item.id === id)
     if (!agent) return Result.fail(new Missing({}))
     if (agent.revision !== revision) return Result.fail(new Conflict({}))
+
     const { definition: _, ...revoked } = agent
 
     return Store.change(
@@ -224,6 +228,7 @@ export const finishAgentRun = Store.defineAction(
     const run = world.intelligence.agents.runs.find((item) => item.id === id)
     if (!run) return Result.fail(new Missing({}))
     if (!active(run.status)) return Result.fail(new Conflict({}))
+
     const finished: AgentRun = {
       ...run,
       status,
@@ -306,9 +311,10 @@ export const addMcpClient = Store.defineAction(
     const pending = registration &&
       world.intelligence.mcp.requests.find((item) => item.request === registration.request)
     if (registration && !pending) return Result.fail(new Missing({}))
+
     const base = makeClient(id, pending?.name ?? name, registration?.scopes[0]?.app ?? "tide", world.now)
-    const added = registration
-      ? { ...base, clientId: pending!.clientId, scopes: registration.scopes, discovery: registration.discovery }
+    const added = registration && pending
+      ? { ...base, clientId: pending.clientId, scopes: registration.scopes, discovery: registration.discovery }
       : base
 
     return Store.change(mcp(world, {

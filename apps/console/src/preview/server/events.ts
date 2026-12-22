@@ -17,6 +17,7 @@ import { changeRule, configureSubscriber, replayEvent, ruleResult } from "../act
 import { type Event, subscribersOf } from "../world/execution.ts"
 import type { World } from "../world/World.ts"
 import { cursorPage } from "./cursorPage.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -103,7 +104,7 @@ export const eventsGroup = HttpApiBuilder.group(EnvoyosApi, "events", (handlers)
     configure: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(configureSubscriber, params.subscriber, payload.mode, payload.capacity ?? null)
 
-      return next.execution.subscribers.find((subscriber) => subscriber.id === params.subscriber)!
+      return yield* written(next.execution.subscribers.find((subscriber) => subscriber.id === params.subscriber))
     }),
     audit: Effect.fnUntraced(function*({ query }) {
       const { decisions } = (yield* world).execution

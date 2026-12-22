@@ -211,6 +211,7 @@ export const advanceUpload = Store.defineAction(
       if (upload.section !== "Processing" || upload.state === "completed") return Result.fail(new Conflict({}))
 
       const state = upload.state === "running" ? "completed" : "running"
+
       return Result.succeed({
         ...upload,
         state,
@@ -448,6 +449,7 @@ export const rebuildSearch = Store.defineAction("data.rebuild", (world: World) =
 export const finishRebuild = Store.defineAction("data.finishRebuild", (world: World, failed: boolean) => {
   const { search } = world.data
   const [running, ...earlier] = search.rebuilds
+
   if (running?.phase !== "running") return Result.fail(new Conflict({}))
 
   const processed = failed ? Math.floor(search.documents / 2) : search.documents
@@ -480,6 +482,7 @@ export const addModel = Store.defineAction(
   (world: World, privacy: Model["privacy"]) => {
     const { models, search } = world.data
     const key = "ollama/nomic-embed-text/768"
+
     if (models.some((model) => model.state === "building" || model.key === key)) return Result.fail(new Conflict({}))
 
     const model: Model = {

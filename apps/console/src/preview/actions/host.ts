@@ -51,6 +51,7 @@ const reviewOf = (world: World, slug: string, label: string): typeof Review.Type
   const candidate = world.platform.host?.updates?.items.find((item) => item.slug === slug)
   const index = catalogApps.findIndex((app) => app.slug === slug)
   const entry = catalogApps[index]
+
   if (!entry || (installed && !candidate)) return
 
   const version = candidate?.version ?? "1.0.0"
@@ -216,6 +217,7 @@ const providersAfter = (
       return next
     case "provider": {
       if (edit.mode === "test") return providers
+
       const mode = edit.mode === "apply" ? "managed" : edit.mode === "disable" ? "disabled" : "environment"
       const credentials = providers.credentials ?? {
         r2: { configured: false, changedAt: 0 },
@@ -238,6 +240,7 @@ const providersAfter = (
 const configuration = (world: World, request: typeof ConfigurationRequest.Type): Outcome => {
   const providers = world.platform.host?.providers
   const plan = providers && configurationPlan(providers, request.edit)
+
   if (!providers || !plan || (plan.restart && !request.approveRestart)) return Result.fail(new Conflict({}))
 
   const { settings } = world.platform
@@ -336,6 +339,7 @@ const domain = (world: World, request: DomainRequest): Outcome => {
     const before = currentAddress(host)
     const labels = host.managed.map((app) => app.slug)
     const issue = problem(before, request.address, labels)
+
     if (issue) return failed(world, "domain", issue, request.operation)
 
     const automatic = !!request.cloudflare

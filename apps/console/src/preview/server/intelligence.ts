@@ -30,6 +30,7 @@ import {
 import { recordEvaluation, removeBudget, setBudget, settleRequest } from "../actions/spend.ts"
 import { budgetKey, budgetStatus } from "../world/spend.ts"
 import type { World } from "../world/World.ts"
+import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
@@ -38,9 +39,10 @@ const within = (at: number, from: number | undefined, to: number | undefined) =>
 
 const percentile = (values: ReadonlyArray<number>, rank: number) => {
   if (values.length === 0) return null
+
   const sorted = [...values].sort((a, b) => a - b)
 
-  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * rank) - 1)]!
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * rank) - 1)]
 }
 
 const usageSummary = (current: World, from?: number, to?: number) => {
@@ -50,7 +52,7 @@ const usageSummary = (current: World, from?: number, to?: number) => {
   return {
     requests: requests.length,
     failureRate: finished.length ? finished.filter((item) => item.state === "failed").length / finished.length : null,
-    p95: percentile(finished.map((item) => item.finished! - item.started), 0.95),
+    p95: percentile(finished.flatMap((item) => item.finished === null ? [] : [item.finished - item.started]), 0.95),
     unresolved: requests.filter((item) => item.cost === null).length
   }
 }
@@ -181,7 +183,7 @@ export const intelligenceGroup = HttpApiBuilder.group(EnvoyosApi, "intelligence"
     configure: Effect.fnUntraced(function*({ payload }) {
       const next = yield* Store.act(saveProfile, payload)
 
-      return next.intelligence.profiles.find((item) => item.name === payload.name)!
+      return yield* written(next.intelligence.profiles.find((item) => item.name === payload.name))
     }),
     budgets: () => Effect.map(world, read.budgets),
     roles: () => Effect.map(world, read.roles),
@@ -202,12 +204,14 @@ export const intelligenceGroup = HttpApiBuilder.group(EnvoyosApi, "intelligence"
         nextId("budget", current.intelligence.budgets.map((item) => item.id))
       const next = yield* Store.act(setBudget, id, payload)
 
-      return budgetStatus(next.intelligence, next.intelligence.budgets.find((item) => item.key === key)!, next.now)
+      const budget = yield* written(next.intelligence.budgets.find((item) => item.key === key))
+
+      return budgetStatus(next.intelligence, budget, next.now)
     }),
     settle: Effect.fnUntraced(function*({ payload }) {
       const next = yield* Store.act(settleRequest, payload.id, payload.cost)
 
-      return next.intelligence.requests.find((item) => item.id === payload.id)!
+      return yield* written(next.intelligence.requests.find((item) => item.id === payload.id))
     }),
     costs: ({ query }) =>
       Effect.map(world, (current) => read.costs(current).filter((row) => within(row.day, query.from, query.to))),
@@ -268,14 +272,16 @@ export const intelligenceGroup = HttpApiBuilder.group(EnvoyosApi, "intelligence"
     publish: Effect.fnUntraced(function*({ payload }) {
       const next = yield* Store.act(publishInstruction, payload)
 
-      return next.intelligence.instructions.find((item) => item.kind === payload.kind && item.name === payload.name)!
+      return yield* written(
+        next.intelligence.instructions.find((item) => item.kind === payload.kind && item.name === payload.name)
+      )
     }),
     memories: () => Effect.map(world, read.memories),
     remember: Effect.fnUntraced(function*({ payload }) {
       const current = yield* world
       const id = payload.id ?? nextId("aiRequest", current.intelligence.memories.map((item) => item.id), 9100)
       const next = yield* Store.act(rememberMemory, id, payload)
-      const saved = next.intelligence.memories.find((item) => item.id === id)!
+      const saved = yield* written(next.intelligence.memories.find((item) => item.id === id))
 
       return { id, revision: saved.revision, confirmed: saved.confirmed }
     }),

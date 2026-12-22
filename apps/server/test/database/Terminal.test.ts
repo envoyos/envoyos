@@ -55,7 +55,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Terminal", (it) => {
         )
 
         yield* Deferred.succeed(release, void 0)
-        assert.containsSubset(yield* Fiber.join(open), { device: id, label: "Laptop" })
+        assert.containsSubset(yield* Fiber.join(open), { command: "whoami", data: { device: id, label: "Laptop" } })
       })).pipe(Effect.provide(runtime))
     }))
 })

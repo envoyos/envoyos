@@ -170,7 +170,6 @@ const allowed = new Set(
       "identityCeremony.begin success.options",
       "identityCeremony.finish payload.credential"
     ],
-    "Terminal command output, shaped per command": ["identityDevice.terminal success"],
     "Webhook event fields the sender defines, decoded after the signature check": [
       "webhookRelay.receive payload.data.*"
     ]

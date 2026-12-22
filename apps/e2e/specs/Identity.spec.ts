@@ -279,11 +279,14 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
 
   const self = await inspect(grant.token, "whoami")
   expect(await self.json()).toEqual({
-    owner: expect.any(String),
-    device: expect.any(String),
-    label: "Test terminal",
-    expires: expect.any(Number),
-    actions: ["inspect"]
+    command: "whoami",
+    data: {
+      owner: expect.any(String),
+      device: expect.any(String),
+      label: "Test terminal",
+      expires: expect.any(Number),
+      actions: ["inspect"]
+    }
   })
   for (
     const command of [

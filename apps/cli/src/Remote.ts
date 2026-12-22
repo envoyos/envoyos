@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { identityDevice } from "@envoyos/api/Identity"
-import { TerminalCommand } from "@envoyos/protocol/IdentityDevices"
+import { TerminalCommand, type TerminalSnapshot, type TerminalSubcommand } from "@envoyos/protocol/IdentityDevices"
 import { Console, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
@@ -97,10 +97,17 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
     Effect.mapError((error) => typeof error === "string" ? error : "Pairing expired or unavailable.")
   )
 
-  const read = Effect.fnUntraced(function*(command: string, options: object = {}) {
+  const read = Effect.fnUntraced(function*<Command extends typeof TerminalSubcommand.Type>(
+    command: Command,
+    options: object = {}
+  ) {
     const secret = yield* credentials.read
+    const snapshot = yield* terminal({ command, options }, secret)
 
-    return yield* terminal({ command, options }, secret)
+    if (snapshot.command !== command) return yield* Effect.fail("The service answered a different command.")
+
+    // The check above pins the union member; TypeScript cannot narrow a union by a generic literal.
+    return snapshot.data as Extract<typeof TerminalSnapshot.Type, { readonly command: Command }>["data"]
   })
 
   // A 401 means the server already revoked the token, so the local copy is useless. Any other failure keeps it, so

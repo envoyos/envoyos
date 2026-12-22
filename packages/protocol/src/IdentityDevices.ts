@@ -6,8 +6,13 @@
  * @since 0.0.1
  */
 import { DeviceId, Uuid } from "@envoyos/sdk/Identifiers"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
+import * as Budgets from "./ai/Budgets.ts"
+import * as Connections from "./ai/Connections.ts"
+import * as Profiles from "./ai/Profiles.ts"
+import * as AIBudgets from "./AIBudgets.ts"
+import { Application } from "./Application.ts"
 import * as Telemetry from "./Telemetry.ts"
 
 const binding = {
@@ -212,13 +217,116 @@ export const TerminalCommand = Schema.Struct({
   options: Schema.optionalKey(TerminalOptions)
 })
 
+const snapshot = <const Command extends typeof TerminalSubcommand.Type, Data extends Schema.Top>(
+  command: Command,
+  data: Data
+) => Schema.Struct({ command: Schema.Literal(command), data })
+
+const rows = <Fields extends Schema.Struct.Fields>(fields: Fields) => Schema.Array(Schema.Struct(fields))
+
+const time = Schema.Number
+
+const optionalTime = Schema.NullOr(Schema.Number)
+
+const grant = { id: Uuid, app: Schema.String, expires: optionalTime, revoked: Schema.Boolean }
+
+const terminalSnapshot = Schema.Union([
+  snapshot(
+    "whoami",
+    Schema.Struct({
+      owner: Schema.String,
+      device: DeviceId,
+      label: Schema.String,
+      expires: optionalTime,
+      actions: Schema.Array(Schema.String)
+    })
+  ),
+  snapshot("logout", Schema.Struct({ revoked: Schema.Literal(true) })),
+  snapshot("apps", Schema.Array(Application)),
+  snapshot(
+    "jobs",
+    rows({ id: Uuid, app: Schema.String, job: Schema.String, status: Schema.String, updated: time })
+  ),
+  snapshot("storage", rows({ app: Schema.String, stored: Schema.Number, reserved: Schema.Number })),
+  snapshot(
+    "workflows",
+    rows({
+      app: Schema.String,
+      job: Schema.String,
+      version: Schema.Int,
+      executions: Schema.Int,
+      updated: optionalTime
+    })
+  ),
+  snapshot(
+    "schedules",
+    rows({ id: Uuid, app: Schema.String, job: Schema.String, nextAt: optionalTime, paused: Schema.Boolean })
+  ),
+  snapshot(
+    "connections",
+    rows({
+      id: Uuid,
+      provider: Schema.String,
+      label: Schema.String,
+      state: Schema.String,
+      health: Schema.String,
+      checked: optionalTime
+    })
+  ),
+  snapshot(
+    "machines",
+    rows({
+      id: DeviceId,
+      capabilities: Schema.Array(Schema.String),
+      capacity: Schema.Int,
+      advertised: Schema.Int,
+      draining: Schema.Boolean,
+      heartbeat: optionalTime
+    })
+  ),
+  snapshot("backup", Schema.Record(Schema.String, Schema.Number)),
+  snapshot("logs", Telemetry.records.fields.rows),
+  snapshot("traces", Telemetry.records),
+  snapshot("trace", Telemetry.records),
+  snapshot("metrics", Telemetry.panelSummary),
+  snapshot("telemetry", Schema.Struct({ provider: Schema.Literals(["local", "axiom"]) })),
+  snapshot("providers", Schema.Array(Connections.connection)),
+  snapshot(
+    "models",
+    rows({
+      ...Profiles.profile.mapFields(Struct.pick(["name", "model", "provider", "revision", "enabled", "modes"])).fields,
+      roles: Profiles.profile.fields.roles.schema
+    })
+  ),
+  snapshot("budgets", rows({ id: Uuid, ...Budgets.budget.fields })),
+  snapshot("usage", Schema.Array(AIBudgets.CostRow)),
+  snapshot("agents", rows({ id: Uuid, revision: Schema.Int, app: Schema.String, created: time })),
+  snapshot(
+    "agent-runs",
+    rows({ id: Uuid, app: Schema.String, agent: Schema.String, status: Schema.String, updated: time })
+  ),
+  snapshot("mcp", rows({ id: Uuid, name: Schema.String, expires: optionalTime, revoked: Schema.Boolean })),
+  snapshot("clients", rows({ ...grant, kind: Schema.String })),
+  snapshot("invites", rows(grant)),
+  snapshot("shares", rows({ ...grant, revoked: optionalTime })),
+  snapshot("bindings", rows({ id: Uuid, app: Schema.String, revision: Schema.Int, active: Schema.Boolean }))
+])
+
 /**
- * A terminal snapshot. Its shape depends on the subcommand and follows the owner-safe projection in the server.
+ * The codec type of {@link TerminalSnapshot}. Naming it keeps the inferred API contract type small enough to emit.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface TerminalSnapshot extends Schema.Codec<typeof terminalSnapshot.Type, typeof terminalSnapshot.Encoded> {}
+
+/**
+ * A terminal snapshot, tagged with the subcommand that produced it. Each subcommand projects only owner-safe columns.
+ * Times are Unix milliseconds, storage figures are bytes and costs are microdollars.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const TerminalSnapshot = Schema.Json.annotate({
-  description: "Open by design: each terminal subcommand projects its own owner-safe columns for display."
-})
+export const TerminalSnapshot: TerminalSnapshot = terminalSnapshot

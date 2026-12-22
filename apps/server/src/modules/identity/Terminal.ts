@@ -72,17 +72,26 @@ export const terminal = Effect.fnUntraced(
       case "logs":
         return Effect.map(
           Diagnostics.read({ kind: "logs", app: options.app, level: options.level }, options.since),
-          ({ rows }) => rows
+          ({ rows }) => ({ command, data: rows })
         )
       case "traces":
-        return Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since)
+        return Effect.map(
+          Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since),
+          (data) => ({ command, data })
+        )
       case "trace":
         if (!options.id) return yield* new Invalid()
-        return Diagnostics.read({ kind: "trace", id: options.id }, options.since)
+        return Effect.map(
+          Diagnostics.read({ kind: "trace", id: options.id }, options.since),
+          (data) => ({ command, data })
+        )
       case "metrics":
-        return Summaries.read(request.apps, options.panel ?? "overview", options.since)
+        return Effect.map(
+          Summaries.read(request.apps, options.panel ?? "overview", options.since),
+          (data) => ({ command, data })
+        )
       case "backup":
-        return externalReports
+        return Effect.map(externalReports, (data) => ({ command, data }))
     }
 
     return Effect.succeed(yield* snapshot({ ...device, owner: device.owner }, command, apps, options))
@@ -104,138 +113,183 @@ const snapshot = Effect.fnUntraced(
 
     switch (command) {
       case "whoami":
-        return { owner, device: device.id, label: device.label, expires: device.expires, actions: device.actions }
+        return {
+          command,
+          data: { owner, device: device.id, label: device.label, expires: device.expires, actions: device.actions }
+        }
       case "logout":
         yield* tx.update(devices).set({ revoked: true, tokenDigest: null }).where(eq(devices.id, device.id))
         yield* audit("terminal.logout", device.id)
 
-        return { revoked: true }
+        return { command, data: { revoked: true as const } }
       case "apps":
-        return apps
+        return { command, data: apps }
       case "jobs":
-        return yield* tx.select({
-          id: runs.id,
-          app: runs.app,
-          job: runs.job,
-          status: runs.status,
-          updated: runs.updated
-        }).from(runs).where(options.app ? eq(runs.app, options.app) : undefined).orderBy(desc(runs.updated)).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            id: runs.id,
+            app: runs.app,
+            job: runs.job,
+            status: runs.status,
+            updated: runs.updated
+          }).from(runs)
+            .where(options.app ? eq(runs.app, options.app) : undefined)
+            .orderBy(desc(runs.updated))
+            .limit(100)
+        }
       case "storage":
-        return yield* Effect.forEach(
-          options.app ? [options.app] : request.apps,
-          Effect.fnUntraced(function*(app) {
-            return { app, ...yield* usage(tx, app, owner) }
-          })
-        )
+        return {
+          command,
+          data: yield* Effect.forEach(
+            options.app ? [options.app] : request.apps,
+            Effect.fnUntraced(function*(app) {
+              return { app, ...yield* usage(tx, app, owner) }
+            })
+          )
+        }
       case "workflows":
-        return yield* tx.select({
-          app: runs.app,
-          job: runs.job,
-          version: runs.version,
-          executions: count(),
-          updated: max(runs.updated)
-        }).from(runs).groupBy(runs.app, runs.job, runs.version).orderBy(desc(max(runs.updated))).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            app: runs.app,
+            job: runs.job,
+            version: runs.version,
+            executions: count(),
+            updated: max(runs.updated)
+          }).from(runs).groupBy(runs.app, runs.job, runs.version).orderBy(desc(max(runs.updated))).limit(100)
+        }
       case "schedules":
-        return yield* tx.select({
-          id: schedules.id,
-          app: schedules.app,
-          job: schedules.job,
-          nextAt: schedules.nextAt,
-          paused: schedules.paused
-        }).from(schedules).where(and(
-          inArray(schedules.owner, [owner, "system"]),
-          eq(schedules.deleted, false)
-        )).orderBy(schedules.nextAt).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            id: schedules.id,
+            app: schedules.app,
+            job: schedules.job,
+            nextAt: schedules.nextAt,
+            paused: schedules.paused
+          }).from(schedules).where(and(
+            inArray(schedules.owner, [owner, "system"]),
+            eq(schedules.deleted, false)
+          )).orderBy(schedules.nextAt).limit(100)
+        }
       case "connections":
-        return yield* tx.select({
-          id: connections.id,
-          provider: connections.provider,
-          label: connections.label,
-          state: connections.state,
-          health: connections.health,
-          checked: connections.checked
-        }).from(connections).where(eq(connections.owner, owner)).orderBy(connections.label).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            id: connections.id,
+            provider: connections.provider,
+            label: connections.label,
+            state: connections.state,
+            health: connections.health,
+            checked: connections.checked
+          }).from(connections).where(eq(connections.owner, owner)).orderBy(connections.label).limit(100)
+        }
       case "machines":
-        return yield* tx.select().from(machines).limit(100)
+        return { command, data: yield* tx.select().from(machines).limit(100) }
       case "telemetry":
-        return { provider: (yield* TelemetryConfig).provider }
+        return { command, data: { provider: (yield* TelemetryConfig).provider } }
       case "providers":
-        return yield* Connections.list(principal)
+        return { command, data: yield* Connections.list(principal) }
       case "models":
-        return (yield* Models.list(principal)).map(({ name, model, provider, revision, enabled, roles, modes }) => ({
-          name,
-          model,
-          provider,
-          revision,
-          enabled,
-          roles,
-          modes
-        }))
+        return {
+          command,
+          data: (yield* Models.list(principal)).map(({ name, model, provider, revision, enabled, roles, modes }) => ({
+            name,
+            model,
+            provider,
+            revision,
+            enabled,
+            roles,
+            modes
+          }))
+        }
       case "budgets":
-        return (yield* Budgets.list(principal)).map(({ id, config }) => ({ id, ...config }))
+        return { command, data: (yield* Budgets.list(principal)).map(({ id, config }) => ({ id, ...config })) }
       case "usage": {
         const { from, to } = yield* interval(options.since ?? "24h")
 
-        return yield* Reports.costs(principal, from, to, options.app)
+        return { command, data: yield* Reports.costs(principal, from, to, options.app) }
       }
       case "agents":
-        return yield* tx.select({
-          id: definitions.id,
-          revision: definitions.revision,
-          app: definitions.app,
-          created: definitions.created
-        }).from(definitions).where(and(
-          eq(definitions.owner, owner),
-          eq(definitions.environment, yield* deployment),
-          eq(definitions.active, true)
-        )).orderBy(desc(definitions.created)).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            id: definitions.id,
+            revision: definitions.revision,
+            app: definitions.app,
+            created: definitions.created
+          }).from(definitions).where(and(
+            eq(definitions.owner, owner),
+            eq(definitions.environment, yield* deployment),
+            eq(definitions.active, true)
+          )).orderBy(desc(definitions.created)).limit(100)
+        }
       case "agent-runs":
-        return yield* tx.select({
-          id: agentRuns.id,
-          app: agentRuns.app,
-          agent: agentRuns.agent,
-          status: agentRuns.status,
-          updated: agentRuns.updated
-        }).from(agentRuns).where(and(
-          eq(agentRuns.owner, owner),
-          eq(agentRuns.environment, yield* deployment)
-        )).orderBy(desc(agentRuns.updated)).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            id: agentRuns.id,
+            app: agentRuns.app,
+            agent: agentRuns.agent,
+            status: agentRuns.status,
+            updated: agentRuns.updated
+          }).from(agentRuns).where(and(
+            eq(agentRuns.owner, owner),
+            eq(agentRuns.environment, yield* deployment)
+          )).orderBy(desc(agentRuns.updated)).limit(100)
+        }
       case "mcp":
-        return yield* tx.select({
-          id: clients.id,
-          name: clients.name,
-          expires: clients.expires,
-          revoked: clients.revoked
-        }).from(clients).where(eq(clients.owner, owner)).orderBy(desc(clients.created)).limit(100)
+        return {
+          command,
+          data: yield* tx.select({
+            id: clients.id,
+            name: clients.name,
+            expires: clients.expires,
+            revoked: clients.revoked
+          }).from(clients).where(eq(clients.owner, owner)).orderBy(desc(clients.created)).limit(100)
+        }
       case "clients":
-        return yield* tx.select({
-          id: devices.id,
-          app: devices.app,
-          kind: devices.kind,
-          expires: devices.expires,
-          revoked: devices.revoked
-        }).from(devices).where(eq(devices.owner, owner))
+        return {
+          command,
+          data: yield* tx.select({
+            id: devices.id,
+            app: devices.app,
+            kind: devices.kind,
+            expires: devices.expires,
+            revoked: devices.revoked
+          }).from(devices).where(eq(devices.owner, owner))
+        }
       case "invites":
-        return yield* tx.select({
-          id: invitations.id,
-          app: invitations.app,
-          expires: invitations.expires,
-          revoked: invitations.revoked
-        }).from(invitations).where(eq(invitations.owner, owner))
+        return {
+          command,
+          data: yield* tx.select({
+            id: invitations.id,
+            app: invitations.app,
+            expires: invitations.expires,
+            revoked: invitations.revoked
+          }).from(invitations).where(eq(invitations.owner, owner))
+        }
       case "shares":
-        return yield* tx.select({
-          id: shares.id,
-          app: shares.app,
-          expires: shares.expiresAt,
-          revoked: shares.revokedAt
-        }).from(shares)
+        return {
+          command,
+          data: yield* tx.select({
+            id: shares.id,
+            app: shares.app,
+            expires: shares.expiresAt,
+            revoked: shares.revokedAt
+          }).from(shares)
+        }
       case "bindings":
-        return yield* tx.select({
-          id: bindings.id,
-          app: bindings.app,
-          revision: bindings.revision,
-          active: bindings.active
-        }).from(bindings).where(eq(bindings.owner, owner))
+        return {
+          command,
+          data: yield* tx.select({
+            id: bindings.id,
+            app: bindings.app,
+            revision: bindings.revision,
+            active: bindings.active
+          }).from(bindings).where(eq(bindings.owner, owner))
+        }
     }
   }
 )

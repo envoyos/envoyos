@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { TerminalSubcommand } from "@envoyos/protocol/IdentityDevices"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Console, Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
@@ -22,14 +23,14 @@ const print = (value: unknown, compact: boolean) => Console.log(JSON.stringify(v
 
 const snapshot = Effect.fnUntraced(function*(
   settings: { readonly context: string; readonly json: boolean },
-  command: string,
+  command: typeof TerminalSubcommand.Type,
   options: object = {}
 ) {
   const api = yield* remote(settings.context)
   yield* print(yield* api.read(command, options), settings.json)
 })
 
-const read = (name: string, operation: string, description: string) =>
+const read = (name: string, operation: typeof TerminalSubcommand.Type, description: string) =>
   Command.make(name, target, (flags) => snapshot(flags, operation)).pipe(Command.withDescription(description))
 
 const name = Argument.String("name")
@@ -51,8 +52,13 @@ const context = Command.make("context").pipe(
   ])
 )
 
-const revocations = { clients: "revoke", bindings: "binding-revoke", invites: "cancel", shares: "share-revoke" }
-const grants = Object.entries(revocations).map(([resource, operation]) =>
+const revocations = [
+  ["clients", "revoke"],
+  ["bindings", "binding-revoke"],
+  ["invites", "cancel"],
+  ["shares", "share-revoke"]
+] as const
+const grants = revocations.map(([resource, operation]) =>
   Command.make(resource).pipe(
     Command.withDescription("Inspect " + resource + " or prepare a revocation for browser confirmation."),
     Command.withSubcommands([
@@ -61,14 +67,14 @@ const grants = Object.entries(revocations).map(([resource, operation]) =>
         if (!Schema.is(Schema.String.check(Schema.isUUID()))(flags.id)) return yield* Effect.fail("Invalid grant ID.")
 
         const api = yield* remote(flags.context)
-        const rows = yield* api.read(resource)
-        const grant = Array.isArray(rows) && rows.find((row) => row.id === flags.id)
+        const rows: ReadonlyArray<{ readonly id: string; readonly revision?: number }> = yield* api.read(resource)
+        const grant = rows.find((row) => row.id === flags.id)
         if (!grant) return yield* Effect.fail("Unknown grant.")
 
         const link = new URL(api.auth)
         link.searchParams.set("revoke", operation)
         link.searchParams.set("id", flags.id)
-        if (resource === "bindings") link.searchParams.set("revision", String(grant.revision))
+        if (grant.revision !== undefined) link.searchParams.set("revision", String(grant.revision))
 
         yield* print({ status: "awaiting-confirmation", review: link.href }, flags.json)
       }))
@@ -92,8 +98,6 @@ const logs = Command.make("logs", {
       level: flags.level || undefined,
       since: flags.since
     })
-    if (!Array.isArray(rows)) return yield* Effect.fail("Invalid log response.")
-
     if (!flags.follow) return yield* print(rows, flags.json)
 
     const current = new Set<string>()
@@ -149,7 +153,7 @@ const usage = Command.make("usage", {
 const intelligence = Command.make("ai").pipe(
   Command.withDescription("Inspect model configuration and AI spend."),
   Command.withSubcommands([
-    ...["providers", "models", "budgets"].map((resource) =>
+    ...(["providers", "models", "budgets"] as const).map((resource) =>
       Command.make(resource).pipe(Command.withSubcommands([read("list", resource, "List AI " + resource + ".")]))
     ),
     usage
@@ -159,7 +163,7 @@ const intelligence = Command.make("ai").pipe(
 const inspect = Effect.fnUntraced(function*(context: string, id: string, compact: boolean) {
   const api = yield* remote(context)
   const apps = yield* api.read("apps")
-  const selected = Array.isArray(apps) && apps.find((item) => item.id === id)
+  const selected = apps.find((item) => item.id === id)
   if (!selected) return yield* Effect.fail("Unknown or disabled application.")
 
   yield* print(selected, compact)
@@ -227,7 +231,7 @@ export const remoteCommands = [
   Command.make("access").pipe(
     Command.withDescription("Inspect device, sharing, invitation and application grants."),
     Command.withSubcommands(
-      Object.keys(revocations).map((resource) => read(resource, resource, "List " + resource + "."))
+      revocations.map(([resource]) => read(resource, resource, "List " + resource + "."))
     )
   ),
   Command.make("infra").pipe(Command.withSubcommands([

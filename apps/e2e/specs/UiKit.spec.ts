@@ -1,3 +1,5 @@
+import { globSync } from "node:fs"
+
 import { expect, test } from "@playwright/test"
 
 const kit = "http://localhost:4167"
@@ -271,24 +273,27 @@ test("an illustration on a card covers its own lines with the card colour, not t
   expect(new Set(fills)).toEqual(new Set([card]))
 })
 
-test("renders every catalog page without console errors", async ({ page }) => {
-  test.setTimeout(180_000)
-  const errors: Array<string> = []
-  page.on("pageerror", (error) => errors.push(error.message))
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text())
-  })
+// One test per page, so a slow first compile on the dev server stays inside each test's timeout and a failure names
+// its page. The pages are the registry's: every file under apps/uikit/src/pages/<section>/.
+const catalogPages = globSync("*/*.tsx", { cwd: new URL("../../uikit/src/pages/", import.meta.url) })
+  .map((file) => "/" + file.replace(/\.tsx$/, ""))
+  .sort()
 
-  await page.goto(kit + "/")
-  const hrefs = await page.locator("#foundations a, #components a").evaluateAll((links) =>
-    links.map((link) => link.getAttribute("href") ?? "")
-  )
-  const paths = [...new Set(hrefs)]
-  expect(paths.length).toBeGreaterThan(90)
-
-  for (const path of paths) {
-    await page.goto(kit + path)
-    await expect(page.locator("article h1"), path).toBeVisible()
-    expect(errors, path).toEqual([])
-  }
+test("the catalog has pages to render", () => {
+  expect(catalogPages.length).toBeGreaterThan(80)
 })
+
+for (const path of catalogPages) {
+  test("renders every catalog page without console errors: " + path, async ({ page }) => {
+    const errors: Array<string> = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text())
+    })
+
+    await page.goto(kit + path)
+
+    await expect(page.locator("article h1")).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}

@@ -3,25 +3,18 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useMediaQuery } from "@envoyos/ui/media-query"
 import { useSyncExternalStore } from "react"
 
 function subscribe(change: () => void) {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
-
   document.addEventListener("visibilitychange", change)
-  reduced.addEventListener("change", change)
-
-  return () => {
-    document.removeEventListener("visibilitychange", change)
-    reduced.removeEventListener("change", change)
-  }
-}
-
-function suspended() {
-  return document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches
+  return () => document.removeEventListener("visibilitychange", change)
 }
 
 /** @internal */
 export function useSuspended() {
-  return useSyncExternalStore(subscribe, suspended)
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)")
+  const hidden = useSyncExternalStore(subscribe, () => document.hidden)
+
+  return hidden || reduced
 }

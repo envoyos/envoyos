@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Scene } from "@envoyos/protocol/WallpaperScene"
+import { useMediaQuery } from "@envoyos/ui/media-query"
 import * as Effect from "effect/Effect"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { paintHills, paintScene } from "./Layers.ts"
@@ -84,6 +85,7 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
   const elapsed = useRef(0)
   const hills = useRef(new Map<string, HTMLCanvasElement>())
   const pointer = useRef({ x: 0, y: 0 })
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)")
   const [images, setImages] = useState<ReadonlyMap<string, Artwork>>(new Map())
   const paths = [...new Set(scene.layers.flatMap((layer) => layer.kind === "image" ? [layer.source] : []))].sort().join(
     "\n"
@@ -165,7 +167,6 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
 
     if (scene.layers.some((layer) => layer.kind === "image" && !images.has(layer.source))) return
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
     const moving = scene.lighting === "cycle" ||
       scene.layers.some((layer) => layer.visible && layer.opacity && layer.speed && layer.kind !== "hills")
     const parallax = scene.layers.some((layer) => layer.visible && layer.depth && layer.kind !== "water")
@@ -178,7 +179,7 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
 
     function draw(now: number) {
       frame = 0
-      const run = !paused && !reduced.matches && !document.hidden
+      const run = !paused && !reduced && !document.hidden
 
       if (run && last && now - last < interval - 1) {
         frame = requestAnimationFrame(draw)
@@ -228,7 +229,7 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
     }
 
     function move(event: PointerEvent) {
-      if (paused || reduced.matches || document.hidden) return
+      if (paused || reduced || document.hidden) return
 
       target.x = event.clientX / window.innerWidth * 2 - 1
       target.y = event.clientY / window.innerHeight * 2 - 1
@@ -243,15 +244,13 @@ export function ScenePlayer({ scene, files, paused, fps, dark, speed, fit, onRea
 
     if (parallax) window.addEventListener("pointermove", move)
     document.addEventListener("visibilitychange", start)
-    reduced.addEventListener("change", start)
 
     return () => {
       stop()
       window.removeEventListener("pointermove", move)
       document.removeEventListener("visibilitychange", start)
-      reduced.removeEventListener("change", start)
     }
-  }, [scene, files, images, paused, fps, speed, dark])
+  }, [scene, files, images, paused, fps, speed, dark, reduced])
 
   return (
     <canvas

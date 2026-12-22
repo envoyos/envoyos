@@ -5,6 +5,7 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { CheckIcon, LockIcon, PlusIcon, UnlockIcon } from "@envoyos/ui/icons"
+import { useMediaQuery } from "@envoyos/ui/media-query"
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import type { DesktopBoard } from "../hooks/useBoard.ts"
@@ -25,25 +26,19 @@ interface Props {
 export function DesktopGrid({ board, children, visible, covered, thumbnail, power }: Props) {
   const node = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
-  const [mobile, narrow] = useState(false)
+  const mobile = useMediaQuery("(max-width: 767px)")
   const [hidden, hide] = useState(document.hidden)
   const backdrop = useBackdrop(thumbnail)
   useLayoutEffect(() => {
     const element = node.current!
-    const media = matchMedia("(max-width: 767px)")
-    const measure = () => {
-      setWidth(element.clientWidth)
-      narrow(media.matches)
-    }
+    const measure = () => setWidth(element.clientWidth)
     const observer = new ResizeObserver(measure)
     observer.observe(element)
-    media.addEventListener("change", measure)
     measure()
     const visibility = () => hide(document.hidden)
     document.addEventListener("visibilitychange", visibility)
     return () => {
       observer.disconnect()
-      media.removeEventListener("change", measure)
       document.removeEventListener("visibilitychange", visibility)
     }
   }, [])

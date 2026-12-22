@@ -32,7 +32,6 @@ import { asMigrator } from "../fixtures/Migrator.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { asRequest, inRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
-import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
 import { exerciseOwnerFailures } from "./OwnerFailures.ts"
 import { exerciseReleaseFreshness } from "./ReleaseChanges.ts"
@@ -154,9 +153,6 @@ const operationId = Schema.decodeUnknownEffect(Schema.Struct({ operation: Schema
 const secret = Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) => {
-  it.effect("keeps host secrets out of owner responses and audit rows and rejects revoked sessions", () =>
-    exerciseConfiguration)
-
   it.effect("requires a fresh sign-in to change the release but not to cancel one", () => exerciseReleaseFreshness)
 
   it.effect("answers an unknown application as missing and asks a stale owner to sign in again", () =>

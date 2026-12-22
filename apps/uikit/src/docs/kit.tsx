@@ -1,15 +1,24 @@
+/**
+ * The building blocks of a catalog page: sections, live previews with their source, props tables and notes.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ReactNode, useCallback, useMemo, useState } from "react"
 
 import { CopyButton } from "@envoyos/ui/copy-button"
 import { cn } from "@envoyos/ui/lib/cn"
+import { duration, spring } from "@envoyos/ui/lib/motion"
 import { MorphHeight } from "@envoyos/ui/morph"
 import { TextMorph } from "@envoyos/ui/text-morph"
 import { AnimatePresence, motion } from "motion/react"
 import { highlight } from "sugar-high"
 
-import { FADE, ROTATE_SPRING } from "./motion.ts"
-
-/** A titled block on a page. The id makes it linkable. */
+/**
+ * A titled block on a page. The id makes it linkable.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function Section({
   title,
   id,
@@ -50,7 +59,20 @@ const MIN_HEIGHTS = {
 const OPEN = { rotate: 90 } as const
 const CLOSED = { rotate: 0 } as const
 
-/** A live demo on a stage, with its source a tap away. `code` is an example's `source`, never a hand-typed string. */
+const FADE = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: { duration: duration.fast }
+} as const
+
+/**
+ * A live demo on a stage, with its source a tap away. `code` is an example module's `source`, never a hand-typed
+ * string; `apps/uikit/src/test/snippets.test.ts` fails on a literal.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function Preview({
   children,
   code,
@@ -93,7 +115,7 @@ export function Preview({
                 viewBox="0 0 12 12"
                 aria-hidden="true"
                 animate={showCode ? OPEN : CLOSED}
-                transition={ROTATE_SPRING}
+                transition={spring.snappy}
               >
                 <path
                   d="m4.5 2.5 3.5 3.5-3.5 3.5"
@@ -124,6 +146,12 @@ export function Preview({
   )
 }
 
+/**
+ * Highlighted source with a copy button.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function CodeBlock({
   code,
   flush = false
@@ -151,6 +179,12 @@ export function CodeBlock({
   )
 }
 
+/**
+ * One row of a props table.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export interface PropRow {
   readonly name: string
   readonly type: string
@@ -160,6 +194,12 @@ export interface PropRow {
 
 const PROP_COLUMNS = ["Prop", "Type", "Default", "Description"] as const
 
+/**
+ * A component's props: name, type, default and what it does.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function PropsTable({
   rows,
   columns = PROP_COLUMNS
@@ -196,7 +236,12 @@ export function PropsTable({
   )
 }
 
-/** A labelled cell for showing variants side by side. */
+/**
+ * A labeled cell for showing variants side by side.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function Specimen({
   label,
   children,
@@ -214,6 +259,12 @@ export function Specimen({
   )
 }
 
+/**
+ * A short aside. `do` and `dont` mark guidance for and against a pattern.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function Note({
   children,
   tone = "neutral"

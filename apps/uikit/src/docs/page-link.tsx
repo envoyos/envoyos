@@ -1,9 +1,20 @@
+/**
+ * A router link to a catalog page.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type ReactNode, useMemo } from "react"
 
 import { Link } from "@tanstack/react-router"
 
 import type { DocPage } from "../registry.ts"
 
+/**
+ * Link to a catalog page by its section and slug. `current` marks it as the page being shown.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function PageLink({
   page,
   className,

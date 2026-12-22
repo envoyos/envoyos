@@ -1,10 +1,22 @@
+/**
+ * The frame around every catalog page: title, lead, the libraries it is built on, and links to its neighbors.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { ArrowLeftIcon, ArrowRightIcon } from "@envoyos/ui/icons"
+import { duration, ease } from "@envoyos/ui/lib/motion"
 import { motion } from "motion/react"
 import { Suspense } from "react"
 
 import { type DocPage, PAGES } from "../registry.ts"
-import { FADE_UP } from "./motion.ts"
 import { PageLink } from "./page-link.tsx"
+
+// A page fades and lifts in on arrival.
+const FADE_UP = {
+  initial: { opacity: 0, y: 3 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: duration.fast, ease: ease.snappy }
+} as const
 
 const FONTS = new Set(["Inter", "JetBrains Mono"])
 const SITES: Readonly<Record<string, string>> = { "easing.dev": "https://easing.dev" }
@@ -21,6 +33,12 @@ function docsOf(name: string): string {
   return `https://www.npmjs.com/package/${name}`
 }
 
+/**
+ * Render a page with its title, lead and previous and next links.
+ * @stability unstable
+ * @category catalog
+ * @since 0.0.1
+ */
 export function PageFrame({ page }: { readonly page: DocPage }) {
   const index = PAGES.indexOf(page)
   const previous = PAGES[index - 1]

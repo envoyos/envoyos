@@ -4,10 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ReactNode, type RefObject, useEffect, useRef } from "react"
-
 import type { RowData } from "@tanstack/react-table"
 import { AnimatePresence, motion } from "motion/react"
+import { type ReactNode, type RefObject, useEffect, useRef } from "react"
 import { TextMorph } from "torph/react"
 
 import { XIcon } from "../icons.tsx"

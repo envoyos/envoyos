@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from "react"
-
 import {
   Calendar as CalendarRoot,
   CalendarDay,
@@ -17,9 +15,10 @@ import {
   CalendarWeeks
 } from "@ui-sdk/react/calendar"
 import { motion, useReducedMotion } from "motion/react"
-import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
+import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 

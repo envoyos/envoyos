@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, createContext, type ReactNode, use } from "react"
-
 import {
   Tabs as TabsRoot,
   TabsIndicator,
@@ -12,6 +10,7 @@ import {
   TabsPanel as TabsPanelPrimitive,
   TabsTab as TabsTabPrimitive
 } from "@ui-sdk/react/tabs"
+import { type ComponentProps, createContext, type ReactNode, use } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

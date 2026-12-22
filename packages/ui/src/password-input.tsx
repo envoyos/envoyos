@@ -3,15 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, useId } from "react"
-
 import {
   PasswordInput as PasswordInputRoot,
   PasswordInputControl,
   PasswordInputToggle
 } from "@ui-sdk/react/password-input"
-import { EyeIcon, EyeOffIcon } from "./icons.tsx"
+import { type ComponentProps, useId } from "react"
 
+import { EyeIcon, EyeOffIcon } from "./icons.tsx"
 import { fieldSurface } from "./input.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

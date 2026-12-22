@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
-
 import {
   Toast,
   ToastAction,
@@ -15,9 +13,10 @@ import {
   ToastTitle,
   type ToastType
 } from "@ui-sdk/react/toast"
-import { CheckIcon, XIcon } from "./icons.tsx"
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 
 import { useHaptics } from "./haptics.tsx"
+import { CheckIcon, XIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { Spinner } from "./spinner.tsx"

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, createContext, type ReactNode, use } from "react"
-
 import {
   DatePicker as DatePickerRoot,
   DatePickerClear as DatePickerClearPrimitive,
@@ -13,10 +11,11 @@ import {
   DatePickerPreset as DatePickerPresetPrimitive,
   DatePickerTrigger as DatePickerTriggerPrimitive
 } from "@ui-sdk/react/date-picker"
-import { CalendarIcon, XIcon } from "./icons.tsx"
+import { type ComponentProps, createContext, type ReactNode, use } from "react"
 
 import { CalendarBody } from "./calendar.tsx"
 import { useHapticHandler } from "./haptics.tsx"
+import { CalendarIcon, XIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"

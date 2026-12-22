@@ -4,6 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useHotkey } from "@tanstack/react-hotkeys"
+import { mergeProps } from "@ui-sdk/react/primitive"
+import { motion } from "motion/react"
 import {
   type ComponentProps,
   type CSSProperties,
@@ -20,12 +23,8 @@ import {
 } from "react"
 import { flushSync } from "react-dom"
 
-import { useHotkey } from "@tanstack/react-hotkeys"
-import { mergeProps } from "@ui-sdk/react/primitive"
-import { motion } from "motion/react"
-import { PanelLeftIcon, SearchIcon } from "./icons.tsx"
-
 import { Button, type ButtonProps } from "./button.tsx"
+import { PanelLeftIcon, SearchIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import {

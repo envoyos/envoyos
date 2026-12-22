@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Progress as ProgressRoot,
   ProgressIndicator,
@@ -14,6 +12,7 @@ import {
 } from "@ui-sdk/react/progress"
 import { cva, type VariantProps } from "class-variance-authority"
 import { AnimatePresence, motion, MotionConfig } from "motion/react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { type UiLabels, useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

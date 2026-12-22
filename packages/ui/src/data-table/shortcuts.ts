@@ -4,9 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type RefObject, useEffect, useState } from "react"
-
 import { useHotkey } from "@tanstack/react-hotkeys"
+import { type RefObject, useEffect, useState } from "react"
 
 /** Controls that handle Escape themselves. */
 const ESCAPE_OWNERS = "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]"

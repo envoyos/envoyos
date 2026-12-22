@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import type { ReactNode, RefObject } from "react"
-
 import { TextMorph } from "torph/react"
 
 import {

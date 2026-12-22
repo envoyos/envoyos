@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Autocomplete as AutocompleteRoot,
   AutocompleteClear as AutocompleteClearPrimitive,
@@ -18,9 +16,10 @@ import {
   AutocompleteLabel as AutocompleteLabelPrimitive,
   AutocompleteList as AutocompleteListPrimitive
 } from "@ui-sdk/react/autocomplete"
-import { SearchIcon, XIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
+import { SearchIcon, XIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"

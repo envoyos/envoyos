@@ -5,8 +5,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { createContext, type ReactNode, use, useCallback } from "react"
-
 import {
   type CellContext,
   type ColumnDef,
@@ -33,8 +31,8 @@ import {
   sortFn_text,
   tableFeatures
 } from "@tanstack/react-table"
-
 import { motion } from "motion/react"
+import { createContext, type ReactNode, use, useCallback } from "react"
 
 import { Checkbox } from "../checkbox.tsx"
 import { ArrowUpIcon } from "../icons.tsx"

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Tooltip as TooltipRoot,
   TooltipArrow,
@@ -12,6 +10,7 @@ import {
   TooltipShortcut,
   TooltipTrigger as TooltipTriggerPrimitive
 } from "@ui-sdk/react/tooltip"
+import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "./lib/cn.ts"
 import { FloatingArrow } from "./lib/floating-arrow.tsx"

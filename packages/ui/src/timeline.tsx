@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Timeline as TimelineRoot,
   TimelineConnector as TimelineConnectorPrimitive,
@@ -15,6 +13,7 @@ import {
   TimelineTitle as TimelineTitlePrimitive
 } from "@ui-sdk/react/timeline"
 import { cva, type VariantProps } from "class-variance-authority"
+import type { ComponentProps, ReactNode } from "react"
 
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 

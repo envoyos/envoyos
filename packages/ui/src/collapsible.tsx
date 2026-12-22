@@ -3,15 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import {
   Collapsible as CollapsibleRoot,
   CollapsiblePanel as CollapsiblePanelPrimitive,
   CollapsibleTrigger as CollapsibleTriggerPrimitive
 } from "@ui-sdk/react/collapsible"
-import { ChevronDownIcon } from "./icons.tsx"
+import type { ComponentProps } from "react"
 
+import { ChevronDownIcon } from "./icons.tsx"
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**

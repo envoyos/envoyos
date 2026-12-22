@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ReactNode, useCallback, useMemo } from "react"
-
 import {
   areaY,
   barY,
@@ -22,7 +20,7 @@ import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
 import { scalePoint } from "@tanstack/charts/scales/point"
 import { tooltip } from "@tanstack/charts/tooltip"
-
+import { type ReactNode, useCallback, useMemo } from "react"
 import { TextMorph } from "torph/react"
 
 import { Badge } from "./badge.tsx"

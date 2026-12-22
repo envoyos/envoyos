@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type ReactNode, useCallback } from "react"
-
 import {
   AlertDialog as AlertDialogRoot,
   AlertDialogBackdrop,
@@ -15,6 +13,7 @@ import {
   AlertDialogTrigger as AlertDialogTriggerPrimitive
 } from "@ui-sdk/react/alert-dialog"
 import type { VariantProps } from "class-variance-authority"
+import { type ComponentProps, type ReactNode, useCallback } from "react"
 
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"

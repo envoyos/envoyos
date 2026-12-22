@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, createContext, type ReactNode, use, useCallback } from "react"
-
 import {
   Menu,
   MenuCheckboxItem as MenuCheckboxItemPrimitive,
@@ -23,10 +21,11 @@ import {
   MenuTrigger as MenuTriggerPrimitive
 } from "@ui-sdk/react/menu"
 import type { VariantProps } from "class-variance-authority"
-import { CheckIcon } from "./icons.tsx"
+import { type ComponentProps, createContext, type ReactNode, use, useCallback } from "react"
 
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"
+import { CheckIcon } from "./icons.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import {
   menuItem,

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Dialog as DialogRoot,
   DialogBackdrop,
@@ -15,9 +13,10 @@ import {
   DialogTrigger as DialogTriggerPrimitive
 } from "@ui-sdk/react/dialog"
 import type { VariantProps } from "class-variance-authority"
-import { XIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
 import { buttonVariants } from "./button.tsx"
+import { XIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { backdrop, dialogSurface, iconCloseButton } from "./lib/overlays-styles.ts"

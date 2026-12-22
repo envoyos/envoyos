@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react"
-
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react"
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "./lib/cn.ts"
 import { INSTANT, transition } from "./lib/motion.ts"

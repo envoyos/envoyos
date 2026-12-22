@@ -4,8 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Popover as PopoverRoot,
   PopoverArrow as PopoverArrowPrimitive,
@@ -16,9 +14,10 @@ import {
   PopoverTrigger as PopoverTriggerPrimitive
 } from "@ui-sdk/react/popover"
 import type { VariantProps } from "class-variance-authority"
-import { XIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
 import { buttonVariants } from "./button.tsx"
+import { XIcon } from "./icons.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FloatingArrow } from "./lib/floating-arrow.tsx"
 import { floatingSurface, iconCloseButton, POPUP_OFFSET, sheetPresentation } from "./lib/overlays-styles.ts"

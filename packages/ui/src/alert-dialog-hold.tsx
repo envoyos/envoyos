@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
-
 import { AlertDialogClose as AlertDialogClosePrimitive } from "@ui-sdk/react/alert-dialog"
+import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
 import { TextMorph } from "torph/react"
 
 import { useHaptics } from "./haptics.tsx"

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef } from "react"
-
 import {
   Field as FieldPrimitive,
   FieldDescription as FieldDescriptionPrimitive,
@@ -14,9 +12,10 @@ import {
   FieldLegend as FieldLegendPrimitive,
   FieldSet as FieldSetPrimitive
 } from "@ui-sdk/react/field"
-import { CircleAlertIcon } from "./icons.tsx"
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef } from "react"
 
 import { useHaptics } from "./haptics.tsx"
+import { CircleAlertIcon } from "./icons.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { cssBezier, ease, SHAKE } from "./lib/motion.ts"
 

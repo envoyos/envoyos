@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import {
   Resizable as ResizableRoot,
   ResizableHandle as ResizableHandlePrimitive,
   ResizablePanel as ResizablePanelPrimitive
 } from "@ui-sdk/react/resizable"
+import type { ComponentProps } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

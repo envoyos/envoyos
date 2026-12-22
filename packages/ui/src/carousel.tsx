@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Carousel as CarouselRoot,
   CarouselContent as CarouselContentPrimitive,
@@ -15,8 +13,9 @@ import {
   CarouselPrevious as CarouselPreviousPrimitive,
   CarouselViewport as CarouselViewportPrimitive
 } from "@ui-sdk/react/carousel"
-import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 

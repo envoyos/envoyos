@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   ScrollArea as ScrollAreaRoot,
   ScrollAreaContent,
@@ -12,6 +10,7 @@ import {
   ScrollAreaThumb,
   ScrollAreaViewport
 } from "@ui-sdk/react/scroll-area"
+import type { ComponentProps, ReactNode } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

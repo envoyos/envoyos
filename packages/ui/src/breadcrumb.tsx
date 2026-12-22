@@ -6,7 +6,6 @@
 import type { ComponentProps, ReactNode } from "react"
 
 import { ChevronRightIcon, MoreHorizontalIcon } from "./icons.tsx"
-
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 

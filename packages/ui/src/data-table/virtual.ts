@@ -5,9 +5,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type RefObject, useCallback, useEffect, useState } from "react"
-
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { type RefObject, useCallback, useEffect, useState } from "react"
 
 const ROW_HEIGHT = 44
 /** A phone card's first guess before it is measured: title plus four label lines. */

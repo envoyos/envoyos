@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, createContext, use, useMemo } from "react"
-
 import { Toggle as TogglePrimitive, ToggleGroup as ToggleGroupPrimitive } from "@ui-sdk/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
+import { type ComponentProps, createContext, use, useMemo } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

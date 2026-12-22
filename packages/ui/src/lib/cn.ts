@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ReactNode } from "react"
-
 import { type ClassValue, clsx } from "clsx"
+import type { ReactNode } from "react"
 import { extendTailwindMerge } from "tailwind-merge"
 
 const merge = extendTailwindMerge({

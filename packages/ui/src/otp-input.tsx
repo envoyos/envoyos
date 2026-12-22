@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, useCallback, useEffect, useMemo, useRef } from "react"
-
 import { OTPInput as OTPInputRoot, OTPInputGroup, OTPInputSeparator, OTPInputSlot } from "@ui-sdk/react/otp-input"
 import { stagger, useAnimate, useReducedMotion } from "motion/react"
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef } from "react"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

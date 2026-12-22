@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useFieldControl } from "@ui-sdk/react/field"
 import type { ComponentProps } from "react"
 
-import { useFieldControl } from "@ui-sdk/react/field"
 import { ChevronDownIcon } from "./icons.tsx"
-
 import { fieldSurface } from "./input.tsx"
 import { cn } from "./lib/cn.ts"
 

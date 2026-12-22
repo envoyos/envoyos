@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, useCallback, useId } from "react"
-
 import {
   Pagination as PaginationRoot,
   PaginationEllipsis,
@@ -15,9 +13,10 @@ import {
   PaginationPrevious
 } from "@ui-sdk/react/pagination"
 import { LayoutGroup, motion, MotionConfig } from "motion/react"
-import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
+import { type ComponentProps, useCallback, useId } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { spring } from "./lib/motion.ts"

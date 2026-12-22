@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { cva, type VariantProps } from "class-variance-authority"
 import type { ComponentProps, ReactNode } from "react"
 
-import { cva, type VariantProps } from "class-variance-authority"
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "./icons.tsx"
-
 import { cn } from "./lib/cn.ts"
 
 /**

@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import { Label as LabelPrimitive } from "@ui-sdk/react/label"
+import type { ComponentProps } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

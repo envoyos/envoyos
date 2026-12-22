@@ -4,15 +4,6 @@
  * @since 0.0.1
  */
 import {
-  type ComponentProps,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  useCallback,
-  useState
-} from "react"
-
-import {
   Command as CommandPrimitive,
   CommandEmpty as CommandEmptyPrimitive,
   CommandGroup as CommandGroupPrimitive,
@@ -25,9 +16,17 @@ import {
   CommandShortcut
 } from "@ui-sdk/react/command"
 import { DialogShortcut } from "@ui-sdk/react/dialog"
-import { SearchIcon } from "./icons.tsx"
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useState
+} from "react"
 
 import { Dialog, DialogContent, type DialogProps, DialogTitle, DialogTrigger } from "./dialog.tsx"
+import { SearchIcon } from "./icons.tsx"
 import { Kbd } from "./kbd.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

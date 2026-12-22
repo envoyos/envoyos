@@ -3,14 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   HoverCard as HoverCardRoot,
   HoverCardArrow,
   HoverCardContent as HoverCardContentPrimitive,
   HoverCardTrigger as HoverCardTriggerPrimitive
 } from "@ui-sdk/react/hover-card"
+import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "./lib/cn.ts"
 import { FloatingArrow } from "./lib/floating-arrow.tsx"

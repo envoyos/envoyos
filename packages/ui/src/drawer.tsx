@@ -4,17 +4,6 @@
  * @since 0.0.1
  */
 import {
-  type ComponentProps,
-  createContext,
-  type ReactNode,
-  use,
-  useCallback,
-  useMemo,
-  useState,
-  type WheelEvent
-} from "react"
-
-import {
   createDrawerController,
   Drawer as DrawerRoot,
   DrawerBackdrop,
@@ -28,9 +17,19 @@ import {
   type SnapPoint
 } from "@ui-sdk/react/drawer"
 import type { VariantProps } from "class-variance-authority"
-import { XIcon } from "./icons.tsx"
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useMemo,
+  useState,
+  type WheelEvent
+} from "react"
 
 import { buttonVariants } from "./button.tsx"
+import { XIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { iconCloseButton, sheetSurface } from "./lib/overlays-styles.ts"

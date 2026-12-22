@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import { Switch as SwitchPrimitive, SwitchThumb } from "@ui-sdk/react/switch"
 import { cva, type VariantProps } from "class-variance-authority"
+import type { ComponentProps } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

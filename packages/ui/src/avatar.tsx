@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Children, type ComponentProps, type ReactNode, useMemo } from "react"
-
 import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Children, type ComponentProps, type ReactNode, useMemo } from "react"
 
 import { cn } from "./lib/cn.ts"
 import { initialsOf } from "./lib/initials.ts"

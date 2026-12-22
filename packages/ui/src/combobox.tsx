@@ -4,8 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Combobox as ComboboxRoot,
   ComboboxChip as ComboboxChipPrimitive,
@@ -24,9 +22,10 @@ import {
   ComboboxTrigger as ComboboxTriggerPrimitive,
   ComboboxValue
 } from "@ui-sdk/react/combobox"
-import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
+import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FieldAnchorProvider, useFieldAnchor } from "./lib/field-anchor.tsx"

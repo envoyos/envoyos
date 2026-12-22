@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type ReactNode, useMemo } from "react"
-
 import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { cva, type VariantProps } from "class-variance-authority"
 import { motion, useReducedMotion } from "motion/react"
+import { type ComponentProps, type ReactNode, useMemo } from "react"
 
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"

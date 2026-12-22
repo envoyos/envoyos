@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import { Menu, MenuContextTrigger } from "@ui-sdk/react/menu"
+import type { ComponentProps } from "react"
 
 import {
   DropdownMenuCheckboxItem,

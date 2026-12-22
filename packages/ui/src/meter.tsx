@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import { Meter as MeterRoot, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter"
+import type { ComponentProps, ReactNode } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

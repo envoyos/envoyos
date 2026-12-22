@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import type { ReactNode } from "react"
-
 import { type SkulletConfig, SkulletProvider } from "skullet/react"
 
 export { Skeleton, SkeletonBox, SkeletonSuspense } from "skullet/react"

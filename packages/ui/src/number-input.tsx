@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, useCallback, useId } from "react"
-
 import {
   NumberInput as NumberInputRoot,
   NumberInputControl,
@@ -13,9 +11,10 @@ import {
   NumberInputIncrement,
   NumberInputScrubArea
 } from "@ui-sdk/react/number-input"
-import { MinusIcon, PlusIcon } from "./icons.tsx"
+import { type ComponentProps, useCallback, useId } from "react"
 
 import { useHaptics } from "./haptics.tsx"
+import { MinusIcon, PlusIcon } from "./icons.tsx"
 import { fieldSurface } from "./input.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"

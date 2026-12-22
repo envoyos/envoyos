@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type MouseEvent, type ReactNode, use, useCallback, useMemo } from "react"
-
 import { Collapsible as CollapsibleRoot, CollapsiblePanel } from "@ui-sdk/react/collapsible"
 import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive"
+import { type ComponentProps, type MouseEvent, type ReactNode, use, useCallback, useMemo } from "react"
 
 import { cn } from "./lib/cn.ts"
 import { useOpenState, useSidebar } from "./lib/sidebar-state.ts"

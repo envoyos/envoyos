@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef } from "react"
-
 import { WebHaptics } from "web-haptics"
 
 /**

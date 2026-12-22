@@ -4,9 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import { InputClear as InputClearPrimitive } from "@ui-sdk/react/input"
+import type { ComponentProps, ReactNode } from "react"
 
 import { SearchIcon, XIcon } from "./icons.tsx"
 import { InputGroup, InputGroupInput, InputIcon } from "./input.tsx"

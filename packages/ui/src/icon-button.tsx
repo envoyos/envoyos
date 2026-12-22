@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { MouseEvent } from "react"
-
 import type { ButtonActionDetails } from "@ui-sdk/react/button"
+import type { MouseEvent } from "react"
 
 import { Button, type ButtonProps } from "./button.tsx"
 import { cn } from "./lib/cn.ts"

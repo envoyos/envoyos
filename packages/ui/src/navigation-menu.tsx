@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   NavigationMenu as NavigationMenuRoot,
   NavigationMenuContent as NavigationMenuContentPrimitive,
@@ -15,8 +13,9 @@ import {
   NavigationMenuTrigger as NavigationMenuTriggerPrimitive,
   NavigationMenuViewport as NavigationMenuViewportPrimitive
 } from "@ui-sdk/react/navigation-menu"
-import { ChevronDownIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
+import { ChevronDownIcon } from "./icons.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -18,11 +19,9 @@ import {
 } from "react"
 import { flushSync } from "react-dom"
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { CircleAlertIcon } from "./icons.tsx"
-
 import { Button, type ButtonProps } from "./button.tsx"
 import { Field, FieldError, type FieldProps } from "./field.tsx"
+import { CircleAlertIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 

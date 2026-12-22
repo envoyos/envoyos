@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import { MenuTrigger } from "@ui-sdk/react/menu"
 import { Menubar as MenubarPrimitive } from "@ui-sdk/react/menubar"
+import type { ComponentProps } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

@@ -3,14 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import {
   Checkbox as CheckboxPrimitive,
   CheckboxGroup as CheckboxGroupPrimitive,
   CheckboxIndicator
 } from "@ui-sdk/react/checkbox"
 import { motion } from "motion/react"
+import type { ComponentProps } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useMemo } from "react"
-
 import {
   ColorPicker as ColorPickerRoot,
   ColorPickerChannelInput,
@@ -14,6 +12,7 @@ import {
   ColorPickerSwatches,
   ColorPickerSwatchItem
 } from "@ui-sdk/react/color-picker"
+import { useMemo } from "react"
 
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"

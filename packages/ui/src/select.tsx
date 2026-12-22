@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Select as SelectRoot,
   SelectContent as SelectContentPrimitive,
@@ -20,9 +18,10 @@ import {
   SelectValue as SelectValuePrimitive
 } from "@ui-sdk/react/select"
 import type { VariantProps } from "class-variance-authority"
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
+import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {

@@ -5,8 +5,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
-
 import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
 import {
   type ColumnVisibilityState,
@@ -16,8 +14,8 @@ import {
   type SortingState,
   useTable
 } from "@tanstack/react-table"
-
 import { MotionConfig } from "motion/react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Empty } from "../empty.tsx"
 import { useFormat } from "../format-provider.tsx"

@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, type MouseEvent, type ReactNode, useCallback } from "react"
-
 import { Button as ButtonPrimitive, type ButtonActionDetails } from "@ui-sdk/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
+import { type ComponentProps, type MouseEvent, type ReactNode, useCallback } from "react"
 
 import { type HapticKind, useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

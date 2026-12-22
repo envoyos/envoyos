@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea"
+import type { ComponentProps } from "react"
 
 import { fieldSurface } from "./input.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"

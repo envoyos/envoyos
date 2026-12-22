@@ -4,11 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, createContext, type MouseEvent, type ReactNode, use, useCallback, useMemo } from "react"
-
 import { CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { motion, useReducedMotion } from "motion/react"
+import { type ComponentProps, createContext, type MouseEvent, type ReactNode, use, useCallback, useMemo } from "react"
 
 import { CaretRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"

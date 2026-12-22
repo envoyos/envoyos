@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import {
   Accordion as AccordionRoot,
   AccordionHeader,
@@ -13,8 +11,9 @@ import {
   AccordionTrigger as AccordionTriggerPrimitive
 } from "@ui-sdk/react/accordion"
 import { cva, type VariantProps } from "class-variance-authority"
-import { PlusIcon } from "./icons.tsx"
+import type { ComponentProps, ReactNode } from "react"
 
+import { PlusIcon } from "./icons.tsx"
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**

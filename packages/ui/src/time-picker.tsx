@@ -9,7 +9,6 @@ import { useFormat } from "./format-provider.tsx"
 import { clockValue, type HourCycle, makeFormat, parseClockValue } from "./format.ts"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
-
 import { Select, SelectContent, SelectItem, SelectTrigger, type SelectTriggerProps } from "./select.tsx"
 
 const DAY_MINUTES = 24 * 60

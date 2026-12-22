@@ -4,10 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import { Input as InputPrimitive, InputGroup as InputGroupPrimitive } from "@ui-sdk/react/input"
 import { cva, type VariantProps } from "class-variance-authority"
+import type { ComponentProps, ReactNode } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

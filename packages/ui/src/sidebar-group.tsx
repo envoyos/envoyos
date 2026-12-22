@@ -4,10 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, createContext, use, useCallback } from "react"
-
 import { Collapsible as CollapsibleRoot, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps } from "@ui-sdk/react/primitive"
+import { type ComponentProps, createContext, use, useCallback } from "react"
 
 import { CaretRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"

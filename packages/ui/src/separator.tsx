@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps, ReactNode } from "react"
-
 import { Separator as SeparatorPrimitive } from "@ui-sdk/react/separator"
+import type { ComponentProps, ReactNode } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

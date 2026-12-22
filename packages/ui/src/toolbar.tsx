@@ -3,8 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ComponentProps } from "react"
-
 import { Toggle } from "@ui-sdk/react/toggle"
 import {
   Toolbar as ToolbarRoot,
@@ -14,6 +12,7 @@ import {
   ToolbarLink as ToolbarLinkPrimitive,
   ToolbarSeparator as ToolbarSeparatorPrimitive
 } from "@ui-sdk/react/toolbar"
+import type { ComponentProps } from "react"
 
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 

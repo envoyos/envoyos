@@ -3,9 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type ComponentProps, useCallback, useMemo } from "react"
-
 import { Slider as SliderRoot, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider"
+import { type ComponentProps, useCallback, useMemo } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

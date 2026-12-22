@@ -483,7 +483,7 @@ test("a raw Console read that answers 401 signs the owner out", async () => {
   await page.close()
 })
 
-test("the Console overview opens with one readings request and at most three API reads", async () => {
+test("the Console overview reads each source once", async () => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   const page = await owner.context().newPage()
   const reads: Array<string> = []
@@ -502,8 +502,10 @@ test("the Console overview opens with one readings request and at most three API
   // Every card and summary has settled once no skeleton is left.
   await expect(page.getByText(/^Loading /)).toHaveCount(0)
 
-  expect(reads.filter((path) => path === "/system/telemetry/readings")).toHaveLength(1)
-  expect(reads.length).toBeLessThanOrEqual(3)
+  // The shell and the overview read eight sources in one parallel wave. A path read twice means a duplicate atom or an
+  // invalidation on load, such as the live stream's registration refresh.
+  expect(reads.filter((path, index) => reads.indexOf(path) !== index), reads.join(", ")).toEqual([])
+  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(8)
   await page.close()
 })
 

@@ -1,3 +1,4 @@
+/** The status mark of each Console state. */
 import { assert, describe, it } from "@effect/vitest"
 import { JobStatus } from "@envoyos/protocol/Workflows"
 

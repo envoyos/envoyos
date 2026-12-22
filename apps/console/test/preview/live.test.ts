@@ -1,3 +1,4 @@
+/** Simulated live events refresh the reads they name. */
 import { assert, it } from "@effect/vitest"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import * as Live from "@envoyos/preview/Live"

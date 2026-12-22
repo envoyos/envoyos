@@ -1,3 +1,4 @@
+/** Removing an automation step keeps later references pointing at the same steps. */
 import { assert, it } from "@effect/vitest"
 import type { Rule, Step } from "@envoyos/protocol/Automation"
 

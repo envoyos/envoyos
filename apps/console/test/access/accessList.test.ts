@@ -1,3 +1,4 @@
+/** Guest states and the group counts of access lists. */
 import { assert, it } from "@effect/vitest"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { GuestId } from "@envoyos/sdk/Identifiers"

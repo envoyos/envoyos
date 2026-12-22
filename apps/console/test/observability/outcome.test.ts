@@ -1,3 +1,4 @@
+/** Signal outcomes from log levels, states and status codes. */
 import { assert, it } from "@effect/vitest"
 
 import { outcome } from "../../src/features/observability/model/outcome.ts"

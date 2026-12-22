@@ -1,3 +1,4 @@
+/** Run actions keep each run's state apart. */
 import { assert, it } from "@effect/vitest"
 import { apiConnectionAtom } from "@envoyos/client/Connection"
 import { Effect } from "effect"

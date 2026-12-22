@@ -1,3 +1,4 @@
+/** How record values display. */
 import { assert, describe, it } from "@effect/vitest"
 import { makeFormat } from "@envoyos/ui/format"
 

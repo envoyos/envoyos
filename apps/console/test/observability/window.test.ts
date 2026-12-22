@@ -1,3 +1,4 @@
+/** The labels of observability time windows. */
 import { assert, it } from "@effect/vitest"
 
 import { windowLabel } from "../../src/features/observability/model/window.ts"

@@ -1,3 +1,4 @@
+/** The links the shell builds between pages. */
 import { assert, describe, it } from "@effect/vitest"
 
 import { linksFor } from "../../src/features/shell/model/links.ts"

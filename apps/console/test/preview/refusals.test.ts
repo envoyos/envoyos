@@ -1,3 +1,4 @@
+/** Preview writes refuse what the server refuses. */
 import { assert, it } from "@effect/vitest"
 import { defaultRetention } from "@envoyos/protocol/Retention"
 import { Result } from "effect"

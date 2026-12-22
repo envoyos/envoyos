@@ -1,3 +1,4 @@
+/** The metrics page model built from the sources that loaded. */
 import { assert, it } from "@effect/vitest"
 
 import { workspaceMetrics } from "../../src/features/observability/model/metricsPage.ts"

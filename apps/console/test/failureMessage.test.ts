@@ -1,3 +1,4 @@
+/** The failure tags and messages screens show. */
 import { assert, it } from "@effect/vitest"
 import { Conflict, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Cause } from "effect"

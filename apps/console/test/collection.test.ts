@@ -1,3 +1,4 @@
+/** Collection columns, filters and ordering. */
 import { assert, describe, it } from "@effect/vitest"
 
 import { type Column, describe as describeColumns, matchesRules, orderRows } from "../src/lib/collection.ts"

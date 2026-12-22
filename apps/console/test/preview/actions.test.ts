@@ -1,3 +1,4 @@
+/** Every preview action applies and replays to the same world. */
 import { it } from "@effect/vitest"
 import type * as Store from "@envoyos/preview/Store"
 import * as Testing from "@envoyos/preview/Testing"

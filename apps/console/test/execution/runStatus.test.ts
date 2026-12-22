@@ -1,3 +1,4 @@
+/** Run statuses fall in exactly one group, and which of them can be retried. */
 import { assert, describe, it } from "@effect/vitest"
 import { JobStatus } from "@envoyos/protocol/Workflows"
 

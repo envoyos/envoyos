@@ -1,3 +1,4 @@
+/** Refreshing reads while the page is visible. */
 import { afterEach, assert, beforeEach, it, vi } from "@effect/vitest"
 import { Effect } from "effect"
 import { Atom, AtomRegistry } from "effect/reactivity"

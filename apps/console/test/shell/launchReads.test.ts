@@ -1,3 +1,4 @@
+/** The shell's first reads come from the bootstrap. */
 import { assert, it } from "@effect/vitest"
 import * as Store from "@envoyos/preview/Store"
 import * as Transport from "@envoyos/preview/Transport"

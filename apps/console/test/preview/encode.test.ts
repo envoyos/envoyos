@@ -1,3 +1,4 @@
+/** Every preview fixture encodes through its endpoint's success schema. */
 import { it } from "@effect/vitest"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Testing from "@envoyos/preview/Testing"

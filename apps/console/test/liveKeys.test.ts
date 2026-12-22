@@ -1,3 +1,4 @@
+/** Which reads a live event refreshes. */
 import { assert, it } from "@effect/vitest"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect } from "effect"

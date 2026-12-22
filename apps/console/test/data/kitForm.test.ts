@@ -1,3 +1,4 @@
+/** The recovery kit form's passphrase rules. */
 import { assert, it } from "@effect/vitest"
 import { kitLimit } from "@envoyos/protocol/RecoveryKit"
 import { Schema } from "effect"

@@ -70,9 +70,11 @@ interface Declaration extends Statement {
 }
 
 // Browser code that shows times, dates and numbers formats them through `@envoyos/ui/format`, which owns the
-// locale, zone and clock choice. Matches are counted per file, so moving a call within a file needs no update.
+// locale, zone and clock choice. Matches are counted per file, so moving a call within a file needs no update. Wallpaper
+// rotation reads wall-clock parts for time zone arithmetic and shows none of them; Effect's `DateTime` would do the
+// same for 1.5 KiB more on both Home landings.
 const formatterScope = /^(apps\/(console|home|share)\/src|packages\/(ui|react-host)\/src)\//
-const formatterSource = "packages/ui/src/format.ts"
+const formatterExempt = new Set(["packages/ui/src/format.ts", "apps/home/src/features/wallpapers/model/rotation.ts"])
 const localFormatter =
   /\btoLocale(?:Time|Date)?String\(|\bnew Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat)\b/g
 
@@ -179,7 +181,7 @@ function inspectFile(file: string, text: string): Array<Violation> {
     for (const match of text.matchAll(/\bimport\s*\(/g)) report("inline-program", match.index)
   }
 
-  if (formatterScope.test(file) && file !== formatterSource) {
+  if (formatterScope.test(file) && !formatterExempt.has(file)) {
     for (const match of text.matchAll(localFormatter)) report("local-formatter", match.index)
   }
   if (copyScope.test(file)) {

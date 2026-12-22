@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useEffect, useRef } from "react"
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef } from "react"
 
 import {
   Field as FieldPrimitive,
@@ -39,8 +39,14 @@ export type FieldProps = Omit<ComponentProps<typeof FieldPrimitive>, "className"
  * Label, control, description and error in a column. Turning `invalid` on shakes the field and
  * buzzes an error haptic, once per change.
  */
-export function Field({ className, invalid, ...props }: FieldProps) {
-  const scope = useRef<HTMLDivElement>(null)
+export function Field({ className, invalid, ref, ...props }: FieldProps) {
+  const scope = useRef<HTMLDivElement | null>(null)
+  // The shake needs the element too, so a caller's ref is fed alongside the field's own.
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    scope.current = element
+    if (typeof ref === "function") ref(element)
+    else if (ref) ref.current = element
+  }, [ref])
   const trigger = useHaptics()
   const previous = useRef(invalid)
 
@@ -60,7 +66,7 @@ export function Field({ className, invalid, ...props }: FieldProps) {
     <FieldPrimitive
       {...props}
       {...(invalid === undefined ? {} : { invalid })}
-      ref={scope}
+      ref={attach}
       className={cn("flex w-full flex-col gap-1.5", className)}
     />
   )

@@ -1,30 +1,29 @@
 /**
- * Keep the active slot until its replacement is healthy. Migration and restore operate on fresh volumes.
+ * Run an operator or control action against the installed core: configuration, deploy, restore, schedules,
+ * rollback, backups and service control.
  * @stability unstable
  * @since 0.0.1
  */
-import { releaseAction, releaseSchedule } from "@envoyos/protocol/Installation"
-import { Clock, Console, Effect, FileSystem, Redacted, Schema } from "effect"
+import { type releaseAction, releaseSchedule } from "@envoyos/protocol/Installation"
+import { Clock, Console, Effect, Redacted, Schema } from "effect"
 import { get } from "node:http"
 
 import { stopApplications } from "./AppReconcile.ts"
-import { configure, prepared, saveEnvironment } from "./Configuration.ts"
+import { configure } from "./Configuration.ts"
 import {
   beginTransition,
   commitSlot,
   finishTransition,
   lastCheck,
   publish,
-  readRequest,
   reconcileApplications,
   releaseApproval,
-  removeRequest,
-  requestFile,
   resumeCore,
   sameSchema,
   scheduled,
   scheduleFile
 } from "./CoreRelease.ts"
+import { check, install, launch, removeSchedule } from "./CoreUpdate.ts"
 import { controlRouting } from "./DomainProxy.ts"
 import { inWindow } from "./Feed.ts"
 import {
@@ -35,151 +34,11 @@ import {
   RemoteUnavailable,
   ReviewChanged
 } from "./HostError.ts"
-import { candidate, effectiveHome, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
-import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
+import { effectiveHome, type Host, installation, upgradeProblem, write } from "./Installation.ts"
+import { capacity, recoverArchive, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
-import { pruneAfterBackup, retire } from "./Volumes.ts"
 
 type Request = typeof releaseAction.Type
-
-const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))
-
-const unreadable = (file: string) =>
-  new HostStateInvalid({ message: "Cannot read " + file + " in the installation directory.", file })
-
-const removeSchedule = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  yield* fs.remove(scheduleFile)
-}).pipe(
-  Effect.mapError(() =>
-    new HostStateInvalid({
-      message: "Cannot remove " + scheduleFile + " in the installation directory.",
-      file: scheduleFile
-    })
-  )
-)
-
-const check = Effect.fnUntraced(function*(host: Host) {
-  const next = yield* candidate(host)
-  yield* write("checked.json", { signed: next.signed, at: yield* Clock.currentTimeMillis })
-  const release = next.release
-  yield* Console.log(JSON.stringify(
-    {
-      installed: host.active?.version ?? null,
-      version: release.version,
-      channel: release.channel,
-      migrations: release.migrations.slice(host.active?.migrations.length ?? 0),
-      revision: release.revision,
-      images: release.images
-    },
-    null,
-    2
-  ))
-  yield* publish("Checked for updates.")
-  return next
-})
-
-const launch = Effect.fnUntraced(
-  function*(original: Host, target: Slot, restoreId?: string, request: string | null = null) {
-    const release = yield* original.validate(target)
-    const host = original.state ? original : yield* prepared(original)
-    if (!host.state) yield* saveEnvironment(host)
-
-    if (request) {
-      yield* publish("Preparing signed images and checking capacity for version " + release.version + ".", true)
-    }
-
-    const db = yield* runtime(host, target)
-    yield* db.prepare
-
-    if (!host.state) {
-      if (restoreId) {
-        const copy = yield* restored(host, restoreId, { ...target, volume: freshVolume(host) })
-        yield* copy.db.start
-        yield* write("state.json", { current: copy.current, previous: null })
-      } else {
-        yield* db.up("postgres")
-        yield* db.compose(["run", "--rm", "-T", "provision"])
-        yield* db.migrate
-        yield* db.start
-        yield* write("state.json", { current: target, previous: null })
-      }
-      return yield* reconcileApplications(host)
-    }
-
-    const state = host.state
-    const before = yield* runtime(host, state.current)
-    const volume = restoreId ? freshVolume(host) : target.volume
-
-    yield* capacity(before)
-    yield* before.checkPlatform(release.version, true)
-    yield* beginTransition({ action: restoreId ? "restore" : "update", version: release.version, request })
-
-    yield* Effect.gen(function*() {
-      yield* before.retainImages
-      yield* publish("Stopping services to verify a database backup.", true)
-      yield* before.stop
-
-      const backup = yield* snapshot(before, state, restoreId)
-      yield* publish("Restoring the verified backup on a fresh volume.", true)
-      const copy = yield* restored(host, restoreId ?? backup, { ...target, volume })
-
-      if (!restoreId) {
-        yield* publish("Migrating the database copy for version " + release.version + ".", true)
-        yield* copy.db.migrate
-      }
-
-      yield* publish("Checking service health on version " + release.version + ".", true)
-      yield* copy.db.start
-      yield* commitSlot(state, { current: copy.current, previous: state.current })
-      yield* reconcileApplications(host)
-    }).pipe(
-      Effect.tapError(() =>
-        Console.error(
-          "Kept database volume " + volume + " for review. envoyos volumes prune removes it after 7 days."
-        ).pipe(
-          Effect.andThen(retire([volume], "failed-update")),
-          Effect.andThen(installation),
-          Effect.flatMap(resumeCore)
-        )
-      )
-    )
-  }
-)
-
-const install = Effect.fnUntraced(
-  function*(host: Host, next: Effect.Success<ReturnType<typeof candidate>>, request: string | null = null) {
-    if (host.active?.version === next.release.version) return
-
-    yield* launch(host, { signed: next.signed, volume: freshVolume(host) }, undefined, request)
-    yield* publish("Installed " + next.release.version + ".")
-    if (host.state) yield* finishTransition(request)
-  }
-)
-
-// Each attempt stops the stack and copies the database, so automatic mode tries a version only once.
-const automatic = Effect.fnUntraced(function*(host: Host) {
-  const fs = yield* FileSystem.FileSystem
-  const next = yield* check(host)
-  const version = next.release.version
-  const file = "state/failed-update.json"
-  const failed = (yield* fs.exists(file).pipe(Effect.mapError(() => unreadable(file))))
-    ? yield* fs.readFileString(file).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(failedUpdate)),
-      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the failed update record.", file }))
-    )
-    : null
-
-  if (failed?.version === version) {
-    return yield* publish("Automatic update to " + version + " failed earlier. Apply it manually.")
-  }
-
-  yield* install(host, next).pipe(
-    Effect.tapError(() =>
-      Clock.currentTimeMillis.pipe(Effect.flatMap((at) => write(file, { version, at })), Effect.orDie)
-    )
-  )
-})
 
 /** @internal */
 export type Action =
@@ -428,91 +287,4 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       return yield* Console.log("Healthy", host.active.version, effectiveHome(host))
     }
   }
-})
-
-/** @internal */
-export const tick = Effect.gen(function*() {
-  const host = yield* installation
-  if (!host.state) {
-    return yield* new HostPrecondition({ message: "This host has no installed release.", next: "Run envoyos deploy." })
-  }
-  const fs = yield* FileSystem.FileSystem
-  if (yield* resumeCore(host)) return
-
-  if (yield* fs.exists(requestFile).pipe(Effect.mapError(() => unreadable(requestFile)))) {
-    const request = yield* readRequest.pipe(
-      Effect.tapError(() =>
-        fs.remove(requestFile, { force: true }).pipe(
-          Effect.mapError(() =>
-            new HostStateInvalid({ message: "Cannot remove the rejected control request.", file: requestFile })
-          )
-        )
-      )
-    )
-    if (!request) return
-
-    const { payload, inode } = request
-
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(payload).pipe(
-      Effect.mapError(() =>
-        new HostStateInvalid({ message: "The control request is not a known host action.", file: requestFile })
-      ),
-      Effect.flatMap((request) => operate(host, request, inode)),
-      Effect.tapError(() => publish("Request failed. Check the host logs.")),
-      Effect.ensuring(removeRequest(inode).pipe(Effect.orDie))
-    )
-  }
-
-  yield* pruneAfterBackup(host)
-  const now = yield* Clock.currentTimeMillis
-  const plan = yield* scheduled
-  if (plan) {
-    if (host.active?.version === plan.version) {
-      yield* removeSchedule
-      return yield* publish("Installed " + plan.version + ".")
-    }
-    if (plan.paused) return
-    // The schedule file is host state, so a zone the runtime does not know fails this tick instead of throwing.
-    const due = yield* Effect.try({
-      try: () => inWindow(plan, now),
-      catch: () =>
-        new HostStateInvalid({ message: "The scheduled update has an unknown time zone.", file: scheduleFile })
-    })
-    if (!due) return
-    // Hold the approval before touching the stack. Even a crash must not repeat a migration.
-    yield* write(scheduleFile, { ...plan, paused: true })
-    return yield* Effect.gen(function*() {
-      yield* publish("Rechecking scheduled version " + plan.version + ".")
-      const next = yield* candidate(host)
-      if (
-        host.active?.version !== plan.from || next.release.version !== plan.version ||
-        releaseApproval(host.active, next.release) !== plan.digest
-      ) {
-        return yield* publish("Scheduled release changed. Cancel the schedule and review again.")
-      }
-      yield* write("checked.json", { signed: next.signed, at: now })
-      yield* install(host, next)
-      yield* removeSchedule
-      yield* publish("Installed " + plan.version + ".")
-    }).pipe(
-      Effect.onError(() =>
-        publish("Scheduled installation paused. Check the host logs before trying again.").pipe(Effect.orDie)
-      )
-    )
-  }
-  for (const path of ["checked.json", "state/failed-check.json"]) {
-    if (!(yield* fs.exists(path).pipe(Effect.mapError(() => unreadable(path))))) continue
-    const { mtime } = yield* fs.stat(path).pipe(Effect.mapError(() => unreadable(path)))
-    if (mtime._tag === "Some" && now - mtime.value.getTime() < 6 * 3600000) return
-  }
-
-  // The first scheduled check can fail before a verified release exists.
-  const failed = Effect.gen(function*() {
-    yield* write("state/failed-check.json", { at: now })
-    yield* publish("Scheduled update failed. Check the host logs.")
-  })
-
-  yield* (host.config.mode === "auto" ? automatic(host) : check(host)).pipe(
-    Effect.onError(() => failed.pipe(Effect.orDie))
-  )
 })

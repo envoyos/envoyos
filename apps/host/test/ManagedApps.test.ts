@@ -8,7 +8,7 @@ import process from "node:process"
 import { operatorHost } from "../src/AppOperator.ts"
 import { readSigned, signRelease } from "../src/AppRelease.ts"
 import { containerUsage, diagnostics } from "../src/DiagnosticsHost.ts"
-import { inspectManaged } from "../src/ManagedApps.ts"
+import { inspectManaged } from "../src/ManagedInspection.ts"
 
 const project = "os-0123456789abcdef"
 const id = "0c63f4d7-f189-4cb1-a25c-11d1e7cee90e"

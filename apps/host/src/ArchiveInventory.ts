@@ -6,11 +6,11 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { platformVersion } from "@envoyos/protocol/Version"
 import { recoveryBucket } from "@envoyos/storage/provider/RecoveryBucket"
-import { Clock, Config, ConfigProvider, Console, Effect, FileSystem, Schema, Stream } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { Clock, Config, ConfigProvider, Console, Effect, FileSystem, Schema } from "effect"
 
+import { catalogue, credentials, history, type Manifest, manifest, manifestFile, query } from "./ArchiveCatalogue.ts"
+import { cluster, verify } from "./ArchiveChecks.ts"
 import { credentials as archiveCredentials } from "./ArchiveCredentials.ts"
 import {
   cachedCopy,
@@ -24,118 +24,6 @@ import {
   restoreFiles
 } from "./ArchiveFiles.ts"
 import { HostStateInvalid, HostUsage, isHostError, RecoveryRefused } from "./HostError.ts"
-
-const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
-const size = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
-const application = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  slug: Schema.String,
-  publisher: Schema.String,
-  version: Schema.NullOr(Schema.String),
-  digest: Schema.String,
-  manifest: digest,
-  schema: Schema.Unknown,
-  profile: Schema.NullOr(Schema.String),
-  revision: Schema.Int,
-  receipts: Schema.Int,
-  status: Schema.String
-})
-const entry = { key: Schema.String, bytes: size }
-const unit = Schema.Struct({
-  system: Schema.String,
-  apps: Schema.Array(application),
-  required: Schema.Array(Schema.Struct({ key: Schema.String, bytes: Schema.NullOr(size) })),
-  files: Schema.Array(
-    Schema.Struct({ ...entry, id: Schema.String, app: Schema.String, sha256: digest, valid: Schema.Literal(true) })
-  )
-})
-const history = Schema.Struct({ lsn: Schema.String, timeline: Schema.Int, pointBytes: size })
-const manifest = Schema.Struct({
-  version: Schema.Literal(1),
-  at: Schema.Int,
-  kit: Schema.Struct({
-    generation: Schema.String.check(Schema.isUUID()),
-    vault: digest,
-    archive: digest,
-    release: Schema.String,
-    settings: Schema.NullOr(digest)
-  }),
-  catalogue: unit,
-  history,
-  products: Schema.Array(Schema.Struct({ ...entry, etag: Schema.String })),
-  listed: Schema.Boolean,
-  objects: Schema.Array(Schema.Struct({ ...entry, sha256: digest, type: Schema.String })),
-  complete: Schema.Boolean,
-  expected: size
-})
-type Manifest = typeof manifest.Type
-const path = "recovery/manifest.json"
-
-const query = Effect.fnUntraced(function*(sql: string, socket = "/var/run/postgresql", database = "workspace") {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const child = yield* spawner.spawn(ChildProcess.make("psql", [
-    "-XwAtq",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-U",
-    "postgres",
-    "-h",
-    socket,
-    "-d",
-    database,
-    "-c",
-    sql
-  ], { stderr: "inherit" }))
-  const value = yield* Stream.mkString(Stream.decodeText(child.stdout))
-  if ((yield* child.exitCode) !== 0) {
-    return yield* new HostStateInvalid({ message: "Could not read the database catalogue." })
-  }
-
-  return value.trim()
-}, Effect.scoped)
-
-const credentials = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  return {
-    generation: (yield* fs.readFileString("/evidence/generation")).trim(),
-    vault: (yield* fs.readFileString("/evidence/vault")).trim(),
-    archive: sha256Hex(yield* fs.readFile("/keys/backup/backup_password")),
-    release: platformVersion,
-    settings: (yield* fs.exists("/providers/settings.json"))
-      ? sha256Hex(yield* fs.readFile("/providers/settings.json"))
-      : null
-  }
-})
-
-const catalogue = Effect.fnUntraced(function*(socket?: string) {
-  const result = yield* query(
-    `
-    SELECT json_build_object(
-      'system', (pg_control_system()).system_identifier::text,
-      'apps', coalesce((SELECT json_agg(json_build_object('id',id,'slug',slug,
-        'publisher',publisher,'version',release->>'version','digest',digest,'schema',release->'schema','profile',release->'manifest'->>'profile',
-        'manifest',encode(sha256(convert_to(release::text,'UTF8')),'hex'),
-        'revision',revision,'receipts',restore_generation,'status',status) ORDER BY id)
-        FROM core.installations), '[]'),
-      'required', coalesce((SELECT json_agg(r ORDER BY key) FROM (
-        SELECT 'products/'||app||'/'||key AS key, bytes FROM storage.native_objects
-        UNION ALL
-        SELECT checkpoint->>'key',NULL FROM workflows.runs
-          WHERE job='report.generate' AND checkpoint->>'location'='local' AND checkpoint->>'key' IS NOT NULL
-      ) r), '[]'),
-      'files', coalesce((SELECT json_agg(json_build_object('id',o.id,'app',o.app,
-        'key',b.location||'/'||b.key,'bytes',o.bytes,'sha256',o.sha256,
-        'valid',b.deleted_at IS NULL AND b.reclaimed_at IS NULL AND b.app=o.app
-          AND b.owner=o.owner AND b.bytes=o.bytes AND b.sha256=o.sha256) ORDER BY o.id)
-        FROM storage.objects o LEFT JOIN storage.blobs b ON b.id=o.blob_id
-        WHERE o.deleted_at IS NULL), '[]'))`,
-    socket
-  )
-
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(unit))(result).pipe(
-    Effect.mapError(() => new HostStateInvalid({ message: "The database catalogue is invalid." }))
-  )
-})
 
 const source = Config.String("BACKUP_OBJECT_BUCKET").pipe(
   Config.withDefault(""),
@@ -180,7 +68,7 @@ const capture = Effect.fnUntraced(function*(slug?: string) {
     complete: false,
     expected: 0
   }
-  yield* fs.writeFileString(path, JSON.stringify(record))
+  yield* fs.writeFileString(manifestFile, JSON.stringify(record))
 
   // Budget space only for content the cache lacks.
   const index = yield* readIndex
@@ -245,7 +133,7 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
   }
 
   const complete = objects.length === entries.size && matches
-  yield* fs.writeFileString(path, JSON.stringify({ ...record, objects, expected: entries.size, complete }))
+  yield* fs.writeFileString(manifestFile, JSON.stringify({ ...record, objects, expected: entries.size, complete }))
   const removed = yield* pruneCache(copies)
   const fetched = copies.filter((row) => row.fetched)
 
@@ -256,105 +144,6 @@ const copy = Effect.fnUntraced(function*(record: Manifest) {
     removed
   }))
   if (!complete) yield* Console.error("Incomplete object coverage. Check the reader, bucket and missing files.")
-})
-
-const verify = Effect.fnUntraced(function*(record: Manifest) {
-  const fs = yield* FileSystem.FileSystem
-  if (JSON.stringify(yield* credentials) !== JSON.stringify(record.kit)) {
-    return yield* new RecoveryRefused({
-      message: "Recovery kit or key IDs differ. Use the matching kit and snapshot.",
-      reason: "Mismatch"
-    })
-  }
-  const expected = new Map([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
-  if (!record.complete || expected.size !== record.expected || record.objects.length !== record.expected) {
-    return yield* new RecoveryRefused({
-      message: "Incomplete object coverage. The snapshot lacks some stored files.",
-      reason: "Missing"
-    })
-  }
-
-  for (const row of record.objects) {
-    const entry = expected.get(row.key)
-    if (!entry || entry.bytes !== row.bytes || ("sha256" in entry && entry.sha256 !== row.sha256)) {
-      return yield* new RecoveryRefused({ message: "Recovered object differs from the catalogue.", reason: "Mismatch" })
-    }
-    expected.delete(row.key)
-    const file = "recovery/" + row.sha256
-    if (Number((yield* fs.stat(file)).size) !== row.bytes || (yield* checksum(fs.stream(file))) !== row.sha256) {
-      return yield* new RecoveryRefused({ message: "Missing or corrupted recovery object.", reason: "Missing" })
-    }
-  }
-})
-
-const cluster = Effect.fnUntraced(function*(record: Manifest) {
-  if (JSON.stringify(yield* catalogue("/tmp")) !== JSON.stringify(record.catalogue)) {
-    return yield* new RecoveryRefused({
-      message: "Restored file or application catalogue differs.",
-      reason: "Mismatch"
-    })
-  }
-  const names = (yield* query("SELECT datname FROM pg_database WHERE datname ~ '^app_[0-9a-f]{32}$'", "/tmp")).split(
-    "\n"
-  ).filter(Boolean)
-
-  for (const name of ["workspace", "engine", ...names]) {
-    const tables = yield* query(
-      "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')",
-      "/tmp",
-      name
-    )
-    if (!(Number(tables) > 0)) {
-      return yield* new RecoveryRefused({ message: "Restored database " + name + " has no tables.", reason: "Missing" })
-    }
-  }
-
-  const validOwner = yield* query(
-    `
-    SELECT NOT EXISTS (
-      SELECT FROM core.owner o WHERE bootstrap IS NULL
-      AND NOT EXISTS (SELECT FROM core.passkeys p WHERE p.subject=o.id AND p.public_key <> '')
-      AND (o.username IS NULL OR coalesce(o.password_hash,'') !~ '^argon2id-v1[$][^$]+[$][0-9a-f]{64}$')
-    )`,
-    "/tmp"
-  )
-  if (validOwner !== "t") {
-    return yield* new RecoveryRefused({ message: "Restored owner has no usable login method.", reason: "Missing" })
-  }
-
-  for (const app of record.catalogue.apps) {
-    const name = "app_" + app.id.replaceAll("-", "")
-    if (!names.includes(name)) {
-      if (app.profile !== "static" && app.status !== "removed") {
-        return yield* new RecoveryRefused({
-          message: "Restored cluster lacks the database for " + app.slug + ".",
-          reason: "Missing"
-        })
-      }
-      continue
-    }
-    const allowed = yield* query(
-      `SELECT has_database_privilege('${name}',current_database(),'CONNECT')
-      AND (SELECT count(*) FROM pg_roles WHERE rolname IN ('${name}','${name}_m')
-        AND rolcanlogin AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))=2
-      AND NOT EXISTS(SELECT FROM pg_database WHERE datallowconn AND datname <> current_database()
-        AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')))
-      AND NOT EXISTS(SELECT FROM pg_class WHERE relname='app_migrations'
-        AND has_table_privilege('${name}',oid,'INSERT,UPDATE,DELETE'))`,
-      "/tmp",
-      name
-    )
-    if (allowed !== "t") {
-      return yield* new HostStateInvalid({ message: "Database permissions for " + app.slug + " are not isolated." })
-    }
-
-    // Read as the application inside a read-only transaction. Never run an app or worker during a rehearsal.
-    yield* query(
-      `BEGIN READ ONLY; SET LOCAL ROLE ${name}; SELECT 1 FROM public.app_migrations LIMIT 1; ROLLBACK`,
-      "/tmp",
-      name
-    )
-  }
 })
 
 const publish = Effect.fnUntraced(function*(record: Manifest) {
@@ -386,9 +175,11 @@ const program = Effect.gen(function*() {
   const action = process.argv[2]
   if (action === "credentials") return yield* archiveCredentials
   if (action === "capture") return yield* capture(process.argv[3])
-  const record = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(manifest))(yield* fs.readFileString(path))
+  const record = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(manifest))(
+    yield* fs.readFileString(manifestFile)
+  )
     .pipe(
-      Effect.mapError(() => new HostStateInvalid({ message: "The recovery manifest is invalid.", file: path }))
+      Effect.mapError(() => new HostStateInvalid({ message: "The recovery manifest is invalid.", file: manifestFile }))
     )
 
   switch (action) {

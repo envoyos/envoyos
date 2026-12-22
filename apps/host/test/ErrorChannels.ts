@@ -33,6 +33,7 @@ import type * as BrowserKit from "../src/BrowserKit.ts"
 import type * as Configuration from "../src/Configuration.ts"
 import type * as ConnectionBudget from "../src/ConnectionBudget.ts"
 import type * as CoreRelease from "../src/CoreRelease.ts"
+import type * as CoreUpdate from "../src/CoreUpdate.ts"
 import type * as DiagnosticsHost from "../src/DiagnosticsHost.ts"
 import type * as Docker from "../src/Docker.ts"
 import type * as DomainDns from "../src/DomainDns.ts"
@@ -44,6 +45,7 @@ import type * as Feed from "../src/Feed.ts"
 import type { HostError } from "../src/HostError.ts"
 import type * as HostLock from "../src/HostLock.ts"
 import type * as HostProviders from "../src/HostProviders.ts"
+import type * as HostTick from "../src/HostTick.ts"
 import type * as Init from "../src/Init.ts"
 import type * as Installation from "../src/Installation.ts"
 import type * as Kit from "../src/Kit.ts"
@@ -51,6 +53,7 @@ import type * as Lifecycle from "../src/Lifecycle.ts"
 import type * as Main from "../src/Main.ts"
 import type * as ManagedApps from "../src/ManagedApps.ts"
 import type * as ManagedCache from "../src/ManagedCache.ts"
+import type * as ManagedInspection from "../src/ManagedInspection.ts"
 import type * as Manifest from "../src/Manifest.ts"
 import type * as PlatformGuard from "../src/PlatformGuard.ts"
 import type * as PointDatabase from "../src/PointDatabase.ts"
@@ -88,6 +91,8 @@ type Leaking<Modules> = {
   [K in keyof Modules as [keyof Leaks<Modules[K]>] extends [never] ? never : K]: Leaks<Modules[K]>
 }
 
+// ArchiveCatalogue and ArchiveChecks are left out: they run only inside the archive inventory entry, which reports
+// every failure itself.
 type Modules = {
   Agent: typeof Agent
   AppArchive: typeof AppArchive
@@ -116,6 +121,7 @@ type Modules = {
   Configuration: typeof Configuration
   ConnectionBudget: typeof ConnectionBudget
   CoreRelease: typeof CoreRelease
+  CoreUpdate: typeof CoreUpdate
   DiagnosticsHost: typeof DiagnosticsHost
   Docker: typeof Docker
   DomainDns: typeof DomainDns
@@ -126,6 +132,7 @@ type Modules = {
   Feed: typeof Feed
   HostLock: typeof HostLock
   HostProviders: typeof HostProviders
+  HostTick: typeof HostTick
   Init: typeof Init
   Installation: typeof Installation
   Kit: typeof Kit
@@ -133,6 +140,7 @@ type Modules = {
   Main: typeof Main
   ManagedApps: typeof ManagedApps
   ManagedCache: typeof ManagedCache
+  ManagedInspection: typeof ManagedInspection
   Manifest: typeof Manifest
   PlatformGuard: typeof PlatformGuard
   PointDatabase: typeof PointDatabase

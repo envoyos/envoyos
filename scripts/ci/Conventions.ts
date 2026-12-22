@@ -1,6 +1,7 @@
 /**
- * Counts AGENTS.md conventions that lint cannot see: module and export TSDoc, import groups and self-contained
- * inline programs. Current offenders sit in a per-file baseline that may only shrink.
+ * Counts AGENTS.md conventions that lint cannot see: module and export TSDoc, import groups, self-contained
+ * inline programs, display formatting outside `@envoyos/ui/format` and middle dots in interface copy. Current
+ * offenders sit in a per-file baseline that may only shrink.
  * @stability unstable
  * @since 0.0.1
  */
@@ -15,7 +16,7 @@ import { parseSync } from "oxc-parser"
  * @since 0.0.1
  */
 export interface Violation {
-  readonly rule: "tsdoc-module" | "tsdoc-export" | "import-groups" | "inline-program"
+  readonly rule: "tsdoc-module" | "tsdoc-export" | "import-groups" | "inline-program" | "local-formatter" | "middle-dot"
   readonly file: string
   readonly line: number
 }
@@ -59,6 +60,17 @@ interface Declaration extends Statement {
   readonly id?: { readonly name?: string } | null
   readonly declarations?: ReadonlyArray<{ readonly id: { readonly name?: string } }>
 }
+
+// Browser code that shows times, dates and numbers formats them through `@envoyos/ui/format`, which owns the
+// locale, zone and clock choice. Matches are counted per file, so moving a call within a file needs no update.
+const formatterScope = /^(apps\/(console|home|share)\/src|packages\/(ui|react-host)\/src)\//
+const formatterSource = "packages/ui/src/format.ts"
+const localFormatter =
+  /\btoLocale(?:Time|Date)?String\(|\bnew Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat)\b/g
+
+// AGENTS.md: labels, statuses, dates and counts are never joined with middle dots or bullets, in any surface.
+const copyScope = /^(apps\/|packages\/(ui|react-host)\/src\/)/
+const middleDot = /[\u00b7\u2022]|\\u00[bB]7|\\u2022|&middot;|&bull;|&#183;/g
 
 const lineOf = (text: string, offset: number) => text.slice(0, offset).split("\n").length
 
@@ -157,6 +169,13 @@ function inspectFile(file: string, text: string): Array<Violation> {
     }
     // Compilers rewrite a dynamic import into a call to a helper the serialized function cannot reach.
     for (const match of text.matchAll(/\bimport\s*\(/g)) report("inline-program", match.index)
+  }
+
+  if (formatterScope.test(file) && file !== formatterSource) {
+    for (const match of text.matchAll(localFormatter)) report("local-formatter", match.index)
+  }
+  if (copyScope.test(file)) {
+    for (const match of text.matchAll(middleDot)) report("middle-dot", match.index)
   }
 
   return violations
@@ -264,7 +283,7 @@ const write = Effect.fnUntraced(function*(baseline: Baseline) {
 })
 
 /**
- * Fails when a file has more TSDoc or import-group breaks than its baseline allows, or when the baseline is stale.
+ * Fails when a file has more convention breaks than its baseline allows, or when the baseline is stale.
  * `--update` shrinks the baseline and `--init` writes the first one.
  * @stability unstable
  * @category commands

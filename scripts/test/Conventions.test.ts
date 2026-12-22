@@ -46,6 +46,32 @@ it("reports inline programs that reach outside their functions", () => {
   ])
 })
 
+it("reports display formatting outside the shared formatter and middle dots in interface copy", () => {
+  const formatted = moduleDoc +
+    "const a = (at: Date, n: number) => at.toLocaleTimeString() + n.toLocaleString() + Date.prototype.toString\n" +
+    "const b = new Intl.NumberFormat()\nconst c = new Intl.ListFormat()\n"
+  const dotted = moduleDoc + "const d = [\"Text · Tools\", \"a \\u00b7 b\", \"&middot;\", \"Done • 3\"]\n"
+  const violations = inspectConventions(
+    new Map([
+      ["apps/console/src/Row.tsx", formatted],
+      ["packages/ui/src/format.ts", formatted],
+      ["apps/server/src/Report.ts", formatted],
+      ["apps/home/src/Label.tsx", dotted],
+      ["scripts/Label.ts", dotted]
+    ])
+  )
+
+  assert.deepStrictEqual(violations.map(({ rule, file, line }) => [rule, file, line]), [
+    ["local-formatter", "apps/console/src/Row.tsx", 6],
+    ["local-formatter", "apps/console/src/Row.tsx", 6],
+    ["local-formatter", "apps/console/src/Row.tsx", 7],
+    ["middle-dot", "apps/home/src/Label.tsx", 6],
+    ["middle-dot", "apps/home/src/Label.tsx", 6],
+    ["middle-dot", "apps/home/src/Label.tsx", 6],
+    ["middle-dot", "apps/home/src/Label.tsx", 6]
+  ])
+})
+
 it("accepts documented, internal, overloaded and re-exported declarations", () => {
   const violations = inspectConventions(
     new Map([

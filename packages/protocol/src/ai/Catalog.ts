@@ -6,7 +6,7 @@
  */
 import { Schema } from "effect"
 
-import { positive, profile, providers, rates } from "./Profiles.ts"
+import { Positive, Profile, Provider, rates } from "./Profiles.ts"
 
 /**
  * Base prices per million tokens in USD microdollars.
@@ -14,12 +14,12 @@ import { positive, profile, providers, rates } from "./Profiles.ts"
  * @category schemas
  * @since 0.0.1
  */
-export const catalogEntry = Schema.Struct({
-  provider: providers,
-  model: profile.fields.model,
+export const CatalogEntry = Schema.Struct({
+  provider: Provider,
+  model: Profile.fields.model,
   ...rates,
-  context: Schema.optionalKey(positive),
-  maxTokens: Schema.optionalKey(positive),
+  context: Schema.optionalKey(Positive),
+  maxTokens: Schema.optionalKey(Positive),
   tools: Schema.optionalKey(Schema.Boolean),
   vision: Schema.optionalKey(Schema.Boolean),
   structured: Schema.optionalKey(Schema.Boolean)
@@ -32,8 +32,8 @@ export const catalogEntry = Schema.Struct({
  * @since 0.0.1
  */
 export function catalogModel(
-  entries: ReadonlyArray<typeof catalogEntry.Type>,
-  provider: typeof providers.Type,
+  entries: ReadonlyArray<typeof CatalogEntry.Type>,
+  provider: typeof Provider.Type,
   model: string
 ) {
   const matches = entries.filter((item) =>

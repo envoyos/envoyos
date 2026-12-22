@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type releaseAction, releaseSchedule } from "@envoyos/protocol/Installation"
+import { type ReleaseAction, ReleaseSchedule } from "@envoyos/protocol/Installation"
 import { Clock, Console, Effect, Redacted, Schema } from "effect"
 import { get } from "node:http"
 
@@ -38,7 +38,7 @@ import { effectiveHome, type Host, installation, upgradeProblem, write } from ".
 import { capacity, recoverArchive, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 
-type Request = typeof releaseAction.Type
+type Request = typeof ReleaseAction.Type
 
 /**
  * An operator or control action on the installed core.
@@ -148,7 +148,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       }
 
       const { hour, zone } = request
-      const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false }).pipe(
+      const plan = yield* Schema.decodeUnknownEffect(ReleaseSchedule)({ version, hour, zone, paused: false }).pipe(
         Effect.mapError(() => new HostUsage({ message: "Choose an hour from 0 to 23 and a maintenance time zone." }))
       )
       yield* Effect.try({

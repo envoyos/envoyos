@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { channelKind, preference, rule } from "@envoyos/protocol/Notifications"
+import { ChannelKind, Preference, Rule } from "@envoyos/protocol/Notifications"
 import { Key } from "@envoyos/sdk/Identifiers"
 import { clockValue, parseClockValue } from "@envoyos/ui/format"
 import { Option, Schema, SchemaGetter } from "effect"
@@ -14,7 +14,7 @@ import { Option, Schema, SchemaGetter } from "effect"
  * @category models
  * @since 0.0.1
  */
-export type Preference = typeof preference.Type
+export type Preference = typeof Preference.Type
 
 const valid = <S extends Schema.Decoder<unknown>>(schema: S) => (value: unknown) =>
   Option.isSome(Schema.decodeUnknownOption(schema)(value))
@@ -25,7 +25,7 @@ const clock = Schema.String.check(Schema.makeFilter((text) => parseClockValue(te
 const minutes = (text: string) => parseClockValue(text) ?? 0
 
 const timezone = Schema.String.check(
-  Schema.makeFilter((text) => valid(rule.fields.timezone)(text.trim()) || "Enter a time zone such as America/New_York.")
+  Schema.makeFilter((text) => valid(Rule.fields.timezone)(text.trim()) || "Enter a time zone such as America/New_York.")
 )
 
 const category = Schema.String.check(
@@ -51,7 +51,7 @@ const limit = Schema.String.check(
 export const DeliveryRuleValues = Schema.Struct({
   app: Schema.String,
   category,
-  channels: Schema.Array(channelKind),
+  channels: Schema.Array(ChannelKind),
   timezone,
   quiet: Schema.Boolean,
   start: clock,
@@ -124,7 +124,7 @@ function weekdayValue(day: number): typeof DeliveryRuleValues.Type["weekday"] {
  */
 export const deliveryRuleForm = (existing?: ReadonlyArray<Pick<Preference, "app" | "category">>) =>
   DeliveryRuleValues.pipe(
-    Schema.decodeTo(preference, {
+    Schema.decodeTo(Preference, {
       decode: SchemaGetter.transform((values) => ({
         app: values.app,
         category: values.category.trim() || "*",

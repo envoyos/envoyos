@@ -5,9 +5,9 @@
  */
 import { Schema } from "effect"
 
-import type { toolRelease } from "./Integrations.ts"
+import type { ToolRelease } from "./Integrations.ts"
 
-type Release = typeof toolRelease.Type
+type Release = typeof ToolRelease.Type
 const object = Schema.is(Schema.JsonObject)
 const array = (v: unknown) => Array.isArray(v) ? v.filter(object) : []
 const record = (v: unknown): Schema.JsonObject => object(v) ? v : {}

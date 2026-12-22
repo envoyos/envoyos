@@ -13,7 +13,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const errorType = Schema.Literals([
+export const ErrorType = Schema.Literals([
   "Error",
   "TypeError",
   "RangeError",
@@ -33,7 +33,7 @@ export const errorType = Schema.Literals([
  * @category schemas
  * @since 0.0.1
  */
-export const location = Schema.Struct({
+export const ScriptLocation = Schema.Struct({
   file: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,100}\.js$/)),
   line: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000000 })),
   column: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000000 }))
@@ -46,7 +46,7 @@ export const location = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const traceId = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/))
+export const TraceId = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/))
 
 /**
  * Upper bounds of the duration histogram buckets in milliseconds. The last bucket holds everything above them.
@@ -64,7 +64,7 @@ export const durationBoundaries = [10, 25, 50, 100, 200, 500, 1000, 1800, 2500, 
  * @category schemas
  * @since 0.0.1
  */
-export const requestStatus = Schema.Literals(["2xx", "3xx", "4xx", "5xx", "network"])
+export const RequestStatus = Schema.Literals(["2xx", "3xx", "4xx", "5xx", "network"])
 
 /**
  * An API route with identifiers replaced by `:id`, such as `GET /system/runs/:id`.
@@ -73,7 +73,7 @@ export const requestStatus = Schema.Literals(["2xx", "3xx", "4xx", "5xx", "netwo
  * @category schemas
  * @since 0.0.1
  */
-export const requestRoute = Schema.String.check(
+export const RequestRoute = Schema.String.check(
   Schema.isPattern(/^(GET|POST|PUT|PATCH|DELETE) \/[A-Za-z0-9/:._-]{0,120}$/)
 )
 
@@ -85,7 +85,7 @@ export const requestRoute = Schema.String.check(
  * @category schemas
  * @since 0.0.1
  */
-export const requestBucket = Schema.Tuple([
+export const RequestBucket = Schema.Tuple([
   Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: durationBoundaries.length })),
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })),
   Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 36000000000 }))
@@ -99,7 +99,7 @@ export const requestBucket = Schema.Tuple([
  * @category schemas
  * @since 0.0.1
  */
-export const observation = Schema.Union([
+export const Observation = Schema.Union([
   Schema.TaggedStruct("duration", {
     operation: Schema.Literals(["TTFB", "LCP", "INP", "FCP", "load", "navigation"]),
     value: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 3600000 }))
@@ -107,13 +107,13 @@ export const observation = Schema.Union([
   Schema.TaggedStruct("shift", { value: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100 })) }),
   Schema.TaggedStruct("resource", {}),
   Schema.TaggedStruct("requests", {
-    route: requestRoute,
-    status: requestStatus,
-    buckets: Schema.Array(requestBucket).check(Schema.isBetweenLength(1, durationBoundaries.length + 1))
+    route: RequestRoute,
+    status: RequestStatus,
+    buckets: Schema.Array(RequestBucket).check(Schema.isBetweenLength(1, durationBoundaries.length + 1))
   }),
   Schema.TaggedStruct("error", {
-    type: errorType,
-    location: Schema.optionalKey(location)
+    type: ErrorType,
+    location: Schema.optionalKey(ScriptLocation)
   })
 ])
 
@@ -124,7 +124,7 @@ export const observation = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const browserRevision = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/))
+export const BrowserRevision = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/))
 
 /**
  * One bounded batch belongs to a single authenticated app and release.
@@ -133,7 +133,7 @@ export const browserRevision = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9
  * @category schemas
  * @since 0.0.1
  */
-export const batch = Schema.Struct({
-  revision: browserRevision,
-  events: Schema.Array(observation).check(Schema.isBetweenLength(1, 16))
+export const Batch = Schema.Struct({
+  revision: BrowserRevision,
+  events: Schema.Array(Observation).check(Schema.isBetweenLength(1, 16))
 })

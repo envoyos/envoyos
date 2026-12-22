@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { budget } from "@envoyos/protocol/ai/Budgets"
-import { providers } from "@envoyos/protocol/ai/Profiles"
+import { Budget } from "@envoyos/protocol/ai/Budgets"
+import { Provider } from "@envoyos/protocol/ai/Profiles"
 import { Schema, SchemaGetter } from "effect"
 
 import { microdollars } from "./spend.ts"
@@ -50,10 +50,10 @@ const choice = <S extends Schema.Top>(schema: S) =>
 export const BudgetFormValues = Schema.Struct({
   app: Schema.String,
   agent: Schema.String,
-  provider: choice(Schema.Union([Schema.Literal(""), providers])),
+  provider: choice(Schema.Union([Schema.Literal(""), Provider])),
   role: Schema.String,
   model: Schema.String,
-  period: choice(budget.fields.period),
+  period: choice(Budget.fields.period),
   limit: dollars(false),
   notifyOnly: Schema.Boolean,
   paused: Schema.Boolean,
@@ -80,9 +80,9 @@ export const BudgetFormValues = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const budgetForm = (duplicate?: (row: typeof budget.Type) => boolean) =>
+export const budgetForm = (duplicate?: (row: typeof Budget.Type) => boolean) =>
   BudgetFormValues.pipe(
-    Schema.decodeTo(budget, {
+    Schema.decodeTo(Budget, {
       decode: SchemaGetter.transform((values) => ({
         period: values.period,
         limit: microdollars(values.limit),

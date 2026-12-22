@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { runStatus } from "@envoyos/protocol/Workflows"
+import { JobStatus } from "@envoyos/protocol/Workflows"
 
 import { statusKind } from "../src/components/Status.tsx"
 import { runStatusKinds } from "../src/features/execution/model/statusKinds.ts"
@@ -24,6 +24,6 @@ describe("statusKind", () => {
   })
 
   it("draws every run status in a list the way its typed screen does", () => {
-    for (const status of runStatus.literals) assert.strictEqual(statusKind(status), runStatusKinds[status], status)
+    for (const status of JobStatus.literals) assert.strictEqual(statusKind(status), runStatusKinds[status], status)
   })
 })

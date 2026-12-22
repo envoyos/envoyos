@@ -5,7 +5,7 @@
  */
 import { secretHex } from "@envoyos/crypto/Random"
 import {
-  domainName,
+  DomainName,
   type DomainRequest,
   DomainStatus,
   hostsFor,
@@ -75,7 +75,7 @@ const stage = Effect.fnUntraced(
     const address = input.address
     const issue = problem(before, address, labels)
     if (issue) return yield* new HostUsage({ message: issue })
-    if (!isIP(address.target) && !Schema.is(domainName)(address.target)) {
+    if (!isIP(address.target) && !Schema.is(DomainName)(address.target)) {
       return yield* new HostUsage({ message: "Supply a valid IP address or DNS name." })
     }
     if (

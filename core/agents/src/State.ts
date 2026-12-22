@@ -8,7 +8,7 @@ import type { Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { authority, type Principal, reject } from "@envoyos/integrations/Authority"
-import { invocation } from "@envoyos/protocol/Integrations"
+import { Invocation } from "@envoyos/protocol/Integrations"
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
@@ -22,7 +22,7 @@ const checkpoint = Schema.fromJsonString(Schema.Struct({
   revision: Schema.optionalKey(Schema.Int),
   context: Schema.String,
   observations: Schema.Array(Schema.String),
-  pending: Schema.optionalKey(invocation),
+  pending: Schema.optionalKey(Invocation),
   answer: Schema.optionalKey(Schema.String),
   retries: Schema.optionalKey(Schema.Int)
 }))

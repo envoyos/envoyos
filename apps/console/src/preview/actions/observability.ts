@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import type { level } from "@envoyos/protocol/Telemetry"
+import type { Level } from "@envoyos/protocol/Telemetry"
 import { Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
@@ -29,7 +29,7 @@ const added = 120_000
  */
 export const writeLog = Store.defineAction(
   "observability.writeLog",
-  (world: World, app: string, severity: typeof level.Type) => {
+  (world: World, app: string, severity: typeof Level.Type) => {
     const { logs, spans } = world.observability
     const traces = new Set(spans.map((span) => span.trace)).size
     // Pick the generated message whose level matches, so the line reads like one the server writes.

@@ -7,7 +7,7 @@
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { embeddingDimension, type privacy } from "@envoyos/protocol/ai/Profiles"
+import { EmbeddingDimension, type Privacy } from "@envoyos/protocol/ai/Profiles"
 import { type SQL, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -48,15 +48,15 @@ const queryVector = Schema.Array(Schema.Finite)
 
 type ActiveModel = {
   readonly key: string
-  readonly dimension: typeof embeddingDimension.Type
-  readonly privacy: typeof privacy.Type
+  readonly dimension: typeof EmbeddingDimension.Type
+  readonly privacy: typeof Privacy.Type
   readonly provider: string
   readonly model: string
 }
 
 type Semantic = {
   readonly model: string
-  readonly dimension: typeof embeddingDimension.Type
+  readonly dimension: typeof EmbeddingDimension.Type
   readonly values: ReadonlyArray<number>
   readonly providers: ReadonlyArray<Provider>
 }
@@ -283,7 +283,7 @@ export const search = Effect.fn("Search.query")(
     if (options.vector) {
       const { model, values } = options.vector
       const dimension = values.length
-      if (Schema.is(embeddingDimension)(dimension)) semantic = { model, dimension, values }
+      if (Schema.is(EmbeddingDimension)(dimension)) semantic = { model, dimension, values }
     } else if (current.model && semanticProviders.length) {
       const model = current.model
       const values = yield* embedQuery(model, query).pipe(

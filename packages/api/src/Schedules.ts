@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { scheduleRule } from "@envoyos/protocol/Workflows"
+import { ScheduleRule } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -17,7 +17,7 @@ const target = {
   app: Schema.NonEmptyString,
   job: Schema.NonEmptyString,
   input: Schema.Json.annotate({ description: "Open by design: checked against the input schema of the target job." }),
-  rule: scheduleRule
+  rule: ScheduleRule
 }
 const misfire = Schema.Literals(["skip", "catch_up_once", "catch_up_all"])
 const catchUpLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
@@ -76,7 +76,7 @@ export const schedules = HttpApiGroup.make("schedules").add(
   }).annotate(OpenApi.Summary, "List a schedule's runs"),
   HttpApiEndpoint.post("preview", "/system/schedules/preview", {
     error,
-    payload: Schema.Struct({ rule: scheduleRule }),
+    payload: Schema.Struct({ rule: ScheduleRule }),
     success: Schema.Array(Schema.Int)
   }).annotate(OpenApi.Summary, "Preview up to five UTC instants in epoch milliseconds"),
   HttpApiEndpoint.post("create", "/system/schedules", {

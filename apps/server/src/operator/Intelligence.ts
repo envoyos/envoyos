@@ -28,7 +28,7 @@ const agentRun = Argument.String("id").pipe(Argument.withSchema(AgentRunId))
  * @internal
  */
 export const ai = Command.make("ai").pipe(Command.withSubcommands([
-  Command.make("providers", {}, () => Console.log(JSON.stringify(Profiles.providers.literals))),
+  Command.make("providers", {}, () => Console.log(JSON.stringify(Profiles.Provider.literals))),
   Command.make(
     "models",
     {},

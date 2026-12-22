@@ -35,7 +35,7 @@ export const contract = (schema: Schema.JsonObject) => compile(schema)
  * @category operations
  * @since 0.0.1
  */
-export const validators = Effect.fnUntraced(function*(input: typeof Generation.request.Type) {
+export const validators = Effect.fnUntraced(function*(input: typeof Generation.GenerationRequest.Type) {
   const tools = new Map<string, (input: unknown) => boolean>()
 
   for (const tool of input.tools ?? []) {

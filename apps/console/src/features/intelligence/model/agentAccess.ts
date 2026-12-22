@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import type { agentApplication } from "@envoyos/api/Agents"
-import { grant } from "@envoyos/protocol/Agents"
-import type { profile } from "@envoyos/protocol/ai/Profiles"
+import { Grant } from "@envoyos/protocol/Agents"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Option, Schema } from "effect"
 
 /**
@@ -18,7 +18,7 @@ export type Application = typeof agentApplication.Type
  * A tool grant pinned to one binding revision and operation.
  * @internal
  */
-export type Grant = typeof grant.Type
+export type Grant = typeof Grant.Type
 
 /**
  * The binding fields an agent's tool choice needs.
@@ -57,7 +57,7 @@ export const IntegrationOperation = Schema.Struct({ name: Schema.String, approva
  */
 export type IntegrationOperation = typeof IntegrationOperation.Type
 
-const decodeGrant = Schema.decodeUnknownOption(grant)
+const decodeGrant = Schema.decodeUnknownOption(Grant)
 
 /**
  * The model roles an agent of `app` may use, with the privacy levels each profile allows. Agents never receive
@@ -65,7 +65,7 @@ const decodeGrant = Schema.decodeUnknownOption(grant)
  * role served by a hosted provider must also allow external models.
  * @internal
  */
-export function modelChoices(app: Application, profiles: ReadonlyArray<typeof profile.Type>) {
+export function modelChoices(app: Application, profiles: ReadonlyArray<typeof Profile.Type>) {
   const assigned = profiles.flatMap((item) => item.roles?.filter((role) => role.app === app.id) ?? [])
 
   return profiles.flatMap((item) => {
@@ -112,7 +112,7 @@ export function toolsFor(app: Application, bindings: ReadonlyArray<AgentBinding>
  * Whether two grants name the same binding revision, target and operation.
  * @internal
  */
-export function sameGrant(left: typeof grant.Encoded, right: typeof grant.Encoded) {
+export function sameGrant(left: typeof Grant.Encoded, right: typeof Grant.Encoded) {
   return left.binding === right.binding && left.target === right.target && left.revision === right.revision &&
     left.operation === right.operation
 }

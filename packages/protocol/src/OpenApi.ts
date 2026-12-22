@@ -11,7 +11,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const importApi = Schema.Struct({
+export const ImportApi = Schema.Struct({
   document: Schema.JsonObject.annotate({
     description: "Open by design: an OpenAPI document, checked by the importer."
   }),

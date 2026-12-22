@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import { Schema } from "effect"
 
 /**
@@ -29,8 +29,8 @@ export const OverviewPanel = Schema.Literals(overviewPanels)
  * @since 0.0.1
  */
 export type Reading =
-  | (Partial<typeof panelSummary.Type> & {
-    readonly freshness: typeof panelSummary.Type["freshness"]
+  | (Partial<typeof PanelSummary.Type> & {
+    readonly freshness: typeof PanelSummary.Type["freshness"]
     readonly readings?: ReadonlyArray<number>
   })
   | { readonly freshness: "unavailable" }

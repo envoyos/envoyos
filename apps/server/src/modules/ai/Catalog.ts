@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { AIError } from "@envoyos/ai/Errors"
-import { catalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
-import type { profile } from "@envoyos/protocol/ai/Profiles"
+import { CatalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Clock, Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 
@@ -55,8 +55,8 @@ function rates(cost: typeof model.Type["cost"]) {
  * @since 0.0.1
  */
 export function pricedProfile(
-  config: typeof profile.Type,
-  entries: ReadonlyArray<typeof catalogEntry.Type>,
+  config: typeof Profile.Type,
+  entries: ReadonlyArray<typeof CatalogEntry.Type>,
   now?: number
 ) {
   const item = catalogModel(entries, config.provider, config.model)
@@ -85,7 +85,7 @@ export function pricedProfile(
  */
 export const pricesFrom = Effect.fnUntraced(function*(body: unknown) {
   const source = yield* Schema.decodeUnknownEffect(catalog)(body)
-  const entries: Array<typeof catalogEntry.Type> = []
+  const entries: Array<typeof CatalogEntry.Type> = []
   for (const provider of ["anthropic", "openai", "google", "openrouter", "cloudflare-workers-ai"] as const) {
     for (const [id, item] of Object.entries(source[provider]?.models ?? {})) {
       if (
@@ -107,7 +107,7 @@ export const pricesFrom = Effect.fnUntraced(function*(body: unknown) {
         ...(item.structured_output !== undefined && { structured: item.structured_output }),
         vision: item.modalities.input.includes("image")
       }
-      if (Schema.is(catalogEntry)(rate)) entries.push(rate)
+      if (Schema.is(CatalogEntry)(rate)) entries.push(rate)
     }
   }
   return entries.sort((a, b) => a.model.localeCompare(b.model))
@@ -132,7 +132,7 @@ export const catalogPrices = HttpClient.get("https://models.dev/api.json").pipe(
  * @category operations
  * @since 0.0.1
  */
-export const resolveProfile = Effect.fnUntraced(function*(payload: typeof profile.Type, read: typeof catalogPrices) {
+export const resolveProfile = Effect.fnUntraced(function*(payload: typeof Profile.Type, read: typeof catalogPrices) {
   if (payload.pricing) return payload
 
   const catalog = payload.enabled ? read : read.pipe(

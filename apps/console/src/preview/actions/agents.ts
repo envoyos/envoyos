@@ -7,8 +7,8 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import type { configure as Configure } from "@envoyos/protocol/Agents"
-import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import type { Configure } from "@envoyos/protocol/Agents"
+import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { Budget, Conflict, Missing } from "@envoyos/sdk/Errors"
 import { AgentId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
@@ -302,7 +302,7 @@ export const requestMcpConsent = Store.defineAction(
  */
 export const addMcpClient = Store.defineAction(
   "intelligence.addMcpClient",
-  (world: World, id: string, name: string, registration: typeof mcpRegistration.Type | null) => {
+  (world: World, id: string, name: string, registration: typeof McpRegistration.Type | null) => {
     const pending = registration &&
       world.intelligence.mcp.requests.find((item) => item.request === registration.request)
     if (registration && !pending) return Result.fail(new Missing({}))

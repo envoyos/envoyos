@@ -4,13 +4,15 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RunStatus, Submission, Template } from "@envoyos/sdk/Agents"
+import { Submission, Template } from "@envoyos/sdk/Agents"
 import { AgentId, modelName } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { privacy } from "./ai/Profiles.ts"
-import { invocation } from "./Integrations.ts"
-import { scheduleRule } from "./Workflows.ts"
+import { Privacy } from "./ai/Profiles.ts"
+import { Invocation } from "./Integrations.ts"
+import { ScheduleRule } from "./Workflows.ts"
+
+export { RunStatus } from "@envoyos/sdk/Agents"
 
 const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/))
 
@@ -25,10 +27,10 @@ const bounded = (minimum: number, maximum: number) => Schema.Int.check(Schema.is
  * @category schemas
  * @since 0.0.1
  */
-export const grant = Schema.Struct({
-  binding: invocation.fields.binding,
-  revision: invocation.fields.revision,
-  operation: invocation.fields.operation,
+export const Grant = Schema.Struct({
+  binding: Invocation.fields.binding,
+  revision: Invocation.fields.revision,
+  operation: Invocation.fields.operation,
   target: Schema.NonEmptyString.check(Schema.isMaxLength(2048))
 })
 
@@ -39,9 +41,9 @@ export const grant = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const delegation = Schema.Struct({
+export const Delegation = Schema.Struct({
   agent: AgentId,
-  revision: invocation.fields.revision,
+  revision: Invocation.fields.revision,
   task: text
 })
 
@@ -52,16 +54,16 @@ export const delegation = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const definition = Schema.Struct({
+export const Definition = Schema.Struct({
   name: Template.fields.name,
   instructions: Template.fields.instructions,
   profile: modelName,
-  privacy,
+  privacy: Privacy,
   memory: Schema.optionalKey(Schema.Boolean),
   skills: Schema.Array(name).check(Schema.isMaxLength(24)),
   setup: Schema.optionalKey(Schema.Array(name).check(Schema.isMaxLength(32))),
-  grants: Schema.Array(grant).check(Schema.isMaxLength(32)),
-  children: Schema.optionalKey(Schema.Array(delegation).check(Schema.isMaxLength(8))),
+  grants: Schema.Array(Grant).check(Schema.isMaxLength(32)),
+  children: Schema.optionalKey(Schema.Array(Delegation).check(Schema.isMaxLength(8))),
   parallelism: Schema.optionalKey(bounded(1, 4)),
   maxTurns: bounded(1, 64),
   maxTools: bounded(0, 32),
@@ -69,7 +71,7 @@ export const definition = Schema.Struct({
   maxTokens: bounded(1, 65536),
   timeout: bounded(1000, 86400000),
   retention: bounded(60000, 2592000000),
-  schedule: Schema.optionalKey(scheduleRule),
+  schedule: Schema.optionalKey(ScheduleRule),
   event: Schema.optionalKey(name),
   automaticTask: Schema.optionalKey(text)
 })
@@ -81,10 +83,10 @@ export const definition = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const configure = Schema.Struct({
+export const Configure = Schema.Struct({
   app: name,
-  definition,
-  previous: Schema.optionalKey(Schema.Struct({ id: AgentId, revision: invocation.fields.revision }))
+  definition: Definition,
+  previous: Schema.optionalKey(Schema.Struct({ id: AgentId, revision: Invocation.fields.revision }))
 })
 
 /**
@@ -94,16 +96,7 @@ export const configure = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const submission = Schema.Struct({
+export const AgentSubmission = Schema.Struct({
   ...Submission.fields,
-  grants: Schema.optionalKey(Schema.Array(grant).check(Schema.isMaxLength(32)))
+  grants: Schema.optionalKey(Schema.Array(Grant).check(Schema.isMaxLength(32)))
 })
-
-/**
- * Stable run statuses for polling and live invalidation.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const status = RunStatus

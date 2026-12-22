@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
-import type { index } from "@envoyos/protocol/Knowledge"
+import type { Index } from "@envoyos/protocol/Knowledge"
 import { digest, fingerprint, type Provider, type Resolved, type Viewer } from "@envoyos/search/Providers"
 import { documents, embeddings, models } from "@envoyos/search/Schema"
 import { and, eq, inArray, ne, sql } from "drizzle-orm"
@@ -18,7 +18,7 @@ import { embed } from "../Gateway.ts"
 import { resolve } from "../Models.ts"
 import { indexes } from "./Schema.ts"
 
-type Profile = typeof index.Type
+type Profile = typeof Index.Type
 
 const match = (actor: Principal, environment: typeof indexes.$inferSelect.environment, app: string) =>
   and(eq(indexes.owner, actor.owner), eq(indexes.environment, environment), eq(indexes.app, app))

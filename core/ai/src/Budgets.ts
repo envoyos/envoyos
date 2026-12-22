@@ -51,7 +51,7 @@ export const budgetDimensions = ["app", "agent", "provider", "role", "model"] as
  * @category calculations
  * @since 0.0.1
  */
-export const boundary = (period: typeof Budgets.budget.Type["period"], now: number) => calendar(period, now).start
+export const boundary = (period: typeof Budgets.Budget.Type["period"], now: number) => calendar(period, now).start
 
 /**
  * Serializes limit edits, reservations and owner reconciliation in one deployment.
@@ -76,7 +76,7 @@ export const lock = Effect.fnUntraced(function*(tx: Transaction, principal: Prin
  * @category operations
  * @since 0.0.1
  */
-export const configure = Effect.fn("AI.budget")(function*(principal: Principal, config: typeof Budgets.budget.Type) {
+export const configure = Effect.fn("AI.budget")(function*(principal: Principal, config: typeof Budgets.Budget.Type) {
   if (!principal.fresh || config.app && !principal.apps.includes(config.app)) return yield* reject("Denied")
 
   const db = yield* Database
@@ -348,7 +348,7 @@ export const check = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const reconcile = Effect.fn("AI.reconcile")(
-  function*(principal: Principal, input: typeof Budgets.settlement.Type) {
+  function*(principal: Principal, input: typeof Budgets.Settlement.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     const db = yield* Database

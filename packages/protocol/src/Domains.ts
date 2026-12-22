@@ -12,7 +12,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const domainName = Schema.String.check(
+export const DomainName = Schema.String.check(
   Schema.isMaxLength(245),
   Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)
 )
@@ -28,7 +28,7 @@ const names = Schema.Array(Schema.String)
  * @since 0.0.1
  */
 export const Address = Schema.Struct({
-  domain: domainName,
+  domain: DomainName,
   subdomain: Schema.Boolean,
   wildcard: Schema.Boolean,
   transport: Schema.Literals(["managed", "proxy", "tunnel"]),
@@ -164,7 +164,7 @@ export function problem(before: Address, next: Address, labels: ReadonlyArray<st
   ) return "Enter the tunnel UUID followed by .cfargotunnel.com."
   if (
     !isIpv6(next.target) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(next.target) &&
-    !Schema.is(domainName)(next.target)
+    !Schema.is(DomainName)(next.target)
   ) return "Enter the address of your edge or proxy."
   const hosts = hostsFor(next, labels)
   if (hosts.some((host) => host.length > 253) || new Set(hosts).size !== hosts.length) {

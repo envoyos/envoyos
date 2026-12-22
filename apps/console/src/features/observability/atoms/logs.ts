@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { level, traceId, window } from "@envoyos/protocol/Telemetry"
+import { Level, TimeWindow, traceId } from "@envoyos/protocol/Telemetry"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -20,9 +20,9 @@ import { fromSources } from "./sources.ts"
  * @since 0.0.1
  */
 export const LogFilter = Schema.Struct({
-  since: window,
+  since: TimeWindow,
   app: Schema.optionalKey(Schema.String),
-  level: Schema.optionalKey(level),
+  level: Schema.optionalKey(Level),
   trace: Schema.optionalKey(traceId)
 })
 
@@ -69,7 +69,7 @@ const logsFamily = Atom.family((key: string) => {
  * @since 0.0.1
  */
 export function logsAtom({ since, app, level, trace }: {
-  readonly since: typeof window.Type
+  readonly since: typeof TimeWindow.Type
   readonly app?: string | undefined
   readonly level?: typeof LogFilter.Type["level"] | undefined
   readonly trace?: string | undefined

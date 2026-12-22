@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type catalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
-import { embeddingDimension, mode, privacy, type profile, type providers } from "@envoyos/protocol/ai/Profiles"
+import { type CatalogEntry, catalogModel } from "@envoyos/protocol/ai/Catalog"
+import { EmbeddingDimension, Mode, Privacy, type Profile, type Provider } from "@envoyos/protocol/ai/Profiles"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -41,7 +41,7 @@ import { providersAtom } from "../atoms/providers.ts"
 import { modelProfileForm, type ModelProfileValues } from "../model/modelProfileForm.ts"
 import { ModelPicker, ProviderPicker } from "./ModelPicker.tsx"
 
-type Profile = typeof profile.Type
+type Profile = typeof Profile.Type
 
 type Values = typeof ModelProfileValues.Encoded
 
@@ -79,7 +79,7 @@ export function ModelSetup({ profile }: { profile?: Profile | undefined }) {
 function capabilities(
   current: Profile | undefined,
   same: boolean,
-  entry: typeof catalogEntry.Type | undefined
+  entry: typeof CatalogEntry.Type | undefined
 ): Pick<Values, "context" | "maxTokens" | "modes" | "streaming" | "tools"> {
   if (same && current) {
     return {
@@ -96,7 +96,7 @@ function capabilities(
   return {
     context: String(context),
     maxTokens: String(Math.min(entry?.maxTokens ?? 8000, 8000, context)),
-    modes: mode.literals.filter((item) =>
+    modes: Mode.literals.filter((item) =>
       item === "text" || item === "structured" && !!entry?.structured || item === "vision" && !!entry?.vision
     ),
     streaming: true,
@@ -115,7 +115,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
   const [selected, select] = useState(
     current?.connection ?? current?.integration ?? (current?.provider === "ollama" ? "ollama" : "")
   )
-  const provider: typeof providers.Type | undefined = selected === "ollama"
+  const provider: typeof Provider.Type | undefined = selected === "ollama"
     ? "ollama"
     : selected === current?.integration
     ? "anthropic"
@@ -348,7 +348,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                 <Field invalid={!!fieldError(field.state.meta)}>
                   <fieldset className="flex min-w-0 flex-wrap gap-1.5 [&>label]:grow [&>label]:basis-[45%] sm:[&>label]:basis-[30%]">
                     <legend className="mb-2">Capabilities</legend>
-                    {mode.literals.filter((item) =>
+                    {Mode.literals.filter((item) =>
                       provider === "openai" ||
                       (!(item === "image" || item === "transcription") &&
                         !(provider === "anthropic" && item === "embedding"))
@@ -395,7 +395,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                       onChange={(event) => field.handleChange(event.currentTarget.value)}
                     >
                       <option value="" disabled>Choose a size</option>
-                      {embeddingDimension.literals.map((size) => (
+                      {EmbeddingDimension.literals.map((size) => (
                         <option key={size} value={size}>{format.number(size)} dimensions</option>
                       ))}
                     </NativeSelect>
@@ -414,7 +414,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                 <Field invalid={!!fieldError(field.state.meta)}>
                   <fieldset className="flex flex-wrap gap-1.5">
                     <legend className="mb-2">Allowed input classes</legend>
-                    {privacy.literals.map((item) => (
+                    {Privacy.literals.map((item) => (
                       <label key={item} className={choiceClass}>
                         <Checkbox
                           checked={field.state.value.includes(item)}

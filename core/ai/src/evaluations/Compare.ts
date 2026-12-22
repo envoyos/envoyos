@@ -10,7 +10,7 @@ import { deployment, fresh, type Principal } from "@envoyos/integrations/Authori
 import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import type * as Generation from "@envoyos/protocol/ai/Generation"
 import type * as Profiles from "@envoyos/protocol/ai/Profiles"
-import type { evaluation, EvaluationEntry } from "@envoyos/protocol/Knowledge"
+import type { EvaluationEntry, EvaluationRequest } from "@envoyos/protocol/Knowledge"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import type { HttpClient } from "effect/http"
@@ -29,7 +29,7 @@ interface Answer {
   readonly text: string
   readonly object: unknown
   readonly tools: ReadonlyArray<string>
-  readonly dimension: typeof Profiles.embeddingDimension.Type | undefined
+  readonly dimension: typeof Profiles.EmbeddingDimension.Type | undefined
 }
 
 // An embedding returns vectors, not text, so its case records the vector size the model returned instead of output.
@@ -37,7 +37,7 @@ const answer = (
   actor: Principal,
   app: string,
   profile: string,
-  request: typeof Generation.request.Type,
+  request: typeof Generation.GenerationRequest.Type,
   maxCost: number,
   pinnedProfile: string | undefined
 ): Effect.Effect<Answer, AIError, Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig> => {
@@ -89,7 +89,7 @@ const score = (text: string, expected: ReadonlyArray<string>) =>
  * @category operations
  * @since 0.0.1
  */
-export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, input: typeof evaluation.Type) {
+export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, input: typeof EvaluationRequest.Type) {
   yield* fresh(actor)
   if (!input.consent) return yield* reject("Denied")
 

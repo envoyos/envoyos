@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { channelKind } from "@envoyos/protocol/Notifications"
+import { ChannelKind } from "@envoyos/protocol/Notifications"
 import { Schema } from "effect"
 
 /**
@@ -15,7 +15,7 @@ import { Schema } from "effect"
 export const Channel = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
-  kind: channelKind,
+  kind: ChannelKind,
   origin: Schema.NullOr(Schema.String),
   device: Schema.NullOr(Schema.String),
   created: Schema.Int,

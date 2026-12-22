@@ -5,7 +5,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { workerPolicy, type workerStatus } from "@envoyos/protocol/Workflows"
+import { workerPolicy, type WorkerStatus } from "@envoyos/protocol/Workflows"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, min, sql } from "drizzle-orm"
 import { Clock, DateTime, Effect, Schema } from "effect"
@@ -145,7 +145,7 @@ export const inspect = Effect.fn("Workers.inspect")(function*() {
     const oldest = queue.reduce((at, row) => Math.min(at, row.due ?? now), now)
     const ready = queue.filter((row) => row.due !== null && row.due <= now)
 
-    function reason(): typeof workerStatus.Type["reason"] {
+    function reason(): typeof WorkerStatus.Type["reason"] {
       if (item.state !== "active") return item.state
       if (!app?.healthy) return "unhealthy"
       if (!app.grants.includes("jobs.run")) return "permission"

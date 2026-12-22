@@ -5,7 +5,7 @@
  */
 import type { CacheStatistics, SearchStatus } from "@envoyos/api/Workspace"
 import { defaultRetention } from "@envoyos/protocol/Retention"
-import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
@@ -20,7 +20,7 @@ import { UploadActivityList } from "./UploadActivityList.tsx"
 
 // Each skeleton renders its page's real layout around sample values, inert, so the page keeps its size when the data
 // arrives.
-const database: typeof panelSummary.Type = {
+const database: typeof PanelSummary.Type = {
   panel: "database",
   scope: "installation",
   from: 0,

@@ -21,7 +21,7 @@ import { FreshSignIn, OwnerSession } from "./Security.ts"
  * @since 0.0.1
  */
 export const recovery = HttpApiGroup.make("recovery").add(
-  HttpApiEndpoint.get("status", "/system/recovery/status", { success: Recovery.recoverySummary, error }).annotate(
+  HttpApiEndpoint.get("status", "/system/recovery/status", { success: Recovery.RecoverySummary, error }).annotate(
     OpenApi.Summary,
     "Read the current recovery status"
   ),

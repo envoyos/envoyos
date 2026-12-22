@@ -4,14 +4,14 @@
  * @since 0.0.1
  */
 import { InstallationConflict } from "@envoyos/applications/Conflicts"
-import { type releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
+import { type ReleaseAction, ReleaseStatus } from "@envoyos/protocol/Installation"
 import { Effect, FileSystem, Option, Redacted, Schema } from "effect"
 import { createHmac } from "node:crypto"
 import { join } from "node:path"
 
 import { HostDirectories } from "../../config/HostDirectories.ts"
 
-const readStatus = Schema.decodeUnknownEffect(Schema.fromJsonString(releaseStatus))
+const readStatus = Schema.decodeUnknownEffect(Schema.fromJsonString(ReleaseStatus))
 const current = Effect.gen(function*() {
   const { control } = yield* HostDirectories
   if (Option.isNone(control)) return null
@@ -38,7 +38,7 @@ export const installationStatus = current.pipe(Effect.map((control) => control?.
  * Writes a signed release request for the host after checking it against the current status.
  * @internal
  */
-export const requestInstallationChange = Effect.fnUntraced(function*(payload: typeof releaseAction.Type) {
+export const requestInstallationChange = Effect.fnUntraced(function*(payload: typeof ReleaseAction.Type) {
   const control = yield* current
   if (!control || control.status.pending) return yield* new InstallationConflict()
 

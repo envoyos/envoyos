@@ -26,13 +26,13 @@ const failure = Failure.declare(IntegrationsFailure.integration)
  */
 export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
   const summary =
-    (panel: typeof Telemetry.panel.Type) =>
-    ({ query }: { query: { readonly since?: typeof Telemetry.window.Type | undefined } }) =>
+    (panel: typeof Telemetry.Panel.Type) =>
+    ({ query }: { query: { readonly since?: typeof Telemetry.TimeWindow.Type | undefined } }) =>
       Summaries.read(apps, panel, query.since).pipe(failure)
 
   // The session check runs once for the request. Each panel keeps its own failure and time limit, so a slow or
   // failing source only marks its own entry unavailable.
-  const reading = (panel: typeof Telemetry.panel.Type, since: typeof Telemetry.window.Type | undefined) =>
+  const reading = (panel: typeof Telemetry.Panel.Type, since: typeof Telemetry.TimeWindow.Type | undefined) =>
     Summaries.read(apps, panel, since).pipe(
       Effect.timeout("3 seconds"),
       Effect.catch((error) =>

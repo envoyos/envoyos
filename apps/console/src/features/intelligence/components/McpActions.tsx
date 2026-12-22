@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { client as clientSchema, session as sessionSchema } from "@envoyos/protocol/Mcp"
+import type { Client as clientSchema, Session as sessionSchema } from "@envoyos/protocol/Mcp"
 import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
 import { Exit } from "effect"
 import { useState } from "react"

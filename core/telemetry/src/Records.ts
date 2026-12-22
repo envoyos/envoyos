@@ -9,7 +9,7 @@ import { Schema } from "effect"
 
 import { fields, references } from "./Attributes.ts"
 
-type Row = typeof Telemetry.records.Type["rows"][number]
+type Row = typeof Telemetry.Records.Type["rows"][number]
 
 const spanId = /^[0-9a-f]{16}$/
 
@@ -57,7 +57,7 @@ export const record = (input: Record<string, unknown>): Row => {
     ...(typeof safe.provider === "string" ? { provider: safe.provider } : {}),
     ...(typeof safe.attempt === "number" ? { attempt: safe.attempt } : {}),
     at: measurement(input.at) ?? 0,
-    app: Schema.is(Telemetry.application)(safe.app) ? safe.app : null,
+    app: Schema.is(Telemetry.Application)(safe.app) ? safe.app : null,
     operation,
     trace: identifier(input.trace, 16),
     span: identifier(input.span, 8),
@@ -85,10 +85,10 @@ export type Selection =
     kind: "logs"
     trace?: string | undefined
     app?: string | undefined
-    level?: typeof Telemetry.level.Type | undefined
+    level?: typeof Telemetry.Level.Type | undefined
   }
   | { kind: "trace"; id: string }
-  | { kind: "search"; app?: string | undefined; mode: typeof Telemetry.search.Type }
+  | { kind: "search"; app?: string | undefined; mode: typeof Telemetry.Search.Type }
 
 /**
  * The most rows one read returns: 500 spans of one trace, otherwise 100 logs or traces. A provider reads one more

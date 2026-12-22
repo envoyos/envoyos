@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { mailbox } from "@envoyos/protocol/Notifications"
+import { Mailbox } from "@envoyos/protocol/Notifications"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Redacted, Schema } from "effect"
 
@@ -115,7 +115,7 @@ const sender = Schema.String.check(
 
 const envelope = Schema.Struct({
   sender,
-  to: mailbox,
+  to: Mailbox,
   subject: Schema.NonEmptyString.check(Schema.isMaxLength(255), Schema.isPattern(/^[^\r\n]+$/)),
   text: Schema.NonEmptyString.check(Schema.isMaxLength(100000))
 })

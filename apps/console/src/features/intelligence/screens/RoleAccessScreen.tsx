@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { budget } from "@envoyos/protocol/ai/Budgets"
-import { type profile, workloads } from "@envoyos/protocol/ai/Profiles"
+import type { Budget } from "@envoyos/protocol/ai/Budgets"
+import { type Profile, workloads } from "@envoyos/protocol/ai/Profiles"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -42,7 +42,7 @@ export function RoleAccessScreen() {
   )
 }
 
-function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type> }) {
+function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof Profile.Type> }) {
   const { href } = useScreen()
   const router = useRouter()
   const { applications: result, refresh } = useInstalledApps()
@@ -162,9 +162,9 @@ function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof profile.Type>
 
 function NewRole(
   { app, profiles, roles, budgets }: {
-    budgets: ReadonlyArray<typeof budget.Type> | undefined
+    budgets: ReadonlyArray<typeof Budget.Type> | undefined
     app: string
-    profiles: ReadonlyArray<typeof profile.Type>
+    profiles: ReadonlyArray<typeof Profile.Type>
     roles: ReadonlySet<string>
   }
 ) {

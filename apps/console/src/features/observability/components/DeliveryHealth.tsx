@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { delivery } from "@envoyos/protocol/Telemetry"
+import type { Delivery } from "@envoyos/protocol/Telemetry"
 import { useFormat } from "@envoyos/ui/format-provider"
 
 import { display } from "../../../lib/displayValue.ts"
@@ -15,7 +15,7 @@ import { humanize } from "../../../lib/humanize.ts"
  * @category components
  * @since 0.0.1
  */
-export function DeliveryHealth({ health }: { health: typeof delivery.Type }) {
+export function DeliveryHealth({ health }: { health: typeof Delivery.Type }) {
   const format = useFormat()
   const { provider, errors, counts, since } = health
   const signals = [

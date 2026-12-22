@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { releaseSchedule, releaseStatus } from "@envoyos/protocol/Installation"
+import { ReleaseSchedule, ReleaseStatus } from "@envoyos/protocol/Installation"
 import { Clock, Console, Effect, FileSystem, Option, Schema } from "effect"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { constants, open } from "node:fs/promises"
@@ -55,7 +55,7 @@ export const reconcileApplications = Effect.fnUntraced(
  */
 export const scheduleFile = "state/scheduled-update.json"
 
-const approval = Schema.Struct({ ...releaseSchedule.fields, from: Schema.String, digest: Schema.String })
+const approval = Schema.Struct({ ...ReleaseSchedule.fields, from: Schema.String, digest: Schema.String })
 
 /**
  * The approved update schedule, if any.
@@ -105,7 +105,7 @@ export const publish = Effect.fnUntraced(function*(message: string, running = fa
     ? next
     : null
 
-  const status = yield* Schema.decodeUnknownEffect(releaseStatus)({
+  const status = yield* Schema.decodeUnknownEffect(ReleaseStatus)({
     channel: host.config.channel,
     mode: host.config.mode,
     scheduled: plan ? { version: plan.version, zone: plan.zone, hour: plan.hour, paused: plan.paused } : null,

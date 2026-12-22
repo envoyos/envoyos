@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { assignment, type profile } from "@envoyos/protocol/ai/Profiles"
+import { Assignment, type Profile } from "@envoyos/protocol/ai/Profiles"
 import { Option, Schema, SchemaGetter } from "effect"
 
 /**
@@ -30,13 +30,13 @@ export const RoleAssignmentValues = Schema.Struct({
 export interface RoleAssignmentContext {
   readonly app: string
   readonly previous: string | undefined
-  readonly profiles: ReadonlyArray<typeof profile.Type>
+  readonly profiles: ReadonlyArray<typeof Profile.Type>
   /** The enabled profiles that can serve a role. */
   readonly options: (role: string) => ReadonlyArray<string>
   readonly taken: ReadonlySet<string> | undefined
 }
 
-const roleName = Schema.decodeUnknownOption(assignment.fields.role)
+const roleName = Schema.decodeUnknownOption(Assignment.fields.role)
 
 /**
  * Which permissions the chosen profiles need: a remote provider needs external processing, and a fallback on
@@ -45,7 +45,7 @@ const roleName = Schema.decodeUnknownOption(assignment.fields.role)
  * @category models
  * @since 0.0.1
  */
-export function roleNeeds(profiles: ReadonlyArray<typeof profile.Type>, name: string, fallback: string) {
+export function roleNeeds(profiles: ReadonlyArray<typeof Profile.Type>, name: string, fallback: string) {
   const primary = profiles.find((item) => item.name === name)
   const alternate = profiles.find((item) => item.name === fallback)
 
@@ -93,7 +93,7 @@ export const roleAssignmentForm = ({ app, previous, profiles, options, taken }: 
       { path: ["cross"], issue: "Allow fallback to a different provider." }
     )
   ).pipe(
-    Schema.decodeTo(assignment, {
+    Schema.decodeTo(Assignment, {
       decode: SchemaGetter.transform(({ role, profile, fallback, external, cross }) => ({
         app,
         role,

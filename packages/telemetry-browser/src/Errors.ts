@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { errorType, location as assetLocation, type observation } from "@envoyos/protocol/BrowserTelemetry"
+import { ErrorType, type Observation, ScriptLocation as assetLocation } from "@envoyos/protocol/BrowserTelemetry"
 import { Schema } from "effect"
 
-const known = Schema.is(errorType)
+const known = Schema.is(ErrorType)
 
 const valid = Schema.is(assetLocation)
 
@@ -45,10 +45,10 @@ const frame = (error: unknown) => {
  * @category operations
  * @since 0.0.1
  */
-export function observeErrors(emit: (event: typeof observation.Type) => void, signal: AbortSignal) {
+export function observeErrors(emit: (event: typeof Observation.Type) => void, signal: AbortSignal) {
   const seen = new WeakSet<object>()
 
-  function capture(error: unknown, fallback: typeof errorType.Type, event?: ErrorEvent) {
+  function capture(error: unknown, fallback: typeof ErrorType.Type, event?: ErrorEvent) {
     if (signal.aborted) return
 
     if (typeof error === "object" && error !== null) {

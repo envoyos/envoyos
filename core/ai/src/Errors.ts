@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { constraint } from "@envoyos/protocol/ai/Budgets"
+import { BudgetConstraint } from "@envoyos/protocol/ai/Budgets"
 import { Schema } from "effect"
 
 /**
@@ -19,7 +19,7 @@ import { Schema } from "effect"
 export class AIError extends Schema.TaggedError<AIError>()("AIError", {
   charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
   receipt: Schema.optionalKey(Schema.String),
-  constraint: Schema.optionalKey(constraint),
+  constraint: Schema.optionalKey(BudgetConstraint),
   reason: Schema.Literals([
     "Invalid",
     "Denied",

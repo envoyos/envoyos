@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { assignment, profile } from "@envoyos/protocol/ai/Profiles"
+import type { Assignment, Profile } from "@envoyos/protocol/ai/Profiles"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -29,7 +29,7 @@ export const profilesAtom = EnvoyosApiClient.query("intelligence", "profiles", {
  * @since 0.0.1
  */
 export const saveProfile = Atom.family((name: string) =>
-  EnvoyosApiClient.runtime.fn<typeof profile.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof Profile.Type>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 
@@ -44,7 +44,7 @@ export const saveProfile = Atom.family((name: string) =>
  * @category mutations
  * @since 0.0.1
  */
-export const assignRole = EnvoyosApiClient.runtime.fn<typeof assignment.Type>()(
+export const assignRole = EnvoyosApiClient.runtime.fn<typeof Assignment.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 

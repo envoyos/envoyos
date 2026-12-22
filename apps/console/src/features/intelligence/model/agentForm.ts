@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { configure, definition, grant } from "@envoyos/protocol/Agents"
+import { Configure, Definition, Grant } from "@envoyos/protocol/Agents"
 import type { AgentId } from "@envoyos/sdk/Identifiers"
 import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { Schema, SchemaGetter } from "effect"
@@ -40,13 +40,13 @@ export const AgentFormValues = Schema.Struct({
   profile: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose a model role.")),
   // The picker's value arrives as a string. Decoding checks it is a privacy level.
   privacy: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose the input privacy.")).pipe(
-    Schema.decodeTo(definition.fields.privacy, {
+    Schema.decodeTo(Definition.fields.privacy, {
       decode: SchemaGetter.passthrough({ strict: false }),
       encode: SchemaGetter.passthrough({ strict: false })
     })
   ),
   setup: Schema.Array(Schema.String),
-  grants: Schema.Array(Schema.toEncoded(grant)).check(
+  grants: Schema.Array(Schema.toEncoded(Grant)).check(
     Schema.makeFilter((grants) => grants.length <= 32 || "Select up to 32 tools.")
   ),
   spend: Schema.String.check(
@@ -76,7 +76,7 @@ export const AgentFormValues = Schema.Struct({
 export interface AgentFormContext {
   readonly app: string
   readonly previous: { readonly id: AgentId; readonly revision: number } | undefined
-  readonly initial: typeof definition.Type | undefined
+  readonly initial: typeof Definition.Type | undefined
 }
 
 /**
@@ -112,7 +112,7 @@ export const agentForm = ({ app, previous, initial }: AgentFormContext) =>
       { path: ["privacy"], issue: "This agent uses memory and requires private input." }
     )
   ).pipe(
-    Schema.decodeTo(configure, {
+    Schema.decodeTo(Configure, {
       decode: SchemaGetter.transform((values) => ({
         app,
         ...previous && { previous },

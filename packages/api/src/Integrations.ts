@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import * as Integrations from "@envoyos/protocol/Integrations"
-import { importApi } from "@envoyos/protocol/OpenApi"
-import { apiSignIn, discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
+import { ImportApi } from "@envoyos/protocol/OpenApi"
+import { ApiSignIn, Discovery, ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Preview, Receipt, Setup } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { BindingId, ReceiptId, Uuid } from "@envoyos/sdk/Identifiers"
@@ -57,13 +57,13 @@ const binding = {
   id: Uuid,
   app: Schema.String,
   slot: Schema.String,
-  environment: Integrations.environment,
+  environment: Integrations.Environment,
   connection: Uuid,
   connectionRevision: Schema.Int,
   kind: Schema.String,
   target: Schema.String,
   revision,
-  policy: Schema.optionalKey(Integrations.bindingPolicy),
+  policy: Schema.optionalKey(Integrations.BindingPolicy),
   active: Schema.Boolean
 }
 
@@ -73,7 +73,7 @@ const slots = Schema.Array(Schema.Struct(slot))
 
 const changed = Schema.Struct(binding)
 
-const listedAccount = Schema.Struct({ ...connection.fields, environment: Integrations.environment })
+const listedAccount = Schema.Struct({ ...connection.fields, environment: Integrations.Environment })
 
 const catalogue = Schema.Array(Schema.Struct({
   name: Schema.String,
@@ -152,7 +152,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("previewOperation", "/system/integrations/:app/preview", {
     error,
     params: { app: Schema.String },
-    payload: Integrations.invocation,
+    payload: Integrations.Invocation,
     success: Preview
   }).annotate(OpenApi.Summary, "Preview an operation before it runs"),
   HttpApiEndpoint.post("resumeOperation", "/system/integrations/:app/resume", {
@@ -164,7 +164,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
     error,
     params: { app: Schema.String },
-    payload: Integrations.invocation,
+    payload: Integrations.Invocation,
     success: result
   }).annotate(OpenApi.Summary, "Run an operation with an application's grants")
     .annotate(
@@ -173,17 +173,17 @@ export const integrations = HttpApiGroup.make("integrations").add(
     ),
   HttpApiEndpoint.post("discoverApi", "/system/connections/openapi/discovery", {
     error,
-    payload: discovery,
-    success: providerSetup
+    payload: Discovery,
+    success: ProviderSetup
   }).annotate(OpenApi.Summary, "Discover the OAuth setup of an imported API"),
   HttpApiEndpoint.post("authorizeApi", "/system/connections/openapi/authorize", {
     error,
-    payload: apiSignIn,
+    payload: ApiSignIn,
     success: Schema.Struct({ url: Schema.String })
   }).annotate(OpenApi.Summary, "Start OAuth sign-in for an imported API"),
   HttpApiEndpoint.post("importOpenApi", "/system/connections/openapi", {
     error,
-    payload: importApi,
+    payload: ImportApi,
     success: Schema.Struct({ id: Uuid })
   }).annotate(OpenApi.Summary, "Import an OpenAPI document as a connection"),
   HttpApiEndpoint.get("connections", "/system/connections", { error, success: Schema.Array(listedAccount) }).annotate(
@@ -197,12 +197,12 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("registrations", "/system/integrations/registrations", {
     error,
     success: Schema.Array(
-      Schema.Struct({ provider: Integrations.oauthProvider, callback: Schema.String, missing: names })
+      Schema.Struct({ provider: Integrations.OAuthProvider, callback: Schema.String, missing: names })
     )
   }).annotate(OpenApi.Summary, "List OAuth provider registrations and missing settings"),
   HttpApiEndpoint.post("oauth", "/system/connections/oauth", {
     error,
-    payload: Integrations.authorize,
+    payload: Integrations.Authorize,
     success: Schema.Struct({ url: Schema.String })
   }).annotate(OpenApi.Summary, "Start OAuth sign-in for a provider account"),
   HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }).annotate(
@@ -211,18 +211,18 @@ export const integrations = HttpApiGroup.make("integrations").add(
   ),
   HttpApiEndpoint.post("token", "/system/connections/token", {
     error,
-    payload: Integrations.tokenConnection,
+    payload: Integrations.TokenConnection,
     success: connection
   }).annotate(OpenApi.Summary, "Connect a provider account with an access token"),
   HttpApiEndpoint.post("posthog", "/system/connections/posthog", {
     error,
-    payload: Integrations.posthog,
+    payload: Integrations.PostHog,
     success: connection
   }).annotate(OpenApi.Summary, "Connect a PostHog project with an API key"),
   HttpApiEndpoint.post("label", "/system/connections/:id/label", {
     error,
     params,
-    payload: Integrations.rename,
+    payload: Integrations.Rename,
     success: connection
   }).annotate(OpenApi.Summary, "Rename a connected account"),
   HttpApiEndpoint.post("test", "/system/connections/:id/test", {
@@ -235,7 +235,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("targets", "/system/connections/:id/targets", {
     error,
     params,
-    payload: Integrations.targetPage,
+    payload: Integrations.TargetPage,
     success: Schema.Struct({
       targets: Schema.Array(Schema.Struct({
         kind: Schema.String,
@@ -252,7 +252,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }).annotate(OpenApi.Summary, "List application bindings and their granted operations"),
   HttpApiEndpoint.post("setupAccount", "/system/bindings/setup", {
     error,
-    payload: Integrations.setupRequest,
+    payload: Integrations.SetupRequest,
     success: Setup
   }).annotate(OpenApi.Summary, "Request or check an application's account setup"),
   HttpApiEndpoint.post("denySetup", "/system/bindings/setup/:id/deny", {
@@ -260,7 +260,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
     error,
     success: Schema.Struct(params)
   }).annotate(OpenApi.Summary, "Deny an application's account setup request"),
-  HttpApiEndpoint.post("assign", "/system/bindings", { error, payload: Integrations.bind, success: changed }).annotate(
+  HttpApiEndpoint.post("assign", "/system/bindings", { error, payload: Integrations.Bind, success: changed }).annotate(
     OpenApi.Summary,
     "Bind a connected account to an application slot"
   ),
@@ -272,30 +272,30 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }).annotate(OpenApi.Summary, "Revoke a binding or one of its operations"),
   HttpApiEndpoint.get("toolPackages", "/system/tool-packages", {
     error,
-    success: Schema.Array(Integrations.toolPackage)
+    success: Schema.Array(Integrations.ToolPackage)
   }).annotate(OpenApi.Summary, "List tool packages"),
   HttpApiEndpoint.post("proposeTools", "/system/tool-packages", {
     error,
-    payload: Integrations.signedTools,
+    payload: Integrations.SignedTools,
     success: Schema.Struct({ id: Uuid })
   }).annotate(OpenApi.Summary, "Propose a signed tool package"),
   HttpApiEndpoint.post("publishTools", "/system/tool-packages/review", {
     error,
-    payload: Integrations.publishTools,
+    payload: Integrations.PublishTools,
     success: Schema.Struct({ id: Uuid })
   }).annotate(OpenApi.Summary, "Activate or retire a tool package release"),
-  HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.flowHistory }).annotate(
+  HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.FlowHistory }).annotate(
     OpenApi.Summary,
     "List saved tool flows"
   ),
   HttpApiEndpoint.post("saveFlow", "/system/tool-flows", {
     error,
-    payload: Integrations.saveFlow,
+    payload: Integrations.SaveFlow,
     success: Schema.Struct({ id: Schema.String })
   }).annotate(OpenApi.Summary, "Save a tool flow from approved receipts"),
   HttpApiEndpoint.post("controlFlow", "/system/tool-flows/control", {
     error,
-    payload: Integrations.controlFlow,
+    payload: Integrations.ControlFlow,
     success: Schema.Struct({ id: Schema.String })
   }).annotate(OpenApi.Summary, "Run, pause, enable or delete a tool flow"),
   HttpApiEndpoint.get("flowInput", "/system/tool-flows/input/:id", {
@@ -305,7 +305,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
       app: Schema.String,
       target: Schema.String,
       account: Schema.String,
-      request: Integrations.invocation
+      request: Integrations.Invocation
     })
   }).annotate(OpenApi.Summary, "Read the input of a receipt for a tool flow"),
   HttpApiEndpoint.get("history", "/system/executions", { error, success: Schema.Array(receipt) }).annotate(
@@ -319,12 +319,12 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("review", "/system/executions/:id/review", {
     error,
     params,
-    success: Schema.Struct({ receipt, request: Integrations.invocation })
+    success: Schema.Struct({ receipt, request: Integrations.Invocation })
   }).annotate(OpenApi.Summary, "Review the pending request of an operation receipt"),
   HttpApiEndpoint.post("decide", "/system/executions/:id/decision", {
     error,
     params,
-    payload: Integrations.decision,
+    payload: Integrations.Decision,
     success: receipt
   }).annotate(OpenApi.Summary, "Approve or reject a pending operation"),
   HttpApiEndpoint.get("syncs", "/system/syncs", { error, success: Schema.Array(sync) }).annotate(
@@ -334,7 +334,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("schedule", "/system/syncs/:app", {
     error,
     params: { app: Schema.String },
-    payload: Integrations.schedule,
+    payload: Integrations.Schedule,
     success: sync
   }).annotate(OpenApi.Summary, "Schedule a sync for an application binding"),
   HttpApiEndpoint.post("change", "/system/syncs/:id/change", {
@@ -368,7 +368,7 @@ export const forApplication = <const App extends string>(app: App) =>
     }).annotate(OpenApi.Summary, "Describe a granted operation's input and output schemas"),
     HttpApiEndpoint.post("execute", "/integrations/execute", {
       error,
-      payload: Integrations.invocation,
+      payload: Integrations.Invocation,
       success: result
     }).annotate(OpenApi.Summary, "Run an operation through one of the application's bindings"),
     HttpApiEndpoint.get("snapshot", "/integrations/syncs/:id", {

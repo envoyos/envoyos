@@ -6,12 +6,12 @@
  * @since 0.0.1
  */
 import type { DeclaredRole } from "@envoyos/api/Intelligence"
-import type { catalogEntry } from "@envoyos/protocol/ai/Catalog"
-import type { connection } from "@envoyos/protocol/ai/Connections"
-import type { profile as Profile } from "@envoyos/protocol/ai/Profiles"
+import type { CatalogEntry } from "@envoyos/protocol/ai/Catalog"
+import type { Connection } from "@envoyos/protocol/ai/Connections"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import type { CostRow, RequestRecord } from "@envoyos/protocol/AIBudgets"
 import type { Evaluation } from "@envoyos/protocol/Knowledge"
-import type { instruction, MemoryRecord } from "@envoyos/protocol/Library"
+import type { Instruction, MemoryRecord } from "@envoyos/protocol/Library"
 
 import type { Cast } from "../cast.ts"
 import { previewId } from "../ids.ts"
@@ -26,9 +26,9 @@ import { tideContent } from "./tideTools.ts"
  * @since 0.0.1
  */
 export interface IntelligenceSlice {
-  readonly connections: ReadonlyArray<typeof connection.Type>
+  readonly connections: ReadonlyArray<typeof Connection.Type>
   readonly failing: ReadonlyArray<string>
-  readonly catalog: ReadonlyArray<typeof catalogEntry.Type>
+  readonly catalog: ReadonlyArray<typeof CatalogEntry.Type>
   readonly localModels: ReadonlyArray<string>
   readonly profiles: ReadonlyArray<typeof Profile.Type>
   readonly roles: ReadonlyArray<typeof DeclaredRole.Type>
@@ -36,7 +36,7 @@ export interface IntelligenceSlice {
   readonly costs: ReadonlyArray<typeof CostRow.Type>
   readonly requests: ReadonlyArray<typeof RequestRecord.Type>
   readonly evaluations: ReadonlyArray<typeof Evaluation.Type>
-  readonly instructions: ReadonlyArray<typeof instruction.Type>
+  readonly instructions: ReadonlyArray<typeof Instruction.Type>
   readonly memories: ReadonlyArray<typeof MemoryRecord.Type>
   readonly agents: AgentsSlice
   readonly mcp: McpSlice
@@ -47,7 +47,7 @@ const day = 86_400_000
 const capabilities = { tools: true, structured: true, vision: true }
 
 // The catalog sample Console showed before the typed preview, with prices in microdollars per million tokens.
-const catalog: ReadonlyArray<typeof catalogEntry.Type> = [
+const catalog: ReadonlyArray<typeof CatalogEntry.Type> = [
   {
     ...capabilities,
     provider: "anthropic",
@@ -250,7 +250,7 @@ const evaluationsOf = (cast: Cast, now: number): ReadonlyArray<typeof Evaluation
     : []
 
 // Tide's published skills and prompts, from its release manifest.
-const instructionsOf = (cast: Cast): ReadonlyArray<typeof instruction.Type> =>
+const instructionsOf = (cast: Cast): ReadonlyArray<typeof Instruction.Type> =>
   cast.platform.apps.some((app) => app.slug === "tide") && cast.scenario !== "setup"
     ? tideContent.filter((item) => item.kind === "Skill" || item.kind === "Prompt").map((item) => ({
       kind: item.kind === "Skill" ? "skill" : "prompt",

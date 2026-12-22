@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { designResult } from "@envoyos/protocol/WidgetDesign"
+import type { DesignResult } from "@envoyos/protocol/WidgetDesign"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import type { Layout } from "@envoyos/sdk/Widgets"
@@ -13,7 +13,7 @@ import { useState } from "react"
 
 import { design } from "../atoms/design.ts"
 
-type Draft = typeof designResult.Type
+type Draft = typeof DesignResult.Type
 
 function example(prompt: string): Draft {
   const blocks: Array<Draft["blocks"][number]> = [{ kind: "date", label: "Today", value: 0 }]

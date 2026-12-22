@@ -44,13 +44,13 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
   ).where(and(
     eq(vault.owner, principal.owner),
     eq(vault.service, "ai"),
-    inArray(vault.purpose, Profiles.providers.literals.map((provider) => prefix + provider))
+    inArray(vault.purpose, Profiles.Provider.literals.map((provider) => prefix + provider))
   )).orderBy(connections.name, vault.id)
 
   return yield* Effect.forEach(
     rows,
     Effect.fnUntraced(function*(row) {
-      const provider = yield* Schema.decodeUnknownEffect(Profiles.providers)(row.purpose.slice(prefix.length))
+      const provider = yield* Schema.decodeUnknownEffect(Profiles.Provider)(row.purpose.slice(prefix.length))
 
       return {
         id: row.id,
@@ -73,7 +73,7 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
  * @since 0.0.1
  */
 export const add = Effect.fn("AI.addConnection")(
-  function*(principal: Principal, input: typeof Connections.newConnection.Type) {
+  function*(principal: Principal, input: typeof Connections.NewConnection.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     const db = yield* Database
@@ -107,7 +107,7 @@ export const add = Effect.fn("AI.addConnection")(
  * @since 0.0.1
  */
 export const update = Effect.fn("AI.updateConnection")(
-  function*(principal: Principal, id: string, input: typeof Connections.changeConnection.Type) {
+  function*(principal: Principal, id: string, input: typeof Connections.ChangeConnection.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     const db = yield* Database
@@ -147,7 +147,7 @@ export const update = Effect.fn("AI.updateConnection")(
  * @since 0.0.1
  */
 export const test = Effect.fn("AI.testConnection")(
-  function*(principal: Principal, id: string, provider: typeof Profiles.providers.Type) {
+  function*(principal: Principal, id: string, provider: typeof Profiles.Provider.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     const db = yield* Database

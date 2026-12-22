@@ -23,7 +23,7 @@ const target = {
 }
 const app = Flag.String("app").pipe(Flag.withDefault(""), Flag.withDescription("Only show this application."))
 const period = {
-  since: Flag.Literals("since", Telemetry.window.literals).pipe(
+  since: Flag.Literals("since", Telemetry.TimeWindow.literals).pipe(
     Flag.withDefault("15m" as const),
     Flag.withDescription("How far back to read.")
   )
@@ -103,7 +103,7 @@ const logs = Command.make("logs", {
   ...target,
   ...period,
   app,
-  level: Flag.Literals("level", Telemetry.level.literals).pipe(
+  level: Flag.Literals("level", Telemetry.Level.literals).pipe(
     Flag.withDefault(""),
     Flag.withDescription("Only show records at this level.")
   ),
@@ -139,7 +139,7 @@ const traces = Command.make("traces").pipe(
       ...target,
       ...period,
       app,
-      mode: Flag.Literals("mode", Telemetry.search.literals).pipe(
+      mode: Flag.Literals("mode", Telemetry.Search.literals).pipe(
         Flag.withDefault("all" as const),
         Flag.withDescription("Which traces to find.")
       )
@@ -158,7 +158,7 @@ const traces = Command.make("traces").pipe(
 const metrics = Command.make("metrics").pipe(
   Command.withDescription("Read a metrics panel with its source and freshness."),
   Command.withSubcommands(
-    Telemetry.panel.literals.map((panel) =>
+    Telemetry.Panel.literals.map((panel) =>
       Command.make(
         panel,
         { ...target, ...period },
@@ -171,7 +171,7 @@ const metrics = Command.make("metrics").pipe(
 const usage = Command.make("usage", {
   ...target,
   app,
-  since: Flag.Literals("since", Telemetry.window.literals).pipe(
+  since: Flag.Literals("since", Telemetry.TimeWindow.literals).pipe(
     Flag.withDefault("24h" as const),
     Flag.withDescription("How far back to read.")
   )

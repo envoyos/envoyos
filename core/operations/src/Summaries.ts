@@ -15,7 +15,7 @@ import { panels } from "./Gauges.ts"
 import { snapshot } from "./Process.ts"
 import { interval } from "./Query.ts"
 
-type Panel = typeof Telemetry.panel.Type
+type Panel = typeof Telemetry.Panel.Type
 
 /**
  * Empty and stale sources never become healthy zeroes. All timestamps are Unix milliseconds.
@@ -27,7 +27,7 @@ type Panel = typeof Telemetry.panel.Type
 export const read = Effect.fn("Summaries.read")(function*(
   apps: ReadonlyArray<string>,
   panel: Panel,
-  period: typeof Telemetry.window.Type = "15m"
+  period: typeof Telemetry.TimeWindow.Type = "15m"
 ) {
   const { from, to } = yield* interval(period)
   const source = Object.hasOwn(panels, panel) ? panels[panel as keyof typeof panels] : undefined
@@ -53,7 +53,7 @@ export const read = Effect.fn("Summaries.read")(function*(
   })
 
   const result = yield* Effect.result(query.pipe(Effect.timeout("4 seconds")))
-  const unavailable: typeof Telemetry.panelSummary.Type = {
+  const unavailable: typeof Telemetry.PanelSummary.Type = {
     panel,
     scope,
     from,
@@ -68,5 +68,5 @@ export const read = Effect.fn("Summaries.read")(function*(
   const { collectedAt } = result.success
   const freshness = collectedAt !== null && collectedAt <= to + 30000 && collectedAt >= to - 90000 ? "current" : "stale"
 
-  return { panel, scope, to, ...result.success, freshness } satisfies typeof Telemetry.panelSummary.Type
+  return { panel, scope, to, ...result.success, freshness } satisfies typeof Telemetry.PanelSummary.Type
 }, outside("telemetry.summary"))

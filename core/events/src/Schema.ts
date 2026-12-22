@@ -6,7 +6,7 @@
  */
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import type { Rule } from "@envoyos/protocol/Automation"
-import { control, deliveryState } from "@envoyos/protocol/Events"
+import { Control, DeliveryState } from "@envoyos/protocol/Events"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
@@ -102,10 +102,10 @@ export const routes = events.table("routes", {
  */
 export const subscribers = events.table("subscribers", {
   id: text().primaryKey(),
-  mode: text({ enum: control.fields.mode.literals }).notNull().default("active"),
+  mode: text({ enum: Control.fields.mode.literals }).notNull().default("active"),
   capacity: integer().notNull(),
   retries: integer().notNull()
-}, (t) => [oneOf("subscribers_mode", t.mode, control.fields.mode.literals)])
+}, (t) => [oneOf("subscribers_mode", t.mode, Control.fields.mode.literals)])
 
 const identity = () => ({
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
@@ -122,7 +122,7 @@ const identity = () => ({
  */
 export const deliveries = events.table("deliveries", {
   ...identity(),
-  state: text({ enum: deliveryState.literals }).notNull().default("pending"),
+  state: text({ enum: DeliveryState.literals }).notNull().default("pending"),
   generation: integer().notNull().default(0),
   failures: integer().notNull().default(0),
   due: epochMillis().notNull(),
@@ -130,7 +130,7 @@ export const deliveries = events.table("deliveries", {
 }, (t) => [
   primaryKey({ columns: [t.event, t.subscriber] }),
   index("delivery_due").on(t.subscriber, t.state, t.due),
-  oneOf("deliveries_state", t.state, deliveryState.literals)
+  oneOf("deliveries_state", t.state, DeliveryState.literals)
 ])
 
 /**

@@ -9,7 +9,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
-import type { action, memory } from "@envoyos/protocol/Library"
+import type { Action, Memory } from "@envoyos/protocol/Library"
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
@@ -56,7 +56,7 @@ export const purge = Effect.gen(function*() {
  * @category operations
  * @since 0.0.1
  */
-export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: typeof memory.Type) {
+export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: typeof Memory.Type) {
   yield* fresh(actor)
 
   const db = yield* Database
@@ -117,7 +117,7 @@ export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: 
  * @category operations
  * @since 0.0.1
  */
-export const change = Effect.fn("Memory.change")(function*(actor: Principal, id: string, input: typeof action.Type) {
+export const change = Effect.fn("Memory.change")(function*(actor: Principal, id: string, input: typeof Action.Type) {
   yield* fresh(actor)
 
   const db = yield* Database

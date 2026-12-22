@@ -13,7 +13,7 @@ import type * as Telemetry from "@envoyos/protocol/Telemetry"
  * @category formatting
  * @since 0.0.1
  */
-export const traceTree = ({ rows }: typeof Telemetry.records.Type) => {
+export const traceTree = ({ rows }: typeof Telemetry.Records.Type) => {
   const ordered = [...rows].sort((left, right) => left.at - right.at)
 
   if (!ordered.length) return "No spans in this window."

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { relayEvent, replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
+import { RelayEvent, ReplayAction, SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
 import { FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -76,7 +76,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
     OpenApi.Summary,
     "List webhook endpoints"
   ),
-  HttpApiEndpoint.post("create", "/system/webhooks", { error: fresh, payload: webhookRegistration, success: receipt })
+  HttpApiEndpoint.post("create", "/system/webhooks", { error: fresh, payload: WebhookRegistration, success: receipt })
     .annotate(OpenApi.Summary, "Register a webhook endpoint"),
   HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
     error: fresh,
@@ -88,7 +88,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
   HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
     error: fresh,
     params,
-    payload: Schema.Struct({ key: signingKey }),
+    payload: Schema.Struct({ key: SigningKey }),
     success: receipt
   }).annotate(OpenApi.Summary, "Rotate a webhook endpoint's signing key"),
   HttpApiEndpoint.get("history", "/system/webhooks/:id/deliveries", { error, params, success: history }).annotate(
@@ -98,7 +98,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
   HttpApiEndpoint.post("replay", "/system/webhooks/deliveries/:id/replay", {
     error: fresh,
     params,
-    payload: Schema.Struct({ action: replayAction }),
+    payload: Schema.Struct({ action: ReplayAction }),
     success: Schema.Struct({ id: uuid, state: Schema.String })
   }).annotate(OpenApi.Summary, "Retry or settle a webhook delivery")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
@@ -115,7 +115,7 @@ export const webhookRelay = HttpApiGroup.make("webhookRelay").add(
   HttpApiEndpoint.post("receive", "/webhooks/:provider/:id", {
     error: [...error, Unauthorized],
     params: { id: uuid, provider: Schema.NonEmptyString },
-    payload: relayEvent,
+    payload: RelayEvent,
     success: Schema.Struct({ accepted: Schema.Boolean })
   })
     .annotate(

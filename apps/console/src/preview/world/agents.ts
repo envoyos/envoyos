@@ -6,8 +6,8 @@
  */
 import type { AgentRunDetail, AgentSummary } from "@envoyos/api/Agents"
 import type { CatalogueItem, ConsentRequest, McpGrant } from "@envoyos/api/Mcp"
-import type { definition as Definition } from "@envoyos/protocol/Agents"
-import type { activity, client, session } from "@envoyos/protocol/Mcp"
+import type { Definition } from "@envoyos/protocol/Agents"
+import type { Activity, Client, Session } from "@envoyos/protocol/Mcp"
 import { AgentId, AgentRunId, BindingId } from "@envoyos/sdk/Identifiers"
 
 import type { Cast, CastAgent } from "../cast.ts"
@@ -51,10 +51,10 @@ export type ConsentRecord = typeof ConsentRequest.Type & { readonly request: str
  */
 export interface McpSlice {
   readonly catalogue: ReadonlyArray<typeof CatalogueItem.Type>
-  readonly clients: ReadonlyArray<typeof client.Type>
+  readonly clients: ReadonlyArray<typeof Client.Type>
   readonly grants: ReadonlyArray<typeof McpGrant.Type>
-  readonly sessions: ReadonlyArray<typeof session.Type>
-  readonly history: ReadonlyArray<typeof activity.Type>
+  readonly sessions: ReadonlyArray<typeof Session.Type>
+  readonly history: ReadonlyArray<typeof Activity.Type>
   readonly requests: ReadonlyArray<ConsentRecord>
 }
 
@@ -214,7 +214,7 @@ const clientCounts = { fresh: 0, setup: 0, household: 2, heavy: 20 } as const
  * @category constructors
  * @since 0.0.1
  */
-export const makeClient = (id: string, name: string, app: string, now: number): typeof client.Type => ({
+export const makeClient = (id: string, name: string, app: string, now: number): typeof Client.Type => ({
   id,
   name,
   clientId: name.toLowerCase().replaceAll(" ", "-"),

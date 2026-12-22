@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { budget } from "@envoyos/protocol/ai/Budgets"
+import type { Budget } from "@envoyos/protocol/ai/Budgets"
 
 import { humanize } from "../../../lib/humanize.ts"
 import { providerLabel } from "../../../lib/providers.ts"
@@ -109,7 +109,7 @@ export function usageLabel(dimension: string, value: string) {
  * @category presentation
  * @since 0.0.1
  */
-export function budgetScope(policy: typeof budget.Type, app = policy.app) {
+export function budgetScope(policy: typeof Budget.Type, app = policy.app) {
   return [
     app ?? "All applications",
     ...dimensions.slice(1).flatMap((key) => policy[key] ? [key + " " + usageLabel(key, String(policy[key]))] : [])

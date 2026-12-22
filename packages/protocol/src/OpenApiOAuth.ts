@@ -6,7 +6,7 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { importApi } from "./OpenApi.ts"
+import { ImportApi } from "./OpenApi.ts"
 
 /**
  * Only accept canonical HTTPS URLs. Embedded OAuth parameters could override the reviewed request.
@@ -52,7 +52,7 @@ const scopes = Schema.Array(Schema.String.check(Schema.isPattern(/^[\x21\x23-\x5
  * @stability unstable
  * @since 0.0.1
  */
-export const discovery = Schema.Struct({
+export const Discovery = Schema.Struct({
   origin: url,
   issuer: url,
   authorization: url,
@@ -67,8 +67,8 @@ export const discovery = Schema.Struct({
  * @stability unstable
  * @since 0.0.1
  */
-export const providerSetup = Schema.Struct({
-  ...discovery.fields,
+export const ProviderSetup = Schema.Struct({
+  ...Discovery.fields,
   callback: url,
   registration: url,
   metadata: Schema.Boolean,
@@ -85,9 +85,9 @@ export const providerSetup = Schema.Struct({
  * @stability unstable
  * @since 0.0.1
  */
-export const apiConsent = Schema.Struct({
-  source: importApi,
-  discovery,
+export const ApiConsent = Schema.Struct({
+  source: ImportApi,
+  discovery: Discovery,
   callback: url,
   scopes,
   mode: Schema.Literals(["saved", "metadata", "register", "manual"]),
@@ -102,7 +102,7 @@ export const apiConsent = Schema.Struct({
  * @stability unstable
  * @since 0.0.1
  */
-export const apiSignIn = Schema.Union([apiConsent, Schema.Struct({ reconnect: Uuid })])
+export const ApiSignIn = Schema.Union([ApiConsent, Schema.Struct({ reconnect: Uuid })])
 
 /**
  * The client metadata document an imported API reads from the client ID URL (draft OAuth Client ID Metadata

@@ -8,7 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import type { rename } from "@envoyos/protocol/Integrations"
+import type { Rename } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
@@ -46,7 +46,7 @@ export const list = Effect.fn("Accounts.list")(function*(owner: OwnerId, id?: st
  * @since 0.0.1
  */
 export const label = Effect.fn("Accounts.rename")(
-  function*(principal: Principal, id: string, request: typeof rename.Type) {
+  function*(principal: Principal, id: string, request: typeof Rename.Type) {
     const db = yield* Database
 
     return yield* db.transaction((tx) => Effect.gen(function*() {

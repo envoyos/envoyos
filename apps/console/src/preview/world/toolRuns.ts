@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { invocation } from "@envoyos/protocol/Integrations"
-import { importApi, type Route } from "@envoyos/protocol/OpenApi"
-import { apiSignIn, discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOAuth"
+import { Invocation } from "@envoyos/protocol/Integrations"
+import { ImportApi, type Route } from "@envoyos/protocol/OpenApi"
+import { ApiSignIn, Discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { BindingId } from "@envoyos/sdk/Identifiers"
@@ -45,7 +45,7 @@ export const builtIn = (name: string) => definitions.find((item) => item.name ==
  */
 export type ToolFixtures = Record<"accounts" | "bindings" | "executions" | "integrations", Array<DisplayRecord>>
 
-type Step = { app: string; target: string; account: string; request: typeof invocation.Type }
+type Step = { app: string; target: string; account: string; request: typeof Invocation.Type }
 
 /** @internal */
 export function toolRuns(fixtures: ToolFixtures) {
@@ -90,7 +90,7 @@ export function toolRuns(fixtures: ToolFixtures) {
   }
 
   function check(row: DisplayRecord) {
-    const request = Schema.decodeUnknownSync(invocation)(row)
+    const request = Schema.decodeUnknownSync(Invocation)(row)
     const grant = binding(request.binding)
     const account = findAccount(grant?.connection)
     const tool = fixtures.integrations.find((item) => item.name === request.operation)
@@ -207,7 +207,7 @@ export function toolRuns(fixtures: ToolFixtures) {
     change(action: string, row: DisplayRecord): Effect.Effect<unknown, unknown> | undefined {
       if (action === "discoverApi") {
         return Effect.try(() => {
-          const input = Schema.decodeUnknownSync(discovery)(row)
+          const input = Schema.decodeUnknownSync(Discovery)(row)
           const manual = !!(input.authorization || input.token)
           const issuer = input.issuer || URL.parse(input.authorization)?.origin || input.origin
           const authorization = manual ? input.authorization : issuer + "/authorize"
@@ -237,7 +237,7 @@ export function toolRuns(fixtures: ToolFixtures) {
       }
       if (action === "importOpenApi" || action === "authorizeApi") {
         return Effect.try(() => {
-          const consent = action === "authorizeApi" ? Schema.decodeUnknownSync(apiSignIn)(row) : undefined
+          const consent = action === "authorizeApi" ? Schema.decodeUnknownSync(ApiSignIn)(row) : undefined
           if (consent && "reconnect" in consent) {
             const account = findAccount(consent.reconnect)
             const stored = targets.get(consent.reconnect)
@@ -255,7 +255,7 @@ export function toolRuns(fixtures: ToolFixtures) {
             for (const route of stored) if (!routes.has(route.id)) addRoute(route)
             return { id: account.id }
           }
-          const input = consent?.source ?? Schema.decodeUnknownSync(importApi)(row)
+          const input = consent?.source ?? Schema.decodeUnknownSync(ImportApi)(row)
           const selected = Result.getOrThrow(selectRoutes(input, !!consent))
           if (
             consent && selected.routes.some((r) => r.oauth?.required.some((scope) => !consent.scopes.includes(scope)))

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { records } from "@envoyos/protocol/Telemetry"
+import { Records } from "@envoyos/protocol/Telemetry"
 import { Schema } from "effect"
 
 /**
@@ -12,8 +12,8 @@ import { Schema } from "effect"
  * @category models
  * @since 0.0.1
  */
-export type Signal = typeof records.Type["rows"][number] & {
-  readonly source: typeof records.Type["source"]
+export type Signal = typeof Records.Type["rows"][number] & {
+  readonly source: typeof Records.Type["source"]
   readonly id: string
 }
 
@@ -36,8 +36,8 @@ export interface Signals {
  * @since 0.0.1
  */
 export const SignalRow = Schema.Struct({
-  ...records.fields.rows.value.fields,
-  source: records.fields.source,
+  ...Records.fields.rows.value.fields,
+  source: Records.fields.source,
   id: Schema.String
 })
 

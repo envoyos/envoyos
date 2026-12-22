@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { journalResolution, runJournal, runStatus, workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
+import { JobStatus, JournalResolution, RunJournal, workerPolicy, WorkerStatus } from "@envoyos/protocol/Workflows"
 import { RunId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -30,7 +30,7 @@ const run = Schema.Struct({
   app: Schema.String,
   job: Schema.String,
   version: Schema.Int,
-  status: runStatus,
+  status: JobStatus,
   journaled: Schema.Boolean,
   created: Schema.Int,
   updated: Schema.Int,
@@ -51,7 +51,7 @@ const progress = Schema.Struct({
   run: RunId,
   sequence: Schema.Int,
   at: Schema.Int,
-  state: runStatus,
+  state: JobStatus,
   detail: Schema.String,
   actor: Schema.String,
   progress: Schema.Int
@@ -141,7 +141,7 @@ export const applicationRuns = (app: string) =>
 export const execution = HttpApiGroup.make("execution").add(
   HttpApiEndpoint.get("policies", "/system/worker-policies", {
     error,
-    success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: workerStatus }))
+    success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: WorkerStatus }))
   }).annotate(OpenApi.Summary, "List worker policies for each job"),
   HttpApiEndpoint.post("policy", "/system/worker-policies/:id", {
     params,
@@ -167,14 +167,14 @@ export const execution = HttpApiGroup.make("execution").add(
     OpenApi.Summary,
     "Read one run"
   ),
-  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params: runParams, error, success: runJournal })
+  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params: runParams, error, success: RunJournal })
     .annotate(
       OpenApi.Summary,
       "Read a run's journal"
     ),
   HttpApiEndpoint.post("resolveJournal", "/system/runs/:id/resolve", {
     params: runParams,
-    payload: journalResolution,
+    payload: JournalResolution,
     error,
     success: Schema.Void
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Resolve a run's journal conflict"),

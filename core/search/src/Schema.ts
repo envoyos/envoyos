@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, oneOf } from "@envoyos/database/Columns"
-import { embeddingDimension } from "@envoyos/protocol/ai/Profiles"
+import { EmbeddingDimension } from "@envoyos/protocol/ai/Profiles"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -72,7 +72,7 @@ export const documents = searchSchema.table("documents", {
  * @category constants
  * @since 0.0.1
  */
-export const dimensions = embeddingDimension.literals
+export const dimensions = EmbeddingDimension.literals
 
 /**
  * Who registered an embedding model: platform search, or a knowledge index keyed by its configuration digest.

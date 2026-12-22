@@ -7,7 +7,7 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { profile, providers } from "./Profiles.ts"
+import { Profile, Provider } from "./Profiles.ts"
 
 /**
  * Provider secrets are written once and returned as vault references.
@@ -16,8 +16,8 @@ import { profile, providers } from "./Profiles.ts"
  * @category schemas
  * @since 0.0.1
  */
-export const secret = Schema.Struct({
-  provider: providers,
+export const Secret = Schema.Struct({
+  provider: Provider,
   key: Schema.Redacted(Schema.NonEmptyString.check(Schema.isMaxLength(4096)))
 })
 
@@ -28,9 +28,9 @@ export const secret = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const connection = Schema.Struct({
+export const Connection = Schema.Struct({
   id: Uuid,
-  provider: providers,
+  provider: Provider,
   name: Schema.NonEmptyString,
   createdAt: Schema.optionalKey(Schema.NullOr(Schema.Int)),
   rotatedAt: Schema.optionalKey(Schema.NullOr(Schema.Int)),
@@ -45,8 +45,8 @@ export const connection = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const newConnection = Schema.Struct({
-  ...secret.fields,
+export const NewConnection = Schema.Struct({
+  ...Secret.fields,
   name: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(80))
 })
 
@@ -57,7 +57,7 @@ export const newConnection = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const changeConnection = Schema.Union([secret, Schema.Struct({ provider: providers, enabled: Schema.Boolean })])
+export const ChangeConnection = Schema.Union([Secret, Schema.Struct({ provider: Provider, enabled: Schema.Boolean })])
 
 /**
  * A single vault write can bind multiple roles without returning key material.
@@ -65,7 +65,7 @@ export const changeConnection = Schema.Union([secret, Schema.Struct({ provider: 
  * @category schemas
  * @since 0.0.1
  */
-export const modelSetup = Schema.Struct({
-  secret,
-  profiles: Schema.Array(profile).check(Schema.isMinLength(1), Schema.isMaxLength(2))
+export const ModelSetup = Schema.Struct({
+  secret: Secret,
+  profiles: Schema.Array(Profile).check(Schema.isMinLength(1), Schema.isMaxLength(2))
 })

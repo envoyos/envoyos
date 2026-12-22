@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import type { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
@@ -84,7 +84,7 @@ export const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
  * @category queries
  * @since 0.0.1
  */
-export const consentRequestAtom = Atom.family((request: typeof mcpRegistration.Type["request"]) =>
+export const consentRequestAtom = Atom.family((request: typeof McpRegistration.Type["request"]) =>
   EnvoyosApiClient.query("mcp", "request", { params: { request } }).pipe(Atom.setIdleTTL(0))
 )
 
@@ -95,8 +95,8 @@ export const consentRequestAtom = Atom.family((request: typeof mcpRegistration.T
  * @since 0.0.1
  */
 export type Consent =
-  | { readonly decision: "approve"; readonly registration: typeof mcpRegistration.Type }
-  | { readonly decision: "deny"; readonly request: typeof mcpRegistration.Type["request"] }
+  | { readonly decision: "approve"; readonly registration: typeof McpRegistration.Type }
+  | { readonly decision: "deny"; readonly request: typeof McpRegistration.Type["request"] }
 
 /**
  * Approve or deny a client authorization request. Resolves with the client's redirect. Approval adds a client and

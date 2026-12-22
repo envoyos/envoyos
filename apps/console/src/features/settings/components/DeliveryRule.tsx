@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { channelKind } from "@envoyos/protocol/Notifications"
+import { ChannelKind } from "@envoyos/protocol/Notifications"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -170,7 +170,7 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                 <fieldset className="min-w-0">
                   <legend className="mb-2">Channels</legend>
                   <div className="flex flex-wrap gap-1.5">
-                    {channelKind.literals.map((kind) => {
+                    {ChannelKind.literals.map((kind) => {
                       const enabled = field.state.value.includes(kind)
 
                       return (

@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { definition as event } from "@envoyos/events/Events"
 import { audit } from "@envoyos/identity/Contract"
 import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
-import type { configure, definition } from "@envoyos/protocol/Agents"
+import type { Configure, Definition } from "@envoyos/protocol/Agents"
 import { AgentId } from "@envoyos/sdk/Identifiers"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
 import { and, eq } from "drizzle-orm"
@@ -54,7 +54,7 @@ export const children = Effect.fnUntraced(function*(
   tx: Transaction,
   principal: Principal,
   app: string,
-  policy: typeof definition.Type,
+  policy: typeof Definition.Type,
   grants: ReadonlyArray<Grant>
 ) {
   const selected = yield* Effect.forEach(policy.children ?? [], (child) => Effect.gen(function*() {
@@ -83,7 +83,7 @@ export const children = Effect.fnUntraced(function*(
  * @category operations
  * @since 0.0.1
  */
-export const save = Effect.fn("Agents.save")(function*(principal: Principal, request: typeof configure.Type) {
+export const save = Effect.fn("Agents.save")(function*(principal: Principal, request: typeof Configure.Type) {
   yield* fresh(principal)
 
   const { app, definition: policy, previous } = request

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { observation } from "@envoyos/protocol/BrowserTelemetry"
+import { Observation } from "@envoyos/protocol/BrowserTelemetry"
 import { Effect, FiberSet, identity, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
@@ -13,7 +13,7 @@ import { aggregate } from "./Histogram.ts"
 import { observePerformance } from "./Performance.ts"
 import type { Samples } from "./Requests.ts"
 
-const valid = Schema.is(observation)
+const valid = Schema.is(Observation)
 
 /**
  * Install once per app scope. Request durations come from `requests`, which the app's API client records into with
@@ -34,7 +34,7 @@ export const install = Effect.fnUntraced(function*<E>(
   const run = yield* FiberSet.makeRuntime<never, void, never>()
   const listeners = new AbortController()
   const { signal } = listeners
-  const pending: Array<typeof observation.Type> = []
+  const pending: Array<typeof Observation.Type> = []
   let ready = false
   let csrf: string | undefined
   let busy = false
@@ -43,7 +43,7 @@ export const install = Effect.fnUntraced(function*<E>(
   let resume = 0
 
   const send = Effect.fnUntraced(
-    function*(proof: string | undefined, events: Array<typeof observation.Type>) {
+    function*(proof: string | undefined, events: Array<typeof Observation.Type>) {
       const request = HttpClientRequest.post(base.href.replace(/\/$/, "") + "/telemetry/browser").pipe(
         proof ? HttpClientRequest.setHeader("x-csrf", proof) : identity,
         HttpClientRequest.bodyJsonUnsafe({ revision, events })
@@ -82,7 +82,7 @@ export const install = Effect.fnUntraced(function*<E>(
     )
   }
 
-  function emit(event: typeof observation.Type) {
+  function emit(event: typeof Observation.Type) {
     if (disabled || signal.aborted) return
 
     if (pending.length >= 32 || !valid(event)) {

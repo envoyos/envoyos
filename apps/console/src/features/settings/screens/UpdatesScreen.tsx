@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { installation, releaseAction } from "@envoyos/protocol/Installation"
+import type { Installation, ReleaseAction } from "@envoyos/protocol/Installation"
 import { origins } from "@envoyos/react/Branding"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -40,7 +40,7 @@ import { installationAtom, requestRelease } from "../atoms/installation.ts"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"
 import { UpdatesSkeleton } from "../components/SettingsSkeleton.tsx"
 
-type Change = typeof releaseAction.Type
+type Change = typeof ReleaseAction.Type
 
 interface Review {
   change: Change
@@ -49,7 +49,7 @@ interface Review {
   confirm: string
 }
 
-function Release({ status }: { status: typeof installation.Type }) {
+function Release({ status }: { status: typeof Installation.Type }) {
   const format = useFormat()
   const { notify } = useScreen()
   const loading = useAtomValue(installationAtom).waiting

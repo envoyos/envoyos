@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { window } from "@envoyos/protocol/Telemetry"
+import type { TimeWindow } from "@envoyos/protocol/Telemetry"
 import { Effect, Result } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -15,7 +15,7 @@ import { sampleAtom } from "./samples.ts"
 import { fromSources } from "./sources.ts"
 import { tracesAtom } from "./traces.ts"
 
-function workspaceAtom(since: typeof window.Type) {
+function workspaceAtom(since: typeof TimeWindow.Type) {
   const overview = sampleAtom("overview", since)
   const workflows = sampleAtom("workflows", since)
   const traces = tracesAtom({ since, mode: "all" })
@@ -50,7 +50,7 @@ function workspaceAtom(since: typeof window.Type) {
   )
 }
 
-function appAtom(since: typeof window.Type, app: string) {
+function appAtom(since: typeof TimeWindow.Type, app: string) {
   const traces = tracesAtom({ since, app, mode: "all" })
   const logs = logsAtom({ since, app })
   const totals = sampleAtom("applications", since)
@@ -78,7 +78,7 @@ function appAtom(since: typeof window.Type, app: string) {
   )
 }
 
-const metricsFamily = Atom.family((since: typeof window.Type) =>
+const metricsFamily = Atom.family((since: typeof TimeWindow.Type) =>
   Atom.family((app: string) => app ? appAtom(since, app) : workspaceAtom(since))
 )
 
@@ -89,6 +89,6 @@ const metricsFamily = Atom.family((since: typeof window.Type) =>
  * @category queries
  * @since 0.0.1
  */
-export function metricsAtom(since: typeof window.Type, app: string | undefined) {
+export function metricsAtom(since: typeof TimeWindow.Type, app: string | undefined) {
   return metricsFamily(since)(app ?? "")
 }

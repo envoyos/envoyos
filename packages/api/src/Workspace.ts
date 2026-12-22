@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { embeddingDimension, privacy } from "@envoyos/protocol/ai/Profiles"
-import { installation, releaseAction } from "@envoyos/protocol/Installation"
+import { EmbeddingDimension, Privacy } from "@envoyos/protocol/ai/Profiles"
+import { Installation, ReleaseAction } from "@envoyos/protocol/Installation"
 import { retentionCategories, RetentionPolicy } from "@envoyos/protocol/Retention"
 import { Budget, FreshSignInRequired, Malformed } from "@envoyos/sdk/Errors"
 import { JobStatus } from "@envoyos/sdk/Jobs"
@@ -117,8 +117,8 @@ export const SearchModel = Schema.Struct({
   profile: Schema.String,
   provider: Schema.String,
   model: Schema.String,
-  dimension: embeddingDimension,
-  privacy,
+  dimension: EmbeddingDimension,
+  privacy: Privacy,
   created: Schema.Int,
   activated: Schema.NullOr(Schema.Int),
   documents: Schema.Int,
@@ -165,14 +165,14 @@ export const CacheStatistics = Schema.Struct({
  * @since 0.0.1
  */
 export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").add(
-  HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(installation) }).annotate(
+  HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(Installation) }).annotate(
     OpenApi.Summary,
     "Read the current installation"
   ),
   HttpApiEndpoint.post("requestChange", "/system/installation", {
     error: [...error, FreshSignInRequired],
-    payload: releaseAction,
-    success: installation
+    payload: ReleaseAction,
+    success: Installation
   }).annotate(OpenApi.Summary, "Request a release change for the installation"),
   HttpApiEndpoint.get("infrastructure", "/system/infrastructure/providers", {
     error,
@@ -250,7 +250,7 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
   ),
   HttpApiEndpoint.post("addModel", "/system/search/models", {
     error: [...error, Budget, Malformed],
-    payload: Schema.Struct({ privacy }),
+    payload: Schema.Struct({ privacy: Privacy }),
     success: Schema.Array(SearchModel)
   }).middleware(FreshSignIn).annotate(
     OpenApi.Summary,

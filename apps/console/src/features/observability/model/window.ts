@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { window } from "@envoyos/protocol/Telemetry"
+import type { TimeWindow } from "@envoyos/protocol/Telemetry"
 
-const labels: Record<typeof window.Type, string> = {
+const labels: Record<typeof TimeWindow.Type, string> = {
   "5m": "the last 5 minutes",
   "15m": "the last 15 minutes",
   "1h": "the last hour",
@@ -19,6 +19,6 @@ const labels: Record<typeof window.Type, string> = {
  * @category presentation
  * @since 0.0.1
  */
-export function windowLabel(since: typeof window.Type): string {
+export function windowLabel(since: typeof TimeWindow.Type): string {
   return labels[since]
 }

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { journalResolution, runJournal } from "@envoyos/protocol/Workflows"
+import type { JournalResolution, RunJournal as JournalRecord } from "@envoyos/protocol/Workflows"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -23,9 +23,9 @@ import { journalActions } from "../model/runActions.ts"
 import { stepStateKinds } from "../model/statusKinds.ts"
 import { ActionConfirm } from "./ActionConfirm.tsx"
 
-type Journal = typeof runJournal.Type
+type Journal = typeof JournalRecord.Type
 
-type Decision = typeof journalResolution.Type["decision"]
+type Decision = typeof JournalResolution.Type["decision"]
 
 const sample = (run: Run): Journal => ({
   generation: run.generation,

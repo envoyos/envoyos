@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { signedTools } from "@envoyos/protocol/Integrations"
+import { SignedTools } from "@envoyos/protocol/Integrations"
 import { Schema } from "effect"
 
 /**
@@ -13,7 +13,7 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export const ToolReleaseForm = Schema.Struct({
-  release: Schema.fromJsonString(signedTools).annotate({
+  release: Schema.fromJsonString(SignedTools).annotate({
     message: "Paste the output of envoyos app sign-tools."
   })
 })

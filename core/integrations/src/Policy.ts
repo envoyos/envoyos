@@ -6,7 +6,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import type { Transaction } from "@envoyos/database/Database"
-import type { bindingPolicy } from "@envoyos/protocol/Integrations"
+import type { BindingPolicy } from "@envoyos/protocol/Integrations"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -102,7 +102,7 @@ export const addressed: ReadonlySet<string> = new Set([
  */
 export const permittedInput = Effect.fnUntraced(function*(
   operation: Operation,
-  policy: typeof bindingPolicy.Type,
+  policy: typeof BindingPolicy.Type,
   request: Schema.JsonObject
 ) {
   const input = yield* validate(operation, request)

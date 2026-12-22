@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { releaseAction } from "@envoyos/protocol/Installation"
+import { ReleaseAction } from "@envoyos/protocol/Installation"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
 import {
@@ -52,7 +52,7 @@ export const tick = Effect.gen(function*() {
 
     const { payload, inode } = request
 
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(releaseAction))(payload).pipe(
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ReleaseAction))(payload).pipe(
       Effect.mapError(() =>
         new HostStateInvalid({ message: "The control request is not a known host action.", file: requestFile })
       ),

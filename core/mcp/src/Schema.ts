@@ -6,7 +6,7 @@
  */
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { bindings } from "@envoyos/integrations/Schema"
-import { mcpRegistration } from "@envoyos/protocol/Mcp"
+import { McpRegistration } from "@envoyos/protocol/Mcp"
 import type { BindingId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
@@ -31,8 +31,8 @@ export const clients = mcp.table("clients", {
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
   name: text().notNull(),
-  scopes: jsonb().$type<typeof mcpRegistration.Type.scopes>().notNull(),
-  discovery: text({ enum: mcpRegistration.fields.discovery.literals }).notNull(),
+  scopes: jsonb().$type<typeof McpRegistration.Type.scopes>().notNull(),
+  discovery: text({ enum: McpRegistration.fields.discovery.literals }).notNull(),
   audience: text().notNull(),
   clientId: text("client_id").notNull(),
   redirect: text().notNull(),
@@ -52,7 +52,7 @@ export const clients = mcp.table("clients", {
   requests: integer().notNull().default(0)
 }, (table) => [
   index("mcp_owner").on(table.owner),
-  oneOf("clients_discovery", table.discovery, mcpRegistration.fields.discovery.literals)
+  oneOf("clients_discovery", table.discovery, McpRegistration.fields.discovery.literals)
 ])
 
 /**

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { environment, oauthProvider } from "@envoyos/protocol/Integrations"
+import { Environment, OAuthProvider } from "@envoyos/protocol/Integrations"
 import { Config, Context, Effect, Layer, Option, Redacted } from "effect"
 
 const optional = <A>(config: Config.Config<A>) => Config.option(config).pipe(Config.map(Option.getOrUndefined))
@@ -23,7 +23,7 @@ const list = (name: string) =>
  * @category configuration
  * @since 0.0.1
  */
-export const deployment = Config.schema(environment, "ENVIRONMENT").pipe(Config.withDefault("production"))
+export const deployment = Config.schema(Environment, "ENVIRONMENT").pipe(Config.withDefault("production"))
 
 /**
  * One OAuth client: `<PROVIDER>_CLIENT_ID`, `<PROVIDER>_CLIENT_SECRET` and `<PROVIDER>_CLIENT_SCOPES`. Each is
@@ -57,7 +57,7 @@ export class IntegrationsConfig extends Context.Service<IntegrationsConfig, {
   readonly posthogOrigins: ReadonlyArray<string>
   readonly webhookDestinations: ReadonlyArray<string>
   readonly apiClients: Redacted.Redacted<string>
-  readonly oauth: Readonly<Record<typeof oauthProvider.Type, OAuthClient>>
+  readonly oauth: Readonly<Record<typeof OAuthProvider.Type, OAuthClient>>
   readonly githubInstallationId: string | undefined
 }>()("@envoyos/integrations/IntegrationsConfig") {
   static readonly layer = Layer.effect(
@@ -71,7 +71,7 @@ export class IntegrationsConfig extends Context.Service<IntegrationsConfig, {
       const githubInstallationId = yield* optional(Config.String("GITHUB_INSTALLATION_ID"))
 
       const oauth = Object.fromEntries(
-        yield* Effect.forEach(oauthProvider.literals, (provider) =>
+        yield* Effect.forEach(OAuthProvider.literals, (provider) =>
           Effect.gen(function*() {
             const prefix = provider.toUpperCase() + "_CLIENT_"
             const client: OAuthClient = {
@@ -82,7 +82,7 @@ export class IntegrationsConfig extends Context.Service<IntegrationsConfig, {
 
             return [provider, client] as const
           }))
-      ) as Record<typeof oauthProvider.Type, OAuthClient>
+      ) as Record<typeof OAuthProvider.Type, OAuthClient>
 
       return {
         fixtureOrigin: fixtures ? fixtureOrigin : undefined,

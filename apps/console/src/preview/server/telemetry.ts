@@ -9,7 +9,7 @@ import type { telemetry } from "@envoyos/api/Telemetry"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import type { delivery, level, panel, panelSummary, records, search, window } from "@envoyos/protocol/Telemetry"
+import type { Delivery, Level, Panel, PanelSummary, Records, Search, TimeWindow } from "@envoyos/protocol/Telemetry"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -20,7 +20,7 @@ const world = Store.read<World>()
 
 const minute = 60_000
 
-const windows: Record<typeof window.Type, number> = {
+const windows: Record<typeof TimeWindow.Type, number> = {
   "5m": 5 * minute,
   "15m": 15 * minute,
   "1h": 60 * minute,
@@ -36,10 +36,10 @@ const severity: Record<string, number> = { info: 0, warning: 1, error: 2 }
 
 const readRows = (
   current: World,
-  since: typeof window.Type,
+  since: typeof TimeWindow.Type,
   rows: ReadonlyArray<Row>,
   cap = limit
-): typeof records.Type => {
+): typeof Records.Type => {
   const from = current.now - windows[since]
   const within = current.observability.freshness === "empty" ? [] : rows.filter((row) => row.at >= from)
 
@@ -59,9 +59,9 @@ const readRows = (
  * @since 0.0.1
  */
 export const logsOf = (current: World, query: {
-  readonly since?: typeof window.Type | undefined
+  readonly since?: typeof TimeWindow.Type | undefined
   readonly app?: string | undefined
-  readonly level?: typeof level.Type | undefined
+  readonly level?: typeof Level.Type | undefined
   readonly trace?: string | undefined
 }) =>
   readRows(
@@ -83,8 +83,8 @@ const failedTraces = (spans: ReadonlyArray<Row>) =>
  * @since 0.0.1
  */
 export const tracesOf = (current: World, query: {
-  readonly since?: typeof window.Type | undefined
-  readonly mode: typeof search.Type
+  readonly since?: typeof TimeWindow.Type | undefined
+  readonly mode: typeof Search.Type
   readonly app?: string | undefined
 }) => {
   const { spans } = current.observability
@@ -103,7 +103,7 @@ export const tracesOf = (current: World, query: {
  * @category fixtures
  * @since 0.0.1
  */
-export const traceOf = (current: World, id: string, since: typeof window.Type = "15m") => {
+export const traceOf = (current: World, id: string, since: typeof TimeWindow.Type = "15m") => {
   const spans = current.observability.spans.filter((span) => span.trace === id)
   const root = spans.find((span) => span.parent === null)
   const read = readRows(current, since, root ? [root] : [])
@@ -120,9 +120,9 @@ export const traceOf = (current: World, id: string, since: typeof window.Type = 
  */
 export const summaryOf = (
   current: World,
-  name: typeof panel.Type,
-  since: typeof window.Type = "15m"
-): typeof panelSummary.Type => {
+  name: typeof Panel.Type,
+  since: typeof TimeWindow.Type = "15m"
+): typeof PanelSummary.Type => {
   const { freshness, summaries } = current.observability
   const found = summaries.find((summary) => summary.panel === name)
   const from = current.now - windows[since]
@@ -177,7 +177,7 @@ const countsOf = (current: World): Record<string, number> => {
  * @category fixtures
  * @since 0.0.1
  */
-export const deliveryOf = (current: World, since: typeof window.Type = "15m"): typeof delivery.Type => {
+export const deliveryOf = (current: World, since: typeof TimeWindow.Type = "15m"): typeof Delivery.Type => {
   const from = current.now - windows[since]
 
   return {
@@ -203,7 +203,7 @@ const readingsOf = (current: World) => {
   ]))
 }
 
-const summary = (name: typeof panel.Type) => (current: World) => summaryOf(current, name)
+const summary = (name: typeof Panel.Type) => (current: World) => summaryOf(current, name)
 
 /**
  * What each simulated read of `telemetry` serves, built from the world, for the default window and no filters.
@@ -240,7 +240,7 @@ export const telemetryFixtures = {
 } satisfies Testing.Fixtures<typeof telemetry, World>
 
 const panelRead =
-  (name: typeof panel.Type) => ({ query }: { readonly query: { readonly since?: typeof window.Type } }) =>
+  (name: typeof Panel.Type) => ({ query }: { readonly query: { readonly since?: typeof TimeWindow.Type } }) =>
     Effect.map(world, (current) => summaryOf(current, name, query.since))
 
 /**

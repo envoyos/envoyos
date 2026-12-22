@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
-import type { filterRequest } from "@envoyos/protocol/Filters"
+import type { FilterRequest } from "@envoyos/protocol/Filters"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -17,7 +17,7 @@ import { endpointWrite } from "./endpointWrite.ts"
  * @category mutations
  * @since 0.0.1
  */
-export const suggestFilters = EnvoyosApiClient.runtime.fn<typeof filterRequest.Type>()(
+export const suggestFilters = EnvoyosApiClient.runtime.fn<typeof FilterRequest.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 

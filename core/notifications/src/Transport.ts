@@ -6,7 +6,7 @@
  */
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import { outside } from "@envoyos/database/Isolation"
-import type { destination } from "@envoyos/protocol/Notifications"
+import type { Destination } from "@envoyos/protocol/Notifications"
 import { type Cause, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { generateRequestDetails } from "web-push"
@@ -32,7 +32,7 @@ class SendError extends Schema.TaggedError<SendError>()("SendError", {
   cause: Schema.Defect()
 }) {}
 
-const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, message: Message, key: string) {
+const prepare = Effect.fnUntraced(function*(target: typeof Destination.Type, message: Message, key: string) {
   const text = message.link ? message.text + "\n" + message.link : message.text
   const config = yield* NotificationsConfig
   const unconfigured = Effect.logWarning("Notification channel is not configured").pipe(
@@ -147,7 +147,7 @@ const logFailure = (cause: Cause.Cause<unknown>) => Effect.logWarning("Notificat
  * @since 0.0.1
  */
 export const deliver = Effect.fn("Notifications.deliver")(
-  function*(target: typeof destination.Type, message: Message, key: string) {
+  function*(target: typeof Destination.Type, message: Message, key: string) {
     const request = yield* prepare(target, message, key).pipe(Effect.tapCause(logFailure), Effect.option)
 
     if (request._tag === "None" || request.value === undefined) {

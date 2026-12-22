@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Principal } from "@envoyos/integrations/Authority"
-import type { query } from "@envoyos/protocol/Knowledge"
+import type { Query } from "@envoyos/protocol/Knowledge"
 import { search } from "@envoyos/search/Documents"
 import type { Provider, Resolved } from "@envoyos/search/Providers"
 import { Effect } from "effect"
@@ -25,7 +25,7 @@ export const retrieve = Effect.fn("Knowledge.retrieve")(
     actor: Principal,
     app: string,
     sources: ReadonlyArray<Provider>,
-    request: typeof query.Type,
+    request: typeof Query.Type,
     privateOnly = false
   ) {
     if (!actor.apps.includes(app)) return yield* reject("Denied")

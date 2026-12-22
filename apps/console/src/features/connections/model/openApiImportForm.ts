@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { importApi } from "@envoyos/protocol/OpenApi"
+import { ImportApi } from "@envoyos/protocol/OpenApi"
 import { Redacted, Schema, SchemaGetter } from "effect"
 
 /**
@@ -63,7 +63,7 @@ export const openApiImportForm = (selection: OpenApiSelection, keyed: boolean) =
       )
     )
   }).pipe(
-    Schema.decodeTo(importApi, {
+    Schema.decodeTo(ImportApi, {
       decode: SchemaGetter.transform((values) => ({
         document: selection.document,
         server: selection.server,

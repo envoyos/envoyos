@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { bindingPolicy } from "@envoyos/protocol/Integrations"
+import type { BindingPolicy } from "@envoyos/protocol/Integrations"
 import {
   DatePicker,
   DatePickerClear,
@@ -70,7 +70,7 @@ function expiryText(enabled: boolean, day: string | null, minutes: number) {
  * @since 0.0.1
  */
 export function BindingLimits({ policy, destinations, field, onExpiry, expiryError }: {
-  policy: typeof bindingPolicy.Type | undefined
+  policy: typeof BindingPolicy.Type | undefined
   destinations: boolean
   field: (name: LimitName, render: (field: LimitField) => ReactNode) => ReactNode
   onExpiry: (expiresAt: string) => void

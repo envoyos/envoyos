@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { errorType } from "@envoyos/protocol/BrowserTelemetry"
+import { ErrorType } from "@envoyos/protocol/BrowserTelemetry"
 import { Cause, Clock, Context, Effect, Fiber, Layer, Metric, Option, Queue, Result, Schema, Stream } from "effect"
 
 import { TelemetryConfig } from "../TelemetryConfig.ts"
@@ -92,7 +92,7 @@ export class ErrorReporter extends Context.Service<ErrorReporter, Effect.Success
   static layer = (revision: string) => Layer.effect(ErrorReporter, make(revision))
 }
 
-const isKnown = Schema.is(errorType)
+const isKnown = Schema.is(ErrorType)
 
 /**
  * Report one defect per unhandled cause. Expected errors and cancellations carry no exception payload.

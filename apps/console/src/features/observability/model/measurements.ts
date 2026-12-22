@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { panelSummary, window } from "@envoyos/protocol/Telemetry"
+import type { PanelSummary, TimeWindow } from "@envoyos/protocol/Telemetry"
 import type { Format } from "@envoyos/ui/format"
 
 import { display } from "../../../lib/displayValue.ts"
@@ -20,8 +20,8 @@ import { windowLabel } from "./window.ts"
 export interface Reading {
   readonly name: string
   readonly value: number | null
-  readonly freshness: typeof panelSummary.Type["freshness"]
-  readonly scope?: typeof panelSummary.Type["scope"] | undefined
+  readonly freshness: typeof PanelSummary.Type["freshness"]
+  readonly scope?: typeof PanelSummary.Type["scope"] | undefined
   readonly unit?: "ms" | undefined
   readonly operation?: string | undefined
 }
@@ -70,7 +70,7 @@ export function measurementValue(key: string, value: unknown, format: Format) {
  */
 export function measurementScope(
   row: { readonly scope?: unknown; readonly panel?: unknown; readonly name?: unknown },
-  since: typeof window.Type
+  since: typeof TimeWindow.Type
 ) {
   if (row.scope === "process") {
     return row.panel === "infrastructure" && row.name !== "cpu_seconds" ? "API process" : "Since API startup"

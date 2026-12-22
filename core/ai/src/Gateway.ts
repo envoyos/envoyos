@@ -33,7 +33,7 @@ export const chargeStatus = (error: AIError) =>
       ? "unresolved" as const
       : "uncharged" as const)
 
-type Emit = (chunk: typeof Generation.chunk.Type) => Effect.Effect<void>
+type Emit = (chunk: typeof Generation.Chunk.Type) => Effect.Effect<void>
 
 // The provider may already have billed, so a ledger failure here must never read as a safe `Unavailable`.
 const settle = (...input: Parameters<typeof finish>) =>
@@ -190,13 +190,14 @@ const batched = (input: GatewayRequest, profile: Profile, inputs: ReadonlyArray<
 const run = Effect.fn("AI.generate")(function*(
   principal: Principal,
   app: string,
-  request: typeof Generation.request.Type,
+  request: typeof Generation.GenerationRequest.Type,
   source: Attribution,
   emit?: Emit
 ) {
-  const input = yield* Schema.decodeUnknownEffect(Generation.request, { onExcessProperty: "error" })(request).pipe(
-    Effect.mapError(() => reject("Invalid"))
-  )
+  const input = yield* Schema.decodeUnknownEffect(Generation.GenerationRequest, { onExcessProperty: "error" })(request)
+    .pipe(
+      Effect.mapError(() => reject("Invalid"))
+    )
 
   const candidates = yield* resolve(principal, app, input, Boolean(emit), source.pinnedProfile, source.requireRole)
   const checks = yield* validators(input)
@@ -234,7 +235,7 @@ const run = Effect.fn("AI.generate")(function*(
 export const estimate = Effect.fn("AI.estimate")(function*(
   principal: Principal,
   app: string,
-  input: typeof Generation.request.Type,
+  input: typeof Generation.GenerationRequest.Type,
   source: Attribution = {}
 ) {
   const [profile] = yield* resolve(principal, app, input, false, source.pinnedProfile, source.requireRole)
@@ -260,10 +261,10 @@ export const estimate = Effect.fn("AI.estimate")(function*(
 export const generate = (
   principal: Principal,
   app: string,
-  request: typeof Generation.request.Type,
+  request: typeof Generation.GenerationRequest.Type,
   source: Attribution = {}
 ): Effect.Effect<
-  typeof Generation.result.Type,
+  typeof Generation.Generation.Type,
   AIError,
   Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
 > => run(principal, app, request, source)
@@ -281,10 +282,10 @@ export const generate = (
 export const embed: (
   principal: Principal,
   app: string,
-  request: typeof Embeddings.embeddingRequest.Type,
+  request: typeof Embeddings.EmbeddingRequest.Type,
   source?: Attribution
 ) => Effect.Effect<
-  typeof Embeddings.embeddingResult.Type,
+  typeof Embeddings.EmbeddingResult.Type,
   AIError,
   Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
 > = Effect.fn(
@@ -293,10 +294,10 @@ export const embed: (
   function*(
     principal: Principal,
     app: string,
-    request: typeof Embeddings.embeddingRequest.Type,
+    request: typeof Embeddings.EmbeddingRequest.Type,
     source: Attribution = {}
   ) {
-    const { inputs, ...fields } = yield* Schema.decodeUnknownEffect(Embeddings.embeddingRequest, {
+    const { inputs, ...fields } = yield* Schema.decodeUnknownEffect(Embeddings.EmbeddingRequest, {
       onExcessProperty: "error"
     })(request).pipe(Effect.mapError(() => reject("Invalid")))
 
@@ -352,11 +353,11 @@ export const embed: (
 export const stream = (
   principal: Principal,
   app: string,
-  request: typeof Generation.request.Type,
+  request: typeof Generation.GenerationRequest.Type,
   source: Attribution = {}
 ) =>
   Stream.callback<
-    typeof Generation.chunk.Type,
+    typeof Generation.Chunk.Type,
     never,
     Database | Credentials | HttpClient.HttpClient | AIConfig | IntegrationsConfig
   >(

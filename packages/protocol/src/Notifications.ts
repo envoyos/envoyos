@@ -21,7 +21,7 @@ const minute = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 }))
  * @category schemas
  * @since 0.0.1
  */
-export const notification = Schema.Struct({
+export const Notification = Schema.Struct({
   app: key,
   platform: Schema.optionalKey(Schema.Literal(true)),
   category: key,
@@ -45,7 +45,7 @@ export const notification = Schema.Struct({
  * @category models
  * @since 0.0.1
  */
-export type Notification = typeof notification.Type
+export type Notification = typeof Notification.Type
 
 /**
  * Supported direct delivery adapters.
@@ -54,7 +54,7 @@ export type Notification = typeof notification.Type
  * @category schemas
  * @since 0.0.1
  */
-export const channelKind = Schema.Literals(["email", "telegram", "push", "sms"])
+export const ChannelKind = Schema.Literals(["email", "telegram", "push", "sms"])
 
 /**
  * A registered delivery method.
@@ -63,7 +63,7 @@ export const channelKind = Schema.Literals(["email", "telegram", "push", "sms"])
  * @category models
  * @since 0.0.1
  */
-export type ChannelKind = typeof channelKind.Type
+export type ChannelKind = typeof ChannelKind.Type
 
 /**
  * Digest times and quiet boundaries use local minutes after midnight.
@@ -72,8 +72,8 @@ export type ChannelKind = typeof channelKind.Type
  * @category schemas
  * @since 0.0.1
  */
-export const rule = Schema.Struct({
-  channels: Schema.Array(channelKind).check(Schema.isMaxLength(4)),
+export const Rule = Schema.Struct({
+  channels: Schema.Array(ChannelKind).check(Schema.isMaxLength(4)),
   timezone: text(100).check(Schema.makeFilter((zone) => Option.isSome(DateTime.zoneMakeNamed(zone)))),
   urgentBypass: Schema.Boolean,
   dailyLimit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 }))),
@@ -95,7 +95,7 @@ export const rule = Schema.Struct({
  * @category models
  * @since 0.0.1
  */
-export type Rule = typeof rule.Type
+export type Rule = typeof Rule.Type
 
 /**
  * A system or application routing override. Null removes a saved rule.
@@ -104,10 +104,10 @@ export type Rule = typeof rule.Type
  * @category schemas
  * @since 0.0.1
  */
-export const preference = Schema.Struct({
+export const Preference = Schema.Struct({
   app: Schema.Union([key, Schema.Literal("*")]),
   category: Schema.Union([key, Schema.Literal("*")]),
-  rule: Schema.NullOr(rule)
+  rule: Schema.NullOr(Rule)
 })
 
 /**
@@ -117,7 +117,7 @@ export const preference = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const mailbox = text(254).check(Schema.isPattern(/^[a-zA-Z0-9._+%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/))
+export const Mailbox = text(254).check(Schema.isPattern(/^[a-zA-Z0-9._+%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/))
 
 /**
  * A browser's subscription includes its public key and shared authentication secret.
@@ -126,7 +126,7 @@ export const mailbox = text(254).check(Schema.isPattern(/^[a-zA-Z0-9._+%-]+@[a-z
  * @category schemas
  * @since 0.0.1
  */
-export const pushDestination = Schema.Struct({
+export const PushDestination = Schema.Struct({
   kind: Schema.Literal("push"),
   device: key,
   endpoint: text(2048).check(
@@ -147,14 +147,14 @@ export const pushDestination = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const destination = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("email"), address: mailbox }),
+export const Destination = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("email"), address: Mailbox }),
   Schema.Struct({ kind: Schema.Literal("sms"), phone: Schema.String.check(Schema.isPattern(/^\+[1-9][0-9]{7,14}$/)) }),
   Schema.Struct({
     kind: Schema.Literal("telegram"),
     chat: Schema.String.check(Schema.isPattern(/^-?[1-9][0-9]{0,18}$/))
   }),
-  pushDestination
+  PushDestination
 ])
 
 /**
@@ -164,15 +164,15 @@ export const destination = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const destinationRegistration = Schema.Struct({
+export const DestinationRegistration = Schema.Struct({
   label: text(80),
   destination: Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("email"), address: mailbox }),
+    Schema.Struct({ kind: Schema.Literal("email"), address: Mailbox }),
     Schema.Struct({
       kind: Schema.Literal("sms"),
       phone: Schema.String.check(Schema.isPattern(/^\+[1-9][0-9]{7,14}$/))
     }),
-    pushDestination
+    PushDestination
   ])
 })
 
@@ -183,4 +183,4 @@ export const destinationRegistration = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const verificationCode = Schema.String.check(Schema.isPattern(/^[0-9]{8}$/))
+export const VerificationCode = Schema.String.check(Schema.isPattern(/^[0-9]{8}$/))

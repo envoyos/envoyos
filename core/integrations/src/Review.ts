@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { invocation } from "@envoyos/protocol/Integrations"
+import { Invocation } from "@envoyos/protocol/Integrations"
 import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -74,7 +74,7 @@ export const stored = Effect.fnUntraced(
           key.id,
           "approval",
           id,
-          (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+          (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(Invocation))(Redacted.value(value))
         )
       )
 

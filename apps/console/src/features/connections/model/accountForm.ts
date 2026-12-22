@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { authorize, posthog, tokenConnection, type tokenProvider } from "@envoyos/protocol/Integrations"
+import { Authorize, PostHog, TokenConnection, type TokenProvider } from "@envoyos/protocol/Integrations"
 import { Redacted, Schema, SchemaGetter } from "effect"
 
 const label = Schema.String.check(
@@ -46,9 +46,9 @@ const empty: AccountFormValues = { label: "", secret: "", origin: "", operations
  * @category schemas
  * @since 0.0.1
  */
-export const tokenAccountForm = (provider: typeof tokenProvider.Type, reconnect?: string) =>
+export const tokenAccountForm = (provider: typeof TokenProvider.Type, reconnect?: string) =>
   Schema.Struct({ ...AccountFormValues.fields, label, secret }).pipe(
-    Schema.decodeTo(tokenConnection, {
+    Schema.decodeTo(TokenConnection, {
       decode: SchemaGetter.transform((values) => ({
         provider,
         label: values.label.trim(),
@@ -76,7 +76,7 @@ export const posthogForm = (reconnect?: string) =>
       )
     )
   }).pipe(
-    Schema.decodeTo(posthog, {
+    Schema.decodeTo(PostHog, {
       decode: SchemaGetter.transform((values) => ({
         label: values.label.trim(),
         origin: values.origin.trim(),
@@ -94,7 +94,7 @@ export const posthogForm = (reconnect?: string) =>
  * @since 0.0.1
  */
 export const oauthAccountForm = (
-  provider: typeof authorize.Type["provider"],
+  provider: typeof Authorize.Type["provider"],
   options: { readonly reconnect?: string | undefined; readonly required?: ReadonlyArray<string> | undefined }
 ) =>
   Schema.Struct({
@@ -107,7 +107,7 @@ export const oauthAccountForm = (
       )
     )
   }).pipe(
-    Schema.decodeTo(authorize, {
+    Schema.decodeTo(Authorize, {
       decode: SchemaGetter.transform((values) => ({
         ...provider && { provider },
         label: values.label.trim(),

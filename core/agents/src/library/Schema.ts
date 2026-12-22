@@ -6,8 +6,8 @@
  */
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import { environment } from "@envoyos/protocol/Integrations"
-import { instruction, type memory } from "@envoyos/protocol/Library"
+import { Environment } from "@envoyos/protocol/Integrations"
+import { Instruction, type Memory } from "@envoyos/protocol/Library"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -24,7 +24,7 @@ const scope = () => ({
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  environment: text().$type<typeof environment.Type>().notNull(),
+  environment: text().$type<typeof Environment.Type>().notNull(),
   revision: integer().notNull(),
   updated: epochMillis().notNull()
 })
@@ -38,14 +38,14 @@ const scope = () => ({
  */
 export const instructions = library.table("instructions", {
   ...scope(),
-  kind: text({ enum: instruction.fields.kind.literals }).notNull(),
+  kind: text({ enum: Instruction.fields.kind.literals }).notNull(),
   name: text().notNull(),
   current: boolean().notNull(),
-  definition: jsonb().$type<typeof instruction.Type>().notNull()
+  definition: jsonb().$type<typeof Instruction.Type>().notNull()
 }, (row) => [
   uniqueIndex("instruction_revision").on(row.owner, row.environment, row.kind, row.name, row.revision),
-  oneOf("instructions_environment", row.environment, environment.literals),
-  oneOf("instructions_kind", row.kind, instruction.fields.kind.literals)
+  oneOf("instructions_environment", row.environment, Environment.literals),
+  oneOf("instructions_kind", row.kind, Instruction.fields.kind.literals)
 ])
 
 /**
@@ -62,9 +62,9 @@ export const memories = library.table("memories", {
   reference: uuid().notNull().references(() => vault.id),
   confirmed: boolean().notNull(),
   expires: epochMillis(),
-  metadata: jsonb().$type<Omit<typeof memory.Type, "content" | "revision" | "id">>().notNull()
+  metadata: jsonb().$type<Omit<typeof Memory.Type, "content" | "revision" | "id">>().notNull()
 }, (row) => [
   index("memory_scope").on(row.owner, row.environment, row.app),
   index("memories_reference").on(row.reference),
-  oneOf("memories_environment", row.environment, environment.literals)
+  oneOf("memories_environment", row.environment, Environment.literals)
 ])

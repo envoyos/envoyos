@@ -25,7 +25,7 @@ export const endpoint = Effect.succeed("https://api.anthropic.com/v1")
  * @category constructors
  * @since 0.0.1
  */
-export function build(profile: Profile, input: typeof Generation.request.Type, stream: boolean) {
+export function build(profile: Profile, input: typeof Generation.GenerationRequest.Type, stream: boolean) {
   const { prompt, media, schema } = input
   const content = media ?
     [

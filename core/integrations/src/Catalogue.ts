@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { oauthProvider, tokenProvider } from "@envoyos/protocol/Integrations"
+import { OAuthProvider, TokenProvider } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -29,8 +29,8 @@ export const providers = [
     id,
     authentication: [
       ...id === "workspace" ? ["owner"] : [],
-      ...oauthProvider.literals.some((name) => name === id) ? ["oauth2"] : [],
-      ...tokenProvider.literals.some((name) => name === id) ? ["api-token"] : [],
+      ...OAuthProvider.literals.some((name) => name === id) ? ["oauth2"] : [],
+      ...TokenProvider.literals.some((name) => name === id) ? ["api-token"] : [],
       ...id === "posthog" ? ["personal-api-key"] : []
     ],
     targets: adapter.kinds

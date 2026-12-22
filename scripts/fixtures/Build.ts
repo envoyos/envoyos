@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { browserRevision } from "@envoyos/protocol/BrowserTelemetry"
+import { BrowserRevision } from "@envoyos/protocol/BrowserTelemetry"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
 import { build } from "vite"
 
@@ -30,7 +30,7 @@ export const buildFixtures = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { dirname, join } = yield* Path.Path
   const revision = yield* Config.schema(
-    browserRevision,
+    BrowserRevision,
     "REVISION"
   ).pipe(Config.withDefault("development"))
 

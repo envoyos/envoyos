@@ -12,7 +12,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const designRequest = Schema.Struct({
+export const DesignRequest = Schema.Struct({
   key: Uuid,
   question: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(600))
 })
@@ -43,7 +43,7 @@ export const parts = [
  * @category schemas
  * @since 0.0.1
  */
-export const designResult = Schema.Struct({
+export const DesignResult = Schema.Struct({
   title: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(64)),
   blocks: Schema.Array(Schema.Struct({
     kind: Schema.Literals(parts),

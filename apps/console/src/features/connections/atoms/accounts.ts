@@ -5,9 +5,9 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { type authorize, consentOrigins, type posthog, type tokenConnection } from "@envoyos/protocol/Integrations"
-import type { importApi } from "@envoyos/protocol/OpenApi"
-import type { apiSignIn, discovery } from "@envoyos/protocol/OpenApiOAuth"
+import { type Authorize, consentOrigins, type PostHog, type TokenConnection } from "@envoyos/protocol/Integrations"
+import type { ImportApi } from "@envoyos/protocol/OpenApi"
+import type { ApiSignIn, Discovery } from "@envoyos/protocol/OpenApiOAuth"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -47,7 +47,7 @@ export const registrationsAtom = EnvoyosApiClient.query("integrations", "registr
  * @category writes
  * @since 0.0.1
  */
-export const oauthConsent = EnvoyosApiClient.runtime.fn<typeof authorize.Type>()(
+export const oauthConsent = EnvoyosApiClient.runtime.fn<typeof Authorize.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
     const { url } = yield* client.integrations.oauth({ payload }).pipe(endpointWrite([]))
@@ -63,7 +63,7 @@ export const oauthConsent = EnvoyosApiClient.runtime.fn<typeof authorize.Type>()
  * @category writes
  * @since 0.0.1
  */
-export const saveToken = EnvoyosApiClient.runtime.fn<typeof tokenConnection.Type>()(
+export const saveToken = EnvoyosApiClient.runtime.fn<typeof TokenConnection.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -80,7 +80,7 @@ export const saveToken = EnvoyosApiClient.runtime.fn<typeof tokenConnection.Type
  * @category writes
  * @since 0.0.1
  */
-export const connectPosthog = EnvoyosApiClient.runtime.fn<typeof posthog.Type>()(
+export const connectPosthog = EnvoyosApiClient.runtime.fn<typeof PostHog.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -149,7 +149,7 @@ export const disconnectAccount = Atom.family((id: string) =>
  * @category writes
  * @since 0.0.1
  */
-export const importOpenApi = EnvoyosApiClient.runtime.fn<typeof importApi.Type>()(
+export const importOpenApi = EnvoyosApiClient.runtime.fn<typeof ImportApi.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -165,7 +165,7 @@ export const importOpenApi = EnvoyosApiClient.runtime.fn<typeof importApi.Type>(
  * @category writes
  * @since 0.0.1
  */
-export const discoverApi = EnvoyosApiClient.runtime.fn<typeof discovery.Type>()(
+export const discoverApi = EnvoyosApiClient.runtime.fn<typeof Discovery.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -181,7 +181,7 @@ export const discoverApi = EnvoyosApiClient.runtime.fn<typeof discovery.Type>()(
  * @since 0.0.1
  */
 export interface ApiSignInRequest {
-  readonly signIn: typeof apiSignIn.Type
+  readonly signIn: typeof ApiSignIn.Type
   readonly reviewed?: string | undefined
 }
 

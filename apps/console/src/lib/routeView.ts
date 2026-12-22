@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { application, traceId } from "@envoyos/protocol/Telemetry"
+import { Application, traceId } from "@envoyos/protocol/Telemetry"
 import { installation } from "@envoyos/react/Branding"
 import { Option, Schema } from "effect"
 
@@ -84,7 +84,7 @@ export function parseRoute(current: string, page: Page) {
     since,
     ...(definition.apps && (!single || apps.length === 1) && apps.length &&
         apps.every((value) =>
-          Schema.is(application)(value) || single && Schema.is(Schema.String.check(Schema.isUUID()))(value)
+          Schema.is(Application)(value) || single && Schema.is(Schema.String.check(Schema.isUUID()))(value)
         )
       ? { app: apps.join(",") }
       : {}),

@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { embeddingDimension, privacy } from "@envoyos/protocol/ai/Profiles"
+import type { EmbeddingDimension, Privacy } from "@envoyos/protocol/ai/Profiles"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Context, type Effect, Schema } from "effect"
 
@@ -30,7 +30,7 @@ export class EmbeddingError extends Schema.TaggedError<EmbeddingError>()("Embedd
  * @since 0.0.1
  */
 export interface EmbeddingRequest {
-  readonly privacy: typeof privacy.Type
+  readonly privacy: typeof Privacy.Type
   readonly inputs: ReadonlyArray<string>
   readonly key: string
   readonly trace: string
@@ -45,7 +45,7 @@ export interface EmbeddingRequest {
  */
 export interface Embedding {
   readonly vectors: ReadonlyArray<ReadonlyArray<number>>
-  readonly dimension: typeof embeddingDimension.Type
+  readonly dimension: typeof EmbeddingDimension.Type
   readonly profile: string
   readonly provider: string
   readonly model: string

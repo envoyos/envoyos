@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import type { Dashboard as Panels } from "@envoyos/sdk/Manifest"
 
 import type { Reading } from "./measurements.ts"
@@ -30,8 +30,8 @@ export interface AppTraffic {
   readonly app: string
   readonly requests: number | undefined
   readonly errors: number | undefined
-  readonly scope: typeof panelSummary.Type["scope"] | undefined
-  readonly freshness: typeof panelSummary.Type["freshness"]
+  readonly scope: typeof PanelSummary.Type["scope"] | undefined
+  readonly freshness: typeof PanelSummary.Type["freshness"]
 }
 
 /**
@@ -107,7 +107,7 @@ export function appMetrics(
   app: string,
   traces: Signals | undefined,
   logs: Signals | undefined,
-  totals: Pick<typeof panelSummary.Type, "values" | "scope" | "freshness"> | undefined,
+  totals: Pick<typeof PanelSummary.Type, "values" | "scope" | "freshness"> | undefined,
   dashboard: Dashboard = app === "system" ? systemDashboard : []
 ): AppDashboard {
   const apps = app.split(",")

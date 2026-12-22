@@ -3,7 +3,7 @@
  */
 import { assert, it } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
-import { releaseAction } from "@envoyos/protocol/Installation"
+import { ReleaseAction } from "@envoyos/protocol/Installation"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { Branding } from "@envoyos/sdk/Branding"
@@ -92,7 +92,7 @@ it("rejects conflicting ownership even if one app is disabled", () => {
 })
 
 it("keeps public documents and manifests scoped to enabled applications", () => {
-  assert.isFalse(Schema.is(releaseAction)({ action: "enable", app: "studio" }))
+  assert.isFalse(Schema.is(ReleaseAction)({ action: "enable", app: "studio" }))
   const values = {
     OS_DOMAIN: "example.org",
     STUDIO_NAME: "Social",

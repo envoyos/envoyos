@@ -9,7 +9,7 @@ import { catalogue } from "@envoyos/events/Events"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { type replayAction, signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
+import { type ReplayAction, SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
 import { Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
@@ -38,7 +38,7 @@ export class WebhookError extends Schema.TaggedError<WebhookError>()("WebhookErr
  * @category operations
  * @since 0.0.1
  */
-export const create = Effect.fn("Webhooks.create")(function*(request: typeof webhookRegistration.Type) {
+export const create = Effect.fn("Webhooks.create")(function*(request: typeof WebhookRegistration.Type) {
   const { apps, now } = yield* RequestContext
 
   const actor = yield* CurrentActor
@@ -46,7 +46,7 @@ export const create = Effect.fn("Webhooks.create")(function*(request: typeof web
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
   if (!actor.fresh) return yield* new FreshSignInRequired()
-  if (!Schema.is(webhookRegistration)(request) || new Set(request.events).size !== request.events.length) {
+  if (!Schema.is(WebhookRegistration)(request) || new Set(request.events).size !== request.events.length) {
     return yield* new WebhookError({ reason: "Invalid" })
   }
 
@@ -122,7 +122,7 @@ export const change = Effect.fn("Webhooks.change")(
     if (!endpoint) return yield* new WebhookError({ reason: "Missing" })
 
     if ("key" in request) {
-      if (!Schema.is(signingKey)(request.key)) return yield* new WebhookError({ reason: "Invalid" })
+      if (!Schema.is(SigningKey)(request.key)) return yield* new WebhookError({ reason: "Invalid" })
 
       const credential = yield* (yield* Credentials).store("webhooks", id, Redacted.make(request.key))
 
@@ -227,7 +227,7 @@ export const history = Effect.fn("Webhooks.history")(function*(id: string) {
  * @category operations
  * @since 0.0.1
  */
-export const replay = Effect.fn("Webhooks.replay")(function*(id: string, action: typeof replayAction.Type) {
+export const replay = Effect.fn("Webhooks.replay")(function*(id: string, action: typeof ReplayAction.Type) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const { apps, now } = yield* RequestContext

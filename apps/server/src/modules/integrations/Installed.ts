@@ -10,7 +10,7 @@ import { list } from "@envoyos/integrations/Bindings"
 import { resume } from "@envoyos/integrations/executions/Approvals"
 import { invoke, preview } from "@envoyos/integrations/executions/Invoke"
 import { requestSetup } from "@envoyos/integrations/Setup"
-import { invocation } from "@envoyos/protocol/Integrations"
+import { Invocation } from "@envoyos/protocol/Integrations"
 import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
@@ -72,12 +72,12 @@ export const connections = Effect.fn("Installed.connections")(
       )
       return { receipt: { id, state, reason }, data, next }
     }
-    if (Schema.is(Schema.Struct({ preview: invocation }))(payload)) {
+    if (Schema.is(Schema.Struct({ preview: Invocation }))(payload)) {
       if (payload.preview.binding !== resource) return yield* reject("Denied")
       return yield* preview(principal, app, payload.preview)
     }
 
-    const request = yield* Schema.decodeUnknownEffect(invocation, { onExcessProperty: "error" })(payload)
+    const request = yield* Schema.decodeUnknownEffect(Invocation, { onExcessProperty: "error" })(payload)
       .pipe(Effect.mapError(() => reject("Invalid")))
 
     if (request.binding !== resource) return yield* reject("Denied")

@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { budget } from "@envoyos/protocol/ai/Budgets"
-import { type profile, supports, workloads } from "@envoyos/protocol/ai/Profiles"
+import type { Budget } from "@envoyos/protocol/ai/Budgets"
+import { type Profile, supports, workloads } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -28,7 +28,7 @@ import { type DeclaredRole, roleTitle } from "../model/roles.ts"
 import { ModelTest } from "./ModelTest.tsx"
 
 // A profile option: its provider, name and model, or "Unassigned" for the empty choice.
-function profileOption(profiles: ReadonlyArray<typeof profile.Type>, id: string) {
+function profileOption(profiles: ReadonlyArray<typeof Profile.Type>, id: string) {
   const item = profiles.find((candidate) => candidate.name === id)
   if (!item) return id || "Unassigned"
 
@@ -52,8 +52,8 @@ export function Assignment(
     app: string
     role: string
     declaration?: DeclaredRole | undefined
-    budgets?: ReadonlyArray<typeof budget.Type> | undefined
-    profiles: ReadonlyArray<typeof profile.Type>
+    budgets?: ReadonlyArray<typeof Budget.Type> | undefined
+    profiles: ReadonlyArray<typeof Profile.Type>
     draft?: { taken: ReadonlySet<string>; cancel: () => void }
   }
 ) {

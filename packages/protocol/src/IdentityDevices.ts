@@ -161,12 +161,12 @@ export const Rotated = Schema.Struct({ id: DeviceId, expires: Schema.NullOr(Sche
  * @since 0.0.1
  */
 export const TerminalOptions = Schema.Struct({
-  app: Schema.optionalKey(Telemetry.application),
-  since: Schema.optionalKey(Telemetry.window),
-  level: Schema.optionalKey(Telemetry.level),
-  mode: Schema.optionalKey(Telemetry.search),
+  app: Schema.optionalKey(Telemetry.Application),
+  since: Schema.optionalKey(Telemetry.TimeWindow),
+  level: Schema.optionalKey(Telemetry.Level),
+  mode: Schema.optionalKey(Telemetry.Search),
   id: Schema.optionalKey(Telemetry.traceId),
-  panel: Schema.optionalKey(Telemetry.panel)
+  panel: Schema.optionalKey(Telemetry.Panel)
 })
 
 /**
@@ -285,20 +285,20 @@ const terminalSnapshot = Schema.Union([
     })
   ),
   snapshot("backup", Schema.Record(Schema.String, Schema.Number)),
-  snapshot("logs", Telemetry.records.fields.rows),
-  snapshot("traces", Telemetry.records),
-  snapshot("trace", Telemetry.records),
-  snapshot("metrics", Telemetry.panelSummary),
+  snapshot("logs", Telemetry.Records.fields.rows),
+  snapshot("traces", Telemetry.Records),
+  snapshot("trace", Telemetry.Records),
+  snapshot("metrics", Telemetry.PanelSummary),
   snapshot("telemetry", Schema.Struct({ provider: Schema.Literals(["local", "axiom"]) })),
-  snapshot("providers", Schema.Array(Connections.connection)),
+  snapshot("providers", Schema.Array(Connections.Connection)),
   snapshot(
     "models",
     rows({
-      ...Profiles.profile.mapFields(Struct.pick(["name", "model", "provider", "revision", "enabled", "modes"])).fields,
-      roles: Profiles.profile.fields.roles.schema
+      ...Profiles.Profile.mapFields(Struct.pick(["name", "model", "provider", "revision", "enabled", "modes"])).fields,
+      roles: Profiles.Profile.fields.roles.schema
     })
   ),
-  snapshot("budgets", rows({ id: Uuid, ...Budgets.budget.fields })),
+  snapshot("budgets", rows({ id: Uuid, ...Budgets.Budget.fields })),
   snapshot("usage", Schema.Array(AIBudgets.CostRow)),
   snapshot("agents", rows({ id: Uuid, revision: Schema.Int, app: Schema.String, created: time })),
   snapshot(

@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { oauthProvider } from "@envoyos/protocol/Integrations"
+import type { OAuthProvider } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
 import type { Setup } from "@envoyos/sdk/Connections"
 import { BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
@@ -119,7 +119,7 @@ const day = 24 * hour
 
 const callbackOrigin = "https://api.envoyos.example"
 
-const oauthProviders: ReadonlyArray<typeof oauthProvider.Type> = [
+const oauthProviders: ReadonlyArray<typeof OAuthProvider.Type> = [
   "google",
   "github",
   "vercel",

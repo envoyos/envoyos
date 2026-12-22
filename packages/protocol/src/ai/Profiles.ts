@@ -11,33 +11,17 @@ import { Schema, Struct } from "effect"
 
 import { modelName } from "../Identifiers.ts"
 
+export { Privacy, Provider } from "@envoyos/sdk/Intelligence"
+
 /**
  * A non-negative count or microdollar amount.
  *
  * @internal
  */
-export const count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000000 }))
+export const Count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000000 }))
 
 /** @internal */
-export const positive = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000000 }))
-
-/**
- * Supported model providers with independent credentials.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const providers = Provider
-
-/**
- * Maximum disclosure authorized by the caller.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const privacy = Privacy
+export const Positive = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000000 }))
 
 /**
  * The requested operation selects a capability before provider routing.
@@ -46,7 +30,7 @@ export const privacy = Privacy
  * @category schemas
  * @since 0.0.1
  */
-export const mode = Schema.Literals(["text", "structured", "embedding", "vision", "transcription", "image", "rerank"])
+export const Mode = Schema.Literals(["text", "structured", "embedding", "vision", "transcription", "image", "rerank"])
 
 /**
  * Vector lengths that search can index. Each size has its own partial HNSW index in the baseline.
@@ -55,20 +39,20 @@ export const mode = Schema.Literals(["text", "structured", "embedding", "vision"
  * @category schemas
  * @since 0.0.1
  */
-export const embeddingDimension = Schema.Literals([384, 768, 1024, 1536])
+export const EmbeddingDimension = Schema.Literals([384, 768, 1024, 1536])
 
 const tokenRates = {
-  input: count,
-  output: count,
-  cached: Schema.optionalKey(count),
-  cacheWrite: Schema.optionalKey(count),
-  reasoning: Schema.optionalKey(count)
+  input: Count,
+  output: Count,
+  cached: Schema.optionalKey(Count),
+  cacheWrite: Schema.optionalKey(Count),
+  reasoning: Schema.optionalKey(Count)
 }
 
 /** @internal */
 export const rates = {
   ...tokenRates,
-  tiers: Schema.optionalKey(Schema.Array(Schema.Struct({ above: positive, ...tokenRates })))
+  tiers: Schema.optionalKey(Schema.Array(Schema.Struct({ above: Positive, ...tokenRates })))
 }
 
 /**
@@ -78,12 +62,12 @@ export const rates = {
  * @category schemas
  * @since 0.0.1
  */
-export const pricing = Schema.Struct({
-  revision: positive,
+export const Pricing = Schema.Struct({
+  revision: Positive,
   expiresAt: Schema.optionalKey(Schema.Int),
   ...rates,
-  tool: Schema.optionalKey(count),
-  fixed: Schema.optionalKey(count)
+  tool: Schema.optionalKey(Count),
+  fixed: Schema.optionalKey(Count)
 })
 
 const binding = {
@@ -101,29 +85,29 @@ const binding = {
  * @category schemas
  * @since 0.0.1
  */
-export const profile = Schema.Struct({
+export const Profile = Schema.Struct({
   name: modelName,
   model: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9@][a-zA-Z0-9._:/@~-]{0,190}$/)),
-  provider: providers,
+  provider: Provider,
   connection: Schema.optionalKey(Uuid),
   integration: Schema.optionalKey(Uuid),
   apps: Schema.Array(modelName),
   roles: Schema.optionalKey(Schema.Array(Schema.Struct(binding))),
   aliases: Schema.Array(modelName),
-  modes: Schema.Array(mode),
+  modes: Schema.Array(Mode),
   enabled: Schema.Boolean,
-  privacy: Schema.Array(privacy),
-  context: positive,
-  maxTokens: positive,
+  privacy: Schema.Array(Privacy),
+  context: Positive,
+  maxTokens: Positive,
   streaming: Schema.Boolean,
   tools: Schema.optionalKey(Schema.Boolean),
   temperature: Schema.optionalKey(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
-  priority: Schema.optionalKey(count),
+  priority: Schema.optionalKey(Count),
   timeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 600000 }))),
-  concurrency: Schema.optionalKey(positive),
-  pricing: Schema.optionalKey(pricing),
-  dimension: Schema.optionalKey(embeddingDimension),
-  revision: Schema.optionalKey(positive)
+  concurrency: Schema.optionalKey(Positive),
+  pricing: Schema.optionalKey(Pricing),
+  dimension: Schema.optionalKey(EmbeddingDimension),
+  revision: Schema.optionalKey(Positive)
 })
 
 /**
@@ -133,7 +117,7 @@ export const profile = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const ModelSummary = profile.mapFields(Struct.pick(["provider", "model", "modes", "context"]))
+export const ModelSummary = Profile.mapFields(Struct.pick(["provider", "model", "modes", "context"]))
 
 /**
  * Named workloads that require more than the default text capability.
@@ -156,7 +140,7 @@ export const workloads = [
  * @category guards
  * @since 0.0.1
  */
-export function supports(config: typeof profile.Type, app: string, role: string) {
+export function supports(config: typeof Profile.Type, app: string, role: string) {
   const required = workloads.find((item) => item.app === app && item.role === role)
 
   if (!required) return true
@@ -178,7 +162,7 @@ export function supports(config: typeof profile.Type, app: string, role: string)
  * @category schemas
  * @since 0.0.1
  */
-export const assignment = Schema.Struct({
+export const Assignment = Schema.Struct({
   ...binding,
   previous: Schema.NullOr(modelName),
   profile: Schema.NullOr(modelName)

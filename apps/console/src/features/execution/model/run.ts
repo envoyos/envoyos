@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { runStatus } from "@envoyos/protocol/Workflows"
+import { JobStatus } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 
 // Lists render every field the server sends, so a decoded preview row keeps the fields the screen does not name.
@@ -20,7 +20,7 @@ export const Run = Schema.StructWithRest(
     id: Schema.String,
     app: Schema.String,
     job: Schema.String,
-    status: runStatus,
+    status: JobStatus,
     journaled: Schema.Boolean,
     generation: Schema.Number,
     progress: Schema.Number,

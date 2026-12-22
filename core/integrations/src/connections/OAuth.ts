@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { oauthProvider } from "@envoyos/protocol/Integrations"
+import type { OAuthProvider } from "@envoyos/protocol/Integrations"
 import { Effect } from "effect"
 
 import type { Principal } from "../Authority.ts"
@@ -26,7 +26,7 @@ export const connectOAuth = Effect.fn("Accounts.oauth")(
     callback: string,
     state: string,
     code?: string,
-    provider: typeof oauthProvider.Type = "google"
+    provider: typeof OAuthProvider.Type = "google"
   ) {
     const { flow, token, expires, scopes } = yield* OAuth.finish(callback, state, code, provider)
 

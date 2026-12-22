@@ -11,10 +11,10 @@ import * as Embeddings from "@envoyos/protocol/ai/Embeddings"
 import * as ModelGeneration from "@envoyos/protocol/ai/Generation"
 import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import * as AIBudgets from "@envoyos/protocol/AIBudgets"
-import { filterRequest, filterResult } from "@envoyos/protocol/Filters"
+import { FilterRequest, FilterResult } from "@envoyos/protocol/Filters"
 import * as Knowledge from "@envoyos/protocol/Knowledge"
 import * as Library from "@envoyos/protocol/Library"
-import { designRequest, designResult } from "@envoyos/protocol/WidgetDesign"
+import { DesignRequest, DesignResult } from "@envoyos/protocol/WidgetDesign"
 import { Budget, FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema, Struct } from "effect"
@@ -29,7 +29,7 @@ const id = { id: Uuid }
 
 const identified = Schema.Struct(id)
 
-const instructions = Schema.Array(Library.instruction)
+const instructions = Schema.Array(Library.Instruction)
 
 const app = { app: Schema.NonEmptyString }
 
@@ -60,53 +60,53 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  * @since 0.0.1
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(
-  HttpApiEndpoint.post("designWidget", "/system/ai/widget", { payload: designRequest, success: designResult, error })
+  HttpApiEndpoint.post("designWidget", "/system/ai/widget", { payload: DesignRequest, success: DesignResult, error })
     .annotate(OpenApi.Summary, "Design a home widget from a description"),
-  HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: filterRequest, success: filterResult, error })
+  HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: FilterRequest, success: FilterResult, error })
     .annotate(OpenApi.Summary, "Suggest list filters for a question"),
   HttpApiEndpoint.get("localModels", "/system/ai/local-models", {
-    success: Schema.Array(Profiles.profile.fields.model),
+    success: Schema.Array(Profiles.Profile.fields.model),
     error
   }).annotate(OpenApi.Summary, "List models found on the local Ollama server"),
-  HttpApiEndpoint.get("catalog", "/system/ai/catalog", { success: Schema.Array(Catalog.catalogEntry), error }).annotate(
+  HttpApiEndpoint.get("catalog", "/system/ai/catalog", { success: Schema.Array(Catalog.CatalogEntry), error }).annotate(
     OpenApi.Summary,
     "List the model catalog with prices"
   ),
-  HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(Profiles.providers), error })
+  HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(Profiles.Provider), error })
     .annotate(
       OpenApi.Summary,
       "List the supported model providers"
     ),
-  HttpApiEndpoint.get("connections", "/system/ai/connections", { success: Schema.Array(Connections.connection), error })
+  HttpApiEndpoint.get("connections", "/system/ai/connections", { success: Schema.Array(Connections.Connection), error })
     .annotate(OpenApi.Summary, "List the owner's provider keys"),
   HttpApiEndpoint.post("addConnection", "/system/ai/connections/named", {
-    payload: Connections.newConnection,
+    payload: Connections.NewConnection,
     success: identified,
     error
   }).annotate(OpenApi.Summary, "Add a named provider key"),
   HttpApiEndpoint.post("updateConnection", "/system/ai/connections/:id", {
     params: id,
-    payload: Connections.changeConnection,
+    payload: Connections.ChangeConnection,
     success: identified,
     error
   }).annotate(OpenApi.Summary, "Rotate, enable or disable a provider key"),
   HttpApiEndpoint.post("testConnection", "/system/ai/connections/:id/test", {
     params: id,
-    payload: Schema.Struct({ provider: Profiles.providers }),
+    payload: Schema.Struct({ provider: Profiles.Provider }),
     success: Schema.Array(Schema.String),
     error
   }).annotate(OpenApi.Summary, "Test a provider key against its provider"),
   HttpApiEndpoint.post("connect", "/system/ai/connections", {
-    payload: Connections.secret,
+    payload: Connections.Secret,
     success: identified,
     error
   }).annotate(OpenApi.Summary, "Store a provider key"),
   HttpApiEndpoint.post("install", "/system/ai/install", {
-    payload: Connections.modelSetup,
-    success: Schema.Array(Profiles.profile),
+    payload: Connections.ModelSetup,
+    success: Schema.Array(Profiles.Profile),
     error
   }).annotate(OpenApi.Summary, "Store a provider key and set up model profiles"),
-  HttpApiEndpoint.get("profiles", "/system/ai/profiles", { success: Schema.Array(Profiles.profile), error }).annotate(
+  HttpApiEndpoint.get("profiles", "/system/ai/profiles", { success: Schema.Array(Profiles.Profile), error }).annotate(
     OpenApi.Summary,
     "List the configured model profiles"
   ),
@@ -115,8 +115,8 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     "List the available models"
   ),
   HttpApiEndpoint.post("configure", "/system/ai/profiles", {
-    payload: Profiles.profile,
-    success: Profiles.profile,
+    payload: Profiles.Profile,
+    success: Profiles.Profile,
     error
   })
     .annotate(OpenApi.Summary, "Save a model profile"),
@@ -127,21 +127,21 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     error
   }).annotate(OpenApi.Summary, "List the AI roles that applications declare"),
   HttpApiEndpoint.post("assignRole", "/system/ai/roles", {
-    payload: Profiles.assignment,
-    success: Profiles.assignment,
+    payload: Profiles.Assignment,
+    success: Profiles.Assignment,
     error
   })
     .annotate(OpenApi.Summary, "Assign a model profile to an AI role"),
   HttpApiEndpoint.post("removeBudget", "/system/ai/budgets/:id/remove", { params: id, success: identified, error })
     .annotate(OpenApi.Summary, "Remove an AI budget"),
   HttpApiEndpoint.post("budget", "/system/ai/budgets", {
-    payload: Budgets.budget,
+    payload: Budgets.Budget,
     success: AIBudgets.BudgetStatus,
     error
   })
     .annotate(OpenApi.Summary, "Set an AI budget"),
   HttpApiEndpoint.post("settle", "/system/ai/settle", {
-    payload: Budgets.settlement,
+    payload: Budgets.Settlement,
     success: AIBudgets.RequestRecord,
     error
   }).annotate(OpenApi.Summary, "Settle the verified cost of an AI request"),
@@ -162,13 +162,13 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.get("history", "/system/ai/evaluations", { success: Schema.Array(Knowledge.Evaluation), error })
     .annotate(OpenApi.Summary, "List past evaluations"),
   HttpApiEndpoint.post("evaluate", "/system/ai/evaluations", {
-    payload: Knowledge.evaluation,
+    payload: Knowledge.EvaluationRequest,
     success: Knowledge.Evaluation,
     error
   }).annotate(OpenApi.Summary, "Run an evaluation"),
   HttpApiEndpoint.post("index", "/system/ai/index/:app", {
     params: app,
-    payload: Knowledge.index,
+    payload: Knowledge.Index,
     success: Knowledge.IndexResult,
     error
   }).annotate(OpenApi.Summary, "Index an application's documents for search"),
@@ -181,8 +181,8 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     "List published prompts"
   ),
   HttpApiEndpoint.post("publish", "/system/instructions", {
-    payload: Library.instruction,
-    success: Library.instruction,
+    payload: Library.Instruction,
+    success: Library.Instruction,
     error
   }).annotate(OpenApi.Summary, "Publish a skill, prompt or instructions"),
   HttpApiEndpoint.get("memories", "/system/memories", { success: Schema.Array(Library.MemoryRecord), error }).annotate(
@@ -190,13 +190,13 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     "List saved memories"
   ),
   HttpApiEndpoint.post("remember", "/system/memories", {
-    payload: Library.memory,
+    payload: Library.Memory,
     success: Library.MemorySaved,
     error
   }).annotate(OpenApi.Summary, "Save a memory"),
   HttpApiEndpoint.post("change", "/system/memories/:id", {
     params: id,
-    payload: Library.action,
+    payload: Library.Action,
     success: Library.MemoryChanged,
     error
   }).annotate(OpenApi.Summary, "Confirm, pin, unpin or delete a memory")
@@ -213,54 +213,54 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
 export const applicationAI = <const App extends string>(app: App) =>
   HttpApiGroup.make(`ai:${app}`).add(
     HttpApiEndpoint.post("generate", "/ai/generate", {
-      payload: ModelGeneration.request,
-      success: ModelGeneration.result,
+      payload: ModelGeneration.GenerationRequest,
+      success: ModelGeneration.Generation,
       error
     }).annotate(
       OpenApi.Summary,
       "Generate text from a request"
     ),
     HttpApiEndpoint.post("stream", "/ai/stream", {
-      payload: ModelGeneration.request,
-      success: HttpApiSchema.StreamSse({ data: ModelGeneration.chunk, keepAlive: "5 seconds" }),
+      payload: ModelGeneration.GenerationRequest,
+      success: HttpApiSchema.StreamSse({ data: ModelGeneration.Chunk, keepAlive: "5 seconds" }),
       error
     }).annotate(OpenApi.Summary, "Stream generated text as server-sent events"),
     HttpApiEndpoint.post("structured", "/ai/structured", {
-      payload: ModelGeneration.request,
-      success: ModelGeneration.result,
+      payload: ModelGeneration.GenerationRequest,
+      success: ModelGeneration.Generation,
       error
     }).annotate(
       OpenApi.Summary,
       "Generate structured output from a request"
     ),
     HttpApiEndpoint.post("embed", "/ai/embed", {
-      payload: Embeddings.embeddingRequest.mapFields(Struct.omit(["inputs"])).mapFields(
-        Struct.assign({ prompt: Embeddings.embeddingInput })
+      payload: Embeddings.EmbeddingRequest.mapFields(Struct.omit(["inputs"])).mapFields(
+        Struct.assign({ prompt: Embeddings.EmbeddingInput })
       ),
-      success: Embeddings.embeddingResult,
+      success: Embeddings.EmbeddingResult,
       error
     }).annotate(
       OpenApi.Summary,
       "Compute embeddings for the input"
     ),
-    HttpApiEndpoint.post("retrieve", "/ai/retrieve", { payload: Knowledge.query, success: Knowledge.Retrieval, error })
+    HttpApiEndpoint.post("retrieve", "/ai/retrieve", { payload: Knowledge.Query, success: Knowledge.Retrieval, error })
       .annotate(OpenApi.Summary, "Retrieve matching passages from the index"),
     HttpApiEndpoint.post("grounded", "/ai/grounded", {
-      payload: Knowledge.grounded,
+      payload: Knowledge.GroundedRequest,
       success: Knowledge.Grounded,
       error
     }).annotate(OpenApi.Summary, "Answer a question from retrieved passages"),
     HttpApiEndpoint.post("prompt", "/ai/prompt", {
       payload: Schema.Struct({
-        input: ModelGeneration.request,
-        context: Library.selection,
+        input: ModelGeneration.GenerationRequest,
+        context: Library.Selection,
         parameters: Schema.optionalKey(
           Schema.JsonObject.annotate({
             description: "Open by design: checked against the JSON Schema of the prompt the owner published."
           })
         )
       }),
-      success: ModelGeneration.result,
+      success: ModelGeneration.Generation,
       error
     }).annotate(OpenApi.Summary, "Run a published prompt with parameters")
   )

@@ -6,7 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
-import type { bind } from "@envoyos/protocol/Integrations"
+import type { Bind } from "@envoyos/protocol/Integrations"
 import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -131,7 +131,7 @@ export const denySetup = Effect.fn("Setup.deny")(function*(principal: Principal,
  * @internal
  */
 export const authorizeSlot = Effect.fnUntraced(
-  function*(tx: Transaction, principal: Principal, input: typeof bind.Type, provider: string) {
+  function*(tx: Transaction, principal: Principal, input: typeof Bind.Type, provider: string) {
     if (!uuid(input.app)) {
       if (input.setup) return yield* reject("Denied")
       return null

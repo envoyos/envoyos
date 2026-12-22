@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { bindingPolicy, environment } from "@envoyos/protocol/Integrations"
+import { BindingPolicy, Environment } from "@envoyos/protocol/Integrations"
 import { Schema } from "effect"
 
 /**
@@ -18,13 +18,13 @@ export const Binding = Schema.Struct({
   slot: Schema.String,
   provider: Schema.String,
   connection: Schema.String,
-  environment,
+  environment: Environment,
   kind: Schema.String,
   target: Schema.String,
   revision: Schema.Int,
   active: Schema.Boolean,
   operations: Schema.Array(Schema.String),
-  policy: Schema.optionalKey(bindingPolicy),
+  policy: Schema.optionalKey(BindingPolicy),
   allowedOperations: Schema.optionalKey(Schema.Array(Schema.String))
 })
 

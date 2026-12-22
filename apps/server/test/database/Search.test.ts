@@ -197,7 +197,7 @@ const embeddingProfile = (model: string) => ({
   tools: false,
   pricing: { revision: 1, input: 1000000, output: 1000000 },
   dimension: 384
-} as const satisfies typeof Profiles.profile.Type)
+} as const satisfies typeof Profiles.Profile.Type)
 
 // Starts an embedding scenario on an empty index: the fixture receiver, an installation owner it charges, and the
 // search embedder backed by Core AI.

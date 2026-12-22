@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
-import { environment } from "@envoyos/protocol/Integrations"
-import type { EvaluationEntry, index } from "@envoyos/protocol/Knowledge"
+import { Environment } from "@envoyos/protocol/Integrations"
+import type { EvaluationEntry, Index } from "@envoyos/protocol/Knowledge"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
@@ -23,7 +23,7 @@ const scope = () => ({
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  environment: text().$type<typeof environment.Type>().notNull(),
+  environment: text().$type<typeof Environment.Type>().notNull(),
   app: text().notNull(),
   created: epochMillis().notNull()
 })
@@ -39,10 +39,10 @@ export const indexes = knowledge.table("indexes", {
   ...scope(),
   model: text().notNull(),
   active: boolean().notNull(),
-  config: jsonb().$type<typeof index.Type>().notNull()
+  config: jsonb().$type<typeof Index.Type>().notNull()
 }, (row) => [
   uniqueIndex("knowledge_model").on(row.owner, row.environment, row.app, row.model),
-  oneOf("indexes_environment", row.environment, environment.literals)
+  oneOf("indexes_environment", row.environment, Environment.literals)
 ])
 
 /**
@@ -55,4 +55,4 @@ export const indexes = knowledge.table("indexes", {
 export const evaluations = knowledge.table("evaluations", {
   ...scope(),
   report: jsonb().$type<ReadonlyArray<typeof EvaluationEntry.Type>>().notNull()
-}, (row) => [oneOf("evaluations_environment", row.environment, environment.literals)])
+}, (row) => [oneOf("evaluations_environment", row.environment, Environment.literals)])

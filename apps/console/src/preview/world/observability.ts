@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { panel as Panel, panelSummary, records } from "@envoyos/protocol/Telemetry"
+import type { Panel, PanelSummary, Records } from "@envoyos/protocol/Telemetry"
 
 import type { Cast } from "../cast.ts"
 import { previewId, previewTraceId } from "../ids.ts"
@@ -15,7 +15,7 @@ import { previewId, previewTraceId } from "../ids.ts"
  * @category models
  * @since 0.0.1
  */
-export type Row = typeof records.Type["rows"][number]
+export type Row = typeof Records.Type["rows"][number]
 
 /**
  * How fresh the telemetry sources are. `empty` is an install that has reported nothing yet.
@@ -41,8 +41,8 @@ export type Delivery = "healthy" | "degraded" | "failing"
  * @since 0.0.1
  */
 export interface ObservabilitySlice {
-  readonly readings: ReadonlyArray<typeof panelSummary.Type>
-  readonly summaries: ReadonlyArray<typeof panelSummary.Type>
+  readonly readings: ReadonlyArray<typeof PanelSummary.Type>
+  readonly summaries: ReadonlyArray<typeof PanelSummary.Type>
   readonly logs: ReadonlyArray<Row>
   readonly spans: ReadonlyArray<Row>
   readonly faults: ReadonlyArray<Row>

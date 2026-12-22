@@ -10,7 +10,7 @@ import type { Envelope } from "@envoyos/events/Events"
 import { publish } from "@envoyos/events/Outbox"
 import { owner as account } from "@envoyos/identity/passkeys/Schema"
 import { executions } from "@envoyos/integrations/Schema"
-import { type Notification, notification } from "@envoyos/protocol/Notifications"
+import { Notification } from "@envoyos/protocol/Notifications"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { type OwnerId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, count, desc, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
@@ -31,7 +31,7 @@ import { currentBot } from "./TelegramLinks.ts"
  */
 export const send = Effect.fn("Notifications.send")(
   function*(tx: Transaction, owner: OwnerId, input: Notification, parent?: Envelope) {
-    const content = yield* Schema.decodeUnknownEffect(notification, { onExcessProperty: "error" })(input)
+    const content = yield* Schema.decodeUnknownEffect(Notification, { onExcessProperty: "error" })(input)
     const { app, category, dedupe } = content
     const at = yield* Clock.currentTimeMillis
     const groupKey = content.group === undefined ? "single:" + dedupe : "group:" + content.group

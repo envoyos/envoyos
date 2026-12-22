@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { records } from "@envoyos/protocol/Telemetry"
+import type { Records } from "@envoyos/protocol/Telemetry"
 import { Hash } from "effect"
 
 import type { Signal } from "./signal.ts"
@@ -16,7 +16,7 @@ import type { Signal } from "./signal.ts"
  * @since 0.0.1
  */
 export function logRows(
-  items: ReadonlyArray<typeof records.Type["rows"][number] & Pick<Signal, "source">>
+  items: ReadonlyArray<typeof Records.Type["rows"][number] & Pick<Signal, "source">>
 ): ReadonlyArray<Signal> {
   const occurrences = new Map<string, number>()
 

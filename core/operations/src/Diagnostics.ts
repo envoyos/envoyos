@@ -24,9 +24,9 @@ import { interval } from "./Query.ts"
  */
 export const read = Effect.fn("Diagnostics.read")(function*(
   selection: Selection,
-  period: typeof Telemetry.window.Type = "15m"
+  period: typeof Telemetry.TimeWindow.Type = "15m"
 ) {
-  if (selection.kind !== "trace" && selection.app !== undefined && !Schema.is(Telemetry.application)(selection.app)) {
+  if (selection.kind !== "trace" && selection.app !== undefined && !Schema.is(Telemetry.Application)(selection.app)) {
     return yield* reject("Invalid")
   }
 
@@ -47,7 +47,7 @@ export const read = Effect.fn("Diagnostics.read")(function*(
       from,
       to,
       ...history.value.read(selection, from, to)
-    } satisfies typeof Telemetry.records.Type
+    } satisfies typeof Telemetry.Records.Type
   }
 
   const token = config.axiom.readToken
@@ -60,5 +60,5 @@ export const read = Effect.fn("Diagnostics.read")(function*(
     to,
     truncated,
     rows: rows.filter((row) => row.at >= from && row.at <= to)
-  } satisfies typeof Telemetry.records.Type
+  } satisfies typeof Telemetry.Records.Type
 }, outside("telemetry.diagnostics"))

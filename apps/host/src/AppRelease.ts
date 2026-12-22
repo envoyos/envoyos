@@ -5,7 +5,7 @@
  */
 import { Release, SignedRelease, signingBytes, verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { toolRelease } from "@envoyos/protocol/Integrations"
+import { ToolRelease } from "@envoyos/protocol/Integrations"
 import { Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
@@ -137,7 +137,7 @@ export const authorCommands = [
     Effect.fnUntraced(function*({ file, key, output }) {
       const fs = yield* FileSystem.FileSystem
       const release = yield* fs.readFileString(file).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(toolRelease), { onExcessProperty: "error" })),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ToolRelease), { onExcessProperty: "error" })),
         Effect.mapError(() => new HostStateInvalid({ message: "Invalid tool descriptor.", file }))
       )
       const descriptor = JSON.stringify(release)

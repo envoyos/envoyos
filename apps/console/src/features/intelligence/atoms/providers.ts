@@ -5,8 +5,8 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { changeConnection, newConnection } from "@envoyos/protocol/ai/Connections"
-import type { providers } from "@envoyos/protocol/ai/Profiles"
+import type { ChangeConnection, NewConnection } from "@envoyos/protocol/ai/Connections"
+import type { Provider } from "@envoyos/protocol/ai/Profiles"
 import type { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
@@ -30,7 +30,7 @@ export const providersAtom = EnvoyosApiClient.query("intelligence", "connections
  * @category mutations
  * @since 0.0.1
  */
-export const addConnection = EnvoyosApiClient.runtime.fn<typeof newConnection.Type>()(
+export const addConnection = EnvoyosApiClient.runtime.fn<typeof NewConnection.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -45,7 +45,7 @@ export const addConnection = EnvoyosApiClient.runtime.fn<typeof newConnection.Ty
  * @since 0.0.1
  */
 export const updateConnection = Atom.family((id: typeof Uuid.Type) =>
-  EnvoyosApiClient.runtime.fn<typeof changeConnection.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof ChangeConnection.Type>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 
@@ -63,7 +63,7 @@ export const updateConnection = Atom.family((id: typeof Uuid.Type) =>
  * @since 0.0.1
  */
 export const testConnection = Atom.family((id: typeof Uuid.Type) =>
-  EnvoyosApiClient.runtime.fn<typeof providers.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof Provider.Type>()(
     Effect.fnUntraced(function*(provider) {
       const client = yield* EnvoyosApiClient
 

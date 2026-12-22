@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { profile } from "@envoyos/protocol/ai/Profiles"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -62,7 +62,7 @@ function failure(reason: string | undefined, size: number | undefined, format: F
 export function ModelTest({ app, role, model, modes, capped }: {
   app: string
   role: string
-  model: typeof profile.Type
+  model: typeof Profile.Type
   modes: ReadonlyArray<string>
   capped: boolean
 }) {
@@ -92,7 +92,7 @@ export function ModelTest({ app, role, model, modes, capped }: {
 function ModelTestDialog({ app, role, model, mode, close }: {
   app: string
   role: string
-  model: typeof profile.Type
+  model: typeof Profile.Type
   mode: TestMode
   close: () => void
 }) {

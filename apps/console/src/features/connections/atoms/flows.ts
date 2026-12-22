@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { controlFlow as controlPayload, saveFlow as savePayload } from "@envoyos/protocol/Integrations"
+import type { ControlFlow as controlPayload, SaveFlow as savePayload } from "@envoyos/protocol/Integrations"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 

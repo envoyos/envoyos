@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { saveFlow } from "@envoyos/protocol/Integrations"
+import { SaveFlow } from "@envoyos/protocol/Integrations"
 import { Schema, SchemaGetter } from "effect"
 
 const triggers = {
@@ -38,7 +38,7 @@ export const FlowFormValues = Schema.Struct({
   app: Schema.String,
   receipts: Schema.Array(Schema.String),
   schedule: FlowSchedule,
-  onFailure: saveFlow.fields.onFailure,
+  onFailure: SaveFlow.fields.onFailure,
   background: Schema.Boolean
 })
 
@@ -78,12 +78,12 @@ export const flowForm = (id: string) =>
       return new Set(receipts).size === receipts.length || "Each call can be one step only."
     })),
     schedule: FlowSchedule,
-    onFailure: saveFlow.fields.onFailure,
+    onFailure: SaveFlow.fields.onFailure,
     background: Schema.Boolean.check(
       Schema.makeFilter((allowed) => allowed || "Allow these calls to run in the background to save the request.")
     )
   }).pipe(
-    Schema.decodeTo(saveFlow, {
+    Schema.decodeTo(SaveFlow, {
       decode: SchemaGetter.transform((values) => ({
         id,
         name: values.name.trim(),

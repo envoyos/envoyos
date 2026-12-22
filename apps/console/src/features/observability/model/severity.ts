@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { level } from "@envoyos/protocol/Telemetry"
+import type { Level } from "@envoyos/protocol/Telemetry"
 import type { StatusKind } from "@envoyos/ui/status"
 
 /**
@@ -12,7 +12,7 @@ import type { StatusKind } from "@envoyos/ui/status"
  * @category models
  * @since 0.0.1
  */
-export type Severity = typeof level.Type
+export type Severity = typeof Level.Type
 
 /**
  * A log level's kind: errors fail, warnings warn, and information stays neutral.

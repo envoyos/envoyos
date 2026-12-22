@@ -4,10 +4,10 @@
  * @since 0.0.1
  */
 import { CommaList } from "@envoyos/protocol/CommaList"
-import { signingKey, webhookRegistration } from "@envoyos/protocol/Webhooks"
+import { SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
 import { Option, Schema, SchemaGetter } from "effect"
 
-const readKey = Schema.decodeUnknownOption(signingKey)
+const readKey = Schema.decodeUnknownOption(SigningKey)
 
 const key = Schema.String.check(
   Schema.makeFilter((text) =>
@@ -67,7 +67,7 @@ export const WebhookForm = Schema.Struct({
     { path: ["destination"], issue: "Enter an address starting with https://." }
   )
 ).pipe(
-  Schema.decodeTo(webhookRegistration, {
+  Schema.decodeTo(WebhookRegistration, {
     decode: SchemaGetter.transform((values) => {
       const common = {
         label: values.label.trim(),
@@ -97,7 +97,7 @@ export const WebhookForm = Schema.Struct({
  * @since 0.0.1
  */
 export const SigningKeyForm = Schema.Struct({ key }).pipe(
-  Schema.decodeTo(Schema.Struct({ key: signingKey }), {
+  Schema.decodeTo(Schema.Struct({ key: SigningKey }), {
     decode: SchemaGetter.transform(({ key }) => ({ key: key.trim() })),
     encode: SchemaGetter.passthrough()
   })

@@ -5,13 +5,13 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { panel } from "@envoyos/protocol/Telemetry"
+import type { Panel } from "@envoyos/protocol/Telemetry"
 import { Data } from "effect"
 import { Atom } from "effect/reactivity"
 
 import type { View } from "../../../lib/routeView.ts"
 
-class SampleKey extends Data.Class<{ name: typeof panel.Type; since: View["since"] }> {}
+class SampleKey extends Data.Class<{ name: typeof Panel.Type; since: View["since"] }> {}
 
 const samples = Atom.family(({ name, since }: SampleKey) =>
   EnvoyosApiClient.query("telemetry", name, {
@@ -26,6 +26,6 @@ const samples = Atom.family(({ name, since }: SampleKey) =>
  * @category queries
  * @since 0.0.1
  */
-export function sampleAtom(name: typeof panel.Type, since: View["since"]) {
+export function sampleAtom(name: typeof Panel.Type, since: View["since"]) {
   return samples(new SampleKey({ name, since }))
 }

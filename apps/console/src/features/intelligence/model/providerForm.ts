@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { newConnection, secret } from "@envoyos/protocol/ai/Connections"
-import { providers } from "@envoyos/protocol/ai/Profiles"
+import { NewConnection, Secret } from "@envoyos/protocol/ai/Connections"
+import { Provider } from "@envoyos/protocol/ai/Profiles"
 import { Redacted, Schema, SchemaGetter } from "effect"
 
 const name = Schema.String.check(
@@ -13,7 +13,7 @@ const name = Schema.String.check(
 )
 
 // The picker's value arrives as a string. Decoding checks it is a supported provider.
-const provider = Schema.String.pipe(Schema.decodeTo(providers, {
+const provider = Schema.String.pipe(Schema.decodeTo(Provider, {
   decode: SchemaGetter.passthrough({ strict: false }),
   encode: SchemaGetter.passthrough({ strict: false })
 }))
@@ -45,7 +45,7 @@ export const ProviderFormValues = Schema.Struct({ provider, name, key })
  * @since 0.0.1
  */
 export const addProviderForm = ProviderFormValues.pipe(
-  Schema.decodeTo(newConnection, {
+  Schema.decodeTo(NewConnection, {
     decode: SchemaGetter.transform((values) => ({
       provider: values.provider,
       name: values.name.trim(),
@@ -66,7 +66,7 @@ export const addProviderForm = ProviderFormValues.pipe(
  * @since 0.0.1
  */
 export const rotateProviderForm = Schema.Struct({ provider, key }).pipe(
-  Schema.decodeTo(secret, {
+  Schema.decodeTo(Secret, {
     decode: SchemaGetter.transform((values) => ({ provider: values.provider, key: Redacted.make(values.key.trim()) })),
     encode: SchemaGetter.transform((change) => ({ provider: change.provider, key: "" }))
   })

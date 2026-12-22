@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import type { releaseAction } from "@envoyos/protocol/Installation"
+import type { ReleaseAction } from "@envoyos/protocol/Installation"
 import { Conflict } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
@@ -25,7 +25,7 @@ const settingsEvent: Store.Event = { resource: "settings", id: "installation", n
  */
 export const changeRelease = Store.defineAction(
   "platform.release",
-  (world: World, request: typeof releaseAction.Type) => {
+  (world: World, request: typeof ReleaseAction.Type) => {
     const current = world.platform.installation
     if (!current || current.pending) return Result.fail(new Conflict({}))
     // The host applies only the exact signed release the owner reviewed.

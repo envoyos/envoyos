@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { McpGrant } from "@envoyos/api/Mcp"
-import type { client } from "@envoyos/protocol/Mcp"
+import type { Client } from "@envoyos/protocol/Mcp"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { installation } from "@envoyos/react/Branding"
 import { useAtomValue } from "@envoyos/react/Runtime"
@@ -57,7 +57,7 @@ function Review({ request, valid }: { request: string; valid: boolean }) {
   )
 }
 
-function clientRow(item: typeof client.Type, grants: ReadonlyArray<typeof McpGrant.Type>) {
+function clientRow(item: typeof Client.Type, grants: ReadonlyArray<typeof McpGrant.Type>) {
   return {
     ...item,
     lastUse: item.lastUsed,

@@ -9,7 +9,7 @@ import { outbox } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { authority, reject } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/executions/Invoke"
-import { invocation } from "@envoyos/protocol/Integrations"
+import { Invocation } from "@envoyos/protocol/Integrations"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, inArray, lte, min, notExists, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -70,7 +70,7 @@ const advance = Effect.fnUntraced(
             "tool-flow",
             flow.id,
             (value) =>
-              Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(invocation)))(Redacted.value(value))
+              Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Invocation)))(Redacted.value(value))
           )
         )
       }))

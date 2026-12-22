@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
-import type { importApi } from "@envoyos/protocol/OpenApi"
+import type { ImportApi } from "@envoyos/protocol/OpenApi"
 import { inspectApi, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -64,7 +64,7 @@ export function OpenApiDialog(
   const [selected, setSelected] = useState<Array<string>>([])
   const [error, setError] = useState("")
   const [account, setAccount] = useState("")
-  const [oauth, setOauth] = useState<typeof importApi.Type>()
+  const [oauth, setOauth] = useState<typeof ImportApi.Type>()
   const [useOAuth, setUseOAuth] = useState(true)
   const [grant, setGrant] = useState(false)
   // The names the document suggests. `useForm` resets an untouched form to changed defaults on render, so they live

@@ -8,7 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
 import { vault } from "@envoyos/identity/Schema"
-import { oauthProvider } from "@envoyos/protocol/Integrations"
+import { OAuthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -36,7 +36,7 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
     if (!row) return yield* reject("Missing")
     if (row.state === "disconnected") return null
 
-    const remote = row.oauthClient || row.expires !== null && Schema.is(oauthProvider)(row.provider)
+    const remote = row.oauthClient || row.expires !== null && Schema.is(OAuthProvider)(row.provider)
       ? yield* read(tx, principal, row).pipe(Effect.option)
       : undefined
     const now = yield* Clock.currentTimeMillis
@@ -64,7 +64,7 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
       ? yield* ApiClients.revoke(principal, change.oauthClient, remote.value.refresh ?? remote.value.access).pipe(
         Effect.isSuccess
       )
-      : Schema.is(oauthProvider)(change.provider) &&
+      : Schema.is(OAuthProvider)(change.provider) &&
         (yield* OAuth.revoke(
           change.provider,
           change.provider === "github" ? remote.value.access : remote.value.refresh ?? remote.value.access

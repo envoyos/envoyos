@@ -15,10 +15,10 @@ import { OwnerSession } from "./Security.ts"
 // Telemetry reads share the integration failure vocabulary, so a provider refusal reaches the owner as 403.
 const error = [...operationErrors, Forbidden, Reauthorize, Malformed]
 
-const query = { since: Schema.optionalKey(Telemetry.window) }
+const query = { since: Schema.optionalKey(Telemetry.TimeWindow) }
 
-const summary = <const Name extends typeof Telemetry.panel.Type>(name: Name) =>
-  HttpApiEndpoint.get(name, `/system/telemetry/${name}`, { query, success: Telemetry.panelSummary, error })
+const summary = <const Name extends typeof Telemetry.Panel.Type>(name: Name) =>
+  HttpApiEndpoint.get(name, `/system/telemetry/${name}`, { query, success: Telemetry.PanelSummary, error })
 
 /**
  * Each query has a fixed destination and a bounded time range.
@@ -28,13 +28,13 @@ const summary = <const Name extends typeof Telemetry.panel.Type>(name: Name) =>
  * @since 0.0.1
  */
 export const telemetry = HttpApiGroup.make("telemetry").add(
-  HttpApiEndpoint.get("delivery", "/system/telemetry/delivery", { query, success: Telemetry.delivery, error }).annotate(
+  HttpApiEndpoint.get("delivery", "/system/telemetry/delivery", { query, success: Telemetry.Delivery, error }).annotate(
     OpenApi.Summary,
     "Read telemetry destinations and recent delivery faults"
   ),
   HttpApiEndpoint.get("readings", "/system/telemetry/readings", {
-    query: { ...query, panels: Telemetry.panels },
-    success: Telemetry.readings,
+    query: { ...query, panels: Telemetry.Panels },
+    success: Telemetry.Readings,
     error
   }).annotate(OpenApi.Summary, "Read several panel summaries in one request"),
   summary("overview").annotate(OpenApi.Summary, "Summarize the system overview"),
@@ -58,22 +58,22 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
   HttpApiEndpoint.get("logs", "/system/telemetry/logs", {
     query: {
       ...query,
-      app: Schema.optionalKey(Telemetry.application),
-      level: Schema.optionalKey(Telemetry.level),
+      app: Schema.optionalKey(Telemetry.Application),
+      level: Schema.optionalKey(Telemetry.Level),
       trace: Schema.optionalKey(Telemetry.traceId)
     },
-    success: Telemetry.records,
+    success: Telemetry.Records,
     error
   }).annotate(OpenApi.Summary, "Search logs by app, level or trace"),
   HttpApiEndpoint.get("traces", "/system/telemetry/traces", {
-    query: { ...query, mode: Telemetry.search, app: Schema.optionalKey(Telemetry.application) },
-    success: Telemetry.records,
+    query: { ...query, mode: Telemetry.Search, app: Schema.optionalKey(Telemetry.Application) },
+    success: Telemetry.Records,
     error
   }).annotate(OpenApi.Summary, "Search traces by app"),
   HttpApiEndpoint.get("trace", "/system/telemetry/traces/:id", {
     params: { id: Telemetry.traceId },
     query,
-    success: Telemetry.records,
+    success: Telemetry.Records,
     error
   }).annotate(OpenApi.Summary, "Read the spans of one trace")
 ).middleware(OwnerSession)

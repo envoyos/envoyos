@@ -20,7 +20,7 @@ const events = Schema.Array(eventName).check(Schema.isMinLength(1), Schema.isMax
  * @category schemas
  * @since 0.0.1
  */
-export const signingKey = Schema.String.check(Schema.isPattern(/^whsec_[A-Za-z0-9+/]{43}=$/))
+export const SigningKey = Schema.String.check(Schema.isPattern(/^whsec_[A-Za-z0-9+/]{43}=$/))
 
 /**
  * Receiver registrations bind one account. Destinations subscribe to one app's named events.
@@ -29,19 +29,19 @@ export const signingKey = Schema.String.check(Schema.isPattern(/^whsec_[A-Za-z0-
  * @category schemas
  * @since 0.0.1
  */
-export const webhookRegistration = Schema.Union([
+export const WebhookRegistration = Schema.Union([
   Schema.Struct({
     direction: Schema.Literal("incoming"),
     label,
     events,
-    key: signingKey,
+    key: SigningKey,
     connection: Uuid
   }),
   Schema.Struct({
     direction: Schema.Literal("outgoing"),
     label,
     events,
-    key: signingKey,
+    key: SigningKey,
     app: eventName,
     destination: Schema.NonEmptyString.check(Schema.isMaxLength(2048))
   })
@@ -54,7 +54,7 @@ export const webhookRegistration = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const relayEvent = Schema.Struct({
+export const RelayEvent = Schema.Struct({
   type: eventName,
   data: Schema.Record(Schema.String, Schema.Unknown).annotate({
     description: "Open by design: event fields the sender defines. The relay checks the signature before decoding."
@@ -68,4 +68,4 @@ export const relayEvent = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const replayAction = Schema.Literals(["retry", "confirmed", "absent"])
+export const ReplayAction = Schema.Literals(["retry", "confirmed", "absent"])

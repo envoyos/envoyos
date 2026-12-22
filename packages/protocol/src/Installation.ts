@@ -19,7 +19,7 @@ const window = { version, zone: UpdatePolicy.fields.zone, hour: UpdatePolicy.fie
  * @category schemas
  * @since 0.0.1
  */
-export const releaseSchedule = Schema.Struct({ ...window, paused: Schema.Boolean })
+export const ReleaseSchedule = Schema.Struct({ ...window, paused: Schema.Boolean })
 
 /**
  * The host publishes a snapshot without credentials or filesystem paths.
@@ -27,13 +27,13 @@ export const releaseSchedule = Schema.Struct({ ...window, paused: Schema.Boolean
  * @category models
  * @since 0.0.1
  */
-export const releaseStatus = Schema.Struct({
+export const ReleaseStatus = Schema.Struct({
   version,
   available: Schema.NullOr(version),
   approval: Schema.optionalKey(approval),
   rollback: Schema.optionalKey(Schema.Struct({ version, approval, compatible: Schema.Boolean })),
   progress: Schema.optionalKey(Schema.String),
-  scheduled: Schema.optionalKey(Schema.NullOr(releaseSchedule)),
+  scheduled: Schema.optionalKey(Schema.NullOr(ReleaseSchedule)),
   channel: Schema.Literals(["stable", "beta", "rc"]),
   mode: Schema.Literals(["notify", "auto"]),
   checkedAt: Schema.NullOr(Schema.Int),
@@ -48,7 +48,7 @@ export const releaseStatus = Schema.Struct({
  * @category commands
  * @since 0.0.1
  */
-export const releaseAction = Schema.Union([
+export const ReleaseAction = Schema.Union([
   Schema.Struct({ action: Schema.Literal("check") }),
   Schema.Struct({ action: Schema.Literal("schedule"), approval, ...window }),
   Schema.Struct({ action: Schema.Literal("cancel"), version }),
@@ -62,4 +62,4 @@ export const releaseAction = Schema.Union([
  * @category models
  * @since 0.0.1
  */
-export const installation = Schema.Struct({ ...releaseStatus.fields, pending: Schema.Boolean })
+export const Installation = Schema.Struct({ ...ReleaseStatus.fields, pending: Schema.Boolean })

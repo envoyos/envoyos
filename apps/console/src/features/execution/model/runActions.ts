@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { journalResolution, runJournal } from "@envoyos/protocol/Workflows"
+import type { JournalResolution, RunJournal } from "@envoyos/protocol/Workflows"
 
 import type { RecordAction } from "../../../lib/recordAction.ts"
 import type { Run } from "./run.ts"
@@ -30,7 +30,7 @@ export const runActions = {
   }
 } satisfies Record<string, RecordAction<Run>>
 
-type Journal = typeof runJournal.Type
+type Journal = typeof RunJournal.Type
 
 const uncertain = (journal: Journal) => journal.steps.find((step) => step.state === "uncertain")
 
@@ -59,4 +59,4 @@ export const journalActions = {
     danger: true,
     available: (journal) => journal.canCancel && uncertain(journal) !== undefined
   }
-} satisfies Record<typeof journalResolution.Type["decision"], RecordAction<Journal>>
+} satisfies Record<typeof JournalResolution.Type["decision"], RecordAction<Journal>>

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { signedTools } from "@envoyos/protocol/Integrations"
+import type { SignedTools } from "@envoyos/protocol/Integrations"
 import { Effect } from "effect"
 
 const encoder = new TextEncoder()
@@ -20,7 +20,7 @@ export const fingerprint = (value: string | Uint8Array<ArrayBuffer>) =>
     .pipe(Effect.map((hash) => Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")))
 
 /** @internal */
-export const verifyPublisher = Effect.fnUntraced(function*(signed: typeof signedTools.Type) {
+export const verifyPublisher = Effect.fnUntraced(function*(signed: typeof SignedTools.Type) {
   if (encoder.encode(signed.descriptor).length > 65536) return yield* Effect.fail("Invalid length")
 
   const bytes = yield* Effect.try(() => decode(signed.publicKey))

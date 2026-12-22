@@ -10,8 +10,8 @@ import { type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Executions from "@envoyos/integrations/executions/Invoke"
-import type { grant } from "@envoyos/protocol/Agents"
-import type { invocation } from "@envoyos/protocol/Integrations"
+import type { Grant } from "@envoyos/protocol/Agents"
+import type { Invocation } from "@envoyos/protocol/Integrations"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -23,7 +23,7 @@ import { Effect, Schema } from "effect"
  * @category models
  * @since 0.0.1
  */
-export type Grant = typeof grant.Type
+export type Grant = typeof Grant.Type
 
 /**
  * Every selected operation must keep the original target and binding revision.
@@ -124,7 +124,7 @@ export const invoke = Effect.fn("Tools.invoke")(function*(
   principal: Principal,
   app: string,
   grants: ReadonlyArray<Grant>,
-  request: typeof invocation.Type,
+  request: typeof Invocation.Type,
   source: "mcp" | "agent" | "program" = "mcp"
 ) {
   const grant = grants.find((item) =>

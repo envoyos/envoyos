@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { profile } from "@envoyos/protocol/ai/Profiles"
-import { evaluation } from "@envoyos/protocol/Knowledge"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
+import { EvaluationRequest } from "@envoyos/protocol/Knowledge"
 import { Schema, SchemaGetter } from "effect"
 
 import { isMoney, microdollars } from "./spend.ts"
@@ -53,7 +53,7 @@ export const ModelTestValues = Schema.Struct({
 export interface ModelTestContext {
   readonly app: string
   readonly role: string
-  readonly model: typeof profile.Type
+  readonly model: typeof Profile.Type
   readonly mode: TestMode
 }
 
@@ -84,7 +84,7 @@ export const modelTestForm = ({ app, role, model, mode }: ModelTestContext) => {
       !remote || consent || { path: ["consent"], issue: "Authorize the paid test to run it." }
     )
   ).pipe(
-    Schema.decodeTo(evaluation, {
+    Schema.decodeTo(EvaluationRequest, {
       decode: SchemaGetter.transform(({ prompt, amount }) => ({
         app,
         profiles: [role],

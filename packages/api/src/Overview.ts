@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { connection } from "@envoyos/protocol/ai/Connections"
+import { Connection } from "@envoyos/protocol/ai/Connections"
 import { Application } from "@envoyos/protocol/Application"
-import { recoverySummary } from "@envoyos/protocol/Recovery"
+import { RecoverySummary } from "@envoyos/protocol/Recovery"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -25,7 +25,7 @@ import { MemberSession, OwnerSession } from "./Security.ts"
  */
 export class ConsoleShell extends Schema.Opaque<ConsoleShell>()(Schema.Struct({
   unread: Schema.Int,
-  providers: Schema.Array(connection),
+  providers: Schema.Array(Connection),
   applications: Schema.Array(Application),
   installations: Schema.Array(Installed)
 })) {}
@@ -50,7 +50,7 @@ export class DashboardBootstrap extends Schema.Opaque<DashboardBootstrap>()(
  */
 export const OverviewSummary = Schema.Struct({
   spend: Schema.NullOr(Schema.Number),
-  backups: Schema.NullOr(recoverySummary)
+  backups: Schema.NullOr(RecoverySummary)
 })
 
 /**

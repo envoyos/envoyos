@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import type { ChannelKind, Notification, preference, Rule } from "@envoyos/protocol/Notifications"
+import type { ChannelKind, Notification, Preference, Rule } from "@envoyos/protocol/Notifications"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { DateTime, Effect } from "effect"
@@ -20,7 +20,7 @@ import { preferences } from "./Schema.ts"
  * @since 0.0.1
  */
 export const save = Effect.fn("Notifications.savePreferences")(
-  function*(tx: Transaction, owner: OwnerId, input: typeof preference.Type) {
+  function*(tx: Transaction, owner: OwnerId, input: typeof Preference.Type) {
     const { app, category, rule } = input
 
     if (rule === null) {

@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
-import { type authorize, consentOrigins, oauthProvider } from "@envoyos/protocol/Integrations"
+import { type Authorize, consentOrigins, OAuthProvider } from "@envoyos/protocol/Integrations"
 import { and, eq, gt, lt } from "drizzle-orm"
 import { ByteSize, Clock, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
@@ -19,7 +19,7 @@ import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { authorizations, connections } from "../Schema.ts"
 import { operations } from "./Operations.ts"
 
-type Provider = typeof oauthProvider.Type
+type Provider = typeof OAuthProvider.Type
 const routes = {
   google: ["/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://oauth2.googleapis.com/revoke"],
   github: ["/login/oauth/authorize", "https://github.com/login/oauth/access_token", ""],
@@ -50,7 +50,7 @@ export const inventory = Effect.fnUntraced(function*(origin: string) {
   const blank = (value: string | Redacted.Redacted<string> | undefined) =>
     value === undefined || !(typeof value === "string" ? value : Redacted.value(value)).trim()
 
-  return oauthProvider.literals.map((provider) => {
+  return OAuthProvider.literals.map((provider) => {
     const keys = keysFor(provider)
     const client = config.oauth[provider]
     const settings: ReadonlyArray<readonly [string, string | Redacted.Redacted<string> | undefined]> = [
@@ -177,7 +177,7 @@ const exchange = Effect.fnUntraced(function*(provider: Provider, grant: Record<s
  * @since 0.0.1
  */
 export const start = Effect.fn("OAuth.authorize")(
-  function*(principal: Principal, callback: string, request: typeof authorize.Type) {
+  function*(principal: Principal, callback: string, request: typeof Authorize.Type) {
     yield* fresh(principal)
 
     const db = yield* Database

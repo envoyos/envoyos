@@ -10,8 +10,8 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { bindings } from "@envoyos/integrations/Schema"
 import type { Principal } from "@envoyos/protocol/Identity"
-import { saveFlow } from "@envoyos/protocol/Integrations"
-import { runStatus, workerPolicy } from "@envoyos/protocol/Workflows"
+import { SaveFlow } from "@envoyos/protocol/Integrations"
+import { JobStatus, workerPolicy } from "@envoyos/protocol/Workflows"
 import type { BindingId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
@@ -44,7 +44,7 @@ export const workflowSchema = pgSchema("workflows")
  * @category constants
  * @since 0.0.1
  */
-export const terminal: Array<typeof runStatus.Type> = ["completed", "failed", "cancelled", "timed_out"]
+export const terminal: Array<typeof JobStatus.Type> = ["completed", "failed", "cancelled", "timed_out"]
 
 /**
  * Every other state: the run still holds capacity or may resume. Tick queries filter with this list, inlined as
@@ -54,7 +54,7 @@ export const terminal: Array<typeof runStatus.Type> = ["completed", "failed", "c
  * @category constants
  * @since 0.0.1
  */
-export const nonTerminal: Array<typeof runStatus.Type> = runStatus.literals.filter((status) =>
+export const nonTerminal: Array<typeof JobStatus.Type> = JobStatus.literals.filter((status) =>
   !terminal.includes(status)
 )
 
@@ -76,7 +76,7 @@ export const runEnvironments = ["private", "demo"] as const
  * @category constants
  * @since 0.0.1
  */
-export const attemptOutcomes = [...runStatus.literals, "expired", "mismatch", "unavailable"] as const
+export const attemptOutcomes = [...JobStatus.literals, "expired", "mismatch", "unavailable"] as const
 
 /**
  * The owner's answer to an approval request.
@@ -146,7 +146,7 @@ export const runs = workflowSchema.table("runs", {
   digest: text().notNull(),
   input: jsonb().notNull(),
   parent: uuid().$type<RunId>().references((): AnyPgColumn => runs.id, { onDelete: "set null" }),
-  status: text().$type<typeof runStatus.Type>().notNull(),
+  status: text().$type<typeof JobStatus.Type>().notNull(),
   priority: integer().notNull().default(2),
   generation: integer().notNull().default(1),
   failures: integer().notNull().default(0),
@@ -170,7 +170,7 @@ export const runs = workflowSchema.table("runs", {
   index("runs_active").on(r.app, r.status, r.due).where(sql`${r.status} NOT IN (${finished})`),
   index("runs_finished").on(r.updated).where(sql`${r.status} IN (${finished})`),
   oneOf("runs_environment", r.environment, runEnvironments),
-  oneOf("runs_status", r.status, runStatus.literals)
+  oneOf("runs_status", r.status, JobStatus.literals)
 ])
 
 /**
@@ -235,10 +235,10 @@ export const history = workflowSchema.table("history", {
   sequence: integer().notNull(),
   at: epochMillis().notNull(),
   actor: text().notNull(),
-  state: text().$type<typeof runStatus.Type>().notNull(),
+  state: text().$type<typeof JobStatus.Type>().notNull(),
   detail: text().notNull(),
   progress: integer().notNull()
-}, (r) => [primaryKey({ columns: [r.run, r.sequence] }), oneOf("history_state", r.state, runStatus.literals)])
+}, (r) => [primaryKey({ columns: [r.run, r.sequence] }), oneOf("history_state", r.state, JobStatus.literals)])
 
 /**
  * Draft publication and withdrawal markers keyed by run.
@@ -308,14 +308,14 @@ export const toolFlows = workflowSchema.table("tool_flows", {
   name: text().notNull(),
   credential: uuid().notNull().references(() => vault.id),
   steps: jsonb().$type<ReadonlyArray<{ app: string; operation: string; account: string; target: string }>>().notNull(),
-  trigger: jsonb().$type<typeof saveFlow.Type.trigger>().notNull(),
-  onFailure: text("on_failure", { enum: saveFlow.fields.onFailure.literals }).notNull(),
+  trigger: jsonb().$type<typeof SaveFlow.Type.trigger>().notNull(),
+  onFailure: text("on_failure", { enum: SaveFlow.fields.onFailure.literals }).notNull(),
   enabled: boolean().notNull(),
   since: epochMillis().notNull(),
   nextAt: epochMillis("next_at")
 }, (r) => [
   index("tool_flows_credential").on(r.credential),
-  oneOf("tool_flows_on_failure", r.onFailure, saveFlow.fields.onFailure.literals)
+  oneOf("tool_flows_on_failure", r.onFailure, SaveFlow.fields.onFailure.literals)
 ])
 
 /**

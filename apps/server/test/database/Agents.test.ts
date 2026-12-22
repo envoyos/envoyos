@@ -19,7 +19,7 @@ import { decide } from "@envoyos/integrations/executions/Approvals"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { connections } from "@envoyos/integrations/Schema"
-import type { definition } from "@envoyos/protocol/Agents"
+import type { Definition } from "@envoyos/protocol/Agents"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Deferred, Effect, Fiber, Layer } from "effect"
@@ -116,7 +116,7 @@ const model = Effect.gen(function*() {
   return { prompts, settings, slow: { arrived, release: () => release() } }
 })
 
-const policy: typeof definition.Type = {
+const policy: typeof Definition.Type = {
   name: "assistant",
   profile: "private",
   instructions: "Prepare the report",

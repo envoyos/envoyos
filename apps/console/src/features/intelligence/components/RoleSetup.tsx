@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { profile } from "@envoyos/protocol/ai/Profiles"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 
@@ -11,7 +11,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
  * Links to finish a role's setup: providers and profiles while no profile is enabled, and the app's budgets.
  * @internal
  */
-export function RoleSetup({ app, profiles }: { app: string; profiles: ReadonlyArray<typeof profile.Type> }) {
+export function RoleSetup({ app, profiles }: { app: string; profiles: ReadonlyArray<typeof Profile.Type> }) {
   const { href } = useScreen()
 
   return (

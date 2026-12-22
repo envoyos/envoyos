@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { embeddingDimension, mode, privacy, profile, type providers, supports } from "@envoyos/protocol/ai/Profiles"
+import { EmbeddingDimension, Mode, Privacy, Profile, type Provider, supports } from "@envoyos/protocol/ai/Profiles"
 import { Schema, SchemaGetter } from "effect"
 
 const wholeNumber = (label: string) =>
@@ -23,8 +23,8 @@ export const ModelProfileValues = Schema.Struct({
   context: wholeNumber("the context"),
   maxTokens: wholeNumber("the maximum output"),
   concurrency: wholeNumber("the concurrency"),
-  modes: Schema.Array(mode),
-  privacy: Schema.Array(privacy),
+  modes: Schema.Array(Mode),
+  privacy: Schema.Array(Privacy),
   streaming: Schema.Boolean,
   tools: Schema.Boolean,
   enabled: Schema.Boolean,
@@ -39,15 +39,15 @@ export const ModelProfileValues = Schema.Struct({
  * @since 0.0.1
  */
 export interface ModelProfileContext {
-  readonly current: typeof profile.Type | undefined
-  readonly provider: typeof providers.Type
+  readonly current: typeof Profile.Type | undefined
+  readonly provider: typeof Provider.Type
   readonly connection: string | undefined
   readonly integration: string | undefined
-  readonly pricing: typeof profile.Type["pricing"]
+  readonly pricing: typeof Profile.Type["pricing"]
   readonly rated: boolean
 }
 
-const decodeDimension = Schema.decodeUnknownOption(Schema.NumberFromString.pipe(Schema.decodeTo(embeddingDimension)))
+const decodeDimension = Schema.decodeUnknownOption(Schema.NumberFromString.pipe(Schema.decodeTo(EmbeddingDimension)))
 
 /**
  * Decode the dialog's values to the `profile` the API takes. Each issue sits on the field it names.
@@ -101,7 +101,7 @@ export const modelProfileForm = (context: ModelProfileContext) =>
       { path: ["enabled"], issue: "This model has no verified rate. Save it disabled or choose a catalog model." }
     )
   ).pipe(
-    Schema.decodeTo(profile, {
+    Schema.decodeTo(Profile, {
       decode: SchemaGetter.transform((values) => {
         const dimension = values.modes.includes("embedding") ? decodeDimension(values.dimension) : undefined
 

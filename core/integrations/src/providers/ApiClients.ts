@@ -5,7 +5,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { apiConsent, type discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
+import { ApiConsent, type Discovery, ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -18,10 +18,10 @@ import { clientDocument, request, settings } from "./ApiDiscovery.ts"
 const credentials = Schema.Struct({
   id: Schema.NonEmptyString,
   secret: Schema.String,
-  method: apiConsent.fields.method
+  method: ApiConsent.fields.method
 })
 
-const registration = Schema.Struct({ config: providerSetup, ...credentials.fields })
+const registration = Schema.Struct({ config: ProviderSetup, ...credentials.fields })
 
 type Client = typeof registration.Type
 
@@ -54,7 +54,7 @@ const saved = Effect.fnUntraced(function*(principal: Principal, callback: string
  * @since 0.0.1
  */
 export const setup = Effect.fn("OpenApi.setup")(
-  function*(principal: Principal, api: string, input: typeof discovery.Type) {
+  function*(principal: Principal, api: string, input: typeof Discovery.Type) {
     yield* fresh(principal)
     const config = yield* settings(api, input)
 
@@ -95,7 +95,7 @@ export const load = Effect.fnUntraced(function*(principal: Principal, id: string
   }))
 })
 
-const register = Effect.fnUntraced(function*(config: Client["config"], args: typeof apiConsent.Type) {
+const register = Effect.fnUntraced(function*(config: Client["config"], args: typeof ApiConsent.Type) {
   if (args.mode === "metadata" && config.metadata) {
     return { id: clientDocument(config.callback).client_id, secret: "", method: "none" as const }
   }
@@ -143,7 +143,7 @@ const register = Effect.fnUntraced(function*(config: Client["config"], args: typ
  * @internal
  */
 export const resolveClient = Effect.fnUntraced(
-  function*(principal: Principal, api: string, args: typeof apiConsent.Type) {
+  function*(principal: Principal, api: string, args: typeof ApiConsent.Type) {
     const config = yield* setup(principal, api, args.discovery)
 
     if (config.callback !== args.callback) return yield* reject("Conflict")

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { window } from "@envoyos/protocol/Telemetry"
+import type { TimeWindow } from "@envoyos/protocol/Telemetry"
 import { Effect, Result } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -13,7 +13,7 @@ import { sampleAtom } from "./samples.ts"
 import { fromSources } from "./sources.ts"
 import { tracesAtom } from "./traces.ts"
 
-function workspaceAtom(since: typeof window.Type) {
+function workspaceAtom(since: typeof TimeWindow.Type) {
   const summary = sampleAtom("errors", since)
   const failures = tracesAtom({ since, mode: "failures" })
   const health = deliveryAtom(since)
@@ -40,14 +40,14 @@ function workspaceAtom(since: typeof window.Type) {
 }
 
 // With an app filter only failed traces apply: counters and internal reports are workspace wide.
-function appAtom(since: typeof window.Type, app: string) {
+function appAtom(since: typeof TimeWindow.Type, app: string) {
   return Atom.mapResult(
     tracesAtom({ since, app, mode: "failures" }),
     (failures): ErrorsPage => ({ summaries: [], reported: [], failures, unavailable: [] })
   )
 }
 
-const errorsFamily = Atom.family((since: typeof window.Type) =>
+const errorsFamily = Atom.family((since: typeof TimeWindow.Type) =>
   Atom.family((app: string) => app ? appAtom(since, app) : workspaceAtom(since))
 )
 
@@ -58,6 +58,6 @@ const errorsFamily = Atom.family((since: typeof window.Type) =>
  * @category queries
  * @since 0.0.1
  */
-export function errorsAtom(since: typeof window.Type, app: string | undefined) {
+export function errorsAtom(since: typeof TimeWindow.Type, app: string | undefined) {
   return errorsFamily(since)(app ?? "")
 }

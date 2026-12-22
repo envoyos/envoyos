@@ -6,7 +6,7 @@
 import { reject } from "@envoyos/ai/Errors"
 import { generate } from "@envoyos/ai/Gateway"
 import type { Principal } from "@envoyos/integrations/Authority"
-import { type filterRequest, filterResult } from "@envoyos/protocol/Filters"
+import { type FilterRequest, FilterResult } from "@envoyos/protocol/Filters"
 import { Effect, Schema } from "effect"
 
 /**
@@ -17,7 +17,7 @@ import { Effect, Schema } from "effect"
  * @since 0.0.1
  */
 export const suggestFilters = Effect.fn("Console.suggestFilters")(
-  function*(actor: Principal, input: typeof filterRequest.Type) {
+  function*(actor: Principal, input: typeof FilterRequest.Type) {
     const response = yield* generate(
       { ...actor, apps: [...actor.apps, "system"] },
       "system",
@@ -58,7 +58,7 @@ export const suggestFilters = Effect.fn("Console.suggestFilters")(
       },
       { requireRole: true }
     )
-    const result = yield* Schema.decodeUnknownEffect(filterResult)(response.object).pipe(
+    const result = yield* Schema.decodeUnknownEffect(FilterResult)(response.object).pipe(
       Effect.mapError(() => reject("Malformed"))
     )
     if (

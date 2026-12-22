@@ -35,7 +35,7 @@ export const integrationCallbacks = HttpApiGroup.make("integrationCallbacks").ad
     success: Schema.Void
   }).annotate(OpenApi.Summary, "Complete OAuth sign-in for an imported API"),
   HttpApiEndpoint.get("callback", "/integrations/:provider/callback", {
-    params: { provider: Integrations.oauthProvider },
+    params: { provider: Integrations.OAuthProvider },
     query: {
       state: Schema.optionalKey(Schema.String),
       code: Schema.optionalKey(Schema.String),

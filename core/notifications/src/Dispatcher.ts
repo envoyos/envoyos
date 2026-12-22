@@ -12,7 +12,7 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { provideRequest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { destination } from "@envoyos/protocol/Notifications"
+import { Destination } from "@envoyos/protocol/Notifications"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, min, sql } from "drizzle-orm"
 import { Cause, Clock, Effect, Redacted, Schema } from "effect"
@@ -26,7 +26,7 @@ import { interactionHash } from "./TelegramCommands.ts"
 import { activeChannel } from "./TelegramLinks.ts"
 import { deliver, type Result } from "./Transport.ts"
 
-const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(destination))
+const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Destination))
 
 // A re-registered channel gets a new target, so a send prepared for the old one must not reach the new one.
 const sameTarget = (channel: typeof channels.$inferSelect) =>

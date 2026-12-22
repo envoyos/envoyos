@@ -5,7 +5,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { outside } from "@envoyos/database/Isolation"
-import { type discovery, type OAuthClientMetadata, oauthEndpoint as endpoint } from "@envoyos/protocol/OpenApiOAuth"
+import { type Discovery, type OAuthClientMetadata, oauthEndpoint as endpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { Effect, Schema } from "effect"
 import { request as http } from "node:http"
 import { request as https } from "node:https"
@@ -112,7 +112,7 @@ const text = (value: unknown) => typeof value === "string" ? value : ""
  *
  * @internal
  */
-export const settings = Effect.fnUntraced(function*(api: string, input: typeof discovery.Type) {
+export const settings = Effect.fnUntraced(function*(api: string, input: typeof Discovery.Type) {
   const { origin } = input
 
   if (endpoint(origin)?.origin !== origin) return yield* reject("Invalid")

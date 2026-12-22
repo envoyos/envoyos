@@ -23,8 +23,8 @@ import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
-import { providers } from "@envoyos/protocol/ai/Profiles"
-import type { query } from "@envoyos/protocol/Knowledge"
+import { Provider } from "@envoyos/protocol/ai/Profiles"
+import type { Query } from "@envoyos/protocol/Knowledge"
 import { Conflict, Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect, Stream } from "effect"
 import type { HttpClient } from "effect/http"
@@ -74,7 +74,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
         filters: ({ payload }) => owner((actor) => suggestFilters(actor, payload)),
         localModels: () => owner(() => discover("ollama")),
         catalog: () => owner(() => read),
-        providers: () => owner(() => Effect.succeed(providers.literals)),
+        providers: () => owner(() => Effect.succeed(Provider.literals)),
         connections: () => owner(Connections.list),
         addConnection: ({ payload }) => owner((actor) => Connections.add(actor, payload)),
         updateConnection: ({ params, payload }) => owner((actor) => Connections.update(actor, params.id, payload)),
@@ -171,7 +171,7 @@ export const applicationIntelligence = (apps: ReadonlyArray<string>, app: string
   const owner = <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
     scopedPrincipal(apps).pipe(Effect.flatMap(work), failed)
 
-  const read = Effect.fnUntraced(function*(actor: Principal, input: typeof query.Type, privateOnly = false) {
+  const read = Effect.fnUntraced(function*(actor: Principal, input: typeof Query.Type, privateOnly = false) {
     const before = yield* searchPolicy(apps, app)
 
     if (!before.enabled.includes(app) || before.viewer.owner !== actor.owner) return yield* new Forbidden()

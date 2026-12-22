@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { workerStatus } from "@envoyos/protocol/Workflows"
+import type { WorkerStatus } from "@envoyos/protocol/Workflows"
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -33,7 +33,7 @@ const reasons = {
   paused: "Paused by policy",
   draining: "Finishing active work",
   stopped: "Stopped by policy"
-} satisfies Record<typeof workerStatus.Type["reason"], string>
+} satisfies Record<typeof WorkerStatus.Type["reason"], string>
 
 /**
  * The worker policy of every app that has one. Loading and failure stay inside this section.

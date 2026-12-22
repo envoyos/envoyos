@@ -10,7 +10,7 @@ import { submissionTrace } from "@envoyos/database/TraceContext"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
-import type { submission } from "@envoyos/protocol/Agents"
+import type { AgentSubmission } from "@envoyos/protocol/Agents"
 import { type AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -34,7 +34,7 @@ export const enqueue = Effect.fnUntraced(function*(
   principal: Principal,
   app: string,
   agent: AgentId,
-  input: typeof submission.Type,
+  input: typeof AgentSubmission.Type,
   source: "manual" | "event" | "schedule"
 ) {
   const environment = yield* deployment
@@ -139,7 +139,7 @@ export const enqueue = Effect.fnUntraced(function*(
  * @since 0.0.1
  */
 export const submit = Effect.fn("Agents.submit")(
-  function*(principal: Principal, app: string, agent: AgentId, input: typeof submission.Type) {
+  function*(principal: Principal, app: string, agent: AgentId, input: typeof AgentSubmission.Type) {
     const db = yield* Database
 
     return yield* db.transaction((tx) => enqueue(tx, principal, app, agent, input, "manual"))

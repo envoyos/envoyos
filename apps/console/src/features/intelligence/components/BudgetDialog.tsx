@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { budget } from "@envoyos/protocol/ai/Budgets"
-import { providers, workloads } from "@envoyos/protocol/ai/Profiles"
+import { Budget } from "@envoyos/protocol/ai/Budgets"
+import { Provider, workloads } from "@envoyos/protocol/ai/Profiles"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -72,7 +72,7 @@ function scopeValue(name: string, value: string, labels: Map<string, string>) {
  * @category components
  * @since 0.0.1
  */
-export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type | undefined; close: () => void }) {
+export function BudgetDialog({ initial, close }: { initial?: typeof Budget.Type | undefined; close: () => void }) {
   const { view, notify } = useScreen()
   const { applications: apps } = useInstalledApps()
   const agents = useAtomValue(agentsAtom)
@@ -170,10 +170,10 @@ export function BudgetDialog({ initial, close }: { initial?: typeof budget.Type 
                   "Application",
                   apps._tag === "Success" ? [...applications.map((item) => item.id), "system"] : ["system"]
                 ],
-                ["period", "Period", budget.fields.period.literals],
+                ["period", "Period", Budget.fields.period.literals],
                 ["role", "Role", [...workloads.map((item) => item.role), ...roles]],
                 ["agent", "Agent", agentList.map(({ id }) => String(id))],
-                ["provider", "Provider", providers.literals],
+                ["provider", "Provider", Provider.literals],
                 ["model", "Model", profiles.map(({ model }) => model)]
               ] as const).map(([name, label, options]) => (
                 <form.Field key={name} name={name}>

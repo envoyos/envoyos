@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import type { destinationRegistration, preference } from "@envoyos/protocol/Notifications"
+import type { DestinationRegistration, Preference } from "@envoyos/protocol/Notifications"
 import { Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
@@ -38,7 +38,7 @@ const withChannel = (world: World, id: string, update: (channel: Channel) => Cha
  */
 export const savePreference = Store.defineAction(
   "settings.savePreference",
-  (world: World, saved: typeof preference.Type) => {
+  (world: World, saved: typeof Preference.Type) => {
     const others = world.settings.preferences.filter((item) =>
       item.app !== saved.app || item.category !== saved.category
     )
@@ -58,7 +58,7 @@ export const savePreference = Store.defineAction(
  */
 export const registerChannel = Store.defineAction(
   "settings.registerChannel",
-  (world: World, id: string, registration: typeof destinationRegistration.Type) => {
+  (world: World, id: string, registration: typeof DestinationRegistration.Type) => {
     const { destination } = registration
     const channel: Channel = {
       id,

@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { releaseAction } from "@envoyos/protocol/Installation"
+import type { ReleaseAction } from "@envoyos/protocol/Installation"
 import { Effect, Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 
@@ -38,7 +38,7 @@ export const installationAtom = live.pipe(refreshWhileVisible((result) => {
  * @category mutations
  * @since 0.0.1
  */
-export const requestRelease = EnvoyosApiClient.runtime.fn<typeof releaseAction.Type>()((payload) =>
+export const requestRelease = EnvoyosApiClient.runtime.fn<typeof ReleaseAction.Type>()((payload) =>
   Effect.gen(function*() {
     const client = yield* EnvoyosApiClient
 

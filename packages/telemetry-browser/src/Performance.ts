@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { observation } from "@envoyos/protocol/BrowserTelemetry"
+import type { Observation } from "@envoyos/protocol/BrowserTelemetry"
 import { type Metric, onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals"
 
-type Emit = (event: typeof observation.Type) => void
+type Emit = (event: typeof Observation.Type) => void
 
 // Web Vitals installs page-lifetime observers. Subscribe once across remounts.
 let observing = false

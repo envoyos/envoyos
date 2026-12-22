@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { runStatus } from "@envoyos/protocol/Workflows"
+import type { JobStatus } from "@envoyos/protocol/Workflows"
 
 /**
  * A run status as the server reports it.
@@ -11,7 +11,7 @@ import type { runStatus } from "@envoyos/protocol/Workflows"
  * @category models
  * @since 0.0.1
  */
-export type RunStatus = typeof runStatus.Type
+export type RunStatus = typeof JobStatus.Type
 
 /**
  * Runs that wait for a worker, a retry time, a signal or an owner decision.

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Change, ChangeResult, Inventory } from "@envoyos/protocol/Automation"
-import { control, deliveryState, replay } from "@envoyos/protocol/Events"
+import { Control, DeliveryState, Replay } from "@envoyos/protocol/Events"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -34,7 +34,7 @@ const event = Schema.Struct({
 const delivery = Schema.Struct({
   event: uuid,
   subscriber: string,
-  state: deliveryState,
+  state: DeliveryState,
   generation: integer,
   failures: integer,
   due: integer,
@@ -103,7 +103,7 @@ export const events = HttpApiGroup.make("events").add(
   }).annotate(OpenApi.Summary, "List event subscribers with their backlog"),
   HttpApiEndpoint.post("configure", "/system/events/subscribers/:subscriber", {
     params: { subscriber: string },
-    payload: control,
+    payload: Control,
     error,
     success: Schema.Struct(policy)
   }).annotate(OpenApi.Summary, "Configure an event subscriber"),
@@ -125,7 +125,7 @@ export const events = HttpApiGroup.make("events").add(
     .annotate(OpenApi.Summary, "List an event's delivery attempts"),
   HttpApiEndpoint.post("replay", "/system/events/:id/replay", {
     params,
-    payload: replay,
+    payload: Replay,
     error,
     success: Schema.Array(string)
   }).annotate(

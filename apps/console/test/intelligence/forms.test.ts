@@ -2,7 +2,7 @@
  * Tests the provider and model test forms.
  */
 import { assert, it } from "@effect/vitest"
-import { profile } from "@envoyos/protocol/ai/Profiles"
+import { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Redacted, Schema } from "effect"
 
 import { modelTestForm } from "../../src/features/intelligence/model/modelTestForm.ts"
@@ -26,7 +26,7 @@ it("a new provider needs a name and a key, each reported on its field", () => {
   assert.strictEqual(Redacted.value(connection.key), "sk-1")
 })
 
-const model = Schema.decodeUnknownSync(profile)({
+const model = Schema.decodeUnknownSync(Profile)({
   name: "tide-small",
   provider: "anthropic",
   model: "claude-haiku-5-5",

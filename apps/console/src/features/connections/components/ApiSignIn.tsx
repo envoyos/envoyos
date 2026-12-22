@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { importApi, Route } from "@envoyos/protocol/OpenApi"
-import { apiSignIn, discovery, type providerSetup } from "@envoyos/protocol/OpenApiOAuth"
+import type { ImportApi, Route } from "@envoyos/protocol/OpenApi"
+import { ApiSignIn as SignInRequest, Discovery, type ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DialogBody, DialogFooter } from "@envoyos/ui/dialog"
@@ -20,13 +20,13 @@ import { fieldError } from "../../../lib/fieldError.ts"
 import { authorizeApi, discoverApi } from "../atoms/accounts.ts"
 import { rememberSetup } from "../model/setupReturn.ts"
 
-const decodeSignIn = Schema.decodeUnknownOption(apiSignIn)
+const decodeSignIn = Schema.decodeUnknownOption(SignInRequest)
 
-const decodeDiscovery = Schema.decodeUnknownOption(discovery)
+const decodeDiscovery = Schema.decodeUnknownOption(Discovery)
 
-type Setup = typeof providerSetup.Type
+type Setup = typeof ProviderSetup.Type
 
-type Source = typeof importApi.Type
+type Source = typeof ImportApi.Type
 
 const filled = (missing: string) => Schema.String.check(Schema.makeFilter((text) => text.trim() !== "" || missing))
 
@@ -81,7 +81,7 @@ export function ApiSignIn({ source, routes, back, setup }: {
   const { signIn, waiting, failed } = useApiSignIn(setup)
   const [manual, setManual] = useState(false)
   const [review, setReview] = useState<Setup>()
-  const [request, setRequest] = useState<typeof discovery.Type>()
+  const [request, setRequest] = useState<typeof Discovery.Type>()
   const [invalid, setInvalid] = useState(false)
   const [mode, setMode] = useState("")
   const [method, setMethod] = useState("none")

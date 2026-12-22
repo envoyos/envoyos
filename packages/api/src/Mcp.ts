@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { grant } from "@envoyos/protocol/Agents"
-import { activity, client, mcpRegistration, session } from "@envoyos/protocol/Mcp"
+import { Grant } from "@envoyos/protocol/Agents"
+import { Activity, Client, McpRegistration, Session } from "@envoyos/protocol/Mcp"
 import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
@@ -57,7 +57,7 @@ export const ConsentRequest = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const McpGrant = Schema.Struct({ ...grant.fields, app: Schema.String, client: Uuid })
+export const McpGrant = Schema.Struct({ ...Grant.fields, app: Schema.String, client: Uuid })
 
 /**
  * The browser receives only a validated OAuth return destination.
@@ -71,23 +71,23 @@ export const mcp = HttpApiGroup.make("mcp").add(
     error,
     success: Schema.Array(CatalogueItem)
   }).annotate(OpenApi.Summary, "List the MCP tools, prompts and resources apps expose"),
-  HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }).annotate(
+  HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(Client) }).annotate(
     OpenApi.Summary,
     "List MCP clients"
   ),
   HttpApiEndpoint.get("request", "/system/mcp/requests/:request", {
     error,
-    params: { request: mcpRegistration.fields.request },
+    params: { request: McpRegistration.fields.request },
     success: ConsentRequest
   }).annotate(OpenApi.Summary, "Read a pending MCP client authorization request"),
   HttpApiEndpoint.post("approve", "/system/mcp/approve", {
     error,
-    payload: mcpRegistration,
+    payload: McpRegistration,
     success: Schema.Struct({ redirect: Schema.String })
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Approve an MCP client authorization request"),
   HttpApiEndpoint.post("deny", "/system/mcp/deny", {
     error,
-    payload: Schema.Struct({ request: mcpRegistration.fields.request }),
+    payload: Schema.Struct({ request: McpRegistration.fields.request }),
     success: Schema.Struct({ redirect: Schema.String })
   }).annotate(OpenApi.Summary, "Deny an MCP client authorization request"),
   HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }).annotate(
@@ -98,7 +98,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
     error,
     success: Schema.Array(McpGrant)
   }).annotate(OpenApi.Summary, "List MCP grants"),
-  HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(session) }).annotate(
+  HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(Session) }).annotate(
     OpenApi.Summary,
     "List MCP sessions"
   ),
@@ -106,7 +106,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
     OpenApi.Summary,
     "Close an MCP session"
   ),
-  HttpApiEndpoint.get("history", "/system/mcp/invocations", { error, success: Schema.Array(activity) }).annotate(
+  HttpApiEndpoint.get("history", "/system/mcp/invocations", { error, success: Schema.Array(Activity) }).annotate(
     OpenApi.Summary,
     "List MCP invocations"
   )

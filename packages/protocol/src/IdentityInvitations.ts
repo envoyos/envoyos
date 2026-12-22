@@ -8,7 +8,7 @@
 import { GuestId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { mailbox, verificationCode } from "./Notifications.ts"
+import { Mailbox, VerificationCode } from "./Notifications.ts"
 
 /**
  * The expiry stored for access that never ends, in Unix milliseconds (the last millisecond of year 9999). An
@@ -58,7 +58,7 @@ export const Invitation = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const EmailInvite = Schema.Struct({ ...Invite.fields, email: mailbox })
+export const EmailInvite = Schema.Struct({ ...Invite.fields, email: Mailbox })
 
 /**
  * A mailed invitation and the provider's answer to the first message.
@@ -83,7 +83,7 @@ export const EmailInvitation = Schema.Struct({
  */
 export const VerifyInvite = Schema.Struct({
   link: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)),
-  code: Schema.optionalKey(verificationCode)
+  code: Schema.optionalKey(VerificationCode)
 })
 
 /**

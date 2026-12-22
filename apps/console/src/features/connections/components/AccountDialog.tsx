@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
-import { oauthProvider, tokenProvider } from "@envoyos/protocol/Integrations"
+import { OAuthProvider, TokenProvider } from "@envoyos/protocol/Integrations"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -41,18 +41,18 @@ import { AccountMark } from "./AccountMark.tsx"
 import { OpenApiDialog } from "./OpenApiDialog.tsx"
 
 type Method =
-  | { readonly kind: "oauth"; readonly provider: typeof oauthProvider.Type }
-  | { readonly kind: "token"; readonly provider: typeof tokenProvider.Type }
+  | { readonly kind: "oauth"; readonly provider: typeof OAuthProvider.Type }
+  | { readonly kind: "token"; readonly provider: typeof TokenProvider.Type }
   | { readonly kind: "posthog" }
   | { readonly kind: "workspace" }
 
 function signInMethod(provider: string, configured: ReadonlyArray<string>, manual: boolean): Method | undefined {
-  const oauth = oauthProvider.literals.find((item) => item === provider)
+  const oauth = OAuthProvider.literals.find((item) => item === provider)
   if (oauth === "google" || oauth && configured.includes(oauth) && !manual) return { kind: "oauth", provider: oauth }
   if (provider === "posthog") return { kind: "posthog" }
   if (provider === "workspace") return { kind: "workspace" }
 
-  const token = tokenProvider.literals.find((item) => item === provider)
+  const token = TokenProvider.literals.find((item) => item === provider)
 
   return token && { kind: "token", provider: token }
 }
@@ -176,7 +176,7 @@ function ProviderDialog(
   }
 
   const oauth = method?.kind === "oauth"
-  const supports = oauthProvider.literals.some((item) => item === provider) && configured.includes(provider)
+  const supports = OAuthProvider.literals.some((item) => item === provider) && configured.includes(provider)
 
   return (
     <Dialog
@@ -207,7 +207,7 @@ function ProviderDialog(
           <DialogBody className="grid grid-cols-1 gap-4">
             <Choice
               label="Provider"
-              options={[...tokenProvider.literals, "google", "posthog", "workspace", "openapi"].map((id) => ({
+              options={[...TokenProvider.literals, "google", "posthog", "workspace", "openapi"].map((id) => ({
                 id,
                 name: providerLabel("account", id),
                 icon: <AccountMark provider={id} />

@@ -13,7 +13,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const deliveryState = Schema.Literals([
+export const DeliveryState = Schema.Literals([
   "pending",
   "claimed",
   "retry",
@@ -29,7 +29,7 @@ export const deliveryState = Schema.Literals([
  * @category models
  * @since 0.0.1
  */
-export type DeliveryState = typeof deliveryState.Type
+export type DeliveryState = typeof DeliveryState.Type
 
 /**
  * An operator must supply a reason for every change to delivery state.
@@ -38,7 +38,7 @@ export type DeliveryState = typeof deliveryState.Type
  * @category schemas
  * @since 0.0.1
  */
-export const reason = Schema.String.check(Schema.isPattern(/^[^\r\n]{1,256}$/), Schema.isPattern(/\S/))
+export const Reason = Schema.String.check(Schema.isPattern(/^[^\r\n]{1,256}$/), Schema.isPattern(/\S/))
 
 /**
  * A replay selects one event and optionally narrows the intended subscribers.
@@ -47,8 +47,8 @@ export const reason = Schema.String.check(Schema.isPattern(/^[^\r\n]{1,256}$/), 
  * @category schemas
  * @since 0.0.1
  */
-export const replay = Schema.Struct({
-  reason,
+export const Replay = Schema.Struct({
+  reason: Reason,
   subscriber: Schema.optionalKey(Schema.NonEmptyString),
   preview: Schema.Boolean,
   action: Schema.Literals(["retry", "rebuild", "confirmed", "absent"])
@@ -61,8 +61,8 @@ export const replay = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const control = Schema.Struct({
+export const Control = Schema.Struct({
   mode: Schema.Literals(["active", "paused", "draining"]),
   capacity: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 }))),
-  reason
+  reason: Reason
 })

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { scheduleRule } from "@envoyos/protocol/Workflows"
+import type { ScheduleRule } from "@envoyos/protocol/Workflows"
 import { Cron, DateTime, Effect, Option, Result, Schema } from "effect"
 
 /**
@@ -14,7 +14,7 @@ import { Cron, DateTime, Effect, Option, Result, Schema } from "effect"
  * @category models
  * @since 0.0.1
  */
-export type Rule = typeof scheduleRule.Type
+export type Rule = typeof ScheduleRule.Type
 
 /**
  * Invalid recurrence, stale revision or missing schedule.

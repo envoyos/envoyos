@@ -5,7 +5,7 @@
  */
 import { Result, Schema } from "effect"
 
-import type { importApi, Route } from "./OpenApi.ts"
+import type { ImportApi, Route } from "./OpenApi.ts"
 
 const object = (v: unknown): v is Schema.JsonObject => !!v && typeof v === "object" && !Array.isArray(v)
 const safe = (name: string) =>
@@ -308,7 +308,7 @@ export function inspectApi(document: Schema.JsonObject, server: string) {
  * @category operations
  * @since 0.0.1
  */
-export function selectRoutes(input: typeof importApi.Type, oauth = false) {
+export function selectRoutes(input: typeof ImportApi.Type, oauth = false) {
   return Result.gen(function*() {
     const { origin, routes } = yield* inspectApi(input.document, input.server)
     const selected = routes.filter((route) => input.selected.includes(route.id))

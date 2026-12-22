@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { importApi } from "@envoyos/protocol/OpenApi"
+import type { ImportApi } from "@envoyos/protocol/OpenApi"
 import { selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
@@ -20,7 +20,7 @@ import { save } from "./Save.ts"
  * @since 0.0.1
  */
 export const importOpenApi = Effect.fn("Accounts.importOpenApi")(
-  function*(principal: Principal, input: typeof importApi.Type) {
+  function*(principal: Principal, input: typeof ImportApi.Type) {
     yield* fresh(principal)
     const { origin, routes } = yield* Effect.fromResult(selectRoutes(input)).pipe(
       Effect.mapError(() => reject("Invalid"))

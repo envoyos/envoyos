@@ -21,8 +21,8 @@ import { deployment, IntegrationError, type Principal } from "@envoyos/integrati
 import { search } from "@envoyos/integrations/Catalogue"
 import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
-import { submission } from "@envoyos/protocol/Agents"
-import { fromPrompt, request } from "@envoyos/protocol/ai/Generation"
+import { AgentSubmission } from "@envoyos/protocol/Agents"
+import { fromPrompt, GenerationRequest } from "@envoyos/protocol/ai/Generation"
 import { AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import type { Chunk, Failure } from "@envoyos/sdk/Intelligence"
 import { and, eq } from "drizzle-orm"
@@ -107,7 +107,7 @@ const modelInput = Schema.Union([
 
 const agentInput = Schema.Union([
   Schema.Struct({ action: Schema.Literals(["list", "inspect", "cancel"]) }),
-  Schema.Struct({ action: Schema.Literal("submit"), input: submission })
+  Schema.Struct({ action: Schema.Literal("submit"), input: AgentSubmission })
 ])
 
 const agents = Effect.fnUntraced(function*(principal: Principal, app: string, resource: string, payload: Schema.Json) {
@@ -241,7 +241,7 @@ export const serve = Effect.fn("Installed.service")(function*(
       return yield* new ServiceError({ reason: "Denied" })
     }
 
-    const query = yield* Schema.decodeUnknownEffect(request)(
+    const query = yield* Schema.decodeUnknownEffect(GenerationRequest)(
       fromPrompt(input.prompt, mode, input.action === "structured" ? input.schema : undefined)
     )
     const source = { requireRole: true, ...(pin ? { pinnedProfile: pin.profile } : {}) }

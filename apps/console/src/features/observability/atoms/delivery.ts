@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { window } from "@envoyos/protocol/Telemetry"
+import type { TimeWindow } from "@envoyos/protocol/Telemetry"
 import { Atom } from "effect/reactivity"
 
 import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
@@ -16,7 +16,7 @@ import { refreshWhileVisible } from "../../../atoms/refreshPolicy.ts"
  * @category queries
  * @since 0.0.1
  */
-export const deliveryAtom = Atom.family((since: typeof window.Type) =>
+export const deliveryAtom = Atom.family((since: typeof TimeWindow.Type) =>
   EnvoyosApiClient.query("telemetry", "delivery", {
     query: { since },
     reactivityKeys: queryKeys.telemetry.list,

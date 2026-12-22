@@ -24,7 +24,7 @@ const instructionSchema = Schema.JsonObject.annotate({
  * @category schemas
  * @since 0.0.1
  */
-export const instruction = Schema.Struct({
+export const Instruction = Schema.Struct({
   kind: Schema.Literals(["skill", "prompt", "instructions"]),
   name,
   description: Schema.NonEmptyString.check(Schema.isMaxLength(500)),
@@ -48,7 +48,7 @@ export const instruction = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const memory = Schema.Struct({
+export const Memory = Schema.Struct({
   app: name,
   scope: Schema.Literals([
     "working",
@@ -79,7 +79,7 @@ export const memory = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const MemoryRecord = Schema.Struct({ ...memory.fields, id: Uuid, confirmed: Schema.Boolean })
+export const MemoryRecord = Schema.Struct({ ...Memory.fields, id: Uuid, confirmed: Schema.Boolean })
 
 /**
  * The saved revision of a memory.
@@ -97,7 +97,7 @@ export const MemorySaved = Schema.Struct({ id: Uuid, revision, confirmed: Schema
  * @category schemas
  * @since 0.0.1
  */
-export const action = Schema.Struct({ revision, action: Schema.Literals(["confirm", "delete", "pin", "unpin"]) })
+export const Action = Schema.Struct({ revision, action: Schema.Literals(["confirm", "delete", "pin", "unpin"]) })
 
 /**
  * The action applied to a memory.
@@ -106,7 +106,7 @@ export const action = Schema.Struct({ revision, action: Schema.Literals(["confir
  * @category schemas
  * @since 0.0.1
  */
-export const MemoryChanged = Schema.Struct({ id: Uuid, action: action.fields.action })
+export const MemoryChanged = Schema.Struct({ id: Uuid, action: Action.fields.action })
 
 /**
  * Scoped context references never select a different app.
@@ -115,7 +115,7 @@ export const MemoryChanged = Schema.Struct({ id: Uuid, action: action.fields.act
  * @category schemas
  * @since 0.0.1
  */
-export const selection = Schema.Struct({
+export const Selection = Schema.Struct({
   memory: Schema.optionalKey(Schema.Boolean),
   skills: Schema.Array(name).check(Schema.isMaxLength(16)),
   prompt: Schema.optionalKey(name),

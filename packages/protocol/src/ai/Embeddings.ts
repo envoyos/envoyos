@@ -9,7 +9,7 @@ import { TokenUsage } from "@envoyos/sdk/Intelligence"
 import { Schema } from "effect"
 
 import { modelName } from "../Identifiers.ts"
-import { count, embeddingDimension, positive, privacy, providers } from "./Profiles.ts"
+import { Count, EmbeddingDimension, Positive, Privacy, Provider } from "./Profiles.ts"
 
 /**
  * One text to embed, before the gateway cuts it to the profile's context.
@@ -18,7 +18,7 @@ import { count, embeddingDimension, positive, privacy, providers } from "./Profi
  * @category schemas
  * @since 0.0.1
  */
-export const embeddingInput = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32768))
+export const EmbeddingInput = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32768))
 
 /**
  * One batched embedding call. The caller supplies a unique key for the whole batch, with no input content.
@@ -28,13 +28,13 @@ export const embeddingInput = Schema.String.check(Schema.isMinLength(1), Schema.
  * @category schemas
  * @since 0.0.1
  */
-export const embeddingRequest = Schema.Struct({
+export const EmbeddingRequest = Schema.Struct({
   key: Schema.NonEmptyString.check(Schema.isMaxLength(1000)),
   profile: modelName,
-  revision: Schema.optionalKey(positive),
-  privacy: Schema.optionalKey(privacy),
-  maxCost: Schema.optionalKey(count),
-  inputs: Schema.Array(embeddingInput).check(Schema.isMinLength(1), Schema.isMaxLength(128))
+  revision: Schema.optionalKey(Positive),
+  privacy: Schema.optionalKey(Privacy),
+  maxCost: Schema.optionalKey(Count),
+  inputs: Schema.Array(EmbeddingInput).check(Schema.isMinLength(1), Schema.isMaxLength(128))
 })
 
 /**
@@ -45,16 +45,16 @@ export const embeddingRequest = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const embeddingResult = Schema.Struct({
+export const EmbeddingResult = Schema.Struct({
   id: Uuid,
   vectors: Schema.Array(Schema.Array(Schema.Finite)),
-  dimension: embeddingDimension,
+  dimension: EmbeddingDimension,
   profile: modelName,
-  revision: positive,
-  provider: providers,
+  revision: Positive,
+  provider: Provider,
   model: Schema.NonEmptyString,
   usage: Schema.optionalKey(TokenUsage),
   charge: Schema.Literals(["settled", "unresolved"]),
-  reserved: count,
-  cost: Schema.NullOr(count)
+  reserved: Count,
+  cost: Schema.NullOr(Count)
 })

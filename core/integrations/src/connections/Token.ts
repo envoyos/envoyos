@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { posthog, tokenConnection } from "@envoyos/protocol/Integrations"
+import type { PostHog, TokenConnection } from "@envoyos/protocol/Integrations"
 import { Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -35,7 +35,7 @@ export const workspace = (principal: Principal) => save(principal, {
  * @category operations
  * @since 0.0.1
  */
-export const connectToken = (principal: Principal, request: typeof tokenConnection.Type | typeof posthog.Type) =>
+export const connectToken = (principal: Principal, request: typeof TokenConnection.Type | typeof PostHog.Type) =>
   save(principal, {
     provider: "provider" in request ? request.provider : "posthog",
     origin: "provider" in request ? tokenProviders[request.provider].origin : request.origin,

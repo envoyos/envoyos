@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { evaluation } from "@envoyos/protocol/Knowledge"
+import type { EvaluationRequest } from "@envoyos/protocol/Knowledge"
 import { Effect } from "effect"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
@@ -27,7 +27,7 @@ export const rolesAtom = EnvoyosApiClient.query("intelligence", "roles", {
  * @category mutations
  * @since 0.0.1
  */
-export const testModel = EnvoyosApiClient.runtime.fn<typeof evaluation.Type>()(
+export const testModel = EnvoyosApiClient.runtime.fn<typeof EvaluationRequest.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 

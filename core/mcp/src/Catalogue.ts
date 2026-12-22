@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { executions, syncs } from "@envoyos/integrations/Schema"
 import { snapshot } from "@envoyos/integrations/Sync"
-import { signedTools } from "@envoyos/protocol/Integrations"
+import { SignedTools } from "@envoyos/protocol/Integrations"
 import { Missing, PayloadTooLarge } from "@envoyos/sdk/Errors"
 import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray } from "drizzle-orm"
@@ -170,7 +170,7 @@ export const action = Schema.Struct({
  * @since 0.0.1
  */
 export const helpers = {
-  "workspace.propose": signedTools,
+  "workspace.propose": SignedTools,
   "workspace.program": program,
   "workspace.connect": Schema.Struct({ name, status: Schema.optionalKey(Uuid) }),
   "workspace.resume": Schema.Struct({ receipt: Uuid }),

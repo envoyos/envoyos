@@ -7,9 +7,9 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema, SchemaGetter } from "effect"
 
-import { traceId } from "./BrowserTelemetry.ts"
+import { TraceId } from "./BrowserTelemetry.ts"
 
-export { traceId }
+export { TraceId as traceId }
 
 const uuid = Uuid
 
@@ -24,7 +24,7 @@ const optionalTime = Schema.NullOr(time)
  * @category schemas
  * @since 0.0.1
  */
-export const panel = Schema.Literals([
+export const Panel = Schema.Literals([
   "overview",
   "health",
   "applications",
@@ -52,8 +52,8 @@ export const panel = Schema.Literals([
  * @category schemas
  * @since 0.0.1
  */
-export const panelSummary = Schema.Struct({
-  panel,
+export const PanelSummary = Schema.Struct({
+  panel: Panel,
   scope: Schema.Literals(["installation", "process", "axiom"]),
   from: time,
   to: time,
@@ -69,13 +69,13 @@ export const panelSummary = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const panels = Schema.String.pipe(
+export const Panels = Schema.String.pipe(
   Schema.decodeTo(Schema.Array(Schema.String), {
     decode: SchemaGetter.split(),
     encode: SchemaGetter.transform((list) => list.join(","))
   }),
   Schema.decodeTo(
-    Schema.NonEmptyArray(panel).check(Schema.isUnique(), Schema.isMaxLength(8)),
+    Schema.NonEmptyArray(Panel).check(Schema.isUnique(), Schema.isMaxLength(8)),
     { decode: SchemaGetter.passthrough({ strict: false }), encode: SchemaGetter.passthrough({ strict: false }) }
   )
 )
@@ -88,9 +88,9 @@ export const panels = Schema.String.pipe(
  * @category schemas
  * @since 0.0.1
  */
-export const readings = Schema.Record(
-  panel,
-  Schema.optionalKey(Schema.Union([panelSummary, Schema.Struct({ freshness: Schema.Literal("unavailable") })]))
+export const Readings = Schema.Record(
+  Panel,
+  Schema.optionalKey(Schema.Union([PanelSummary, Schema.Struct({ freshness: Schema.Literal("unavailable") })]))
 )
 
 /**
@@ -100,7 +100,7 @@ export const readings = Schema.Record(
  * @category schemas
  * @since 0.0.1
  */
-export const window = Schema.Literals(["5m", "15m", "1h", "6h", "24h"])
+export const TimeWindow = Schema.Literals(["5m", "15m", "1h", "6h", "24h"])
 
 /**
  * Application selectors cannot inject query expressions.
@@ -109,7 +109,7 @@ export const window = Schema.Literals(["5m", "15m", "1h", "6h", "24h"])
  * @category schemas
  * @since 0.0.1
  */
-export const application = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,62}$/))
+export const Application = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,62}$/))
 
 /**
  * Error class, operation and span identifiers are safe for display. Raw bodies stay in the provider.
@@ -121,16 +121,16 @@ export const application = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-
  * @category schemas
  * @since 0.0.1
  */
-export const records = Schema.Struct({
+export const Records = Schema.Struct({
   source: Schema.Literals(["axiom", "local"]),
   from: time,
   to: time,
   truncated: Schema.Boolean,
   rows: Schema.Array(Schema.Struct({
     at: Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)),
-    app: Schema.NullOr(application),
+    app: Schema.NullOr(Application),
     operation: Schema.String,
-    trace: Schema.NullOr(traceId),
+    trace: Schema.NullOr(TraceId),
     span: Schema.NullOr(Schema.String),
     parent: Schema.NullOr(Schema.String),
     requestId: Schema.optionalKey(uuid),
@@ -162,7 +162,7 @@ export const records = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const search = Schema.Literals(["all", "slow", "failures"])
+export const Search = Schema.Literals(["all", "slow", "failures"])
 
 /**
  * The smallest accepted log severity.
@@ -171,7 +171,7 @@ export const search = Schema.Literals(["all", "slow", "failures"])
  * @category schemas
  * @since 0.0.1
  */
-export const level = Schema.Literals(["error", "warning", "info"])
+export const Level = Schema.Literals(["error", "warning", "info"])
 
 /**
  * Accepted and lost exports are process counters. Internal errors are bounded to the selected window.
@@ -179,10 +179,10 @@ export const level = Schema.Literals(["error", "warning", "info"])
  * @category schemas
  * @since 0.0.1
  */
-export const delivery = Schema.Struct({
+export const Delivery = Schema.Struct({
   provider: Schema.Literals(["local", "axiom"]),
   errors: Schema.Literals(["internal", "axiom", "sentry"]),
   since: time,
   counts: Schema.Record(Schema.String, Schema.Number),
-  faults: records.fields.rows
+  faults: Records.fields.rows
 })

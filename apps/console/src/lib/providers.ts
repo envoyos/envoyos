@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { providers } from "@envoyos/protocol/ai/Profiles"
-import type { oauthProvider, tokenProvider } from "@envoyos/protocol/Integrations"
+import type { Provider } from "@envoyos/protocol/ai/Profiles"
+import type { OAuthProvider, TokenProvider } from "@envoyos/protocol/Integrations"
 
 /**
  * Every provider an account can come from.
@@ -14,8 +14,8 @@ import type { oauthProvider, tokenProvider } from "@envoyos/protocol/Integration
  * @since 0.0.1
  */
 export type AccountProvider =
-  | typeof oauthProvider.Type
-  | typeof tokenProvider.Type
+  | typeof OAuthProvider.Type
+  | typeof TokenProvider.Type
   | "openapi"
   | "workspace"
 
@@ -34,7 +34,7 @@ export const providerLabels = {
     cloudflare: "Cloudflare Workers AI",
     compatible: "OpenAI-compatible",
     ollama: "Ollama"
-  } satisfies Record<typeof providers.Type, string>,
+  } satisfies Record<typeof Provider.Type, string>,
   account: {
     openapi: "OpenAPI",
     google: "Google",

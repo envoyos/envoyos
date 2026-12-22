@@ -9,7 +9,7 @@ import { type Principal, reject } from "@envoyos/integrations/Authority"
 import { imported } from "@envoyos/integrations/Catalogue"
 import { registered, validate } from "@envoyos/integrations/providers/Operations"
 import { requestSetup } from "@envoyos/integrations/Setup"
-import { invocation } from "@envoyos/protocol/Integrations"
+import { Invocation } from "@envoyos/protocol/Integrations"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 
@@ -161,7 +161,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     Effect.mapError(() => reject("Invalid"))
   )
   const input = yield* validate(operation, raw)
-  const pending = yield* Schema.decodeUnknownEffect(invocation)({
+  const pending = yield* Schema.decodeUnknownEffect(Invocation)({
     binding: selected.binding,
     revision: selected.revision,
     operation: operation.name,

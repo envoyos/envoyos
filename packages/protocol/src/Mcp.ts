@@ -7,7 +7,7 @@
 import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { grant } from "./Agents.ts"
+import { Grant } from "./Agents.ts"
 
 const native = Schema.Literals(["read", "write"])
 
@@ -40,12 +40,12 @@ const id = Uuid
  * @category schemas
  * @since 0.0.1
  */
-export const mcpRegistration = Schema.Struct({
+export const McpRegistration = Schema.Struct({
   request: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
   ongoing: Schema.Boolean,
   scopes: policies,
   discovery: Schema.Literals(["direct", "dynamic"]),
-  grants: Schema.Array(Schema.Struct({ ...grant.fields, app: scope.fields.app })).check(
+  grants: Schema.Array(Schema.Struct({ ...Grant.fields, app: scope.fields.app })).check(
     Schema.isMaxLength(consentLimits.operations)
   )
 })
@@ -57,13 +57,13 @@ export const mcpRegistration = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const client = Schema.Struct({
+export const Client = Schema.Struct({
   id,
   name: Schema.String,
   clientId: Schema.String,
   lastUsed: Schema.NullOr(Schema.Int),
   scopes: policies,
-  discovery: mcpRegistration.fields.discovery,
+  discovery: McpRegistration.fields.discovery,
   audience: Schema.String,
 
   created: Schema.Int,
@@ -78,7 +78,7 @@ export const client = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const session = Schema.Struct({
+export const Session = Schema.Struct({
   id,
   client: id,
   started: Schema.Int,
@@ -93,7 +93,7 @@ export const session = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const activity = Schema.Struct({
+export const Activity = Schema.Struct({
   id,
   client: id,
   started: Schema.Int,

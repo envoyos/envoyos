@@ -8,7 +8,7 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { submissionTrace } from "@envoyos/database/TraceContext"
-import type { embeddingDimension, privacy } from "@envoyos/protocol/ai/Profiles"
+import type { EmbeddingDimension, Privacy } from "@envoyos/protocol/ai/Profiles"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -49,7 +49,7 @@ export interface Coverage {
   readonly profile: string
   readonly provider: string
   readonly model: string
-  readonly dimension: typeof embeddingDimension.Type
+  readonly dimension: typeof EmbeddingDimension.Type
   readonly privacy: typeof models.$inferSelect.privacy
   readonly created: number
   readonly activated: number | null
@@ -125,7 +125,7 @@ export const coverage = Effect.fn("Search.coverage")(function*() {
  * @category mutations
  * @since 0.0.1
  */
-export const add = Effect.fn("Search.addModel")(function*(privacyClass: typeof privacy.Type) {
+export const add = Effect.fn("Search.addModel")(function*(privacyClass: typeof Privacy.Type) {
   const db = yield* Database
   const embedder = yield* Embedder
 

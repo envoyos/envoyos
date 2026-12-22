@@ -9,7 +9,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { relayEvent } from "@envoyos/protocol/Webhooks"
+import { RelayEvent } from "@envoyos/protocol/Webhooks"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import { isUtf8 } from "node:buffer"
@@ -19,7 +19,7 @@ import { connections } from "../Schema.ts"
 import { endpoints, receipts } from "./Schema.ts"
 import { type Message, signingSecret, verifies } from "./Signature.ts"
 
-const decode = Schema.decodeUnknownOption(Schema.fromJsonString(relayEvent))
+const decode = Schema.decodeUnknownOption(Schema.fromJsonString(RelayEvent))
 
 /**
  * Acknowledges a committed receipt or its identical retry. Rejections retain only a failure code.

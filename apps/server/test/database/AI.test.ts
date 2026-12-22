@@ -23,7 +23,7 @@ import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie } from "@envoyos/identity/Sessions"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import type * as Profiles from "@envoyos/protocol/ai/Profiles"
-import { evaluation } from "@envoyos/protocol/Knowledge"
+import { EvaluationRequest } from "@envoyos/protocol/Knowledge"
 import { upsert } from "@envoyos/search/Indexing"
 import type { Provider } from "@envoyos/search/Providers"
 import { embeddings, models } from "@envoyos/search/Schema"
@@ -58,7 +58,7 @@ const profile = {
   tools: true,
   pricing: { revision: 1, input: 1000000, output: 1000000 },
   dimension: 384
-} as const satisfies typeof Profiles.profile.Type
+} as const satisfies typeof Profiles.Profile.Type
 
 const prompt = () => ({ key: randomUUID(), profile: "fast", prompt: "Hello" })
 
@@ -122,7 +122,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         yield* discover.pipe(expectFailure({ _tag: "AIError", reason: "Unavailable" }))
         yield* Connections.update(actor, id, { provider, key: Redacted.make(token) })
         assert.deepEqual(yield* discover, ["cloud"])
-        assert.isFalse(Schema.is(evaluation)({ ...probe, consent: false }))
+        assert.isFalse(Schema.is(EvaluationRequest)({ ...probe, consent: false }))
         assert.isFalse((yield* run()).success)
         yield* Budgets.configure(actor, { ...policy, notifyOnly: true })
         assert.isFalse((yield* run()).success)

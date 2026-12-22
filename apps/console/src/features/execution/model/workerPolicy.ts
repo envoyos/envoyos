@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
+import { workerPolicy, WorkerStatus } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 
 /**
@@ -16,7 +16,7 @@ export const WorkerPolicy = Schema.Struct({
   ...workerPolicy,
   app: Schema.String,
   name: Schema.String,
-  dispatch: Schema.optionalKey(workerStatus)
+  dispatch: Schema.optionalKey(WorkerStatus)
 })
 
 /**

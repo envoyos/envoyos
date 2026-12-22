@@ -5,11 +5,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { durationBoundaries, type observation, type requestStatus } from "@envoyos/protocol/BrowserTelemetry"
+import { durationBoundaries, type Observation, type RequestStatus } from "@envoyos/protocol/BrowserTelemetry"
 
 import type { Sample } from "./Requests.ts"
 
-type Requests = Extract<typeof observation.Type, { readonly _tag: "requests" }>
+type Requests = Extract<typeof Observation.Type, { readonly _tag: "requests" }>
 
 // The server replays each request into its histogram, so one bucket carries at most this many per interval.
 const bucketLimit = 1000
@@ -36,7 +36,7 @@ export const route = (method: string, url: string) => {
   return method + " /" + path.join("/").slice(0, 120)
 }
 
-const statusClass = (status: number | undefined): typeof requestStatus.Type =>
+const statusClass = (status: number | undefined): typeof RequestStatus.Type =>
   status === undefined ? "network" : status < 300 ? "2xx" : status < 400 ? "3xx" : status < 500 ? "4xx" : "5xx"
 
 /**

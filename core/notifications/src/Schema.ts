@@ -8,7 +8,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
-import { channelKind, type Notification, type Rule } from "@envoyos/protocol/Notifications"
+import { ChannelKind, type Notification, type Rule } from "@envoyos/protocol/Notifications"
 import type { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
@@ -123,7 +123,7 @@ export const channels = notifications.table("channels", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  kind: text({ enum: channelKind.literals }).notNull(),
+  kind: text({ enum: ChannelKind.literals }).notNull(),
   label: text().notNull(),
   credential: uuid().references(() => vault.id, { onDelete: "set null" }),
   link: uuid().references(() => telegramLinks.id, { onDelete: "set null" }),
@@ -141,7 +141,7 @@ export const channels = notifications.table("channels", {
   uniqueIndex("channel_address").on(t.owner, t.fingerprint),
   index("channels_credential").on(t.credential),
   index("channels_link").on(t.link),
-  oneOf("channels_kind", t.kind, channelKind.literals),
+  oneOf("channels_kind", t.kind, ChannelKind.literals),
   check(
     "channels_target",
     sql`case when ${t.kind} = 'telegram'

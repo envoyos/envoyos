@@ -4,14 +4,14 @@
  * @since 0.0.1
  */
 import type { CatalogueItem } from "@envoyos/api/Mcp"
-import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Option, Schema } from "effect"
 
 import { humanize } from "../../../lib/humanize.ts"
 import type { AgentBinding } from "./agentAccess.ts"
 
-type McpGrant = typeof mcpRegistration.Type["grants"][number]
+type McpGrant = typeof McpRegistration.Type["grants"][number]
 
 const bindingId = Schema.decodeUnknownOption(BindingId)
 

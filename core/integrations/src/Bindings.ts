@@ -9,7 +9,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
 import { vault } from "@envoyos/identity/Schema"
-import type { bind } from "@envoyos/protocol/Integrations"
+import type { Bind } from "@envoyos/protocol/Integrations"
 import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -30,7 +30,7 @@ const currentInstallation = sql<
  * @category operations
  * @since 0.0.1
  */
-export const assign = Effect.fn("Bindings.assign")(function*(principal: Principal, input: typeof bind.Type) {
+export const assign = Effect.fn("Bindings.assign")(function*(principal: Principal, input: typeof Bind.Type) {
   yield* fresh(principal)
 
   const db = yield* Database

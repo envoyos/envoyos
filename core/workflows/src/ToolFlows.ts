@@ -12,7 +12,7 @@ import { authority, fresh, type Principal, reject } from "@envoyos/integrations/
 import { resolve } from "@envoyos/integrations/Bindings"
 import { background } from "@envoyos/integrations/Policy"
 import { executions } from "@envoyos/integrations/Schema"
-import { type controlFlow, invocation, type saveFlow } from "@envoyos/protocol/Integrations"
+import { type ControlFlow, Invocation, type SaveFlow } from "@envoyos/protocol/Integrations"
 import { ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -20,7 +20,7 @@ import { Clock, Effect, Redacted, Schema } from "effect"
 import { preview } from "./scheduling/Recurrence.ts"
 import { toolFlows, toolRuns } from "./Schema.ts"
 
-type Trigger = typeof saveFlow.Type.trigger
+type Trigger = typeof SaveFlow.Type.trigger
 
 /**
  * The next run time of a flow trigger, or `null` for event and manual triggers. Intervals under a minute are invalid.
@@ -59,7 +59,7 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
       row.secret,
       "tool-input",
       id,
-      (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(invocation))(Redacted.value(value))
+      (value) => Schema.decodeUnknownEffect(Schema.fromJsonString(Invocation))(Redacted.value(value))
     )
   )
   const { binding, account } = yield* resolve(tx, actor, row.app, request.binding, request.revision, request.operation)
@@ -87,7 +87,7 @@ export const inspect = Effect.fn("ToolFlows.inspect")(function*(actor: Principal
  * @category operations
  * @since 0.0.1
  */
-export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, input: typeof saveFlow.Type) {
+export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, input: typeof SaveFlow.Type) {
   yield* fresh(actor)
   const { trigger, id } = input
   if (
@@ -129,7 +129,7 @@ export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, inpu
  * @since 0.0.1
  */
 export const control = Effect.fn("ToolFlows.control")(
-  function*(actor: Principal, { action, key, id }: typeof controlFlow.Type) {
+  function*(actor: Principal, { action, key, id }: typeof ControlFlow.Type) {
     yield* fresh(actor)
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {

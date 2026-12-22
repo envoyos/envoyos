@@ -15,7 +15,7 @@ const value = Schema.NonEmptyString.check(Schema.isMaxLength(256))
  * @category schemas
  * @since 0.0.1
  */
-export const filterRequest = Schema.Struct({
+export const FilterRequest = Schema.Struct({
   key: Uuid,
   question: Schema.NonEmptyString.check(Schema.isMaxLength(500)),
   fields: Schema.Array(field).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
@@ -28,7 +28,7 @@ export const filterRequest = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const filterResult = Schema.Struct({
+export const FilterResult = Schema.Struct({
   any: Schema.Boolean,
   rules: Schema.Array(
     Schema.Struct({

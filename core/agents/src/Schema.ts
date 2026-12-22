@@ -8,8 +8,8 @@ import { epochMillis, microdollars, oneOf } from "@envoyos/database/Columns"
 import { outbox } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { executions } from "@envoyos/integrations/Schema"
-import { type definition, type grant, status } from "@envoyos/protocol/Agents"
-import { environment } from "@envoyos/protocol/Integrations"
+import { type Definition, type Grant, RunStatus } from "@envoyos/protocol/Agents"
+import { Environment } from "@envoyos/protocol/Integrations"
 import type { AgentId, AgentRunId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
@@ -70,11 +70,11 @@ export const definitions = agents.table("definitions", {
   id: uuid().notNull().$type<AgentId>(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  environment: text().$type<typeof environment.Type>().notNull(),
+  environment: text().$type<typeof Environment.Type>().notNull(),
   app: text().notNull(),
   revision: integer().notNull(),
   active: boolean().notNull(),
-  policy: jsonb().$type<typeof definition.Type>().notNull(),
+  policy: jsonb().$type<typeof Definition.Type>().notNull(),
   created: epochMillis().notNull(),
   next: epochMillis(),
   eventAfter: epochMillis("event_after"),
@@ -84,7 +84,7 @@ export const definitions = agents.table("definitions", {
   primaryKey({ columns: [table.id, table.revision] }),
   index("agent_owner").on(table.owner, table.app, table.active),
   index("agent_wake").on(table.next),
-  oneOf("definitions_environment", table.environment, environment.literals)
+  oneOf("definitions_environment", table.environment, Environment.literals)
 ])
 
 /**
@@ -121,18 +121,18 @@ export const runs = agents.table("runs", {
   id: uuid().primaryKey().$type<AgentRunId>(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  environment: text().$type<typeof environment.Type>().notNull(),
+  environment: text().$type<typeof Environment.Type>().notNull(),
   app: text().notNull(),
   agent: uuid().notNull().$type<AgentId>(),
   revision: integer().notNull(),
-  grants: jsonb().$type<ReadonlyArray<typeof grant.Type>>().notNull(),
+  grants: jsonb().$type<ReadonlyArray<typeof Grant.Type>>().notNull(),
   pins: jsonb().$type<Record<string, number>>().notNull(),
   epoch: integer().notNull(),
   parent: uuid().$type<AgentRunId>().references((): AnyPgColumn => runs.id, { onDelete: "set null" }),
   position: integer().notNull().default(0),
   key: text().notNull(),
   digest: text().notNull(),
-  status: text().$type<typeof status.Type>().notNull(),
+  status: text().$type<typeof RunStatus.Type>().notNull(),
   generation: integer().notNull().default(0),
   turn: integer().notNull().default(0),
   calls: integer().notNull().default(0),
@@ -161,8 +161,8 @@ export const runs = agents.table("runs", {
   // Expiry looks only at runs that still hold sealed state. Released runs keep their row until retention, and would
   // otherwise fill the front of a plain index on expires.
   index("agent_runs_sealed").on(table.expires).where(sql`${table.state} IS NOT NULL`),
-  oneOf("runs_environment", table.environment, environment.literals),
-  oneOf("runs_status", table.status, status.literals)
+  oneOf("runs_environment", table.environment, Environment.literals),
+  oneOf("runs_status", table.status, RunStatus.literals)
 ])
 
 /**

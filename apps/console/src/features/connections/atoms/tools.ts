@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { invocation, publishTools as publishPayload, signedTools } from "@envoyos/protocol/Integrations"
+import type { Invocation, PublishTools as publishPayload, SignedTools } from "@envoyos/protocol/Integrations"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -59,7 +59,7 @@ export const toolPackagesAtom = EnvoyosApiClient.query("integrations", "toolPack
  * @category writes
  * @since 0.0.1
  */
-export const proposeTools = EnvoyosApiClient.runtime.fn<typeof signedTools.Type>()(
+export const proposeTools = EnvoyosApiClient.runtime.fn<typeof SignedTools.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -96,7 +96,7 @@ export const publishTools = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const previewOperation = Atom.family((binding: string) =>
-  EnvoyosApiClient.runtime.fn<{ readonly app: string; readonly call: Omit<typeof invocation.Type, "binding"> }>()(
+  EnvoyosApiClient.runtime.fn<{ readonly app: string; readonly call: Omit<typeof Invocation.Type, "binding"> }>()(
     Effect.fnUntraced(function*({ app, call }) {
       const client = yield* EnvoyosApiClient
 
@@ -129,7 +129,7 @@ export interface ToolCall {
  * @since 0.0.1
  */
 export const runTool = Atom.family((binding: string) =>
-  EnvoyosApiClient.runtime.fn<{ readonly app: string; readonly call: Omit<typeof invocation.Type, "binding"> }>()(
+  EnvoyosApiClient.runtime.fn<{ readonly app: string; readonly call: Omit<typeof Invocation.Type, "binding"> }>()(
     Effect.fnUntraced(function*({ app, call }) {
       const client = yield* EnvoyosApiClient
       const { receipt, data } = yield* Schema.decodeUnknownEffect(BindingId)(binding).pipe(

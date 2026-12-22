@@ -8,7 +8,7 @@ import { authenticate } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { type publishTools, type signedTools, type toolPackage, toolRelease } from "@envoyos/protocol/Integrations"
+import { type PublishTools, type SignedTools, type ToolPackage, ToolRelease } from "@envoyos/protocol/Integrations"
 import { toolSources } from "@envoyos/protocol/ToolSources"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
@@ -40,9 +40,9 @@ const pin = Effect.fnUntraced(function*(name: string, host: string) {
  * @since 0.0.1
  */
 export const propose = Effect.fn("ToolPackages.propose")(
-  function*(actor: Principal, signed: typeof signedTools.Type, allowed?: ReadonlySet<string>) {
+  function*(actor: Principal, signed: typeof SignedTools.Type, allowed?: ReadonlySet<string>) {
     const { descriptor, digest, publisher } = yield* authenticate(signed).pipe(Effect.mapError(() => reject("Invalid")))
-    const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(toolRelease), {
+    const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ToolRelease), {
       onExcessProperty: "error"
     })(descriptor).pipe(Effect.mapError(() => reject("Invalid")))
     const { id: slug, version, format, host } = release
@@ -103,7 +103,7 @@ export const list = Effect.fn("ToolPackages.list")(function*(actor: Principal) {
  * @category operations
  * @since 0.0.1
  */
-export const publish = Effect.fn("ToolPackages.publish")(function*(actor: Principal, input: typeof publishTools.Type) {
+export const publish = Effect.fn("ToolPackages.publish")(function*(actor: Principal, input: typeof PublishTools.Type) {
   yield* fresh(actor)
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -153,7 +153,7 @@ export const aliases = Effect.fn("ToolPackages.aliases")(function*(actor: Princi
   return aliases
 })
 
-function alias(row: typeof toolPackage.Type, name: string) {
+function alias(row: typeof ToolPackage.Type, name: string) {
   return "tools." + row.slug + ".v" + row.version + "." + name
 }
 

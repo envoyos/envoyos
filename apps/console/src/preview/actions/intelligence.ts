@@ -6,8 +6,8 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import type { assignment as Assignment, profile as Profile } from "@envoyos/protocol/ai/Profiles"
-import type { instruction as Instruction, memory as Memory } from "@envoyos/protocol/Library"
+import type { Assignment, Profile } from "@envoyos/protocol/ai/Profiles"
+import type { Instruction, Memory } from "@envoyos/protocol/Library"
 import { Conflict, Missing, Reauthorize } from "@envoyos/sdk/Errors"
 import type { Provider } from "@envoyos/sdk/Intelligence"
 import { Result } from "effect"

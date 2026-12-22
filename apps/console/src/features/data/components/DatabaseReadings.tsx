@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import { useFormat } from "@envoyos/ui/format-provider"
 
 import { Breakdown } from "../../../components/Breakdown.tsx"
@@ -31,7 +31,7 @@ const pool = new Set([
  * @category components
  * @since 0.0.1
  */
-export function DatabaseReadings({ summary }: { summary: typeof panelSummary.Type }) {
+export function DatabaseReadings({ summary }: { summary: typeof PanelSummary.Type }) {
   const format = useFormat()
   const { values, freshness, scope, collectedAt } = summary
   const used = values["Active connections"] ?? values.database_connections ?? 0

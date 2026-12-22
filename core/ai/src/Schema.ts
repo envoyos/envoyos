@@ -8,7 +8,7 @@ import { epochMillis, generatedId, microdollars, oneOf } from "@envoyos/database
 import { vault } from "@envoyos/identity/Schema"
 import type * as Budgets from "@envoyos/protocol/ai/Budgets"
 import * as Profiles from "@envoyos/protocol/ai/Profiles"
-import { environment } from "@envoyos/protocol/Integrations"
+import { Environment } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { getTableColumns, isNull } from "drizzle-orm"
 import {
@@ -45,7 +45,7 @@ export const requestStates = ["running", "completed", "failed", "cancelled", "un
 const scope = () => ({
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  environment: text().$type<typeof environment.Type>().notNull()
+  environment: text().$type<typeof Environment.Type>().notNull()
 })
 
 /**
@@ -61,11 +61,11 @@ export const profiles = ai.table("profiles", {
   name: text().notNull(),
   revision: integer().notNull(),
   current: boolean().notNull(),
-  config: jsonb().$type<typeof Profiles.profile.Type>().notNull(),
+  config: jsonb().$type<typeof Profiles.Profile.Type>().notNull(),
   created: epochMillis().notNull()
 }, (table) => [
   uniqueIndex("model_revision").on(table.owner, table.environment, table.name, table.revision),
-  oneOf("profiles_environment", table.environment, environment.literals)
+  oneOf("profiles_environment", table.environment, Environment.literals)
 ])
 
 /**
@@ -79,10 +79,10 @@ export const limits = ai.table("limits", {
   ...scope(),
   id: generatedId(),
   key: text().notNull(),
-  config: jsonb().$type<typeof Budgets.budget.Type>().notNull()
+  config: jsonb().$type<typeof Budgets.Budget.Type>().notNull()
 }, (table) => [
   uniqueIndex("budget_scope").on(table.owner, table.environment, table.key),
-  oneOf("limits_environment", table.environment, environment.literals)
+  oneOf("limits_environment", table.environment, Environment.literals)
 ])
 
 /**
@@ -107,9 +107,9 @@ export const requests = ai.table("requests", {
   // Open set: the role is the name of the profile the caller asked for.
   role: text(),
   revision: integer().notNull(),
-  provider: text().$type<typeof Profiles.providers.Type>().notNull(),
+  provider: text().$type<typeof Profiles.Provider.Type>().notNull(),
   model: text().notNull(),
-  mode: text({ enum: Profiles.mode.literals }).notNull(),
+  mode: text({ enum: Profiles.Mode.literals }).notNull(),
   state: text({ enum: requestStates }).notNull(),
   reason: text(),
   pricing: integer(),
@@ -130,9 +130,9 @@ export const requests = ai.table("requests", {
   index("requests_finished").on(table.finished),
   // Budget checks count only open reservations, which stay few however long the ledger grows.
   index("requests_unsettled").on(table.owner, table.environment).where(isNull(table.cost)),
-  oneOf("requests_environment", table.environment, environment.literals),
-  oneOf("requests_provider", table.provider, Profiles.providers.literals),
-  oneOf("requests_mode", table.mode, Profiles.mode.literals),
+  oneOf("requests_environment", table.environment, Environment.literals),
+  oneOf("requests_provider", table.provider, Profiles.Provider.literals),
+  oneOf("requests_mode", table.mode, Profiles.Mode.literals),
   oneOf("requests_state", table.state, requestStates)
 ])
 
@@ -151,7 +151,7 @@ export const usageDays = ai.table("usage_days", {
   day: epochMillis().notNull(),
   app: text().notNull(),
   agent: text().notNull().default(""),
-  provider: text().$type<typeof Profiles.providers.Type>().notNull(),
+  provider: text().$type<typeof Profiles.Provider.Type>().notNull(),
   role: text().notNull().default(""),
   model: text().notNull(),
   settled: microdollars().notNull().default(0),
@@ -172,8 +172,8 @@ export const usageDays = ai.table("usage_days", {
     ]
   }),
   index("usage_days_day").on(table.day),
-  oneOf("usage_days_environment", table.environment, environment.literals),
-  oneOf("usage_days_provider", table.provider, Profiles.providers.literals)
+  oneOf("usage_days_environment", table.environment, Environment.literals),
+  oneOf("usage_days_provider", table.provider, Profiles.Provider.literals)
 ])
 
 const { owner: _owner, environment: _environment, ...requestColumns } = getTableColumns(requests)
@@ -201,5 +201,5 @@ export const connections = ai.table("connections", {
   name: text().notNull()
 }, (table) => [
   uniqueIndex("connection_name").on(table.owner, table.environment, table.name),
-  oneOf("connections_environment", table.environment, environment.literals)
+  oneOf("connections_environment", table.environment, Environment.literals)
 ])

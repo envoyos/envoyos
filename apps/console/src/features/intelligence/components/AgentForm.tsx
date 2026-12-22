@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import type { AgentSummary } from "@envoyos/api/Agents"
-import type { definition } from "@envoyos/protocol/Agents"
-import type { profile } from "@envoyos/protocol/ai/Profiles"
+import type { Definition } from "@envoyos/protocol/Agents"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { DialogBody, DialogClose, DialogFooter } from "@envoyos/ui/dialog"
@@ -29,10 +29,10 @@ import { agentForm, type AgentFormValues } from "../model/agentForm.ts"
 
 type Props = {
   app: Application
-  initial: typeof definition.Type | undefined
+  initial: typeof Definition.Type | undefined
   current: typeof AgentSummary.Type | undefined
   template: Application["templates"][number] | undefined
-  models: ReadonlyArray<typeof profile.Type>
+  models: ReadonlyArray<typeof Profile.Type>
   bindings: ReadonlyArray<AgentBinding>
   close: () => void
   back: () => void

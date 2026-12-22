@@ -9,7 +9,7 @@ import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { destinationRegistration } from "@envoyos/protocol/Notifications"
+import { DestinationRegistration } from "@envoyos/protocol/Notifications"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
@@ -65,14 +65,14 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: OwnerId
  * @since 0.0.1
  */
 export const register = Effect.fn("Notifications.register")(
-  function*(input: typeof destinationRegistration.Type, origin: string) {
+  function*(input: typeof DestinationRegistration.Type, origin: string) {
     const tx = yield* CurrentTransaction
     const actor = yield* CurrentActor
     const { now } = yield* RequestContext
 
     if (actor?.kind !== "owner") return yield* new Forbidden()
     if (!actor.fresh) return yield* new FreshSignInRequired()
-    if (!Schema.is(destinationRegistration)(input)) return yield* new Invalid()
+    if (!Schema.is(DestinationRegistration)(input)) return yield* new Invalid()
 
     const owner = actor.id
     const target = input.destination

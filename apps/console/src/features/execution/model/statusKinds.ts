@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { runJournal, runStatus, workerPolicy } from "@envoyos/protocol/Workflows"
+import type { JobStatus, RunJournal, workerPolicy } from "@envoyos/protocol/Workflows"
 import type { StatusKind } from "@envoyos/ui/status"
 
 /**
@@ -19,7 +19,7 @@ import type { StatusKind } from "@envoyos/ui/status"
  * @category constants
  * @since 0.0.1
  */
-export const runStatusKinds: Readonly<Record<typeof runStatus.Type, StatusKind>> = {
+export const runStatusKinds: Readonly<Record<typeof JobStatus.Type, StatusKind>> = {
   queued: "waiting",
   dispatching: "running",
   waiting_capacity: "waiting",
@@ -41,7 +41,7 @@ export const runStatusKinds: Readonly<Record<typeof runStatus.Type, StatusKind>>
  * @category constants
  * @since 0.0.1
  */
-export const stepStateKinds: Readonly<Record<typeof runJournal.Type["steps"][number]["state"], StatusKind>> = {
+export const stepStateKinds: Readonly<Record<typeof RunJournal.Type["steps"][number]["state"], StatusKind>> = {
   started: "running",
   completed: "success",
   delayed: "waiting",

@@ -6,7 +6,7 @@
 import { reject } from "@envoyos/ai/Errors"
 import { generate } from "@envoyos/ai/Gateway"
 import type { Principal } from "@envoyos/integrations/Authority"
-import { type designRequest, designResult, parts } from "@envoyos/protocol/WidgetDesign"
+import { type DesignRequest, DesignResult, parts } from "@envoyos/protocol/WidgetDesign"
 import { Effect, Schema } from "effect"
 
 /**
@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect"
  * @internal
  */
 export const designWidget = Effect.fn("Home.designWidget")(
-  function*(actor: Principal, input: typeof designRequest.Type) {
+  function*(actor: Principal, input: typeof DesignRequest.Type) {
     const response = yield* generate(
       { ...actor, apps: [...actor.apps, "system"] },
       "system",
@@ -54,7 +54,7 @@ export const designWidget = Effect.fn("Home.designWidget")(
       { requireRole: true }
     )
 
-    return yield* Schema.decodeUnknownEffect(designResult)(response.object).pipe(
+    return yield* Schema.decodeUnknownEffect(DesignResult)(response.object).pipe(
       Effect.mapError(() => reject("Malformed"))
     )
   }

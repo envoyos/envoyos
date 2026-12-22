@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { journalResolution } from "@envoyos/protocol/Workflows"
+import type { JournalResolution } from "@envoyos/protocol/Workflows"
 import { Missing } from "@envoyos/sdk/Errors"
 import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Option, Schema } from "effect"
@@ -184,7 +184,7 @@ export const cancelRun = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const resolveJournal = Atom.family((id: string) =>
-  EnvoyosApiClient.runtime.fn<typeof journalResolution.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof JournalResolution.Type>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 

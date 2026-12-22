@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { budget as Budget } from "@envoyos/protocol/ai/Budgets"
+import type { Budget } from "@envoyos/protocol/ai/Budgets"
 import type { BudgetStatus, CostRow, RequestRecord } from "@envoyos/protocol/AIBudgets"
 
 import type { Cast } from "../cast.ts"

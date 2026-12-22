@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { decision } from "@envoyos/protocol/Integrations"
+import type { Decision } from "@envoyos/protocol/Integrations"
 import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -64,7 +64,7 @@ export const reviewOperation = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const decideOperation = Atom.family((id: string) =>
-  EnvoyosApiClient.runtime.fn<typeof decision.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof Decision.Type>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 

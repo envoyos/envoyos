@@ -28,7 +28,7 @@ const summary = {
   agent: AgentId,
   revision: Schema.Int,
   parent: Schema.NullOr(AgentRunId),
-  status: Agents.status,
+  status: Agents.RunStatus,
   turn: Schema.Int,
   calls: Schema.Int,
   cost: Schema.Int,
@@ -76,7 +76,7 @@ export const AgentRunDetail = Schema.Struct({
 
 const detail = AgentRunDetail
 
-const receipt = Schema.Struct({ id: AgentRunId, status: Agents.status })
+const receipt = Schema.Struct({ id: AgentRunId, status: Agents.RunStatus })
 
 const cancelled = Schema.Struct({ cancelled: Schema.Int })
 
@@ -91,7 +91,7 @@ export const AgentSummary = Schema.Struct({
   ...reference,
   paused: Schema.Boolean,
   globalPaused: Schema.Boolean,
-  definition: Schema.optionalKey(Agents.definition)
+  definition: Schema.optionalKey(Agents.Definition)
 })
 
 const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Schema.NonEmptyString) })
@@ -129,7 +129,7 @@ export const agents = HttpApiGroup.make("agents").add(
   }).annotate(OpenApi.Summary, "List agents with their definitions"),
   HttpApiEndpoint.post("configure", "/system/agents", {
     error,
-    payload: Agents.configure,
+    payload: Agents.Configure,
     success: Schema.Struct(reference)
   }).annotate(OpenApi.Summary, "Create or update an agent"),
   HttpApiEndpoint.post("revoke", "/system/agents/:id/revoke", {
@@ -171,7 +171,7 @@ export const forApplication = <const App extends string>(app: App) =>
       OpenApi.Summary,
       "List the app's agents"
     ),
-    HttpApiEndpoint.post("run", "/agents/:id/run", { error, params, payload: Agents.submission, success: receipt })
+    HttpApiEndpoint.post("run", "/agents/:id/run", { error, params, payload: Agents.AgentSubmission, success: receipt })
       .annotate(OpenApi.Summary, "Run one of the app's agents"),
     HttpApiEndpoint.get("history", "/agents/runs", { error, success: history }).annotate(
       OpenApi.Summary,

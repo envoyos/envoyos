@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { budget } from "@envoyos/protocol/ai/Budgets"
+import type { Budget } from "@envoyos/protocol/ai/Budgets"
 import type { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
@@ -29,7 +29,7 @@ export const budgetsAtom = EnvoyosApiClient.query("intelligence", "budgets", {
  * @category mutations
  * @since 0.0.1
  */
-export const saveBudget = EnvoyosApiClient.runtime.fn<typeof budget.Type>()(
+export const saveBudget = EnvoyosApiClient.runtime.fn<typeof Budget.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 

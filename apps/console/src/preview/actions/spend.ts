@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import type { budget as Budget } from "@envoyos/protocol/ai/Budgets"
+import type { Budget } from "@envoyos/protocol/ai/Budgets"
 import type { Evaluation } from "@envoyos/protocol/Knowledge"
 import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"

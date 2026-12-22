@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { signingKey } from "@envoyos/protocol/Webhooks"
+import { SigningKey } from "@envoyos/protocol/Webhooks"
 import { Effect, Redacted, Schema } from "effect"
 import { createHmac, timingSafeEqual } from "node:crypto"
 
@@ -27,7 +27,7 @@ export type Message = { readonly id: string; readonly timestamp: string; readonl
  * @since 0.0.1
  */
 export const signingSecret = (key: Redacted.Redacted<string>) =>
-  Schema.decodeUnknownEffect(signingKey)(Redacted.value(key)).pipe(
+  Schema.decodeUnknownEffect(SigningKey)(Redacted.value(key)).pipe(
     Effect.map((value) => Buffer.from(value.slice("whsec_".length), "base64")),
     Effect.mapError(() => new WebhookError({ reason: "Invalid" }))
   )

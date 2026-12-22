@@ -7,23 +7,7 @@
 import { JobStatus } from "@envoyos/sdk/Jobs"
 import { DateTime, Option, Schema } from "effect"
 
-/**
- * States visible while a durable run waits, executes or reaches a final outcome.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const runStatus = JobStatus
-
-/**
- * Calendar, interval and one-time schedule definitions. Numeric times use milliseconds.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export { ScheduleRule as scheduleRule } from "@envoyos/sdk/Jobs"
+export { JobStatus, ScheduleRule } from "@envoyos/sdk/Jobs"
 
 /**
  * Per-installation job policy. The window uses wall-clock minutes in `timezone`, an IANA zone. The start is inclusive
@@ -51,7 +35,7 @@ export const workerPolicy = {
  * @category schemas
  * @since 0.0.1
  */
-export const workerStatus = Schema.Struct({
+export const WorkerStatus = Schema.Struct({
   active: Schema.Int,
   queued: Schema.Int,
   oldestSeconds: Schema.Int,
@@ -78,7 +62,7 @@ export const workerStatus = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const journalResolution = Schema.Struct({
+export const JournalResolution = Schema.Struct({
   generation: Schema.Int.check(Schema.isGreaterThan(0)),
   decision: Schema.Literals(["retry", "cancel", "confirm"])
 })
@@ -90,9 +74,9 @@ export const journalResolution = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const runJournal = Schema.Struct({
-  generation: journalResolution.fields.generation,
-  status: runStatus,
+export const RunJournal = Schema.Struct({
+  generation: JournalResolution.fields.generation,
+  status: JobStatus,
   journaled: Schema.Boolean,
   nextRetry: Schema.NullOr(Schema.Int),
   canResume: Schema.Boolean,

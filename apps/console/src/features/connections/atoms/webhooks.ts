@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { webhookRegistration } from "@envoyos/protocol/Webhooks"
+import type { WebhookRegistration } from "@envoyos/protocol/Webhooks"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -59,7 +59,7 @@ export const webhookDeliveriesAtom = Atom.family((id: string) =>
  * @category writes
  * @since 0.0.1
  */
-export const addWebhook = EnvoyosApiClient.runtime.fn<typeof webhookRegistration.Type>()(
+export const addWebhook = EnvoyosApiClient.runtime.fn<typeof WebhookRegistration.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 

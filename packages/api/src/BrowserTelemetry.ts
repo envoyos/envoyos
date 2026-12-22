@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { batch } from "@envoyos/protocol/BrowserTelemetry"
+import { Batch } from "@envoyos/protocol/BrowserTelemetry"
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -22,7 +22,7 @@ import { MemberSession, Public, Surface } from "./Security.ts"
 export const browserGroup = <const App extends string>(app: App) =>
   HttpApiGroup.make(`browser:${app}`).add(
     HttpApiEndpoint.post("report", "/telemetry/browser", {
-      payload: batch,
+      payload: Batch,
       success: Schema.Struct({ accepted: Schema.Int }),
       error: operationErrors
     }).annotate(OpenApi.Summary, "Report a batch of browser performance and error observations")
@@ -42,7 +42,7 @@ export const browserGroup = <const App extends string>(app: App) =>
  */
 export const shareBrowserGroup = HttpApiGroup.make("share:browser").add(
   HttpApiEndpoint.post("report", "/telemetry/browser", {
-    payload: batch,
+    payload: Batch,
     success: Schema.Struct({ accepted: Schema.Int }),
     error: operationErrors
   }).annotate(OpenApi.Summary, "Report a batch of browser observations from a share recipient")

@@ -173,7 +173,7 @@ export function collector(
   const finish = Effect.fnUntraced(function*() {
     if (!ended) return yield* reject("Malformed")
 
-    const tools: Array<typeof Generation.result.Type["tools"][number]> = []
+    const tools: Array<typeof Generation.Generation.Type["tools"][number]> = []
 
     for (const call of calls.values()) {
       const check = checks.tools.get(call.name)

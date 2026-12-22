@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { runStatus } from "@envoyos/protocol/Workflows"
+import { JobStatus } from "@envoyos/protocol/Workflows"
 
 import {
   activeStatuses,
@@ -11,7 +11,7 @@ import {
 const groups: ReadonlyArray<ReadonlyArray<string>> = [waitingStatuses, activeStatuses, finishedStatuses]
 
 it("each protocol run status sits in exactly one group", () => {
-  const misplaced = runStatus.literals.filter((status) => groups.filter((group) => group.includes(status)).length !== 1)
+  const misplaced = JobStatus.literals.filter((status) => groups.filter((group) => group.includes(status)).length !== 1)
 
   assert.deepStrictEqual(misplaced, [])
 })

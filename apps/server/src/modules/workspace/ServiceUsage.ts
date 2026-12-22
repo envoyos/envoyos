@@ -10,7 +10,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
 import { channels, deliveries, inbox, telegramLinks } from "@envoyos/notifications/Schema"
 import { activeChannel } from "@envoyos/notifications/TelegramLinks"
-import { providers } from "@envoyos/protocol/ai/Profiles"
+import { Provider } from "@envoyos/protocol/ai/Profiles"
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -48,7 +48,7 @@ export const serviceUsage = Effect.fnUntraced(function*(bot: boolean) {
   const keys = yield* db.select({ id: vault.id, purpose: vault.purpose }).from(vault).where(and(
     eq(vault.service, "ai"),
     eq(vault.suspended, false),
-    inArray(vault.purpose, providers.literals.map((name) => environment + ":" + name))
+    inArray(vault.purpose, Provider.literals.map((name) => environment + ":" + name))
   ))
   const models = yield* db.select({ config: profiles.config }).from(profiles)
     .where(and(eq(profiles.environment, environment), eq(profiles.current, true)))

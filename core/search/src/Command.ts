@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Database } from "@envoyos/database/Database"
-import { privacy } from "@envoyos/protocol/ai/Profiles"
+import { Privacy } from "@envoyos/protocol/ai/Profiles"
 import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
@@ -58,7 +58,7 @@ export const searchCommand = <E>(sources: Effect.Effect<ReadonlyArray<Provider>,
       Command.make(
         "add",
         {
-          privacy: Flag.Literals("privacy", privacy.literals).pipe(
+          privacy: Flag.Literals("privacy", Privacy.literals).pipe(
             Flag.withDefault("confidential"),
             Flag.withDescription("Privacy class of the indexed content. Anything but private may leave this machine")
           )

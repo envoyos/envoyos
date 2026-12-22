@@ -203,7 +203,7 @@ export const discover = Effect.fn("AI.discover")(
       )(body)).result.map((row) => row.name) :
       (yield* Schema.decodeUnknownEffect(Schema.Struct({ data: records }))(body)).data.map((row) => row.id)
 
-    const valid = Schema.is(Profiles.profile.fields.model)
+    const valid = Schema.is(Profiles.Profile.fields.model)
     return [...new Set(entries.filter((name) => valid(name) && (!key || !name.includes(Redacted.value(key)))))].slice(
       0,
       1000

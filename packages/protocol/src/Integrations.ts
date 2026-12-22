@@ -4,14 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Invocation } from "@envoyos/sdk/Connections"
 import { BindingId, Uuid } from "@envoyos/sdk/Identifiers"
 import { ScheduleRule } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 
-import { mailbox } from "./Notifications.ts"
+import { Mailbox } from "./Notifications.ts"
 
-export { Requirement, Setup } from "@envoyos/sdk/Connections"
+export { Invocation, Requirement, Setup } from "@envoyos/sdk/Connections"
 
 const id = Uuid
 
@@ -30,7 +29,7 @@ const positive = Schema.Int.check(Schema.isGreaterThan(0))
  * @category schemas
  * @since 0.0.1
  */
-export const environment = Schema.Literals(["development", "staging", "production"])
+export const Environment = Schema.Literals(["development", "staging", "production"])
 
 /**
  * Account creation and reconnection always require explicit owner participation.
@@ -39,7 +38,7 @@ export const environment = Schema.Literals(["development", "staging", "productio
  * @category schemas
  * @since 0.0.1
  */
-export const oauthProvider = Schema.Literals(["google", "github", "vercel", "resend", "cloudflare", "posthog"])
+export const OAuthProvider = Schema.Literals(["google", "github", "vercel", "resend", "cloudflare", "posthog"])
 
 /**
  * Trusted browser destinations for provider consent.
@@ -62,8 +61,8 @@ export const consentOrigins = {
  * @category schemas
  * @since 0.0.1
  */
-export const authorize = Schema.Struct({
-  provider: Schema.optionalKey(oauthProvider),
+export const Authorize = Schema.Struct({
+  provider: Schema.optionalKey(OAuthProvider),
   label,
   operations: Schema.Array(name).check(Schema.isMaxLength(250)),
   reconnect: Schema.optionalKey(id)
@@ -76,7 +75,7 @@ export const authorize = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const tokenProvider = Schema.Literals(["github", "cloudflare", "vercel", "anthropic", "resend"])
+export const TokenProvider = Schema.Literals(["github", "cloudflare", "vercel", "anthropic", "resend"])
 
 const keyFields = {
   label,
@@ -91,7 +90,7 @@ const keyFields = {
  * @category schemas
  * @since 0.0.1
  */
-export const tokenConnection = Schema.Struct({ ...keyFields, provider: tokenProvider })
+export const TokenConnection = Schema.Struct({ ...keyFields, provider: TokenProvider })
 
 /**
  * PostHog supports approved regional and private instances.
@@ -100,7 +99,7 @@ export const tokenConnection = Schema.Struct({ ...keyFields, provider: tokenProv
  * @category schemas
  * @since 0.0.1
  */
-export const posthog = Schema.Struct({ ...keyFields, origin: text })
+export const PostHog = Schema.Struct({ ...keyFields, origin: text })
 
 /**
  * Display labels never participate in routing.
@@ -109,7 +108,7 @@ export const posthog = Schema.Struct({ ...keyFields, origin: text })
  * @category schemas
  * @since 0.0.1
  */
-export const rename = Schema.Struct({ label, description: Schema.String.check(Schema.isMaxLength(500)) })
+export const Rename = Schema.Struct({ label, description: Schema.String.check(Schema.isMaxLength(500)) })
 
 const fieldNames = Schema.Array(name).check(Schema.isMaxLength(100))
 
@@ -121,10 +120,10 @@ const fieldNames = Schema.Array(name).check(Schema.isMaxLength(100))
  * @category schemas
  * @since 0.0.1
  */
-export const bindingPolicy = Schema.Struct({
+export const BindingPolicy = Schema.Struct({
   inputFields: Schema.optionalKey(fieldNames),
   outputFields: Schema.optionalKey(fieldNames),
-  destinations: Schema.optionalKey(Schema.Array(mailbox).check(Schema.isMinLength(1), Schema.isMaxLength(100))),
+  destinations: Schema.optionalKey(Schema.Array(Mailbox).check(Schema.isMinLength(1), Schema.isMaxLength(100))),
   dailyCalls: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))),
   expiresAt: Schema.optionalKey(positive)
 })
@@ -136,16 +135,16 @@ export const bindingPolicy = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const bind = Schema.Struct({
+export const Bind = Schema.Struct({
   app: name,
-  environment,
+  environment: Environment,
   slot: name,
   setup: Schema.optionalKey(id),
   connection: id,
   kind: name,
   target: text,
   operations: Schema.Array(name).check(Schema.isMinLength(1), Schema.isMaxLength(250)),
-  policy: Schema.optionalKey(bindingPolicy),
+  policy: Schema.optionalKey(BindingPolicy),
   revision: Schema.optionalKey(positive)
 })
 
@@ -156,7 +155,7 @@ export const bind = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const targetPage = Schema.Struct({ kind: name, cursor: Schema.optionalKey(Schema.String) })
+export const TargetPage = Schema.Struct({ kind: name, cursor: Schema.optionalKey(Schema.String) })
 
 /**
  * Start an app's account setup for one slot, or read the state of a setup ticket the app sent the owner.
@@ -165,19 +164,10 @@ export const targetPage = Schema.Struct({ kind: name, cursor: Schema.optionalKey
  * @category schemas
  * @since 0.0.1
  */
-export const setupRequest = Schema.Struct({
+export const SetupRequest = Schema.Struct({
   app: id,
   request: Schema.Union([Schema.Struct({ setup: name }), Schema.Struct({ status: id })])
 })
-
-/**
- * A stable request key pins one invocation, including an approval resume.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const invocation = Invocation
 
 /**
  * Scheduled reads have their own cursor and encrypted input.
@@ -186,7 +176,7 @@ export const invocation = Invocation
  * @category schemas
  * @since 0.0.1
  */
-export const schedule = Schema.Struct({
+export const Schedule = Schema.Struct({
   binding: BindingId,
   revision: positive,
   operation: name,
@@ -203,7 +193,7 @@ export const schedule = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const decision = Schema.Struct({
+export const Decision = Schema.Struct({
   digest: Schema.NonEmptyString,
   action: Schema.Literals(["approve", "reject", "confirmed", "absent"])
 })
@@ -224,7 +214,7 @@ const trigger = Schema.Union([
  * @category schemas
  * @since 0.0.1
  */
-export const saveFlow = Schema.Struct({
+export const SaveFlow = Schema.Struct({
   id,
   name: label,
   receipts: Schema.Array(id).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
@@ -239,7 +229,7 @@ export const saveFlow = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const controlFlow = Schema.Struct({ id, key: id, action: Schema.Literals(["run", "pause", "enable", "delete"]) })
+export const ControlFlow = Schema.Struct({ id, key: id, action: Schema.Literals(["run", "pause", "enable", "delete"]) })
 
 /**
  * Automation history contains references only.
@@ -247,7 +237,7 @@ export const controlFlow = Schema.Struct({ id, key: id, action: Schema.Literals(
  * @category schemas
  * @since 0.0.1
  */
-export const flowHistory = Schema.Array(Schema.Struct({
+export const FlowHistory = Schema.Array(Schema.Struct({
   id,
   name: label,
   enabled: Schema.Boolean,
@@ -275,7 +265,7 @@ const source = Schema.Struct({ name: toolName, from: name, operation: name })
  * @category schemas
  * @since 0.0.1
  */
-export const toolRelease = Schema.Struct({
+export const ToolRelease = Schema.Struct({
   profile: Schema.Literal("tools"),
   id: toolName,
   version: positive,
@@ -291,7 +281,7 @@ export const toolRelease = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const toolPackage = Schema.Struct({
+export const ToolPackage = Schema.Struct({
   id,
   slug: toolName,
   version: positive,
@@ -317,7 +307,7 @@ export const toolPackage = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const signedTools = Schema.Struct({
+export const SignedTools = Schema.Struct({
   descriptor: Schema.String.check(Schema.isMaxLength(65536)),
   publicKey: Schema.String.check(Schema.isMinLength(59), Schema.isMaxLength(59)),
   signature: Schema.String.check(Schema.isMinLength(86), Schema.isMaxLength(86))
@@ -329,4 +319,4 @@ export const signedTools = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const publishTools = Schema.Struct({ id, digest: name, action: Schema.Literals(["activate", "retire"]) })
+export const PublishTools = Schema.Struct({ id, digest: name, action: Schema.Literals(["activate", "retire"]) })

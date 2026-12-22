@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { environment } from "@envoyos/protocol/Integrations"
+import { Environment } from "@envoyos/protocol/Integrations"
 import { Schema } from "effect"
 
 /**
@@ -20,7 +20,7 @@ export const Account = Schema.Struct({
   health: Schema.String,
   oauth: Schema.optionalKey(Schema.Boolean),
   origin: Schema.optionalKey(Schema.String),
-  environment: Schema.optionalKey(environment)
+  environment: Schema.optionalKey(Environment)
 })
 
 /**

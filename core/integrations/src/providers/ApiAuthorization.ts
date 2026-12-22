@@ -6,7 +6,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
-import type { apiSignIn } from "@envoyos/protocol/OpenApiOAuth"
+import type { ApiSignIn } from "@envoyos/protocol/OpenApiOAuth"
 import { selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { and, eq, gt, lt } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -15,7 +15,7 @@ import { fresh, type Principal, reject } from "../Authority.ts"
 import { authorizations, connections } from "../Schema.ts"
 import { exchange, load, resolveClient } from "./ApiClients.ts"
 
-type Consent = typeof apiSignIn.Type
+type Consent = typeof ApiSignIn.Type
 type Pending = NonNullable<typeof authorizations.$inferSelect.imported>
 
 const begin = Effect.fnUntraced(

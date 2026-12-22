@@ -13,7 +13,7 @@ import { audit, provideRequest, RequestContext } from "@envoyos/identity/Contrac
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { VerifyInvite } from "@envoyos/protocol/IdentityInvitations"
-import { mailbox } from "@envoyos/protocol/Notifications"
+import { Mailbox } from "@envoyos/protocol/Notifications"
 import { Conflict, Forbidden, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -40,7 +40,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(input: Record<
 
   const { email, ...options } = input
 
-  if (!Schema.is(mailbox)(email)) return yield* new Invalid({ field: "email" })
+  if (!Schema.is(Mailbox)(email)) return yield* new Invalid({ field: "email" })
 
   const grant = yield* createInvitation(options)
 

@@ -5,12 +5,12 @@
  * @since 0.0.1
  */
 import {
-  channelKind,
-  destinationRegistration,
-  notification,
-  preference,
-  pushDestination,
-  verificationCode
+  ChannelKind,
+  DestinationRegistration,
+  Notification,
+  Preference,
+  PushDestination,
+  VerificationCode
 } from "@envoyos/protocol/Notifications"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
@@ -36,7 +36,7 @@ const registered = Schema.Struct({ id: uuid, verification: Schema.String })
 
 const item = Schema.Struct({
   id: uuid,
-  content: notification,
+  content: Notification,
   updated: Schema.Int,
   count: Schema.Int,
   read: time
@@ -48,7 +48,7 @@ const detail = Schema.Struct({
   history: Schema.Array(Schema.Struct({
     id: uuid,
     at: Schema.Int,
-    content: notification,
+    content: Notification,
     channel: Schema.NullOr(uuid),
     label: Schema.NullOr(Schema.String),
     reason: Schema.NullOr(Schema.String),
@@ -65,7 +65,7 @@ const detail = Schema.Struct({
 const channel = Schema.Struct({
   id: uuid,
   label: Schema.String,
-  kind: channelKind,
+  kind: ChannelKind,
   origin: Schema.NullOr(Schema.String),
   device: Schema.NullOr(Schema.String),
   created: Schema.Int,
@@ -103,12 +103,12 @@ export const notifications = HttpApiGroup.make("notifications").add(
     OpenApi.Summary,
     "Send a test notification"
   ),
-  HttpApiEndpoint.get("preferences", "/system/notifications/preferences", { error, success: Schema.Array(preference) })
+  HttpApiEndpoint.get("preferences", "/system/notifications/preferences", { error, success: Schema.Array(Preference) })
     .annotate(OpenApi.Summary, "List notification preferences"),
   HttpApiEndpoint.post("save", "/system/notifications/preferences", {
-    payload: preference,
+    payload: Preference,
     error,
-    success: preference
+    success: Preference
   }).annotate(OpenApi.Summary, "Save a notification preference"),
   HttpApiEndpoint.get("channels", "/system/notifications/channels", { error, success: Schema.Array(channel) }).annotate(
     OpenApi.Summary,
@@ -126,13 +126,13 @@ export const notifications = HttpApiGroup.make("notifications").add(
     success: Schema.Struct({ url: Schema.String, expires: Schema.Int })
   }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Create a Telegram link invite"),
   HttpApiEndpoint.post("register", "/system/notifications/channels", {
-    payload: destinationRegistration,
+    payload: DestinationRegistration,
     error: destinationErrors,
     success: registered
   }).annotate(OpenApi.Summary, "Register a delivery channel"),
   HttpApiEndpoint.post("verify", "/system/notifications/channels/:id/verify", {
     params,
-    payload: Schema.Struct({ code: verificationCode }),
+    payload: Schema.Struct({ code: VerificationCode }),
     error: destinationErrors,
     success: Schema.Struct({ verified: Schema.Boolean })
   }).annotate(OpenApi.Summary, "Verify a delivery channel with its code"),
@@ -166,7 +166,7 @@ export const pushGroup = <const App extends string>(app: App) =>
       success: Schema.Struct({ publicKey: Schema.NonEmptyString })
     }).annotate(OpenApi.Summary, "Read the web push public key"),
     HttpApiEndpoint.post("subscribe", "/notifications/push", {
-      payload: Schema.Struct({ label: destinationRegistration.fields.label, destination: pushDestination }),
+      payload: Schema.Struct({ label: DestinationRegistration.fields.label, destination: PushDestination }),
       error: destinationErrors,
       success: registered
     }).annotate(OpenApi.Summary, "Register this device for push notifications")

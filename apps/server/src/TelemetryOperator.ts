@@ -27,18 +27,18 @@ type Owner = <A, E, R>(
   Exclude<R, Database | Credentials> | FileSystem.FileSystem | HttpClient.HttpClient
 >
 
-const window = Flag.Literals("since", Telemetry.window.literals)
+const window = Flag.Literals("since", Telemetry.TimeWindow.literals)
 
 const since = window.pipe(Flag.withDefault("15m" as const))
 
 const filters = {
-  app: Flag.String("app").pipe(Flag.withSchema(Telemetry.application), Flag.optional),
-  level: Flag.Literals("level", Telemetry.level.literals).pipe(Flag.optional),
+  app: Flag.String("app").pipe(Flag.withSchema(Telemetry.Application), Flag.optional),
+  level: Flag.Literals("level", Telemetry.Level.literals).pipe(Flag.optional),
   since
 }
 
 const selection = (
-  options: { app: Option.Option<string>; level: Option.Option<typeof Telemetry.level.Type> }
+  options: { app: Option.Option<string>; level: Option.Option<typeof Telemetry.Level.Type> }
 ) => ({ kind: "logs", app: Option.getOrUndefined(options.app), level: Option.getOrUndefined(options.level) } as const)
 
 interface Cursor {
@@ -50,7 +50,7 @@ interface Cursor {
  * Turns one page of log rows into new output lines, skipping rows the previous cursor printed, and reports a gap.
  * @internal
  */
-export function logPage(rows: typeof Telemetry.records.Type["rows"], previous: Cursor = { at: -1, seen: new Map() }) {
+export function logPage(rows: typeof Telemetry.Records.Type["rows"], previous: Cursor = { at: -1, seen: new Map() }) {
   const lines: Array<string> = []
   const at = Math.max(previous.at, ...rows.map((row) => row.at))
   const seen = new Map(at === previous.at ? previous.seen : [])
@@ -85,7 +85,7 @@ export function logPage(rows: typeof Telemetry.records.Type["rows"], previous: C
  * @since 0.0.1
  */
 export const telemetryCommands = (asOwner: Owner) => {
-  const summary = (name: string, panel: typeof Telemetry.panel.Type) =>
+  const summary = (name: string, panel: typeof Telemetry.Panel.Type) =>
     Command.make(name, { since }, ({ since }) => asOwner((_, apps) => Summaries.read(apps, panel, since)))
 
   const telemetry = Command.make("telemetry").pipe(Command.withSubcommands([
@@ -101,7 +101,7 @@ export const telemetryCommands = (asOwner: Owner) => {
     }))),
     Command.make("doctor", {}, () => asOwner((_, apps) =>
       Effect.forEach(
-        Telemetry.panel.literals,
+        Telemetry.Panel.literals,
         (panel) =>
           Summaries.read(apps, panel).pipe(
             Effect.map(({ panel, scope, freshness, collectedAt }) => ({ panel, scope, freshness, collectedAt }))
@@ -112,7 +112,7 @@ export const telemetryCommands = (asOwner: Owner) => {
   ]))
 
   const metrics = Command.make("metrics").pipe(Command.withSubcommands([
-    ...Telemetry.panel.literals.map((name) => summary(name, name)),
+    ...Telemetry.Panel.literals.map((name) => summary(name, name)),
     summary("workers", "workflows")
   ]))
 
@@ -154,7 +154,7 @@ export const telemetryCommands = (asOwner: Owner) => {
       ({ id, since, tree }) =>
         asOwner(() => Diagnostics.read({ kind: "trace", id }, since), tree ? traceTree : undefined)
     ),
-    ...Telemetry.search.literals.map((mode) =>
+    ...Telemetry.Search.literals.map((mode) =>
       Command.make(mode, { since }, ({ since }) => asOwner(() => Diagnostics.read({ kind: "search", mode }, since)))
     )
   ]))

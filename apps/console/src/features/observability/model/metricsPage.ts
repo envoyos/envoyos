@@ -3,14 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { delivery as Delivery, panelSummary } from "@envoyos/protocol/Telemetry"
+import type { Delivery, PanelSummary } from "@envoyos/protocol/Telemetry"
 
 import { type AppDashboard, appMetrics, type Dashboard } from "./dashboard.ts"
 import type { Reading } from "./measurements.ts"
 import { type MetricChart, metricCharts } from "./metrics.ts"
 import type { Signals } from "./signal.ts"
 
-type Summary = typeof panelSummary.Type
+type Summary = typeof PanelSummary.Type
 
 /**
  * Workspace traffic and worker readings, sampled charts, delivery health and, with an app filter, that app's

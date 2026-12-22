@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { browserRevision } from "@envoyos/protocol/BrowserTelemetry"
+import { BrowserRevision } from "@envoyos/protocol/BrowserTelemetry"
 import { Config, Console, Effect, FileSystem, Path, Schema } from "effect"
 
 class MapStoreInvalid extends Schema.TaggedError<MapStoreInvalid>("@envoyos/scripts/fixtures/MapStoreInvalid")(
@@ -16,7 +16,7 @@ Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { join, resolve } = yield* Path.Path
   const revision = yield* Config.schema(
-    browserRevision,
+    BrowserRevision,
     "REVISION"
   )
   const destination = yield* Config.NonEmptyString("ERROR_MAPS")

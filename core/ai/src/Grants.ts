@@ -12,7 +12,7 @@ import { Effect, Equal, Schema } from "effect"
 
 import { reject } from "./Errors.ts"
 
-type Grant = NonNullable<typeof Profiles.profile.Type["roles"]>[number]
+type Grant = NonNullable<typeof Profiles.Profile.Type["roles"]>[number]
 
 /**
  * Whether an application name is an installed application's ID rather than a built-in caller.
@@ -23,8 +23,8 @@ export const installed = Schema.is(Uuid)
 const validate = Effect.fnUntraced(function*(
   tx: Transaction,
   grant: Grant,
-  primary: typeof Profiles.profile.Type,
-  fallback?: typeof Profiles.profile.Type
+  primary: typeof Profiles.Profile.Type,
+  fallback?: typeof Profiles.Profile.Type
 ) {
   const { app, role } = grant
 
@@ -80,9 +80,9 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
 export const validateRevision = Effect.fnUntraced(function*(
   tx: Transaction,
   apps: ReadonlyArray<string>,
-  config: typeof Profiles.profile.Type,
-  previous: typeof Profiles.profile.Type | undefined,
-  profiles: ReadonlyArray<typeof Profiles.profile.Type>
+  config: typeof Profiles.Profile.Type,
+  previous: typeof Profiles.Profile.Type | undefined,
+  profiles: ReadonlyArray<typeof Profiles.Profile.Type>
 ) {
   const others = profiles.filter((row) => row.name !== config.name)
 

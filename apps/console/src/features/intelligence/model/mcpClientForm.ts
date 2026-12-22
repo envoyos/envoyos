@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { consentLimits, mcpRegistration } from "@envoyos/protocol/Mcp"
+import { consentLimits, McpRegistration } from "@envoyos/protocol/Mcp"
 import { Schema, SchemaGetter } from "effect"
 
 import type { AppPermission, ConnectedPermission } from "./mcpPermissions.ts"
@@ -49,7 +49,7 @@ export function consentSelection({ native, connected }: McpClientContext, keys: 
   return { available, selected, grants, items, apps, limit }
 }
 
-const { request: _, ...fields } = mcpRegistration.fields
+const { request: _, ...fields } = McpRegistration.fields
 
 /**
  * The registration without its request ID, which comes from the URL rather than the form.

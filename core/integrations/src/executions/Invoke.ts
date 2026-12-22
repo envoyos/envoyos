@@ -9,7 +9,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import type { invocation } from "@envoyos/protocol/Integrations"
+import type { Invocation } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Redacted } from "effect"
@@ -25,7 +25,7 @@ import { connections, executions, type executionSources } from "../Schema.ts"
 
 type Receipt = typeof executions.$inferSelect
 
-type Invocation = typeof invocation.Type
+type Invocation = typeof Invocation.Type
 
 const actions = (owner: OwnerId, app: string, key: string) =>
   and(eq(executions.owner, owner), eq(executions.app, app), eq(executions.key, key))

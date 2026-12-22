@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { tokenProvider } from "@envoyos/protocol/Integrations"
+import { TokenProvider } from "@envoyos/protocol/Integrations"
 import { type Duration, type Redacted, Schema } from "effect"
 
 /**
@@ -62,7 +62,7 @@ export interface Request {
  * @category models
  * @since 0.0.1
  */
-export const providers = ["openapi", "google", "posthog", "workspace", ...tokenProvider.literals] as const
+export const providers = ["openapi", "google", "posthog", "workspace", ...TokenProvider.literals] as const
 
 /**
  * A reviewed operation shared by the explorer, authorization layer and executor.

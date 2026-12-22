@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { configure } from "@envoyos/protocol/Agents"
+import type { Configure } from "@envoyos/protocol/Agents"
 import { Missing } from "@envoyos/sdk/Errors"
 import { type AgentId, AgentRunId } from "@envoyos/sdk/Identifiers"
 import { Effect, Option, Schema } from "effect"
@@ -103,7 +103,7 @@ export const operationsAtom = Atom.mapResult(
  * @since 0.0.1
  */
 export const saveAgent = Atom.family((id: string) =>
-  EnvoyosApiClient.runtime.fn<typeof configure.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof Configure.Type>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 

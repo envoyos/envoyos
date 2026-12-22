@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { oauthProvider } from "@envoyos/protocol/Integrations"
+import { OAuthProvider } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Option, Random, Redacted, Schema } from "effect"
@@ -158,7 +158,7 @@ export const credential = Effect.fn("Accounts.credential")(
     const refreshed = yield* Effect.gen(function*() {
       if (!token.refresh) return null
       if (row.oauthClient) return yield* ApiClients.refresh(principal, row.oauthClient, token.refresh)
-      if (Schema.is(oauthProvider)(row.provider)) return yield* OAuth.refresh(row.provider, token.refresh)
+      if (Schema.is(OAuthProvider)(row.provider)) return yield* OAuth.refresh(row.provider, token.refresh)
       return null
     }).pipe(
       Effect.catchIf(

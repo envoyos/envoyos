@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { reason } from "@envoyos/protocol/Events"
+import { Reason } from "@envoyos/protocol/Events"
 import { Option, Schema } from "effect"
 
-const decodeReason = Schema.decodeUnknownOption(reason)
+const decodeReason = Schema.decodeUnknownOption(Reason)
 
 /**
  * The reason the replay audit records: one line of up to 256 characters.

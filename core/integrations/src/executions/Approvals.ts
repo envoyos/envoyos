@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { vault } from "@envoyos/identity/Schema"
-import type { decision } from "@envoyos/protocol/Integrations"
+import type { Decision } from "@envoyos/protocol/Integrations"
 import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -26,7 +26,7 @@ import { invoke } from "./Invoke.ts"
  * @since 0.0.1
  */
 export const decide = Effect.fn("Integrations.decide")(
-  function*(principal: Principal, id: string, request: typeof decision.Type) {
+  function*(principal: Principal, id: string, request: typeof Decision.Type) {
     if (!Schema.is(ReceiptId)(id)) return yield* reject("Denied")
     yield* fresh(principal)
 

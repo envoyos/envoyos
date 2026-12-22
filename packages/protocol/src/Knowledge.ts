@@ -7,8 +7,8 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { request, result } from "./ai/Generation.ts"
-import { embeddingDimension, privacy } from "./ai/Profiles.ts"
+import { Generation, GenerationRequest } from "./ai/Generation.ts"
+import { EmbeddingDimension, Privacy } from "./ai/Profiles.ts"
 
 const name = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 
@@ -19,7 +19,7 @@ const name = Schema.NonEmptyString.check(Schema.isMaxLength(128))
  * @category schemas
  * @since 0.0.1
  */
-export const query = Schema.Struct({
+export const Query = Schema.Struct({
   query: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   strategy: Schema.Literals(["lexical", "semantic", "hybrid"]),
   limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
@@ -34,11 +34,11 @@ export const query = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const index = Schema.Struct({
+export const Index = Schema.Struct({
   profile: name,
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
-  privacy,
-  dimension: embeddingDimension,
+  privacy: Privacy,
+  dimension: EmbeddingDimension,
   batch: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
 })
 
@@ -49,7 +49,7 @@ export const index = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const evaluation = Schema.Struct({
+export const EvaluationRequest = Schema.Struct({
   consent: Schema.Literal(true),
   pinnedProfile: Schema.optionalKey(name),
   app: name,
@@ -57,7 +57,7 @@ export const evaluation = Schema.Struct({
   maxCost: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000000000 })),
   cases: Schema.Array(Schema.Struct({
     name,
-    input: request,
+    input: GenerationRequest,
     expected: Schema.Array(name),
     citations: Schema.Array(name)
   })).check(Schema.isBetweenLength(1, 20))
@@ -70,7 +70,7 @@ export const evaluation = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const grounded = Schema.Struct({ input: request, retrieve: query })
+export const GroundedRequest = Schema.Struct({ input: GenerationRequest, retrieve: Query })
 
 /**
  * The result of one evaluation case on one profile. A failed case keeps only the failure reason. `accuracy` and
@@ -102,7 +102,7 @@ export const EvaluationEntry = Schema.Union([
     citations: Schema.NullOr(Schema.Number),
     cost: Schema.NullOr(Schema.Number),
     tools: Schema.Array(Schema.String),
-    dimension: Schema.optionalKey(embeddingDimension)
+    dimension: Schema.optionalKey(EmbeddingDimension)
   })
 ])
 
@@ -170,4 +170,4 @@ export const Retrieval = Schema.Struct({ citations: Schema.Array(Citation), mode
  * @category schemas
  * @since 0.0.1
  */
-export const Grounded = Schema.Struct({ result, citations: Schema.Array(Source) })
+export const Grounded = Schema.Struct({ result: Generation, citations: Schema.Array(Source) })

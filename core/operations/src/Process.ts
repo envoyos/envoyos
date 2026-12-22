@@ -16,7 +16,7 @@ import { cpuUsage, memoryUsage, uptime } from "node:process"
  * @category queries
  * @since 0.0.1
  */
-export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.panel.Type, apps: ReadonlyArray<string>) {
+export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.Panel.Type, apps: ReadonlyArray<string>) {
   const from = Math.floor(performance.timeOrigin)
 
   if (panel === "infrastructure") {

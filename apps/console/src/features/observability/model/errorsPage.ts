@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { delivery as Delivery, panelSummary } from "@envoyos/protocol/Telemetry"
+import type { Delivery, PanelSummary } from "@envoyos/protocol/Telemetry"
 
 import type { Reading } from "./measurements.ts"
 import type { Signal, Signals } from "./signal.ts"
@@ -28,7 +28,7 @@ export interface ErrorsPage {
  * @since 0.0.1
  */
 export interface ErrorSources {
-  readonly summary: typeof panelSummary.Type | undefined
+  readonly summary: typeof PanelSummary.Type | undefined
   readonly delivery: typeof Delivery.Type | undefined
   readonly failures: Signals | undefined
 }

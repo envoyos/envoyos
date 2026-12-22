@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { bind, setupRequest, targetPage } from "@envoyos/protocol/Integrations"
+import type { Bind, SetupRequest, TargetPage as TargetPageRequest } from "@envoyos/protocol/Integrations"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -34,7 +34,7 @@ export const bindingsAtom = Atom.mapResult(
  * @since 0.0.1
  */
 export const discoverTargets = Atom.family((account: string) =>
-  EnvoyosApiClient.runtime.fn<typeof targetPage.Type>()(
+  EnvoyosApiClient.runtime.fn<typeof TargetPageRequest.Type>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
       const page: TargetPage = yield* client.integrations.targets({ params: { id: account }, payload }).pipe(
@@ -52,7 +52,7 @@ export const discoverTargets = Atom.family((account: string) =>
  * @category writes
  * @since 0.0.1
  */
-export const assignBinding = EnvoyosApiClient.runtime.fn<typeof bind.Type>()(
+export const assignBinding = EnvoyosApiClient.runtime.fn<typeof Bind.Type>()(
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
@@ -91,7 +91,7 @@ export const revokeBinding = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const setupAccount = Atom.family((app: string) =>
-  EnvoyosApiClient.runtime.fn<typeof setupRequest.Type["request"]>()(
+  EnvoyosApiClient.runtime.fn<typeof SetupRequest.Type["request"]>()(
     Effect.fnUntraced(function*(request) {
       const client = yield* EnvoyosApiClient
 

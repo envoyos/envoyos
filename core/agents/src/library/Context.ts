@@ -8,7 +8,7 @@ import { contract } from "@envoyos/ai/generation/Structured"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
-import type { instruction } from "@envoyos/protocol/Library"
+import type { Instruction } from "@envoyos/protocol/Library"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -25,7 +25,7 @@ const scope = (actor: Principal, environment: typeof instructions.$inferSelect.e
  * @category operations
  * @since 0.0.1
  */
-export const publish = Effect.fn("Instructions.publish")(function*(actor: Principal, input: typeof instruction.Type) {
+export const publish = Effect.fn("Instructions.publish")(function*(actor: Principal, input: typeof Instruction.Type) {
   yield* fresh(actor)
 
   if (input.apps.some((app) => !actor.apps.includes(app))) return yield* reject("Denied")
@@ -123,7 +123,7 @@ export const snapshot = Effect.fn("Instructions.snapshot")(function*(
   if (!actor.apps.includes(app)) return yield* reject("Denied")
 
   const entries = yield* list(actor)
-  let prompt: typeof instruction.Type | undefined
+  let prompt: typeof Instruction.Type | undefined
   const wanted = new Set(skills)
   const revisions: Record<string, number> = {}
   const instructions: Array<string> = []

@@ -9,7 +9,7 @@ import * as Scheduler from "@envoyos/database/Scheduler"
 import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
-import type { schedule } from "@envoyos/protocol/Integrations"
+import type { Schedule } from "@envoyos/protocol/Integrations"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, inArray, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -37,7 +37,7 @@ const checkpoint = Schema.fromJsonString(
  * @since 0.0.1
  */
 export const create = Effect.fn("Sync.create")(
-  function*(principal: Principal, app: string, request: typeof schedule.Type) {
+  function*(principal: Principal, app: string, request: typeof Schedule.Type) {
     yield* fresh(principal)
 
     const db = yield* Database

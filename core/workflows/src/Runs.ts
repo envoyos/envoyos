@@ -9,7 +9,7 @@ import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import type { Principal } from "@envoyos/protocol/Identity"
-import type { runStatus } from "@envoyos/protocol/Workflows"
+import type { JobStatus } from "@envoyos/protocol/Workflows"
 import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, asc, count, desc, eq, lt, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -291,8 +291,8 @@ export const retry = Effect.fn("Runs.retry")(function*(id: RunId, key: string) {
   }))
 })
 
-const executing: Array<typeof runStatus.Type> = ["running", "dispatching", "reconciling"]
-const waiting: Array<typeof runStatus.Type> = ["queued", "retrying", "waiting_capacity"]
+const executing: Array<typeof JobStatus.Type> = ["running", "dispatching", "reconciling"]
+const waiting: Array<typeof JobStatus.Type> = ["queued", "retrying", "waiting_capacity"]
 
 /**
  * Pending work per installation in one grouped scan of the `runs_active` index. `busy` means a run is executing.

@@ -7,7 +7,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import { type bindingPolicy, type environment, toolPackage } from "@envoyos/protocol/Integrations"
+import { type BindingPolicy, type Environment, ToolPackage } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
 import type { BindingId, OwnerId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
@@ -176,11 +176,11 @@ export const bindings = integrations.table("bindings", {
   owner: uuid().notNull().$type<OwnerId>(),
   app: text().notNull(),
   slot: text().notNull(),
-  environment: text().$type<typeof environment.Type>().notNull(),
+  environment: text().$type<typeof Environment.Type>().notNull(),
   connection: uuid().notNull().references(() => connections.id),
   installationRevision: integer("installation_revision"),
   connectionRevision: integer("connection_revision").notNull(),
-  policy: jsonb().$type<typeof bindingPolicy.Type>().notNull().default({}),
+  policy: jsonb().$type<typeof BindingPolicy.Type>().notNull().default({}),
   kind: text().notNull(),
   target: text().notNull(),
   revision: integer().notNull().default(1),
@@ -357,11 +357,11 @@ export const toolPackages = integrations.table("tool_packages", {
   digest: text().notNull(),
   format: text().notNull(),
   host: text().notNull(),
-  tools: jsonb().$type<typeof toolPackage.Type.tools>().notNull(),
-  state: text({ enum: toolPackage.fields.state.literals }).notNull().default("draft"),
+  tools: jsonb().$type<typeof ToolPackage.Type.tools>().notNull(),
+  state: text({ enum: ToolPackage.fields.state.literals }).notNull().default("draft"),
   deployed: boolean().default(false).notNull(),
   created: epochMillis().notNull()
 }, (t) => [
   uniqueIndex("tool_package_digest").on(t.owner, t.digest),
-  oneOf("tool_packages_state", t.state, toolPackage.fields.state.literals)
+  oneOf("tool_packages_state", t.state, ToolPackage.fields.state.literals)
 ])

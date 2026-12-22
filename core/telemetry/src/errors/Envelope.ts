@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { errorType } from "@envoyos/protocol/BrowserTelemetry"
+import type { ErrorType } from "@envoyos/protocol/BrowserTelemetry"
 import { Effect, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -22,7 +22,7 @@ import { ReportError } from "./ReportError.ts"
 export interface Fault {
   readonly app: string
   readonly platform: "browser" | "server"
-  readonly type: typeof errorType.Type
+  readonly type: typeof ErrorType.Type
   readonly frame?: Frame | undefined
   readonly trace?: { readonly traceId: string; readonly spanId: string } | undefined
 }

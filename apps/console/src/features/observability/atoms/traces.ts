@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { type records, search, window } from "@envoyos/protocol/Telemetry"
+import { type Records, Search, TimeWindow } from "@envoyos/protocol/Telemetry"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -20,12 +20,12 @@ import { fromSources } from "./sources.ts"
  * @since 0.0.1
  */
 export const TraceFilter = Schema.Struct({
-  since: window,
+  since: TimeWindow,
   app: Schema.optionalKey(Schema.String),
   mode: Schema.Literals(["all", "slow", "failures", "slow,failures"])
 })
 
-const SearchQuery = Schema.Struct({ since: window, app: Schema.optionalKey(Schema.String), mode: search })
+const SearchQuery = Schema.Struct({ since: TimeWindow, app: Schema.optionalKey(Schema.String), mode: Search })
 
 // Family keys are strings, so equal filters share one atom.
 const filterKey = Schema.fromJsonString(TraceFilter)
@@ -50,7 +50,7 @@ function traceSearches({ since, app, mode }: typeof TraceFilter.Type) {
 }
 
 // Merge searches newest first and keep one root per trace, keyed by its span.
-function mergeTraces(responses: ReadonlyArray<typeof records.Type>): Signals {
+function mergeTraces(responses: ReadonlyArray<typeof Records.Type>): Signals {
   const seen = new Set<string>()
   const items = responses.flatMap(({ rows, source }) => rows.map((row) => ({ ...row, source })))
 
@@ -85,7 +85,7 @@ const tracesFamily = Atom.family((key: string) => {
  * @since 0.0.1
  */
 export function tracesAtom({ since, app, mode }: {
-  readonly since: typeof window.Type
+  readonly since: typeof TimeWindow.Type
   readonly app?: string | undefined
   readonly mode: typeof TraceFilter.Type["mode"]
 }) {
@@ -99,7 +99,7 @@ export function tracesAtom({ since, app, mode }: {
  * @since 0.0.1
  */
 export const traceAtom = Atom.family((id: string) =>
-  Atom.family((since: typeof window.Type) =>
+  Atom.family((since: typeof TimeWindow.Type) =>
     Atom.mapResult(
       EnvoyosApiClient.query("telemetry", "trace", {
         params: { id },

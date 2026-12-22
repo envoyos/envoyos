@@ -33,7 +33,7 @@ export interface Counts {
  * @category operations
  * @since 0.0.1
  */
-export const charge = Effect.fnUntraced(function*(pricing: typeof Profiles.pricing.Type, counts: Counts) {
+export const charge = Effect.fnUntraced(function*(pricing: typeof Profiles.Pricing.Type, counts: Counts) {
   const { input, output, cached, tools, cacheWrite = 0, reasoning } = counts
   let rate: Pick<typeof pricing, "input" | "output" | "cached" | "cacheWrite" | "reasoning"> = pricing
   let threshold = 0

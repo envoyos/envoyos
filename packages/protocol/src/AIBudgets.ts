@@ -7,8 +7,8 @@
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
-import { budget } from "./ai/Budgets.ts"
-import { providers } from "./ai/Profiles.ts"
+import { Budget } from "./ai/Budgets.ts"
+import { Provider } from "./ai/Profiles.ts"
 
 const timestamp = Schema.Number
 
@@ -54,7 +54,7 @@ export const BudgetUsage = Schema.Struct({
 export const BudgetStatus = Schema.Struct({
   id: Uuid,
   key: Schema.String,
-  config: budget,
+  config: Budget,
   usage: BudgetUsage
 })
 
@@ -78,7 +78,7 @@ export const RequestRecord = Schema.Struct({
   profile: Schema.String,
   role: optionalText,
   revision: Schema.Int,
-  provider: providers,
+  provider: Provider,
   model: Schema.String,
   mode: Schema.String,
   state: Schema.String,
@@ -110,7 +110,7 @@ export const CostRow = Schema.Struct({
   role: optionalText,
   cached: total,
   app: Schema.String,
-  provider: providers,
+  provider: Provider,
   model: Schema.String,
   agent: optionalText,
   requests: Schema.Int,

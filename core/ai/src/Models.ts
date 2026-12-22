@@ -28,7 +28,7 @@ import { profiles } from "./Schema.ts"
  * @category models
  * @since 0.0.1
  */
-export type Profile = typeof Profiles.profile.Type & { readonly revision: number }
+export type Profile = typeof Profiles.Profile.Type & { readonly revision: number }
 
 /**
  * A gateway request on its way through routing, reservation and dispatch. `batch` holds the inputs of one embedding
@@ -38,10 +38,10 @@ export type Profile = typeof Profiles.profile.Type & { readonly revision: number
  * @category models
  * @since 0.0.1
  */
-export type GatewayRequest = typeof Generation.request.Type & {
+export type GatewayRequest = typeof Generation.GenerationRequest.Type & {
   readonly batch?: {
     readonly inputs: ReadonlyArray<string>
-    readonly dimension: typeof Profiles.embeddingDimension.Type | undefined
+    readonly dimension: typeof Profiles.EmbeddingDimension.Type | undefined
   }
 }
 
@@ -52,7 +52,7 @@ export type GatewayRequest = typeof Generation.request.Type & {
  * @category operations
  * @since 0.0.1
  */
-export const connect = Effect.fn("AI.connect")(function*(principal: Principal, secret: typeof Connections.secret.Type) {
+export const connect = Effect.fn("AI.connect")(function*(principal: Principal, secret: typeof Connections.Secret.Type) {
   if (!principal.fresh) return yield* reject("Denied")
 
   const db = yield* Database
@@ -103,10 +103,10 @@ export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Dat
  * @since 0.0.1
  */
 export const configure = Effect.fn("AI.configure")(
-  function*(principal: Principal, input: typeof Profiles.profile.Type) {
+  function*(principal: Principal, input: typeof Profiles.Profile.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
-    const config = yield* Schema.decodeUnknownEffect(Profiles.profile)(input).pipe(
+    const config = yield* Schema.decodeUnknownEffect(Profiles.Profile)(input).pipe(
       Effect.mapError(() => reject("Invalid"))
     )
     const { provider, connection, integration, name, modes } = config
@@ -183,7 +183,7 @@ export const configure = Effect.fn("AI.configure")(
  * @since 0.0.1
  */
 export const install = Effect.fn("AI.install")(
-  function*(principal: Principal, input: typeof Connections.modelSetup.Type) {
+  function*(principal: Principal, input: typeof Connections.ModelSetup.Type) {
     if (!principal.fresh) return yield* reject("Denied")
 
     if (
@@ -227,7 +227,7 @@ export function assigned(items: ReadonlyArray<Profile>, app: string, role: strin
  * @category operations
  * @since 0.0.1
  */
-export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof Profiles.assignment.Type) {
+export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof Profiles.Assignment.Type) {
   const { previous, profile, ...grant } = input
   const { app, role } = grant
 
@@ -279,7 +279,7 @@ export const resolve = Effect.fn("AI.resolve")(
   function*(
     principal: Principal,
     app: string,
-    input: typeof Generation.request.Type,
+    input: typeof Generation.GenerationRequest.Type,
     streaming = false,
     pinnedProfile?: string,
     requireRole = false

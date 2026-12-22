@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { connection } from "@envoyos/protocol/ai/Connections"
-import { providers } from "@envoyos/protocol/ai/Profiles"
+import type { Connection } from "@envoyos/protocol/ai/Connections"
+import { Provider } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -34,7 +34,7 @@ import { addConnection, testConnection, updateConnection } from "../atoms/provid
 import { addProviderForm, rotateProviderForm } from "../model/providerForm.ts"
 import { ProviderPicker } from "./ModelPicker.tsx"
 
-type Connection = typeof connection.Type
+type Connection = typeof Connection.Type
 
 type Action = "rotate" | "test" | "enable" | "disable"
 
@@ -198,7 +198,7 @@ function AddProviderDialog({ close }: { close: () => void }) {
                 label="Provider"
                 value={field.state.value}
                 change={field.handleChange}
-                options={providers.literals.filter((id) => id !== "ollama").map((id) => ({
+                options={Provider.literals.filter((id) => id !== "ollama").map((id) => ({
                   id,
                   name: providerLabel("model", id),
                   provider: id,

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { CommaList } from "@envoyos/protocol/CommaList"
-import { bind, type environment } from "@envoyos/protocol/Integrations"
+import { Bind, type Environment } from "@envoyos/protocol/Integrations"
 import { Schema, SchemaGetter } from "effect"
 
 const name = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/
@@ -82,7 +82,7 @@ export type BindingFormValues = typeof BindingFormValues.Type
  */
 export interface BindingSelection {
   readonly app: string
-  readonly environment: typeof environment.Type
+  readonly environment: typeof Environment.Type
   readonly connection: string
   readonly kind: string
   readonly target: string
@@ -126,7 +126,7 @@ const list = (text: string) => text.trim() === "-" ? [] : Schema.decodeSync(Comm
  */
 export const bindingForm = (selection: BindingSelection, now: number) =>
   bindingFields(now).pipe(
-    Schema.decodeTo(bind, {
+    Schema.decodeTo(Bind, {
       decode: SchemaGetter.transform((values) => {
         const policy = {
           ...values.inputFields.trim() !== "" && { inputFields: list(values.inputFields) },

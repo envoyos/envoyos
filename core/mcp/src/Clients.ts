@@ -13,7 +13,7 @@ import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { authority, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
-import type { mcpRegistration } from "@envoyos/protocol/Mcp"
+import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq } from "drizzle-orm"
@@ -48,7 +48,7 @@ export const approve = Effect.fn("Mcp.approve")(
   function*(
     principal: Principal,
     audience: string,
-    input: typeof mcpRegistration.Type
+    input: typeof McpRegistration.Type
   ) {
     if (!principal.fresh) return yield* new FreshSignInRequired()
 

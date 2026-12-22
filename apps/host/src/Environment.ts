@@ -5,8 +5,8 @@
  */
 import { corePoolLimit, enginePoolLimit } from "@envoyos/database/DatabaseConfig"
 import { brandingKeys, resolveBranding } from "@envoyos/protocol/Branding"
-import { domainName } from "@envoyos/protocol/Domains"
-import { releaseStatus } from "@envoyos/protocol/Installation"
+import { DomainName } from "@envoyos/protocol/Domains"
+import { ReleaseStatus } from "@envoyos/protocol/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createHash } from "node:crypto"
 
@@ -63,7 +63,7 @@ const reserved = ["DOMAIN", "DISABLED", "ROLE", "FIXTURES", "ENVIRONMENT", "OS_C
  * @internal
  */
 export const settings = Schema.Struct({
-  domain: domainName,
+  domain: DomainName,
   feed: Schema.String.check(Schema.makeFilter((text) => {
     const url = URL.parse(text)
     if (/[\s#]/.test(text) || !url || url.username || url.password || url.search || url.hash) return false
@@ -71,8 +71,8 @@ export const settings = Schema.Struct({
   })),
   project: Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}$/)),
   port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 })),
-  channel: releaseStatus.fields.channel,
-  mode: releaseStatus.fields.mode,
+  channel: ReleaseStatus.fields.channel,
+  mode: ReleaseStatus.fields.mode,
   valkey: Schema.Boolean
 })
 

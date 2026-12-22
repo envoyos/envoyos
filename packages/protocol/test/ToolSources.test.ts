@@ -1,15 +1,15 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { Schema } from "effect"
 
-import type { toolRelease } from "../src/Integrations.ts"
+import type { ToolRelease } from "../src/Integrations.ts"
 import { toolSources } from "../src/ToolSources.ts"
 
 const host = "https://api.example.com"
 
 const release = (
-  format: typeof toolRelease.Type["format"],
+  format: typeof ToolRelease.Type["format"],
   document: Schema.JsonObject
-): typeof toolRelease.Type => ({
+): typeof ToolRelease.Type => ({
   profile: "tools",
   id: "example",
   version: 1,

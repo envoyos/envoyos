@@ -6,7 +6,7 @@
 import type { SearchModel } from "@envoyos/api/Workspace"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { privacy } from "@envoyos/protocol/ai/Profiles"
+import type { Privacy } from "@envoyos/protocol/ai/Profiles"
 import { Effect, Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 
@@ -23,7 +23,7 @@ type Models = ReadonlyArray<typeof SearchModel.Type>
  */
 export interface SearchModelSource {
   readonly models: Atom.Atom<AsyncResult.AsyncResult<Models, unknown>>
-  readonly add: Atom.AtomResultFn<typeof privacy.Type, Models, unknown>
+  readonly add: Atom.AtomResultFn<typeof Privacy.Type, Models, unknown>
   readonly activate: Atom.AtomResultFn<string, Models, unknown>
 }
 
@@ -54,7 +54,7 @@ const models = EnvoyosApiClient.query("workspaceMaintenance", "models", { reacti
  */
 export const searchModels: SearchModelSource = {
   models,
-  add: EnvoyosApiClient.runtime.fn<typeof privacy.Type>()(
+  add: EnvoyosApiClient.runtime.fn<typeof Privacy.Type>()(
     Effect.fnUntraced(function*(privacy) {
       const client = yield* EnvoyosApiClient
 

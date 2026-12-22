@@ -13,7 +13,7 @@ import { Schema } from "effect"
  * @category schemas
  * @since 0.0.1
  */
-export const recoverySummary = Schema.Record(Schema.String, Schema.Number)
+export const RecoverySummary = Schema.Record(Schema.String, Schema.Number)
 
 /**
  * Vault services whose records have no dedicated way back after a restore suspends them. The owner reviews and resumes

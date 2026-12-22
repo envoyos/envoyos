@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { location } from "@envoyos/protocol/BrowserTelemetry"
+import type { ScriptLocation } from "@envoyos/protocol/BrowserTelemetry"
 import { Effect, FileSystem, Path } from "effect"
 import { SourceMap } from "node:module"
 
@@ -17,7 +17,7 @@ import { ReportError } from "./ReportError.ts"
  * @category models
  * @since 0.0.1
  */
-export type Frame = typeof location.Type
+export type Frame = typeof ScriptLocation.Type
 
 /**
  * Keep only the first application frame and discard machine-specific paths.

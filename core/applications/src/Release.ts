@@ -8,7 +8,12 @@ import { Manifest } from "@envoyos/sdk/Manifest"
 import { Effect, Schema } from "effect"
 import { createPublicKey, verify as verifySignature } from "node:crypto"
 
-/** @internal */
+/**
+ * A lowercase hex SHA-256 digest.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const fingerprint = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
@@ -25,7 +30,12 @@ const platformJobs = ["report.generate", "search.repair", "image.checksum", "dem
  */
 export const reservedNames: ReadonlyArray<string> = ["alpha", "beta", "uikit", "favicon"]
 
-/** @internal */
+/**
+ * A publisher's release descriptor. It must match its manifest digest, profile features and reserved names.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const Release = Schema.Struct({
   manifest: Manifest,
   manifestDigest: fingerprint,
@@ -64,27 +74,52 @@ export const Release = Schema.Struct({
   )
 )
 
-/** @internal */
+/**
+ * A decoded release descriptor.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Release = typeof Release.Type
 
 const applicationBytes = 128 * 1024
 
-/** @internal */
+/**
+ * A release descriptor with the Ed25519 public key and signature that authenticate its exact bytes.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const SignedRelease = Schema.Struct({
   descriptor: Schema.String.check(Schema.isMaxLength(applicationBytes)),
   publicKey: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{59}$/)),
   signature: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{86}$/))
 })
 
-/** @internal */
+/**
+ * A signed release envelope before authentication.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type SignedRelease = typeof SignedRelease.Type
 
-/** @internal */
+/**
+ * A release that is malformed, carries a bad signature or does not fit this platform.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class ReleaseError extends Schema.TaggedError<ReleaseError>()("ReleaseError", {
   reason: Schema.Literals(["Invalid", "Signature", "Incompatible"])
 }) {}
 
-/** @internal */
+/**
+ * The bytes a publisher signs: a version prefix followed by the descriptor.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
 export const signingBytes = (descriptor: string) => Buffer.from("envoyos.app.v1\0" + descriptor)
 
 /**
@@ -99,22 +134,31 @@ export const authenticate = Effect.fn("Release.authenticate")(function*(signed: 
   })
     .pipe(Effect.mapError(() => new ReleaseError({ reason: "Invalid" })))
   if (Buffer.byteLength(descriptor) > limit) return yield* new ReleaseError({ reason: "Invalid" })
+
   const bytes = Buffer.from(publicKey, "base64url")
   const valid = yield* Effect.try({
     try: () => {
       const key = createPublicKey({ key: bytes, type: "spki", format: "der" })
-      const sig = Buffer.from(signature, "base64url")
+      const signatureBytes = Buffer.from(signature, "base64url")
+
       return key.asymmetricKeyType === "ed25519" &&
         key.export({ type: "spki", format: "der" }).toString("base64url") === publicKey &&
-        sig.toString("base64url") === signature && verifySignature(null, signingBytes(descriptor), key, sig)
+        signatureBytes.toString("base64url") === signature &&
+        verifySignature(null, signingBytes(descriptor), key, signatureBytes)
     },
     catch: () => new ReleaseError({ reason: "Signature" })
   })
   if (!valid) return yield* new ReleaseError({ reason: "Signature" })
+
   return { descriptor, publisher: sha256Hex(bytes), digest: sha256Hex(descriptor) }
 })
 
-/** @internal */
+/**
+ * Authenticates a signed release and decodes its descriptor. The descriptor must be the canonical JSON of the decoded release.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const verify = Effect.fn("Release.verify")(function*(signed: SignedRelease) {
   const { descriptor, publisher, digest } = yield* authenticate(signed, applicationBytes)
   const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release))(descriptor, {
@@ -122,5 +166,6 @@ export const verify = Effect.fn("Release.verify")(function*(signed: SignedReleas
   })
     .pipe(Effect.mapError(() => new ReleaseError({ reason: "Incompatible" })))
   if (JSON.stringify(release) !== descriptor) return yield* new ReleaseError({ reason: "Invalid" })
+
   return { release, publisher, digest }
 })

@@ -16,16 +16,31 @@ import { timingSafeEqual } from "node:crypto"
 import { evaluate } from "./Decision.ts"
 import { history, type historyOutcomes, installations, operations } from "./Schema.ts"
 
-/** @internal */
+/**
+ * An installation row as stored.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Installation = typeof installations.$inferSelect
 
-/** @internal */
+/**
+ * The installation changed, is restoring or is in a state that does not allow the requested change.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {}) {}
 
 const canEnable = (row: Installation) =>
   row.status === "disabled" && row.healthy && (row.release.manifest.profile === "static" || !!row.credential)
 
-/** @internal */
+/**
+ * The owner-facing view of an installation: its display name and where it came from, web and guest access, and capabilities. Omits the credential and the release document.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const visible = (row: Installation) => ({
   id: row.id,
   slug: row.slug,
@@ -61,17 +76,29 @@ export const visible = (row: Installation) => ({
   ...row.release.manifest.capabilities
 })
 
-/** @internal */
+/**
+ * Lists every installation for the owner, ordered by slug. Fails with `Forbidden` for anyone else.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const inventory = Effect.fnUntraced(function*() {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
+
   const rows = yield* tx.select().from(installations).orderBy(asc(installations.slug))
+
   return rows.map(visible)
 })
 
-/** @internal */
+/**
+ * Lists the active, healthy installations, ordered by slug.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const listActive = Effect.fnUntraced(function*() {
   const tx = yield* CurrentTransaction
 
@@ -103,13 +130,20 @@ const serving = (
 const authentic = (credential: string, token: string) =>
   token !== "" && timingSafeEqual(Buffer.from(credential), Buffer.from(sha256Base64Url(token)))
 
-/** @internal */
+/**
+ * Reads an installation that serves backend calls, locked `FOR SHARE`. Fails with `Missing` when it is unknown, restoring, inactive, unhealthy, static or has no credential.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const active = Effect.fn("Registry.active")(function*(id: string) {
   const tx = yield* CurrentTransaction
 
   if (!Schema.is(InstallationId)(id)) return yield* new Missing()
+
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("share")
   if (!row || !serving(row, row.release.manifest.profile)) return yield* new Missing()
+
   return { ...row, credential: row.credential }
 })
 
@@ -124,6 +158,7 @@ export const activeHeader = Effect.fn("Registry.activeHeader")(function*(id: str
   const tx = yield* CurrentTransaction
 
   if (!Schema.is(InstallationId)(id)) return yield* new Missing()
+
   const [row] = yield* tx.select({
     ...headerColumns,
     profile: sql<string | null>`${installations.release}->'manifest'->>'profile'`
@@ -134,19 +169,31 @@ export const activeHeader = Effect.fn("Registry.activeHeader")(function*(id: str
   return { ...header, credential: row.credential }
 })
 
-/** @internal */
+/**
+ * Authenticates an installation by its bearer token. Fails with `Unauthorized` when the installation does not serve backend calls or the token does not match.
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
 export const requireCredential = Effect.fn("Registry.authenticate")(function*(id: string, token: string) {
   // A credential for an installation that is not active is no credential at all.
   const row = yield* active(id).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
   if (!authentic(row.credential, token)) return yield* new Unauthorized()
+
   return row
 })
 
-/** @internal `requireCredential` without the `release` document. */
+/**
+ * `requireCredential` without the `release` document.
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
 export const requireCredentialHeader = Effect.fn("Registry.authenticateHeader")(
   function*(id: string, token: string) {
     const row = yield* activeHeader(id).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
     if (!authentic(row.credential, token)) return yield* new Unauthorized()
+
     return row
   }
 )
@@ -162,6 +209,7 @@ const eligible = (actor: string, now: number) =>
 const effective = (row: Installation, grant: typeof workspaceGrants.$inferSelect) => {
   const access = row.release.manifest.access
   if (!access || (grant.tester && !access.tester)) return
+
   const actions = grant.actions.filter((action) => access.actions.includes(action) && row.grants.includes(action))
   if (!actions.some((action) => /\.(read|list)$/.test(action))) return
 
@@ -169,26 +217,39 @@ const effective = (row: Installation, grant: typeof workspaceGrants.$inferSelect
   return { id, workspace, actions, revision, expires, tester }
 }
 
-/** @internal */
+/**
+ * The current guest's effective grant for an installation, locked `FOR SHARE`. `undefined` for any other actor, or when no grant gives at least one read or list action.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const guestGrant = Effect.fnUntraced(function*(row: Installation) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const { now } = yield* RequestContext
 
   if (actor?.kind !== "guest" || !row.release.manifest.access) return
+
   const [match] = yield* tx.select({ grant: workspaceGrants }).from(workspaceGrants)
     .innerJoin(guests, eq(guests.id, workspaceGrants.guest))
     .where(and(eligible(actor.id, now), eq(workspaceGrants.installation, row.id))).limit(1).for("share")
+
   return match && effective(row, match.grant)
 })
 
-/** @internal */
+/**
+ * The web apps the current guest may open, with a version that changes when the app or the grant changes. Fails with `Forbidden` for anyone but a guest.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
 export const guestLauncher = Effect.fnUntraced(function*() {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
   const { now } = yield* RequestContext
 
   if (actor?.kind !== "guest") return yield* new Forbidden()
+
   const rows = yield* tx.select({ app: installations, grant: workspaceGrants }).from(workspaceGrants)
     .innerJoin(guests, eq(guests.id, workspaceGrants.guest))
     .innerJoin(installations, eq(installations.id, workspaceGrants.installation))
@@ -199,6 +260,7 @@ export const guestLauncher = Effect.fnUntraced(function*() {
     if (app.restoring || !app.credential || !app.release.manifest.surfaces?.includes("web") || !effective(app, grant)) {
       return []
     }
+
     return [{
       id: app.id,
       name: visible(app).name,
@@ -210,7 +272,12 @@ export const guestLauncher = Effect.fnUntraced(function*() {
   })
 })
 
-/** @internal */
+/**
+ * Whether the current actor may sign in to an installation: the owner, or a guest with an effective grant, while it is active and healthy.
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
 export const allowsLogin = Effect.fnUntraced(function*(row: Installation) {
   const actor = yield* CurrentActor
 
@@ -218,7 +285,12 @@ export const allowsLogin = Effect.fnUntraced(function*(row: Installation) {
     (actor?.kind === "owner" || Boolean(yield* guestGrant(row)))
 })
 
-/** @internal */
+/**
+ * Appends an installation history row and an audit row for an action by the current actor, and tags the current span with the row's ID.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const record = Effect.fnUntraced(
   function*(
     row: Installation,
@@ -245,6 +317,7 @@ export const record = Effect.fnUntraced(
       digest: row.digest,
       grants: row.grants
     }).returning({ id: history.id })
+
     yield* Effect.annotateCurrentSpan({
       installationId: row.id,
       app: row.slug,
@@ -260,7 +333,9 @@ export const record = Effect.fnUntraced(
  * transaction holds is skipped: request paths lock the installation `FOR SHARE`, and waiting for them could deadlock two
  * concurrent requests.
  *
- * @internal
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const touch = Effect.fnUntraced(function*(row: Installation) {
   const tx = yield* CurrentTransaction
@@ -280,7 +355,9 @@ export const touch = Effect.fnUntraced(function*(row: Installation) {
  * (`undefined` for the owner, or for a guest without one). Pure, so a caller may evaluate many operations against one
  * read.
  *
- * @internal
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const decideWith = (
   row: Installation,
@@ -320,7 +397,9 @@ export const decideWith = (
  * Evaluates one access request. Allowed decisions update `last_used` only. Denials, limits and approvals write a
  * history and an audit row. A simulation writes nothing.
  *
- * @internal
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const decide = Effect.fn("Registry.decide")(
   function*(row: Installation, input: { operation: string; resource: string }, simulation = false) {
@@ -343,11 +422,15 @@ export const decide = Effect.fn("Registry.decide")(
       input.operation + " (" + decision.reason + ")",
       decision.decision
     )
+
     return decision
   }
 )
 
-/** @internal */
+/**
+ * A change the owner requests at a known installation revision.
+ * @internal
+ */
 export type Change =
   & { revision: number }
   & ({ action: "disable" | "enable" | "reset" | "remove" } | { action: "rename"; name: string } | {
@@ -355,7 +438,10 @@ export type Change =
     grants: ReadonlyArray<string>
   } | { action: "lock"; name: string | null })
 
-/** @internal */
+/**
+ * Whether grants include every required capability, only declared ones and no duplicates.
+ * @internal
+ */
 export function validGrants(
   { required, optional }: Installation["release"]["manifest"]["capabilities"],
   grants: ReadonlyArray<string>
@@ -364,7 +450,12 @@ export function validGrants(
     grants.every((name) => required.includes(name) || optional.includes(name))
 }
 
-/** @internal */
+/**
+ * Applies an owner change at the expected revision and records it. Fails with `Conflict` on a stale revision or an invalid transition, and asks for a fresh sign-in before anything but disable, reset or rename.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const change = Effect.fn("Registry.change")(function*(id: InstallationId, input: Change) {
   const tx = yield* CurrentTransaction
   const actor = yield* CurrentActor
@@ -374,8 +465,10 @@ export const change = Effect.fn("Registry.change")(function*(id: InstallationId,
   if (!actor.fresh && !["disable", "reset", "rename"].includes(input.action)) {
     return yield* new FreshSignInRequired()
   }
+
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("update")
   if (!row || row.restoring || row.revision !== input.revision || row.status === "removed") return yield* new Conflict()
+
   const patch: Partial<Installation> = { revision: row.revision + 1 }
   switch (input.action) {
     case "enable":
@@ -408,12 +501,15 @@ export const change = Effect.fn("Registry.change")(function*(id: InstallationId,
       if (!validGrants(row.release.manifest.capabilities, input.grants)) return yield* new Conflict()
       patch.grants = input.grants
   }
+
   const [pending] = yield* tx.select().from(operations).where(eq(operations.installation, id))
   if (pending) {
     if (input.action !== "disable" && input.action !== "remove") return yield* new Conflict()
     yield* tx.delete(operations).where(eq(operations.installation, id))
   }
+
   const [next] = yield* tx.update(installations).set(patch).where(eq(installations.id, id)).returning()
   yield* record(next, input.action, row.revision)
+
   return next
 })

@@ -7,15 +7,27 @@ import { epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, jsonb, text, uuid } from "drizzle-orm/pg-core"
+
 import type { Release } from "./Release.ts"
 
-/** @internal */
+/**
+ * Lifecycle states an installation row may hold.
+ * @internal
+ */
 export const installationStatuses = ["provisioning", "active", "disabled", "removed", "failed"] as const
 
-/** @internal */
+/**
+ * Decision outcomes the installation history records.
+ * @internal
+ */
 export const historyOutcomes = ["allow", "deny", "limit", "approval"] as const
 
-/** @internal */
+/**
+ * Current state of each installed application: its release, grants, credential and restore marker.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const installations = core.table("installations", {
   id: uuid().primaryKey().$type<InstallationId>(),
   slug: text().notNull().unique(),
@@ -38,7 +50,12 @@ export const installations = core.table("installations", {
   lastUsed: epochMillis("last_used")
 }, (r) => [oneOf("installations_status", r.status, installationStatuses)])
 
-/** @internal */
+/**
+ * The one resumable install or update operation per installation, with the step it reached.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const operations = core.table("installation_operations", {
   operation: uuid().defaultRandom().primaryKey(),
   installation: uuid().notNull().unique().references(() => installations.id, { onDelete: "cascade" }).$type<
@@ -55,7 +72,12 @@ export const operations = core.table("installation_operations", {
   credential: text()
 })
 
-/** @internal */
+/**
+ * Append-only permission snapshots and access decisions, kept after an installation is purged.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const history = core.table("installation_history", {
   id: uuid().defaultRandom().primaryKey(),
   // Retain prior permission snapshots and decisions after the operator purges an installation. No foreign key.

@@ -5,10 +5,16 @@
  */
 import { Schema } from "effect"
 
-/** @internal */
+/**
+ * Kinds of principal an execution may run as.
+ * @internal
+ */
 export const Subject = Schema.Literals(["owner", "guest", "installation", "device", "worker", "agent"])
 
-/** @internal */
+/**
+ * Authority a non-owner principal holds for one operation on one resource until it expires.
+ * @internal
+ */
 export const Delegation = Schema.Struct({
   installation: Schema.NonEmptyString,
   subject: Subject,
@@ -20,7 +26,10 @@ export const Delegation = Schema.Struct({
   revoked: Schema.Boolean
 })
 
-/** @internal */
+/**
+ * Trusted facts gathered at the execution boundary for one requested action.
+ * @internal
+ */
 export interface Facts {
   readonly now: number
   readonly installation: string
@@ -40,10 +49,14 @@ export interface Facts {
   readonly remaining?: number
 }
 
-/** @internal */
+/**
+ * Decides one action from its facts: the first failing check denies, then quota limits and approval apply.
+ * @internal
+ */
 export function evaluate(facts: Facts) {
   const { installation, subject, principal, operation, resource, destination, delegation } = facts
   const deny = (source: string, reason: string) => ({ decision: "deny" as const, source, reason })
+
   if (!facts.active) return deny("installation", "Installation is inactive")
   if (
     !installation || !principal || !resource.trim() || !Schema.is(Subject)(subject) || !Number.isSafeInteger(facts.now)
@@ -65,11 +78,13 @@ export function evaluate(facts: Facts) {
       return deny("delegation", "Delegation does not cover this action")
     }
   }
+
   if (facts.remaining !== undefined && !(Number.isFinite(facts.remaining) && facts.remaining > 0)) {
     return { decision: "limit" as const, source: "quota", reason: "No remaining allowance" }
   }
   if (facts.approvalRequired && !facts.approved) {
     return { decision: "approval" as const, source: "policy", reason: "Approval required" }
   }
+
   return { decision: "allow" as const, source: "policy", reason: "Current grants cover this action" }
 }

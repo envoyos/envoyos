@@ -76,8 +76,10 @@ const propose = Effect.fn("Deployment.plan")(
       origin !== "https://" + label + "." + domain || apps.includes(label) || apps.includes(slug) ||
       !validGrants(capabilities, grants)
     ) return yield* new Invalid()
+
     const [previous] = yield* tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
     if (previous?.restoring) return yield* new Conflict()
+
     const applying = input.action === "apply"
     const installation = previous?.id ?? (applying ? input.id : InstallationId.make(randomUUID()))
     if (!previous && applying) {
@@ -86,6 +88,7 @@ const propose = Effect.fn("Deployment.plan")(
       ).limit(1)
       if (prior) return yield* new Conflict()
     }
+
     const [pending] = yield* tx.select().from(operations).where(eq(operations.installation, installation))
     if (
       previous &&
@@ -94,12 +97,14 @@ const propose = Effect.fn("Deployment.plan")(
         ((previous.status === "active" || previous.status === "removed") &&
           (release.schema.min > previous.release.schema.max || release.schema.max < previous.release.schema.min)))
     ) return yield* new Conflict()
+
     for (const table of [installations, operations] as const) {
       const [taken] = yield* tx.select({ origin: table.origin }).from(table).where(
         and(eq(table.origin, origin), ne("installation" in table ? table.installation : table.id, installation))
       )
       if (taken) return yield* new Conflict()
     }
+
     const revision = previous?.revision ?? 0
     const plan = {
       id: installation,
@@ -115,9 +120,11 @@ const propose = Effect.fn("Deployment.plan")(
       previousGrants: previous?.grants ?? [],
       schema: release.schema
     }
+
     const hash = sha256Hex(JSON.stringify({ domain, plan }))
     if (!applying) return { ...plan, hash }
     if (input.id !== installation || input.hash !== hash || input.publisher !== publisher) return yield* new Conflict()
+
     const token = sha256Base64Url(input.credential)
     if (pending) {
       if (pending.hash !== hash) return yield* new Conflict()
@@ -127,8 +134,10 @@ const propose = Effect.fn("Deployment.plan")(
           eq(operations.operation, pending.operation)
         )
       }
+
       return { id: installation, operation: pending.operation, step: pending.step, revision }
     }
+
     const row = previous ?? (yield* tx.insert(installations).values({
       id: installation,
       slug,
@@ -141,6 +150,7 @@ const propose = Effect.fn("Deployment.plan")(
       grants: []
     }).returning())[0]
     if (!row) return yield* new Conflict()
+
     const [created] = yield* tx.insert(operations).values({
       installation,
       hash,
@@ -152,7 +162,9 @@ const propose = Effect.fn("Deployment.plan")(
       revision
     }).returning()
     if (!created) return yield* new Conflict()
+
     yield* record(row, "plan", revision, hash)
+
     return { id: installation, operation: created.operation, step: 0, revision }
   }
 )
@@ -160,7 +172,9 @@ const propose = Effect.fn("Deployment.plan")(
 /**
  * Durable work of one installation. `busy` means a run is executing. `wakeAt` is the earliest due time, in Unix
  * milliseconds, of a run waiting for a worker.
- * @internal
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
  */
 export interface Work {
   readonly busy: boolean
@@ -169,7 +183,14 @@ export interface Work {
 
 const idle: Work = { busy: false, wakeAt: null }
 
-/** @internal */
+/**
+ * Runs one local operator command in the current transaction: list, plan, apply, enroll, progress, activate, fail,
+ * health, lock, purge, disable, enable, remove or doctor. Only a freshly signed-in owner on the local origin may call
+ * it. The callbacks report removal cleanup, retire storage and read pending work, which other packages own.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const execute = Effect.fn("Deployment.execute")(function*<E>(
   domain: string,
   body: unknown,
@@ -183,11 +204,14 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
 
   if (request.origin !== "local" || actor?.kind !== "owner") return yield* new Forbidden()
   if (!actor.fresh) return yield* new FreshSignInRequired()
+
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
     Effect.catch(() => Effect.fail(new Invalid()))
   )
+
   // Serialize reservations across the live and pending origin indexes.
   yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('core.installations',0))`)
+
   if (input.action === "list") {
     const rows = yield* tx.select({ row: installations, operation: operations.operation }).from(installations)
       .leftJoin(operations, eq(operations.installation, installations.id)).orderBy(installations.slug)
@@ -199,25 +223,33 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
       work: work.get(row.id) ?? idle
     }))
   }
+
   if ("signed" in input) return yield* propose(domain, input)
+
   if ("slug" in input) {
     const [row] = yield* tx.select().from(installations).where(eq(installations.slug, input.slug)).for(
       "update"
     )
     if (!row || (input.revision !== undefined && input.revision !== row.revision)) return yield* new Conflict()
     if (row.restoring && input.action !== "doctor") return yield* new Conflict()
+
     if (input.action === "doctor" || input.action === "health") {
       const [pending] = yield* tx.select({ id: operations.operation }).from(operations).where(
         eq(operations.installation, row.id)
       )
+
       if (!("healthy" in input)) {
         const cleanupPending = row.status === "removed" && (yield* pendingRemoval(tx, row.id))
+
         return { ...describe(row), pending: !!pending || !!row.restoring, cleanupPending }
       }
+
       if (pending || (row.status !== "active" && row.status !== "disabled")) return yield* new Conflict()
       if (row.healthy === input.healthy) return describe(row)
+
       const [next] = yield* tx.update(installations).set({ healthy: input.healthy })
         .where(eq(installations.id, row.id)).returning()
+
       yield* record(
         next,
         "health",
@@ -225,63 +257,84 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
         input.healthy ? "Ready" : "Unavailable",
         input.healthy ? "allow" : "deny"
       )
+
       return describe(next)
     }
+
     if (input.action === "purge") {
       if (row.status !== "removed" || input.id !== row.id) return yield* new Conflict()
       // The delete trigger removes delivery evidence as well as the local documents.
       if (yield* pendingRemoval(tx, row.id)) return yield* new Conflict()
+
       yield* retireStorage(tx, { app: row.id }, request.now)
       yield* record(row, "purge", row.revision)
       yield* tx.delete(installations).where(eq(installations.id, row.id))
+
       return describe(row)
     }
+
     return describe(
       yield* change(row.id, input.action === "lock" ? input : { action: input.action, revision: row.revision })
     )
   }
+
   const [pending] = yield* tx.select().from(operations).where(
     input.action === "enroll" ?
       eq(operations.installation, input.id) :
       eq(operations.operation, input.operation)
   )
   if (!pending) return yield* new Conflict()
+
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, pending.installation)).for(
     "update"
   )
   if (!row || row.revision !== pending.revision) return yield* new Conflict()
+
   const where = eq(operations.operation, pending.operation)
   const isStatic = pending.release.manifest.profile === "static"
+
   if (input.action === "enroll") {
     if (isStatic) return yield* new Invalid()
     if (pending.credential) return yield* new Conflict()
     if (sha256Base64Url(input.token) !== pending.token) return yield* new Unauthorized()
+
     const credential = opaqueToken()
     yield* tx.update(operations).set({ credential: sha256Base64Url(credential) }).where(where)
     yield* record(row, "enroll", row.revision)
+
     return { credential }
   }
+
   if (input.action === "progress") {
     if (input.step < 1 || input.step > 3 || input.step > pending.step + 1 || input.step < pending.step) {
       return yield* new Conflict()
     }
+
     yield* tx.update(operations).set({ step: input.step }).where(where)
+
     if (input.step !== pending.step) {
       yield* record(row, "progress", row.revision, pending.operation + " step " + input.step)
     }
+
     return { step: input.step }
   }
+
   const success = input.action === "activate"
   if (success && (pending.step !== 3 || (isStatic ? pending.credential !== null : !pending.credential))) {
     return yield* new Conflict()
   }
+
   yield* tx.delete(operations).where(where)
+
   if (!success) {
     yield* record(row, "fail", row.revision, "Deployment failed", "deny")
+
     // Only an unactivated reservation can be released. A reinstall still owns its retained data.
     if (row.status === "provisioning") yield* tx.delete(installations).where(eq(installations.id, row.id))
+
     return describe(row)
   }
+
   const [next] = yield* tx.update(installations).set(
     {
       revision: row.revision + 1,
@@ -295,6 +348,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     }
   ).where(eq(installations.id, row.id)).returning()
   if (!next) return yield* new Conflict()
+
   yield* record(
     next,
     input.action,
@@ -302,5 +356,6 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     pending.digest,
     "allow"
   )
+
   return describe(next)
 })

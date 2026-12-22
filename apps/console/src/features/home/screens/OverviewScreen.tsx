@@ -5,6 +5,7 @@
  */
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
@@ -46,6 +47,7 @@ function ReadingSkeleton({ name }: { name: PanelName }) {
 
 function ReadingCard({ name, reading }: { name: PanelName; reading: Reading }) {
   const { view: { since }, href } = useScreen()
+  const format = useFormat()
   const target = pages.find(([key]) => key === name)?.[0] ?? "metrics"
   const values = "values" in reading && reading.values ? cardValues(name, reading.values) : []
   const available = values.length > 0 && reading.freshness !== "unavailable"
@@ -75,7 +77,7 @@ function ReadingCard({ name, reading }: { name: PanelName; reading: Reading }) {
                   className={index === 0
                     ? "order-first text-[21px] tracking-tight font-[520] tabular-nums text-ink"
                     : "tabular-nums text-fg"}
-                  title={key.endsWith("_bytes") ? value.toLocaleString() + " bytes" : undefined}
+                  title={key.endsWith("_bytes") ? format.number(value) + " bytes" : undefined}
                 >
                   {measurementValue(key, value)}
                 </dd>

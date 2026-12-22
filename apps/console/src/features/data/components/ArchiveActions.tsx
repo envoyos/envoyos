@@ -6,6 +6,7 @@
 import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -36,6 +37,7 @@ const actions = [
  */
 export function ArchiveActions() {
   const { href } = useScreen()
+  const format = useFormat()
   const result = useAtomValue(hostStatusAtom)
   const refreshReports = useAtomRefresh(recoveryStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
@@ -124,7 +126,9 @@ export function ArchiveActions() {
       {receipt && (
         <p role="status" className="text-xs text-fg-muted">
           <span className="font-medium">{actions.find(([step]) => receipt.action === "archive " + step)?.[1]}</span>
-          <time className="ml-3">{new Date(receipt.at).toLocaleString()}</time>
+          <time className="ml-3" dateTime={new Date(receipt.at).toISOString()}>
+            {format.when(receipt.at, Date.now())}
+          </time>
           <span className="block">{receipt.message}</span>
         </p>
       )}

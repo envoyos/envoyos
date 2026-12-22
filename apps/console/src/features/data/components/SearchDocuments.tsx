@@ -5,6 +5,7 @@
  */
 import type { SearchStatus } from "@envoyos/api/Workspace"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { DatabaseIcon, RotateCwIcon } from "@envoyos/ui/icons"
 import { Exit } from "effect"
 import { useState } from "react"
@@ -24,6 +25,7 @@ import { Reading, ReadingPanel } from "./ReadingPanel.tsx"
  * @since 0.0.1
  */
 export function SearchDocuments({ status }: { status: typeof SearchStatus.Type }) {
+  const format = useFormat()
   const [confirming, setConfirming] = useState(false)
   const rebuild = useWrite(rebuildIndex)
   const age = status.indexAgeMs
@@ -39,10 +41,10 @@ export function SearchDocuments({ status }: { status: typeof SearchStatus.Type }
           </Button>
         }
       >
-        <Reading label="Documents" value={status.documents.toLocaleString()} />
-        <Reading label="Failed to read" value={status.failed.toLocaleString()} />
+        <Reading label="Documents" value={format.number(status.documents)} />
+        <Reading label="Failed to read" value={format.number(status.failed)} />
         <Reading label="Generation" value={String(status.generation)} />
-        <Reading label="Index age" value={age === null ? "—" : Math.floor(age / 1000).toLocaleString() + " s"} />
+        <Reading label="Index age" value={age === null ? "—" : format.duration(age)} />
       </ReadingPanel>
       <section className="grid gap-2">
         <h2 className="font-medium">Document rebuilds</h2>
@@ -55,8 +57,8 @@ export function SearchDocuments({ status }: { status: typeof SearchStatus.Type }
             >
               <p>{display("updatedAt", job.updatedAt)}</p>
               <StatusValue name={job.phase === "complete" ? "Completed" : job.phase} />
-              <span className="tabular-nums">{job.processed.toLocaleString()} processed</span>
-              <span className={job.failed ? "text-danger" : ""}>{job.failed.toLocaleString()} failed</span>
+              <span className="tabular-nums">{format.number(job.processed)} processed</span>
+              <span className={job.failed ? "text-danger" : ""}>{format.number(job.failed)} failed</span>
             </div>
           ))}
         </div>

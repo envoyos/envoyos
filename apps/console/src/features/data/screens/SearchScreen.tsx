@@ -6,6 +6,7 @@
 import type { SearchModel } from "@envoyos/api/Workspace"
 import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { LayersIcon } from "@envoyos/ui/icons"
 
 import { QueryState } from "../../../components/QueryState.tsx"
@@ -39,6 +40,7 @@ const sample: ReadonlyArray<Model> = [{
 }]
 
 function Semantic({ models }: { models: ReadonlyArray<Model> }) {
+  const format = useFormat()
   const active = models.find((model) => model.state === "active")
   const building = models.find((model) => model.state === "building")
   const shown = building ?? active
@@ -51,9 +53,9 @@ function Semantic({ models }: { models: ReadonlyArray<Model> }) {
     >
       <Reading label="State" value={<StatusValue name={active ? "Active" : building ? "Building" : "Off"} />} />
       {active && <Reading label="Active model" value={active.model} />}
-      {active && <Reading label="Vector size" value={active.dimension.toLocaleString()} />}
+      {active && <Reading label="Vector size" value={format.number(active.dimension)} />}
       {building && <Reading label="Building" value={building.model} />}
-      {shown && <Reading label="Coverage" value={coverage(shown)} />}
+      {shown && <Reading label="Coverage" value={coverage(shown, format)} />}
       {!shown && (
         <p className="py-2.5 text-xs text-fg-muted">
           Search matches words only. Assign an embedding profile to Search embeddings in AI access, then use it here.

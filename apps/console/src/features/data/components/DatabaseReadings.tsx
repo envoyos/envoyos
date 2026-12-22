@@ -4,16 +4,17 @@
  * @since 0.0.1
  */
 import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import { useFormat } from "@envoyos/ui/format-provider"
 
 import { Breakdown } from "../../../components/Breakdown.tsx"
 import { StatGrid } from "../../../components/StatGrid.tsx"
 import { bytes } from "../../../lib/collection.ts"
+import { measurementName } from "../../observability/model/measurements.ts"
 
 const labels: Record<string, string> = {
   database_migrations_applied: "Applied migrations",
   database_runtime_owned_tables: "Tables owned by the runtime role",
-  database_waiting_locks: "Pending locks",
-  database_size_bytes: "Core database size"
+  database_waiting_locks: "Pending locks"
 }
 
 const pool = new Set([
@@ -31,16 +32,17 @@ const pool = new Set([
  * @since 0.0.1
  */
 export function DatabaseReadings({ summary }: { summary: typeof panelSummary.Type }) {
+  const format = useFormat()
   const { values, freshness, scope, collectedAt } = summary
   const used = values["Active connections"] ?? values.database_connections ?? 0
   const limit = values["Pool limit"] ?? values.database_connection_limit ?? 0
   const items = Object.entries(values).filter(([name]) => !pool.has(name)).map(([name, value]) => ({
     key: name,
-    name: labels[name] ?? name,
+    name: labels[name] ?? measurementName(name),
     freshness,
     scope,
     collectedAt,
-    exactValue: name === "database_size_bytes" ? value.toLocaleString() + " bytes" : undefined,
+    exactValue: name === "database_size_bytes" ? format.number(value) + " bytes" : undefined,
     value: name === "database_size_bytes" ? bytes(value) : value
   }))
 

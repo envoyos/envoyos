@@ -6,6 +6,7 @@
 import { downloadWindow } from "@envoyos/protocol/RecoveryKit"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useRouteContext } from "@tanstack/react-router"
 import { Exit, Option } from "effect"
@@ -26,6 +27,7 @@ import { KitDialog } from "./KitDialog.tsx"
  */
 export function RecoveryKit() {
   const { origin } = useRouteContext({ from: "__root__" })
+  const format = useFormat()
   const result = useAtomValue(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
   const request = useWrite(kitRequest)
@@ -71,7 +73,7 @@ export function RecoveryKit() {
       <h3 className="font-medium">Recovery kit</h3>
       <p className="text-fg-muted">
         {host.kit.required ? "Save a new kit for this configuration." : "Kit saved for this configuration."}{" "}
-        {host.kit.savedAt > 0 && "Last saved " + new Date(host.kit.savedAt).toLocaleString() + "."}{" "}
+        {host.kit.savedAt > 0 && "Last saved " + format.when(host.kit.savedAt, Date.now()) + "."}{" "}
         Keep the kit away from this host and store its passphrase separately. Keep previous kits with their matching
         backups.
       </p>

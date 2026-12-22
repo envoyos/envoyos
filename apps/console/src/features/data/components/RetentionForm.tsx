@@ -8,6 +8,8 @@ import { retentionCategories, type RetentionCategory, retentionLimits } from "@e
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError } from "@envoyos/ui/field"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
 import { useForm, useStore } from "@tanstack/react-form"
@@ -47,7 +49,7 @@ function samePolicy(left: RetentionDraft, right: RetentionDraft) {
     retentionCategories.every((category) => left.days[category] === right.days[category])
 }
 
-function windowLength(target: string, days: number) {
+function windowLength(target: string, days: number, format: Format) {
   const schedule = targetSchedules[target]
   const hours = Math.round(days * 24)
 
@@ -55,7 +57,7 @@ function windowLength(target: string, days: number) {
   if (days === 0) return "Removed as soon as it expires."
   if (days < 1) return "Kept " + hours + (hours === 1 ? " hour." : " hours.")
 
-  return "Kept " + days.toLocaleString() + (days === 1 ? " day." : " days.")
+  return "Kept " + format.number(days) + (days === 1 ? " day." : " days.")
 }
 
 function TargetName({ target }: { target: string }) {
@@ -83,6 +85,7 @@ function Unfinished({ runs }: { runs: ReadonlyArray<Run> }) {
 }
 
 function LastPass({ runs, category }: { runs: Status["runs"]; category: Run["category"] }) {
+  const format = useFormat()
   const pass = lastPass(runs, category)
 
   if (!pass) return <p className="text-fg-muted">Not run yet.</p>
@@ -90,7 +93,7 @@ function LastPass({ runs, category }: { runs: Status["runs"]; category: Run["cat
   return (
     <>
       <p className="text-fg-muted tabular-nums">
-        Last run {display("ranAt", pass.ranAt)}. {pass.deleted.toLocaleString()} {pass.deleted === 1 ? "row" : "rows"}
+        Last run {display("ranAt", pass.ranAt)}. {format.number(pass.deleted)} {pass.deleted === 1 ? "row" : "rows"}
         {" "}
         removed.
       </p>
@@ -108,6 +111,7 @@ function LastPass({ runs, category }: { runs: Status["runs"]; category: Run["cat
  */
 export function RetentionForm({ status, sample = false }: { status: Status; sample?: boolean }) {
   const { notify } = useScreen()
+  const format = useFormat()
   const save = useWrite(changeRetention)
   const refresh = useAtomRefresh(retentionAtom)
   const pending = sample
@@ -173,7 +177,7 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
           const forever = category === "audit" && draft.forever
           const refused = refusal?.category === category
           const id = "retention-" + category
-          const range = minimum.toLocaleString() + " to " + maximum.toLocaleString() + " days"
+          const range = format.number(minimum) + " to " + format.number(maximum) + " days"
           const standard = status.defaults[category]
 
           return (
@@ -233,7 +237,7 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
                             ? <FieldError id={id + "-range"}>The server refused this value. Use {range}.</FieldError>
                             : (
                               <FieldDescription id={id + "-range"}>
-                                {range + (standard === null ? "." : ". Default " + standard.toLocaleString() + ".")}
+                                {range + (standard === null ? "." : ". Default " + format.number(standard) + ".")}
                               </FieldDescription>
                             )}
                         </Field>
@@ -282,7 +286,7 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
               {status.fixed.map((item) => (
                 <li key={item.target} className="grid gap-0.5">
                   <p>
-                    <TargetName target={item.target} /> {windowLength(item.target, item.days)}
+                    <TargetName target={item.target} /> {windowLength(item.target, item.days, format)}
                   </p>
                   <Unfinished
                     runs={status.runs.filter((run) =>

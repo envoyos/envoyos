@@ -4,7 +4,11 @@
  * @since 0.0.1
  */
 import { kitLimit } from "@envoyos/protocol/RecoveryKit"
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { Redacted, Schema } from "effect"
+
+// The message is built inside a schema filter, outside React, so it uses the default settings.
+const kitSize = makeFormat(defaultFormatSettings).bytes(kitLimit)
 
 const passphrase = Schema.String.check(
   Schema.makeFilter((text) => text.trim().length >= 16 || "Use at least 16 characters."),
@@ -44,7 +48,9 @@ export const KitCreateForm = Schema.Struct({
 export const KitVerifyForm = Schema.Struct({
   file: Schema.UndefinedOr(Schema.instanceOf(File)).check(
     Schema.makeFilter((file) =>
-      file === undefined ? "Choose your saved recovery kit." : file.size <= kitLimit || "Choose a kit up to 64 MiB."
+      file === undefined
+        ? "Choose your saved recovery kit."
+        : file.size <= kitLimit || "Choose a kit up to " + kitSize + "."
     )
   ),
   passphrase: Schema.RedactedFromValue(

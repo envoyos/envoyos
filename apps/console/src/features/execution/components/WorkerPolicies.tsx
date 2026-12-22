@@ -7,6 +7,7 @@ import type { workerStatus } from "@envoyos/protocol/Workflows"
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -16,7 +17,6 @@ import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { workerPoliciesAtom } from "../atoms/workerPolicies.ts"
 import type { WorkerPolicy } from "../model/workerPolicy.ts"
-import { clock } from "../model/workerPolicyForm.ts"
 import { WorkerPoliciesSkeleton, workerRow } from "./WorkerPoliciesSkeleton.tsx"
 import { dispatchModes, WorkerPolicyDialog } from "./WorkerPolicyDialog.tsx"
 
@@ -42,6 +42,7 @@ const reasons = {
  * @since 0.0.1
  */
 export function WorkerPolicies() {
+  const format = useFormat()
   const result = useAtomValue(workerPoliciesAtom)
   const refresh = useAtomRefresh(workerPoliciesAtom)
   const [editing, setEditing] = useState<WorkerPolicy>()
@@ -90,7 +91,7 @@ export function WorkerPolicies() {
                 ) :
                 <span>{policy.concurrency} at once</span>}
               {(policy.startMinute !== 0 || policy.endMinute !== 1440) && (
-                <span>{clock(policy.startMinute)} to {clock(policy.endMinute)} {policy.timezone}</span>
+                <span>{format.clock(policy.startMinute)} to {format.clock(policy.endMinute)} {policy.timezone}</span>
               )}
             </span>
             <Button

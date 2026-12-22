@@ -7,6 +7,8 @@ import type { SearchModel } from "@envoyos/api/Workspace"
 import { origins } from "@envoyos/react/Branding"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useState } from "react"
 
@@ -25,8 +27,8 @@ const classes = [
 ] as const
 
 /** @internal */
-export function coverage(model: Model) {
-  return model.covered.toLocaleString() + " of " + model.documents.toLocaleString() + " documents embedded"
+export function coverage(model: Model, format: Format) {
+  return format.number(model.covered) + " of " + format.number(model.documents) + " documents embedded"
 }
 
 function addFailure(tag: string | undefined, href: (page: "ai-access" | "budgets") => string) {
@@ -114,12 +116,13 @@ export function AddModel({ source, building }: { source: SearchModelSource; buil
 }
 
 function Failures({ model }: { model: Model }) {
+  const format = useFormat()
   if (!model.failed) return null
 
   return (
     <div className="col-span-full grid gap-1.5">
       <h4 className="text-xs font-medium text-danger">
-        {model.failed === 1 ? "1 document failed" : model.failed.toLocaleString() + " documents failed"}
+        {model.failed === 1 ? "1 document failed" : format.number(model.failed) + " documents failed"}
       </h4>
       <ul className="grid gap-1 text-xs">
         {model.failures.map((item) => (
@@ -144,6 +147,7 @@ function activateFailure(tag: string | undefined) {
 
 function ModelRow({ model, source }: { model: Model; source: SearchModelSource }) {
   const { operator } = useScreen()
+  const format = useFormat()
   const { result, submit } = useMutation({ atom: source.activate, registry: operator.runtime.registry })
   const ready = model.state === "building" && model.pending === 0
 
@@ -155,13 +159,13 @@ function ModelRow({ model, source }: { model: Model; source: SearchModelSource }
           <code className="wrap-anywhere select-all">{model.key}</code>
         </p>
         <p className="mt-1">
-          {model.dimension.toLocaleString()} dimensions, {model.privacy} content
+          {format.number(model.dimension)} dimensions, {model.privacy} content
         </p>
       </div>
       <StatusValue name={model.state === "building" && ready ? "Ready" : model.state} />
       <div className="grid gap-1 tabular-nums">
-        <span>{coverage(model)}</span>
-        {model.pending > 0 && <span>{model.pending.toLocaleString()} queued</span>}
+        <span>{coverage(model, format)}</span>
+        {model.pending > 0 && <span>{format.number(model.pending)} queued</span>}
         <span>
           {model.activated === null
             ? "Added " + display("createdAt", model.created)

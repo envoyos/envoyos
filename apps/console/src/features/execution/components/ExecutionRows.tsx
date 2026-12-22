@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
@@ -46,6 +47,7 @@ export function ExecutionRows({ rows, kind, app }: {
   app?: string | undefined
 }) {
   const { href } = useScreen()
+  const format = useFormat()
   const [expanded, setExpanded] = useState(false)
   const schedule = kind === "schedules"
 
@@ -61,7 +63,10 @@ export function ExecutionRows({ rows, kind, app }: {
               {schedule && <span className="font-medium">{scheduleRule(row)}</span>}
               {typeof row.app === "string" && row.app !== app && <AppLink app={row.app} />}
               {typeof at === "number" && !(schedule && (row.paused || row.deleted)) && (
-                <time className="ml-auto text-xs tabular-nums text-fg-muted" title={new Date(at).toLocaleString()}>
+                <time
+                  className="ml-auto text-xs tabular-nums text-fg-muted"
+                  title={format.dateTime(at, { seconds: true })}
+                >
                   {schedule && "Next run "}
                   {display("at", at)}
                 </time>

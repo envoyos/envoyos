@@ -4,11 +4,12 @@
  * @since 0.0.1
  */
 import { useAtomValue } from "@envoyos/react/Runtime"
+import type { Format } from "@envoyos/ui/format"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { AsyncResult } from "effect/reactivity"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import { recoveryStatusAtom } from "../../data/atoms/recovery.ts"
 import { recoveryReports } from "../../data/model/backupReports.ts"
 import { costsAtom } from "../../intelligence/atoms/usage.ts"
@@ -16,7 +17,7 @@ import { thirtyDayUsage } from "../../intelligence/model/spend.ts"
 import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
 
-function backup(summary: Readonly<Record<string, number>>) {
+function backup(summary: Readonly<Record<string, number>>, format: Format) {
   const snapshots = recoveryReports(summary).flatMap((report) =>
     report.checks.filter((check) => check.kind === "snapshot")
   )
@@ -26,10 +27,10 @@ function backup(summary: Readonly<Record<string, number>>) {
   const latest = Math.max(...snapshots.map((check) => check.passed ? check.at : check.last))
   if (!(latest > 0)) return "None yet"
 
-  const age = Math.max(0, (Date.now() - latest) / 1000)
-  if (age < 60) return "Just now"
+  const now = Date.now()
+  if (now - latest < 60_000) return "Just now"
 
-  return elapsedSeconds(age).replace(/ 0[mhs]$/, "") + " ago"
+  return format.ago(latest, now)
 }
 
 type Page = "applications" | "usage" | "backups"
@@ -73,6 +74,7 @@ export function WorkspaceSummary() {
   const apps = useAtomValue(applicationsAtom)
   const usage = useAtomValue(costsAtom(30))
   const backups = useAtomValue(recoveryStatusAtom)
+  const format = useFormat()
 
   return (
     <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">
@@ -80,10 +82,10 @@ export function WorkspaceSummary() {
         page="applications"
         label="Registered apps"
         result={apps}
-        describe={(rows) => rows.length.toLocaleString()}
+        describe={(rows) => format.number(rows.length)}
       />
       <Summary page="usage" label="AI spend (30 days)" result={usage} describe={(rows) => thirtyDayUsage(rows).spend} />
-      <Summary page="backups" label="Last backup" result={backups} describe={backup} />
+      <Summary page="backups" label="Last backup" result={backups} describe={(summary) => backup(summary, format)} />
     </div>
   )
 }

@@ -10,9 +10,13 @@ import {
   retentionLimits,
   RetentionPolicy
 } from "@envoyos/protocol/Retention"
+import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { Option, Schema } from "effect"
 
 type Runs = typeof RetentionStatus.Type["runs"]
+
+// Validation messages are built inside a schema filter, outside React, so they use the default settings.
+const format = makeFormat(defaultFormatSettings)
 
 /**
  * Owner-facing name of each category.
@@ -125,7 +129,7 @@ export function dayError(category: RetentionCategory, value: string) {
   if (value.trim() === "") return "Enter a number of days."
   if (!Number.isInteger(days)) return "Enter whole days."
   if (days < minimum) return "Keep at least " + minimum + (minimum === 1 ? " day." : " days.")
-  if (days > maximum) return "Keep at most " + maximum.toLocaleString() + " days."
+  if (days > maximum) return "Keep at most " + format.number(maximum) + " days."
 
   return undefined
 }

@@ -6,6 +6,7 @@
 import type { Agent } from "@envoyos/protocol/Agent"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
@@ -58,6 +59,7 @@ function HostGuide(props: GuideProps) {
 }
 
 function Guide({ destination, verified, close, host }: GuideProps & { host?: typeof Agent.Type | null }) {
+  const format = useFormat()
   const { href } = useScreen()
   const [step, setStep] = useState(0)
   const [manual, setManual] = useState(false)
@@ -102,7 +104,7 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
               <p>
                 {host.kit.required ?
                   "Generate a new kit for this configuration." :
-                  "Last generated " + new Date(host.kit.savedAt).toLocaleString() + ". Check your off-host copy."}
+                  "Last generated " + format.when(host.kit.savedAt, Date.now()) + ". Check your off-host copy."}
               </p>
             )}
             <p>

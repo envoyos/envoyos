@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { workerPolicy } from "@envoyos/protocol/Workflows"
+import { clockValue } from "@envoyos/ui/format"
 import { DateTime, Option, Schema, SchemaGetter } from "effect"
 
 import { type WorkerPolicy, WorkerPolicyChange } from "./workerPolicy.ts"
@@ -11,15 +12,8 @@ import { type WorkerPolicy, WorkerPolicyChange } from "./workerPolicy.ts"
 const startPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const endPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/
 
-/**
- * Minutes since midnight as `HH:MM`.
- * @stability unstable
- * @category formatting
- * @since 0.0.1
- */
-export function clock(minutes: number) {
-  return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
-}
+// The window's end may be midnight at the end of the day, which the input spells "24:00" and `clockValue` wraps.
+const clock = (minutes: number) => minutes === 1440 ? "24:00" : clockValue(minutes)
 
 const minutes = (value: string) => {
   const [hours, minute] = value.split(":")

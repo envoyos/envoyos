@@ -1,5 +1,6 @@
 import { type Change, type Inventory, Rule, type Step } from "@envoyos/protocol/Automation"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon, PlusIcon, Trash2Icon, ZapIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
@@ -86,6 +87,7 @@ export function RuleEditor(
     validators: { onMount: RuleForm, onChange: RuleForm }
   })
   const rule = useStore(form.store, (state) => state.values.rule)
+  const format = useFormat()
   const ruleValid = useStore(form.store, (state) => state.isValid)
   const set = (next: typeof Rule.Type) => form.setFieldValue("rule", next)
   const usesModel = rule.steps.some((step) => step._tag === "generate")
@@ -366,7 +368,7 @@ export function RuleEditor(
           <ChevronRightIcon size={14} className="group-open:rotate-90" />
           <span className="mr-auto font-medium text-fg">Run limits</span>
           <span>{rule.daily} {rule.daily === 1 ? "run" : "runs"} per day</span>
-          {usesModel && <span>${rule.maxCost / 1000000} per run</span>}
+          {usesModel && <span>{format.money(rule.maxCost)} per run</span>}
         </summary>
         <div className="mt-3 grid gap-3 @sm:grid-cols-2">
           <label className="grid gap-1.5">

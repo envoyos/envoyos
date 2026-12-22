@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { useAtomValue } from "@envoyos/react/Runtime"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { useParams } from "@tanstack/react-router"
 import { Option } from "effect"
@@ -22,6 +23,7 @@ import { scheduleRule } from "../model/recordName.ts"
  */
 export function ScheduleScreen() {
   const { scheduleId } = useParams({ from: "/_app/schedules/$scheduleId" })
+  const format = useFormat()
   const schedules = Option.getOrElse(AsyncResult.value(useAtomValue(schedulesAtom)), () => [])
   const row = schedules.find(({ id }) => id === scheduleId)
 
@@ -63,9 +65,7 @@ export function ScheduleScreen() {
         </summary>
         <div className="grid gap-2 px-4 pb-4">
           <p>{missed}</p>
-          {row.expiresAfterMs != null && (
-            <p>Expires {display("durationMs", row.expiresAfterMs)} after the scheduled time.</p>
-          )}
+          {row.expiresAfterMs != null && <p>Expires {format.duration(row.expiresAfterMs)} after the scheduled time.</p>}
           {row.retrySafe === false && <p>Manual runs are disabled for this job.</p>}
         </div>
       </details>

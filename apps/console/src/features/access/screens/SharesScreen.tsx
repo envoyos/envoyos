@@ -5,6 +5,7 @@
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { useFormat } from "@envoyos/ui/format-provider"
 import {
   ArrowUpRightIcon,
   FileTextIcon,
@@ -91,6 +92,7 @@ function ShareReview({ row }: { row: Share }) {
  */
 export function SharesScreen() {
   const { view, href } = useScreen()
+  const format = useFormat()
 
   return (
     <QueryState atom={sharesAtom(view.before)} name="shares" pending={<AccessSkeleton />}>
@@ -158,7 +160,7 @@ export function SharesScreen() {
                       {row.limit !== null ?
                         (
                           <>
-                            <span>{row.uses} of {row.limit} visits</span>
+                            <span>{format.number(row.uses)} of {format.number(row.limit)} visits</span>
                             <span
                               aria-hidden="true"
                               className="block h-1.5 w-24 overflow-hidden rounded-full bg-field-2"
@@ -174,7 +176,7 @@ export function SharesScreen() {
                         ) :
                         (
                           <>
-                            <span>{row.uses} {row.uses === 1 ? "visit" : "visits"}</span>
+                            <span>{format.number(row.uses)} {row.uses === 1 ? "visit" : "visits"}</span>
                             <span className="text-fg-muted">No visit limit</span>
                           </>
                         )}

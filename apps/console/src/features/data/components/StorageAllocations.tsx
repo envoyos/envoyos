@@ -5,6 +5,7 @@
  */
 import type { StorageAllocation } from "@envoyos/api/Dashboard"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 
 import { StatGrid } from "../../../components/StatGrid.tsx"
@@ -19,6 +20,7 @@ import { bytes } from "../../../lib/collection.ts"
  */
 export function StorageAllocations({ allocations }: { allocations: ReadonlyArray<typeof StorageAllocation.Type> }) {
   const { href } = useScreen()
+  const format = useFormat()
   if (!allocations.length) return <p role="status" className="p-5 text-fg-muted">No storage allocations yet.</p>
 
   const total = (field: "bytes" | "reserved" | "retained" | "objects") =>
@@ -61,7 +63,7 @@ export function StorageAllocations({ allocations }: { allocations: ReadonlyArray
               >
                 <div className="min-w-0 truncate font-medium">
                   <AppLabel app={row.app} />
-                  <p className="mt-1 text-xs text-fg-muted font-normal">{row.objects.toLocaleString()} objects</p>
+                  <p className="mt-1 text-xs text-fg-muted font-normal">{format.number(row.objects)} objects</p>
                   {row.principals.map((person) => (
                     <p key={person.principal} className="mt-1 text-xs text-fg-muted font-normal whitespace-normal">
                       <span className="block font-medium wrap-anywhere">{person.principal}</span>

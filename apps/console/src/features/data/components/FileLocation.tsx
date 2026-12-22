@@ -6,6 +6,7 @@
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -28,6 +29,7 @@ type Destination = "primary" | "local" | "release"
  */
 export function FileLocation() {
   const { href } = useScreen()
+  const format = useFormat()
   const result = useAtomValue(storagePlacementAtom)
   const refresh = useAtomRefresh(storagePlacementAtom)
   const move = useWrite(moveStorage)
@@ -96,7 +98,7 @@ export function FileLocation() {
       {report.until !== null && (
         <p className="text-fg-muted">
           {report.retained} rollback {report.retained === 1 ? "copy" : "copies"} retained. The first expires{" "}
-          {new Date(report.until).toLocaleDateString()}.
+          {format.date(report.until)}.
         </p>
       )}
       {!moving && (

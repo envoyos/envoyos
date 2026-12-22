@@ -59,17 +59,19 @@ function Choices({ renderValue = plain, label, value, options, change }: Options
  * @since 0.0.1
  */
 export function ViewMenu(props: Options) {
+  const shown = props.renderValue?.(props.label, props.value) ?? props.value
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         bare
-        aria-label={props.label + ", " + props.value}
+        aria-label={props.label + ", " + (typeof shown === "string" ? shown : props.value)}
         className={props.raised
           ? "surface-control inline-flex items-center justify-self-end justify-between gap-0.5 rounded-md min-w-[100px] max-w-[145px] w-fit h-6 pl-2 pr-1 font-[450] text-fg [&_span]:truncate [&_svg]:shrink-0 [&_svg]:text-fg-muted"
           : trigger}
       >
         <span className="inline-flex min-w-0 items-center gap-1.5">
-          {props.renderValue?.(props.label, props.value) ?? props.value}
+          {shown}
         </span>
         <ChevronDownIcon size={12} />
       </DropdownMenuTrigger>

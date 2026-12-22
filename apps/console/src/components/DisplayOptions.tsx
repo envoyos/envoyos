@@ -23,6 +23,9 @@ export const tableDefaults: Settings = {
   group: "",
   hidden: ["id", "trace"]
 }
+// Menus key options by field, because two columns may share a label. This option stands for no field.
+const none = "~none"
+
 export function DisplayOptions(
   { settings, columns, change, defaults }: {
     defaults: Settings
@@ -36,6 +39,9 @@ export function DisplayOptions(
   const dates = columns.filter((c) => c.date)
   const ordering = [{ field: "name", label: "Name" }, ...columns]
   const options = layout === "Timeline" ? dates : groups
+  const labelOf =
+    (fields: ReadonlyArray<{ field: string; label: string }>, empty: string) => (_: string, field: string) =>
+      fields.find((c) => c.field === field)?.label ?? empty
   return (
     <DisplayMenu
       changed={layout !== defaults.layout || !!order || group !== defaults.group ||
@@ -74,17 +80,10 @@ export function DisplayOptions(
                 <ViewMenu
                   raised
                   label={layout === "Timeline" ? "Date field" : "Grouping"}
-                  value={options.find((c) => c.field === group)?.label ?? "No grouping"}
-                  options={[
-                    ...(["Board", "Timeline"].includes(layout) ? [] : ["No grouping"]),
-                    ...options.map((c) => c.label)
-                  ]}
-                  change={(value) =>
-                    change({
-                      ...settings,
-                      rowGroup: "",
-                      group: options.find((c) => c.label === value)?.field ?? ""
-                    })}
+                  value={group || none}
+                  renderValue={labelOf(options, "No grouping")}
+                  options={[...(["Board", "Timeline"].includes(layout) ? [] : [none]), ...options.map((c) => c.field)]}
+                  change={(value) => change({ ...settings, rowGroup: "", group: value === none ? "" : value })}
                 />
               </div>
             </>
@@ -94,14 +93,14 @@ export function DisplayOptions(
               Rows<ViewMenu
                 raised
                 label="Rows"
-                value={groups.find((c) => c.field === settings.rowGroup)?.label ?? "No grouping"}
+                value={settings.rowGroup || none}
+                renderValue={labelOf(groups, "No grouping")}
                 options={[
-                  "No grouping",
+                  none,
                   ...groups.filter((c) => c.field !== group && (layout !== "Board" || c.field !== settings.rowGroup))
-                    .map((c) => c.label)
+                    .map((c) => c.field)
                 ]}
-                change={(value) =>
-                  change({ ...settings, rowGroup: groups.find((c) => c.label === value)?.field ?? "" })}
+                change={(value) => change({ ...settings, rowGroup: value === none ? "" : value })}
               />
             </>
           )}
@@ -120,13 +119,14 @@ export function DisplayOptions(
             <ViewMenu
               raised
               label="Ordering"
-              value={ordering.find((c) => c.field === order)?.label ?? "Default"}
-              options={["Default", ...ordering.map((c) => c.label)]}
+              value={order || none}
+              renderValue={labelOf(ordering, "Default")}
+              options={[none, ...ordering.map((c) => c.field)]}
               change={(value) =>
                 change({
                   ...settings,
-                  order: ordering.find((c) => c.label === value)?.field ?? "",
-                  descending: dates.some((c) => c.label === value) || value === "Duration"
+                  order: value === none ? "" : value,
+                  descending: dates.some((c) => c.field === value) || value === "durationMs"
                 })}
             />
           </div>

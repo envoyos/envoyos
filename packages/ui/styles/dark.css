@@ -36,6 +36,8 @@
   --color-divider: lch(9.84% 1.48 272);
   --color-border: lch(14.16% 1.48 272);
   --color-border-strong: lch(25.68% 1.93 272);
+  /* A field's edge: 3:1 against the page, cards and popovers (WCAG 1.4.11), where the border token is 1.2:1. */
+  --color-field-edge: lch(46% 1.93 272);
   --color-overlay: #141416;
   --color-scrim: rgb(0 0 0 / .4);
   --color-popover: lch(12.72% .85 272);

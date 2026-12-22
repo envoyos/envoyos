@@ -17,7 +17,7 @@
     "@envoyos/sdk": "workspace:*",
     "@envoyos/telemetry-browser": "workspace:*",
     "@envoyos/ui": "workspace:*",
-    "@tanstack/react-form": "1.33.6",
+    "@tanstack/react-form": "catalog:",
     "@tanstack/react-hotkeys": "0.35.0",
     "@tanstack/react-router": "1.171.0",
     "@types/react": "19.3.3",

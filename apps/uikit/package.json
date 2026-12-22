@@ -12,6 +12,7 @@
     "@envoyos/react-host": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
+    "@tanstack/react-form": "catalog:",
     "@tanstack/react-router": "1.171.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

@@ -133,7 +133,9 @@ function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boole
               className={["shrink-0 text-sky-500", "shrink-0 text-emerald-500", "shrink-0 text-orange-500"][index]}
             />
             <span className="min-w-0 truncate text-fg-muted">{name}</span>
-            <span className="ml-auto text-sm font-semibold tabular-nums">{value}</span>
+            {value ?
+              <span className="ml-auto text-sm font-semibold tabular-nums">{value}</span> :
+              <span aria-hidden="true" className="ml-auto h-3.5 w-5 animate-pulse rounded bg-current/10" />}
           </span>
         )
       })}

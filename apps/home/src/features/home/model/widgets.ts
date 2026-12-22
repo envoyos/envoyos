@@ -17,7 +17,10 @@ type App = Dashboard["apps"][number]
 /** @internal */
 export type Contribution = NonNullable<NonNullable<App["desktop"]>["widgets"]>[number]
 
-/** @internal */
+/**
+ * One Summary count. `value` is empty while the count is unknown.
+ * @internal
+ */
 export type Counter = { id: string; name: string; value: string }
 
 /** @internal */
@@ -35,21 +38,26 @@ export type Widget =
     | { source: "personal"; widget: PersonalWidget }
   )
 
-/** @internal */
-export function installationWidgets(summary: Dashboard | null, unread: number): Array<Widget> {
+/**
+ * The widgets the installation offers. Without a summary, `reserve` keeps the Summary widget in place with empty
+ * counters, so the desktop does not shift while the summary loads or the server is unreachable.
+ * @internal
+ */
+export function installationWidgets(summary: Dashboard | null, unread: number, reserve: boolean): Array<Widget> {
   const widgets: Array<Widget> = [{ source: "system", id: "calendar", name: "Calendar" }]
-  if (!summary) return widgets
+  if (!summary && !reserve) return widgets
 
   widgets.push({
     source: "system",
     id: "activity",
     name: "Summary",
     counters: [
-      { id: "inbox", name: "Unread", value: String(unread) },
-      { id: "approvals", name: "Approvals", value: String(summary.approvals.length) },
-      { id: "runs", name: "Recent runs", value: String(summary.runs.length) }
+      { id: "inbox", name: "Unread", value: summary ? String(unread) : "" },
+      { id: "approvals", name: "Approvals", value: summary ? String(summary.approvals.length) : "" },
+      { id: "runs", name: "Recent activity", value: summary ? String(summary.runs.length) : "" }
     ]
   })
+  if (!summary) return widgets
 
   for (const app of summary.apps) {
     for (const widget of app.desktop?.widgets ?? []) {

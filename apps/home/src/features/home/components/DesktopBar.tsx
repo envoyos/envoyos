@@ -7,6 +7,7 @@ import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
+import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
@@ -42,6 +43,8 @@ interface DesktopBarProps {
   toggleWidgets: () => void
   icons: boolean
   widgets: boolean
+  /** Set while the summary cannot be read. The desktop keeps what it last showed. */
+  unreachable?: { readonly retry: () => void; readonly retrying: boolean } | undefined
 }
 
 function Clock() {
@@ -67,7 +70,8 @@ export function DesktopBar(
     toggleIcons,
     toggleWidgets,
     icons,
-    widgets
+    widgets,
+    unreachable
   }: DesktopBarProps
 ) {
   const local = useHomeScope() === "local"
@@ -114,6 +118,15 @@ export function DesktopBar(
         </MenubarMenu>
       </Menubar>
       <div className="flex shrink-0 items-center gap-0.5">
+        {unreachable && (
+          <p role="status" className="flex items-center gap-2 px-1 text-xs">
+            <span className="max-sm:sr-only">Can’t reach your server.</span>
+            <span aria-hidden="true" className="sm:hidden">Offline</span>
+            <Button size="sm" variant="secondary" disabled={unreachable.retrying} onClick={unreachable.retry}>
+              Retry
+            </Button>
+          </p>
+        )}
         {local && (
           <a
             className="rounded-md px-2 py-1 text-xs hover:bg-hover"

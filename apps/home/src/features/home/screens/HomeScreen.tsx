@@ -8,10 +8,10 @@ import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { installation, origins } from "@envoyos/react/Branding"
-import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
+import { launchMark, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { Option } from "effect"
+import { Cause, Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 
@@ -70,7 +70,11 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const suffix = preview ? "?preview" : ""
   const query = scope === "local" ? signedOut : homeAtom
   const dashboard = useAtomValue(query)
+  const retry = useAtomRefresh(query)
   const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
+  // A lost connection keeps the last summary on screen. Signed out, Home leaves for sign-in instead.
+  const unreachable = scope !== "local" && dashboard._tag === "Failure" &&
+    !Predicate.isTagged(Option.getOrUndefined(Cause.findErrorOption(dashboard.cause)), "Unauthorized")
   const identities = useMemo(() => new Map(summary?.apps.map((app) => [app.id, app])), [summary])
   const apps = useMemo(() => {
     const products = new Map(
@@ -164,7 +168,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
       href: new URL(link.path, app.origin ?? "https://" + app.host).href
     }))
   )
-  const items = installationWidgets(summary, unread)
+  const items = installationWidgets(summary, unread, scope !== "local")
   const board = useBoard(items, preview, show, () => {
     if (!personal.widgets) personal.toggleWidgets()
   })
@@ -213,6 +217,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
             widgets={personal.widgets}
             toggleIcons={personal.toggleIcons}
             toggleWidgets={personal.toggleWidgets}
+            unreachable={unreachable ? { retry, retrying: dashboard.waiting } : undefined}
           />
           <DesktopDock
             apps={desktop.dock}
@@ -225,6 +230,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
         </div>
         <div
           className={"absolute inset-x-0 top-9 bottom-20 flex px-4 pt-5 pb-3 md:px-6 md:pt-6 " +
+            (unreachable ? "opacity-60 saturate-50 " : "") +
             (personal.position === "left"
               ? "sm:left-20 sm:bottom-4"
               : personal.position === "right"

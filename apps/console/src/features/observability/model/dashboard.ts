@@ -62,7 +62,7 @@ const defaults: Dashboard = [
   { name: "Traces", metric: "traces", display: "counter" },
   { name: "Failed traces", metric: "failures", display: "counter" },
   { name: "Typical duration", metric: "p50", display: "counter" },
-  { name: "95% finished within", metric: "p95", display: "counter" },
+  { name: "Trace duration, 95th percentile", metric: "p95", display: "counter" },
   { name: "Log errors", metric: "errors", display: "counter" }
 ]
 

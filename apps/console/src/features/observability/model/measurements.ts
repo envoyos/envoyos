@@ -3,11 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { panelSummary } from "@envoyos/protocol/Telemetry"
+import type { panelSummary, window } from "@envoyos/protocol/Telemetry"
 
 import { bytes } from "../../../lib/collection.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { windowLabel } from "./window.ts"
 
 /**
  * One counter on a telemetry dashboard. `name` is a provider metric key (`p95_seconds`) or, for sampled counters, a
@@ -73,13 +74,13 @@ export function measurementValue(key: string, value: unknown) {
  */
 export function measurementScope(
   row: { readonly scope?: unknown; readonly panel?: unknown; readonly name?: unknown },
-  since: string
+  since: typeof window.Type
 ) {
   if (row.scope === "process") {
     return row.panel === "infrastructure" && row.name !== "cpu_seconds" ? "API process" : "Since API startup"
   }
   if (row.scope === "installation") return "Installation"
-  if (row.scope === "axiom") return "Last " + since
+  if (row.scope === "axiom") return "Over " + windowLabel(since)
   return null
 }
 
@@ -88,7 +89,7 @@ const labels: Record<string, string> = {
   "Error ratio": "Error rate",
   Throughput: "Request rate",
   server_errors: "Server errors",
-  p95_seconds: "95% finished within",
+  p95_seconds: "Request time, 95th percentile",
   workflows_queued: "Ready to run",
   workflows_oldest_seconds: "Oldest queued",
   machines_stale: "Stale workers",

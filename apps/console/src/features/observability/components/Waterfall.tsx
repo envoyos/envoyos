@@ -192,7 +192,7 @@ export function Waterfall({ trace: { rows, truncated }, visible }: {
                 {ticks.map((tick) => (
                   <span
                     key={tick}
-                    className="absolute top-1/2 whitespace-nowrap font-mono text-[10px]"
+                    className="absolute top-1/2 whitespace-nowrap font-mono text-[11px]"
                     style={{
                       left: tick * 25 + "%",
                       transform: "translate(-" + (tick === 0 ? 0 : tick === 4 ? 100 : 50) + "%, -50%)"

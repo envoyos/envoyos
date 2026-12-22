@@ -148,7 +148,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
       >
         {[0, 1, 2, 3, 4].map((n) => (
           <div key={n} className="absolute w-full border-t border-hairline" style={{ top: n * 25 + "%" }}>
-            <span className="absolute right-full mr-2 -translate-y-1/2 text-[10px] whitespace-nowrap text-fg-muted">
+            <span className="absolute right-full mr-2 -translate-y-1/2 text-[11px] whitespace-nowrap text-fg-muted">
               {amount(step * (4 - n))}
             </span>
           </div>
@@ -166,6 +166,8 @@ export function MetricPlot({ chart, aligned, inspect }: {
                   vectorEffect="non-scaling-stroke"
                   strokeWidth="1.6"
                   strokeLinejoin="round"
+                  // P99 often equals P95 in sparse buckets, so a dashed line keeps the P95 line visible beneath it.
+                  strokeDasharray={name === "P99" ? "4 3" : undefined}
                   d={values.map((n, j) => n == null ? "" : (values[j - 1] == null ? "M" : "L") + x(j) + " " + y(n))
                     .join(" ")}
                 />
@@ -186,7 +188,7 @@ export function MetricPlot({ chart, aligned, inspect }: {
             )
           )}
         </svg>
-        <div className="absolute inset-x-0 top-full mt-2 flex justify-between text-[10px] text-fg-muted [&_time:only-child]:mx-auto">
+        <div className="absolute inset-x-0 top-full mt-2 flex justify-between text-[11px] text-fg-muted [&_time:only-child]:mx-auto">
           {[...new Set([0, Math.floor(times.length / 2), times.length - 1])].map((j) => (
             <time
               key={j}
@@ -225,7 +227,9 @@ export function MetricPlot({ chart, aligned, inspect }: {
               else if (visible.length > 1) setHidden([...hidden, name])
             }}
           >
-            <span className="h-0.5 w-3" style={{ background: color(name, i) }} />
+            {name === "P99"
+              ? <span className="w-3 border-t-2 border-dashed" style={{ borderColor: color(name, i) }} />
+              : <span className="h-0.5 w-3" style={{ background: color(name, i) }} />}
             <span className="truncate max-w-40">{label(name)}</span>
             <span className="shrink-0 text-left font-mono text-fg" style={{ minWidth: legendWidth + "ch" }}>
               {valueLabel(series[i]!.values[selected])}

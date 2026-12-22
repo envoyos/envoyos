@@ -5,23 +5,25 @@
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { useAtomRefresh } from "@envoyos/react/Runtime"
+import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRightIcon } from "@envoyos/ui/icons"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
 import { QueryState } from "../../../components/QueryState.tsx"
-import { StatusValue } from "../../../components/Status.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { metricsAtom } from "../atoms/metrics.ts"
 import { DeliveryHealth } from "../components/DeliveryHealth.tsx"
-import { MetricCounters, MetricReading } from "../components/MetricCounters.tsx"
+import { MetricCounters, MetricReading, NotReported } from "../components/MetricCounters.tsx"
 import { MetricGrid } from "../components/MetricPlot.tsx"
 import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { measurement, measurementScope } from "../model/measurements.ts"
 import type { MetricsPage } from "../model/metricsPage.ts"
+import { windowLabel } from "../model/window.ts"
 
 /**
  * The dashboard picker and the metrics of the selected scope.
@@ -75,6 +77,7 @@ export function MetricsScreen() {
 function Metrics({ metrics }: { metrics: MetricsPage }) {
   const { view, href } = useScreen()
   const format = useFormat()
+  const refresh = useAtomRefresh(metricsAtom(view.since, view.app))
   const { scopes, traffic, workers, samples, custom, panels, charts, delivery, truncated } = metrics
   const capacityMissing = metrics.unavailable.filter((name) => name === "Worker capacity")
   const missing = metrics.unavailable.filter((name) => name !== "Worker capacity")
@@ -85,6 +88,17 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
 
   return (
     <>
+      {metrics.stale && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-panel/40 px-4 py-2 text-xs text-fg-muted"
+        >
+          {metrics.sampledAt === undefined
+            ? "Some readings may be out of date."
+            : "Updated " + format.ago(metrics.sampledAt, Date.now())}
+          <Button size="sm" variant="secondary" onClick={refresh}>Refresh</Button>
+        </div>
+      )}
       <section className="grid min-w-0 gap-3">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h2 className="text-sm font-semibold">
@@ -108,7 +122,7 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
               <AppLabel app={row.app} />
             </span>
             {row.freshness === "unavailable" ?
-              <StatusValue name="Unavailable" /> :
+              <NotReported /> :
               row.requests === undefined ?
               <span className="col-span-3 text-xs text-fg-muted">No request totals</span> :
               (
@@ -123,7 +137,6 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
                   />
                 </>
               )}
-            {row.freshness === "stale" && <StatusValue name="Stale sample" />}
           </div>
         ))}
         <MetricCounters readings={traffic} unavailable={missing} />
@@ -134,7 +147,7 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
             <h2 className="text-sm font-semibold">
               <AppLabel app={view.app} />
             </h2>
-            <span className="text-xs text-fg-muted">Sampled activity over the last {view.since}</span>
+            <span className="text-xs text-fg-muted">Sampled activity over {windowLabel(view.since)}</span>
           </header>
           <MetricCounters readings={custom} sampled truncated={truncated} />
           <MetricGrid key={view.app} charts={panels} />
@@ -143,7 +156,7 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
       <section className="grid min-w-0 gap-3">
         <header className="flex flex-wrap gap-2 items-center justify-between">
           <h2 className="text-sm font-semibold">Sampled activity</h2>
-          <span className="text-xs text-fg-muted">Last {view.since} in local time</span>
+          <span className="text-xs text-fg-muted">Over {windowLabel(view.since)}</span>
         </header>
         <MetricCounters readings={samples} sampled truncated={truncated} />
         <MetricGrid key={view.app} charts={charts} />
@@ -168,7 +181,6 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
               <span className="tabular-nums text-fg-muted">
                 {format.number(jobs.value)} of {format.number(capacity.value)} slots in use
               </span>
-              {(jobs.freshness === "stale" || capacity.freshness === "stale") && <StatusValue name="Stale sample" />}
             </div>
           )}
         </section>

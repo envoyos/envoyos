@@ -9,6 +9,7 @@ import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { SampleStatus } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import type { View } from "../../../lib/routeView.ts"
 import { measurementName, measurementScope, measurementValue } from "../../observability/model/measurements.ts"
 import { infrastructureAtom } from "../atoms/infrastructure.ts"
 import { InfrastructureSkeleton } from "../components/InfrastructureSkeleton.tsx"
@@ -42,7 +43,7 @@ export function InfrastructureScreen() {
   )
 }
 
-function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since: string }) {
+function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since: View["since"] }) {
   if (!rows.length) {
     return (
       <section className="grid min-h-[45vh] place-content-center justify-items-center gap-3">

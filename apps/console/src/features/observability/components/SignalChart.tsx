@@ -47,7 +47,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
     ...(traces && durations.length
       ? [
         ["Typical duration", display("durationMs", durations[Math.ceil(durations.length / 2) - 1])],
-        ["95% finished within", display("durationMs", durations[Math.ceil(durations.length * .95) - 1])]
+        ["Trace duration, 95th percentile", display("durationMs", durations[Math.ceil(durations.length * .95) - 1])]
       ]
       : [])
   ]

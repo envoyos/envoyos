@@ -65,3 +65,16 @@ it("reports a complete read as not truncated", () => {
   assert.isFalse(page.truncated)
   assert.isTrue(page.charts.every(({ truncated }) => !truncated))
 })
+
+it("dates a stale page by its oldest stale summary", () => {
+  const sources = { traces: undefined, logs: undefined, delivery: undefined }
+  const current = workspaceMetrics({ ...sources, overview, workflows: undefined })
+  const stale = workspaceMetrics({
+    ...sources,
+    overview: { ...overview, freshness: "stale", collectedAt: 30_000 },
+    workflows: { ...overview, panel: "workflows", freshness: "stale", collectedAt: 20_000, values: {} }
+  })
+
+  assert.deepStrictEqual([current.stale, current.sampledAt], [false, undefined])
+  assert.deepStrictEqual([stale.stale, stale.sampledAt], [true, 20_000])
+})

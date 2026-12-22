@@ -11,10 +11,12 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { errorsAtom } from "../atoms/errors.ts"
+import { NotReported } from "../components/MetricCounters.tsx"
 import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
 import type { ErrorsPage } from "../model/errorsPage.ts"
 import { measurementName, measurementScope } from "../model/measurements.ts"
+import { windowLabel } from "../model/window.ts"
 
 /**
  * The errors of the window. With an app filter only that app's failed traces apply.
@@ -55,7 +57,7 @@ function Errors({ errors: { summaries, reported, failures, unavailable } }: { er
               <h2 className="text-xs text-fg-muted">{measurementName(row.name)}</h2>
               <p className="mt-1 text-lg font-medium tabular-nums wrap-anywhere">
                 {row.freshness === "unavailable"
-                  ? <StatusValue name="Unavailable" />
+                  ? <NotReported />
                   : display(row.name, row.value)}
               </p>
               {row.freshness === "current" && (
@@ -78,7 +80,7 @@ function Errors({ errors: { summaries, reported, failures, unavailable } }: { er
             Failed traces {missing ? <StatusValue name="Unavailable" /> : count}
           </h2>
           <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
-            <span>Samples from the last {view.since}</span>
+            <span>Samples from {windowLabel(view.since)}</span>
             {operations.size > 1 && (
               <ViewMenu
                 label="Failed operation"

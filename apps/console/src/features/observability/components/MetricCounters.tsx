@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Status } from "@envoyos/ui/status"
+
 import { StatusValue } from "../../../components/Status.tsx"
 import { display } from "../../../lib/displayValue.ts"
 import { measurement, metricLabel, type Reading } from "../model/measurements.ts"
@@ -23,8 +25,19 @@ export function MetricReading({ name, value }: { name: string; value: string | n
 }
 
 /**
+ * The mark of a reading the provider has no value for yet, as on a new install. It is not a failure.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function NotReported() {
+  return <Status kind="neutral">Not reported yet</Status>
+}
+
+/**
  * A row of counters. Workspace readings carry metric keys, so they get a label and unit; `sampled` readings already
- * carry their display name. Each name in `unavailable` shows as a counter whose source failed.
+ * carry their display name. Each name in `unavailable` shows as a counter whose source failed. Staleness shows once
+ * on the page, not per counter.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -55,11 +68,10 @@ export function MetricCounters({ readings, sampled = false, truncated = false, u
               ? (
                 <>
                   <p className="mb-1 text-xs text-fg-muted">{label}</p>
-                  <StatusValue name="Unavailable" />
+                  <NotReported />
                 </>
               )
               : <MetricReading name={label} value={value} />}
-            {row.freshness === "stale" && <StatusValue name="Stale sample" />}
             {sampled && truncated && row.unit !== "ms" && row.freshness !== "unavailable" && (
               <small className="text-fg-muted">From the newest records</small>
             )}

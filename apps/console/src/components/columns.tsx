@@ -306,13 +306,16 @@ export function standardColumns<Row extends DisplayRecord>(
 const eventOnly = new Set<string>(["resource", "resourceId", "correlation", "causation"])
 
 /**
- * Every shared column but the event links, in the order lists show them. For rows that carry fields beyond their
- * schema, whose properties the server decides.
+ * Every shared column but the event links and `accountProvider`, in the order lists show them. For rows that carry
+ * fields beyond their schema, whose properties the server decides. `accountProvider` reads the same field as
+ * `provider`, so only account lists name it, by ID.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export const sharedColumns: ReadonlyArray<Column<DisplayRecord>> = columns.filter(({ id }) => !eventOnly.has(id))
+export const sharedColumns: ReadonlyArray<Column<DisplayRecord>> = columns.filter(({ id }) =>
+  !eventOnly.has(id) && id !== "accountProvider"
+)
 
 /**
  * The links of an event to its resource and to the events around it.

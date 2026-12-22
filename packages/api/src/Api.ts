@@ -6,10 +6,8 @@
  */
 import { Application } from "@envoyos/protocol/Application"
 import * as Client from "@envoyos/sdk/Client"
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
-import * as OpenApi from "effect/http-api/OpenApi"
-import * as Schema from "effect/Schema"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors } from "./Contract.ts"
 import { MemberSession, OwnerSession, Surface } from "./Security.ts"

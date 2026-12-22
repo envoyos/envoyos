@@ -9,7 +9,7 @@
  * @since 0.0.1
  */
 import { Effect, Option, Schema } from "effect"
-import * as SqlClient from "effect/sql/SqlClient"
+import { SqlClient } from "effect/sql"
 
 /**
  * The defect raised when `operation` starts while a transaction of the runtime database is open. It marks a

@@ -5,12 +5,8 @@
  * @since 0.0.1
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
-import * as Command from "effect/cli/Command"
-import * as Flag from "effect/cli/Flag"
-import * as ConfigProvider from "effect/ConfigProvider"
-import * as Console from "effect/Console"
-import * as Effect from "effect/Effect"
-import * as Redacted from "effect/Redacted"
+import { ConfigProvider, Console, Effect, Redacted } from "effect"
+import { Command, Flag } from "effect/cli"
 
 import { localMigratorUrl, migrationsConfig, migratorConnection } from "../DatabaseConfig.ts"
 import { databaseReason } from "../DatabaseError.ts"

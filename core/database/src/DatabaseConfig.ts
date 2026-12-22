@@ -7,21 +7,39 @@
 import { Config, ConfigProvider, Duration, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect"
 
 const boundedDuration = Schema.DurationFromString.check(Schema.makeFilter((duration) => {
-  const ms = Duration.toMillis(duration)
-  return Number.isInteger(ms) && ms >= 1 && ms <= 2147483647
+  const millis = Duration.toMillis(duration)
+  return Number.isInteger(millis) && millis >= 1 && millis <= 2147483647
 }))
 
-/** @internal */
+/**
+ * A pool timeout read from `name`, in whole milliseconds between 1 and the 32-bit limit, defaulting to `seconds`.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const poolTimeout = (name: string, seconds: number) =>
   Config.schema(boundedDuration, name).pipe(Config.withDefault(Duration.seconds(seconds)))
 
-/** @internal */
+/**
+ * Default size of the Core runtime pool.
+ * @internal
+ */
 export const corePoolDefault = 8
 
-/** @internal */
+/**
+ * Default size of the workflow engine pool.
+ * @internal
+ */
 export const enginePoolDefault = 5
 
-/** @internal */
+/**
+ * Maximum connections of the workflow engine pool, from `ENGINE_POOL_MAX`, between 3 and 64.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const enginePoolLimit = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 64 })),
   "ENGINE_POOL_MAX"
@@ -36,7 +54,13 @@ export const enginePoolLimit = Config.schema(
  */
 export const databaseName = Config.String("DATABASE_NAME").pipe(Config.withDefault("workspace"))
 
-/** @internal */
+/**
+ * Maximum connections of the Core runtime pool, from `DATABASE_POOL_MAX`, between 1 and 64.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const corePoolLimit = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
   "DATABASE_POOL_MAX"

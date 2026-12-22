@@ -8,7 +8,7 @@ import * as PgClient from "@effect/sql-pg/PgClient"
 import { defineRelations } from "drizzle-orm"
 import * as PgDrizzle from "drizzle-orm/effect-postgres"
 import { Context, Effect, Layer } from "effect"
-import type { SqlError } from "effect/sql/SqlError"
+import type { SqlError } from "effect/sql"
 
 import { databaseConfig, migratorConnection } from "./DatabaseConfig.ts"
 import { idempotency } from "./schema/Idempotency.ts"
@@ -73,5 +73,5 @@ export class CurrentTransaction extends Context.Service<CurrentTransaction, Tran
  */
 export const withTransaction = <A, E, R>(
   self: Effect.Effect<A, E, R>
-): Effect.Effect<A, E | SqlError, Database | Exclude<R, CurrentTransaction>> =>
+): Effect.Effect<A, E | SqlError.SqlError, Database | Exclude<R, CurrentTransaction>> =>
   Database.use((db) => db.transaction((tx) => Effect.provideService(self, CurrentTransaction, tx)))

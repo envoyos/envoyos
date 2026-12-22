@@ -3,13 +3,14 @@ import { assert, it } from "@effect/vitest"
 import { hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { ConfigProvider, Effect, FileSystem } from "effect"
+import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { randomUUID } from "node:crypto"
 import process from "node:process"
 
 import type { OperatorHost } from "../src/AppOperator.ts"
 import { addressIssue, type DnsEdit, reconcileDns, reviewDns } from "../src/DomainDns.ts"
-import { listener } from "../src/DomainProxy.ts"
+import { controlRouting, listener, startConnector } from "../src/DomainProxy.ts"
 import { runDomain } from "../src/Domains.ts"
 import { RemoteUnavailable } from "../src/HostError.ts"
 
@@ -133,5 +134,77 @@ it.effect("stores the domain journal as private JSON without a key beside it", (
     Effect.provide([
       NodeServices.layer,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_DOMAIN: "workspace.localhost" }))
+    ])
+  ))
+
+// Route every docker call to a script that logs its argv and answers like a host with one stopped listener.
+const fakeDocker = (directory: string) =>
+  Layer.effect(
+    ChildProcessSpawner.ChildProcessSpawner,
+    Effect.gen(function*() {
+      const real = yield* ChildProcessSpawner.ChildProcessSpawner
+
+      return ChildProcessSpawner.make((command) =>
+        real.spawn(
+          command._tag === "StandardCommand" && command.command === "docker"
+            ? ChildProcess.make(directory + "/docker", command.args, command.options)
+            : command
+        )
+      )
+    })
+  ).pipe(Layer.provideMerge(NodeServices.layer))
+
+it.effect("bounds the tunnel and listener containers and stops them with the stack", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const project = "os-0123456789abcdef"
+    const directory = yield* fs.makeTempDirectoryScoped()
+    const listenerId = "a".repeat(64)
+    yield* fs.writeFileString(
+      directory + "/docker",
+      `#!/bin/sh
+printf '%s\\n' "$*" >>"${directory}/calls"
+case "$*" in
+  "volume inspect"*) echo ${project}.tunnel-0123 ;;
+  *"envoyos.routing --format"*) printf '%s ${project}.https\\n%s os-other.https\\n' ${listenerId} ${"b".repeat(64)} ;;
+  "run --rm"*) cat >/dev/null ;;
+esac
+`,
+      { mode: 0o755 }
+    )
+    const host: OperatorHost = {
+      project,
+      domain: "os.example.org",
+      issuer: "https://api.os.example.org",
+      managed: true,
+      server: "",
+      backup: Effect.die("Unexpected host call"),
+      https: Effect.die("Unexpected host call"),
+      edge: Effect.succeed("e".repeat(64)),
+      postgres: Effect.die("Unexpected host call"),
+      request: () => Effect.die("Unexpected host call")
+    }
+    const tunnel = { ...next, transport: "tunnel" as const, target: "0123.cfargotunnel.com" }
+
+    yield* Effect.gen(function*() {
+      yield* startConnector(host, tunnel, Redacted.make("token"))
+      yield* controlRouting(project, "stop")
+    }).pipe(Effect.provide(fakeDocker(directory)))
+
+    const calls = (yield* fs.readFileString(directory + "/calls")).trim().split("\n")
+    const run = calls.find((call) => call.startsWith("run -d"))
+    assert.include(run, "--memory 128m")
+    assert.include(run, "--pids-limit 64")
+    assert.include(run, "--log-opt max-size=10m --log-opt max-file=3")
+    assert.strictEqual(calls.at(-1), "stop " + listenerId)
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([
+      NodeServices.layer,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({
+        OS_INSTALL_METHOD: "portable",
+        CADDY_IMAGE: "caddy",
+        CLOUDFLARED_IMAGE: "cloudflared"
+      }))
     ])
   ))

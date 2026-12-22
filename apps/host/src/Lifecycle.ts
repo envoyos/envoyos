@@ -25,6 +25,7 @@ import {
   scheduled,
   scheduleFile
 } from "./CoreRelease.ts"
+import { controlRouting } from "./DomainProxy.ts"
 import { inWindow } from "./Feed.ts"
 import {
   HostPrecondition,
@@ -335,15 +336,20 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action, 
       return
     case "stop":
       yield* stopApplications(host.config.project)
-      return yield* db.compose(["stop"])
+      yield* db.compose(["stop"])
+      // The public listener and tunnel run outside Compose. Stopping them frees ports 80 and 443.
+      return yield* controlRouting(host.config.project, "stop")
     case "restart":
       yield* stopApplications(host.config.project)
       yield* db.compose(["stop"])
+      yield* controlRouting(host.config.project, "stop")
       yield* db.start
+      yield* controlRouting(host.config.project, "start")
       yield* reconcileApplications(host)
       return yield* publish("Restarted.")
     case "start":
       yield* db.start
+      yield* controlRouting(host.config.project, "start")
       yield* reconcileApplications(host)
       return yield* publish("Started.")
     case "recover":

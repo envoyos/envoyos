@@ -8,6 +8,7 @@ import { Console, Effect, FileSystem, Option, Path, Redacted, Stream } from "eff
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { awaitDocker, docker } from "./Docker.ts"
+import { routingContainers } from "./DomainProxy.ts"
 import { DockerFailed, HostUsage, RecoveryRefused, ReleaseRejected } from "./HostError.ts"
 import { download, installation, write, writeText } from "./Installation.ts"
 import { channelOf, decodeRelease } from "./Manifest.ts"
@@ -121,11 +122,15 @@ const blank = Effect.fnUntraced(function*(project: string) {
   if (
     (yield* docker(["ps", "-a", ...labels])) || (yield* docker(["network", "ls", ...labels])) ||
     (yield* docker(["network", "ls", "--filter", "label=envoyos.project=" + project, "-q"])) ||
+    (yield* routingContainers(project)).length ||
     (yield* docker(["volume", "ls", "--format", "{{.Name}}"])).split("\n").some((name) =>
       name.startsWith(project + "_") || name.startsWith(project + "-")
     )
   ) {
-    return yield* Effect.fail("This Docker host already has resources for " + project + ". Use a blank recovery host.")
+    return yield* new RecoveryRefused({
+      message: "This Docker host already has resources for " + project + ". Use a blank recovery host.",
+      reason: "Occupied"
+    })
   }
 })
 

@@ -10,6 +10,7 @@ import { isIPv4 } from "node:net"
 import type { OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
 import { docker } from "./Docker.ts"
+import { composeSettings } from "./Environment.ts"
 import { DockerFailed, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { write } from "./HostProviders.ts"
 import { managedLabel } from "./RouteProof.ts"
@@ -37,7 +38,9 @@ const agent = Config.all({
   method: Config.String("OS_INSTALL_METHOD"),
   caddy,
   connector,
-  primary
+  primary,
+  logSize: composeSettings.OS_LOG_MAX_SIZE_MB,
+  logFiles: composeSettings.OS_LOG_MAX_FILES
 }).pipe(
   Effect.mapError(() =>
     new HostStateInvalid({
@@ -46,7 +49,8 @@ const agent = Config.all({
   )
 )
 
-const isolated = [
+// The public listener and tunnel face the internet, so bound them like the Compose services.
+const isolated = (settings: { readonly logSize: number; readonly logFiles: number }) => [
   "--read-only",
   "--cap-drop",
   "ALL",
@@ -55,8 +59,47 @@ const isolated = [
   "--tmpfs",
   "/tmp",
   "--restart",
-  "unless-stopped"
+  "unless-stopped",
+  "--memory",
+  "128m",
+  "--pids-limit",
+  "64",
+  "--log-opt",
+  "max-size=" + settings.logSize + "m",
+  "--log-opt",
+  "max-file=" + settings.logFiles
 ]
+
+/**
+ * Full IDs of the listener and tunnel containers the agent started for `project`, running or stopped. They sit
+ * outside Compose, so Compose commands never reach them.
+ * @internal
+ */
+export const routingContainers = Effect.fnUntraced(function*(project: string) {
+  const rows = yield* docker([
+    "ps",
+    "-a",
+    "--no-trunc",
+    "--filter",
+    "label=envoyos.routing",
+    "--format",
+    "{{.ID}} {{.Label \"envoyos.routing\"}}"
+  ])
+  return rows.split("\n").flatMap((row) => {
+    const [id, label] = row.split(" ")
+    return id && label?.startsWith(project + ".") ? [id] : []
+  })
+})
+
+/**
+ * Stop or start the listener and tunnel containers with the rest of `project`.
+ * @internal
+ */
+export const controlRouting = Effect.fnUntraced(function*(project: string, action: "stop" | "start") {
+  const ids = yield* routingContainers(project)
+  if (ids.length) yield* docker([action, ...ids])
+})
+
 const idFor = Effect.fnUntraced(function*(host: OperatorHost, kind: string) {
   const id = yield* docker([
     "ps",
@@ -148,7 +191,7 @@ export const certificates = Effect.fnUntraced(
     yield* docker([
       "run",
       "-d",
-      ...isolated,
+      ...isolated(settings),
       "--cap-add",
       "NET_BIND_SERVICE",
       "--label",
@@ -242,7 +285,7 @@ export const startConnector = Effect.fnUntraced(
     yield* docker([
       "run",
       "-d",
-      ...isolated,
+      ...isolated(settings),
       "--label",
       label,
       "--user",

@@ -19,7 +19,8 @@
     "@types/node": "catalog:",
     "effect": "catalog:",
     "oxc-parser": "0.162.0",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@envoyos/testing": "workspace:*",

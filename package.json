@@ -14,6 +14,7 @@
     "circular": "node --conditions=workspace-source scripts/bin.ts circular && node --conditions=workspace-source scripts/bin.ts kit-sources --check",
     "kit:sources": "node --conditions=workspace-source scripts/bin.ts kit-sources",
     "conventions": "node --conditions=workspace-source scripts/bin.ts conventions",
+    "topology": "node --conditions=workspace-source scripts/bin.ts topology",
     "format": "dprint fmt",
     "format:check": "dprint check",
     "lint": "oxlint --deny-warnings",

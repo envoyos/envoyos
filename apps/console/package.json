@@ -26,7 +26,7 @@
     "effect": "catalog:",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "yaml": "2.9.1"
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@envoyos/testing": "workspace:*",

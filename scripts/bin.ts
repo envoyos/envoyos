@@ -21,6 +21,7 @@ import { dev } from "./dev/Command.ts"
 import { buildFixtures } from "./fixtures/Build.ts"
 import { bootstrap } from "./identity/Bootstrap.ts"
 import { circular } from "./Imports.ts"
+import { topology } from "./topology/Command.ts"
 import { kitSources } from "./web/KitSources.ts"
 
 const fixtures = Command.make("build-fixtures", {}, () => buildFixtures)
@@ -38,7 +39,8 @@ Command.make("workspace").pipe(
     dev,
     fixtures,
     database,
-    rehearsal
+    rehearsal,
+    topology
   ]),
   Command.run({ version: platformVersion }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv()), OutboundHttp.layer]),

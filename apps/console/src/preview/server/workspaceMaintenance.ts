@@ -31,7 +31,18 @@ export const workspaceMaintenanceFixtures = {
     // Domain A: platform, settings and overview
     installation: (world) => world.platform.installation,
     infrastructure: (world) => world.platform.services,
-    workloads: (world) => world.platform.workloads,
+    // An app's storage is its allocation in the data slice, so a quota change shows on both pages.
+    workloads: (world) =>
+      world.platform.workloads.map((workload) => {
+        const allocation = world.data.allocations.find((each) => each.id === workload.app)
+
+        return allocation
+          ? {
+            ...workload,
+            storage: { stored: allocation.bytes, reserved: allocation.reserved, limit: allocation.limit }
+          }
+          : workload
+      }),
     // Domain B: execution, activity, access and data
     cache: (world) => world.data.cache,
     status: (world) => world.data.search,

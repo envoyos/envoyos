@@ -553,9 +553,10 @@ export const execution = (cast: Cast, now: number): ExecutionSlice => {
   return {
     runs,
     jobs: cast.platform.apps.flatMap((app) =>
+      // The server scopes a job to `app` or `system`; its group names the app that registered it.
       jobsOf(app).map((name, index) => ({
         name,
-        scope: app.id,
+        scope: "app",
         version: 1,
         group: app.slug,
         concurrency: index === 0 ? 3 : 1,

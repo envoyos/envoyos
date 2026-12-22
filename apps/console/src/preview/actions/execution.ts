@@ -256,6 +256,10 @@ export const rejectRun = Store.defineAction(
   (world: World, id: string, digest: string) => decide(world, id, digest, "rejected")
 )
 
+// The installation that registered `job`, which its group names by slug.
+const appOfJob = (world: World, job: World["execution"]["jobs"][number]) =>
+  world.cast.platform.apps.find((app) => app.slug === job.group)?.id ?? "system"
+
 /**
  * A new run of the first app's first job asks for approval: the "approval arriving" live event, with its inbox
  * notification.
@@ -269,7 +273,7 @@ export const requestApproval = Store.defineAction(
     Result.flatMap(find(world.execution.jobs, () => true), (job) => {
       const run = makeRun({
         id: nextRunId(world),
-        app: job.scope,
+        app: appOfJob(world, job),
         job: job.name,
         status: "waiting_approval",
         created: world.now,
@@ -349,7 +353,7 @@ export const drainQueue = Store.defineAction(
 export const backUpQueue = Store.defineAction(
   "execution.backUp",
   (world: World, app: string, backedUp: boolean) =>
-    Result.flatMap(find(world.execution.jobs, (job) => job.scope === app), (job) => {
+    Result.flatMap(find(world.execution.jobs, (job) => appOfJob(world, job) === app), (job) => {
       if (!backedUp) {
         const runs = replace(
           world.execution.runs,

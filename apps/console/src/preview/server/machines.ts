@@ -14,12 +14,38 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { configureMachine, drainMachine, revokeMachine } from "../actions/machines.ts"
+import { finished } from "../world/execution.ts"
 import type { Machine } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
 
 const world = Store.read<World>()
 
 const summary = ({ attempts: _attempts, ...machine }: Machine) => machine
+
+// A machine's attempts are its app's newest runs, so each attempt opens the run it worked on.
+const withRuns = (world: World, machine: Machine): Machine => {
+  const app = world.cast.platform.apps.find((candidate) => candidate.slug === machine.app)
+  const runs = world.execution.runs.filter((run) => run.app === app?.id)
+
+  return {
+    ...machine,
+    attempts: machine.attempts.flatMap((attempt, index) => {
+      const run = runs[index]
+      if (!run) return []
+      const active = !finished(run.status)
+
+      return [{
+        ...attempt,
+        run: run.id,
+        job: run.job,
+        started: run.created,
+        finished: active ? null : run.updated,
+        outcome: active ? null : run.status === "completed" ? "completed" : "failed",
+        active
+      }]
+    })
+  }
+}
 
 /**
  * What each simulated read of `machines` serves, built from the world.
@@ -52,7 +78,7 @@ export const machinesGroup = HttpApiBuilder.group(EnvoyosApi, "machines", (handl
       const machine = (yield* world).platform.machines.find((candidate) => candidate.id === params.id)
       if (!machine) return yield* new Missing({})
 
-      return machine
+      return withRuns(yield* world, machine)
     }),
     configure: Effect.fnUntraced(function*({ params, payload }) {
       yield* Store.act(configureMachine, params.id, payload.capabilities, payload.capacity)

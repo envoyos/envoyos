@@ -1,103 +1,140 @@
 /**
- * Edit six-digit sRGB colors with a keyboard, a swatch or a slider.
+ * Edit sRGB colors with a keyboard, a swatch or a slider.
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
+import { useMemo } from "react"
 
-import { Button } from "./button.tsx"
-import { Input } from "./input.tsx"
+import {
+  ColorPicker as ColorPickerRoot,
+  ColorPickerChannelInput,
+  ColorPickerInput,
+  ColorPickerSlider,
+  ColorPickerSliderThumb,
+  ColorPickerSwatches,
+  ColorPickerSwatchItem
+} from "@ui-sdk/react/color-picker"
+
 import { cn } from "./lib/cn.ts"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
-import { Slider } from "./slider.tsx"
 
-const channels = ["Red", "Green", "Blue"]
-const palette = [
-  "#ff7566",
-  "#ffa726",
-  "#ffd65c",
-  "#77df8a",
-  "#50d9e9",
-  "#578bff",
-  "#a188ff",
-  "#eb79c7",
-  "#ffffff",
-  "#141621"
+/**
+ * A preset color and the name screen readers hear for it.
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
+export interface ColorSwatch {
+  /** Any CSS color. */
+  readonly value: string
+  readonly label: string
+}
+
+const PALETTE: ReadonlyArray<ColorSwatch> = [
+  { value: "#ff7566", label: "Coral" },
+  { value: "#ffa726", label: "Orange" },
+  { value: "#ffd65c", label: "Yellow" },
+  { value: "#77df8a", label: "Green" },
+  { value: "#50d9e9", label: "Cyan" },
+  { value: "#578bff", label: "Blue" },
+  { value: "#a188ff", label: "Violet" },
+  { value: "#eb79c7", label: "Pink" },
+  { value: "#ffffff", label: "White" },
+  { value: "#141621", label: "Black" }
 ]
 
-interface Props {
-  value: string
-  onValueChange: (hex: string) => void
-  "aria-label": string
-  className?: string
-  disabled?: boolean
+const CHANNELS = [
+  { channel: "red", label: "Red" },
+  { channel: "green", label: "Green" },
+  { channel: "blue", label: "Blue" }
+] as const
+
+/**
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
+export interface ColorPickerProps {
+  /** Any CSS color, like `#fff`, `#3B82F6` or `oklch(0.62 0.19 259)`. */
+  readonly value: string
+  /** Runs with the new color as lowercase six-digit hex. */
+  readonly onValueChange: (hex: string) => void
+  readonly "aria-label": string
+  /** The presets. Defaults to ten named colors. */
+  readonly swatches?: ReadonlyArray<ColorSwatch>
+  readonly className?: string
+  readonly disabled?: boolean
 }
 
 /**
- * The trigger reflects the current color. Incomplete hexadecimal edits stay local until valid.
+ * The trigger shows the current color. The hex field reads any CSS color on Enter or blur, and a preset shows as
+ * chosen whatever case or notation the value uses.
  * @category components
  * @stability unstable
  * @since 0.0.1
  */
-export function ColorPicker({ value, onValueChange, "aria-label": label, className, disabled }: Props) {
-  const [draft, set] = useState<string>()
-  const rgb = channels.map((_, index) => parseInt(value.slice(index * 2 + 1, index * 2 + 3), 16))
-
+export function ColorPicker(
+  { value, onValueChange, "aria-label": label, swatches = PALETTE, className, disabled = false }: ColorPickerProps
+) {
+  const fill = useMemo(() => ({ backgroundColor: value }), [value])
   return (
     <Popover>
       <PopoverTrigger
         bare
         aria-label={label}
-        disabled={!!disabled}
+        disabled={disabled}
         className={cn("size-6 shrink-0 rounded-md shadow-hairline", className)}
-        style={{ backgroundColor: value }}
+        style={fill}
       />
-      <PopoverContent aria-label={label} className="w-64 space-y-3">
-        <div className="flex items-center justify-between gap-2 text-xs font-medium">
-          <span className="truncate">{label}</span>
-          <Input
-            aria-label="Hex color"
-            className="w-24 font-mono"
-            value={draft ?? value}
-            maxLength={7}
-            spellCheck={false}
-            onBlur={() => set(undefined)}
-            onChange={(event) => {
-              const next = event.currentTarget.value
-              set(next)
-              if (/^#?[a-f0-9]{6}$/i.test(next)) onValueChange("#" + next.replace("#", ""))
-            }}
-          />
-        </div>
-        <div className="grid grid-cols-5 gap-1.5">
-          {palette.map((color) => (
-            <Button
-              key={color}
-              variant="unstyled"
-              size="custom"
-              className="h-6 rounded-md shadow-hairline"
-              style={{ backgroundColor: color }}
-              aria-label={color}
-              aria-pressed={color === value}
-              onClick={() => onValueChange(color)}
+      <PopoverContent aria-label={label} className="w-64">
+        <ColorPickerRoot
+          aria-label={label}
+          value={value}
+          onValueChange={onValueChange}
+          space="srgb"
+          format="hex"
+          disabled={disabled}
+          className="space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs font-medium">
+            <span className="truncate">{label}</span>
+            <ColorPickerInput
+              aria-label="Hex color"
+              spellCheck={false}
+              className="field-surface h-(--control-md) w-24 rounded-md bg-panel px-3 font-mono text-[13px] text-fg shadow-hairline outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)]"
             />
-          ))}
-        </div>
-        {channels.map((channel, index) => (
-          <div className="grid grid-cols-[42px_1fr_24px] items-center gap-3 text-xs" key={channel}>
-            {channel}
-            <Slider
-              thumbLabels={[channel]}
-              min={0}
-              max={255}
-              step={1}
-              value={rgb[index]!}
-              onValueChange={(next) =>
-                onValueChange("#" + rgb.with(index, Number(next)).map((n) => n.toString(16).padStart(2, "0")).join(""))}
-            />
-            <span className="text-right tabular-nums text-fg-muted">{rgb[index]}</span>
           </div>
-        ))}
+          <ColorPickerSwatches aria-label="Presets" className="grid grid-cols-5 gap-1.5">
+            {swatches.map((swatch) => (
+              <ColorPickerSwatchItem
+                key={swatch.value}
+                value={swatch.value}
+                aria-label={swatch.label}
+                className="h-6 rounded-md bg-(--color-picker-color) shadow-hairline outline-none focus-visible:shadow-focus data-selected:shadow-[inset_0_0_0_2px_var(--color-bg),0_0_0_1.5px_var(--color-ink)]"
+              />
+            ))}
+          </ColorPickerSwatches>
+          {CHANNELS.map(({ channel, label: name }) => (
+            <div key={channel} className="grid grid-cols-[42px_1fr_36px] items-center gap-3 text-xs">
+              {name}
+              <ColorPickerSlider
+                channel={channel}
+                className="relative h-1.5 rounded-full [background:var(--color-slider-background)]"
+              >
+                <ColorPickerSliderThumb
+                  channel={channel}
+                  aria-label={name}
+                  className="top-1/2 size-4 -translate-1/2 rounded-full bg-white shadow-(--shadow-knob) outline-none focus-visible:shadow-[var(--shadow-knob),var(--shadow-focus)]"
+                />
+              </ColorPickerSlider>
+              <ColorPickerChannelInput
+                channel={channel}
+                aria-label={name + " value"}
+                className="w-full bg-transparent text-end text-fg-muted tabular-nums outline-none focus-visible:text-fg"
+              />
+            </div>
+          ))}
+        </ColorPickerRoot>
       </PopoverContent>
     </Popover>
   )

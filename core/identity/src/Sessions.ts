@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
-import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -107,12 +107,12 @@ export const resolve = Effect.fnUntraced(function*(token: string | undefined, ap
     )
     family = row
   }
-  if (!family || (family.kind === "guest" && !(yield* guestActive(family.subject)))) return undefined
+  if (!family || (family.kind === "guest" && !(yield* guestActive(GuestId.make(family.subject))))) return undefined
 
   const fresh = family.verified + 300000 > now
   const actor: Actor = family.kind === "owner"
     ? { kind: "owner", id: OwnerId.make(family.subject), fresh }
-    : { kind: "guest", id: PrincipalId.make(family.subject), fresh }
+    : { kind: "guest", id: GuestId.make(family.subject), fresh }
   return {
     id: family.id,
     ...(workspaceGrant ? { workspaceGrant } : {}),

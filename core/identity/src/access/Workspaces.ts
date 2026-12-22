@@ -5,7 +5,7 @@
  */
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
-import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
+import { GuestId, type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, like, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -15,7 +15,7 @@ import { guests, invitations, workspaceGrants } from "./Schema.ts"
 
 const Actions = Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(64))
 const Narrow = Schema.Struct({ id: Uuid, actions: Actions, revision: Schema.Int })
-const Recipient = Schema.Struct({ guestId: Uuid })
+const Recipient = Schema.Struct({ guestId: GuestId })
 const read = (action: string) => /\.(read|list)$/.test(action)
 
 type App = InstalledApp
@@ -124,7 +124,7 @@ export const narrow = Effect.fnUntraced(function*(owner: OwnerId, input: unknown
  * Revokes workspace grants: one grant by id, every grant of a guest along with its sessions, or all grants.
  * @internal
  */
-export const revokeWorkspaces = Effect.fnUntraced(function*(scope?: { guest: string } | { id: string }) {
+export const revokeWorkspaces = Effect.fnUntraced(function*(scope?: { guest: GuestId } | { id: string }) {
   const tx = yield* CurrentTransaction
 
   yield* tx.update(workspaceGrants).set({ revoked: true, revision: sql`${workspaceGrants.revision}+1` })

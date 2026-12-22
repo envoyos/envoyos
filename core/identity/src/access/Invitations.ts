@@ -10,7 +10,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { Claim } from "@envoyos/protocol/Identity"
 import { Disable, InvitationTarget, Invite, ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { type GuestId, InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -76,7 +76,7 @@ export const invitationValid = Effect.fnUntraced(function*(invitationDigest: str
  * @category predicates
  * @since 0.0.1
  */
-export const guestActive = Effect.fnUntraced(function*(id: string) {
+export const guestActive = Effect.fnUntraced(function*(id: GuestId) {
   const tx = yield* CurrentTransaction
 
   const [guest] = yield* tx.select().from(guests)
@@ -93,7 +93,7 @@ export const guestActive = Effect.fnUntraced(function*(id: string) {
  * @since 0.0.1
  */
 export const claimInvitation = Effect.fn("Invitations.claimInvitation")(
-  function*(invitationDigest: string, guestId: string) {
+  function*(invitationDigest: string, guestId: GuestId) {
     const tx = yield* CurrentTransaction
     const actor = yield* CurrentActor
     const { now } = yield* RequestContext
@@ -114,7 +114,7 @@ export const claimInvitation = Effect.fn("Invitations.claimInvitation")(
   }
 )
 
-const eligible = (id: string, app: string, now: number) =>
+const eligible = (id: GuestId, app: string, now: number) =>
   and(
     eq(invitations.app, app),
     eq(invitations.guestId, id),
@@ -130,7 +130,7 @@ const eligible = (id: string, app: string, now: number) =>
  * @category predicates
  * @since 0.0.1
  */
-export const demoAllowed = Effect.fnUntraced(function*(id: string, app: string) {
+export const demoAllowed = Effect.fnUntraced(function*(id: GuestId, app: string) {
   const tx = yield* CurrentTransaction
   const { now } = yield* RequestContext
 

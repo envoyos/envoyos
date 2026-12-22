@@ -8,7 +8,7 @@ import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { type Actor, CurrentActor } from "@envoyos/identity/Contract"
 import { Ticket } from "@envoyos/protocol/Agent"
-import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { GuestId, InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Clock, Effect, FileSystem, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -86,7 +86,10 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
         expectFailure({ _tag: "Conflict" })
       )
       yield* queue(change).pipe(as({ ...ownerActor, fresh: false }), expectFailure({ _tag: "Conflict" }))
-      yield* queue(change).pipe(as({ ...ownerActor, kind: "guest" }), expectFailure({ _tag: "Conflict" }))
+      yield* queue(change).pipe(
+        as({ ...ownerActor, kind: "guest", id: GuestId.make(ownerActor.id) }),
+        expectFailure({ _tag: "Conflict" })
+      )
       yield* queue(change).pipe(as(undefined), expectFailure({ _tag: "Conflict" }))
       assert.strictEqual((yield* queue(change).pipe(as(ownerActor))).id, change.operation)
       assert.notInclude(yield* fs.readFileString(root + "/in/request"), marker)

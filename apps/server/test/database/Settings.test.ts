@@ -9,7 +9,7 @@ import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { owner as ownerRows } from "@envoyos/identity/passkeys/Schema"
 import { events, vault } from "@envoyos/identity/Schema"
-import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { flag, flags, publicSearchEnabled } from "@envoyos/settings/Flags"
 import { overrides } from "@envoyos/settings/Schema"
 import { read, readUncached } from "@envoyos/settings/Settings"
@@ -114,7 +114,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
         assert.deepStrictEqual((yield* get(owner(), "system", "ui.home")).value, { version: 1, values: {} })
 
-        const guest = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: false } as const
+        const guest = { id: GuestId.make(randomUUID()), kind: "guest", fresh: false } as const
         yield* db.insert(guests).values({ id: guest.id })
         assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, { version: 1, values: {} })
         const layout = { version: 1, values: { "home.guest.layout": "List" } }
@@ -208,7 +208,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const actor = owner()
-        const guest: Actor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: false }
+        const guest: Actor = { id: GuestId.make(randomUUID()), kind: "guest", fresh: false }
         const evaluate = (who: Actor) =>
           db.transaction((tx) => flag("alpha", "phone", "search.semantic").pipe(asRequest(call(tx, who)))).pipe(
             Effect.flatten

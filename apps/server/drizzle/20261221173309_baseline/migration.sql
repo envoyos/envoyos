@@ -64,7 +64,7 @@ CREATE TABLE "core"."devices" (
 	"polls" integer DEFAULT 0 NOT NULL,
 	"next_poll" bigint NOT NULL,
 	"pair_until" bigint NOT NULL,
-	"owner" text,
+	"owner" uuid,
 	"token_digest" text UNIQUE,
 	"expires" bigint,
 	"last_use" bigint,
@@ -73,13 +73,13 @@ CREATE TABLE "core"."devices" (
 );
 --> statement-breakpoint
 CREATE TABLE "core"."guests" (
-	"id" text PRIMARY KEY,
+	"id" uuid PRIMARY KEY,
 	"disabled" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "core"."invitations" (
 	"id" uuid PRIMARY KEY,
-	"owner" text NOT NULL,
+	"owner" uuid NOT NULL,
 	"label" text NOT NULL,
 	"app" text NOT NULL,
 	"role" text NOT NULL,
@@ -87,7 +87,7 @@ CREATE TABLE "core"."invitations" (
 	"actions" text[] DEFAULT '{}'::text[] NOT NULL,
 	"revision" integer DEFAULT 1 NOT NULL,
 	"digest" text UNIQUE,
-	"guest_id" text,
+	"guest_id" uuid,
 	"created_at" bigint,
 	"redeem_until" bigint NOT NULL,
 	"expires" bigint NOT NULL,
@@ -98,8 +98,8 @@ CREATE TABLE "core"."invitations" (
 --> statement-breakpoint
 CREATE TABLE "core"."workspace_grants" (
 	"id" uuid PRIMARY KEY,
-	"issuer" text NOT NULL,
-	"guest" text NOT NULL,
+	"issuer" uuid NOT NULL,
+	"guest" uuid NOT NULL,
 	"installation" uuid NOT NULL,
 	"workspace" text NOT NULL,
 	"actions" text[] NOT NULL,
@@ -223,7 +223,7 @@ CREATE TABLE "core"."shares" (
 	"snapshot" text,
 	"live" boolean DEFAULT false NOT NULL,
 	"audience" text NOT NULL,
-	"guest_id" text,
+	"guest_id" uuid,
 	"actions" text[] NOT NULL,
 	"token_digest" text,
 	"passphrase_required" boolean DEFAULT false NOT NULL,
@@ -1372,7 +1372,7 @@ CREATE TABLE "storage"."placement" (
 CREATE TABLE "storage"."blobs" (
 	"id" uuid PRIMARY KEY,
 	"app" text NOT NULL,
-	"owner" text NOT NULL,
+	"owner" uuid NOT NULL,
 	"bytes" bigint NOT NULL,
 	"sha256" text NOT NULL,
 	"location" text NOT NULL,
@@ -1384,7 +1384,7 @@ CREATE TABLE "storage"."blobs" (
 --> statement-breakpoint
 CREATE TABLE "storage"."collections" (
 	"app" text,
-	"owner" text,
+	"owner" uuid,
 	"id" uuid,
 	"media_types" text[] NOT NULL,
 	"limit_bytes" bigint NOT NULL,
@@ -1394,7 +1394,7 @@ CREATE TABLE "storage"."collections" (
 --> statement-breakpoint
 CREATE TABLE "storage"."native_objects" (
 	"app" text,
-	"owner" text,
+	"owner" uuid,
 	"key" text,
 	"bytes" bigint NOT NULL,
 	"state" text DEFAULT 'live' NOT NULL,
@@ -1407,7 +1407,7 @@ CREATE TABLE "storage"."native_objects" (
 CREATE TABLE "storage"."objects" (
 	"id" uuid PRIMARY KEY,
 	"app" text NOT NULL,
-	"owner" text NOT NULL,
+	"owner" uuid NOT NULL,
 	"bytes" bigint NOT NULL,
 	"sha256" text NOT NULL,
 	"name" text NOT NULL,
@@ -1426,7 +1426,7 @@ CREATE TABLE "storage"."objects" (
 --> statement-breakpoint
 CREATE TABLE "storage"."processing_jobs" (
 	"app" text NOT NULL,
-	"owner" text NOT NULL,
+	"owner" uuid NOT NULL,
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"object_id" uuid NOT NULL,
 	"version" integer NOT NULL,
@@ -1444,7 +1444,7 @@ CREATE TABLE "storage"."processing_jobs" (
 --> statement-breakpoint
 CREATE TABLE "storage"."quotas" (
 	"app" text,
-	"owner" text,
+	"owner" uuid,
 	"limit_bytes" bigint,
 	"stored_bytes" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "quotas_pkey" PRIMARY KEY("app","owner")
@@ -1453,7 +1453,7 @@ CREATE TABLE "storage"."quotas" (
 CREATE TABLE "storage"."uploads" (
 	"id" uuid PRIMARY KEY,
 	"app" text NOT NULL,
-	"owner" text NOT NULL,
+	"owner" uuid NOT NULL,
 	"bytes" bigint NOT NULL,
 	"sha256" text NOT NULL,
 	"name" text NOT NULL,
@@ -2329,7 +2329,7 @@ $$;
 -- Runtime grants for the squashed Core baseline (06.16). Mirrors apps/server/test/fixtures/Grants.ts, which the Records test checks.
 -- 09.4 Quota counter. Counted bytes: objects with deleted_at IS NULL, and native objects whose write finished
 -- (state live or deleting). An object or native row never changes its app or owner.
-CREATE FUNCTION storage.add_usage(scope_app text, scope_owner text, delta bigint) RETURNS void LANGUAGE sql AS $$
+CREATE FUNCTION storage.add_usage(scope_app text, scope_owner uuid, delta bigint) RETURNS void LANGUAGE sql AS $$
   INSERT INTO storage.quotas AS q (app, owner, stored_bytes) VALUES (scope_app, scope_owner, delta)
   ON CONFLICT (app, owner) DO UPDATE SET stored_bytes = q.stored_bytes + excluded.stored_bytes
 $$;

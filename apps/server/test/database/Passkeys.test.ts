@@ -9,6 +9,7 @@ import { applyPassword, passwordSlots, provePassword } from "@envoyos/identity/p
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
 import { events, families } from "@envoyos/identity/Schema"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer, Redacted, Schema, Semaphore } from "effect"
@@ -119,7 +120,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
 
       const change = { ...signIn, mode: "change", password: opaqueToken() }
       yield* access(change, { ...login, fresh: false }).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
-      yield* access(change, { ...login, kind: "guest" }).pipe(expectFailure({ _tag: "Forbidden" }))
+      yield* access(change, { ...login, kind: "guest", id: GuestId.make(login.id) }).pipe(
+        expectFailure({ _tag: "Forbidden" })
+      )
 
       // A password checked before a change committed cannot sign in after it.
       const outdated = yield* provePassword(signIn)
@@ -226,7 +229,7 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Ide
       yield* Effect.gen(function*() {
         const db = yield* Database
         const password = yield* enrollOwner(post)
-        const guest = randomUUID()
+        const guest = GuestId.make(randomUUID())
         const key = passkey(guest)
         yield* db.insert(guests).values({ id: guest })
         yield* db.insert(credentials).values(key.row)

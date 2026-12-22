@@ -9,6 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import type { Provider } from "@envoyos/search/Providers"
 import { and, desc, eq, gt, inArray } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -17,6 +18,7 @@ import { currentGrant, note, ownerRecords, revisionFor } from "../workspace/Prov
 import { alphaItems, betaItems, demoItems } from "./Schema.ts"
 
 const isUuid = Schema.is(uuid)
+const isGuest = Schema.is(GuestId)
 
 function items(app: string, table: typeof alphaItems | typeof betaItems): Provider {
   const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, ids?: ReadonlyArray<string>) {
@@ -77,7 +79,7 @@ function demos(app: string): Provider {
     load: (id) => rows(undefined, 1, [id]),
     resolveMany: Effect.fnUntraced(function*(viewer, ids) {
       const wanted = viewer.audience === "guest" ? ids.filter(isUuid) : []
-      if (!wanted.length) return new Map()
+      if (!wanted.length || !isGuest(viewer.owner)) return new Map()
 
       const db = yield* Database
       const now = yield* Clock.currentTimeMillis

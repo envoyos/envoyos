@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 
 import { type Guest, guestState } from "../../src/features/access/model/access.ts"
 import { groupCounts } from "../../src/features/access/model/accessGroups.ts"
@@ -18,7 +19,7 @@ const guest = (patch: Partial<Guest>): Guest => ({
   revision: 1,
   redeemUntil: now - day,
   createdAt: now - 2 * day,
-  guest: "d9264de4-24bc-4695-befa-09c2f906e604",
+  guest: GuestId.make("d9264de4-24bc-4695-befa-09c2f906e604"),
   expires: ongoingAccess,
   confirmed: true,
   revoked: false,

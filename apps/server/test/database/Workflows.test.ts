@@ -7,7 +7,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions, vault } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { bindings, connections, grants } from "@envoyos/integrations/Schema"
-import { BindingId, OwnerId, PrincipalId, RunId } from "@envoyos/sdk/Identifiers"
+import { BindingId, GuestId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { charge, release } from "@envoyos/storage/uploads/Native"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -313,7 +313,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
       const { db, account } = yield* enrollment
-      const guest = PrincipalId.make(randomUUID())
+      const guest = GuestId.make(randomUUID())
       const grant = randomUUID()
       const bindingId = BindingId.make(randomUUID())
       const expires = (yield* Clock.currentTimeMillis) + 50000

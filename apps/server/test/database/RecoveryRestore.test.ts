@@ -20,7 +20,7 @@ import { deliveries } from "@envoyos/integrations/webhooks/Schema"
 import { admit, release } from "@envoyos/recovery/restore/Isolation"
 import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recovery/restore/Quarantine"
 import { isolation } from "@envoyos/recovery/Schema"
-import { DeviceId, InstallationId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
+import { DeviceId, GuestId, InstallationId, ObjectId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { redeemShare } from "@envoyos/sharing/shares/Redeem"
 import type { Transact } from "@envoyos/sharing/shares/Resolution"
@@ -73,7 +73,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           counter: 0
         })
 
-        const guest = randomUUID()
+        const guest = GuestId.make(randomUUID())
         const id = randomUUID()
         const app = InstallationId.make(randomUUID())
         const expires = now + 60_000

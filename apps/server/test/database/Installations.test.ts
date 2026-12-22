@@ -12,7 +12,7 @@ import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { events, families, sessions as appSessions } from "@envoyos/identity/Schema"
 import { invite as emailInvite, verifyInvite } from "@envoyos/notifications/Invitations"
-import { InstallationId, ObjectId, OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import { GuestId, InstallationId, ObjectId, OwnerId, type PrincipalId } from "@envoyos/sdk/Identifiers"
 import { lookup, retireStorage } from "@envoyos/storage/Objects"
 import { blobs, nativeObjects, objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -391,7 +391,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.isNull((yield* transaction(inventory())).find((r) => r.id === moved.id)?.lastUsed)
 
         yield* transaction(Effect.gen(function*() {
-          const visitor = { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true }
+          const visitor = { kind: "guest" as const, id: GuestId.make(randomUUID()), fresh: true }
           const owner = Effect.updateService(RequestContext, (request) => ({ ...request, installed: [edited] }))
           const guest = <A, E, R>(self: Effect.Effect<A, E, R>) =>
             self.pipe(owner, Effect.provideService(CurrentActor, visitor))
@@ -484,7 +484,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         const retained = yield* file(first.id, actor.id)
         const peer = yield* file(second.id, actor.id)
-        const guest = PrincipalId.make(randomUUID())
+        const guest = GuestId.make(randomUUID())
         const guestFile = yield* file(first.id, guest)
         const transfer = randomUUID()
 
@@ -514,7 +514,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           state: "pending"
         })
 
-        const guestId = randomUUID()
+        const guestId = GuestId.make(randomUUID())
         const invitation = randomUUID()
         const guestFamily = randomUUID()
         const guestSession = randomUUID()

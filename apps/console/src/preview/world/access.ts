@@ -14,6 +14,7 @@ import type {
   AccessShare
 } from "@envoyos/api/Access"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 
 import type { Cast } from "../cast.ts"
 import { previewId } from "../ids.ts"
@@ -64,7 +65,7 @@ export const makeShare = (options: {
   readonly id: string
   readonly index: number
   readonly app: string
-  readonly guest: string | null
+  readonly guest: GuestId | null
   readonly created: number
 }): typeof AccessShare.Type => {
   const kind = shareKinds[options.index % shareKinds.length]!
@@ -145,7 +146,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
         revision: 1,
         redeemUntil: now - 99 * day,
         createdAt: now - (100 + index) * day,
-        guest: guest.id,
+        guest: GuestId.make(guest.id),
         expires: ongoingAccess,
         confirmed: true,
         revoked: false
@@ -163,7 +164,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
           revision: 1,
           redeemUntil: now + day,
           createdAt: now - 2 * day,
-          guest: previewId("guest", 1_000),
+          guest: GuestId.make(previewId("guest", 1_000)),
           expires: now + day,
           confirmed: false,
           revoked: false
@@ -202,7 +203,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
         id: previewId("share", index),
         index,
         app: appAt(index),
-        guest: guests[0]?.id ?? null,
+        guest: guests[0] ? GuestId.make(guests[0].id) : null,
         created: now - (index + 1) * day
       })),
     audit: Array.from({ length: cast.access.audit }, (_, index) => {

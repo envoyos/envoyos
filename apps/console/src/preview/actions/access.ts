@@ -8,6 +8,7 @@
 import type { AccessChange } from "@envoyos/api/Dashboard"
 import * as Store from "@envoyos/preview/Store"
 import { Conflict, Invalid, Missing } from "@envoyos/sdk/Errors"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
@@ -160,7 +161,7 @@ export const claimInvitation = Store.defineAction(
           ? Result.fail(new Conflict({}))
           : setGuest(
             world,
-            { ...guest, guest: previewId("guest", 3_000 + world.access.guests.indexOf(guest)) },
+            { ...guest, guest: GuestId.make(previewId("guest", 3_000 + world.access.guests.indexOf(guest))) },
             "identity.invitation.accepted"
           )
     )
@@ -189,7 +190,7 @@ export const createShare = Store.defineAction("access.share", (world: World) => 
     id: previewId("share", 10_000 + index),
     index,
     app: world.cast.platform.apps[0]?.slug ?? "system",
-    guest: world.cast.access.guests[0]?.id ?? null,
+    guest: world.cast.access.guests[0] ? GuestId.make(world.cast.access.guests[0].id) : null,
     created: world.now
   })
 

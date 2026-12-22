@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { GuestId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { mailbox, verificationCode } from "./Notifications.ts"
@@ -115,7 +115,7 @@ export const InvitationTarget = Schema.Struct({ id: Uuid })
  * @category schemas
  * @since 0.0.1
  */
-export const Confirm = Schema.Struct({ id: Uuid, guestId: Schema.optionalKey(Uuid) })
+export const Confirm = Schema.Struct({ id: Uuid, guestId: Schema.optionalKey(GuestId) })
 
 /**
  * The code a guest reads out to the owner before approval: the first and last four characters of the guest ID, in
@@ -135,7 +135,7 @@ export const guestCode = (guestId: string) => (guestId.slice(0, 4) + "-" + guest
  * @category schemas
  * @since 0.0.1
  */
-export const Disable = Schema.Struct({ guestId: Uuid })
+export const Disable = Schema.Struct({ guestId: GuestId })
 
 /**
  * The guest an owner disabled.
@@ -144,7 +144,7 @@ export const Disable = Schema.Struct({ guestId: Uuid })
  * @category schemas
  * @since 0.0.1
  */
-export const Disabled = Schema.Struct({ id: Uuid })
+export const Disabled = Schema.Struct({ id: GuestId })
 
 /**
  * One of the owner's invitations. `app` is the app slug.
@@ -161,7 +161,7 @@ export const InvitationRecord = Schema.Struct({
   actions: Schema.Array(Schema.String),
   revision: Schema.Int,
   label: Schema.String,
-  guestId: Schema.NullOr(Schema.String),
+  guestId: Schema.NullOr(GuestId),
   confirmed: Schema.Boolean,
   revoked: Schema.Boolean,
   redeemUntil: Schema.Number,

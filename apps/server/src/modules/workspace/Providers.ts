@@ -8,7 +8,7 @@ import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { ObjectId, RunId } from "@envoyos/sdk/Identifiers"
+import { type GuestId, ObjectId, RunId } from "@envoyos/sdk/Identifiers"
 import { type Provider, type RecordInput, registered, SearchError } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
@@ -113,7 +113,7 @@ function files(app: string): Provider {
  * @category operations
  * @since 0.0.1
  */
-export const currentGrant = (app: string, guest: string, now: number) =>
+export const currentGrant = (app: string, guest: GuestId, now: number) =>
   and(
     eq(invitations.app, app),
     eq(invitations.guestId, guest),

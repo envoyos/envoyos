@@ -9,7 +9,7 @@ import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events, families } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
-import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, like, sql } from "drizzle-orm"
 import { Deferred, Effect, Fiber, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -24,7 +24,7 @@ import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const owner = { id: OwnerId.make(randomUUID()), kind: "owner", fresh: true } as const
-const guest = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: true } as const
+const guest = { id: GuestId.make(randomUUID()), kind: "guest", fresh: true } as const
 const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
   tx,
   actor,
@@ -99,7 +99,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
 
       yield* Effect.gen(function*() {
         const db = yield* Database
-        const visitor = { id: PrincipalId.make(randomUUID()), kind: "guest", fresh: true } as const
+        const visitor = { id: GuestId.make(randomUUID()), kind: "guest", fresh: true } as const
         yield* db.insert(guests).values({ id: visitor.id })
         const token = yield* db.transaction((tx) => login(visitor, undefined).pipe(asRequest(call(tx, visitor, 0))))
 

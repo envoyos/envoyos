@@ -5,7 +5,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { BindingId, type OwnerId, PrincipalId, Uuid } from "@envoyos/sdk/Identifiers"
+import { BindingId, type GuestId, type OwnerId, PrincipalId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 /**
@@ -27,7 +27,7 @@ export const AccountKind = Schema.Literals(["owner", "guest"])
  */
 export type Actor =
   | { readonly id: OwnerId; readonly kind: "owner"; readonly fresh: boolean }
-  | { readonly id: PrincipalId; readonly kind: "guest"; readonly fresh: boolean }
+  | { readonly id: GuestId; readonly kind: "guest"; readonly fresh: boolean }
 
 /**
  * Who a workflow run or schedule acts for: the owner's or a guest's `PrincipalId`, or `system` for platform work

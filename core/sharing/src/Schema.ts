@@ -7,7 +7,7 @@
 import { byteCount, epochMillis, oneOf } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
 import { type ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
-import type { ShareId } from "@envoyos/sdk/Identifiers"
+import type { GuestId, ShareId } from "@envoyos/sdk/Identifiers"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -34,7 +34,7 @@ export const shares = core.table("shares", {
   live: boolean().notNull().default(false),
   audience: text({ enum: ShareAudience.literals }).notNull(),
   // Polymorphic with `audience`. Only a guest share sets it, and a disabled guest keeps its row. No foreign key.
-  guestId: text("guest_id"),
+  guestId: uuid("guest_id").$type<GuestId>(),
   actions: text().$type<typeof ShareAction.Type>().array().notNull(),
   tokenDigest: text("token_digest"),
   passphraseRequired: boolean("passphrase_required").default(false).notNull(),

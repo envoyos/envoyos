@@ -7,6 +7,7 @@
  */
 import { AccountKind } from "@envoyos/protocol/Identity"
 import { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { uuid } from "./Contract.ts"
@@ -79,7 +80,7 @@ export const AccessGuest = Schema.Struct({
   revision: Schema.Int,
   redeemUntil: time,
   createdAt: Schema.NullOr(time),
-  guest: Schema.NullOr(Schema.String),
+  guest: Schema.NullOr(GuestId),
   expires: time,
   confirmed: Schema.Boolean,
   revoked: Schema.Boolean
@@ -106,7 +107,7 @@ export const AccessCredential = Schema.Struct({
 
 const shareTerms = {
   audience: ShareAudience,
-  guest: Schema.NullOr(Schema.String),
+  guest: Schema.NullOr(GuestId),
   resource: ShareResource,
   resourceName: Schema.NullOr(Schema.String),
   resourceId: uuid,
@@ -156,7 +157,7 @@ export const AccessAudit = Schema.Struct({
   actor: Schema.optionalKey(Schema.String),
   target: Schema.optionalKey(Schema.String),
   audience: Schema.optionalKey(Schema.NullOr(ShareAudience)),
-  guest: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  guest: Schema.optionalKey(Schema.NullOr(GuestId)),
   resource: Schema.optionalKey(Schema.NullOr(ShareResource)),
   resourceName: Schema.optionalKey(Schema.NullOr(Schema.String)),
   resourceId: Schema.optionalKey(Schema.NullOr(uuid)),

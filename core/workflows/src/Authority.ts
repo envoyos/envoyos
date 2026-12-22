@@ -11,7 +11,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { bindings, grants } from "@envoyos/integrations/Schema"
 import type { Principal } from "@envoyos/protocol/Identity"
-import { type BindingId, ObjectId } from "@envoyos/sdk/Identifiers"
+import { type BindingId, GuestId, ObjectId } from "@envoyos/sdk/Identifiers"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { and, desc, eq, gt } from "drizzle-orm"
@@ -28,6 +28,9 @@ import type { Run } from "./Schema.ts"
  * @since 0.0.1
  */
 export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, grant?: string) {
+  // A guest ID is a UUID. `system` or any other principal has no invitation.
+  if (!Schema.is(GuestId)(principal)) return yield* new JobError({ reason: "Denied" })
+
   const now = yield* Clock.currentTimeMillis
   const [row] = yield* tx.select({ id: invitations.id }).from(invitations).innerJoin(
     guests,

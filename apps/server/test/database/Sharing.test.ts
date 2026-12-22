@@ -5,7 +5,7 @@ import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events } from "@envoyos/identity/Schema"
 import type { ShareAccess } from "@envoyos/protocol/Sharing"
-import { OwnerId, PrincipalId, ShareId } from "@envoyos/sdk/Identifiers"
+import { GuestId, OwnerId, ShareId } from "@envoyos/sdk/Identifiers"
 import { expireShares } from "@envoyos/sharing/Retention"
 import { shares, shareSessions, shareUploads } from "@envoyos/sharing/Schema"
 import { accessShare } from "@envoyos/sharing/shares/Access"
@@ -146,7 +146,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
 
       yield* Effect.gen(function*() {
         const { db, resourceId, request, create, redeem } = yield* example
-        const guest: Actor = { kind: "guest", fresh: true, id: PrincipalId.make(randomUUID()) }
+        const guest: Actor = { kind: "guest", fresh: true, id: GuestId.make(randomUUID()) }
         yield* db.insert(guests).values({ id: guest.id })
         const named = yield* create({ audience: "guest", guestId: guest.id })
         assert.strictEqual((yield* Effect.flip(redeem(named.fragment, owner)))._tag, "Missing")

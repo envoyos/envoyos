@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ShareId, Uuid } from "@envoyos/sdk/Identifiers"
+import { GuestId, ShareId, Uuid } from "@envoyos/sdk/Identifiers"
 import { DocumentView, Grant } from "@envoyos/sdk/Sharing"
 import { Schema } from "effect"
 
@@ -188,7 +188,7 @@ export const ShareRecord = Schema.Struct({
   maxFiles: Schema.Int,
   maxBytes: Schema.Number,
   audience: ShareAudience,
-  guestId: Schema.NullOr(Schema.String),
+  guestId: Schema.NullOr(GuestId),
   actions: Schema.Array(ShareAction),
   uses: Schema.Int,
   expiresAt: Schema.Number,

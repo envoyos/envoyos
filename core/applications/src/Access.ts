@@ -7,6 +7,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { guests, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { type Actor, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Forbidden } from "@envoyos/sdk/Errors"
+import type { GuestId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -14,7 +15,7 @@ import { evaluate } from "./Decision.ts"
 import { type Installation, record, visible } from "./Registry.ts"
 import { installations } from "./Schema.ts"
 
-const eligible = (actor: string, now: number) =>
+const eligible = (actor: GuestId, now: number) =>
   and(
     eq(workspaceGrants.guest, actor),
     eq(guests.disabled, false),

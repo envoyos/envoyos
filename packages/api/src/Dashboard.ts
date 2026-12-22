@@ -5,7 +5,7 @@
  */
 import { capability } from "@envoyos/sdk/Capability"
 import { Desktop } from "@envoyos/sdk/Desktop"
-import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
+import { GuestId, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -31,7 +31,7 @@ import { FreshSignIn, MemberSession, OwnerSession } from "./Security.ts"
  */
 export const AccessChange = Schema.Union([
   Schema.Struct({ action: Schema.Literals(["reset", "cancel", "revoke", "unpublish"]) }),
-  Schema.Struct({ action: Schema.Literals(["confirm", "disable"]), guestId: uuid }),
+  Schema.Struct({ action: Schema.Literals(["confirm", "disable"]), guestId: GuestId }),
   Schema.Struct({ action: Schema.Literal("narrow"), revision: Schema.Int, actions: Schema.Array(capability) })
 ])
 

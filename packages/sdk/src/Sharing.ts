@@ -5,7 +5,7 @@
  */
 import { Schema } from "effect"
 
-import { InstallationId, ShareId, Uuid } from "./Identifiers.ts"
+import { GuestId, InstallationId, ShareId, Uuid } from "./Identifiers.ts"
 
 /**
  * Grants pin a version unless the owner opts into following replacements.
@@ -17,7 +17,7 @@ export const Grant = Schema.Struct({
   expiresAt: Schema.Int,
   limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 }))),
   passphrase: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(8, 256))),
-  guestId: Schema.optionalKey(Uuid),
+  guestId: Schema.optionalKey(GuestId),
   live: Schema.optionalKey(Schema.Boolean),
   actions: Schema.optionalKey(Schema.NonEmptyArray(Schema.Literals(["preview", "download"])))
 })

@@ -16,7 +16,7 @@ import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import { TelegramConfig } from "@envoyos/notifications/telegram/TelegramConfig"
 import { resolveBranding } from "@envoyos/protocol/Branding"
-import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
+import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Decision } from "@envoyos/sdk/Installation"
 import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -370,7 +370,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     }
     const owner = { ...base, installed: yield* listActive().pipe(asRequest(base)) }
     const row = yield* requireCredential(journal.id, journal.credential).pipe(asRequest(owner))
-    const guest = { ...owner, actor: { kind: "guest" as const, id: PrincipalId.make(randomUUID()), fresh: true } }
+    const guest = { ...owner, actor: { kind: "guest" as const, id: GuestId.make(randomUUID()), fresh: true } }
     const invitation = yield* invite({
       app: "journal",
       role: "reader",

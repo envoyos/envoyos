@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Begin, Finish } from "@envoyos/protocol/Identity"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
-import { PrincipalId } from "@envoyos/sdk/Identifiers"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -102,8 +102,8 @@ const finish = Effect.fnUntraced(
       const id = yield* authenticate(challenge, credential)
       const login: Actor = id === installation.id
         ? { id: installation.id, kind: "owner", fresh: true }
-        : { id: PrincipalId.make(id), kind: "guest", fresh: true }
-      if (login.kind === "guest" && !(yield* guestActive(id))) return yield* new Forbidden()
+        : { id: GuestId.make(id), kind: "guest", fresh: true }
+      if (login.kind === "guest" && !(yield* guestActive(login.id))) return yield* new Forbidden()
       if (expect && login.kind !== expect) return yield* refuse(login)
 
       yield* audit("passkey.login", id).pipe(Effect.provideService(CurrentActor, login))
@@ -114,7 +114,7 @@ const finish = Effect.fnUntraced(
     if (mode === "add") yield* requireFreshOwner(subject)
     // Every mode but `guest` enrolls the owner, whose ID the check above matched.
     const login: Actor = enrolledKind(mode) === "guest"
-      ? { id: PrincipalId.make(subject), kind: "guest", fresh: true }
+      ? { id: GuestId.make(subject), kind: "guest", fresh: true }
       : { id: installation.id, kind: "owner", fresh: true }
     if (expect && login.kind !== expect) return yield* refuse(login)
 
@@ -123,7 +123,7 @@ const finish = Effect.fnUntraced(
 
     if (mode === "guest") {
       if (!proof || subject === installation.id) return yield* new Unauthorized()
-      yield* enrolled(claimInvitation(proof, subject))
+      yield* enrolled(claimInvitation(proof, GuestId.make(subject)))
     }
 
     if (mode === "recover") {

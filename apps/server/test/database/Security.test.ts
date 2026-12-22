@@ -6,6 +6,7 @@ import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie } from "@envoyos/identity/Sessions"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -58,7 +59,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Session middleware", (it) => {
         })
 
         const owner = randomUUID()
-        const guest = randomUUID()
+        const guest = GuestId.make(randomUUID())
         yield* db.insert(guests).values({ id: guest })
 
         const admitted = yield* client.get("/owner", { headers: yield* signIn(owner, "owner") })

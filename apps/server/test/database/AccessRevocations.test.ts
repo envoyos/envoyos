@@ -14,6 +14,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access revocations", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const installation = randomUUID()
+        const owner = randomUUID()
         const guest = randomUUID()
         const family = randomUUID()
         const grants = [randomUUID(), randomUUID()]
@@ -26,10 +27,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access revocations", (it) => {
         for (const id of grants) {
           yield* db.execute(sql`insert into core.invitations
             (id, owner, label, app, role, workspace, redeem_until, expires)
-            values (${id}, ${randomUUID()}, 'Guest', 'journal', 'reader', 'family', 1, 4102444800000)`)
+            values (${id}, ${owner}, 'Guest', 'journal', 'reader', 'family', 1, 4102444800000)`)
           yield* db.execute(sql`insert into core.workspace_grants
             (id, issuer, guest, installation, workspace, actions, tester, expires, revision)
-            values (${id}, 'owner', ${guest}, ${installation}, 'family', '{entries.read}', false, 4102444800000, 1)`)
+            values (${id}, ${owner}, ${guest}, ${installation}, 'family', '{entries.read}', false, 4102444800000, 1)`)
         }
         yield* db.execute(sql`insert into core.session_families (id, digest, subject, kind, verified, expires_at)
           values (${family}, ${randomUUID()}, ${guest}, 'guest', 1, 4102444800000)`)

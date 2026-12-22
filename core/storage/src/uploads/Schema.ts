@@ -37,7 +37,7 @@ export const uploadStates = ["pending", "completed", "failed", "expired", "abort
  */
 export const processingStates = ["running", "completed", "retry", "rejected"] as const
 
-const scope = () => ({ app: text().notNull(), owner: text().notNull().$type<PrincipalId>() })
+const scope = () => ({ app: text().notNull(), owner: uuid().notNull().$type<PrincipalId>() })
 const content = () => ({
   bytes: byteCount().notNull(),
   sha256: text().notNull()

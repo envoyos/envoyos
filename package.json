@@ -82,6 +82,7 @@
     "@effect/vitest": "4.2.1",
     "@interfere/landmines": "0.4.0",
     "@types/node": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
     "dprint": "0.66.3",
     "drizzle-kit": "1.0.0-rc.6",
     "effect": "catalog:",

@@ -1,6 +1,7 @@
+import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
 
-const project = (name: string, include: Array<string>) => ({
+const project = (name: string, include: Array<string>, exclude: Array<string> = []) => ({
   extends: true as const,
   test: {
     name,
@@ -8,7 +9,8 @@ const project = (name: string, include: Array<string>) => ({
     exclude: [
       "**/node_modules/**",
       "**/dist/**",
-      "**/research/**"
+      "**/research/**",
+      ...exclude
     ]
   }
 })
@@ -25,7 +27,23 @@ export default defineConfig({
       ...["unit", "integration", "e2e"].map((lane) =>
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),
-      project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"]),
+      project("packages", ["{packages,core}/**/test/**/*.test.{ts,tsx}"], ["packages/ui/test/browser/**"]),
+      // Kit components render in headless Chromium, so tests can read real CSS, focus and accessibility state.
+      {
+        extends: true as const,
+        resolve: { conditions: ["workspace-source", "browser", "module", "development|production"] },
+        optimizeDeps: { entries: ["packages/ui/test/browser/**/*.test.tsx"] },
+        test: {
+          name: "ui-browser",
+          include: ["packages/ui/test/browser/**/*.test.tsx"],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: "chromium" as const }]
+          }
+        }
+      },
       project("host", ["apps/host/test/**/*.test.ts"]),
       project("worker", ["apps/worker/test/**/*.test.ts"]),
       project("apps", ["apps/{console,home,share,cli}/test/**/*.test.{ts,tsx}"])

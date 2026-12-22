@@ -24,7 +24,9 @@ export const Reference = Schema.Struct({
   sensitivity: Schema.Literals(["private", "restricted", "public"])
 })
 
-/** @stability unstable
+/**
+ * An installation-scoped pointer to one revision of a resource.
+ * @stability unstable
  * @category models
  * @since 0.0.1
  */

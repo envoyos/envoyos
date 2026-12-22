@@ -1,3 +1,6 @@
+/**
+ * Which uploads the storage contract admits.
+ */
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Context, type Effect, Schema } from "effect"
+
 import { capability } from "./Capability.ts"
 import { AgentId, AgentRunId } from "./Identifiers.ts"
 import type { ServiceError } from "./Intelligence.ts"

@@ -1,3 +1,6 @@
+/**
+ * Which applications may sleep.
+ */
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 

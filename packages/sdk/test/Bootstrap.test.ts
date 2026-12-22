@@ -1,3 +1,6 @@
+/**
+ * How bootstrap fetches and validates the release contract.
+ */
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"

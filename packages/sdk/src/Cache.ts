@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
+
 import { capability } from "./Capability.ts"
 import { Reference } from "./Resource.ts"
 

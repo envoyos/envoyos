@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useRef } from "react"
+
 import { Download } from "@envoyos/ui/icons"
 import { BrandMark, Lockup } from "@envoyos/ui/logo"
-import { useRef } from "react"
 
 import type { PageMeta } from "../../registry.ts"
 
@@ -52,7 +53,7 @@ export default function LogoPage() {
           }}
           className="inline-flex items-center gap-2 rounded-md bg-panel px-3 py-2 text-sm font-medium shadow-control hover:bg-control-hover focus-ring"
         >
-          <Download size={15} /> Download SVG
+          <Download size={15} aria-hidden="true" /> Download SVG
         </a>
       </div>
     </div>

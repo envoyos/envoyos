@@ -1,7 +1,9 @@
-import { Button } from "@envoyos/ui/button"
 import { useState } from "react"
 
-import { CodeBlock, Note, Section } from "../../docs/kit.tsx"
+import { Button } from "@envoyos/ui/button"
+
+import { Note, Preview, Section } from "../../docs/kit.tsx"
+import Setup, { source as setupSource } from "../../examples/haptics/Setup.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -62,17 +64,10 @@ export default function HapticsPage() {
         <Note>Always show a visible result, even when vibration is unavailable.</Note>
       </Section>
 
-      <Section title="Setup">
-        <CodeBlock
-          code={`import { HapticsProvider, useHaptics } from "@envoyos/ui/haptics";
-
-<HapticsProvider>
-  <App />
-</HapticsProvider>
-
-const haptic = useHaptics();
-haptic("success");`}
-        />
+      <Section title="Setup" lead="Wrap the app once. Components without a provider stay silent.">
+        <Preview height="sm" code={setupSource}>
+          <Setup />
+        </Preview>
       </Section>
     </>
   )

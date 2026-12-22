@@ -1,11 +1,9 @@
-import { Button } from "@envoyos/ui/button"
-import { duration } from "@envoyos/ui/lib/motion"
-import { MorphHeight } from "@envoyos/ui/morph"
-import { Switch } from "@envoyos/ui/switch"
 import { useReducedMotion } from "motion/react"
-import { useState } from "react"
 
-import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { duration } from "@envoyos/ui/lib/motion"
+
+import { Preview, Section } from "../../docs/kit.tsx"
+import Interaction, { source as interactionSource } from "../../examples/motion/Interaction.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -16,56 +14,61 @@ export const meta: PageMeta = {
   uses: ["motion"]
 }
 
-const timings = [
-  { name: "Hover", default: "linear", type: "0 ms", description: "Highlight on entry. Fade back over 150 ms." },
-  { name: "Popup", default: "quickOut", type: duration.instant * 1000 + " ms", description: "Fade near the trigger." },
+const TIMINGS = [
+  { name: "Hover", duration: "0 ms", curve: "linear", behavior: "Highlight on entry. Fade back over 150 ms." },
+  {
+    name: "Popup",
+    duration: duration.instant * 1000 + " ms",
+    curve: "quickOut",
+    behavior: "Fade near the trigger."
+  },
   {
     name: "Selection",
-    default: "swift",
-    type: duration.fast * 1000 + " ms",
-    description: "Move the indicator without resizing its track."
+    duration: duration.fast * 1000 + " ms",
+    curve: "swift",
+    behavior: "Move the indicator without resizing its track."
   },
   {
     name: "Layout",
-    default: "snappy",
-    type: duration.morph * 1000 + " ms",
-    description: "Resize a panel to fit its content."
+    duration: duration.morph * 1000 + " ms",
+    curve: "snappy",
+    behavior: "Resize a panel to fit its content."
   }
-]
+] as const
 
 export default function MotionPage() {
-  const [expanded, setExpanded] = useState(false)
   const reduced = useReducedMotion()
 
   return (
     <>
       <Section title="Interaction" lead="Hover the button, focus it with Tab, then open the settings.">
-        <Preview>
-          <div className="w-full max-w-sm rounded-lg bg-panel shadow-card">
-            <div className="flex items-center justify-between gap-3 p-3 text-[13px] font-medium">
-              Notifications
-              <Button
-                variant="secondary"
-                aria-expanded={expanded}
-                aria-controls="delivery"
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? "Done" : "Configure"}
-              </Button>
-            </div>
-            <MorphHeight>
-              <div id="delivery" hidden={!expanded} className="border-t border-hairline p-3 text-[13px]">
-                <label className="flex items-center justify-between gap-2">
-                  Email updates
-                  <Switch size="sm" defaultChecked />
-                </label>
-              </div>
-            </MorphHeight>
-          </div>
+        <Preview code={interactionSource}>
+          <Interaction />
         </Preview>
       </Section>
       <Section title="Timing">
-        <PropsTable columns={["Interaction", "Duration", "Curve", "Behavior"]} rows={timings} />
+        <div className="overflow-x-auto rounded-xl shadow-hairline">
+          <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-bg-2/50 text-[11px] font-semibold tracking-[0.06em] text-fg-subtle uppercase">
+                <th scope="col" className="h-10 px-4">Interaction</th>
+                <th scope="col" className="h-10 px-4">Duration</th>
+                <th scope="col" className="h-10 px-4">Curve</th>
+                <th scope="col" className="h-10 px-4">Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TIMINGS.map((timing) => (
+                <tr key={timing.name} className="border-t border-hairline align-top">
+                  <th scope="row" className="px-4 py-3 font-medium text-fg">{timing.name}</th>
+                  <td className="px-4 py-3 font-mono text-[12px] text-fg-muted tabular">{timing.duration}</td>
+                  <td className="px-4 py-3 font-mono text-[12px] text-fg-muted">{timing.curve}</td>
+                  <td className="px-4 py-3 text-fg">{timing.behavior}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Section>
       <Section
         title="Reduced motion"

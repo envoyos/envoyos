@@ -1,13 +1,17 @@
-import { SearchField } from "@envoyos/ui/input"
 import { type ComponentType, useRef, useState } from "react"
 
 import { Empty } from "@envoyos/ui/empty"
 import type { IllustrationProps } from "@envoyos/ui/illustration"
 import { catalog, type IllustrationName } from "@envoyos/ui/illustrations/catalog"
+import { SearchField } from "@envoyos/ui/input"
 import { Meter } from "@envoyos/ui/meter"
 import { Progress } from "@envoyos/ui/progress"
 
-import { Preview, Section } from "../../docs/kit.tsx"
+import { CodeBlock, Preview, Section } from "../../docs/kit.tsx"
+import Compact, { source as compactSource } from "../../examples/illustrations/Compact.tsx?example"
+import EmptyState, { source as emptyStateSource } from "../../examples/illustrations/EmptyState.tsx?example"
+import WithMeter, { source as withMeterSource } from "../../examples/illustrations/WithMeter.tsx?example"
+import WithProgress, { source as withProgressSource } from "../../examples/illustrations/WithProgress.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -140,22 +144,12 @@ export default function IllustrationPage() {
   const compact = selected in catalog.Lifecycle || selected in catalog.Identity
   const Selected = drawings[selected]
   const source = Object.entries(catalog).find(([, art]) => selected in art)![0].toLowerCase()
+  // The import follows the selected drawing, so this snippet is built rather than written out.
   const drawing = `import { Illustration${selected} } from "@envoyos/ui/illustrations/${source}"`
 
   return (
     <>
-      <Preview
-        height="lg"
-        code={reading ?
-          `${drawing}\nimport { Meter } from "@envoyos/ui/meter"\n\n<Illustration${selected} />\n<Meter label="${reading.label}" value={${reading.value}} />` :
-          task ?
-          `${drawing}\nimport { Progress } from "@envoyos/ui/progress"\n\n<Illustration${selected} />\n<Progress label="${task}" value={64} showValue />` :
-          compact ?
-          `${drawing}\n\n<Illustration${selected} />` :
-          `import { Empty } from "@envoyos/ui/empty"\n${drawing}\n\n<Empty illustration={<Illustration${selected} />} title="${selected}" description="${
-            examples[selected]
-          }" />`}
-      >
+      <Preview height="lg">
         <div ref={sample} aria-live="polite" className="scroll-mt-20 w-full max-w-[388px]">
           {reading || task ?
             (
@@ -183,6 +177,7 @@ export default function IllustrationPage() {
             : <Empty illustration={<Selected />} title={selected} description={examples[selected]} className="py-2" />}
         </div>
       </Preview>
+      <CodeBlock code={drawing} />
       <SearchField
         value={query}
         aria-label="Search illustrations"
@@ -215,6 +210,30 @@ export default function IllustrationPage() {
           </div>
         </Section>
       ))}
+
+      <Section title="In an empty state">
+        <Preview code={emptyStateSource}>
+          <EmptyState />
+        </Preview>
+      </Section>
+
+      <Section title="Beside a reading">
+        <Preview code={withMeterSource}>
+          <WithMeter />
+        </Preview>
+      </Section>
+
+      <Section title="Beside a running task">
+        <Preview code={withProgressSource}>
+          <WithProgress />
+        </Preview>
+      </Section>
+
+      <Section title="Compact">
+        <Preview code={compactSource}>
+          <Compact />
+        </Preview>
+      </Section>
     </>
   )
 }

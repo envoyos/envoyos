@@ -1,4 +1,5 @@
-import { CodeBlock, Section } from "../../docs/kit.tsx"
+import { Preview, Section } from "../../docs/kit.tsx"
+import FocusRing, { source as focusRingSource } from "../../examples/radius/FocusRing.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -68,17 +69,19 @@ export default function RadiusPage() {
 
       <Section
         title="Focus"
-        lead="A 2px gap in the surface colour, then a 1px accent ring. Shown only for keyboard focus."
+        lead="A 2px gap in the surface color, then a 1px accent ring. Shown only for keyboard focus. Press Tab to try it."
       >
         <div className="flex flex-wrap gap-4 rounded-2xl bg-bg p-8 shadow-hairline">
           <span className="inline-flex h-12 items-center rounded-lg bg-ink px-5 font-[550] text-on-ink shadow-focus">
             Save changes
           </span>
           <span className="inline-flex h-12 w-64 items-center rounded-md bg-bg px-4 text-fg shadow-focus">
-            jane@example.com
+            ana@example.com
           </span>
         </div>
-        <CodeBlock code={`<button className="focus-ring">…</button>`} />
+        <Preview height="sm" code={focusRingSource}>
+          <FocusRing />
+        </Preview>
       </Section>
     </>
   )

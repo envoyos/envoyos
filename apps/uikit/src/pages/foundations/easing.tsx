@@ -1,7 +1,9 @@
 import { duration, ease } from "@envoyos/ui/lib/motion"
 
 import { CurveCard } from "../../docs/foundations-curve.tsx"
-import { CodeBlock, Section } from "../../docs/kit.tsx"
+import { Note, Preview, Section } from "../../docs/kit.tsx"
+import InCss, { source as inCssSource } from "../../examples/easing/InCss.tsx?example"
+import InTextMorph, { source as inTextMorphSource } from "../../examples/easing/InTextMorph.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -29,23 +31,18 @@ export default function EasingPage() {
       </Section>
 
       <Section title="In CSS">
-        <CodeBlock
-          code={`<div className="transition-[height] duration-200 ease-snappy" />
-
-.panel {
-  transition: height 200ms var(--ease-snappy);
-}`}
-        />
+        <Preview code={inCssSource}>
+          <InCss />
+        </Preview>
       </Section>
 
-      <Section title="In motion and torph">
-        <CodeBlock
-          code={`import { ease, spring, transition } from "@envoyos/ui/lib/motion";
-
-<motion.div animate={{ height }} transition={transition.morph} />
-<motion.span layout transition={spring.snappy} />
-<TextMorph ease={ease.snappy}>{label}</TextMorph>`}
-        />
+      <Section title="In a text morph">
+        <Preview height="sm" code={inTextMorphSource}>
+          <InTextMorph />
+        </Preview>
+        <Note>
+          With motion, pass transition.morph or spring.snappy from @envoyos/ui/lib/motion as the transition.
+        </Note>
       </Section>
     </>
   )

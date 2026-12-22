@@ -17,7 +17,10 @@ const TEXT = [
   colorToken("Subtle", "--color-fg-subtle"),
   colorToken("Faint", "--color-fg-faint"),
   colorToken("Icon", "--color-icon"),
-  colorToken("Icon strong", "--color-icon-strong")
+  colorToken("Icon strong", "--color-icon-strong"),
+  colorToken("Icon muted", "--color-icon-muted"),
+  colorToken("Text secondary", "--color-text-secondary"),
+  colorToken("Text primary", "--color-text-primary")
 ]
 
 const SURFACES = [
@@ -28,9 +31,6 @@ const SURFACES = [
   colorToken("Control border", "--color-control-border"),
   colorToken("Control hover", "--color-control-hover"),
   colorToken("Control active", "--color-control-active"),
-  colorToken("Text secondary", "--color-text-secondary"),
-  colorToken("Text primary", "--color-text-primary"),
-  colorToken("Icon muted", "--color-icon-muted"),
   colorToken("Focus", "--color-focus"),
 
   colorToken("Sidebar", "--color-sidebar"),
@@ -121,7 +121,7 @@ export default function ColorsPage() {
       </Section>
       <Section
         title="Lines and state layers"
-        lead="State layers are the text colour at low alpha, so they work on any surface."
+        lead="State layers are the text color at low alpha, so they work on any surface."
       >
         <Grid tokens={LINES} />
       </Section>
@@ -136,14 +136,14 @@ export default function ColorsPage() {
               <h3 className="mb-3 text-[13px] font-medium">{label}</h3>
               <div className="grid grid-cols-3 gap-2 text-xs text-fg-muted">
                 {[
-                  ["Rest", "var(--control-rest,var(--color-action))"],
-                  ["Hover", "var(--control-over,var(--color-control-hover))"],
-                  ["Pressed", "var(--control-down,var(--color-selected))"]
+                  ["Rest", "bg-[var(--control-rest,var(--color-action))]"],
+                  ["Hover", "bg-[var(--control-over,var(--color-control-hover))]"],
+                  ["Pressed", "bg-[var(--control-down,var(--color-selected))]"]
                 ].map(([name, background]) => (
                   <div key={name}>
                     <div
-                      className="mb-2 h-10 rounded-lg"
-                      style={{ background, boxShadow: "0 0 0 .5px var(--control-edge,var(--color-border))" }}
+                      className={"mb-2 h-10 rounded-lg shadow-[0_0_0_.5px_var(--control-edge,var(--color-border))] "
+                        + background}
                     />
                     {name}
                   </div>
@@ -159,7 +159,7 @@ export default function ColorsPage() {
       <Section title="Accent" lead="Accent text uses 700 in light. White text sits on Solid.">
         <Grid tokens={ACCENT} />
       </Section>
-      <Section title="Status" lead="A fill, a text colour and a tint for each.">
+      <Section title="Status" lead="A fill, a text color and a tint for each.">
         <Grid tokens={STATUS} />
       </Section>
       <Section title="Graphic" lead="Avatars and charts. Not for text.">

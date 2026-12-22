@@ -1,9 +1,5 @@
-import { useCallback, useState } from "react"
-
-import { Button } from "@envoyos/ui/button"
-import { Change, Figure } from "../../docs/figure.tsx"
-
-import { CodeBlock, Section } from "../../docs/kit.tsx"
+import { Preview, Section } from "../../docs/kit.tsx"
+import Numbers, { source as numbersSource } from "../../examples/type-scale/Numbers.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -44,7 +40,7 @@ const SCALE = [
     name: "Row",
     spec: "Inter 500, 13/20",
     className: "text-[13px] leading-5 font-medium",
-    sample: "Jane Cooper"
+    sample: "Ana Silva"
   },
   {
     name: "Button",
@@ -78,38 +74,6 @@ const SCALE = [
   }
 ] as const
 
-// Each press moves to the next value, so the digits roll both up and down.
-const VALUES = [4812, 5306, 4977, 12480, 9631] as const
-const NUMBER_SIZES = [
-  { name: "44", className: "text-[44px] leading-none font-semibold tracking-[-0.03em]" },
-  { name: "28", className: "text-[28px] leading-none font-semibold tracking-[-0.02em]" },
-  { name: "16", className: "text-base leading-none font-medium" }
-] as const
-
-function NumberScale() {
-  const [shown, setShown] = useState({ index: 0, change: 0 })
-  const next = useCallback(() =>
-    setShown(({ index }) => {
-      const following = (index + 1) % VALUES.length
-      return { index: following, change: (VALUES[following] ?? 0) - (VALUES[index] ?? 0) }
-    }), [])
-  const value = VALUES[shown.index] ?? 0
-  return (
-    <div className="flex flex-col gap-6 rounded-2xl bg-bg p-8 shadow-hairline">
-      {NUMBER_SIZES.map((size) => (
-        <div key={size.name} className="flex items-baseline gap-4">
-          <span className="w-8 shrink-0 font-mono text-[11px] text-fg-subtle">{size.name}</span>
-          <Figure value={value} compact={false} className={size.className} />
-          {size.name === "44" ? <Change value={shown.change} className="text-sm" /> : null}
-        </div>
-      ))}
-      <Button variant="secondary" size="sm" className="self-start" onClick={next}>
-        Change
-      </Button>
-    </div>
-  )
-}
-
 export default function TypographyPage() {
   return (
     <>
@@ -130,9 +94,10 @@ export default function TypographyPage() {
         </div>
       </Section>
 
-      <Section title="Numbers" lead="Tabular figures, rolling by place value as they change.">
-        <NumberScale />
-        <CodeBlock code={`<Figure value={4812} compact={false} />`} />
+      <Section title="Numbers" lead="Tabular figures, so digits keep their width as the value changes.">
+        <Preview code={numbersSource}>
+          <Numbers />
+        </Preview>
       </Section>
     </>
   )

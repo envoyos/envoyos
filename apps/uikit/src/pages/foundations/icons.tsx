@@ -1,6 +1,7 @@
+import { useRef, useState } from "react"
+
 import * as glyphs from "@envoyos/ui/icons"
 import { SearchField } from "@envoyos/ui/input"
-import { useRef, useState } from "react"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
@@ -22,6 +23,8 @@ export default function IconsPage() {
   const [selected, setSelected] = useState("Search")
   const [name, Icon] = icons.find(([key]) => key === selected) ?? icons[0]!
   const matches = icons.filter(([key]) => key.toLowerCase().includes(query.toLowerCase()))
+  // The import follows the selected glyph, so this snippet is built rather than written out.
+  const snippet = `import { ${name} } from "@envoyos/ui/icons"\n\n<${name} size={16} aria-hidden="true" />`
 
   return (
     <>
@@ -38,7 +41,7 @@ export default function IconsPage() {
           </div>
         ))}
       </div>
-      <CodeBlock code={"import { " + name + " } from \"@envoyos/ui/icons\"\n\n<" + name + " size={16} />"} />
+      <CodeBlock code={snippet} />
       <Section title="Library">
         <SearchField
           aria-label="Search icons"

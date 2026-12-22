@@ -248,7 +248,8 @@ export const data = (cast: Cast, now: number): DataSlice => {
         { target: "identity.expired", days: 1 },
         { target: "notifications.expired", days: 1 },
         { target: "storage.uploads", days: 30 },
-        { target: "storage.releaseNative", days: 1 / 24 }
+        { target: "storage.releaseNative", days: 1 / 24 },
+        { target: "storage.sweepOrphans", days: 0 }
       ],
       runs: apps.length === 0 ? [] : [
         pass("events.outbox", "activity", 1204),
@@ -260,7 +261,9 @@ export const data = (cast: Cast, now: number): DataSlice => {
         pass("audit", "audit", 0),
         pass("storage.reclaimBlobs", "files", 23),
         pass("core.idempotency", "fixed", 318),
-        pass("identity.expired", "fixed", 12)
+        pass("identity.expired", "fixed", 12),
+        // A weekly sweep over the whole bucket can outlast one pass.
+        { ...pass("storage.sweepOrphans", "fixed", 0), complete: false }
       ]
     },
     search: {

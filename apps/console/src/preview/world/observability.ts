@@ -194,8 +194,25 @@ const ageOf = (index: number, count: number) => 20 * second + Math.round(6 * hou
 // The apps a scenario can attribute telemetry to: `system` and every installed app.
 const appsOf = (cast: Cast) => ["system", ...cast.platform.apps.map((app) => app.slug)]
 
+// A query's counters, or the sum over the queries a span issued itself, as the server reports them on that span.
+const databaseOf = (timings: ReadonlyArray<Timing>, span: number) => {
+  const [operation, , , durationMs] = timings[span]!
+  if (operation.startsWith("PostgreSQL")) return { count: 1, totalMs: durationMs, maxMs: durationMs, failed: 0 }
+
+  const queries = timings.filter(([child, parent]) => parent === span && child.startsWith("PostgreSQL"))
+  if (queries.length === 0) return null
+
+  return {
+    count: queries.length,
+    totalMs: queries.reduce((total, [, , , ms]) => total + ms, 0),
+    maxMs: Math.max(...queries.map(([, , , ms]) => ms)),
+    failed: 0
+  }
+}
+
 /**
- * Every span of trace `index`, built from its template. Child spans that ran on the database carry its counters.
+ * Every span of trace `index`, built from its template. A query span and each span that issued queries carry the
+ * database counters.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -207,9 +224,7 @@ export const traceSpans = (index: number, start: number, app: string): ReadonlyA
 
   return template.timings.map(([operation, parent, offset, durationMs], span) => {
     const failed = template.failed?.span === span
-    const database = operation.startsWith("PostgreSQL")
-      ? { count: 1, totalMs: durationMs, maxMs: durationMs, failed: 0 }
-      : null
+    const database = databaseOf(template.timings, span)
 
     return {
       at: start + offset,
@@ -240,7 +255,8 @@ const messages = [
 ] as const
 
 /**
- * Log line `index` at `at`, attributed to `app`. Every second line belongs to one of the first `traces` traces.
+ * Log line `index` at `at`, attributed to `app`. Two of every three lines belong to a trace, in turn from the newest,
+ * so a trace's lines come from neighbouring apps.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -249,7 +265,7 @@ export const logLine = (index: number, at: number, app: string, traces: number):
   at,
   app,
   operation: messages[index % messages.length]!,
-  trace: traces > 0 && index % 2 ? previewTraceId(index % traces) : null,
+  trace: traces > 0 && index % 3 ? previewTraceId(Math.floor(index / 3) % traces) : null,
   span: null,
   parent: null,
   requestId: previewId("log", index),

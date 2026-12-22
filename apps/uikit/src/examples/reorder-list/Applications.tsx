@@ -5,8 +5,10 @@
  */
 import { useState } from "react"
 
-import { AppLabel, appName, appNames } from "@envoyos/react-host/AppLabel"
+import { AppLabel, appName } from "@envoyos/react-host/AppLabel"
 import { ReorderList } from "@envoyos/ui/reorder-list"
+
+const apps = ["journal", "library", "drive", "photos", "analytics"]
 
 /**
  * Applications the reader arranges by dragging a handle or with the arrow keys.
@@ -15,7 +17,7 @@ import { ReorderList } from "@envoyos/ui/reorder-list"
  * @since 0.0.1
  */
 export default function Applications() {
-  const [values, change] = useState([...appNames])
+  const [values, change] = useState(apps)
 
   return (
     <div className="w-full max-w-xs rounded-xl bg-popover p-2 shadow-popover">

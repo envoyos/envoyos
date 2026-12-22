@@ -1,18 +1,20 @@
 /**
- * Marks example: every application mark with its label, and the fallback for an unknown app.
+ * Marks example: application marks with their labels. An app without branding shows the generic mark.
  * @stability unstable
  * @since 0.0.1
  */
-import { AppLabel, AppMark, appNames } from "@envoyos/react-host/AppLabel"
+import { AppLabel, AppMark } from "@envoyos/react-host/AppLabel"
+
+const apps = ["journal", "library", "drive", "photos", "custom-app"]
 
 /**
- * Every application mark with its label, and the fallback for an unknown app.
+ * Application marks with their labels. An app without branding shows the generic mark.
  * @stability unstable
  * @category examples
  * @since 0.0.1
  */
 export default function Applications() {
-  return [...appNames, "custom-app"].map((app) => (
+  return apps.map((app) => (
     <div key={app} className="flex min-w-24 flex-col items-center gap-3 text-xs">
       <AppMark app={app} large />
       <AppLabel app={app} />

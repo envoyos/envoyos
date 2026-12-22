@@ -68,6 +68,34 @@ export function smoothPath(points: ReadonlyArray<Point>): string {
   return path
 }
 
+/**
+ * Whole percentages of the total for each value, rounded by largest remainder so they add up to exactly 100.
+ * Every share is 0 when the total is not positive.
+ *
+ * @stability unstable
+ * @category charts
+ * @since 0.0.1
+ */
+export function percentShares(values: ReadonlyArray<number>): ReadonlyArray<number> {
+  const total = values.reduce((sum, value) => sum + value, 0)
+  if (!(total > 0)) {
+    return values.map(() => 0)
+  }
+
+  const exact = values.map((value) => (value / total) * 100)
+  const shares = exact.map(Math.floor)
+  const left = 100 - shares.reduce((sum, share) => sum + share, 0)
+  const byRemainder = exact
+    .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+
+  for (const { index } of byRemainder.slice(0, left)) {
+    shares[index] = (shares[index] ?? 0) + 1
+  }
+
+  return shares
+}
+
 /** Every nth label, so an axis never shows more than `max`. */
 export function sparseLabels(count: number, max: number): ReadonlySet<number> {
   const every = Math.max(1, Math.ceil(count / max))

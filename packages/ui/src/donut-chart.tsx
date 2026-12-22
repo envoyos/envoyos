@@ -9,7 +9,7 @@ import { TextMorph } from "torph/react"
 
 import { CHART_COLORS, type ChartColor } from "./chart.tsx"
 import { cn } from "./lib/cn.ts"
-import { compactNumber } from "./lib/data-chart.ts"
+import { compactNumber, percentShares } from "./lib/data-chart.ts"
 import { cssBezier, ease } from "./lib/motion.ts"
 
 export interface DonutSegment {
@@ -73,6 +73,12 @@ const DOT_CLASS: Record<ChartColor, string> = {
   ink: "bg-ink"
 }
 
+const COLOR_ORDER = Object.keys(CHART_COLORS) as ReadonlyArray<ChartColor>
+
+/** A segment without its own colour takes the next chart colour, so an uncoloured donut is never one solid ring. */
+const colorAt = (segment: DonutSegment, index: number): ChartColor =>
+  segment.color ?? COLOR_ORDER[index % COLOR_ORDER.length] ?? "accent"
+
 interface SliceInput {
   readonly key: string
   readonly label: string
@@ -106,7 +112,7 @@ export type DonutChartProps = {
   readonly size?: number
   readonly thickness?: number
   readonly format?: (value: number) => string
-  /** A legend beside the ring; hovering either side highlights both. */
+  /** A legend beside the ring; hovering either side highlights both, and pressing a row keeps its highlight. */
   readonly legend?: boolean
   readonly className?: string
 }
@@ -125,20 +131,25 @@ export function DonutChart({
   legend = true,
   className
 }: DonutChartProps) {
-  const [active, setActive] = useState<string | null>(null)
+  const [hovered, setActive] = useState<string | null>(null)
+  const [pinned, setPinned] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
+  const pin = useCallback((key: string) => setPinned((current) => (current === key ? null : key)), [])
+  // A pressed legend row keeps its segment highlighted after the pointer or focus leaves.
+  const active = hovered ?? pinned
   const total = segments.reduce((sum, segment) => sum + segment.value, 0)
   const current = segments.find((segment) => segment.key === active)
   const box = useMemo(() => ({ width: size, height: size }), [size])
+  const shares = useMemo(() => percentShares(segments.map((segment) => segment.value)), [segments])
 
   const definition = useMemo(() => {
     const slices = pie(
       segments.map(
-        (segment): SliceInput => ({
+        (segment, index): SliceInput => ({
           key: segment.key,
           label: segment.label,
           value: segment.value,
-          color: CHART_COLORS[segment.color ?? "accent"]
+          color: CHART_COLORS[colorAt(segment, index)]
         })
       ),
       { value: "value" }
@@ -215,16 +226,19 @@ export function DonutChart({
       {legend ?
         (
           <ul className="flex min-w-[200px] flex-1 flex-col">
-            {segments.map((segment) => (
+            {segments.map((segment, index) => (
               <LegendRow
                 key={segment.key}
                 segment={segment}
-                share={total > 0 ? segment.value / total : 0}
+                color={colorAt(segment, index)}
+                percent={shares[index] ?? 0}
                 active={active === segment.key}
+                pinned={pinned === segment.key}
                 muted={active !== null && active !== segment.key}
                 format={format}
                 onActive={setActive}
                 onLeave={clear}
+                onPin={pin}
               />
             ))}
           </ul>
@@ -236,22 +250,30 @@ export function DonutChart({
 
 function LegendRow({
   segment,
-  share,
+  color,
+  percent,
   active,
+  pinned,
   muted,
   format,
   onActive,
-  onLeave
+  onLeave,
+  onPin
 }: {
   readonly segment: DonutSegment
-  readonly share: number
+  readonly color: ChartColor
+  /** A whole percentage; the legend's rows add up to 100. */
+  readonly percent: number
   readonly active: boolean
+  readonly pinned: boolean
   readonly muted: boolean
   readonly format: (value: number) => string
   readonly onActive: (key: string) => void
   readonly onLeave: () => void
+  readonly onPin: (key: string) => void
 }) {
   const enter = useCallback(() => onActive(segment.key), [onActive, segment.key])
+  const press = useCallback(() => onPin(segment.key), [onPin, segment.key])
   return (
     <li className="[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]">
       <button
@@ -260,7 +282,8 @@ function LegendRow({
         onPointerLeave={onLeave}
         onFocus={enter}
         onBlur={onLeave}
-        aria-pressed={active}
+        onClick={press}
+        aria-pressed={pinned}
         className={cn(
           "flex h-12 w-full items-center gap-3 rounded-md px-2 text-left transition-[opacity,background-color] duration-150 focus-ring",
           active && "bg-hover",
@@ -268,12 +291,12 @@ function LegendRow({
         )}
       >
         <span
-          className={cn("size-2.5 shrink-0 rounded-full", DOT_CLASS[segment.color ?? "accent"])}
+          className={cn("size-2.5 shrink-0 rounded-full", DOT_CLASS[color])}
         />
         {segment.icon ? <span className="grid size-6 place-items-center">{segment.icon}</span> : null}
         <span className="min-w-0 truncate font-medium text-fg">{segment.label}</span>
         <span className="ml-auto text-[13px] text-fg-subtle tabular">
-          {Math.round(share * 100)}%
+          {percent}%
         </span>
         <span className="min-w-[4.5rem] text-right font-medium text-fg tabular">{format(segment.value)}</span>
       </button>

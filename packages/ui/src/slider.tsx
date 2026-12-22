@@ -17,7 +17,7 @@ const BUBBLE = [
 
 export type SliderProps = Omit<ComponentProps<typeof SliderRoot>, "className" | "children"> & {
   readonly className?: string
-  /** How the bubble above each thumb writes its value. */
+  /** How the bubble above each thumb writes its value. Screen readers announce the same text. */
   readonly formatValue?: (value: number) => string
   /** One accessible name per thumb. Defaults to "Value" for one thumb and "Start" and "End" for a range. */
   readonly thumbLabels?: ReadonlyArray<string>
@@ -30,7 +30,7 @@ const plain = (value: number) => String(value)
 /** The thumb grows while dragged and a bubble with the value rides above it. */
 export function Slider({
   className,
-  formatValue = plain,
+  formatValue,
   thumbLabels,
   onValueCommit,
   value,
@@ -52,7 +52,7 @@ export function Slider({
   const bubble = useCallback(
     (state: { readonly thumbValue: number }) => (
       <span aria-hidden="true" className={BUBBLE}>
-        {formatValue(state.thumbValue)}
+        {(formatValue ?? plain)(state.thumbValue)}
       </span>
     ),
     [formatValue]
@@ -60,6 +60,7 @@ export function Slider({
 
   return (
     <SliderRoot
+      {...(formatValue ? { format: formatValue } : {})}
       {...props}
       {...(value === undefined ? {} : { value })}
       {...(defaultValue === undefined ? {} : { defaultValue })}

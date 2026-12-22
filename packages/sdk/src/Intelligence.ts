@@ -56,35 +56,79 @@ export const Tool = Schema.Struct({
 })
 
 /**
+ * Every safe failure category a service may report. Each service narrows it to its own subset, and the runtime reads
+ * a reason outside that subset as `Unavailable`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ServiceReason = Schema.Literals([
+  "Invalid",
+  "Denied",
+  "Unavailable",
+  "Limited",
+  "Conflict",
+  "Unpriced",
+  "Budget",
+  "Malformed",
+  "Interrupted",
+  "Unknown",
+  "NotConfigured",
+  "Missing",
+  "Reauthorize",
+  "IdentityChanged",
+  "UnsupportedScope"
+])
+
+const serviceFields = {
+  charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
+  receipt: Schema.optionalKey(Schema.String),
+  constraint: Schema.optionalKey(BudgetConstraint),
+  reason: ServiceReason
+}
+
+/**
  * Safe failure categories. An uncertain operation may already have incurred a charge. `charge` is `uncharged` when the
  * attempt cost nothing, `settled` when it was charged at reported usage and `unresolved` while the charge awaits
- * owner review.
+ * owner review. `Reason` is the subset a service declares, so a `catchTag` on its error narrows without a cast. The
+ * constructor infers it from the `reason` it is given.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
-export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceError", {
-  charge: Schema.optionalKey(Schema.Literals(["uncharged", "settled", "unresolved"])),
-  receipt: Schema.optionalKey(Schema.String),
-  constraint: Schema.optionalKey(BudgetConstraint),
-  reason: Schema.Literals([
-    "Invalid",
-    "Denied",
-    "Unavailable",
-    "Limited",
-    "Conflict",
-    "Unpriced",
-    "Budget",
-    "Malformed",
-    "Interrupted",
-    "Unknown",
-    "NotConfigured",
-    "Missing",
-    "Reauthorize",
-    "IdentityChanged",
-    "UnsupportedScope"
-  ])
-}) {}
+export class ServiceError<Reason extends typeof ServiceReason.Type = typeof ServiceReason.Type>
+  extends Schema.TaggedError<ServiceError>()("ServiceError", serviceFields)
+{
+  declare readonly reason: Reason
+
+  // oxlint-disable-next-line no-useless-constructor -- the typed parameter infers `Reason` from the given reason.
+  constructor(
+    props: Omit<Schema.Struct.MakeIn<typeof serviceFields>, "reason"> & { readonly reason: Reason },
+    options?: Schema.MakeOptions
+  ) {
+    super(props, options)
+  }
+}
+
+/**
+ * The reasons an `Intelligence` call fails with: the gateway's failures and an unassigned role.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const IntelligenceReason = ServiceReason.pick([
+  "Invalid",
+  "Denied",
+  "Unavailable",
+  "Limited",
+  "Conflict",
+  "Unpriced",
+  "Budget",
+  "Malformed",
+  "Interrupted",
+  "Unknown",
+  "NotConfigured"
+])
 
 /**
  * The answer to a non-streamed call that failed. It carries the `ServiceError` fields under `failure`.
@@ -240,7 +284,7 @@ export const Usage = Schema.Struct({
 })
 
 type Request = typeof Prompt.Type
-type Result<A> = Effect.Effect<A, ServiceError>
+type Result<A> = Effect.Effect<A, ServiceError<typeof IntelligenceReason.Type>>
 
 /**
  * Bind to one installed request. Interrupt a stream to cancel the upstream request.
@@ -253,7 +297,7 @@ export class Intelligence extends Context.Service<Intelligence, {
   readonly estimate: (input: Request) => Result<typeof Estimate.Type>
   readonly usage: (role: string, days: number) => Result<typeof Usage.Type>
   readonly generate: (input: Request, schema?: Schema.JsonObject) => Result<typeof Generation.Type>
-  readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError>
+  readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError<typeof IntelligenceReason.Type>>
   readonly embed: (input: Request) => Result<ReadonlyArray<number>>
   readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>
 }>()("@envoyos/sdk/Intelligence") {}
@@ -326,7 +370,7 @@ export const evaluate = (input: Request, rubric: string) =>
  * @since 0.0.1
  */
 export function testLayer(
-  roles: Readonly<Record<string, typeof Generation.Type | ServiceError>>,
+  roles: Readonly<Record<string, typeof Generation.Type | ServiceError<typeof IntelligenceReason.Type>>>,
   vectors: Readonly<Record<string, ReadonlyArray<number>>> = {}
 ) {
   const generate = (input: Request) => {

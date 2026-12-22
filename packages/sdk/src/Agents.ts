@@ -7,7 +7,7 @@ import { Context, type Effect, Schema } from "effect"
 
 import { capability } from "./Capability.ts"
 import { AgentId, AgentRunId } from "./Identifiers.ts"
-import type { ServiceError } from "./Intelligence.ts"
+import { type ServiceError, ServiceReason } from "./Intelligence.ts"
 
 const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/))
 
@@ -99,19 +99,39 @@ export const Run = Schema.Struct({
 })
 
 /**
+ * The reasons an `Agents` call fails with: a bad identifier, a missing or changed run, a refusal, an unclassified
+ * failure or a malformed answer.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AgentReason = ServiceReason.pick([
+  "Invalid",
+  "Missing",
+  "Conflict",
+  "Denied",
+  "Limited",
+  "Unavailable",
+  "Unknown",
+  "Malformed"
+])
+
+type AgentError = ServiceError<typeof AgentReason.Type>
+
+/**
  * The application can only invoke owner-approved definitions.
  * @stability unstable
  * @category services
  * @since 0.0.1
  */
 export class Agents extends Context.Service<Agents, {
-  readonly list: Effect.Effect<ReadonlyArray<typeof Preflight.Type>, ServiceError>
+  readonly list: Effect.Effect<ReadonlyArray<typeof Preflight.Type>, AgentError>
   readonly submit: (
     id: AgentId,
     input: typeof Submission.Type
-  ) => Effect.Effect<{ readonly id: AgentRunId; readonly status: typeof RunStatus.Type }, ServiceError>
-  readonly inspect: (id: AgentRunId) => Effect.Effect<typeof Run.Type, ServiceError>
+  ) => Effect.Effect<{ readonly id: AgentRunId; readonly status: typeof RunStatus.Type }, AgentError>
+  readonly inspect: (id: AgentRunId) => Effect.Effect<typeof Run.Type, AgentError>
   readonly cancel: (
     id: AgentRunId
-  ) => Effect.Effect<{ readonly id: AgentRunId; readonly status: typeof RunStatus.Type }, ServiceError>
+  ) => Effect.Effect<{ readonly id: AgentRunId; readonly status: typeof RunStatus.Type }, AgentError>
 }>()("@envoyos/sdk/Agents") {}

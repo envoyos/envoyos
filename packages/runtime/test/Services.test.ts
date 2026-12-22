@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { Connections } from "@envoyos/sdk/Connections"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Intelligence } from "@envoyos/sdk/Intelligence"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -54,4 +55,14 @@ it.effect("fails a call answered with a failure frame with its reason", () =>
   }).pipe(
     Effect.provide(services),
     Effect.provideService(InstalledSession, session([], { failure: "Budget", charge: "uncharged", constraint }))
+  ))
+
+it.effect("reads a failure reason outside the service's subset as unavailable", () =>
+  Effect.gen(function*() {
+    const connections = yield* Connections
+
+    yield* connections.list.pipe(expectFailure({ _tag: "ServiceError", reason: "Unavailable" }))
+  }).pipe(
+    Effect.provide(services),
+    Effect.provideService(InstalledSession, session([], { failure: "Budget", charge: "uncharged" }))
   ))

@@ -6,7 +6,7 @@
 import { Context, type Effect, Schema } from "effect"
 
 import { BindingId, ReceiptId } from "./Identifiers.ts"
-import type { ServiceError } from "./Intelligence.ts"
+import { type ServiceError, ServiceReason } from "./Intelligence.ts"
 
 const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/))
 
@@ -113,17 +113,39 @@ export const Response = Schema.Struct({
 })
 
 /**
+ * The reasons a `Connections` call fails with: the integration authority's refusals and a malformed answer.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ConnectionReason = ServiceReason.pick([
+  "Invalid",
+  "Missing",
+  "Conflict",
+  "Denied",
+  "Reauthorize",
+  "Limited",
+  "Unavailable",
+  "IdentityChanged",
+  "UnsupportedScope",
+  "Unknown",
+  "Malformed"
+])
+
+type ConnectionError = ServiceError<typeof ConnectionReason.Type>
+
+/**
  * Use an approved service account by binding reference.
  * @stability unstable
  * @category services
  * @since 0.0.1
  */
 export class Connections extends Context.Service<Connections, {
-  readonly list: Effect.Effect<ReadonlyArray<typeof Binding.Type>, ServiceError>
-  readonly account: (slot: string) => Effect.Effect<ReadonlyArray<typeof Binding.Type>, ServiceError>
-  readonly setup: (slot: string) => Effect.Effect<typeof Setup.Type, ServiceError>
-  readonly status: (id: string) => Effect.Effect<typeof Setup.Type, ServiceError>
-  readonly resume: (binding: BindingId, receipt: ReceiptId) => Effect.Effect<typeof Response.Type, ServiceError>
-  readonly preview: (input: typeof Invocation.Type) => Effect.Effect<typeof Preview.Type, ServiceError>
-  readonly execute: (input: typeof Invocation.Type) => Effect.Effect<typeof Response.Type, ServiceError>
+  readonly list: Effect.Effect<ReadonlyArray<typeof Binding.Type>, ConnectionError>
+  readonly account: (slot: string) => Effect.Effect<ReadonlyArray<typeof Binding.Type>, ConnectionError>
+  readonly setup: (slot: string) => Effect.Effect<typeof Setup.Type, ConnectionError>
+  readonly status: (id: string) => Effect.Effect<typeof Setup.Type, ConnectionError>
+  readonly resume: (binding: BindingId, receipt: ReceiptId) => Effect.Effect<typeof Response.Type, ConnectionError>
+  readonly preview: (input: typeof Invocation.Type) => Effect.Effect<typeof Preview.Type, ConnectionError>
+  readonly execute: (input: typeof Invocation.Type) => Effect.Effect<typeof Response.Type, ConnectionError>
 }>()("@envoyos/sdk/Connections") {}

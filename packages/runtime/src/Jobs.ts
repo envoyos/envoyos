@@ -5,7 +5,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Failure, ServiceError } from "@envoyos/sdk/Intelligence"
-import { Result, type ScheduleRule, type Submission, type Timer, TimerStatus } from "@envoyos/sdk/Jobs"
+import { JobReason, Result, type ScheduleRule, type Submission, type Timer, TimerStatus } from "@envoyos/sdk/Jobs"
 import { Effect, Schema } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
@@ -16,7 +16,7 @@ const invoke = Effect.fnUntraced(function*(resource: string, payload: Schema.Jso
     Effect.mapError((error) => new ServiceError({ reason: error instanceof AccessDenied ? "Denied" : "Unavailable" }))
   )
   if (Schema.is(Failure)(value)) {
-    return yield* new ServiceError({ reason: value.failure })
+    return yield* new ServiceError({ reason: Schema.is(JobReason)(value.failure) ? value.failure : "Unavailable" })
   }
 
   return value

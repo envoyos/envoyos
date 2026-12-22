@@ -5,7 +5,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Failure, ServiceError } from "@envoyos/sdk/Intelligence"
-import { Notifications, Receipt } from "@envoyos/sdk/Notifications"
+import { NotificationReason, Notifications, Receipt } from "@envoyos/sdk/Notifications"
 import { Effect, Layer, Schema } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
@@ -30,7 +30,9 @@ export const notifications = Layer.effect(
         )
 
         if (Schema.is(Failure)(result)) {
-          return yield* new ServiceError({ reason: result.failure })
+          return yield* new ServiceError({
+            reason: Schema.is(NotificationReason)(result.failure) ? result.failure : "Unavailable"
+          })
         }
 
         return yield* Schema.decodeUnknownEffect(Receipt)(result)

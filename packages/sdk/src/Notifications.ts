@@ -6,7 +6,7 @@
 import { Context, type Effect, Schema } from "effect"
 
 import { Key, Uuid } from "./Identifiers.ts"
-import type { ServiceError } from "./Intelligence.ts"
+import { type ServiceError, ServiceReason } from "./Intelligence.ts"
 import { Interaction } from "./Telegram.ts"
 
 /**
@@ -50,11 +50,21 @@ export const Receipt = Schema.Struct({
 })
 
 /**
+ * The reasons `Notifications.send` fails with. Delivery has no charge, so it never fails with a budget reason.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const NotificationReason = ServiceReason.pick(["Invalid", "Denied", "Unavailable", "Malformed"])
+
+/**
  * The returned ID points to the owner's grouped inbox item, independent of provider acceptance.
  * @stability unstable
  * @category services
  * @since 0.0.1
  */
 export class Notifications extends Context.Service<Notifications, {
-  readonly send: (alert: typeof Alert.Type) => Effect.Effect<typeof Receipt.Type, ServiceError>
+  readonly send: (
+    alert: typeof Alert.Type
+  ) => Effect.Effect<typeof Receipt.Type, ServiceError<typeof NotificationReason.Type>>
 }>()("@envoyos/sdk/Notifications") {}

@@ -7,6 +7,7 @@ import { JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { capability } from "./Capability.ts"
 import { InstallationId, ObjectId, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
+import { ServiceReason } from "./Intelligence.ts"
 
 const contract = Schema.JsonObject.check(Schema.makeFilter((schema) => {
   if (JSON.stringify(schema).length > 65536) return "Job schema too large"
@@ -315,6 +316,14 @@ export const Result = Schema.Struct({
   output: Schema.Json,
   failure: Schema.NullOr(Schema.String)
 })
+
+/**
+ * The reasons a job or timer call fails with. A busy job reads as `Limited` and an expired one as `Conflict`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const JobReason = ServiceReason.pick(["Invalid", "Conflict", "Missing", "Denied", "Limited", "Unavailable"])
 
 /**
  * A one-off delivery requires an explicit lateness budget. Recurring maintenance defaults to latest only.

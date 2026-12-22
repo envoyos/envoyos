@@ -567,8 +567,22 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
   await replacement.close()
 })
 
+previewTest("Home signs in with a passkey", async ({ page }) => {
+  await page.goto(auth + "/auth?preview=owner")
+  await page.keyboard.press("Control+.")
+  const panel = page.getByRole("dialog", { name: "Preview" })
+  await panel.getByRole("button", { name: "Go to", exact: true }).click()
+  await panel.getByRole("button", { name: /^Sign in/ }).click()
+
+  await expect(page.locator("#welcome [name=username]")).toBeVisible()
+  await page.getByRole("button", { name: "Sign in with passkey" }).click()
+
+  await expect(page).toHaveURL(auth + "/")
+  await expect(page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })).toBeVisible()
+})
+
 previewTest("an empty setup shows each field's error and stays on the form", async ({ page }) => {
-  await page.goto(auth + "/auth?preview=setup")
+  await page.goto(auth + "/auth?preview=fresh")
   const submit = page.getByRole("button", { name: "Set up workspace", exact: true })
   await submit.click()
 

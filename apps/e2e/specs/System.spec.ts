@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test"
 import { generateKeyPairSync, sign } from "node:crypto"
 
+import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
@@ -149,7 +150,8 @@ previewTest("Home drops shortcuts into the visible scrolled column", async ({ pa
 })
 
 previewTest("Home widgets isolate app actions, restore stacks and save personal designs", async ({ page }) => {
-  await page.goto(home + "/?preview=widgets")
+  await openOnLoad(page, "gallery")
+  await page.goto(home + "/?preview=owner")
   const button = (name: string) => page.getByRole("button", { name, exact: true })
   await button("Favorite Digital clock").click()
   await button("Favorites").click()
@@ -200,7 +202,8 @@ previewTest(
       home + "/dist/wallpapers",
       "Home downloads wallpaper packs from the static files beside its build, not from Core"
     )
-    await page.goto(home + "/?preview=wallpapers")
+    await openOnLoad(page, "wallpapers")
+    await page.goto(home + "/?preview=owner")
     const library = page.getByRole("dialog", { name: "Wallpapers" })
     const wallpaper = library.getByRole("button", { name: "Preview space", exact: true })
 
@@ -393,39 +396,53 @@ policyTest("mobile catalog search opens a page and returns focus on Escape", asy
 previewTest("screen previews are linkable and cannot submit live operations", async ({ page, liveRequests }) => {
   const widgets = page.getByRole("region", { name: "Widgets" })
   const journal = page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })
+  const panel = page.getByRole("dialog", { name: "Preview" })
 
-  await page.goto(home + "/?preview=empty")
-  await expect(widgets).toContainText(/Unread\s*0\s*Approvals\s*0\s*Recent runs\s*0\b/, { useInnerText: true })
-  await expect(journal).toHaveCount(0)
+  // A fresh install has no owner yet, so Home sends the browser to first setup.
+  await page.goto(home + "/?preview=fresh")
+  await expect(page).toHaveURL(home + "/auth")
+  await expect(page.getByRole("button", { name: "Set up workspace", exact: true })).toBeVisible()
 
-  await page.goto(home + "/?preview=offline")
+  await page.goto(home + "/?preview=owner")
+  await expect(journal).toBeVisible()
+  await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent runs\s*1\b/, { useInnerText: true })
+
+  // An offline dashboard keeps the calendar but has no summary to count.
+  await page.keyboard.press("Control+.")
+  await panel.getByRole("button", { name: "Network", exact: true }).click()
+  await panel.getByRole("combobox", { name: "Dashboard" }).selectOption("offline")
+  await page.reload()
   await expect(widgets.getByRole("button", { name: "Open Calendar" })).toBeVisible()
   await expect(widgets.getByText("Unread")).toHaveCount(0)
 
   await page.keyboard.press("Control+.")
-  await page.getByRole("link", { name: "Workspace" }).click()
-  await expect(journal).toBeVisible()
+  await panel.getByRole("button", { name: "Network", exact: true }).click()
+  await panel.getByRole("combobox", { name: "Dashboard" }).selectOption("normal")
   await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent runs\s*1\b/, { useInnerText: true })
 
   await page.goto(home + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toHaveCount(0)
   await expect(page.locator("#welcome [name=username]")).toBeVisible()
-  await page.getByRole("button", { name: "Sign in with passkey" }).click()
-  await expect(page.getByRole("status")).toHaveText("Signed in.")
 
-  await page.keyboard.press("Control+.")
-  await page.getByRole("link", { name: "Recovery codes" }).click()
+  // The owner scenario's first recovery code, typed into the real form, ends on new codes.
+  await page.getByRole("button", { name: "More options" }).click()
+  await page.getByText("Recover access").click()
+  await page.getByLabel("Recovery code", { exact: true }).fill("recovery-1-1-".padEnd(43, "0"))
+  const recover = page.locator("[data-password=recover]")
+  await recover.getByLabel("Username", { exact: true }).fill("alex")
+  await recover.getByLabel("New password", { exact: true }).fill("a-new-preview-password")
+  await recover.getByLabel("Repeat password", { exact: true }).fill("a-new-preview-password")
+  await recover.getByRole("button", { name: "Reset with recovery code" }).click()
   await expect(page.locator("#codes")).not.toBeEmpty()
-  await page.goto(home + "/auth")
-  await expect(page.locator("#codes")).not.toBeEmpty()
+
   liveRequests.allow(home + "/public/owner.json", "The last step turns preview off and page.route answers the request")
   await page.route("**/public/owner.json", (route) => route.fulfill({
     json: { setup: "complete", name: null, image: null }
   }))
   await page.goto(home + "/auth?preview=off")
   await expect(page.locator("#login")).toBeVisible()
-  await expect(page.getByRole("button", { name: "Preview controls" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Preview controls/ })).toHaveCount(0)
 })
 
 previewTest("Share redeems a link in preview", async ({ page }) => {

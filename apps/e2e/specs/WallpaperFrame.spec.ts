@@ -9,6 +9,7 @@ import { wallpaperFrame } from "@envoyos/protocol/WallpaperFrame"
 import { expect, test } from "@playwright/test"
 import { crc32 } from "node:zlib"
 
+import { openOnLoad } from "../fixtures/HomePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
 
@@ -150,7 +151,8 @@ previewTest(
       if (request.url().startsWith("https://outside.invalid")) outside.push(request.url())
     })
 
-    await page.goto(homePage + "/?preview=widgets")
+    await openOnLoad(page, "gallery")
+    await page.goto(homePage + "/?preview=owner")
     await page.getByRole("button", { name: "Web widgets", exact: true }).click()
     await page.getByLabel("Import web widget").setInputFiles({
       name: "Leaky.zip",
@@ -175,7 +177,7 @@ previewTest("Home paints the last wallpaper before its pack list loads", async (
   const homePage = origins.api.replace("api.", "")
   const wallpaper = page.locator("[data-desktop] [data-scene] img")
 
-  await page.goto(homePage + "/?preview=home")
+  await page.goto(homePage + "/?preview=owner")
   await expect(wallpaper).toHaveAttribute("src", /\S/)
 
   // The pack database never opens on the next load, so the desktop keeps waiting for its pack list.
@@ -207,7 +209,7 @@ previewTest("a wallpaper playlist advances at its slot boundary", async ({ page 
       })
     )
   }, { start: time - 30_000, photo })
-  await page.goto(homePage + "/?preview=home")
+  await page.goto(homePage + "/?preview=owner")
 
   const desktop = page.locator("[data-desktop]")
   await expect(desktop.locator("[data-scene='Dusk'] img")).toBeVisible()

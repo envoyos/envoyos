@@ -13,8 +13,12 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-const press = async () => {
-  await act(async () => mount(document.createElement("div")).render(<CopyButton value="run_42" label="Copy ID" />))
+const press = async (onCopyError?: (error: unknown) => void) => {
+  await act(async () =>
+    mount(document.createElement("div")).render(
+      <CopyButton value="run_42" label="Copy ID" {...(onCopyError ? { onCopyError } : {})} />
+    )
+  )
   const button = page.getByRole("button").element()
 
   await act(async () => (button as HTMLButtonElement).click())
@@ -41,5 +45,15 @@ describe("CopyButton", () => {
     await press()
 
     assert.strictEqual(page.getByRole("status").element().textContent, "Couldn’t copy")
+  })
+
+  it("hands the refusal to the page", async () => {
+    const refusal = new DOMException("Write refused", "NotAllowedError")
+    // oxlint-disable-next-line landmines/no-test-doubles -- the refusal must not depend on focus.
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(refusal)
+    const errors: Array<unknown> = []
+    await press((error) => errors.push(error))
+
+    assert.deepStrictEqual(errors, [refusal])
   })
 })

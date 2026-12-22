@@ -28,6 +28,11 @@ export type CopyButtonProps = Omit<ButtonProps, "children" | "onClick" | "value"
   readonly failedLabel?: string
   /** Show only the icon. The label still names the button. */
   readonly iconOnly?: boolean
+  /**
+   * Runs with the browser's error when it refuses the clipboard write, so the page can keep a lasting hint, such as
+   * how to copy by hand. The button's own failed text still resets after 1.5 seconds.
+   */
+  readonly onCopyError?: (error: unknown) => void
 }
 
 /**
@@ -43,6 +48,7 @@ export function CopyButton({
   copiedLabel,
   failedLabel,
   iconOnly = false,
+  onCopyError,
   variant = "ghost",
   size,
   ...props
@@ -60,7 +66,10 @@ export function CopyButton({
   const copy = () => {
     navigator.clipboard.writeText(value).then(
       () => setState("copied"),
-      () => setState("failed")
+      (error: unknown) => {
+        setState("failed")
+        onCopyError?.(error)
+      }
     )
   }
 

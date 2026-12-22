@@ -30,7 +30,7 @@ export declare const Assignment: Schema.Struct<{
     }>>;
     readonly intent: Schema.optionalKey<Schema.Struct<{
         readonly id: Schema.String;
-        readonly source: Schema.String;
+        readonly source: Schema.Union<readonly [Schema.String, Schema.Literal<"home">]>;
         readonly action: Schema.Literals<readonly ["share", "capture"]>;
     }>>;
     readonly id: Schema.brand<Schema.String, "RunId">;
@@ -83,7 +83,7 @@ export declare const Batch: Schema.Struct<{
         }>>;
         readonly intent: Schema.optionalKey<Schema.Struct<{
             readonly id: Schema.String;
-            readonly source: Schema.String;
+            readonly source: Schema.Union<readonly [Schema.String, Schema.Literal<"home">]>;
             readonly action: Schema.Literals<readonly ["share", "capture"]>;
         }>>;
         readonly id: Schema.brand<Schema.String, "RunId">;
@@ -300,7 +300,7 @@ export declare const Lease: Schema.Struct<{
     }>>;
     readonly intent: Schema.optionalKey<Schema.Struct<{
         readonly id: Schema.String;
-        readonly source: Schema.String;
+        readonly source: Schema.Union<readonly [Schema.String, Schema.Literal<"home">]>;
         readonly action: Schema.Literals<readonly ["share", "capture"]>;
     }>>;
     readonly id: Schema.brand<Schema.String, "RunId">;

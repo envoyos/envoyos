@@ -41,14 +41,14 @@ import { widgetResult } from "./Widgets.ts"
 const failure = Failure.declare((error) => SystemFailure.registry(error) ?? WorkflowsFailure.job(error))
 
 /**
- * The active web apps shown on Home, with their desktop settings and intent handlers.
+ * The active web apps shown on Home, with their desktop settings.
  * @internal
  */
 export const homeApps = Effect.fnUntraced(function*() {
   const rows = yield* listActive()
 
   return rows.filter((row) => row.release.manifest.surfaces?.includes("web")).map((row) => {
-    const { desktop, icon, handles } = row.release.manifest
+    const { desktop, icon } = row.release.manifest
 
     return {
       id: row.slug,
@@ -59,7 +59,6 @@ export const homeApps = Effect.fnUntraced(function*() {
       host: new URL(row.origin).host,
       ...(icon ? { icon } : {}),
       ...(desktop ? { desktop } : {}),
-      ...(handles?.length ? { handles } : {}),
       origin: row.origin
     }
   })

@@ -20,7 +20,7 @@ import { devicePushAtom, disablePushAtom, enablePushAtom } from "../../src/featu
 import * as Account from "../../src/preview/actions/account.ts"
 import { notify, readAll, requestApproval, settleApproval } from "../../src/preview/actions/activity.ts"
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
-import { sendIntent } from "../../src/preview/actions/intents.ts"
+import { captureText, sendIntent } from "../../src/preview/actions/intents.ts"
 import { disableChannel, registerPush } from "../../src/preview/actions/notifications.ts"
 import { HomeApi } from "../../src/preview/api.ts"
 import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
@@ -74,6 +74,7 @@ it.effect("replays every action to the same world", () =>
       setAppState("journal", "failed"),
       recordGoal(journal, "Travel", true),
       sendIntent(sharedText, "tide", "task"),
+      captureText("00000000-0000-4000-8000-000000000403", "tide", "inbox", "Call the plumber"),
       notify("journal", "Backup finished"),
       readAll(),
       requestApproval("journal"),

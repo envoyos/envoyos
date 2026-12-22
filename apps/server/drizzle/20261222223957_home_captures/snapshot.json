@@ -1,0 +1,40 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "104fa232-3be6-4932-90a3-0b7de547b944",
+  "prevIds": [
+    "05a76a18-d295-4ceb-aa92-eaeb6d611687",
+    "4aec0e03-484b-4026-8f97-716e43ac12e2",
+    "c7a2511b-ce27-4c60-8457-3b53d6b85cd3"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "intents",
+        "source"
+      ],
+      "writes": [
+        "s|colprop|core.intents.source.notNull"
+      ],
+      "reads": [
+        "n|tbl|core.intents",
+        "n|sch|core",
+        "n|col|core.intents.source"
+      ],
+      "sqlHash": "58f4d517769d6a4f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"core\",\"intents\",\"source\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

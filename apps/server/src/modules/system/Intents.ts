@@ -6,7 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { intents as intentGroup } from "@envoyos/api/Intents"
+import { type Capture, intents as intentGroup } from "@envoyos/api/Intents"
 import { active, type Installation, listActive, visible } from "@envoyos/applications/Registry"
 import { installations, intents, type StoredSubject } from "@envoyos/applications/Schema"
 import { CurrentTransaction } from "@envoyos/database/Database"
@@ -38,6 +38,9 @@ const owner = Effect.gen(function*() {
 
 const described = ({ file, ...rest }: StoredSubject): Described =>
   file ? { ...rest, file: { name: file.name, mediaType: file.mediaType, bytes: file.bytes } } : rest
+
+// Text the owner captured in Home has no source app.
+const home = { app: "home", name: "Home" } as const
 
 const app = (row: Installation) => ({
   app: row.slug,
@@ -102,7 +105,7 @@ const stored = Effect.fnUntraced(function*(id: string, lock: boolean) {
   const actor = yield* owner
   if (!Schema.is(Uuid)(id)) return yield* new Missing()
 
-  const query = tx.select({ intent: intents, source: installations }).from(intents).innerJoin(
+  const query = tx.select({ intent: intents, source: installations }).from(intents).leftJoin(
     installations,
     eq(installations.id, intents.source)
   ).where(eq(intents.id, id))
@@ -140,7 +143,7 @@ export const intentView = Effect.fn("Intents.read")(function*(id: string) {
     action: intent.action,
     state,
     expiresAt: intent.expiresAt,
-    source: app(source),
+    source: source ? app(source) : home,
     subject,
     handlers
   } as const
@@ -164,7 +167,7 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
 
     const target = yield* active(pick.installation)
     const subject = described(intent.subject)
-    const found = target.id === source.id ? undefined : handlerOf(target, intent.action, subject, pick.handler)
+    const found = target.id === source?.id ? undefined : handlerOf(target, intent.action, subject, pick.handler)
     if (!found) return yield* new Missing()
 
     const { handler, parts } = found
@@ -191,9 +194,11 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
     if (!job) return yield* new Missing()
 
     const file = parts.includes("file") ? intent.subject.file : undefined
-    if (file && !(yield* lookup(tx, { app: source.id, owner: actor.id }, file.id, now))) return yield* new Missing()
+    if (file && !(source && (yield* lookup(tx, { app: source.id, owner: actor.id }, file.id, now)))) {
+      return yield* new Missing()
+    }
 
-    const handoff = file
+    const handoff = file && source
       ? yield* issue(tx, {
         app: source.id,
         owner: actor.id,
@@ -206,7 +211,7 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
     const input = {
       intent: intent.id,
       action: intent.action,
-      source: source.slug,
+      source: source?.slug ?? "home",
       ...(parts.includes("reference") ? { reference: subject.reference } : {}),
       ...(parts.includes("text") ? { text: subject.text } : {}),
       ...(file && handoff
@@ -229,6 +234,63 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
 )
 
 /**
+ * Every handler of the active web apps, for "Open with" and quick capture in Home. Fails `Forbidden` for a guest.
+ * @internal
+ */
+export const homeHandlers = Effect.fn("Intents.handlers")(function*() {
+  yield* owner
+  const rows = yield* listActive()
+
+  return rows.filter((row) => row.release.manifest.surfaces?.includes("web")).flatMap((row) =>
+    (row.release.manifest.handles ?? []).map((handler: Handler) => ({
+      installation: row.id,
+      ...app(row),
+      origin: row.origin,
+      handler
+    }))
+  )
+})
+
+/**
+ * Sends text the owner captured in Home to a capture handler. It stores an intent with no source app under the
+ * request's `key` and sends it at once, so the handler runs under the same `IntentProof` as an intent another app
+ * made. A retry with the same key answers with the run it started. Fails `Forbidden` for a guest or a handler that
+ * takes no text, and `Missing` for an unknown app or handler.
+ * @internal
+ */
+export const captureText = Effect.fn("Intents.capture")(function*(request: typeof Capture.Type) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+  const actor = yield* owner
+
+  const [sent] = yield* tx.select({ owner: intents.owner, handler: intents.handler, run: intents.run }).from(intents)
+    .where(eq(intents.id, request.key))
+  if (sent) {
+    if (sent.owner !== actor.id || sent.handler !== request.installation || !sent.run) return yield* new Conflict()
+
+    const target = yield* active(request.installation)
+    return Dispatched.make({ _tag: "Sent", run: sent.run, app: visible(target).name })
+  }
+
+  const target = yield* active(request.installation)
+  const found = handlerOf(target, "capture", { text: request.text }, request.handler)
+  if (!found) return yield* new Missing()
+  if (found.parts.length === 0) return yield* new Forbidden()
+
+  yield* tx.insert(intents).values({
+    id: request.key,
+    source: null,
+    owner: actor.id,
+    action: "capture",
+    subject: { text: request.text },
+    createdAt: now,
+    expiresAt: now + lifetime
+  })
+
+  return yield* dispatchIntent(request.key, { installation: request.installation, handler: request.handler })
+})
+
+/**
  * The owner routes of the Home intent page.
  * @stability unstable
  * @category layers
@@ -241,7 +303,9 @@ export const intentRoutes = (apps: ReadonlyArray<string>) => {
     (handlers) =>
       handlers.handleAll({
         read: ({ params }) => transact(apps, intentView(params.id)).pipe(failure),
-        dispatch: ({ params, payload }) => transact(apps, dispatchIntent(params.id, payload)).pipe(failure)
+        dispatch: ({ params, payload }) => transact(apps, dispatchIntent(params.id, payload)).pipe(failure),
+        handlers: () => transact(apps, homeHandlers()).pipe(failure),
+        capture: ({ payload }) => transact(apps, captureText(payload)).pipe(failure)
       })
   )
 

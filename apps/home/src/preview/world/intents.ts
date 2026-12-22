@@ -8,7 +8,8 @@ import type { Action, Described } from "@envoyos/sdk/Intents"
 import type { Cast } from "../cast.ts"
 
 /**
- * One intent. `source` and `handler` are app ids of the cast. Times are Unix milliseconds.
+ * One intent. `source` and `handler` are app ids of the cast, and `source` is `home` for text the owner captured in
+ * Home. Times are Unix milliseconds.
  * @stability unstable
  * @category models
  * @since 0.0.1

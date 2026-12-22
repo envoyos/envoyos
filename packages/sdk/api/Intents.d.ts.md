@@ -14,7 +14,7 @@ export declare const Action: Schema.Literals<readonly ["open", "edit", "share", 
 export declare const Delivery: Schema.Struct<{
     readonly intent: Schema.String;
     readonly action: Schema.Literals<readonly ["share", "capture"]>;
-    readonly source: Schema.String;
+    readonly source: Schema.Union<readonly [Schema.String, Schema.Literal<"home">]>;
     readonly reference: Schema.optionalKey<Schema.String>;
     readonly text: Schema.optionalKey<Schema.NonEmptyString>;
     readonly file: Schema.optionalKey<Schema.Struct<{

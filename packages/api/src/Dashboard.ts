@@ -6,7 +6,6 @@
 import { capability } from "@envoyos/sdk/Capability"
 import { Desktop } from "@envoyos/sdk/Desktop"
 import { GuestId, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
-import { Handlers } from "@envoyos/sdk/Intents"
 import { Snapshot, WidgetInput } from "@envoyos/sdk/Widgets"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -42,8 +41,6 @@ const link = Schema.Struct({
   host: text,
   icon: Schema.optionalKey(text),
   desktop: Schema.optionalKey(Desktop),
-  // The app's intent handlers, so Home can offer "Open with" on references without asking Core first.
-  handles: Schema.optionalKey(Handlers),
   installation: Schema.optionalKey(InstallationId),
   revision: Schema.optionalKey(Schema.Int),
   origin: Schema.optionalKey(text)

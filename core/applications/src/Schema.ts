@@ -178,8 +178,8 @@ export type StoredSubject = Omit<Described, "file"> & {
 }
 
 /**
- * Items an installed app asked Home to open or send elsewhere. Only the owner picks a handler, once, before
- * `expires_at`. The pick records the handler installation, its handler id and, for share and capture, the run that
+ * Items an installed app asked Home to open or send elsewhere. `source` is null for text the owner captured in Home
+ * itself, which Home sends to the handler at once. Only the owner picks a handler, once, before `expires_at`. The pick records the handler installation, its handler id and, for share and capture, the run that
  * consumes the intent, which `permitted` checks on every lease step.
  * @stability unstable
  * @category models
@@ -187,7 +187,7 @@ export type StoredSubject = Omit<Described, "file"> & {
  */
 export const intents = core.table("intents", {
   id: generatedId(),
-  source: uuid().notNull().references(() => installations.id, { onDelete: "cascade" }).$type<InstallationId>(),
+  source: uuid().references(() => installations.id, { onDelete: "cascade" }).$type<InstallationId>(),
   owner: uuid().notNull().$type<OwnerId>(),
   action: text({ enum: intentActions }).notNull(),
   subject: jsonb().$type<StoredSubject>().notNull(),

@@ -190,7 +190,7 @@ export const Assignment = Schema.Struct({
   })),
   intent: Schema.optionalKey(Schema.Struct({
     id,
-    source: applicationId,
+    source: Schema.Union([applicationId, Schema.Literal("home")]),
     action: Schema.Literals(["share", "capture"])
   })),
   id: RunId,

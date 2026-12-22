@@ -144,8 +144,8 @@ export const Described = Schema.Struct({
 export type Described = typeof Described.Type
 
 /**
- * The input of a share or capture handler's operation: the intent, the source app's manifest id, and the parts of
- * the subject the handler accepts. A file arrives as a handoff token for this app; adopt it with
+ * The input of a share or capture handler's operation: the intent, the source app's manifest id, or `home` for text
+ * the owner captured in Home, and the parts of the subject the handler accepts. A file arrives as a handoff token for this app; adopt it with
  * `storage.objects.adopt` within ten minutes.
  * @stability unstable
  * @category schemas
@@ -154,7 +154,7 @@ export type Described = typeof Described.Type
 export const Delivery = Schema.Struct({
   intent: Uuid,
   action: Schema.Literals(["share", "capture"]),
-  source: applicationId,
+  source: Schema.Union([applicationId, Schema.Literal("home")]),
   reference: Schema.optionalKey(ReferenceUri),
   text: Schema.optionalKey(text),
   file: Schema.optionalKey(Schema.Struct({ ...HandoffToken.fields, ...facts }))

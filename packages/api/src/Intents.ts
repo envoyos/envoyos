@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { Action, Described, Dispatched } from "@envoyos/sdk/Intents"
+import { Action, Described, Dispatched, Handler } from "@envoyos/sdk/Intents"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -57,8 +57,37 @@ export const IntentView = Schema.Struct({
 export const IntentDispatch = Schema.Struct({ installation: InstallationId, handler: Schema.String })
 
 /**
+ * One handler an active web app declares, with the app's origin, so Home can build an open or edit link itself.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const HomeHandler = Schema.Struct({
+  installation: InstallationId,
+  ...app,
+  origin: Schema.String,
+  handler: Handler
+})
+
+/**
+ * Text the owner captures from Home for one capture handler. `key` makes a retry run the handler once.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Capture = Schema.Struct({
+  installation: InstallationId,
+  handler: Schema.String,
+  key: Uuid,
+  text: Schema.NonEmptyString.check(Schema.isMaxLength(65536))
+})
+
+/**
  * Reads an intent and sends it to the app the owner picks. A pick happens once: a second one, or one after the
- * intent expired, fails `Conflict`.
+ * intent expired, fails `Conflict`. Home also lists every handler, for "Open with", and sends text it captures to a
+ * capture handler. Home loads both on demand, so its landing never decodes handlers.
  *
  * @stability unstable
  * @category groups
@@ -75,5 +104,14 @@ export const intents = HttpApiGroup.make("intents").add(
     payload: IntentDispatch,
     error: operationErrors,
     success: Dispatched
-  }).annotate(OpenApi.Summary, "Open or send the item with the app the owner picked")
+  }).annotate(OpenApi.Summary, "Open or send the item with the app the owner picked"),
+  HttpApiEndpoint.get("handlers", "/system/home/handlers", {
+    error: operationErrors,
+    success: Schema.Array(HomeHandler)
+  }).annotate(OpenApi.Summary, "List the intent handlers of the active web apps"),
+  HttpApiEndpoint.post("capture", "/system/intents/capture", {
+    payload: Capture,
+    error: operationErrors,
+    success: Dispatched
+  }).annotate(OpenApi.Summary, "Send text the owner captured in Home to an app's capture handler")
 ).middleware(OwnerSession)

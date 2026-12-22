@@ -130,13 +130,22 @@ const tide: CastApp = {
   id: "tide",
   name: "Tide",
   host: "tide.example.com",
-  handles: [{
-    id: "task",
-    action: "share",
-    title: "Add as a task",
-    accepts: { text: true },
-    operation: { name: "add_task", version: 1 }
-  }]
+  handles: [
+    {
+      id: "task",
+      action: "share",
+      title: "Add as a task",
+      accepts: { text: true },
+      operation: { name: "add_task", version: 1 }
+    },
+    {
+      id: "inbox",
+      action: "capture",
+      title: "Capture to the inbox",
+      accepts: { text: true },
+      operation: { name: "capture", version: 1 }
+    }
+  ]
 }
 
 // Recipes saves shared text and opens Journal entries, so an intent can offer more than one app.

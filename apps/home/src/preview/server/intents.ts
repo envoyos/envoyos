@@ -5,13 +5,13 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { type InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { acceptedParts, openUrl } from "@envoyos/sdk/Intents"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { sendIntent } from "../actions/intents.ts"
+import { captureText, sendIntent } from "../actions/intents.ts"
 import { HomeApi } from "../api.ts"
 import type { PreviewIntent } from "../world/intents.ts"
 import type { World } from "../world/World.ts"
@@ -54,7 +54,10 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
     read: Effect.fnUntraced(function*({ params }) {
       const intent = yield* found(params.id)
       const current = yield* world
-      const source = current.desktop.apps.find((app) => app.id === intent.source)
+      // Text the owner captured in Home has no source app.
+      const source = intent.source === "home"
+        ? { id: "home", name: "Home" }
+        : current.desktop.apps.find((app) => app.id === intent.source)
       if (!source) return yield* new Missing()
 
       const state = intent.sent ? "dispatched" : intent.expiresAt <= current.now ? "expired" : "open"
@@ -81,6 +84,30 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
       return handler.path && intent.subject.reference
         ? { _tag: "Opened" as const, url: openUrl("https://" + target.host, handler.path, intent.subject.reference) }
         : { _tag: "Sent" as const, run: RunId.make("00000000-0000-4000-8000-000000000501"), app: target.name }
+    }),
+    handlers: Effect.fnUntraced(function*() {
+      yield* owner
+      return (yield* world).desktop.apps.filter((app) => app.state === "open").flatMap((app) =>
+        (app.handles ?? []).map((handler) => ({
+          installation: app.installation as InstallationId,
+          app: app.id,
+          name: app.name,
+          origin: "https://" + app.host,
+          handler
+        }))
+      )
+    }),
+    capture: Effect.fnUntraced(function*({ payload }) {
+      yield* owner
+      const current = yield* world
+      const target = current.desktop.apps.find((app) => app.installation === payload.installation)
+      if (!target) return yield* new Missing()
+
+      // A retry with the same key answers with the run it started, as Core does.
+      const sent = current.intents.items.find((item) => item.id === payload.key)
+      if (sent && sent.sent?.app !== target.id) return yield* new Conflict()
+      if (!sent) yield* Store.act(captureText, payload.key, target.id, payload.handler, payload.text)
+      return { _tag: "Sent" as const, run: RunId.make("00000000-0000-4000-8000-000000000502"), app: target.name }
     })
   }))
 

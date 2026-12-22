@@ -29,14 +29,13 @@ export type Session = "owner" | "ownerStale" | "guest" | "signedOut"
  * @since 0.0.1
  */
 export const home = (world: World) => ({
-  apps: world.desktop.apps.map(({ desktop, handles, host, id, installation, name }) => ({
+  apps: world.desktop.apps.map(({ desktop, host, id, installation, name }) => ({
     id,
     name,
     host,
     installation: installation as InstallationId,
     revision: 1,
-    ...desktop && { desktop },
-    ...handles && { handles }
+    ...desktop && { desktop }
   })),
   inbox: world.activity.inbox,
   runs: world.activity.runs,

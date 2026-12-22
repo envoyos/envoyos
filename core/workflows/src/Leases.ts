@@ -229,9 +229,10 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         )
         : []
       const intent = Schema.is(IntentProof)(row.checkpoint) ? row.checkpoint : undefined
-      // `permitted` just found the intent, and its source cascades with it, so the join finds both.
+      // `permitted` just found the intent. Its source cascades with it, and an intent the owner captured in Home has
+      // none, so the source reads as `home`.
       const [sent] = intent
-        ? yield* tx.select({ action: intents.action, source: installations.slug }).from(intents).innerJoin(
+        ? yield* tx.select({ action: intents.action, source: installations.slug }).from(intents).leftJoin(
           installations,
           eq(installations.id, intents.source)
         ).where(eq(intents.id, intent.intent))
@@ -261,7 +262,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
           }
         }),
         ...(intent && (sent?.action === "share" || sent?.action === "capture") &&
-          { intent: { id: intent.intent, source: sent.source, action: sent.action } }),
+          { intent: { id: intent.intent, source: sent.source ?? "home", action: sent.action } }),
         ...(!caller && !Schema.is(EventProof)(row.checkpoint) && Schema.is(TelegramProof)(row.checkpoint) &&
           { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
         job: row.job,

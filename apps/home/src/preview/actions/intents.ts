@@ -54,9 +54,56 @@ export const sendIntent = Store.defineAction("intents.send", (
 })
 
 /**
+ * Capture `text` from Home with `handler` of app `app`, under the intent id `id`. It is sent at once, so it lands in
+ * the activity feed as the handler's run.
+ * @stability unstable
+ * @category actions
+ * @since 0.0.1
+ */
+export const captureText = Store.defineAction("intents.capture", (
+  world: World,
+  id: string,
+  app: string,
+  handler: string,
+  text: string
+): Result.Result<Store.Change<World>, Missing | Conflict> => {
+  const target = world.desktop.apps.find((candidate) => candidate.id === app)
+  const declared = target?.handles?.find((candidate) => candidate.id === handler && candidate.action === "capture")
+  if (!declared) return Result.fail(new Missing())
+  if (world.intents.items.some((candidate) => candidate.id === id)) return Result.fail(new Conflict())
+
+  return Store.change(
+    {
+      ...world,
+      intents: {
+        items: [...world.intents.items, {
+          id,
+          source: "home",
+          action: "capture",
+          subject: { text },
+          expiresAt: world.now + 10 * 60_000,
+          sent: { app, handler }
+        }]
+      },
+      activity: {
+        ...world.activity,
+        runs: [{
+          id: "run-p" + (world.activity.runs.length + 1),
+          app,
+          title: declared.title,
+          updated: world.now,
+          status: "Succeeded"
+        }, ...world.activity.runs]
+      }
+    },
+    { resource: "intent", id, name: "intent.captured" }
+  )
+})
+
+/**
  * Every intent action.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
-export const intentActions = [sendIntent]
+export const intentActions = [sendIntent, captureText]

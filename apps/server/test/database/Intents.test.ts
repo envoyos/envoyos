@@ -19,7 +19,13 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
-import { createIntent, dispatchIntent, intentView } from "../../src/modules/system/Intents.ts"
+import {
+  captureText,
+  createIntent,
+  dispatchIntent,
+  homeHandlers,
+  intentView
+} from "../../src/modules/system/Intents.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { identified, inStorage } from "../fixtures/InstalledStorage.ts"
 import { installedWorker } from "../fixtures/InstalledWorker.ts"
@@ -76,6 +82,13 @@ const alphaManifest = {
       action: "share" as const,
       title: "Add to the album",
       accepts: { mediaTypes: ["image/*"] },
+      operation: receive
+    },
+    {
+      id: "inbox",
+      action: "capture" as const,
+      title: "Capture to the inbox",
+      accepts: { text: true as const },
       operation: receive
     },
     {
@@ -144,7 +157,16 @@ const apps = Effect.gen(function*() {
     return yield* Schema.decodeUnknownEffect(StoredFile)(Effect.isEffect(value) ? yield* value : value)
   })
 
-  return { db: beta.db, beta, alpha, actor, create, share, view, send, file, adopt }
+  const capture = (handler: string, key: string = randomUUID(), by: Actor = actor) =>
+    at(by, captureText({ installation: alpha.installation.id, handler, key, text: "Call the plumber" })).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Dispatched))
+    )
+  const handlers = (by: Actor = actor) =>
+    at(by, homeHandlers()).pipe(
+      Effect.map((items) => items.filter((item) => item.installation === alpha.installation.id))
+    )
+
+  return { db: beta.db, beta, alpha, actor, create, share, view, send, file, adopt, capture, handlers }
 })
 
 const guest = { kind: "guest", id: GuestId.make(randomUUID()), fresh: true } as const
@@ -231,6 +253,38 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
       })))
   })
 
+  describe("Home", () => {
+    it.effect("lists every handler of the active web apps with the app's origin", () =>
+      inStorage(Effect.gen(function*() {
+        const { alpha, handlers } = yield* apps
+        const listed = yield* handlers()
+
+        assert.deepStrictEqual(listed.map((item) => item.handler.id), ["note", "photo", "inbox", "entry"])
+        assert.containsSubset(listed[0], {
+          app: alpha.installation.slug,
+          name: "Alpha",
+          origin: alpha.installation.origin
+        })
+      })))
+
+    it.effect("captures text once, to a run the handler's worker receives from Home", () =>
+      inStorage(Effect.gen(function*() {
+        const { db, alpha, capture } = yield* apps
+        const key = randomUUID()
+
+        const sent = yield* capture("inbox", key)
+        assert.deepStrictEqual(yield* capture("inbox", key), sent)
+        yield* capture("note").pipe(expectFailure({ _tag: "Missing" }))
+
+        const worker = yield* installedWorker(alpha.installation, alpha.token)
+        assert.containsSubset(yield* worker.claim, {
+          intent: { id: key, source: "home", action: "capture" },
+          input: { intent: key, action: "capture", source: "home", text: "Call the plumber" }
+        })
+        assert.lengthOf(yield* db.select().from(runs).where(eq(runs.app, alpha.installation.id)), 1)
+      })))
+  })
+
   describe("authority", () => {
     it.effect("keeps a guest from making, reading or sending an intent", () =>
       inStorage(Effect.gen(function*() {
@@ -240,6 +294,15 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
         yield* create({ action: "share", subject: { text: "Hi" } }, guest).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* view(intent.id, guest).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* send(intent.id, "note", guest).pipe(expectFailure({ _tag: "Forbidden" }))
+      })))
+
+    it.effect("keeps a guest from listing handlers or capturing from Home", () =>
+      inStorage(Effect.gen(function*() {
+        const { db, alpha, capture, handlers } = yield* apps
+
+        yield* handlers(guest).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* capture("inbox", randomUUID(), guest).pipe(expectFailure({ _tag: "Forbidden" }))
+        assert.lengthOf(yield* db.select().from(runs).where(eq(runs.app, alpha.installation.id)), 0)
       })))
 
     it.effect("names the source from Core, whatever the app puts in its request", () =>

@@ -20,6 +20,7 @@ case "$1" in
     tar -cf application.tar database.dump manifest.json checksums
     age -r "$3" application.tar ;;
   verify)
+    trap 'rm -f /tmp/identity' EXIT
     cat >/tmp/identity
     test "$(age-keygen -y /tmp/identity)" = "$2" || { echo "Recipient mismatch." >&2; exit 1; }
     age -d -i /tmp/identity -o application.tar /input.age

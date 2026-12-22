@@ -14,7 +14,6 @@
     "apps/console/src/features/observability/components/SignalSkeletons.tsx": 1,
     "apps/console/src/features/observability/hooks/useSpanSelection.ts": 1,
     "apps/console/src/features/platform/components/InstallationHistory.tsx": 1,
-    "apps/console/src/features/shell/components/Navigation.tsx": 1,
     "apps/console/src/features/shell/components/SectionHeading.tsx": 1,
     "apps/console/src/features/shell/components/SidebarPreferences.tsx": 1,
     "apps/console/src/features/shell/screens/WorkspaceRoute.tsx": 1,
@@ -115,12 +114,7 @@
     "apps/console/src/components/MetricTrend.tsx": 1,
     "apps/console/src/components/RecordProperties.tsx": 2,
     "apps/console/src/components/TimelineStep.tsx": 1,
-    "apps/home/src/features/wallpapers/model/rotation.ts": 1,
-    "packages/ui/src/data-table/DataTable.tsx": 3,
-    "packages/ui/src/data-table/Toolbar.tsx": 1,
-    "packages/ui/src/lib/data-chart.ts": 1,
-    "packages/ui/src/status-distribution.tsx": 3,
-    "packages/ui/src/time-picker.tsx": 1
+    "apps/home/src/features/wallpapers/model/rotation.ts": 1
   },
   "tsdoc-export": {
     "apps/console/src/components/AiFilter.tsx": 1,

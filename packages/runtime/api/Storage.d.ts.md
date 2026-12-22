@@ -34,6 +34,19 @@ declare const UploadRejected_base: Schema.Class<UploadRejected, Schema.TaggedStr
 export declare const abort: (resource: string, id: string) => Effect.Effect<void, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
 
+## const adopt (unstable)
+
+```ts
+export declare const adopt: (resource: string, token: string, name?: string | undefined) => Effect.Effect<{
+    readonly name: string;
+    readonly mediaType: string;
+    readonly bytes: number;
+    readonly sha256: string;
+    readonly id: string & import("effect/Brand").Brand<"ObjectId">;
+    readonly version: number;
+}, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```
+
 ## const capacity (unstable)
 
 ```ts
@@ -62,6 +75,15 @@ export declare const download: (resource: string, id: string) => Effect.Effect<{
     readonly url: string;
     readonly bytes: number;
     readonly sha256: string;
+}, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+```
+
+## const handoff (unstable)
+
+```ts
+export declare const handoff: (resource: string, id: string, to: string) => Effect.Effect<{
+    readonly token: string;
+    readonly expiresAt: number;
 }, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
 

@@ -11,16 +11,20 @@ import { Button } from "@envoyos/ui/button"
 import { KeyRound } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 
 import { passwordAtom } from "../atoms/identity.ts"
-import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
 import { StatusLine } from "../components/StatusLine.tsx"
 import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "../components/TextField.tsx"
 import { type AccountHost, useCeremony } from "../hooks/useCeremony.ts"
 import { setupClosed, useSetupWindow } from "../hooks/useSetupWindow.ts"
 import type { AccountMode } from "../model/accountMode.ts"
 import { RestoreForm } from "../model/restoreForm.ts"
+
+// The codes appear only after a ceremony succeeds, so their screen loads then.
+const RecoveryCodes = lazy(() =>
+  import("../components/RecoveryCodes.tsx").then((module) => ({ default: module.RecoveryCodes }))
+)
 
 /**
  * The restore screen for the `Restore` mode. The recovery server signs no one in, so it ends on the new recovery
@@ -102,7 +106,11 @@ export function RestoreScreen({ mode, host }: {
           </Button>
         </form>
       </div>
-      <RecoveryCodes codes={codes} signInAgain onContinue={() => setCodes(undefined)} />
+      {codes && (
+        <Suspense fallback={null}>
+          <RecoveryCodes codes={codes} signInAgain onContinue={() => setCodes(undefined)} />
+        </Suspense>
+      )}
       <StatusLine status={closed ? setupClosed : status} />
     </AccessPanel>
   )

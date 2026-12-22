@@ -11,10 +11,9 @@ import { FieldLegend, FieldSet } from "@envoyos/ui/field"
 import { UserPlus } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useLayoutEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useLayoutEffect, useMemo, useState } from "react"
 
 import { passwordAtom } from "../atoms/identity.ts"
-import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
 import { StatusLine } from "../components/StatusLine.tsx"
 import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "../components/TextField.tsx"
 import { defaultWorkspaceName, WorkspaceHeader } from "../components/WorkspaceHeader.tsx"
@@ -23,6 +22,11 @@ import { setupClosed, useSetupWindow } from "../hooks/useSetupWindow.ts"
 import type { AccountMode } from "../model/accountMode.ts"
 import { continuesAuthorization, resumeTarget } from "../model/resumeTarget.ts"
 import { setupForm } from "../model/setupForm.ts"
+
+// The codes appear only after a ceremony succeeds, so their screen loads then.
+const RecoveryCodes = lazy(() =>
+  import("../components/RecoveryCodes.tsx").then((module) => ({ default: module.RecoveryCodes }))
+)
 
 const proofFragment = /^#setup=[a-zA-Z0-9_-]{43}$/
 
@@ -182,16 +186,20 @@ export function SetupScreen({ mode, host }: {
           </FieldSet>
         </form>
       </div>
-      <RecoveryCodes
-        codes={codes}
-        signInAgain={false}
-        onContinue={() => {
-          setCodes(undefined)
+      {codes && (
+        <Suspense fallback={null}>
+          <RecoveryCodes
+            codes={codes}
+            signInAgain={false}
+            onContinue={() => {
+              setCodes(undefined)
 
-          const target = resumeTarget(location.search, true)
-          if (target) host.leave(target)
-        }}
-      />
+              const target = resumeTarget(location.search, true)
+              if (target) host.leave(target)
+            }}
+          />
+        </Suspense>
+      )}
       <StatusLine status={closed ? setupClosed : status} />
     </AccessPanel>
   )

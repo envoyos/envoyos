@@ -93,6 +93,7 @@ test("owner enrollment and application sessions", async ({ browser }) => {
   })
   expect(revalidated.status()).toBe(304)
   recovery = (await page.locator("#codes").innerText()).split("\n")[0]
+  await page.getByLabel("I saved these codes").check()
   await page.locator("#continue").click()
   await expect(page).toHaveURL(profileOrigin + "/")
   await page.goto(auth + "/")
@@ -348,7 +349,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await expect(guest.locator("#secret")).toHaveValue(invite.invitation)
   expect(new URL(guest.url()).hash).toBe("")
   await guest.getByText("Accept invitation").click()
-  await expect(guest.locator("#status")).toContainText("Waiting for owner approval")
+  await expect(guest.locator("#status")).toContainText("Waiting for the owner to approve you")
   // The guest is signed in to Home but not yet admitted to the app, so its sign-in refuses with 403.
   expect((await guest.request.get(api + "/login")).status()).toBe(403)
   await guest.getByRole("button", { name: "Open Home" }).click()
@@ -552,6 +553,7 @@ test("owner storage and recovery invalidate previous sessions, grants and links"
   expect(
     (await request.post(share + "/identity/share-redeem", { headers: { origin: share }, data: { fragment } })).status()
   ).toBe(404)
+  await replacement.getByLabel("I saved these codes").check()
   await replacement.locator("#continue").click()
   await expect(replacement).toHaveURL(auth + "/")
   const restored = replacement.getByRole("listbox", { name: "Desktop shortcuts" }).getByText("Reading")
@@ -581,6 +583,19 @@ previewTest("Home signs in with a passkey", async ({ page }) => {
 
   await expect(page).toHaveURL(auth + "/")
   await expect(page.getByRole("navigation", { name: "Dock" }).getByRole("link", { name: "Journal" })).toBeVisible()
+})
+
+previewTest("gives each sign-in option a heading and a back button", async ({ page }) => {
+  await page.goto(auth + "/auth?preview=owner")
+  // Signed in, recovery is not offered.
+  await expect(page.getByRole("button", { name: /Recover access/ })).toBeHidden()
+  await page.getByRole("button", { name: /Pair a device/ }).click()
+
+  const heading = page.getByRole("heading", { level: 2, name: "Pair a device" })
+  await expect(heading).toBeFocused()
+  await page.getByRole("button", { name: "Back to sign-in options" }).click()
+  await expect(heading).toBeHidden()
+  await expect(page.getByRole("button", { name: /Pair a device/ })).toBeFocused()
 })
 
 previewTest("shows setup errors under the field", async ({ page }) => {

@@ -11,7 +11,7 @@ import { origins } from "@envoyos/react/Branding"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Fingerprint, KeyRound, Laptop, LogOut, ShieldCheck, Ticket } from "@envoyos/ui/icons"
-import { useRef, useState } from "react"
+import { lazy, Suspense, useRef, useState } from "react"
 
 import { logoutAtom, passkeyAtom } from "../atoms/identity.ts"
 import { passkeysSupported } from "../atoms/passkeys.ts"
@@ -22,12 +22,16 @@ import { ManageAccessPanel } from "../components/ManageAccessPanel.tsx"
 import { PairingPanel } from "../components/PairingPanel.tsx"
 import { PasswordForm } from "../components/PasswordForm.tsx"
 import { RecoverPanel } from "../components/RecoverPanel.tsx"
-import { RecoveryCodes } from "../components/RecoveryCodes.tsx"
 import { StatusLine } from "../components/StatusLine.tsx"
 import { type AccountHost, CeremonyContext, useCeremony } from "../hooks/useCeremony.ts"
 import type { AccessPage, AccountMode } from "../model/accountMode.ts"
 import { passwordRefused, verificationFailed } from "../model/failureCopy.ts"
 import { continuesAuthorization, resumeTarget } from "../model/resumeTarget.ts"
+
+// The codes appear only after a ceremony succeeds, so their screen loads then.
+const RecoveryCodes = lazy(() =>
+  import("../components/RecoveryCodes.tsx").then((module) => ({ default: module.RecoveryCodes }))
+)
 
 type SignInMode = Extract<AccountMode, { readonly _tag: "SignIn" | "Claim" | "Invitation" }>
 
@@ -115,7 +119,10 @@ export function SignInScreen({ mode, owner, host }: {
   function joined(id: string) {
     host.renew(true)
     setGuest(true)
-    setStatus({ text: "Waiting for owner approval. Confirm your guest ID with the owner: " + id })
+    // Console's approval form asks the owner for the last six characters of the guest ID.
+    setStatus({
+      text: "Waiting for the owner to approve you. Tell them this code: " + id.slice(-6).toUpperCase() + "."
+    })
   }
 
   function changePage(next: AccessPage | undefined) {
@@ -191,6 +198,7 @@ export function SignInScreen({ mode, owner, host }: {
             name="recover"
             icon={<KeyRound size={17} />}
             title="Recover access"
+            heading="Recover access"
             subtitle="Use a recovery code"
           >
             <RecoverPanel key={cleared} onRecovered={(result) => signedInAs(result, "Signed in.", true)} />
@@ -201,6 +209,7 @@ export function SignInScreen({ mode, owner, host }: {
             name="invite"
             icon={<Ticket size={17} />}
             title="Join a workspace"
+            heading="Join with an invitation"
             subtitle="Use a guest invitation"
           >
             <JoinPanel key={cleared + ":" + invitation} invitation={invitation} onJoined={joined} />
@@ -211,6 +220,7 @@ export function SignInScreen({ mode, owner, host }: {
             name="passkeys"
             icon={<ShieldCheck size={17} />}
             title="Manage owner access"
+            heading="Manage passkeys"
             subtitle="Password, passkeys and recovery codes"
           >
             <ManageAccessPanel
@@ -229,12 +239,17 @@ export function SignInScreen({ mode, owner, host }: {
             name="pairing"
             icon={<Laptop size={17} />}
             title="Pair a device"
+            heading="Pair a device"
             subtitle="Review device permissions"
           >
             <PairingPanel onVerified={verifiedForPairing} onReview={reviewing} />
           </AccessOption>
         </div>
-        <RecoveryCodes codes={codes} signInAgain={false} onContinue={resume} />
+        {codes && (
+          <Suspense fallback={null}>
+            <RecoveryCodes codes={codes} signInAgain={false} onContinue={resume} />
+          </Suspense>
+        )}
         <Button
           variant="ghost"
           id="logout"

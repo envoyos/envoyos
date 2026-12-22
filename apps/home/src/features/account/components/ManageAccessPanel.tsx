@@ -56,59 +56,69 @@ export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
 
   return (
     <>
-      <p>Verify your identity before changing your sign-in details.</p>
-      <PasswordForm
-        action="verify-owner"
-        label="Verify with password"
-        expect="owner"
-        fallback={passwordRefused}
-        onSignedIn={onVerified}
-      />
-      {passkeys && (
-        <Button
-          variant="secondary"
-          id="verify-owner"
-          data-mode="login"
-          disabled={busy}
-          onClick={() => run(() => passkey({ mode: "login", expect: "owner" }), verificationFailed, onVerified)}
-        >
-          <Fingerprint />Verify with passkey
-        </Button>
-      )}
-      <form
-        noValidate
-        className="grid gap-2.5 border-t border-hairline pt-3 text-left"
-        data-password="change"
-        onSubmit={(event) => submitForm(event, () => change.handleSubmit())}
-      >
-        <p>Save a new username and password to sign out other owner sessions.</p>
-        <change.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</change.Field>
-        <change.Field name="password">{(field) => <TextField field={field} {...newPasswordInput} />}</change.Field>
-        <change.Field name="repeat">{(field) => <TextField field={field} {...repeatInput} />}</change.Field>
-        <Button type="submit" variant="secondary" disabled={busy}>Save new sign-in</Button>
-      </form>
-      {passkeys && (
-        <Button
-          variant="secondary"
-          data-mode="add"
-          disabled={busy}
-          onClick={() =>
-            run(() => passkey({ mode: "add" }), verificationFailed, (result) => onChanged(result, "Signed in."))}
-        >
-          <PlusIcon />Add passkey
-        </Button>
-      )}
-      <Suspense
-        fallback={
-          <Button variant="secondary" disabled>
-            <KeyRound />Replace recovery codes
-          </Button>
-        }
-      >
-        <ReplaceRecoveryCodes
-          onReplace={() => run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes))}
+      <section className="access-group" aria-labelledby="verify-heading">
+        <h3 id="verify-heading">Confirm it’s you</h3>
+        <p>Verify your identity before changing your sign-in details.</p>
+        <PasswordForm
+          action="verify-owner"
+          label="Verify with password"
+          expect="owner"
+          primary
+          fallback={passwordRefused}
+          onSignedIn={onVerified}
         />
-      </Suspense>
+        {passkeys && (
+          <Button
+            variant="secondary"
+            id="verify-owner"
+            data-mode="login"
+            disabled={busy}
+            onClick={() => run(() => passkey({ mode: "login", expect: "owner" }), verificationFailed, onVerified)}
+          >
+            <Fingerprint />Verify with passkey
+          </Button>
+        )}
+      </section>
+      <section className="access-group" aria-labelledby="sign-in-heading">
+        <h3 id="sign-in-heading">Sign-in details</h3>
+        <form
+          noValidate
+          className="grid gap-2.5 text-left"
+          data-password="change"
+          onSubmit={(event) => submitForm(event, () => change.handleSubmit())}
+        >
+          <p>Save a new username and password to sign out other owner sessions.</p>
+          <change.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</change.Field>
+          <change.Field name="password">{(field) => <TextField field={field} {...newPasswordInput} />}</change.Field>
+          <change.Field name="repeat">{(field) => <TextField field={field} {...repeatInput} />}</change.Field>
+          <Button type="submit" variant="primary" disabled={busy}>Save new sign-in</Button>
+        </form>
+        {passkeys && (
+          <Button
+            variant="secondary"
+            data-mode="add"
+            disabled={busy}
+            onClick={() =>
+              run(() => passkey({ mode: "add" }), verificationFailed, (result) => onChanged(result, "Signed in."))}
+          >
+            <PlusIcon />Add passkey
+          </Button>
+        )}
+      </section>
+      <section className="access-group" aria-labelledby="recovery-heading">
+        <h3 id="recovery-heading">Recovery codes</h3>
+        <Suspense
+          fallback={
+            <Button variant="secondary" disabled>
+              <KeyRound />Replace recovery codes
+            </Button>
+          }
+        >
+          <ReplaceRecoveryCodes
+            onReplace={() => run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes))}
+          />
+        </Suspense>
+      </section>
     </>
   )
 }

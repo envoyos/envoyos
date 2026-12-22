@@ -10,15 +10,17 @@ import { Button } from "@envoyos/ui/button"
 import { Fingerprint } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useRef, useState } from "react"
+import { lazy, Suspense, useRef, useState } from "react"
 
 import { approveAtom, inspectAtom, passkeyAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { passwordRefused } from "../model/failureCopy.ts"
 import { PairingForm } from "../model/pairingForm.ts"
-import { PairingReview } from "./PairingReview.tsx"
 import { PasswordForm } from "./PasswordForm.tsx"
 import { submitForm, TextField } from "./TextField.tsx"
+
+// A request opens for review only after a code checks out, so the review loads then.
+const PairingReview = lazy(() => import("./PairingReview.tsx").then((module) => ({ default: module.PairingReview })))
 
 interface Review {
   readonly code: string
@@ -56,7 +58,7 @@ export function PairingPanel({ onVerified, onReview }: {
           setReview({ code, request })
           form.reset({ code: "" })
           onReview()
-          setStatus({ text: "Approve only if you requested this pairing." })
+          setStatus({ text: "Review the pairing request." })
         }
       )
     }
@@ -123,7 +125,9 @@ export function PairingPanel({ onVerified, onReview }: {
       )}
       {review && (
         <>
-          <PairingReview code={review.code} environment={location.host} request={review.request} />
+          <Suspense fallback={null}>
+            <PairingReview code={review.code} environment={location.host} request={review.request} />
+          </Suspense>
           <Button
             variant="primary"
             id="approve"

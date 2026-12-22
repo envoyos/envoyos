@@ -42,11 +42,11 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not(.access-trigger, .access-options, .remove-photo, .edit-workspace) {
+  & .access-panel button:not(.access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not(.access-trigger, .access-options, .remove-photo, .edit-workspace) svg {
+  & .access-panel button:not(.access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) svg {
     @apply size-4;
   }
 
@@ -90,7 +90,7 @@
     @apply size-11 m-0 p-0 rounded-xl shadow-none;
   }
 
-  & #account:not([hidden]) ~ #invite-options,
+  & #account:not([hidden]) ~ :is(#invite-options, #recover-options),
   & .access-panel:has(:is(#recover-options, #pairing-options)[data-open]) #logout {
     @apply hidden;
   }
@@ -115,24 +115,28 @@
     @apply block mt-0.5 text-xs font-normal text-fg-muted;
   }
 
-  & .access-option[data-open] .access-trigger {
-    @apply relative mx-0 mb-4 flex-col gap-3 px-0 pt-0 pb-1 text-lg font-semibold tracking-tight hover:bg-transparent;
+  & .access-group {
+    @apply grid gap-2.5 border-t border-hairline pt-3 first:border-0 first:pt-0;
   }
 
-  & .access-option[data-open] .access-trigger > svg:first-child {
-    @apply size-12 p-3 rounded-xl;
+  & .access-group h3 {
+    @apply text-left text-[13px] font-semibold text-ink;
   }
 
-  & .access-option[data-open] .access-trigger > svg:last-child {
-    @apply absolute start-0 top-1 size-9 rotate-180 rounded-lg p-2 rtl:rotate-0;
+  & .access-heading {
+    @apply relative mb-4 grid justify-items-center gap-3 pb-1 text-center;
   }
 
-  & .access-option[data-open] .access-trigger:hover > svg:last-child {
-    @apply bg-hover text-ink;
+  & .access-back {
+    @apply absolute start-0 top-1 min-h-9 gap-1 px-2 text-[13px] pointer-coarse:min-h-11;
   }
 
-  & .access-option[data-open] .access-trigger small {
-    @apply hidden;
+  & .access-heading > svg {
+    @apply size-12 rounded-xl bg-field p-3 text-fg shadow-hairline;
+  }
+
+  & .access-heading h2 {
+    @apply text-lg font-semibold tracking-tight text-ink outline-none;
   }
 
   & .access-option p {
@@ -198,12 +202,12 @@
   }
 
   & #codes {
-    @apply my-2 min-w-0 rounded-xl border border-hairline bg-field px-3 sm:px-4;
+    @apply my-2 min-w-0 overflow-x-auto rounded-xl border border-hairline bg-field px-3 sm:px-4;
     @apply divide-y divide-hairline font-mono text-xs leading-5 tracking-normal sm:text-[13px];
   }
 
   & #codes li {
-    @apply py-2 break-all text-balance;
+    @apply py-2 whitespace-nowrap tabular-nums;
   }
 }
 

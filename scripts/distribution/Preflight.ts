@@ -5,8 +5,8 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { compareVersions, releaseHistory } from "@envoyos/host/Manifest"
-import { Config, Effect, FileSystem, Path } from "effect"
+import { channelOf, compareVersions, releaseHistory } from "@envoyos/host/Manifest"
+import { Config, Effect, FileSystem, Option, Path } from "effect"
 
 import { publisher, ReleaseRejected } from "./Publisher.ts"
 
@@ -42,7 +42,7 @@ Effect.gen(function*() {
 
     // Beta resets change the baseline. The installed CLI still rejects divergent upgrade histories.
     if (
-      name === "beta" && version.includes("-beta.") && migrations.length === 1 &&
+      name === "beta" && Option.contains(channelOf(version), "beta") && migrations.length === 1 &&
       migrations[0].includes("_baseline:")
     ) continue
 

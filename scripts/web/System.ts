@@ -21,18 +21,20 @@ export const buildKit = Effect.tryPromise(() => build({
 // landing's chunks and their static imports count, because the browser needs them before the route renders. TanStack
 // splits route files into `?tsr-split` modules, which count as their file. Limits are compressed bytes of the document,
 // JavaScript and CSS. A landing chunk the document does not preload fails the build. Raise a limit only with a measured
-// reason. Each limit is the measured landing rounded up to the next KiB (22 December 2026; Home, Console before sign-in
-// and the catalog re-measured after the phase 14 kit fixes: the theme boot script, control-size tokens, the hold-to-
-// confirm path and status tokens). Home and Console stay above their 150 KiB and 250 KiB goals, held by React, the
-// Effect runtime with Schema, and the kit form and motion code.
+// reason. Each limit is the measured landing rounded up to the next KiB (22 December 2026, after phase 15). Phase 14's
+// kit fixes added the theme boot script, control-size tokens, the hold-to-confirm path and status tokens. Phase 15 added
+// the one shared formatter to Home and Share, the kit sidebar and toaster to Console before sign-in, and split Home's
+// recovery codes and pairing review out of `/auth`, which leaves five more shared chunks on Home `/`. Home and Console
+// stay above their 150 KiB and 250 KiB goals, held by React, the Effect runtime with Schema, and the kit form and motion
+// code.
 const landings: Record<string, ReadonlyArray<Landing>> = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/index.tsx"],
-      bytes: 514048,
-      files: 14
+      bytes: 519168,
+      files: 19
     },
     {
       route: "/auth",
@@ -43,17 +45,17 @@ const landings: Record<string, ReadonlyArray<Landing>> = {
     }
   ],
   console: [
-    { route: "before sign-in", document: "index.html", modules: [], bytes: 198656, files: 2 },
+    { route: "before sign-in", document: "index.html", modules: [], bytes: 200704, files: 2 },
     {
       route: "/",
       document: "index.html",
       modules: ["src/App.tsx", "src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 542720,
-      files: 16
+      bytes: 541696,
+      files: 13
     }
   ],
-  share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 231424, files: 3 }],
-  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 309248 }]
+  share: [{ route: "/", document: "index.html", modules: ["src/client.tsx"], bytes: 233472, files: 2 }],
+  uikit: [{ route: "/", document: "index.html", modules: [], bytes: 290816 }]
 }
 
 // Each document preloads the union of its landings' modules. Console's signed-out visitor fetches the signed-in shell it

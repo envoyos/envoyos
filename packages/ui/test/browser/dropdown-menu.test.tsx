@@ -35,7 +35,7 @@ describe("DropdownMenuTrigger", () => {
   it("keeps the open accent trigger readable", async () => {
     await act(async () =>
       mount(document.createElement("div")).render(
-        <DropdownMenu presentation="popup">
+        <DropdownMenu presentation="popover">
           <DropdownMenuTrigger variant="accent">Sort</DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem>Newest first</DropdownMenuItem>

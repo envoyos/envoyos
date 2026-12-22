@@ -80,6 +80,11 @@
       "types": "./dist/Installation.d.ts",
       "default": "./dist/Installation.js"
     },
+    "./References": {
+      "workspace-source": "./src/References.ts",
+      "types": "./dist/References.d.ts",
+      "default": "./dist/References.js"
+    },
     "./Resource": {
       "workspace-source": "./src/Resource.ts",
       "types": "./dist/Resource.d.ts",

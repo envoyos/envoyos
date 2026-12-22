@@ -81,6 +81,12 @@
       "types": "./dist/Processing.d.ts",
       "default": "./dist/Processing.js"
     },
+    "./References": {
+      "browser": null,
+      "workspace-source": "./src/References.ts",
+      "types": "./dist/References.d.ts",
+      "default": "./dist/References.js"
+    },
     "./Search": {
       "browser": null,
       "workspace-source": "./src/Search.ts",

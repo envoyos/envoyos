@@ -11,7 +11,7 @@ import { Digest } from "effect/crypto"
 
 import { capability } from "./Capability.ts"
 import { Publication } from "./Events.ts"
-import { applicationId, displayName, operationName, Uuid } from "./Identifiers.ts"
+import { applicationId, displayName, operationName, RunId, Uuid } from "./Identifiers.ts"
 import { type Declaration, make as job } from "./Jobs.ts"
 import { resourceName } from "./Resource.ts"
 
@@ -189,6 +189,84 @@ export const current = (
   (provides ?? [])
     .filter((item) => item.name === name && item.audiences.includes(audience) && !item.deprecated)
     .reduce<Provided | undefined>((best, item) => (best && best.version > item.version ? best : item), undefined)
+
+/**
+ * The resource of an `apps.call` request: the provider's manifest id, the operation name and its version, as
+ * `<provider>/<name>@<version>`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const CallTarget = Schema.String.check(
+  Schema.isPattern(/^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\/[a-z][a-z0-9_]{0,47}@[1-9][0-9]{0,9}$/)
+)
+
+/**
+ * Formats the `apps.call` resource for one version of a provider's operation.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const callTarget = (provider: string, operation: typeof OperationVersion.Type): string =>
+  provider + "/" + versioned(operation)
+
+/**
+ * The payload of an `apps.call` request. `call` submits the provider's operation once per `key` and waits up to
+ * `waitMs` milliseconds, 25 seconds at most and by default, for it to end. `inspect` reads a run this app started
+ * and `cancel` stops it. Core prefixes the key with the calling installation, so two apps never share a run.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AppCall = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literal("call"),
+    key: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,119}$/)),
+    input: Schema.JsonObject,
+    waitMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 25000 })))
+  }),
+  Schema.Struct({ action: Schema.Literals(["inspect", "cancel"]), run: RunId })
+])
+
+/**
+ * A decoded `apps.call` payload.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type AppCall = typeof AppCall.Type
+
+/**
+ * Where a called operation stands. `waiting_approval` waits for the owner, and `running` covers every queued, retrying
+ * or executing state.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AppCallStatus = Schema.Literals(["running", "waiting_approval", "succeeded", "failed", "cancelled"])
+
+/**
+ * The answer to an `apps.call` request. `output` is present only once the run succeeded and Core confirmed the grant
+ * still stands, and it matches the operation's output schema. A refused call answers a `ServiceError` reason instead:
+ * `Denied` without a grant, `Missing` for an unknown provider, operation or run, `Conflict` for a changed version or
+ * a reused key, `Limited` while the provider is busy and `Unavailable` otherwise.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AppCallReply = Schema.Struct({
+  run: RunId,
+  status: AppCallStatus,
+  output: Schema.optionalKey(Schema.JsonObject)
+})
+
+/**
+ * A decoded `apps.call` answer.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type AppCallReply = typeof AppCallReply.Type
 
 const sorted = (value: Schema.Json): Schema.Json => {
   if (Array.isArray(value)) return value.map(sorted)

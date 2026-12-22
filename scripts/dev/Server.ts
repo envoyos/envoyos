@@ -146,7 +146,7 @@ export const enroll = Effect.fn("Dev.enroll")(function*(
 export const startServer = Effect.fn("Dev.startServer")(function*(
   { project, config, settings }: Checkout,
   environment: Record<string, string>,
-  { connected, valkey }: { connected: boolean; valkey: boolean },
+  { connected, valkey, authority }: { connected: boolean; valkey: boolean; authority?: string | undefined },
   { bind, upstream }: { bind: string; upstream: string }
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -176,6 +176,7 @@ export const startServer = Effect.fn("Dev.startServer")(function*(
     S3_PORT: settings.S3_PORT,
     S3_SECRET: settings.S3_SECRET,
     CACHE_PROVIDER: valkey ? "valkey" : "memory",
+    ...authority && { NODE_EXTRA_CA_CERTS: authority },
     ...valkey && { VALKEY_PORT: settings.VALKEY_PORT, VALKEY_PASSWORD: settings.VALKEY_PASSWORD }
   }
   yield* Console.log("Watching the EnvoyOS server and imported workspace sources on " + bind + ":" + env.PORT)

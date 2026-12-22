@@ -5,7 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { docker } from "@envoyos/host/Docker"
-import { Console, Effect, FileSystem, Stream } from "effect"
+import { Console, Effect, FileSystem, Path, Stream } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -95,7 +95,11 @@ const compose = Effect.fn("Dev.compose")(function*(
   }
 
   yield* run(["up", "--wait", "--remove-orphans"])
-  const watch = yield* startServer(checkout, environment, { connected, valkey }, api)
+  // Core calls local apps on their edge origins, such as reference resolution, so it trusts the edge's local authority.
+  const authority = ".envoyos/apps-root.crt"
+  if (apps.length) yield* docker(["cp", project + "-edge-1:/data/caddy/pki/authorities/local/root.crt", authority])
+  const trusted = apps.length ? (yield* Path.Path).resolve(authority) : undefined
+  const watch = yield* startServer(checkout, environment, { connected, valkey, authority: trusted }, api)
 
   if (apps.length) {
     yield* Effect.forEach(apps, (app) => prepare(project, app), { discard: true })
@@ -104,9 +108,8 @@ const compose = Effect.fn("Dev.compose")(function*(
       Effect.tapError(() => checkStartup(project, apps))
     )
 
-    yield* docker(["cp", project + "-edge-1:/data/caddy/pki/authorities/local/root.crt", ".envoyos/apps-root.crt"])
     yield* Console.log(
-      "Local HTTPS certificate authority: .envoyos/apps-root.crt\nSet up at https://os.localhost:" +
+      "Local HTTPS certificate authority: " + authority + "\nSet up at https://os.localhost:" +
         settings.HTTPS_PORT +
         "/ within 10 minutes of first startup. To reopen, run pnpm dev setup."
     )

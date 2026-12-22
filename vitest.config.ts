@@ -35,7 +35,9 @@ export default defineConfig({
         extends: true as const,
         plugins: [tailwindcss()],
         resolve: { conditions: ["workspace-source", "browser", "module", "development|production"] },
-        optimizeDeps: { entries: ["packages/ui/test/browser/**/*.test.tsx"] },
+        // Crawling every kit source up front bundles all their dependencies before the first test, so a test that
+        // imports a component no other test used doesn't make Vite re-optimize and reload mid-run.
+        optimizeDeps: { entries: ["packages/ui/test/browser/**/*.test.tsx", "packages/ui/src/**/*.tsx"] },
         test: {
           name: "ui-browser",
           include: ["packages/ui/test/browser/**/*.test.tsx"],

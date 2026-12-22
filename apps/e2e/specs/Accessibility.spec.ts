@@ -63,16 +63,21 @@ async function violations(page: Page) {
 // Moves to `path` the way a link in the app does, without reloading. A reload would rebuild the preview, which costs
 // about 20 times more than the route change, and the preview world stays the same in this tab either way.
 async function visit(page: Page, path: string) {
-  await page.locator("main").waitFor()
   const [before, title] = await page.evaluate(() => [location.pathname, document.title])
   if (path === before) return
 
-  await page.evaluate((path) => {
+  // The app handles links inside its own tree only, and `main` can be swapped out mid-render, so the click happens in
+  // the same browser step that finds `main`, retried until it exists.
+  await page.waitForFunction((path) => {
+    const main = document.querySelector("main")
+    if (!main) return false
+
     const link = document.createElement("a")
     link.href = path
-    document.querySelector("main")!.append(link)
+    main.append(link)
     link.click()
     link.remove()
+    return true
   }, path)
   // The URL changes before the route's code loads, and the old screen stays until then. Each page sets its own title
   // once it renders, so the title says the new page is on screen.
@@ -94,6 +99,8 @@ for (const theme of themes) {
           const paths = (chosen.length ? chosen : consolePages).filter((_, index) => index % shards === shard)
           const found: Array<string> = []
           await page.goto(consoleOrigin + "/?preview=household")
+          // The first move compares titles, so the starting page must have rendered and set its own.
+          await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible()
           for (const path of paths) {
             await visit(page, path)
             found.push(...await violations(page))

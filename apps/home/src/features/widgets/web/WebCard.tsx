@@ -3,21 +3,36 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { controls } from "@envoyos/protocol/Wallpaper"
+import type { Manifest } from "@envoyos/protocol/Wallpaper"
 import { Button } from "@envoyos/ui/button"
 import { Boxes } from "@envoyos/ui/icons"
 import { useTheme } from "@envoyos/ui/theme"
-import { lazy, Suspense, useMemo, useState } from "react"
+import { type ComponentProps, lazy, Suspense, useState } from "react"
 
 import { useSuspended } from "../../wallpapers/hooks/useSuspended.ts"
 import type { useWebWidgets } from "./useWebWidgets.ts"
 
+type Saved = { readonly fields: Manifest["settings"]; readonly saved: Readonly<Record<string, string>> }
+
+// The manifest rules load with the player and the controls, so the desktop's first paint does not carry them.
 const PackagePlayer = lazy(() =>
-  import("../../wallpapers/web/WebWallpaper.tsx").then((module) => ({ default: module.WebWallpaper }))
+  Promise.all([import("../../wallpapers/web/WebWallpaper.tsx"), import("@envoyos/protocol/Wallpaper")]).then((
+    [player, wallpaper]
+  ) => ({
+    default: ({ fields, saved, ...props }: Omit<ComponentProps<typeof player.WebWallpaper>, "settings"> & Saved) => (
+      <player.WebWallpaper {...props} settings={wallpaper.controls(fields, saved)} />
+    )
+  }))
 )
 
 const PackageControls = lazy(() =>
-  import("../../wallpapers/web/Properties.tsx").then((module) => ({ default: module.PackageControls }))
+  Promise.all([import("../../wallpapers/web/Properties.tsx"), import("@envoyos/protocol/Wallpaper")]).then((
+    [properties, wallpaper]
+  ) => ({
+    default: (
+      { saved, ...props }: Omit<ComponentProps<typeof properties.PackageControls>, "values"> & Pick<Saved, "saved">
+    ) => <properties.PackageControls {...props} values={wallpaper.controls(props.fields, saved)} />
+  }))
 )
 
 interface Props {
@@ -47,7 +62,7 @@ export function WebSettings({ library, id, settings, save }: Props) {
       <Suspense fallback={<p>Loading controls…</p>}>
         <PackageControls
           fields={fields}
-          values={controls(fields, settings)}
+          saved={settings}
           save={(key, value) => save({ ...settings, [key]: String(value) })}
         />
       </Suspense>
@@ -61,7 +76,6 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
   const [failed, fail] = useState(false)
   const { resolved } = useTheme()
   const paused = useSuspended()
-  const values = useMemo(() => controls(item?.manifest.settings, settings), [item, settings])
 
   if (!item) {
     return <p className="text-xs">{library.ready ? "Package unavailable on this device." : "Opening widget…"}</p>
@@ -102,7 +116,8 @@ export function WebCard({ library, id, instance, size, settings, sample, active 
         files={item.files}
         entry={item.manifest.entry}
         images={[]}
-        settings={values}
+        fields={item.manifest.settings}
+        saved={settings}
         paused={paused}
         fps={24}
         speed={100}

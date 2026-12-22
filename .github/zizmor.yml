@@ -1,0 +1,5 @@
+rules:
+  # Dependabot waits as long as pnpm's minimumReleaseAge (one day).
+  dependabot-cooldown:
+    config:
+      days: 1

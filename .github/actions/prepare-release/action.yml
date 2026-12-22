@@ -14,7 +14,7 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
       shell: bash
-      run: |
+      run: | # zizmor: ignore[github-env] -- CHANNEL and VERSION come from Prepare.ts on the release commit
         set -euo pipefail
         mkdir -p "$RELEASE_DIR/previous"
         gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
@@ -55,7 +55,7 @@ runs:
         gh api "repos/$TAP/branches/main" --silent
     - name: Install the pinned Bun compiler
       shell: bash
-      run: |
+      run: | # zizmor: ignore[github-env] -- appends a fixed path under RUNNER_TEMP
         set -euo pipefail
         curl -fsSL --retry 3 https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.4.tgz -o "$RUNNER_TEMP/bun.tgz"
         [[ "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | openssl base64 -A)" == "CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==" ]]

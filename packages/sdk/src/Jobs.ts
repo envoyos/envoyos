@@ -302,6 +302,7 @@ export const Command = Schema.Struct({
         "telegram.commands",
         "intelligence.use",
         "storage.objects.read",
+        "storage.objects.list",
         "storage.objects.write",
         "storage.objects.reserve",
         "storage.objects.publish",

@@ -25,9 +25,13 @@ export class ProjectionError extends Schema.TaggedError<ProjectionError>()("Proj
   reason: Schema.Literals(["UnavailableProvider"])
 }) {}
 
+// The Console's run views list every application's runs and approvals, and it listens only on the system stream.
+const systemViews: ReadonlyArray<string> = ["run", "approval"]
+
 /**
  * Loads the source before the delivery transaction opens, so no provider read runs inside it. The per-document lock
- * and revision guard in `write` keep a row loaded before a concurrent delete from bringing the document back.
+ * and revision guard in `write` keep a row loaded before a concurrent delete from bringing the document back. The
+ * `live` consumer also publishes an application's run and approval hints under the `system` tag.
  *
  * @stability unstable
  * @category operations
@@ -60,14 +64,21 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
     Effect.as("completed" as const)
   )
 
-  const notify: Consumer = ({ event }) =>
-    live.publish({
+  const notify: Consumer = ({ event }) => {
+    const hint = {
       app: event.app,
       resource: event.resource,
       id: event.resourceId,
       name: event.name,
       revision: event.revision
-    }).pipe(Effect.as("completed" as const))
+    }
+    const hints = event.app !== "system" && systemViews.includes(event.resource)
+      ? [hint, { ...hint, app: "system" }]
+      : [hint]
+
+    return Effect.forEach(hints, (each) => live.publish(each), { discard: true }).pipe(Effect.as("completed" as const))
+  }
+
   return new Map<string, Consumer>([
     ["search", project],
     ["search.rebuild", project],

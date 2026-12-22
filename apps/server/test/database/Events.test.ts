@@ -267,6 +267,37 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       }).pipe(Effect.scoped, Effect.provide(runtime))
     }))
 
+  it.effect("publishes an application's run hints under the system tag too", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* undelivered
+        yield* db.insert(owner).values({ id: actor }).onConflictDoNothing()
+
+        const hints: Array<{ readonly app: string; readonly resource: string; readonly id: string }> = []
+        const live = consumers([app], {
+          publish: (hint) =>
+            Effect.sync(() => {
+              hints.push(hint)
+            })
+        }).get("live")!
+        const run = yield* submit({
+          app,
+          owner: actor,
+          job: "report.generate",
+          key: randomUUID(),
+          input: { resourceId: randomUUID() }
+        })
+
+        yield* deliver("live", live)
+
+        const published = hints.filter((hint) => hint.resource === "run" && hint.id === run.id)
+        assert.deepStrictEqual(published.map((hint) => hint.app), [app, "system"])
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("delivers a payload to prefix subscribers only", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

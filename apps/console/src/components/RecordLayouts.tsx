@@ -10,11 +10,11 @@ import { RowActions } from "../features/intelligence/components/RowActions.tsx"
 import { ApplicationIdentity } from "../features/platform/components/ApplicationIdentity.tsx"
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 import { ApplicationRow } from "../features/platform/model/application.ts"
+import { pageDefinitions } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type DisplayRecord, keyedRows, keyOf, recordName, state, title } from "../lib/displayRecord.ts"
 import { humanize } from "../lib/humanize.ts"
-import { collectionOnly } from "../lib/routeView.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
 import { AppLink, RecordId } from "./RecordLinks.tsx"
@@ -198,7 +198,7 @@ export function RecordLayouts(
     const name = recordName(view.page, row)
     return <span className="text-[13px] font-medium" title={name !== title(row) ? title(row) : undefined}>{name}</span>
   }
-  const inline = view.page === "applications" || collectionOnly.has(view.page)
+  const inline = view.page === "applications" || pageDefinitions[view.page].records === false
   const menu = ["agents", "mcp", "budgets", "models", "providers", "guests", "shares", "notifications"].includes(
     view.page
   )

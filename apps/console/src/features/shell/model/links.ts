@@ -4,56 +4,36 @@
  * @since 0.0.1
  */
 import type { View } from "../../../lib/routeView.ts"
-import type { Page } from "./pages.ts"
-import { sectionOf } from "./sidebar.ts"
-
-const detailRoutes = new Set<Page>([
-  "deployments",
-  "machines",
-  "runs",
-  "workflows",
-  "schedules",
-  "agent-runs",
-  "storage",
-  "accounts",
-  "bindings",
-  "devices",
-  "webhooks",
-  "applications"
-])
+import { type Page, pageDefinitions } from "./pages.ts"
 
 /** @internal */
 export function linksFor(view: View, params: URLSearchParams, scenario: string | null) {
   const { page, since, mode } = view
+  const from = pageDefinitions[page]
   return function href(target: Page, record = "", before = target === page ? view.before : "") {
+    const to = pageDefinitions[target]
     const query = new URLSearchParams({ since })
     if (scenario) query.set("preview", scenario)
     if (before) query.set("before", before)
-    if (target === "inbox" && before && view.inbox === "unread") query.set("folder", "unread")
+    if (to.views && before && view.inbox === "unread") query.set("folder", "unread")
 
-    const group = sectionOf(target)[0]
-    if (group === "Observability" && page === "applications" && view.id) query.set("app", view.id)
-    if (group === "Observability" && sectionOf(page)[0] === group) {
+    if (to.apps === "telemetry" && from.appRecord && view.id) query.set("app", view.id)
+    if (to.apps === "telemetry" && from.apps === "telemetry") {
       const app = view.app ?? params.get("app")
       if (app) query.set("app", app)
     }
-    if (
-      target !== page && (target === "usage" || target === "budgets") && (page === "usage" || page === "budgets") &&
-      view.app
-    ) {
+    if (to.apps === "intelligence" && from.apps === "intelligence" && target !== page && view.app) {
       query.set("app", view.app)
     }
-    if (target === "logs" && page === "logs") {
-      for (const key of ["q", "level", "trace"]) {
+    if (target === page) {
+      for (const key of from.keep ?? []) {
         const value = key === "level" ? view.level ?? params.get(key) : params.get(key)
         if (value) query.set(key, value)
       }
     }
-    if (target === "traces") query.set("mode", mode)
-    if (record && (detailRoutes.has(target) || target === "traces")) {
-      return "/" + target + "/" + encodeURIComponent(record) + "?" + query
-    }
+    if (to.signals === "traces") query.set("mode", mode)
+    if (record && to.recordPath) return "/" + target + "/" + encodeURIComponent(record) + "?" + query
     if (record) query.set("id", record)
-    return (target === "overview" ? "/" : "/" + target) + "?" + query
+    return (to.path ?? "/" + target) + "?" + query
   }
 }

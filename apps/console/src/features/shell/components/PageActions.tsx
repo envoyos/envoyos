@@ -5,6 +5,7 @@ import { RefreshCwIcon, Search } from "@envoyos/ui/icons"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { windows } from "../../../lib/routeView.ts"
 import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
+import { pageDefinitions } from "../model/pages.ts"
 
 /** @internal */
 export function PageActions({ collapsed, search, refresh, update }: {
@@ -15,12 +16,11 @@ export function PageActions({ collapsed, search, refresh, update }: {
 }) {
   const { view } = useScreen()
   const { page, id, since } = view
+  const { signals, timeRange } = pageDefinitions[page]
   return (
     <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
-      {!id && ["traces", "logs", "metrics", "errors"].includes(page) && (
-        <TraceFilters view={view} traces={page === "traces"} update={update} />
-      )}
-      {["overview", "metrics", "logs", "errors", "database", "traces", "infrastructure"].includes(page) && (
+      {!id && signals && <TraceFilters view={view} traces={signals === "traces"} update={update} />}
+      {timeRange && (
         <ViewMenu
           label="Time range"
           value={since}

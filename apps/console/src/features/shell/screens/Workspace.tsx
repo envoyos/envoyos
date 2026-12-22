@@ -28,10 +28,9 @@ import { PageActions } from "../components/PageActions.tsx"
 import { SectionHeading } from "../components/SectionHeading.tsx"
 import { SectionTabs } from "../components/SectionTabs.tsx"
 import { useSidebar } from "../hooks/useSidebar.ts"
-import { descriptions } from "../model/descriptions.ts"
 import { favorite } from "../model/favorites.ts"
 import { linksFor } from "../model/links.ts"
-import { pages } from "../model/pages.ts"
+import { pageDefinitions, pages } from "../model/pages.ts"
 import { parentOf, sectionOf, settingsPages, workspaceArea, workspaceLinks } from "../model/sidebar.ts"
 
 // Same-origin links the shell routes itself. Hash links, new tabs and downloads stay with the browser.
@@ -115,14 +114,15 @@ export function Workspace(
 
   useEffect(() => {
     const brand = installation?.apps.console
-    const description = page === "overview"
-      ? brand?.seoDescription ?? brand?.description ?? descriptions[page]
-      : descriptions[page]
-    document.title = page === "overview"
+    const definition = pageDefinitions[page]
+    const description = definition.title === "brand"
+      ? brand?.seoDescription ?? brand?.description ?? definition.description
+      : definition.description
+    document.title = definition.title === "brand"
       ? brand?.seoTitle ?? name
       : detailRoute && route?.title
       ? route.title
-      : page === "settings"
+      : definition.title === "area"
       ? sectionTitle
       : name
     document.querySelector("meta[name=\"description\"]")?.setAttribute("content", description)

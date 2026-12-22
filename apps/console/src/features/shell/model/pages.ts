@@ -3,86 +3,31 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as Icons from "@envoyos/ui/icons"
+import { accessPages } from "../../access/model/pages.ts"
+import { activityPages } from "../../activity/model/pages.ts"
+import { connectionsPages } from "../../connections/model/pages.ts"
+import { dataPages } from "../../data/model/pages.ts"
+import { executionPages } from "../../execution/model/pages.ts"
+import { homePages } from "../../home/model/pages.ts"
+import { intelligencePages } from "../../intelligence/model/pages.ts"
+import { observabilityPages } from "../../observability/model/pages.ts"
+import { platformPages } from "../../platform/model/pages.ts"
+import { settingsPages as workspacePages } from "../../settings/model/pages.ts"
+import { type PageDefinition, sections } from "./pageDefinition.ts"
 
-/**
- * Routes grouped by the work they support.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export const groups = [
-  ["Console", [
-    ["overview", "Overview", Icons.HouseIcon],
-    ["activity", "Activity", Icons.ActivityIcon]
-  ]],
-  ["Applications", [
-    ["applications", "Applications", Icons.LayoutGridIcon],
-    ["deployments", "Deployments", Icons.RocketIcon],
-    ["machines", "Machines", Icons.MonitorIcon],
-    ["infrastructure", "Resources", Icons.GaugeIcon]
-  ]],
-  ["Automations", [
-    ["automations", "Automations", Icons.ZapIcon],
-    ["workflows", "Workflows", Icons.Workflow],
-    ["runs", "Runs", Icons.PlayIcon],
-    ["schedules", "Schedules", Icons.CalendarIcon],
-    ["queues", "Queues", Icons.LayersIcon],
-    ["events", "Events", Icons.ZapIcon]
-  ]],
-  ["Inbox", [
-    ["inbox", "Inbox", Icons.InboxIcon],
-    ["approvals", "Approvals", Icons.CircleCheckIcon]
-  ]],
-  ["Data", [
-    ["database", "PostgreSQL", Icons.DatabaseIcon],
-    ["storage", "Storage", Icons.HardDriveIcon],
-    ["uploads", "Uploads", Icons.UploadIcon],
-    ["cache", "Cache", Icons.LayersIcon],
-    ["search", "Search index", Icons.Search],
-    ["backups", "Backups", Icons.ArchiveIcon],
-    ["retention", "Retention", Icons.HistoryIcon]
-  ]],
-  ["Intelligence", [
-    ["usage", "Usage", Icons.ChartLineIcon],
-    ["models", "Profiles", Icons.Boxes],
-    ["providers", "Providers", Icons.PlugIcon],
-    ["ai-access", "Model access", Icons.LinkIcon],
-    ["agents", "Agents", Icons.OrbitIcon],
-    ["agent-runs", "Agent runs", Icons.HistoryIcon],
-    ["budgets", "Budgets", Icons.WalletIcon],
-    ["mcp", "MCP", Icons.PlugIcon]
-  ]],
-  ["Connections", [
-    ["accounts", "Accounts", Icons.UserRound],
-    ["bindings", "App access", Icons.LinkIcon],
-    ["integrations", "Tools", Icons.PuzzleIcon],
-    ["executions", "Requests", Icons.SendIcon],
-    ["webhooks", "Webhooks", Icons.GlobeIcon]
-  ]],
-  ["Observability", [
-    ["logs", "Logs", Icons.TerminalIcon],
-    ["traces", "Traces", Icons.GitMergeIcon],
-    ["metrics", "Metrics", Icons.ChartSplineIcon],
-    ["errors", "Errors", Icons.CircleAlert]
-  ]],
-  ["Access", [
-    ["guests", "Members", Icons.UsersIcon],
-    ["shares", "Sharing", Icons.Share2Icon],
-    ["sessions", "Sessions", Icons.Fingerprint],
-    ["devices", "Devices", Icons.Laptop],
-    ["credentials", "Credentials", Icons.KeyRound]
-  ]],
-  ["Workspace", [
-    ["settings", "General", Icons.SettingsIcon],
-    ["notifications", "Notifications", Icons.BellIcon]
-  ]],
-  ["System", [
-    ["audit", "Audit log", Icons.ShieldCheck],
-    ["services", "Services", Icons.HardDriveIcon],
-    ["updates", "Updates", Icons.DownloadIcon]
-  ]]
-] as const
+// Insertion order is the order of pages inside each section.
+const definitions = {
+  ...homePages,
+  ...activityPages,
+  ...platformPages,
+  ...executionPages,
+  ...dataPages,
+  ...intelligencePages,
+  ...connectionsPages,
+  ...observabilityPages,
+  ...accessPages,
+  ...workspacePages
+}
 
 /**
  * Registered console pages.
@@ -90,7 +35,36 @@ export const groups = [
  * @category models
  * @since 0.0.1
  */
-export type Page = typeof groups[number][1][number][0]
+export type Page = keyof typeof definitions
+
+/**
+ * Every page's definition, by key.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export const pageDefinitions: { readonly [K in Page]: PageDefinition<Page> } = definitions
+
+type Entry = readonly [Page, string, PageDefinition["icon"]]
+
+const keys = Object.keys(definitions) as Array<Page>
+
+/**
+ * Routes grouped by the work they support.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export const groups = sections.map((section) =>
+  [
+    section,
+    keys.filter((key) => pageDefinitions[key].section === section).map((key): Entry => [
+      key,
+      pageDefinitions[key].label,
+      pageDefinitions[key].icon
+    ])
+  ] as const
+)
 
 /**
  * Flat list for the command palette.
@@ -98,4 +72,4 @@ export type Page = typeof groups[number][1][number][0]
  * @category navigation
  * @since 0.0.1
  */
-export const pages = groups.flatMap(([, items]): ReadonlyArray<typeof groups[number][1][number]> => items)
+export const pages = groups.flatMap(([, items]) => items)

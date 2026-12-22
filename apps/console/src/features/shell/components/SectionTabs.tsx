@@ -6,7 +6,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from "react"
 
 import type { Screen } from "../../../providers/ScreenContext.tsx"
-import type { Page } from "../model/pages.ts"
+import { type Page, pageDefinitions } from "../model/pages.ts"
 import { pageInfo, sectionOf, settingsPages } from "../model/sidebar.ts"
 
 const ModelSetup = lazy(() =>
@@ -50,6 +50,9 @@ function Links({ label, tabs, compact = false }: {
   )
 }
 
+// A view's own action beside its secondary tabs.
+const viewActions: Partial<Record<Page, typeof ModelSetup>> = { models: ModelSetup }
+
 /** @internal */
 export function SectionTabs({ page, href, params }: {
   page: Page
@@ -59,51 +62,41 @@ export function SectionTabs({ page, href, params }: {
   const [section, group] = sectionOf(page)
   if (settingsPages.has(page) || section === "Console") return null
   const link = (key: Page) => href(key, "", "")
-  const folder = params.get("folder")
-
-  if (section === "Inbox") {
-    const inbox = page === "inbox"
-    return (
-      <Links
-        label="Inbox views"
-        tabs={[
-          ["All", link("inbox"), inbox && folder !== "unread"],
-          ["Unread", link("inbox") + "&folder=unread", inbox && folder === "unread"],
-          ["Approvals", link("approvals"), !inbox]
-        ]}
-      />
-    )
-  }
-
-  const main = page === "ai-access" ? "models" : page === "agent-runs" ? "agents" : page
-  const secondary: Array<Page> = main === "models"
-    ? ["models", "ai-access"]
-    : main === "agents"
-    ? ["agents", "agent-runs"]
-    : []
+  const folder = params.get("folder") ?? ""
+  const main = pageDefinitions[page].tab ?? page
   const tabs: Array<Tab> = []
   for (const [key, name] of group) {
-    if (key === "ai-access" || key === "agent-runs") continue
-    tabs.push([name, link(key), main === key])
+    const { tab, views } = pageDefinitions[key]
+    if (tab) continue
+    if (!views) {
+      tabs.push([name, link(key), main === key])
+      continue
+    }
+    const open = views.some(([, value]) => value === folder) ? folder : ""
+    for (const [label, value] of views) {
+      tabs.push([label, link(key) + (value && "&folder=" + value), key === page && open === value])
+    }
   }
+  const secondary = group.flatMap(([key]) => pageDefinitions[key].tab === main ? [key] : [])
+  const Action = viewActions[page]
 
   return (
     <>
-      <Links label={section + " pages"} tabs={tabs} />
+      <Links label={section === "Inbox" ? "Inbox views" : section + " pages"} tabs={tabs} />
       {!!secondary.length && (
         <div className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 md:mx-[22px]">
           <Links
             label={pageInfo(main)[1] + " views"}
             compact
-            tabs={secondary.map((key): Tab => [
+            tabs={[main, ...secondary].map((key): Tab => [
               key === main ? "All " + pageInfo(key)[1].toLowerCase() : pageInfo(key)[1],
               link(key),
-              page === key
+              key === page
             ])}
           />
-          {page === "models" && (
+          {Action && (
             <Suspense fallback={null}>
-              <ModelSetup />
+              <Action />
             </Suspense>
           )}
         </div>

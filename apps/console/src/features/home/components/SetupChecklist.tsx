@@ -31,6 +31,7 @@ export function SetupChecklist() {
     {
       title: "Check services",
       page: "services",
+      optional: false,
       pending: services._tag === "Initial",
       ready: services._tag === "Success" && services.value.length > 0 && !problems.length,
       detail: services._tag !== "Success" || !services.value.length ?
@@ -42,6 +43,7 @@ export function SetupChecklist() {
     {
       title: "Verify recovery",
       page: "backups",
+      optional: false,
       pending: backups._tag === "Initial",
       ready: external.length > 0 && !pending,
       detail: backups._tag !== "Success" ?
@@ -55,6 +57,8 @@ export function SetupChecklist() {
     {
       title: "Review installed apps",
       page: "applications",
+      // An app that is not ready yet is a suggestion, not a problem.
+      optional: true,
       pending: apps._tag === "Initial",
       ready: ready.length > 0 && ready.length === installed.length,
       detail: apps._tag === "Failure"
@@ -80,7 +84,7 @@ export function SetupChecklist() {
       />
       <ul className="grid divide-y divide-hairline border-t border-hairline @min-[720px]:grid-cols-3 @min-[720px]:divide-x @min-[720px]:divide-y-0">
         {checks.map((check) => {
-          const kind = check.ready ? "success" : check.page === "applications" ? "neutral" : "warning"
+          const kind = check.ready ? "success" : check.optional ? "neutral" : "warning"
           return (
             <li key={check.page} className="grid">
               <Skeleton loading={check.pending} label={check.title} className="grid [&>[skullet-pane]]:h-full">

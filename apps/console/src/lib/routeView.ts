@@ -7,7 +7,7 @@ import { application, traceId } from "@envoyos/protocol/Telemetry"
 import { installation } from "@envoyos/react/Branding"
 import { Option, Schema } from "effect"
 
-import { type Page, pages } from "../features/shell/model/pages.ts"
+import { type Page, pageDefinitions } from "../features/shell/model/pages.ts"
 
 /**
  * Scope window and cursor to the current route.
@@ -47,39 +47,6 @@ export function windowOf(since: unknown): View["since"] {
   return windows.find((value) => value === since) ?? installation?.defaults?.timeRange ?? "1h"
 }
 
-/**
- * Pages whose rows open no record of their own, so `?id=` selects nothing.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export const collectionOnly = new Set<Page>([
-  "automations",
-  "inbox",
-  "activity",
-  "infrastructure",
-  "database",
-  "metrics",
-  "errors",
-  "cache",
-  "search",
-  "retention",
-  "guests",
-  "sessions",
-  "credentials",
-  "notifications",
-  "settings",
-  "services",
-  "updates",
-  "providers",
-  "ai-access",
-  "models",
-  "agents",
-  "mcp",
-  "usage",
-  "budgets"
-])
-
 const decodeRecord = Option.liftThrowable(decodeURIComponent)
 
 /**
@@ -92,7 +59,8 @@ export function parseRoute(current: string, page: Page) {
   const url = new URL(current, location.origin)
   const params = url.searchParams
   const record = url.pathname.split("/")[2]
-  const [, name, Icon] = pages.find(([key]) => key === page)!
+  const definition = pageDefinitions[page]
+  const reads = (name: "area" | "level" | "trace") => definition.params?.includes(name) ?? false
   const since = windowOf(params.get("since"))
   const id = record
     ? Option.getOrElse(decodeRecord(record), () => record)
@@ -101,27 +69,26 @@ export function parseRoute(current: string, page: Page) {
   const apps = [...new Set(params.get("app")?.split(","))]
   const trace = params.get("trace")
   const level = params.get("level") ?? (trace || record || id ? undefined : installation?.defaults?.logLevel)
-  const appFilter = page === "traces" || page === "logs" || page === "metrics" || page === "errors" ||
-    ((page === "usage" || page === "budgets") && apps.length === 1)
+  // An intelligence page filters by one app, which may be an installation ID.
+  const single = definition.apps === "intelligence"
   const area = params.get("area")
   const folder = params.get("folder")
   const view: View = {
-    ...(page === "settings" && (area === "domains" || area === "delivery") ? { area } : {}),
-    ...(page === "inbox" && folder === "unread" ? { inbox: folder } : {}),
+    ...(reads("area") && (area === "domains" || area === "delivery") ? { area } : {}),
+    ...(definition.views && folder === "unread" ? { inbox: folder } : {}),
     page,
-    id: collectionOnly.has(page) ? "" : id,
-    ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
-    ...(page === "logs" && Schema.is(traceId)(trace) ? { trace } : {}),
+    id: definition.records === false ? "" : id,
+    ...(reads("level") && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
+    ...(reads("trace") && Schema.is(traceId)(trace) ? { trace } : {}),
     before: params.get("before") ?? "",
     since,
-    ...(appFilter && apps.length &&
+    ...(definition.apps && (!single || apps.length === 1) && apps.length &&
         apps.every((value) =>
-          Schema.is(application)(value) ||
-          (page === "usage" || page === "budgets") && Schema.is(Schema.String.check(Schema.isUUID()))(value)
+          Schema.is(application)(value) || single && Schema.is(Schema.String.check(Schema.isUUID()))(value)
         )
       ? { app: apps.join(",") }
       : {}),
     mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"
   }
-  return { url, params, page, name, Icon, view }
+  return { url, params, page, name: definition.label, view }
 }

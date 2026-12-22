@@ -4,10 +4,10 @@ import { InfoIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { use } from "react"
+import { pageDefinitions } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { type DisplayRecord, keyOf } from "../lib/displayRecord.ts"
 import { display } from "../lib/displayValue.ts"
-import { collectionOnly } from "../lib/routeView.ts"
 import { destinations } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
 
@@ -42,7 +42,7 @@ export function RecordId({ row }: { row: DisplayRecord }) {
     target ? href(target.page, target.id) : undefined :
     view.page === "activity" ?
     href("events", id, view.before) :
-    collectionOnly.has(view.page) ?
+    pageDefinitions[view.page].records === false ?
     undefined :
     view.page === "traces" ?
     typeof row.trace === "string" ? href("traces", row.trace) : undefined :

@@ -10,6 +10,10 @@ import { defineConfig } from "vite"
 // both reach through static imports load on every page. They form one `shell` chunk in place of about 90 shared
 // micro-chunks, which adds no bytes to any page. The entry's own modules form `start` first, so the shell group cannot
 // pull them into a chunk the entry would then load before sign-in. A module in an import cycle may be missed and stays automatic.
+// The walk skips the ui-sdk renderer. It imports nearly every ui-sdk component, so following it put components that only
+// later pages use, such as the select and the toaster, into every landing (about 9.6 KiB compressed on `/`).
+const viaRenderer = (importer: string) => importer.split("?")[0]!.endsWith("/@ui-sdk/core/dist/renderer.js")
+
 const chunkGroups = () => {
   const reached = new Map<string, boolean>()
   const inShell = (
@@ -22,7 +26,9 @@ const chunkGroups = () => {
     reached.set(id, false)
     const path = id.split("?")[0]!
     const result = path.endsWith("/src/App.tsx") || path.endsWith("/src/routes/_app.tsx") ||
-      (context.getModuleInfo(id)?.importers ?? []).some((importer) => inShell(importer, context))
+      (context.getModuleInfo(id)?.importers ?? []).some((importer) =>
+        !viaRenderer(importer) && inShell(importer, context)
+      )
     reached.set(id, result)
     return result
   }

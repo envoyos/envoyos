@@ -40,7 +40,17 @@ describe("inspectApi", () => {
     assert.deepStrictEqual(routes.map((route) => route.auth), ["X-Api-Key"])
   })
 
-  it.each(["Cookie", "Host", "X-Forwarded-For", "X-Forwarded-Host", "Authorization", "Proxy-Authorization"])(
+  it.each([
+    "Cookie",
+    "Host",
+    "X-Forwarded-For",
+    "X-Forwarded-Host",
+    "Authorization",
+    "Proxy-Authorization",
+    "X-Real-IP",
+    "True-Client-IP",
+    "CF-Connecting-IP"
+  ])(
     "refuses to send the owner's API key in the %s header",
     (name) => {
       const { routes, skipped } = Result.getOrThrow(inspectApi(withApiKey(name), server))

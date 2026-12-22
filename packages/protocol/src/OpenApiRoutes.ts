@@ -152,7 +152,7 @@ function authHeader(doc: Schema.JsonObject, security: unknown): Result.Result<st
     if (scheme.type === "http" && String(scheme.scheme).toLowerCase() === "bearer") return "Authorization"
     if (
       scheme.type === "apiKey" && scheme.in === "header" && typeof scheme.name === "string" &&
-      /^(?!(?:authorization|proxy-.*|host|content-.*|connection|accept.*|cookie|transfer-encoding|upgrade|expect|te|trailer|forwarded|x-forwarded-.*|x-http-method.*|x-original-.*|x-rewrite-.*|range|referer|origin|user-agent)$)[a-z0-9_-]{1,64}$/i
+      /^(?!(?:authorization|proxy-.*|host|content-.*|connection|accept.*|cookie|transfer-encoding|upgrade|expect|te|trailer|forwarded|x-forwarded-.*|x-real-ip|true-client-ip|cf-connecting-ip|x-client-ip|x-http-method.*|x-original-.*|x-rewrite-.*|range|referer|origin|user-agent)$)[a-z0-9_-]{1,64}$/i
         .test(scheme.name)
     ) return scheme.name
     return yield* invalid("Authentication")

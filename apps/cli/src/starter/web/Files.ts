@@ -1,6 +1,6 @@
 /**
  * The browser half of a generated app, one template module per file. A static app is one screen. A data app follows
- * the house layout: routes, then features with atoms, model, components and screens.
+ * the house layout: routes, then features with atoms, model, components and screens, plus a preview behind `?preview`.
  * @stability unstable
  * @since 0.0.1
  */
@@ -21,6 +21,7 @@ import { api } from "./lib/Api.ts"
 import { endpointWrite } from "./lib/EndpointWrite.ts"
 import { failureMessage } from "./lib/FailureMessage.ts"
 import { fieldError } from "./lib/FieldError.ts"
+import { previewGate } from "./lib/Preview.ts"
 import { session } from "./lib/Session.ts"
 import { notesAtoms } from "./notes/Atoms.ts"
 import { noteEditor } from "./notes/NoteEditor.ts"
@@ -32,6 +33,7 @@ import { remindButton } from "./notes/RemindButton.ts"
 import { workspaceBar } from "./notes/WorkspaceBar.ts"
 import { workspaceForm } from "./notes/WorkspaceForm.ts"
 import { workspacePicker } from "./notes/WorkspacePicker.ts"
+import { previewFiles } from "./preview/Files.ts"
 import { router } from "./Router.ts"
 import { appRoute } from "./routes/App.ts"
 import { noteRoute } from "./routes/Note.ts"
@@ -55,6 +57,7 @@ export const webDependencies = (system: boolean, tool: boolean) => ({
     ...system && { "@envoyos/ui": platformVersion },
     ...!tool && {
       "@effect/atom-react": "4.2.1",
+      "@envoyos/preview": platformVersion,
       "@envoyos/react": platformVersion,
       "@tanstack/react-form": "1.33.6",
       "@tanstack/react-router": "1.171.0"
@@ -113,6 +116,7 @@ export function webFiles(
     "web/src/lib/endpointWrite.ts": endpointWrite,
     "web/src/lib/failureMessage.ts": failureMessage,
     "web/src/lib/fieldError.ts": fieldError,
+    "web/src/lib/preview.ts": previewGate(id),
     "web/src/lib/session.ts": session,
     "web/src/hooks/useWrite.ts": useWrite,
     ...!system && { "web/src/components/Button.tsx": plainButton },
@@ -134,6 +138,7 @@ export function webFiles(
     [sharing + "model/shareForm.ts"]: shareForm,
     [sharing + "components/ShareEditor.tsx"]: shareEditor(system),
     [sharing + "components/ShareList.tsx"]: shareList,
-    [sharing + "components/SharingPanel.tsx"]: sharingPanel(system)
+    [sharing + "components/SharingPanel.tsx"]: sharingPanel(system),
+    ...previewFiles
   }
 }

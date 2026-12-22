@@ -11,9 +11,18 @@ import { Atom, AtomHttpApi } from "effect/reactivity"
 
 import { Api } from "../../../shared/Api.ts"
 
+// Preview serves the API inside the page under this origin, so its requests never reach the network.
+export const previewOrigin = "http://preview.invalid"
+
+export interface ApiConnection {
+  readonly workspace: string | null
+  readonly csrf?: string
+  // Set only by preview: the in-page server's fetch.
+  readonly fetch?: typeof globalThis.fetch
+}
+
 // Set once on each registry before any query mounts. A new workspace or session opens a new registry.
-export const apiConnectionAtom = Atom.make<{ readonly workspace: string | null; readonly csrf?: string } | null>(null)
-  .pipe(Atom.keepAlive)
+export const apiConnectionAtom = Atom.make<ApiConnection | null>(null).pipe(Atom.keepAlive)
 
 export class NotesApiClient extends AtomHttpApi.Service<NotesApiClient>()("NotesApiClient", {
   api: Api,
@@ -21,14 +30,22 @@ export class NotesApiClient extends AtomHttpApi.Service<NotesApiClient>()("Notes
     const connection = get(apiConnectionAtom)
     if (!connection) return Layer.effect(HttpClient.HttpClient, Effect.die("Set the API connection first."))
 
-    const { workspace, csrf } = connection
+    const { workspace, csrf, fetch } = connection
+    // FetchHttpClient reads its fetch per request, so preview pins it on each response rather than on the layer.
+    const served = (client: HttpClient.HttpClient) =>
+      fetch
+        ? HttpClient.transformResponse(
+          client,
+          (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
+        )
+        : client
 
     return Layer.effect(
       HttpClient.HttpClient,
       Effect.map(HttpClient.HttpClient, (client) =>
-        client.pipe(
+        served(client).pipe(
           HttpClient.mapRequest((request) => {
-            const scoped = HttpClientRequest.prependUrl(request, location.origin)
+            const scoped = HttpClientRequest.prependUrl(request, fetch ? previewOrigin : location.origin)
             const listed = workspace === null ? scoped : HttpClientRequest.setUrlParam(scoped, "workspace", workspace)
 
             return csrf ? HttpClientRequest.setHeader(listed, "x-csrf", csrf) : listed

@@ -63,6 +63,10 @@ const linkDependencies = Effect.fnUntraced(function*(root: string) {
     ) +
       "\n"
   )
+  yield* fs.writeFileString(
+    path.join(root, "vitest.check.config.mjs"),
+    "export default { ssr: { resolve: { conditions: [\"workspace-source\", \"node\", \"development\"] } } }\n"
+  )
 })
 
 const run = Effect.fnUntraced(function*(command: string, args: ReadonlyArray<string>, cwd: string) {
@@ -98,43 +102,59 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
       assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
     }))
 
-  it.effect("generates every profile so that it type-checks and is formatted", () =>
-    Effect.gen(function*() {
-      const { fs, path, spawner } = yield* fixture
-      const cli = yield* Cli
-      // dprint skips research/, so the apps live in the system temp directory with the repository's config.
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "envoyos-starter-" })
-      yield* fs.copyFile("dprint.json", path.join(directory, "dprint.json"))
+  it.effect(
+    "generates every profile so that it type-checks, is formatted and passes its preview checks",
+    () =>
+      Effect.gen(function*() {
+        const { fs, path, spawner } = yield* fixture
+        const cli = yield* Cli
+        // dprint skips research/, so the apps live in the system temp directory with the repository's config.
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "envoyos-starter-" })
+        yield* fs.copyFile("dprint.json", path.join(directory, "dprint.json"))
 
-      const results = yield* Effect.forEach(profiles, ([profile, mode]) =>
-        Effect.gen(function*() {
-          const cwd = path.join(directory, profile + mode)
-          yield* fs.makeDirectory(cwd)
-          const created = yield* spawner.exitCode(
-            ChildProcess.make("node", [cli.entry, "create", "app", "notes", "--profile", profile, mode], {
-              cwd,
-              stdout: "ignore",
-              stderr: "ignore"
-            })
-          )
-          assert.strictEqual(created, 0, "create app notes --profile " + profile + " " + mode)
+        const results = yield* Effect.forEach(profiles, ([profile, mode]) =>
+          Effect.gen(function*() {
+            const cwd = path.join(directory, profile + mode)
+            yield* fs.makeDirectory(cwd)
+            const created = yield* spawner.exitCode(
+              ChildProcess.make("node", [cli.entry, "create", "app", "notes", "--profile", profile, mode], {
+                cwd,
+                stdout: "ignore",
+                stderr: "ignore"
+              })
+            )
+            assert.strictEqual(created, 0, "create app notes --profile " + profile + " " + mode)
 
-          const root = path.join(cwd, "notes")
-          yield* linkDependencies(root)
-          const tsc = path.resolve("node_modules/.bin/tsc")
-          const { exitCode, output } = yield* run(tsc, ["--noEmit", "-p", "tsconfig.check.json"], root)
+            const root = path.join(cwd, "notes")
+            yield* linkDependencies(root)
+            const tsc = path.resolve("node_modules/.bin/tsc")
+            const vitest = path.resolve("node_modules/.bin/vitest")
+            // The generated preview checks run in one profile. Every profile with a web half shares their templates.
+            const checks = yield* Effect.all([
+              run(tsc, ["--noEmit", "-p", "tsconfig.check.json"], root),
+              ...profile === "data" && mode === "--system"
+                ? [run(vitest, ["run", "--config", "vitest.check.config.mjs", "test/Preview.test.ts"], root)]
+                : []
+            ], { concurrency: "unbounded" })
+            const failed = checks.filter(({ exitCode }) => exitCode !== 0)
 
-          return { label: profile + " " + mode, exitCode, output }
-        }), { concurrency: 4 })
+            return {
+              label: profile + " " + mode,
+              exitCode: failed.length,
+              output: failed.map(({ output }) => output).join("\n")
+            }
+          }), { concurrency: 4 })
 
-      const format = yield* run(path.resolve("node_modules/.bin/dprint"), ["check", "--list-different"], directory)
-      const failures = results.filter(({ exitCode }) => exitCode !== 0)
-      assert.deepStrictEqual(
-        { types: failures.map(({ label, output }) => label + "\n" + output), format: format.output },
-        { types: [], format: "" }
-      )
-      assert.strictEqual(format.exitCode, 0)
-    }), 120_000)
+        const format = yield* run(path.resolve("node_modules/.bin/dprint"), ["check", "--list-different"], directory)
+        const failures = results.filter(({ exitCode }) => exitCode !== 0)
+        assert.deepStrictEqual(
+          { types: failures.map(({ label, output }) => label + "\n" + output), format: format.output },
+          { types: [], format: "" }
+        )
+        assert.strictEqual(format.exitCode, 0)
+      }),
+    120_000
+  )
 
   it.effect("creates a headless app without overwriting files or publishing implicitly", () =>
     Effect.gen(function*() {

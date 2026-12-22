@@ -119,7 +119,8 @@ export function project(
             module: "ESNext",
             moduleResolution: "Bundler",
             jsx: "react-jsx",
-            lib: ["ES2022", "DOM", "DOM.Iterable"]
+            // The preview kit uses ES2023 array methods.
+            lib: ["ES2023", "DOM", "DOM.Iterable"]
           } :
           {})
       },

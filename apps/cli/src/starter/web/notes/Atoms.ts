@@ -16,7 +16,8 @@ import { endpointWrite } from "../../../lib/endpointWrite.ts"
 export const noteKeys = {
   workspace: ["workspace"],
   list: ["notes"],
-  detail: (id: string) => ["note:" + id]
+  detail: (id: string) => ["note:" + id],
+  reminders: ["reminders"]
 }
 
 export const workspaceAtom = NotesApiClient.query("notes", "workspace", {
@@ -41,7 +42,10 @@ export const noteAtom = Atom.family((id: string) =>
   })
 )
 
-export const remindersAtom = NotesApiClient.query("notes", "reminders", { timeToLive: "5 minutes" })
+export const remindersAtom = NotesApiClient.query("notes", "reminders", {
+  reactivityKeys: noteKeys.reminders,
+  timeToLive: "5 minutes"
+})
 
 export const createNote = NotesApiClient.runtime.fn<typeof Save.Type>()(
   Effect.fnUntraced(function*(payload) {

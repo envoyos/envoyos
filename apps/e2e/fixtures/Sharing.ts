@@ -1,4 +1,6 @@
+import { DocumentView, ShareAccessResult, ShareGrant } from "@envoyos/protocol/Sharing"
 import { expect, type Page } from "@playwright/test"
+import { Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 /** Verify recipient access and leave one active link for the recovery journey. */
@@ -89,27 +91,28 @@ async function documentReview(visitor: Page, share: string) {
   let revision = "a".repeat(64)
   let comment: unknown
   let shareHeader: string | undefined
+  // Encode each answer with the schema Share decodes, so a contract change fails to compile here.
   await visitor.route(share + "/identity/share-redeem", (route) => route.fulfill({
-    json: { session, document: true, live: true, actions: ["preview", "comment"] }
+    json: Schema.encodeSync(ShareGrant)({ session, document: true, live: true, actions: ["preview", "comment"] })
   }))
   await visitor.route(share + "/identity/share-access", (route) => {
     const payload = route.request().postDataJSON()
-    if (payload.check) return route.fulfill({ json: { valid: true, revision } })
+    if (payload.check) return route.fulfill({ json: Schema.encodeSync(ShareAccessResult)({ valid: true, revision }) })
     if (payload.action === "preview") {
       return route.fulfill({
-        json: {
+        json: Schema.encodeSync(DocumentView)({
           title: "Trip plan",
           content: "<strong>Meet at the station</strong>",
           revision,
-          images: revision.startsWith("a") ? [image] : undefined
-        }
+          ...revision.startsWith("a") ? { images: [image] } : {}
+        })
       })
     }
     if (payload.revision !== revision) return route.fulfill({ status: 409, json: { _tag: "Conflict" } })
 
     comment = payload
     shareHeader = route.request().headers()["x-share"]
-    return route.fulfill({ json: { id: randomUUID(), uploaded: true } })
+    return route.fulfill({ json: Schema.encodeSync(ShareAccessResult)({ id: randomUUID(), uploaded: true }) })
   })
 
   await visitor.setViewportSize({ width: 360, height: 720 })

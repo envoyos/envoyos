@@ -14,6 +14,7 @@ import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
+import { FloatingArrow } from "./lib/floating-arrow.tsx"
 import { floatingSurface, iconCloseButton, POPUP_OFFSET, sheetPresentation } from "./lib/overlays-styles.ts"
 
 type ButtonLook = VariantProps<typeof buttonVariants>
@@ -119,14 +120,7 @@ export function PopoverArrow({ className }: { readonly className?: string }) {
         className
       )}
     >
-      {/* The stroke continues the surface's ring around the arrow; the fill hides the ring at its base. */}
-      <svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true" className="block overflow-visible">
-        <path
-          d="M0 8c3 0 5-2 6.6-4.2a1.7 1.7 0 0 1 2.8 0C11 6 13 8 16 8"
-          fill="currentColor"
-          stroke="var(--color-border)"
-        />
-      </svg>
+      <FloatingArrow />
     </PopoverArrowPrimitive>
   )
 }

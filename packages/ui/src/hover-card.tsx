@@ -8,6 +8,7 @@ import {
 } from "@ui-sdk/react/hover-card"
 
 import { cn } from "./lib/cn.ts"
+import { FloatingArrow } from "./lib/floating-arrow.tsx"
 import { floatingSurface, HOVER_OFFSET } from "./lib/overlays-styles.ts"
 
 export type HoverCardProps = ComponentProps<typeof HoverCardRoot>
@@ -70,14 +71,7 @@ export function HoverCardContent({
       {arrow ?
         (
           <HoverCardArrow className="text-popover data-[side=bottom]:-top-[7px] data-[side=left]:-right-[10px] data-[side=left]:rotate-90 data-[side=right]:-left-[10px] data-[side=right]:-rotate-90 data-[side=top]:-bottom-[7px] data-[side=top]:rotate-180">
-            {/* The stroke continues the surface's ring around the arrow; the fill hides the ring at its base. */}
-            <svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true" className="block overflow-visible">
-              <path
-                d="M0 8c3 0 5-2 6.6-4.2a1.7 1.7 0 0 1 2.8 0C11 6 13 8 16 8"
-                fill="currentColor"
-                stroke="var(--color-border)"
-              />
-            </svg>
+            <FloatingArrow />
           </HoverCardArrow>
         ) :
         null}

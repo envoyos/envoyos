@@ -9,6 +9,7 @@ import {
 } from "@ui-sdk/react/tooltip"
 
 import { cn } from "./lib/cn.ts"
+import { FloatingArrow } from "./lib/floating-arrow.tsx"
 import { POPUP_OFFSET, tooltipSurface } from "./lib/overlays-styles.ts"
 
 export type TooltipProps = ComponentProps<typeof TooltipRoot>
@@ -66,14 +67,7 @@ export function TooltipContent({
       {arrow ?
         (
           <TooltipArrow className="text-tooltip data-[side=bottom]:-top-[5px] data-[side=left]:-right-[8px] data-[side=left]:rotate-90 data-[side=right]:-left-[8px] data-[side=right]:-rotate-90 data-[side=top]:-bottom-[5px] data-[side=top]:rotate-180">
-            {/* The stroke continues the surface's ring around the arrow; the fill hides the ring at its base. */}
-            <svg width="12" height="6" viewBox="0 0 12 6" aria-hidden="true" className="block overflow-visible">
-              <path
-                d="M0 6c2.3 0 3.6-1.6 4.8-3.2a1.5 1.5 0 0 1 2.4 0C8.4 4.4 9.7 6 12 6"
-                fill="currentColor"
-                stroke="var(--color-border)"
-              />
-            </svg>
+            <FloatingArrow size="sm" />
           </TooltipArrow>
         ) :
         null}

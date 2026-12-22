@@ -21,6 +21,7 @@
 @source "../../../packages/api/src/Workspace.ts";
 @source "../../../packages/client/src/Atoms.ts";
 @source "../../../packages/client/src/Client.ts";
+@source "../../../packages/client/src/Endpoint.ts";
 @source "../../../packages/client/src/QueryKeys.ts";
 @source "../../../packages/protocol/src/AIBudgets.ts";
 @source "../../../packages/protocol/src/Agent.ts";

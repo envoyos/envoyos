@@ -18,7 +18,7 @@ import { preload } from "../../lib/preload.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/retention")({
-  staticData: { page: "retention", detailPage: false },
+  staticData: { page: "retention" },
   loader: ({ context }) => preload(context.registry, retentionAtom),
   pendingComponent: DataPending,
   errorComponent: RouteFailure,

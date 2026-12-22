@@ -6,8 +6,7 @@
 import type { StorageAllocation } from "@envoyos/api/Dashboard"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ChevronRightIcon } from "@envoyos/ui/icons"
-import { IllustrationStorage } from "@envoyos/ui/illustrations/workspace"
+import { ChevronRightIcon, FolderIcon } from "@envoyos/ui/icons"
 
 import { EmptyState } from "../../../components/EmptyState.tsx"
 import { StatGrid } from "../../../components/StatGrid.tsx"
@@ -25,7 +24,7 @@ export function StorageAllocations({ allocations }: { allocations: ReadonlyArray
   if (!allocations.length) {
     return (
       <EmptyState
-        illustration={<IllustrationStorage />}
+        icon={<FolderIcon />}
         title="No storage in use yet"
         body="Apps get storage when you install them."
         action={{ label: "Add an app", href: href("applications") }}

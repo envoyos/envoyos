@@ -5,11 +5,12 @@
  */
 import { buttonVariants } from "@envoyos/ui/button"
 import { Empty } from "@envoyos/ui/empty"
-import { IllustrationSearch } from "@envoyos/ui/illustrations/workspace"
+import { Search } from "@envoyos/ui/icons"
 
 /**
  * Say what is missing and link back to where it would be listed. The navigation stays, so the owner is never left
- * on a dead end.
+ * on a dead end. It shows an icon rather than a drawing: the shell's catch-all route loads it, and a drawing there
+ * would split the illustration base into one more landing file.
  *
  * ```tsx
  * <NotFound
@@ -31,7 +32,7 @@ export function NotFound({ title, description, back }: {
     <div className="grid min-h-[min(45dvh,24rem)] place-items-center">
       <Empty
         level={2}
-        illustration={<IllustrationSearch />}
+        icon={<Search />}
         title={title}
         description={description}
         actions={<a className={buttonVariants({ variant: "secondary", size: "sm" })} href={back.href}>{back.label}</a>}

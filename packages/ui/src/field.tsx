@@ -9,20 +9,27 @@ import {
   FieldLegend as FieldLegendPrimitive,
   FieldSet as FieldSetPrimitive
 } from "@ui-sdk/react/field"
-import { motion, useAnimate, useReducedMotion } from "motion/react"
 import { CircleAlertIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
-import { ease } from "./lib/motion.ts"
+import { cssBezier, ease } from "./lib/motion.ts"
 
-const SHAKE = { x: [0, -4, 4, -3, 3, -1, 0] } as const
-const SHAKE_TIMING = { duration: 0.32, ease: ease.inOut } as const
-const ERROR_IN = {
-  initial: { opacity: 0, y: -4, filter: "blur(2px)" },
-  animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-  transition: { duration: 0.28, ease: ease.snappy }
-} as const
+// The Web Animations API runs both effects, so a form does not load the motion library.
+const SHAKE: Array<Keyframe> = [0, -4, 4, -3, 3, -1, 0].map((x) => ({ transform: `translateX(${x}px)` }))
+const SHAKE_TIMING: KeyframeAnimationOptions = { duration: 320, easing: cssBezier(ease.inOut) }
+const ERROR_IN: Array<Keyframe> = [
+  { opacity: 0, transform: "translateY(-4px)", filter: "blur(2px)" },
+  { opacity: 1, transform: "translateY(0)", filter: "blur(0px)" }
+]
+const ERROR_IN_TIMING: KeyframeAnimationOptions = { duration: 280, easing: cssBezier(ease.snappy) }
+
+const prefersReducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+
+// A stable ref callback runs once when the message mounts, not on every render.
+const enterError = (element: HTMLSpanElement | null) => {
+  if (element && !prefersReducedMotion()) element.animate(ERROR_IN, ERROR_IN_TIMING)
+}
 
 export type FieldProps = Omit<ComponentProps<typeof FieldPrimitive>, "className"> & {
   readonly className?: string
@@ -33,9 +40,8 @@ export type FieldProps = Omit<ComponentProps<typeof FieldPrimitive>, "className"
  * buzzes an error haptic, once per change.
  */
 export function Field({ className, invalid, ...props }: FieldProps) {
-  const [scope, animate] = useAnimate<HTMLDivElement>()
+  const scope = useRef<HTMLDivElement>(null)
   const trigger = useHaptics()
-  const reduced = useReducedMotion()
   const previous = useRef(invalid)
 
   useEffect(() => {
@@ -45,10 +51,10 @@ export function Field({ className, invalid, ...props }: FieldProps) {
       return
     }
     trigger("error")
-    if (!reduced && scope.current) {
-      void animate(scope.current, SHAKE, SHAKE_TIMING)
+    if (!prefersReducedMotion()) {
+      scope.current?.animate(SHAKE, SHAKE_TIMING)
     }
-  }, [animate, invalid, reduced, scope, trigger])
+  }, [invalid, trigger])
 
   return (
     <FieldPrimitive
@@ -102,17 +108,15 @@ export function FieldError({
   readonly className?: string
   readonly children?: ReactNode
 }) {
-  const reduced = useReducedMotion()
   return (
     <FieldErrorPrimitive
       {...props}
       className={cn("text-xs leading-4 font-medium text-danger-fg", className)}
     >
       {(state) => (
-        <motion.span
+        <span
+          ref={enterError}
           className="flex items-start gap-1.5"
-          {...ERROR_IN}
-          {...(reduced ? { initial: false } : {})}
         >
           <CircleAlertIcon
             aria-hidden="true"
@@ -120,7 +124,7 @@ export function FieldError({
             strokeWidth={2.25}
           />
           {children ?? state.message}
-        </motion.span>
+        </span>
       )}
     </FieldErrorPrimitive>
   )

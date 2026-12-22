@@ -12,6 +12,7 @@ import { start } from "./AppStartup.ts"
 import { active, root, summary } from "./AppState.ts"
 import { docker, psql } from "./Docker.ts"
 import { renderRoutes } from "./DomainProxy.ts"
+import { HostPrecondition, HostStateInvalid, RecoveryRefused } from "./HostError.ts"
 import { restart, write } from "./HostProviders.ts"
 import { write as save } from "./Installation.ts"
 import { managedLabel } from "./RouteProof.ts"
@@ -32,20 +33,28 @@ type AppRoute = typeof AppRoute.Type
 /** @internal */
 export const inventory = Effect.fnUntraced(function*(host: OperatorHost) {
   const fs = yield* FileSystem.FileSystem
-  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" })).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "The server returned an unreadable application list." }))
+  )
   const routes: Array<AppRoute> = []
   for (const row of rows) {
     const path = root(host) + "/" + row.id
     const current = yield* active(path)
     const label = managedLabel(host.domain, row.origin)
+    const [pending, stopped] = yield* Effect.all([fs.exists(path + "/pending"), fs.exists(path + "/stopped")]).pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the state of " + row.slug + ".", file: path }))
+    )
     if (
       row.pending || row.restoring || row.cleanupPending || !label || !current?.app.managed ||
       current.app.origin !== row.origin || current.app.project !== host.project || current.app.id !== row.id ||
-      current.app.issuer !== host.issuer || (yield* fs.exists(path + "/pending"))
+      current.app.issuer !== host.issuer || pending
     ) {
-      return yield* Effect.fail("Finish deployment or recovery of " + row.slug + " before changing addresses.")
+      return yield* new HostPrecondition({
+        message: "Finish deployment or recovery of " + row.slug + " before changing addresses.",
+        next: "Open " + row.slug + " in Console and finish its pending change."
+      })
     }
-    routes.push({ id: row.id, label, running: row.status === "active" && !(yield* fs.exists(path + "/stopped")) })
+    routes.push({ id: row.id, label, running: row.status === "active" && !stopped })
   }
   return routes.sort((a, b) => a.label.localeCompare(b.label))
 })
@@ -61,7 +70,9 @@ export const oldKeys = Effect.fnUntraced(function*(host: OperatorHost) {
 /** @internal */
 export const retire = Effect.fnUntraced(
   function*(host: OperatorHost, status: DomainStatus, keys: ReadonlyArray<string>) {
-    if (!keys.every((key) => /^[a-f0-9]{64}$/.test(key))) return yield* Effect.fail("Invalid credential inventory.")
+    if (!keys.every((key) => /^[a-f0-9]{64}$/.test(key))) {
+      return yield* new HostStateInvalid({ message: "Invalid credential inventory." })
+    }
     const discard = keys.length
       ? "DELETE FROM core.passkeys WHERE " + fingerprints + " IN ('" + keys.join("','") + "');"
       : ""
@@ -86,7 +97,9 @@ export const retire = Effect.fnUntraced(
 /** @internal */
 export const discardTrial = Effect.fnUntraced(
   function*(host: OperatorHost, switched: number, keys: ReadonlyArray<string>) {
-    if (!keys.every((key) => /^[a-f0-9]{64}$/.test(key))) return yield* Effect.fail("Invalid credential inventory.")
+    if (!keys.every((key) => /^[a-f0-9]{64}$/.test(key))) {
+      return yield* new HostStateInvalid({ message: "Invalid credential inventory." })
+    }
     const keep = keys.length ? " WHERE " + fingerprints + " NOT IN ('" + keys.join("','") + "')" : ""
     yield* sql(
       host,
@@ -135,7 +148,10 @@ export const switchRoutes = Effect.fnUntraced(
       const path = root(host) + "/" + entry.id
       const current = yield* active(path)
       if (!current || !current.app.managed || current.app.id !== entry.id || current.app.project !== host.project) {
-        return yield* Effect.fail("Restore the matching deployment for " + entry.label + ".")
+        return yield* new RecoveryRefused({
+          message: "Restore the matching deployment for " + entry.label + ".",
+          reason: "Mismatch"
+        })
       }
       const { dir } = current
       const app = { ...current.app, origin: "https://" + entry.label + "." + target.domain, issuer: next.issuer }
@@ -143,12 +159,15 @@ export const switchRoutes = Effect.fnUntraced(
         yield* save(dir + "/deployment.json", app)
         yield* docker(["exec", edge, "rm", "-f", "/tmp/routes/" + workload(app) + ".caddy"])
       } else {
-        yield* render(
-          dir,
-          app,
-          yield* fs.readFileString(dir + "/credential"),
-          yield* fs.readFileString(path + "/postgres")
+        const [credential, postgres] = yield* Effect.all([
+          fs.readFileString(dir + "/credential"),
+          fs.readFileString(path + "/postgres")
+        ]).pipe(
+          Effect.mapError(() =>
+            new HostStateInvalid({ message: "Cannot read the credentials of " + entry.label + ".", file: path })
+          )
         )
+        yield* render(dir, app, credential, postgres)
       }
       if (entry.running) {
         yield* start(next, dir, app)

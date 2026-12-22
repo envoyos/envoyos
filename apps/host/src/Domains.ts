@@ -22,6 +22,7 @@ import { composeService, docker } from "./Docker.ts"
 import { checkDns, cloudflare, DnsEdit, reconcileDns, reviewDns } from "./DomainDns.ts"
 import { certificates, renderRoutes, startConnector, stopConnector } from "./DomainProxy.ts"
 import { AppRoute, discardTrial, inventory, oldKeys, projectDomain, retire, switchRoutes } from "./DomainSwitch.ts"
+import { HostStateInvalid, HostUsage, isHostError, RemoteUnavailable, ReviewChanged } from "./HostError.ts"
 import { write } from "./Installation.ts"
 import { proveRoutes } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
@@ -44,16 +45,17 @@ const read = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(pending))) return
   return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(journal))(yield* fs.readFileString(pending))
-})
+}).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the domain journal.", file: pending })))
 
 /** @internal */
 export const domainStatus = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
   const active = yield* read
   if (active) return active.status
-  if (yield* fs.exists(latest)) {
+  return yield* Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    if (!(yield* fs.exists(latest))) return
     return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(DomainStatus))(yield* fs.readFileString(latest))
-  }
+  }).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the last domain change.", file: latest })))
 })
 
 const save = Effect.fnUntraced(function*(entry: Journal, update: Partial<DomainStatus> = {}) {
@@ -69,23 +71,25 @@ const stage = Effect.fnUntraced(
     const labels = apps.map((item) => item.label)
     const address = input.address
     const issue = problem(before, address, labels)
-    if (issue) return yield* Effect.fail(issue)
+    if (issue) return yield* new HostUsage({ message: issue })
     if (!isIP(address.target) && !Schema.is(domainName)(address.target)) {
-      return yield* Effect.fail("Supply a valid IP address or DNS name.")
+      return yield* new HostUsage({ message: "Supply a valid IP address or DNS name." })
     }
     if (
       input.current !== hostsFor(before)[0] ||
       labels.join() !== [...input.labels].sort((a, b) => a.localeCompare(b)).join()
     ) {
-      return yield* Effect.fail("The installation changed. Refresh the plan.")
+      return yield* new ReviewChanged({ message: "The installation changed. Refresh the plan." })
     }
     const reuse = before.transport === "tunnel" && before.target === address.target
-    if (input.connector && address.transport !== "tunnel") return yield* Effect.fail("Choose a tunnel first.")
+    if (input.connector && address.transport !== "tunnel") {
+      return yield* new HostUsage({ message: "Choose a tunnel first." })
+    }
     if (address.transport === "tunnel" && !reuse && !input.connector) {
-      return yield* Effect.fail("Supply the connector token for this tunnel.")
+      return yield* new HostUsage({ message: "Supply the connector token for this tunnel." })
     }
     if (address.domain === before.domain && input.cloudflare) {
-      return yield* Effect.fail("Use manual DNS when keeping the existing base domain.")
+      return yield* new HostUsage({ message: "Use manual DNS when keeping the existing base domain." })
     }
     const now = yield* Clock.currentTimeMillis
     return yield* save({
@@ -157,7 +161,9 @@ const finish = Effect.fnUntraced(function*(host: OperatorHost, entry: Journal) {
     message,
     revision: status.revision + 1
   })
-  yield* fs.remove(pending)
+  yield* fs.remove(pending).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Cannot close the domain journal.", file: pending }))
+  )
 })
 
 const rollback = Effect.fnUntraced(function*(host: OperatorHost, entry: Journal) {
@@ -208,11 +214,12 @@ const check = Effect.fnUntraced(function*(host: OperatorHost, original: Journal,
     })
   }).pipe(Effect.result)
   if (result._tag === "Failure") {
-    const message = typeof result.failure === "string"
-      ? result.failure
-      : "Check the DNS provider, certificates and route configuration."
-    yield* save(entry, { message })
-    return yield* Effect.fail(message)
+    const failure = result.failure
+    if (!isHostError(failure)) yield* Effect.logError("Domain check failed.", failure)
+    yield* save(entry, {
+      message: isHostError(failure) ? failure.message : "Check the DNS provider, certificates and route configuration."
+    })
+    return yield* Effect.fail(failure)
   }
 })
 
@@ -221,7 +228,7 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
   const entry = yield* read
   if (input.step === "stage") {
     if (entry || (yield* domainStatus)?.operation === input.operation) {
-      return yield* Effect.fail("Refresh the domain plan first.")
+      return yield* new ReviewChanged({ message: "Refresh the domain plan first." })
     }
     return yield* check(host, yield* stage(host, owner, input), false)
   }
@@ -229,7 +236,7 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
   if (
     !entry || entry.status.owner !== owner || entry.status.operation !== input.operation ||
     entry.status.revision !== input.revision || entry.decision !== "open"
-  ) return yield* Effect.fail("This domain review has changed. Refresh Settings.")
+  ) return yield* new ReviewChanged({ message: "This domain review has changed. Refresh Settings." })
   const { status } = entry
   const next = nextDomainStage(status, input.step, now)
   if (next === "rolledBack") return yield* rollback(host, entry)
@@ -241,7 +248,7 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
   if (next === "verify") {
     yield* prove(host, status)
     if (!Schema.toEquivalence(Schema.Array(AppRoute))(yield* inventory(host), entry.apps)) {
-      return yield* Effect.fail("Installed applications changed. Cancel and start again.")
+      return yield* new ReviewChanged({ message: "Installed applications changed. Cancel and start again." })
     }
     const moving = yield* save(
       { ...entry, keys: yield* oldKeys(host) },
@@ -252,8 +259,12 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
       yield* prove(next, status)
     }).pipe(Effect.result)
     if (result._tag === "Failure") {
+      yield* Effect.logError("Address switch failed.", result.failure)
       yield* rollback(host, moving)
-      return yield* Effect.fail("The new server or an installed app failed its checks. Original addresses restored.")
+      return yield* new RemoteUnavailable({
+        message: "The new server or an installed app failed its checks. Original addresses restored.",
+        url: "https://" + hostsFor(status.address)[0]
+      })
     }
     const switched = yield* Clock.currentTimeMillis
     yield* save(moving, {
@@ -265,7 +276,7 @@ export const runDomain = Effect.fnUntraced(function*(host: OperatorHost, owner: 
     return
   }
   if (next === "ready") return yield* check(host, entry, input.step === "approve")
-  return yield* Effect.fail("This step is unavailable. Refresh Settings.")
+  return yield* new ReviewChanged({ message: "This step is unavailable. Refresh Settings." })
 })
 
 /** @internal */
@@ -285,7 +296,10 @@ export const resumeDomain = Effect.fnUntraced(function*(host: OperatorHost) {
   // Dokploy recovers the authoritative settings volume, while its read-only edge projection starts empty.
   const fs = yield* FileSystem.FileSystem
   const edgeFile = "/provider-origin/domain.json"
-  if (!(yield* fs.exists(edgeFile)) || (yield* fs.readFileString(edgeFile)) !== JSON.stringify(address)) {
+  const projected = yield* Effect.gen(function*() {
+    return (yield* fs.exists(edgeFile)) ? yield* fs.readFileString(edgeFile) : null
+  }).pipe(Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the edge domain.", file: edgeFile })))
+  if (projected !== JSON.stringify(address)) {
     yield* projectDomain(address)
     yield* renderRoutes(host)
   }

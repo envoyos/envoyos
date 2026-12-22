@@ -8,6 +8,8 @@ import { Effect, Redacted, Schema } from "effect"
 import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
 
+import { RemoteUnavailable, ReviewChanged } from "./HostError.ts"
+
 const record = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/)),
   name: Schema.String,
@@ -32,39 +34,60 @@ type Edit = typeof DnsEdit.Type
 type RecordValue = typeof record.Type
 type Credentials = { zone: string; token: string }
 const envelope = Schema.Struct({ success: Schema.Boolean, result: Schema.Unknown })
+// The zone and record path stay out of the error, so it names only the API.
+const api = "https://api.cloudflare.com/client/v4"
 const denied = "Cloudflare refused the request. Check the zone ID and a token with DNS Edit limited to this zone."
 
 /** @internal */
 export function cloudflare(credentials: Redacted.Redacted<Credentials>) {
   const send = Effect.fnUntraced(function*(path: string, method = "GET", body?: object) {
     const { zone, token } = Redacted.value(credentials)
-    const result = yield* Effect.tryPromise({
+    const response = yield* Effect.tryPromise({
       try: (signal) =>
-        fetch("https://api.cloudflare.com/client/v4/zones/" + zone + "/dns_records" + path, {
+        fetch(api + "/zones/" + zone + "/dns_records" + path, {
           method,
           signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
           redirect: "error",
           headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
           ...(body ? { body: JSON.stringify(body) } : {})
-        }).then((response) => response.json()),
-      catch: () => denied
+        }),
+      catch: () => new RemoteUnavailable({ message: denied, url: api })
     })
-    const output = yield* Schema.decodeUnknownEffect(envelope)(result).pipe(Effect.mapError(() => denied))
-    if (!output.success) return yield* Effect.fail(denied)
+    const { status } = response
+    const json = yield* Effect.tryPromise({
+      try: () => response.json() as Promise<unknown>,
+      catch: () => new RemoteUnavailable({ message: denied, url: api, status })
+    })
+    const output = yield* Schema.decodeUnknownEffect(envelope)(json).pipe(
+      Effect.mapError(() => new RemoteUnavailable({ message: denied, url: api, status }))
+    )
+    if (!output.success) return yield* new RemoteUnavailable({ message: denied, url: api, status })
     return output.result
   })
 
   const read = Effect.fnUntraced(function*(name: string) {
     const result = yield* send("?name=" + encodeURIComponent(name) + "&per_page=100")
-    const entries = yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(result)
+    const entries = yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Unknown))(result).pipe(
+      Effect.mapError(() => new RemoteUnavailable({ message: denied, url: api }))
+    )
     if (entries.length >= 100) {
-      return yield* Effect.fail("Too many records for " + name + ". Review this name manually.")
+      return yield* new RemoteUnavailable({
+        message: "Too many records for " + name + ". Review this name manually.",
+        url: api
+      })
     }
     const values = entries.filter((row) =>
       typeof row === "object" && row !== null && "type" in row &&
       ["A", "AAAA", "CNAME", "NS"].includes(String(row.type))
     )
-    return yield* Schema.decodeUnknownEffect(Schema.Array(record))(values)
+    return yield* Schema.decodeUnknownEffect(Schema.Array(record))(values).pipe(
+      Effect.mapError(() =>
+        new RemoteUnavailable({
+          message: "Cloudflare returned unreadable records for " + name + ". Review this name manually.",
+          url: api
+        })
+      )
+    )
   })
   return { read, send }
 }
@@ -80,7 +103,10 @@ export const reviewDns = Effect.fnUntraced(function*(client: Client, address: Ad
     const rows = yield* client.read(target.name)
     const [current] = rows
     if (rows.length > 1 || (current && (current.type !== target.type || current.name !== target.name))) {
-      return yield* Effect.fail("Review competing DNS records for " + target.name + " manually. Check both A and AAAA.")
+      return yield* new RemoteUnavailable({
+        message: "Review competing DNS records for " + target.name + " manually. Check both A and AAAA.",
+        url: api
+      })
     }
     if (!current || !matches(current, target)) changes.push({ ...target, before: current ?? null })
   }
@@ -117,7 +143,9 @@ export const reconcileDns = Effect.fnUntraced(
       if (
         rows.length > 1 || (before ? current?.id !== before.id || current.modified_on !== before.modified_on : current)
       ) {
-        return yield* Effect.fail("DNS changed after review. Cancel and review " + edit.name + " again.")
+        return yield* new ReviewChanged({
+          message: "DNS changed after review. Cancel and review " + edit.name + " again."
+        })
       }
       yield* client.send(before ? "/" + before.id : "", before ? "PATCH" : "POST", { ...target, comment, ttl: 1 })
     }
@@ -144,7 +172,7 @@ export const checkDns = Effect.fnUntraced(function*(address: Address, labels: Re
       Effect.orElseSucceed(() => [])
     )
     const issue = addressIssue(name, rows.map((row) => row.address), address.target)
-    if (issue) return yield* Effect.fail(issue)
+    if (issue) return yield* new RemoteUnavailable({ message: issue, url: "dns:" + name })
   }), { concurrency: 4, discard: true })
   return names
 })

@@ -15,6 +15,7 @@ import { Effect, FileSystem, Schedule, Schema } from "effect"
 import type { OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
 import { composeService, docker } from "./Docker.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { writeText } from "./Installation.ts"
 import { provisionCache, removeCache, verifyCache } from "./ManagedCache.ts"
 import { proveRoutes } from "./RouteProof.ts"
@@ -42,32 +43,49 @@ const rollback = Schema.fromJsonString(
   })
 )
 
-const read = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  return (yield* fs.exists(active)) ? yield* Schema.decodeUnknownEffect(file)(yield* fs.readFileString(active)) : null
+const readText = Effect.fnUntraced(
+  function*(path: string) {
+    const fs = yield* FileSystem.FileSystem
+    return (yield* fs.exists(path)) ? yield* fs.readFileString(path) : null
+  },
+  (effect, path) =>
+    Effect.mapError(effect, () => new HostStateInvalid({ message: "Cannot read " + path + ".", file: path }))
+)
+
+const decode = Effect.fnUntraced(function*(path: string) {
+  const text = yield* readText(path)
+  if (text === null) return null
+  return yield* Schema.decodeUnknownEffect(file)(text).pipe(
+    Effect.mapError(() =>
+      new HostStateInvalid({ message: "Unreadable provider settings in " + path + ".", file: path })
+    )
+  )
 })
 
+const read = decode(active)
+
 /** @internal */
-export const write = Effect.fnUntraced(function*(path: string, text: string | null, mode = 0o644) {
-  const fs = yield* FileSystem.FileSystem
-  if (text === null) return yield* fs.remove(path, { force: true })
-  yield* writeText(path, text, mode)
-})
+export const write = Effect.fnUntraced(
+  function*(path: string, text: string | null, mode = 0o644) {
+    const fs = yield* FileSystem.FileSystem
+    if (text === null) return yield* fs.remove(path, { force: true })
+    yield* writeText(path, text, mode)
+  },
+  (effect, path) =>
+    Effect.mapError(effect, () => new HostStateInvalid({ message: "Cannot write " + path + ".", file: path }))
+)
 
 const edgeOrigin = Effect.fnUntraced(
   function*(project: string, settings: typeof ProviderFile.Type | null, force = false) {
-    const fs = yield* FileSystem.FileSystem
     const marker = "evidence/managed-storage"
     const target = settings?.storageFingerprint || null
-    if ((yield* fs.exists(marker)) ? (yield* fs.readFileString(marker)) !== target : target !== null) {
-      yield* write(marker, target)
-    }
+    if ((yield* readText(marker)) !== target) yield* write(marker, target)
     const desired = !settings || settings.status.r2 === "environment" ? null : settings.storageOrigin
-    if (!force && ((yield* fs.exists(origin)) ? (yield* fs.readFileString(origin)) === desired : desired === null)) {
-      return
-    }
+    if (!force && (yield* readText(origin)) === desired) return
     const edge = yield* composeService(project, "edge")
-    if (!/^[a-f0-9]{64}$/.test(edge)) return yield* Effect.fail("The edge is unavailable.")
+    if (!/^[a-f0-9]{64}$/.test(edge)) {
+      return yield* new HostPrecondition({ message: "The edge is unavailable.", next: "Run envoyos start." })
+    }
     yield* write(origin, desired)
     yield* docker(["exec", edge, "sh", "-ec", "node /etc/caddy/edge.mjs && " + reload])
   }
@@ -83,23 +101,29 @@ export const restart = Effect.fnUntraced(function*(server: string) {
 
 /** @internal */
 export const recoverProviders = Effect.fnUntraced(function*(project: string) {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(pending))) return
-  const state = yield* Schema.decodeUnknownEffect(rollback)(yield* fs.readFileString(pending))
-  if (state.project !== project) return yield* Effect.fail("Provider rollback belongs to a different project.")
-
-  // The private copy is the commit point. A crash can leave the journal behind after success.
-  if (
-    !state.reconcile && (yield* fs.exists(committed)) && sha256Hex(yield* fs.readFileString(committed)) === state.digest
-  ) {
-    return yield* fs.remove(pending)
+  const journal = yield* readText(pending)
+  if (journal === null) return
+  const state = yield* Schema.decodeUnknownEffect(rollback)(journal).pipe(
+    Effect.mapError(() => new HostStateInvalid({ message: "Unreadable provider rollback journal.", file: pending }))
+  )
+  if (state.project !== project) {
+    return yield* new RecoveryRefused({
+      message: "Provider rollback belongs to a different project.",
+      reason: "Mismatch"
+    })
   }
 
+  // The private copy is the commit point. A crash can leave the journal behind after success.
+  const stamp = yield* readText(committed)
+  if (!state.reconcile && stamp !== null && sha256Hex(stamp) === state.digest) return yield* write(pending, null)
+
   yield* write(active, state.prior ? JSON.stringify(state.prior) : null)
-  if (!state.restart) return yield* fs.remove(pending)
+  if (!state.restart) return yield* write(pending, null)
 
   const server = yield* composeService(project, "server", { all: true })
-  if (!/^[a-f0-9]{64}$/.test(server)) return yield* Effect.fail("Expected one server for provider rollback.")
+  if (!/^[a-f0-9]{64}$/.test(server)) {
+    return yield* new HostStateInvalid({ message: "Expected one server for provider rollback." })
+  }
 
   if ((state.cacheChanged || state.reconcile) && state.prior?.cacheFingerprint) {
     yield* provisionCache(project, server, state.prior.cacheFingerprint)
@@ -110,27 +134,20 @@ export const recoverProviders = Effect.fnUntraced(function*(project: string) {
     else yield* removeCache(project, server)
   }
   if (state.edge) yield* edgeOrigin(project, state.prior, true)
-  yield* fs.remove(pending)
+  yield* write(pending, null)
 })
 
 const drifted = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const stamp = (yield* fs.exists(committed)) ? sha256Hex(yield* fs.readFileString(committed)) : null
-  const digest = (yield* fs.exists(active)) ? sha256Hex(yield* fs.readFileString(active)) : null
-  return stamp !== digest
+  const stamp = yield* readText(committed)
+  const current = yield* readText(active)
+  return (stamp === null ? null : sha256Hex(stamp)) !== (current === null ? null : sha256Hex(current))
 })
 
 let baseline: { server: string; status: typeof HostProviders.Type } | undefined
 
 /** @internal */
 export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
-  if (yield* drifted) {
-    const fs = yield* FileSystem.FileSystem
-    const trusted = (yield* fs.exists(committed))
-      ? (yield* Schema.decodeUnknownEffect(file)(yield* fs.readFileString(committed))).status
-      : initial
-    return { ...trusted, drift: true }
-  }
+  if (yield* drifted) return { ...(yield* decode(committed))?.status ?? initial, drift: true }
 
   const settings = yield* read
   if (settings?.cacheFingerprint) {
@@ -146,7 +163,9 @@ export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
     const value = yield* docker(["exec", host.server, "node", "apps/server/bundle/ProviderProbe.js", "status"])
     baseline = {
       server: host.server,
-      status: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(HostProviders))(value)
+      status: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(HostProviders))(value).pipe(
+        Effect.mapError(() => new HostStateInvalid({ message: "The server returned unreadable provider status." }))
+      )
     }
   }
 
@@ -155,24 +174,29 @@ export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
 
 /** @internal */
 export const runConfiguration = Effect.fnUntraced(
-  function*(
+  function*<E>(
     host: OperatorHost,
     request: typeof ConfigurationRequest.Type,
-    progress: (message: string) => Effect.Effect<void, unknown, FileSystem.FileSystem>,
+    progress: (message: string) => Effect.Effect<void, E, FileSystem.FileSystem>,
     resumed: boolean
   ) {
-    const fs = yield* FileSystem.FileSystem
     const current = yield* providers(host)
     if (current.history?.some((entry) => entry.operation === request.operation)) return
     if (
       resumed && request.edit.action === "reconcile" && !current.drift && current.revision === request.edit.revision
     ) return
-    if (resumed) return yield* Effect.fail("Interrupted change. Review the active revision before trying again.")
+    if (resumed) {
+      return yield* new ReviewChanged({
+        message: "Interrupted change. Review the active revision before trying again."
+      })
+    }
 
     const { edit } = request
     const plan = configurationPlan(current, edit)
-    if ((yield* fs.exists(pending)) || !plan || (plan.restart && !request.approveRestart)) {
-      return yield* Effect.fail("Settings changed or the restart was not approved. Review the current settings.")
+    if ((yield* readText(pending)) !== null || !plan || (plan.restart && !request.approveRestart)) {
+      return yield* new ReviewChanged({
+        message: "Settings changed or the restart was not approved. Review the current settings."
+      })
     }
 
     const mount = yield* docker([
@@ -181,10 +205,15 @@ export const runConfiguration = Effect.fnUntraced(
       "{{range .Mounts}}{{if eq .Destination \"/providers\"}}{{.RW}}{{end}}{{end}}",
       host.server
     ])
-    if (mount !== "false") return yield* Effect.fail("Expected a read-only settings mount on the Compose server.")
+    if (mount !== "false") {
+      return yield* new HostStateInvalid({ message: "Expected a read-only settings mount on the Compose server." })
+    }
 
     if (edit.action === "reconcile") {
-      const prior = yield* Schema.decodeUnknownEffect(file)(yield* fs.readFileString(committed))
+      const prior = yield* decode(committed)
+      if (prior === null) {
+        return yield* new HostStateInvalid({ message: "No applied provider settings to reconcile.", file: committed })
+      }
       yield* write(
         pending,
         JSON.stringify({ prior, project: host.project, restart: true, edge: true, reconcile: true, digest: "" }),
@@ -208,14 +237,18 @@ export const runConfiguration = Effect.fnUntraced(
       ["exec", "-i", host.server, "node", "apps/server/bundle/ProviderProbe.js"],
       { input: JSON.stringify(request), timeout: "2 minutes" }
     ).pipe(
-      Effect.mapError(() => "Validation failed. Check the settings, credentials and provider permissions.")
+      Effect.mapError(() =>
+        new HostUsage({ message: "Validation failed. Check the settings, credentials and provider permissions." })
+      )
     )
-    const next = yield* Schema.decodeUnknownEffect(file)(ciphertext)
+    const next = yield* Schema.decodeUnknownEffect(file)(ciphertext).pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "The server returned unreadable provider settings." }))
+    )
     if (edit.action === "provider" && edit.mode === "test") return
     if (
       next.status.revision !== plan.revision || next.status.history?.[0]?.operation !== request.operation ||
       next.status.history[0].restart !== plan.restart || (yield* drifted)
-    ) return yield* Effect.fail("Unexpected configuration revision.")
+    ) return yield* new HostStateInvalid({ message: "Unexpected configuration revision." })
 
     const cacheChanged = next.cacheFingerprint !== prior?.cacheFingerprint
     const text = JSON.stringify(next)
@@ -253,9 +286,12 @@ export const runConfiguration = Effect.fnUntraced(
     if (result._tag === "Failure") {
       yield* progress("Restoring the last working revision")
       yield* recoverProviders(host.project)
-      return yield* Effect.fail("Configuration failed. The previous settings were restored.")
+      return yield* new HostStateInvalid({
+        message: "Configuration failed. The previous settings were restored.",
+        file: active
+      })
     }
 
-    yield* fs.remove(pending)
+    yield* write(pending, null)
   }
 )

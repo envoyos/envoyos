@@ -11,6 +11,7 @@ import type { OperatorHost } from "../src/AppOperator.ts"
 import { addressIssue, type DnsEdit, reconcileDns, reviewDns } from "../src/DomainDns.ts"
 import { listener } from "../src/DomainProxy.ts"
 import { runDomain } from "../src/Domains.ts"
+import { RemoteUnavailable } from "../src/HostError.ts"
 
 const before = {
   domain: "workspace.localhost",
@@ -76,10 +77,7 @@ it.effect("never writes before approval and leaves changed or unrelated DNS reco
     assert.lengthOf(edits, 6)
     assert.lengthOf(writes, 0)
     records.set(old.name, { ...old, modified_on: "other" })
-    assert.strictEqual(
-      yield* Effect.flip(reconcileDns(client, "move", edits, false)),
-      "DNS changed after review. Cancel and review " + old.name + " again."
-    )
+    yield* reconcileDns(client, "move", edits, false).pipe(expectFailure({ _tag: "ReviewChanged" }))
     records.set(old.name, old)
     yield* reconcileDns(client, "move", edits, false)
     const tide = "tide." + next.domain
@@ -88,8 +86,8 @@ it.effect("never writes before approval and leaves changed or unrelated DNS reco
     assert.strictEqual(records.get(tide)?.content, "192.0.2.9")
     assert.strictEqual(records.get(old.name)?.content, old.content)
     assert.strictEqual(records.size, 2)
-    const denial = { ...client, read: () => Effect.fail("denied") }
-    assert.strictEqual(yield* Effect.flip(reviewDns(denial, next, [])), "denied")
+    const denial = { ...client, read: () => Effect.fail(new RemoteUnavailable({ message: "Denied.", url: "test:" })) }
+    yield* reviewDns(denial, next, ["tide"]).pipe(expectFailure({ _tag: "RemoteUnavailable", url: "test:" }))
   }))
 
 it.effect("stores the domain journal as private JSON without a key beside it", () =>
@@ -124,7 +122,7 @@ it.effect("stores the domain journal as private JSON without a key beside it", (
       current: hostsFor(before)[0],
       address: { ...next, domain: "os.invalid.example.org" },
       labels: []
-    }).pipe(expectFailure(/^Waiting for DNS for [a-z]+\.os\.invalid\.example\.org\. /))
+    }).pipe(expectFailure({ _tag: "RemoteUnavailable" }))
 
     const journal = yield* fs.stat("domain.pending")
     assert.strictEqual(journal.mode & 0o777, 0o600)

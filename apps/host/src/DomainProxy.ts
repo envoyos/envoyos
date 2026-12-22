@@ -10,6 +10,7 @@ import { isIPv4 } from "node:net"
 import type { OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
 import { docker } from "./Docker.ts"
+import { DockerFailed, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { write } from "./HostProviders.ts"
 import { managedLabel } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
@@ -31,6 +32,20 @@ export function listener(names: ReadonlyArray<string>) {
     (names.length ? names.join(", ") + " {\n reverse_proxy edge:8080\n}\n" : "http://:80 {\n respond 404\n}\n")
 }
 
+// The agent's Compose environment carries these. A missing one means a template from another release.
+const agent = Config.all({
+  method: Config.String("OS_INSTALL_METHOD"),
+  caddy,
+  connector,
+  primary
+}).pipe(
+  Effect.mapError(() =>
+    new HostStateInvalid({
+      message: "The agent environment is incomplete. Use the Compose template from this release."
+    })
+  )
+)
+
 const isolated = [
   "--read-only",
   "--cap-drop",
@@ -50,7 +65,9 @@ const idFor = Effect.fnUntraced(function*(host: OperatorHost, kind: string) {
     "--filter",
     "label=envoyos.routing=" + host.project + "." + kind
   ])
-  if (id && !/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Multiple listeners found. Check the host.")
+  if (id && !/^[a-f0-9]{64}$/.test(id)) {
+    return yield* new HostStateInvalid({ message: "Multiple listeners found. Check the host." })
+  }
   return id
 })
 
@@ -62,7 +79,8 @@ const remove = Effect.fnUntraced(function*(host: OperatorHost, kind: string) {
 /** @internal */
 export const certificates = Effect.fnUntraced(
   function*(host: OperatorHost, labels: ReadonlyArray<string>, current: Address, candidate?: Address) {
-    const initial = yield* primary
+    const settings = yield* agent
+    const initial = settings.primary
     const managed = [current, candidate].filter((a): a is Address =>
       !!a && a.domain !== "workspace.localhost" && a.transport === "managed"
     )
@@ -86,16 +104,18 @@ export const certificates = Effect.fnUntraced(
       return
     }
     if (!names.size) return yield* remove(host, "https")
-    if ((yield* Config.String("OS_INSTALL_METHOD")) !== "portable") {
-      return yield* Effect.fail("Use the Dokploy proxy or a tunnel for this installation.")
+    if (settings.method !== "portable") {
+      return yield* new HostUsage({ message: "Use the Dokploy proxy or a tunnel for this installation." })
     }
 
     const bind = managed[0]!.bind || managed[0]!.target
     if (!isIPv4(bind) || /^(0|127)\./.test(bind)) {
-      return yield* Effect.fail("Enter the non-loopback IPv4 address assigned to this server for ports 80 and 443.")
+      return yield* new HostUsage({
+        message: "Enter the non-loopback IPv4 address assigned to this server for ports 80 and 443."
+      })
     }
     if (managed.some((item) => (item.bind || item.target) !== bind)) {
-      return yield* Effect.fail("Keep the existing listener address when moving domains.")
+      return yield* new HostUsage({ message: "Keep the existing listener address when moving domains." })
     }
 
     const file = "/provider-origin/public.caddy"
@@ -122,7 +142,9 @@ export const certificates = Effect.fnUntraced(
       "{{range .Mounts}}{{if eq .Destination \"/provider-origin\"}}{{.Source}}{{end}}{{end}}",
       yield* host.edge
     ])
-    if (!source.startsWith("/") || source.includes(",")) return yield* Effect.fail("Check the public route volume.")
+    if (!source.startsWith("/") || source.includes(",")) {
+      return yield* new HostStateInvalid({ message: "Check the public route volume." })
+    }
     yield* docker([
       "run",
       "-d",
@@ -143,7 +165,7 @@ export const certificates = Effect.fnUntraced(
       host.project + "_public_tls:/data",
       "--tmpfs",
       "/config",
-      yield* caddy,
+      settings.caddy,
       "caddy",
       "run",
       "--config",
@@ -151,7 +173,14 @@ export const certificates = Effect.fnUntraced(
       "--adapter",
       "caddyfile"
     ], { timeout: "10 minutes" }).pipe(
-      Effect.mapError(() => "Could not bind the public listener. Check the server IPv4 address and ports 80 and 443.")
+      Effect.mapError((error) =>
+        new DockerFailed({
+          message: "Could not bind the public listener. Check the server IPv4 address and ports 80 and 443.",
+          command: error.command,
+          reason: error.reason,
+          exitCode: error.exitCode
+        })
+      )
     )
   }
 )
@@ -184,15 +213,16 @@ export const startConnector = Effect.fnUntraced(
     const kind = tunnelKind(address)
     if (yield* idFor(host, kind)) return
 
+    const settings = yield* agent
     const volume = host.project + "_" + kind
     const label = "envoyos.routing=" + host.project + "." + kind
-    const network = host.project + ((yield* Config.String("OS_INSTALL_METHOD")) === "portable" ? "_edge" : "_default")
+    const network = host.project + (settings.method === "portable" ? "_edge" : "_default")
     const image = yield* docker(["inspect", "--format", "{{.Image}}", yield* host.edge])
     yield* docker(["volume", "create", "--label", label, volume])
     if (
       (yield* docker(["volume", "inspect", "--format", "{{index .Labels \"envoyos.routing\"}}", volume])) !==
       host.project + "." + kind
-    ) return yield* Effect.fail("Connector volume already in use.")
+    ) return yield* new HostStateInvalid({ message: "Connector volume already in use." })
     yield* docker([
       "run",
       "--rm",
@@ -221,7 +251,7 @@ export const startConnector = Effect.fnUntraced(
       network,
       "-v",
       volume + ":/key:ro",
-      yield* connector,
+      settings.connector,
       "tunnel",
       "--no-autoupdate",
       "run",

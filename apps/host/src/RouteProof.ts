@@ -9,6 +9,7 @@ import { Effect, Schema } from "effect"
 
 import type { OperatorHost } from "./AppOperator.ts"
 import { docker } from "./Docker.ts"
+import { HostUsage, RemoteUnavailable } from "./HostError.ts"
 
 // The temporary names resolve to the browser's loopback. Probe the TLS service on the
 // project network with the same Host, SNI and CA the browser will use.
@@ -59,39 +60,54 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
   ], { input: proof })
 
   yield* Effect.forEach(names, (name) => {
+    const url = "https://" + name + "/.well-known/envoyos/" + nonce
     if (ca) {
+      // The probe exits non-zero for a wrong status or Host, so a Docker failure is a failed route too.
+      const failed = new RemoteUnavailable({ message: "Private HTTPS route failed for " + name + ".", url })
       return docker(["exec", "-i", edge, "node", "-e", localProbe, name, "/.well-known/envoyos/" + nonce], {
         input: ca
       }).pipe(
-        Effect.flatMap((body) => body === proof ? Effect.void : Effect.fail("Private HTTPS route failed for " + name))
+        Effect.mapError(() => failed),
+        Effect.flatMap((body) => body === proof ? Effect.void : Effect.fail(failed))
       )
     }
     return Effect.tryPromise({
       try: async (signal) => {
-        const response = await fetch("https://" + name + "/.well-known/envoyos/" + nonce, {
+        const response = await fetch(url, {
           redirect: "error",
           cache: "no-store",
           signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
         })
-        if (response.status !== 200 || response.headers.get("x-envoyos-host") !== name || !response.body) {
+        const { status } = response
+        if (status !== 200 || response.headers.get("x-envoyos-host") !== name || !response.body) {
           await response.body?.cancel()
-          return false
+          return { status, verified: false }
         }
         let size = 0
         for await (const bytes of response.body) {
           if (
             size + bytes.length > proof.length ||
             Buffer.from(bytes).toString() !== proof.slice(size, size + bytes.length)
-          ) return false
+          ) return { status, verified: false }
           size += bytes.length
         }
-        return size === proof.length
+        return { status, verified: size === proof.length }
       },
-      catch: () => "Check DNS, HTTPS and redirects for " + name + ". Route it to this project's edge on port 8080."
-    }).pipe(Effect.flatMap((verified) =>
+      catch: () =>
+        new RemoteUnavailable({
+          message: "Check DNS, HTTPS and redirects for " + name + ". Route it to this project's edge on port 8080.",
+          url
+        })
+    }).pipe(Effect.flatMap(({ status, verified }) =>
       verified ?
         Effect.void :
-        Effect.fail(name + " did not reach this installation. Check the route and preserve the Host header.")
+        Effect.fail(
+          new RemoteUnavailable({
+            message: name + " did not reach this installation. Check the route and preserve the Host header.",
+            url,
+            status
+          })
+        )
     ))
   }, { concurrency: 3, discard: true }).pipe(
     Effect.ensuring(
@@ -104,6 +120,8 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
 
 /** @internal */
 export const proveApp = Effect.fnUntraced(function*(host: OperatorHost, origin: string) {
-  if (!host.managed || !managedLabel(host.domain, origin)) return yield* Effect.fail("Choose an unused app subdomain.")
+  if (!host.managed || !managedLabel(host.domain, origin)) {
+    return yield* new HostUsage({ message: "Choose an unused app subdomain." })
+  }
   yield* proveRoutes(host, [origin.slice(8)])
 })

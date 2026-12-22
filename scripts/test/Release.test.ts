@@ -930,9 +930,9 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Release
 
       files.set(pending, journal)
       files.set(active, candidate)
-      assert.strictEqual(
-        yield* Effect.flip(recoverProviders("os-other").pipe(Effect.provide(disk))),
-        "Provider rollback belongs to a different project."
+      yield* recoverProviders("os-other").pipe(
+        Effect.provide(disk),
+        expectFailure({ _tag: "RecoveryRefused", reason: "Mismatch" })
       )
       assert.isTrue(files.has(pending))
       yield* recoverProviders(project).pipe(Effect.provide(disk))

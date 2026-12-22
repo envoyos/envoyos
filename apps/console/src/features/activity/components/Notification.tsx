@@ -178,7 +178,7 @@ function Delivery({ entry }: { entry: DeliveryRecord }) {
   return (
     <li className="flex items-start gap-2">
       <span className="mt-px shrink-0">
-        <StatusMark kind={state === "accepted" ? "success" : statusKind(state)} />
+        <StatusMark kind={statusKind(state)} />
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 wrap-anywhere">
         <span className="font-medium">{entry.label ?? "Inbox only"}</span>

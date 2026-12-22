@@ -1,13 +1,10 @@
 /**
- * The generated `web/src/preview/panel/panel.css`. The panel is built on the system kit, so it brings the kit's theme
- * and the classes the preview kit renders, in preview's own chunk.
+ * The generated `web/src/preview/panel/panel.css`. The preview kit ships the panel's styles, with the system kit's
+ * theme and the classes the panel renders, so they load in preview's own chunk in every mode.
  * @stability unstable
  * @since 0.0.1
  */
 
 /** @internal */
-export const panelStyle = `@import "@envoyos/ui/tailwind.css";
-
-@source "../../../../node_modules/@envoyos/preview/dist";
-@source "../../../../node_modules/@envoyos/ui/src";
+export const panelStyle = `@import "@envoyos/preview/panel.css";
 `

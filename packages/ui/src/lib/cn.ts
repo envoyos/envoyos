@@ -34,7 +34,7 @@ export function cn(...inputs: Array<ClassValue>): string {
  * A part's props with `className` narrowed to a string, so it merges through `cn`. Every kit wrapper takes its
  * `className` this way.
  *
- * @stability stable
+ * @stability unstable
  * @category styling
  * @since 0.0.1
  */
@@ -43,7 +43,7 @@ export type ClassNameProp<Props> = Omit<Props, "className"> & { readonly classNa
 /**
  * As `ClassNameProp`, with plain children for wrappers that place them inside their own markup.
  *
- * @stability stable
+ * @stability unstable
  * @category styling
  * @since 0.0.1
  */

@@ -60,14 +60,16 @@ export const TargetPage = Schema.Struct({
 export type TargetPage = typeof TargetPage.Type
 
 /**
- * One binding with the columns the grant list shows: the slot as its name, its operations, expiry and status.
+ * One binding with the columns the grant list shows: the slot as its name, the account it reaches, its operations,
+ * expiry and status.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function bindingRow(binding: Binding) {
+export function bindingRow(binding: Binding, account = "") {
   return {
     ...binding,
+    connectedTo: account,
     name: binding.slot,
     access: binding.operations.join(", "),
     expires: binding.policy?.expiresAt,

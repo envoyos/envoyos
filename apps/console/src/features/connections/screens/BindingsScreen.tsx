@@ -22,10 +22,7 @@ function Bindings({ bindings }: { bindings: ReadonlyArray<Binding> }) {
   const { bindingId } = useParams({ strict: false })
   const accounts = Option.getOrElse(AsyncResult.value(useAtomValue(accountsAtom)), () => [])
   const labels = new Map(accounts.map(({ id, label }) => [id, label]))
-  const rows = bindings.map((binding) => ({
-    ...bindingRow(binding),
-    connectedTo: labels.get(binding.connection) ?? ""
-  }))
+  const rows = bindings.map((binding) => bindingRow(binding, labels.get(binding.connection)))
 
   return (
     <ResourceList

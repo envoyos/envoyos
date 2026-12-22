@@ -173,6 +173,38 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("counts valkey HTTP admissions in postgres until valkey first connects", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      // Nothing listens on port 1, so the connection never opens.
+      const admit = yield* admissionLayer(false).pipe(
+        Effect.provide([
+          configured({
+            RATE_LIMIT_PROVIDER: "valkey",
+            RATE_LIMIT_READ_RPM: "5",
+            VALKEY_PORT: "1",
+            VALKEY_PASSWORD: "unused"
+          }),
+          NodeServices.layer
+        ])
+      )
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = randomUUID()
+        const delays = yield* Effect.forEach(
+          Array.from({ length: 10 }),
+          () => admit("GET", "/system/status", 0, client)
+        )
+        const buckets = yield* db.select({ bucket: limits.bucket }).from(limits).where(
+          eq(limits.bucket, "http:read:" + client)
+        )
+
+        assert.lengthOf(delays.filter((seconds) => seconds === 0), 5)
+        assert.lengthOf(buckets, 1)
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("issues an approved token only once and narrows each request to its grant", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
 

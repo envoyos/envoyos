@@ -120,7 +120,8 @@ export class AdmissionUnavailable extends Schema.TaggedError<AdmissionUnavailabl
 
 /**
  * Selects the counter at startup. Valkey keeps both counters. Postgres keeps only the per-client counter, so a request
- * writes one row, and each process counts the aggregate in memory. A store failure fails with `AdmissionUnavailable`.
+ * writes one row, and each process counts the aggregate in memory. Valkey mode counts in Postgres until Valkey first
+ * connects. A store failure fails with `AdmissionUnavailable`.
  *
  * @stability unstable
  * @category operations
@@ -141,12 +142,16 @@ export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: bool
     if (mode === "memory") return (fixture ? demo : local)(method, path, now, client)
     const name = bucket(method, path)
     const key = (fixture ? "http:demo:" : "http:") + name
-    if (!remote) {
+    const durable = Effect.gen(function*() {
       const delay = yield* charge(key, limits[name], client, { aggregate: false })
-      return delay || (fixture ? demoTotals : totals)(method, path, now)
-    }
 
-    const result = yield* remote.send(
+      return delay || (fixture ? demoTotals : totals)(method, path, now)
+    })
+    if (!remote) return yield* durable
+
+    // A server can start before Valkey accepts connections, so Postgres counts until the first connection opens.
+    // Once Valkey has connected, a failed count fails closed.
+    return yield* remote.send(
       "EVAL",
       `local limit = tonumber(ARGV[1])
       for i = 1,2 do
@@ -160,7 +165,9 @@ export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: bool
       "workspace:" + environment + ":" + key + ":" + client,
       "workspace:" + environment + ":" + key,
       String(limits[name])
+    ).pipe(
+      Effect.map((result) => Math.ceil(Number(result) / 1000)),
+      Effect.catchTag("CacheUnavailable", () => durable)
     )
-    return Math.ceil(Number(result) / 1000)
   }, Effect.mapError((cause) => new AdmissionUnavailable({ cause })))
 })

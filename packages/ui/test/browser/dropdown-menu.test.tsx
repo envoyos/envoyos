@@ -14,7 +14,7 @@ const channels = (color: string): ReadonlyArray<number> => {
   const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!
   context.fillStyle = color
   context.fillRect(0, 0, 1, 1)
-  return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+  return Array.from(context.getImageData(0, 0, 1, 1).data.subarray(0, 3))
 }
 
 // WCAG 2 relative luminance.

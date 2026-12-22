@@ -5,6 +5,8 @@
  * @since 0.0.1
  */
 import { Preferences } from "@envoyos/react-host/Preferences"
+import type { HourCycle } from "@envoyos/ui/format"
+import { FormatProvider } from "@envoyos/ui/format-provider"
 import { SkeletonProvider } from "@envoyos/ui/skeleton"
 import { bindTheme } from "@envoyos/ui/theme"
 import { RouterProvider, useRouterState } from "@tanstack/react-router"
@@ -18,13 +20,15 @@ import { getRouter } from "./router.tsx"
 export { connect } from "./lib/atomRegistry.ts"
 
 /**
- * Mount one operator registry and its router. `create` runs once.
+ * Mount one operator registry and its router. `create` runs once. `hourCycle` is the owner's clock choice from the
+ * launch bootstrap, so a change in Home applies on Console's next launch.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function Console({ create, scenario, origin, denied, controls }: {
+export function Console({ create, scenario, origin, hourCycle, denied, controls }: {
   create: () => ReturnType<typeof bind>
+  hourCycle: HourCycle
   scenario: string | null
   origin: string
   denied: ReactNode
@@ -43,9 +47,11 @@ export function Console({ create, scenario, origin, denied, controls }: {
     <>
       <Boundary denied={denied}>
         <Preferences theme={bindTheme} surface="console" preview={!!scenario}>
-          <SkeletonProvider>
-            <RouterProvider router={router} />
-          </SkeletonProvider>
+          <FormatProvider settings={{ hourCycle }}>
+            <SkeletonProvider>
+              <RouterProvider router={router} />
+            </SkeletonProvider>
+          </FormatProvider>
         </Preferences>
       </Boundary>
       {!review && controls}

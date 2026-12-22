@@ -50,6 +50,7 @@ const visit = Effect.fnUntraced(function*(page: Pages.Page, scenario: string) {
         create: () => operator,
         scenario,
         origin: "",
+        hourCycle: "h23",
         denied: createElement("p", null, "Denied"),
         controls: null
       }))

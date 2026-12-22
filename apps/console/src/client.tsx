@@ -111,6 +111,7 @@ const start = Effect.gen(function*() {
             create={() => connect(origin, session)}
             scenario={scenario}
             origin={origin}
+            hourCycle={session.format.hourCycle}
             denied={<Denied />}
             controls={null}
           />

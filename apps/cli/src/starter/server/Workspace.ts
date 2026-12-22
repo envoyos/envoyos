@@ -52,14 +52,16 @@ export const workspace = Effect.gen(function*() {
       if (grant.expires <= (yield* Clock.currentTimeMillis)) return yield* new Forbidden()
     }
 
-    // Only the first concurrent request seeds this workspace. Deleting the sample never reseeds it.
+    // A renewed grant extends the trial, so its data stays until the grant ends. Only the request that creates the
+    // trial seeds it, and deleting the sample never reseeds it.
     yield* sql\`
-      WITH created AS (
+      WITH trial AS (
         INSERT INTO trials (workspace, expires) VALUES (\${name}, \${grant.expires})
-        ON CONFLICT DO NOTHING RETURNING workspace
+        ON CONFLICT (workspace) DO UPDATE SET expires = greatest(trials.expires, excluded.expires)
+        RETURNING workspace, xmax = 0 AS created
       )
       INSERT INTO notes (workspace, title, content)
-      SELECT workspace, 'Sample itinerary', 'Try editing this fictional trip to Juniper Island.' FROM created
+      SELECT workspace, 'Sample itinerary', 'Try editing this fictional trip to Juniper Island.' FROM trial WHERE created
     \`
   }
 
@@ -77,7 +79,13 @@ export const expireTrials = Effect.gen(function*() {
 
     for (const { workspace } of expired) {
       yield* sql\`SELECT pg_advisory_xact_lock(hashtextextended(\${workspace}, 0))\`
-      yield* sql\`DELETE FROM trials WHERE workspace = \${workspace}\`
+
+      // A request may have renewed the trial before this transaction took the lock.
+      const removed = yield* sql\`
+        DELETE FROM trials WHERE workspace = \${workspace} AND expires <= \${now} RETURNING workspace
+      \`
+      if (!removed.length) continue
+
       yield* sql\`DELETE FROM notes WHERE workspace = \${workspace}\`
       yield* sql\`DELETE FROM saves WHERE workspace = \${workspace}\`
       yield* sql\`DELETE FROM preferences WHERE workspace = \${workspace}\`

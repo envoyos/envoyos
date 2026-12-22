@@ -249,7 +249,9 @@ export function Workspace(
           </main>
           <Launcher
             dialog={launcher}
+            label="Search Console"
             placeholder="Search pages, apps and records…"
+            empty={(query) => "No matches for “" + query + "”. Try a page name or a run ID."}
             entries={[
               ...pages.map(([key, name, icon]) => ({
                 name,

@@ -1,0 +1,328 @@
+/**
+ * Operations an application provides to other principals, the operations, events, search kinds and references it uses
+ * from other applications, and the contract identity that keeps a published operation version fixed.
+ *
+ * A provided operation is the public face of one job. Its job's input and output schemas are the contract.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
+import { Digest } from "effect/crypto"
+
+import { capability } from "./Capability.ts"
+import { Publication } from "./Events.ts"
+import { applicationId, displayName, operationName, Uuid } from "./Identifiers.ts"
+import { type Declaration, make as job } from "./Jobs.ts"
+import { resourceName } from "./Resource.ts"
+
+type Job = typeof Declaration.Type
+
+const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
+
+const distinct = <A>(key: (item: A) => string, message: string) =>
+  Schema.makeFilter((items: ReadonlyArray<A>) => new Set(items.map(key)).size === items.length || message)
+
+const versioned = (item: { readonly name: string; readonly version: number }) => item.name + "@" + item.version
+
+/**
+ * Who may call a provided operation: other apps, the owner's MCP clients, agents, automation steps or Home.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Audience = Schema.Literals(["apps", "mcp", "agents", "automations", "home"])
+
+/**
+ * A decoded audience.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Audience = typeof Audience.Type
+
+/**
+ * One version of one provided operation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const OperationVersion = Schema.Struct({ name: operationName, version })
+
+/**
+ * A provided operation. `job` names an on-demand entry in `jobs`, whose input and output are the contract. A
+ * published `(name, version)` never changes shape: publish a new version and mark the old one `deprecated`.
+ * `approval: "always"` asks the owner on every call, whatever the caller's link allows.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Provided = Schema.Struct({
+  name: operationName,
+  version,
+  job: capability,
+  title: displayName,
+  description: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
+  risk: Schema.Literals(["read", "write"]),
+  approval: Schema.optionalKey(Schema.Literal("always")),
+  audiences: Schema.Array(Audience).check(Schema.isMinLength(1), Schema.isUnique()),
+  resource: Schema.optionalKey(resourceName),
+  deprecated: Schema.optionalKey(Schema.Struct({
+    message: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
+    replacement: Schema.optionalKey(OperationVersion)
+  }))
+})
+
+/**
+ * A decoded provided operation.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Provided = typeof Provided.Type
+
+/**
+ * Every operation an application provides. Several versions of one name may be provided at once.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Provides = Schema.Array(Provided).check(
+  Schema.isMaxLength(64),
+  distinct(versioned, "Provide each operation version once")
+)
+
+/**
+ * What one application uses from one provider, identified by its manifest id. The owner grants each section in the
+ * install review, and each needs its own capability: `apps.call` for operations, `events.subscribe` for events,
+ * `search.query` for search and `references.resolve` for references. Each event subscription names the caller's own
+ * job, which receives an `EventDelivery`.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Use = Schema.Struct({
+  app: applicationId,
+  purpose: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
+  required: Schema.Boolean,
+  operations: Schema.optionalKey(
+    Schema.Array(OperationVersion).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(32),
+      distinct(versioned, "Use each operation version once")
+    )
+  ),
+  events: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ topic: Publication.fields.name, version, job: capability })).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(32),
+      distinct((item) => item.topic + "@" + item.version, "Subscribe to each event version once")
+    )
+  ),
+  search: Schema.optionalKey(Schema.Array(resourceName).check(Schema.isMinLength(1), Schema.isMaxLength(32))),
+  references: Schema.optionalKey(Schema.Literal(true))
+}).check(
+  Schema.makeFilter((use) =>
+    !!(use.operations || use.events || use.search || use.references) || "Declare what the app uses from " + use.app
+  )
+)
+
+/**
+ * A decoded use of one provider.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Use = typeof Use.Type
+
+/**
+ * Every provider an application uses, one entry per provider.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Uses = Schema.Array(Use).check(
+  Schema.isMaxLength(16),
+  distinct((use: Use) => use.app, "Declare each provider once")
+)
+
+/**
+ * The input of a subscribing job for one event another application published. `app` is the provider's manifest id
+ * and `occurred` is in Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const EventDelivery = Schema.Struct({
+  event: Uuid,
+  app: applicationId,
+  topic: Publication.fields.name,
+  version,
+  resource: Schema.Struct({
+    kind: resourceName,
+    id: Publication.fields.id,
+    revision: Publication.fields.revision
+  }),
+  fields: Publication.fields.fields,
+  occurred: Schema.Int
+})
+
+/**
+ * A decoded event delivery.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type EventDelivery = typeof EventDelivery.Type
+
+/**
+ * The highest version of `name` provided to `audience` that is not deprecated. This is the version MCP lists and Home
+ * runs.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const current = (
+  provides: ReadonlyArray<Provided> | undefined,
+  name: string,
+  audience: Audience
+): Provided | undefined =>
+  (provides ?? [])
+    .filter((item) => item.name === name && item.audiences.includes(audience) && !item.deprecated)
+    .reduce<Provided | undefined>((best, item) => (best && best.version > item.version ? best : item), undefined)
+
+const sorted = (value: Schema.Json): Schema.Json => {
+  if (Array.isArray(value)) return value.map(sorted)
+  if (value === null || typeof value !== "object") return value
+
+  const entries = Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+
+  return Object.fromEntries(entries.map(([key, item]) => [key, sorted(item)]))
+}
+
+/**
+ * Canonical JSON: object keys sorted recursively by UTF-16 code unit, no whitespace and arrays kept in order.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const canonical = (value: Schema.Json): string => JSON.stringify(sorted(value))
+
+/**
+ * The lowercase hex SHA-256 of the canonical JSON of `[job.input, job.output, risk]`. Core refuses a provider update
+ * that changes this digest for a `(name, version)` it already published.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const contractDigest = Effect.fnUntraced(function*(
+  job: Pick<Job, "input" | "output">,
+  risk: Provided["risk"]
+) {
+  const digest = yield* Digest.Digest
+
+  return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(canonical([job.input, job.output, risk])))
+})
+
+const delivery = (app: string, topic: string, version: number) => ({
+  event: "00000000-0000-4000-8000-000000000000",
+  app,
+  topic,
+  version,
+  resource: { kind: "item", id: "1", revision: 1 },
+  fields: {},
+  occurred: 0
+})
+
+const accepts = (schema: Schema.JsonObject, value: unknown) =>
+  Schema.is(SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(schema)))(value)
+
+/**
+ * The first rule `provides` and `uses` break in a manifest, or `undefined`. `capabilities` lists every required and
+ * optional capability.
+ * @internal
+ */
+export const violation = (manifest: {
+  readonly id: string
+  readonly profile?: string | undefined
+  readonly capabilities: ReadonlyArray<string>
+  readonly jobs?: ReadonlyArray<Job> | undefined
+  readonly resources?: ReadonlyArray<{ readonly name: string }> | undefined
+  readonly provides?: ReadonlyArray<Provided> | undefined
+  readonly uses?: ReadonlyArray<Use> | undefined
+}): string | undefined => {
+  const { id, profile, capabilities, jobs, resources, provides, uses } = manifest
+  const missing = (grant: string) => capabilities.includes(grant) ? undefined : "Missing capability " + grant
+
+  if (provides?.length) {
+    if (profile !== "background") return "Choose the background profile to provide operations"
+
+    const denied = missing("jobs.run")
+    if (denied) return denied
+  }
+
+  for (const operation of provides ?? []) {
+    const definition = jobs?.find((item) => item.name === operation.job)
+
+    if (!definition || definition.intervalMinutes || definition.recurring) {
+      return "Provide " + operation.name + " through an on-demand job"
+    }
+    if (definition.input.type !== "object" || definition.output.type !== "object") {
+      return "Provided operations require object input and output"
+    }
+    if (operation.audiences.includes("mcp") && missing("mcp.tools")) return missing("mcp.tools")
+    if (operation.resource && !resources?.some((item) => item.name === operation.resource)) {
+      return "Unknown resource " + operation.resource
+    }
+
+    const replacement = operation.deprecated?.replacement
+    if (replacement && !provides?.some((item) => versioned(item) === versioned(replacement))) {
+      return "Unknown replacement " + versioned(replacement)
+    }
+  }
+
+  for (const use of uses ?? []) {
+    if (use.app === id) return "An app cannot use itself"
+
+    for (
+      const [grant, section] of [
+        ["apps.call", use.operations],
+        ["events.subscribe", use.events],
+        ["search.query", use.search],
+        ["references.resolve", use.references]
+      ] as const
+    ) {
+      if (section && missing(grant)) return missing(grant)
+    }
+
+    for (const event of use.events ?? []) {
+      const definition = jobs?.find((item) => item.name === event.job)
+
+      if (
+        !definition || definition.input.type !== "object" ||
+        !accepts(definition.input, delivery(use.app, event.topic, event.version))
+      ) return "Event job " + event.job + " must accept an event delivery"
+    }
+  }
+
+  return undefined
+}
+
+/**
+ * Declares a provided operation and the job behind it from one pair of Effect schemas, so the contract and the job
+ * cannot drift. Throws when either declaration is invalid. Add `job` to `jobs` and `provided` to `provides`.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function make(
+  config: Omit<Provided, "job"> & {
+    readonly input: Schema.Top
+    readonly output: Schema.Top
+    readonly job: Omit<Job, "input" | "output" | "intervalMinutes" | "recurring">
+  }
+) {
+  const { input, output, job: declaration, ...operation } = config
+  const definition = job({ ...declaration, input, output })
+
+  return { job: definition, provided: Schema.decodeUnknownSync(Provided)({ ...operation, job: definition.name }) }
+}

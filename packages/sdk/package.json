@@ -140,15 +140,25 @@
       "types": "./dist/Jobs.d.ts",
       "default": "./dist/Jobs.js"
     },
+    "./Operations": {
+      "workspace-source": "./src/Operations.ts",
+      "types": "./dist/Operations.d.ts",
+      "default": "./dist/Operations.js"
+    },
+    "./Intents": {
+      "workspace-source": "./src/Intents.ts",
+      "types": "./dist/Intents.d.ts",
+      "default": "./dist/Intents.js"
+    },
+    "./Devices": {
+      "workspace-source": "./src/Devices.ts",
+      "types": "./dist/Devices.d.ts",
+      "default": "./dist/Devices.js"
+    },
     "./Events": {
       "workspace-source": "./src/Events.ts",
       "types": "./dist/Events.d.ts",
       "default": "./dist/Events.js"
-    },
-    "./Tools": {
-      "workspace-source": "./src/Tools.ts",
-      "types": "./dist/Tools.d.ts",
-      "default": "./dist/Tools.js"
     },
     "./Notifications": {
       "workspace-source": "./src/Notifications.ts",

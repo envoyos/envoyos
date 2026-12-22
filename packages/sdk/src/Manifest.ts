@@ -10,14 +10,16 @@ import { Template } from "./Agents.ts"
 import { capability } from "./Capability.ts"
 import { Requirement } from "./Connections.ts"
 import { Desktop } from "./Desktop.ts"
+import { Devices } from "./Devices.ts"
 import { Topics } from "./Events.ts"
 import { applicationId, displayName, modelName } from "./Identifiers.ts"
+import { Handlers } from "./Intents.ts"
 import { Declarations } from "./Jobs.ts"
 import { Mcp } from "./Mcp.ts"
 import { Categories } from "./Notifications.ts"
+import { current, Provides, Uses, violation } from "./Operations.ts"
 import { resourceName } from "./Resource.ts"
 import { Commands } from "./Telegram.ts"
-import { Tools } from "./Tools.ts"
 
 /**
  * Panels use only the selected app's sampled operations. Console owns all queries.
@@ -129,7 +131,10 @@ export const Manifest = Schema.Struct({
   connections: Schema.optionalKey(Schema.Array(Requirement).check(Schema.isMinLength(1), Schema.isMaxLength(32))),
   jobs: Schema.optionalKey(Declarations),
   events: Schema.optionalKey(Topics),
-  tools: Schema.optionalKey(Tools),
+  provides: Schema.optionalKey(Provides),
+  uses: Schema.optionalKey(Uses),
+  handles: Schema.optionalKey(Handlers),
+  devices: Schema.optionalKey(Devices),
   agents: Schema.optionalKey(Schema.Array(Template).check(Schema.isMinLength(1), Schema.isMaxLength(16))),
   mcp: Schema.optionalKey(Mcp),
   notifications: Schema.optionalKey(Categories),
@@ -163,7 +168,10 @@ export const Manifest = Schema.Struct({
         intelligence,
         jobs,
         events,
-        tools,
+        provides,
+        uses,
+        handles,
+        devices,
         agents,
         mcp,
         connections,
@@ -205,7 +213,7 @@ export const Manifest = Schema.Struct({
           new Set(access.actions).size !== access.actions.length ||
           access.actions.some((action) =>
             !all.includes(action) ||
-            /^(storage|intelligence|connections|agents|notifications|services|jobs|telemetry|events|search|mcp|telegram)\./
+            /^(storage|intelligence|connections|agents|notifications|services|jobs|telemetry|events|search|mcp|telegram|apps|references|links|devices|intents)\./
               .test(action)
           )
         ) {
@@ -215,9 +223,8 @@ export const Manifest = Schema.Struct({
       if (profile === "static") {
         if (surfaces?.length !== 1 || surfaces[0] !== "web") return "Static apps require only the web surface"
         if (
-          database || settings || jobs || events || tools || agents || mcp || notifications || telegram ||
-          intelligence ||
-          resources || all.length
+          database || settings || jobs || events || provides || uses || devices || agents || mcp || notifications ||
+          telegram || intelligence || resources || all.length
         ) return "Static apps cannot declare server resources or grants"
       } else if (profile) {
         if (!database || !surfaces?.includes("api")) return "Server apps require an API and a database profile"
@@ -237,17 +244,17 @@ export const Manifest = Schema.Struct({
           ["connections.execute", agents?.filter((agent) => agent.operations?.length)],
           ["jobs.run", jobs],
           ["events.publish", events],
-          ["mcp.tools", tools],
           ["mcp.resources", mcp?.resources],
           ["mcp.prompts", mcp?.prompts],
           ["mcp.skills", mcp?.skills],
           ["notifications.send", notifications],
-          ["telegram.commands", telegram]
+          ["telegram.commands", telegram],
+          ["devices.pair", devices?.scopes]
         ] as const
       ) {
         if (entries?.length && !all.includes(grant)) return "Missing capability " + grant
       }
-      for (const entries of [jobs, events, tools, agents, mcp?.resources, mcp?.prompts, mcp?.skills]) {
+      for (const entries of [jobs, events, agents, mcp?.resources, mcp?.prompts, mcp?.skills]) {
         if (entries && new Set(entries.map((item) => item.name)).size !== entries.length) return "Duplicate declaration"
       }
       for (const job of jobs ?? []) {
@@ -255,24 +262,27 @@ export const Manifest = Schema.Struct({
           [...job.capabilities ?? [], ...job.optionalCapabilities ?? []].some((capability) => !all.includes(capability))
         ) return "Unknown job capability"
       }
-      for (const tool of tools ?? []) {
-        const job = jobs?.find((item) => item.name === tool.job)
-        if (!job?.capabilities?.includes("mcp.tools")) {
-          return "Missing MCP job"
-        }
-        if (job.input.type !== "object" || job.output.type !== "object") {
-          return "MCP jobs require object input and output"
-        }
-      }
+
+      const operations = violation({ id, profile, capabilities: all, jobs, resources, provides, uses })
+      if (operations) return operations
+
       for (const widget of desktop?.widgets ?? []) {
         if (widget.kind !== "live") continue
 
-        for (const name of [widget.provider, ...widget.actions?.map((item) => item.job) ?? []]) {
-          if (!name) continue
-
-          const job = jobs?.find((item) => item.name === name)
-          if (!job || job.intervalMinutes || job.recurring) return "Missing on-demand widget job"
+        for (const name of [widget.provider, ...widget.actions?.map((item) => item.operation) ?? []]) {
+          if (name && !current(provides, name, "home")) return "Provide widget operation " + name + " to Home"
         }
+      }
+      for (const handler of handles ?? []) {
+        const { operation, path } = handler
+
+        if (path && !surfaces?.includes("web")) return "Open and edit handlers require a web surface"
+        if (
+          operation &&
+          !provides?.some((item) =>
+            item.name === operation.name && item.version === operation.version && item.audiences.includes("home")
+          )
+        ) return "Provide handler operation " + operation.name + " to Home"
       }
 
       for (const command of telegram ?? []) {

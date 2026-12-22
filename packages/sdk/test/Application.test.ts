@@ -101,14 +101,25 @@ describe("Application.make", () => {
       input: WidgetInput,
       output: Snapshot
     })
-    const connected = { ...live, provider: job.name }
+    const connected = { ...live, provider: "count" }
 
     Application.make({ ...app, desktop: { widgets: [live] } })
     Application.make({
       ...app,
+      profile: "background",
       surfaces: ["web", "api", "worker"],
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 1, requiresIssuer: true },
       capabilities: { required: ["jobs.run"], optional: [] },
       jobs: [job],
+      provides: [{
+        name: "count",
+        version: 1,
+        job: job.name,
+        title: "Count entries",
+        description: "Count today's entries",
+        risk: "read",
+        audiences: ["home"]
+      }],
       desktop: { widgets: [connected] }
     })
     assert.throws(() => Application.make({ ...app, desktop: { widgets: [connected] } }))

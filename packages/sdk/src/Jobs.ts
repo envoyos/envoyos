@@ -6,7 +6,7 @@
 import { JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { capability } from "./Capability.ts"
-import { InstallationId, ObjectId, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
+import { applicationId, InstallationId, ObjectId, operationName, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
 import { ServiceReason } from "./Intelligence.ts"
 
 const contract = Schema.JsonObject.check(Schema.makeFilter((schema) => {
@@ -169,7 +169,9 @@ export const JobStatus = Schema.Literals([
 ])
 
 /**
- * The run ID stays fixed across retries. A generation identifies one lease.
+ * The run ID stays fixed across retries. A generation identifies one lease. `owner` is the actor the run acts for.
+ * `caller` is set when another app called a provided operation, and names that app and the operation version.
+ * `intent` is set when the owner sent an item to this app through Home.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -180,6 +182,17 @@ export const Assignment = Schema.Struct({
   schedule: Schema.optionalKey(Schema.Struct({ id, revision: version, scheduledAt: Schema.NullOr(Schema.Int) })),
   tool: Schema.optionalKey(Schema.Struct({ client: id, tool: Schema.String, write: Schema.Boolean })),
   telegram: Schema.optionalKey(Schema.Struct({ link: id, photo: Schema.optionalKey(Schema.Literal(true)) })),
+  caller: Schema.optionalKey(Schema.Struct({
+    installation: InstallationId,
+    app: applicationId,
+    operation: operationName,
+    version
+  })),
+  intent: Schema.optionalKey(Schema.Struct({
+    id,
+    source: applicationId,
+    action: Schema.Literals(["share", "capture"])
+  })),
   id: RunId,
   generation: version,
   job: capability,
@@ -283,6 +296,7 @@ export const Command = Schema.Struct({
       ...lease,
       capability: Schema.Literals([
         "jobs.run",
+        "apps.call",
         "notifications.send",
         "events.publish",
         "telegram.commands",

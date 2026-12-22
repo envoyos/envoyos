@@ -62,6 +62,14 @@ export const applicationId = Schema.String.check(
 export const modelName = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/))
 
 /**
+ * The name an application provides an operation under. MCP clients see it as `<slug>.<name>`, so it has no dot.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const operationName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,47}$/))
+
+/**
  * Safe public name shared by release defaults, owner overrides and operator locks.
  * @stability unstable
  * @category schemas

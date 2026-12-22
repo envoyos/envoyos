@@ -1,11 +1,12 @@
 /**
- * Bounded Home layouts and the signed worker contract. Only the manifest supplies actions and paths.
+ * Bounded Home layouts and the signed worker contract. Only the manifest supplies actions and paths, and both name
+ * operations the app provides to Home.
  * @stability unstable
  * @since 0.0.1
  */
 import { Schema } from "effect"
 
-import { capability } from "./Capability.ts"
+import { operationName } from "./Identifiers.ts"
 
 const id = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/))
 const label = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(96))
@@ -23,7 +24,7 @@ const setting = Schema.Struct({
   label,
   options: Schema.Array(label).check(Schema.isMinLength(1), Schema.isMaxLength(32), Schema.isUnique())
 })
-const action = Schema.Struct({ id, label, job: capability })
+const action = Schema.Struct({ id, label, operation: operationName })
 const unique = Schema.makeFilter((items: ReadonlyArray<{ id: string }>) =>
   new Set(items.map((item) => item.id)).size === items.length || "Duplicate widget field"
 )
@@ -118,7 +119,8 @@ export const Layout = Schema.Array(Block).check(
 export type Layout = typeof Layout.Type
 
 /**
- * Declare a static composition or name an installed job to supply fresh values.
+ * Declare a static composition, or name an operation the app provides to the `home` audience to supply fresh values.
+ * `provider` and each `actions[].operation` run the highest version of that operation that is not deprecated.
  * @category schemas
  * @stability unstable
  * @since 0.0.1
@@ -131,7 +133,7 @@ export const Definition = Schema.Struct({
   sizes: Schema.optionalKey(sizes),
   settings: Schema.optionalKey(Schema.Array(setting).check(Schema.isMaxLength(8), unique)),
   layout: Layout,
-  provider: Schema.optionalKey(capability),
+  provider: Schema.optionalKey(operationName),
   actions: Schema.optionalKey(Schema.Array(action).check(Schema.isMaxLength(12), unique)),
   refreshSeconds: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 30, maximum: 86400 })))
 }).check(
@@ -150,7 +152,7 @@ export const Definition = Schema.Struct({
 export type Definition = typeof Definition.Type
 
 /**
- * Both the read job and each action return replacement display values keyed by block ID.
+ * Both the provider operation and each action return replacement display values keyed by block ID.
  * @category schemas
  * @stability unstable
  * @since 0.0.1
@@ -162,7 +164,7 @@ export const Snapshot = Schema.Struct({
 })
 
 /**
- * The absence of an action means a read. Jobs must authorize any requested operation.
+ * The absence of an action means a read. The operation's job must authorize any requested action.
  * @category schemas
  * @stability unstable
  * @since 0.0.1

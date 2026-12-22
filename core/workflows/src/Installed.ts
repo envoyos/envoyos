@@ -55,6 +55,52 @@ export const AutomationProof = Schema.Struct({ automation: Schema.String, step: 
  */
 export const ToolProof = Schema.Struct({ client: Schema.String, tool: Schema.String, write: Schema.Boolean })
 
+// The cross-app proofs carry a `_tag`, because `TelegramProof` also matches any checkpoint with a UUID `link`.
+const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+
+/**
+ * Another app's call of a provided operation: the calling installation, the granted link and its revision, the
+ * operation as `<name>@<version>`, whether it writes, and the installations already on the call chain, oldest first.
+ * @internal
+ */
+export const AppCallProof = Schema.TaggedStruct("AppCallProof", {
+  caller: InstallationId,
+  link: Uuid,
+  linkRevision: revision,
+  operation: Schema.String,
+  write: Schema.Boolean,
+  chain: Schema.Array(InstallationId).check(Schema.isMaxLength(3))
+})
+
+/**
+ * The granted event link and the published event a subscribing job receives.
+ * @internal
+ */
+export const EventProof = Schema.TaggedStruct("EventProof", { link: Uuid, linkRevision: revision, event: Uuid })
+
+/**
+ * The Home intent the owner dispatched to a share or capture handler.
+ * @internal
+ */
+export const IntentProof = Schema.TaggedStruct("IntentProof", { intent: Uuid })
+
+/**
+ * The agent run and step that called a provided operation as a tool.
+ * @internal
+ */
+export const AgentProof = Schema.TaggedStruct("AgentProof", { run: Uuid, step: Schema.Int })
+
+/**
+ * The provided operation Home ran for the owner, and the live widget and action when a widget ran it.
+ * @internal
+ */
+export const HomeProof = Schema.TaggedStruct("HomeProof", {
+  operation: Schema.String,
+  version: revision,
+  widget: Schema.optionalKey(Schema.String),
+  action: Schema.optionalKey(Schema.String)
+})
+
 /**
  * Compiled payload guards by contract digest, for the 256 most recently used contracts. Compiling a JSON Schema costs
  * far more than hashing it.

@@ -1,0 +1,187 @@
+/**
+ * Which provided and used operations a manifest accepts, and the contract identity Core compares on update.
+ */
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
+import { Digest } from "effect/crypto"
+import { createHash } from "node:crypto"
+
+import { Application } from "../src/Application.ts"
+import { contractDigest, current, make } from "../src/Operations.ts"
+import { Snapshot, WidgetInput } from "../src/Widgets.ts"
+
+const create = make({
+  name: "create",
+  version: 1,
+  title: "Create a note",
+  description: "Create a note with a title",
+  risk: "write",
+  audiences: ["apps", "mcp"],
+  input: Schema.Struct({ title: Schema.String }),
+  output: Schema.Struct({ id: Schema.String }),
+  job: { name: "note.create", version: 1, timeout: 10000, attempts: 1, concurrency: 1 }
+})
+
+const notes = {
+  id: "notes",
+  name: "Notes",
+  description: "Notes",
+  version: "1.0.0",
+  profile: "background",
+  surfaces: ["api", "worker"],
+  database: { minimum: 2, recommended: 3, listeners: 0, workflows: 1, requiresIssuer: true },
+  capabilities: { required: ["jobs.run", "mcp.tools"], optional: [] },
+  jobs: [create.job],
+  provides: [create.provided]
+} as const
+
+describe("provides", () => {
+  it("accepts an on-demand operation with its grants", () => {
+    Application.make(notes)
+  })
+
+  it("rejects a provided operation whose job is periodic", () => {
+    assert.throws(
+      () => Application.make({ ...notes, jobs: [{ ...create.job, input: { type: "object" }, intervalMinutes: 5 }] }),
+      /on-demand job/
+    )
+  })
+
+  it("rejects a duplicate name and version", () => {
+    assert.throws(
+      () => Application.make({ ...notes, provides: [create.provided, { ...create.provided, title: "Again" }] }),
+      /Provide each operation version once/
+    )
+  })
+
+  it("rejects the mcp audience without mcp.tools", () => {
+    assert.throws(
+      () => Application.make({ ...notes, capabilities: { required: ["jobs.run"], optional: [] } }),
+      /Missing capability mcp.tools/
+    )
+  })
+
+  it("rejects a data profile app that provides operations", () => {
+    const { jobs: _, ...data } = notes
+
+    assert.throws(
+      () =>
+        Application.make({
+          ...data,
+          profile: "data",
+          surfaces: ["api"],
+          capabilities: { required: ["mcp.tools"], optional: [] }
+        }),
+      /background profile to provide operations/
+    )
+  })
+
+  it("rejects a widget provider that is not provided to Home", () => {
+    const count = make({
+      name: "count",
+      version: 1,
+      title: "Count notes",
+      description: "Count today's notes",
+      risk: "read",
+      audiences: ["apps"],
+      input: WidgetInput,
+      output: Snapshot,
+      job: { name: "note.count", version: 1, timeout: 10000, attempts: 1, concurrency: 1 }
+    })
+    const widget = {
+      kind: "live",
+      id: "today",
+      name: "Today",
+      path: "/",
+      provider: "count",
+      layout: [{ id: "total", kind: "text", text: "Notes" }]
+    } as const
+    const app = {
+      ...notes,
+      surfaces: ["web", "api", "worker"],
+      jobs: [create.job, count.job],
+      desktop: { widgets: [widget] }
+    } as const
+
+    Application.make({ ...app, provides: [create.provided, { ...count.provided, audiences: ["home"] }] })
+    assert.throws(
+      () => Application.make({ ...app, provides: [create.provided, count.provided] }),
+      /Provide widget operation count to Home/
+    )
+  })
+})
+
+describe("uses", () => {
+  const tide = {
+    id: "tide",
+    name: "Tide",
+    description: "Posts",
+    version: "1.0.0",
+    profile: "data",
+    surfaces: ["api"],
+    database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
+    capabilities: { required: ["apps.call"], optional: [] },
+    uses: [{
+      app: "notes",
+      purpose: "Save drafts as notes",
+      required: false,
+      operations: [{ name: "create", version: 1 }]
+    }]
+  } as const
+
+  it("rejects operations without apps.call", () => {
+    Application.make(tide)
+    assert.throws(
+      () => Application.make({ ...tide, capabilities: { required: [], optional: [] } }),
+      /Missing capability apps.call/
+    )
+  })
+
+  it("rejects an app that uses itself", () => {
+    assert.throws(() => Application.make({ ...tide, uses: [{ ...tide.uses[0], app: "tide" }] }), /cannot use itself/)
+  })
+})
+
+describe("make", () => {
+  it("yields a job whose contract decodes back to a schema", () => {
+    for (const contract of [create.job.input, create.job.output]) {
+      const schema = SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(contract))
+
+      assert.isTrue(Schema.is(schema)(contract === create.job.input ? { title: "Plan" } : { id: "note-1" }))
+      assert.isFalse(Schema.is(schema)({}))
+    }
+
+    assert.strictEqual(create.provided.job, create.job.name)
+  })
+})
+
+describe("current", () => {
+  it("picks the highest version for the audience that is not deprecated", () => {
+    const provides = [
+      create.provided,
+      { ...create.provided, version: 2 },
+      { ...create.provided, version: 3, deprecated: { message: "Use version 2" } },
+      { ...create.provided, version: 4, audiences: ["apps"] as const }
+    ]
+
+    assert.strictEqual(current(provides, "create", "mcp")?.version, 2)
+    assert.isUndefined(current(provides, "missing", "mcp"))
+  })
+})
+
+describe("contractDigest", () => {
+  it.effect("hashes the canonical JSON of input, output and risk whatever the key order", () =>
+    Effect.gen(function*() {
+      const input = { type: "object", properties: { b: { type: "string" }, a: { type: "number" } } }
+      const reordered = { properties: { a: { type: "number" }, b: { type: "string" } }, type: "object" }
+      const output = { type: "object" }
+      const expected = createHash("sha256").update(
+        "[{\"properties\":{\"a\":{\"type\":\"number\"},\"b\":{\"type\":\"string\"}},\"type\":\"object\"},"
+          + "{\"type\":\"object\"},\"write\"]"
+      ).digest("hex")
+
+      assert.strictEqual(yield* contractDigest({ input, output }, "write"), expected)
+      assert.strictEqual(yield* contractDigest({ input: reordered, output }, "write"), expected)
+      assert.notStrictEqual(yield* contractDigest({ input, output }, "read"), expected)
+    }).pipe(Effect.provide(Digest.layerWebCrypto)))
+})

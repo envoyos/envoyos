@@ -35,6 +35,9 @@
       "path": "./scripts"
     },
     {
+      "path": "fixtures/linked"
+    },
+    {
       "path": "packages/protocol"
     },
     {

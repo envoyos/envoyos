@@ -8,6 +8,9 @@
       "path": "fixtures/apps"
     },
     {
+      "path": "fixtures/linked"
+    },
+    {
       "path": "apps/server"
     },
     {

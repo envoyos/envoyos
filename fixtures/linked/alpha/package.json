@@ -1,0 +1,10 @@
+{
+  "name": "linked-alpha",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The image's own manifest: only the Vite dev server the development stack runs for this fixture.",
+  "type": "module",
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}

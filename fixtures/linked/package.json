@@ -1,0 +1,14 @@
+{
+  "name": "@envoyos/linked-fixtures",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@envoyos/runtime": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:"
+  }
+}

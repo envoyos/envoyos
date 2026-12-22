@@ -32,7 +32,7 @@ import { addConnection, testConnection, updateConnection } from "../atoms/provid
 import { addProviderForm, rotateProviderForm } from "../model/providerForm.ts"
 import { providerName } from "../model/providerName.ts"
 import { ProviderPicker } from "./ModelPicker.tsx"
-import { RowMenu } from "./RowActions.tsx"
+import { RowMenu } from "../../../components/RowMenu.tsx"
 
 type Connection = typeof connection.Type
 

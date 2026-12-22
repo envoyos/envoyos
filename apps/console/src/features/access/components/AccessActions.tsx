@@ -6,15 +6,15 @@
 import type { AccessChange } from "@envoyos/api/Dashboard"
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
+import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
-import { EllipsisIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { useForm, useStore } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
 import { type ReactNode, useMemo, useState } from "react"
 
 import { Confirm } from "../../../components/Confirm.tsx"
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
@@ -183,7 +183,7 @@ function GuestChange({ guest, action, close }: { guest: Guest; action: GuestActi
   )
 }
 
-function RowMenu<Action extends string>({ name, actions, open }: {
+function ActionMenu<Action extends string>({ name, actions, open }: {
   name: string
   actions: ReadonlyArray<readonly [Action, string]>
   open: (action: Action) => void
@@ -191,20 +191,11 @@ function RowMenu<Action extends string>({ name, actions, open }: {
   if (!actions.length) return null
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        bare
-        aria-label={"Actions for " + name}
-        className="focus-ring inline-grid size-6 place-items-center rounded-md text-fg-muted hover:bg-selected hover:text-fg"
-      >
-        <EllipsisIcon size={16} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {actions.map(([action, label]) => (
-          <DropdownMenuItem key={action} onSelect={() => open(action)}>{label}</DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RowMenu label={name}>
+      {actions.map(([action, label]) => (
+        <DropdownMenuItem key={action} onSelect={() => open(action)}>{label}</DropdownMenuItem>
+      ))}
+    </RowMenu>
   )
 }
 
@@ -222,7 +213,7 @@ export function GuestMenu({ guest }: { guest: Guest }) {
 
   return (
     <>
-      <RowMenu
+      <ActionMenu
         name={guest.name}
         actions={available.map((key) => [key, guestActions[key].label] as const)}
         open={setAction}
@@ -275,7 +266,7 @@ export function ShareMenu({ share }: { share: Share }) {
 
   return (
     <>
-      <RowMenu name={share.name} actions={actions} open={() => setOpen(true)} />
+      <ActionMenu name={share.name} actions={actions} open={() => setOpen(true)} />
       {open && <RevokeShare share={share} close={() => setOpen(false)} />}
     </>
   )

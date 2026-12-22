@@ -1,5 +1,5 @@
 /**
- * The menu at the end of each list row.
+ * The menu at the end of each list row, shared by every feature.
  * @stability unstable
  * @since 0.0.1
  */

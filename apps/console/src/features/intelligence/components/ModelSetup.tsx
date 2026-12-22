@@ -29,6 +29,7 @@ import { Exit, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useMemo, useState } from "react"
 
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
@@ -38,7 +39,6 @@ import { saveProfile } from "../atoms/profiles.ts"
 import { providersAtom } from "../atoms/providers.ts"
 import { modelProfileForm, type ModelProfileValues } from "../model/modelProfileForm.ts"
 import { ModelPicker, ProviderPicker } from "./ModelPicker.tsx"
-import { RowMenu } from "./RowActions.tsx"
 
 type Profile = typeof profile.Type
 

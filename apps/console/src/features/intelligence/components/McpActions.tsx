@@ -9,11 +9,11 @@ import { Exit } from "effect"
 import { useState } from "react"
 
 import { Confirm } from "../../../components/Confirm.tsx"
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
 import { closeSession, revokeClient } from "../atoms/mcp.ts"
-import { RowMenu } from "./RowActions.tsx"
 
 type Client = typeof clientSchema.Type
 

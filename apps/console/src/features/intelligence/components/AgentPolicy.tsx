@@ -14,6 +14,7 @@ import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
@@ -22,7 +23,6 @@ import { humanize } from "../../../lib/humanize.ts"
 import { agentRunsAtom, operationsAtom, pauseAgents } from "../atoms/agents.ts"
 import { usd } from "../model/spend.ts"
 import { AgentSetup, RevokeAgent } from "./AgentSetup.tsx"
-import { RowMenu } from "./RowActions.tsx"
 
 type Agent = typeof AgentSummary.Type
 

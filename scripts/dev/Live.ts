@@ -21,12 +21,14 @@ const vite = Effect.fnUntraced(function*(
   sources: ReadonlyArray<string>
 ) {
   const fs = yield* FileSystem.FileSystem
+  // Sources are compared after symlinks resolve, so the root must be resolved too.
+  const checkout = yield* fs.realPath(root)
   const volumes = []
 
   for (const source of [site + "/index.html", site + "/public", site + "/src", ...sources]) {
     const path = root + "/" + source
     if (!(yield* fs.exists(path))) continue
-    if (!(yield* fs.realPath(path)).startsWith(root + "/")) {
+    if (!(yield* fs.realPath(path)).startsWith(checkout + "/")) {
       return yield* Effect.fail("Source outside checkout: " + path)
     }
 

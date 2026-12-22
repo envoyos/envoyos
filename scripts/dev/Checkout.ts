@@ -8,6 +8,8 @@ import { developmentPassword, secretHex } from "@envoyos/crypto/Random"
 import { docker } from "@envoyos/host/Docker"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Schema } from "effect"
 
+import { DevSetupInvalid } from "./DevError.ts"
+
 const appsConfig = ".env.dev.apps.local"
 
 const port = Schema.String.check(
@@ -60,20 +62,28 @@ export const configure = Effect.fn("Dev.configure")(function*(connected: boolean
 
   const provider = yield* ConfigProvider.fromDotEnv({ path: config })
   const settings = yield* services.parse(provider).pipe(
-    Effect.mapError(() => `Invalid ports or credentials in ${config}.`)
+    Effect.mapError(() =>
+      new DevSetupInvalid({ message: `Invalid ports or credentials in ${config}. Fix or delete the file and retry.` })
+    )
   )
 
   const https = yield* Config.String("HTTPS_PORT").pipe(
     Config.withDefault(String(Number(settings.PG_PORT) + 3))
   )
-  if (!Schema.is(port)(https)) return yield* Effect.fail("Invalid HTTPS_PORT")
+  if (!Schema.is(port)(https)) {
+    return yield* new DevSetupInvalid({ message: "HTTPS_PORT must be a port number from 1000 to 65535." })
+  }
 
   const api = yield* Config.schema(port, "DEV_API_PORT").pipe(
     Config.withDefault(String(Number(settings.PG_PORT) + 4))
   )
   const ports = [settings.PG_PORT, settings.S3_PORT, settings.VALKEY_PORT, https, api]
-  if (!Schema.is(port)(api)) return yield* Effect.fail("Invalid DEV_API_PORT")
-  if (new Set(ports).size !== ports.length) return yield* Effect.fail("Development ports must be distinct.")
+  if (!Schema.is(port)(api)) {
+    return yield* new DevSetupInvalid({ message: "DEV_API_PORT must be a port number from 1000 to 65535." })
+  }
+  if (new Set(ports).size !== ports.length) {
+    return yield* new DevSetupInvalid({ message: `Development ports must be distinct. Change the ports in ${config}.` })
+  }
 
   return { project, config, settings: { ...settings, HTTPS_PORT: https, DEV_API_PORT: api } }
 })
@@ -83,7 +93,7 @@ export const localDocker = Effect.gen(function*() {
   const socket = yield* docker(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"])
   const override = yield* Config.String("DOCKER_HOST").pipe(Config.withDefault(""))
   if (!socket.startsWith("unix://") || override) {
-    return yield* Effect.fail("Select a local Docker context and unset DOCKER_HOST.")
+    return yield* new DevSetupInvalid({ message: "Select a local Docker context and unset DOCKER_HOST." })
   }
 
   // Do not forward shell provider keys into a disposable installation.

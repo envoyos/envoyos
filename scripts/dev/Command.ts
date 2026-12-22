@@ -14,6 +14,7 @@ import { buildFixtures } from "../fixtures/Build.ts"
 import { buildKit, buildSystem } from "../web/System.ts"
 import { buildImage, checkStartup, discover, prepare, register } from "./Applications.ts"
 import { configure, localDocker } from "./Checkout.ts"
+import { DevProcessFailed, DevUsage } from "./DevError.ts"
 import { edgeConfig } from "./Edge.ts"
 import { networks, overlay } from "./Live.ts"
 import { address, enroll, startServer } from "./Server.ts"
@@ -31,7 +32,7 @@ const compose = Effect.fn("Dev.compose")(function*(
   const { action } = options
   const { valkey, paths, seed } = action === "up" ? options : { valkey: false, paths: [], seed: false }
   const connected = action === "down" ? options.apps : paths.length > 0
-  if (seed && !connected) return yield* Effect.fail("Use --seed with --app.")
+  if (seed && !connected) return yield* new DevUsage({ message: "Use --seed with --app." })
 
   const environment = yield* localDocker
   const checkout = yield* configure(connected)
@@ -41,7 +42,11 @@ const compose = Effect.fn("Dev.compose")(function*(
     paths,
     (root, i) => discover(root, project + "-source-" + i, settings.HTTPS_PORT, settings.DEV_VAULT_KEY)
   )
-  if (new Set(apps.map((app) => app.slug)).size !== apps.length) return yield* Effect.fail("Duplicate application id.")
+  if (new Set(apps.map((app) => app.slug)).size !== apps.length) {
+    return yield* new DevUsage({
+      message: "Two --app directories declare the same application ID. Pass each app once."
+    })
+  }
 
   if (apps.length) yield* buildImage(project + "-vite", ".", "infrastructure/portable/web.Dockerfile", "development")
 
@@ -74,7 +79,10 @@ const compose = Effect.fn("Dev.compose")(function*(
     }))
 
     if (code !== 0) {
-      return yield* Effect.fail(`Docker Compose failed for ${project}. Check the logs and ports in ${config}.`)
+      return yield* new DevProcessFailed({
+        message: `Docker Compose failed for ${project}. Check the logs and ports in ${config}.`,
+        exitCode: code
+      })
     }
   })
 

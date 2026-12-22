@@ -7,6 +7,7 @@ import { gateway } from "@envoyos/host/AppRoutes"
 import { Effect, FileSystem, Path, Redacted } from "effect"
 
 import { databaseUrl, type LocalApp } from "./Applications.ts"
+import { DevSetupInvalid } from "./DevError.ts"
 
 /** @internal The stop command needs the same network names even after the app directories are gone. */
 export const networks = { frontend: { internal: true }, applications: { internal: true } }
@@ -29,7 +30,7 @@ const vite = Effect.fnUntraced(function*(
     const path = root + "/" + source
     if (!(yield* fs.exists(path))) continue
     if (!(yield* fs.realPath(path)).startsWith(checkout + "/")) {
-      return yield* Effect.fail("Source outside checkout: " + path)
+      return yield* new DevSetupInvalid({ message: path + " resolves outside the checkout. Replace the symlink." })
     }
 
     volumes.push({ type: "bind", source: path, target: target + "/" + source, read_only: true })

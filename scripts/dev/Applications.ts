@@ -11,6 +11,8 @@ import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHmac } from "node:crypto"
 
+import { DevProcessFailed, DevSetupInvalid, DevUsage } from "./DevError.ts"
+
 const readDeclaration = `
 import { readFileSync, existsSync } from "node:fs"
 import { application } from "./dist/app.js"
@@ -48,7 +50,12 @@ export const buildImage = Effect.fn("Dev.buildImage")(function*(
     directory
   ], { stdout: "inherit", stderr: "inherit" }))
 
-  if (code !== 0) return yield* Effect.fail("Could not build " + directory + ". Check the build stage in " + file + ".")
+  if (code !== 0) {
+    return yield* new DevProcessFailed({
+      message: "Could not build " + directory + ". Check the build stage in " + file + ".",
+      exitCode: code
+    })
+  }
 })
 
 /** @internal */
@@ -62,7 +69,9 @@ export const discover = Effect.fn("Dev.discover")(function*(
   const root = yield* fs.realPath(directory)
 
   for (const file of ["Dockerfile", "app.ts", "web/index.html"]) {
-    if (!(yield* fs.exists(root + "/" + file))) return yield* Effect.fail("Missing " + file + " in " + root)
+    if (!(yield* fs.exists(root + "/" + file))) {
+      return yield* new DevSetupInvalid({ message: "Add " + file + " to " + root + ". An SDK web app needs it." })
+    }
   }
 
   yield* buildImage(tag, root, root + "/Dockerfile")
@@ -79,7 +88,11 @@ export const discover = Effect.fn("Dev.discover")(function*(
     "--input-type=module",
     "-e",
     readDeclaration
-  ]).pipe(Effect.mapError(() => "Cannot load dist/app.js from the build stage of " + root))
+  ]).pipe(
+    Effect.mapError(() =>
+      new DevSetupInvalid({ message: "Cannot load dist/app.js from the build stage of " + root + ". Check its build." })
+    )
+  )
 
   return yield* localApplication({ root, tag, image, port, vault }, output.split("\n").at(-1))
 })
@@ -97,10 +110,14 @@ export const localApplication = Effect.fnUntraced(function*(
 ) {
   const { application: manifest, key } = yield* Schema.decodeUnknownEffect(declaration)(output, {
     onExcessProperty: "error"
-  }).pipe(Effect.mapError(() => "Invalid SDK declaration in " + root))
+  }).pipe(
+    Effect.mapError(() =>
+      new DevSetupInvalid({ message: "Invalid SDK declaration in " + root + ". Check the application in app.ts." })
+    )
+  )
 
   if (!manifest.database || !manifest.surfaces?.includes("web") || !manifest.surfaces.includes("api")) {
-    return yield* Effect.fail("Use --app with a database-backed SDK web app.")
+    return yield* new DevUsage({ message: "Use --app with a database-backed SDK web app." })
   }
 
   const slug = manifest.id
@@ -112,7 +129,13 @@ export const localApplication = Effect.fnUntraced(function*(
     version: manifest.version,
     schema: { min: 1, max: 1 },
     features: ["postgres", "http", "sessions"]
-  }).pipe(Effect.mapError(() => "Invalid local release or reserved application name: " + slug))
+  }).pipe(
+    Effect.mapError(() =>
+      new DevSetupInvalid({
+        message: "Cannot release " + slug + " locally. Check its version, or choose an unreserved application ID."
+      })
+    )
+  )
 
   // A checkout restart must reuse the same database, role passwords and installation identity.
   const derive = (purpose: string) =>
@@ -182,7 +205,13 @@ export const prepare = Effect.fn("Dev.prepare")(function*(project: string, app: 
     stderr: "inherit"
   }))
 
-  if (code !== 0) return yield* Effect.fail("Migration failed for " + app.slug + ". Check the application logs above.")
+  if (code !== 0) {
+    return yield* new DevProcessFailed({
+      message: "Migration failed for " + app.slug + ". Check the application logs above.",
+      exitCode: code
+    })
+  }
+
   yield* sql(project, databaseName(id), "REVOKE INSERT, UPDATE, DELETE ON app_migrations FROM " + databaseName(id))
 })
 

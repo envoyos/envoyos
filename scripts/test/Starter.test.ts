@@ -259,10 +259,7 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
       assert.strictEqual(Redacted.value(first.password), Redacted.value(rebuilt.password))
       assert.notStrictEqual(other.id, first.id)
       assert.notStrictEqual(Redacted.value(other.password), Redacted.value(first.password))
-      assert.strictEqual(
-        yield* Effect.flip(localApplication(input, declaration("console"))),
-        "Invalid SDK declaration in " + cwd
-      )
+      assert.strictEqual((yield* Effect.flip(localApplication(input, declaration("console"))))._tag, "DevSetupInvalid")
 
       const compose = yield* overlay("workspace-test", [first, other], input.port, false)
       const { services } = JSON.parse(compose)

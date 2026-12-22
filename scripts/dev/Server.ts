@@ -10,14 +10,19 @@ import { createServer, isIPv4 } from "node:net"
 import { networkInterfaces } from "node:os"
 
 import type { Checkout } from "./Checkout.ts"
+import { DevProcessFailed, DevSetupInvalid } from "./DevError.ts"
 
 type Environment = Record<string, string | Redacted.Redacted<string>>
 
 const available = (host: string, port: string) =>
-  Effect.callback<void, string>((resume) => {
+  Effect.callback<void, DevSetupInvalid>((resume) => {
     const socket = createServer()
     socket.once("error", () => {
-      resume(Effect.fail(`Cannot bind the API at ${host}:${port}. Stop the other dev command or set DEV_API_PORT.`))
+      resume(Effect.fail(
+        new DevSetupInvalid({
+          message: `Cannot bind the API at ${host}:${port}. Stop the other dev command or set DEV_API_PORT.`
+        })
+      ))
     })
     socket.listen(Number(port), host, () => socket.close(() => resume(Effect.void)))
     return Effect.sync(() => {
@@ -72,9 +77,17 @@ const providers = Effect.fnUntraced(function*(config: string, environment: Recor
     "json"
   ], { env: environment, extendEnv: !connected, stderr: "inherit" }))
   const output = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString)
-  if ((yield* child.exitCode) !== 0) return yield* Effect.fail("Cannot read development provider settings.")
+  const code = yield* child.exitCode
+  if (code !== 0) {
+    return yield* new DevProcessFailed({
+      message: "Cannot read development provider settings. Check infrastructure/providers.yaml and " + config + ".",
+      exitCode: code
+    })
+  }
   const model = yield* Schema.decodeUnknownEffect(providerFile)(output).pipe(
-    Effect.mapError(() => "Invalid development provider settings.")
+    Effect.mapError(() =>
+      new DevSetupInvalid({ message: "Invalid development provider settings. Check infrastructure/providers.yaml." })
+    )
   )
   const env: Environment = {}
   for (const [key, value] of Object.entries(model.services.server.environment)) {
@@ -112,7 +125,12 @@ export const enroll = Effect.fn("Dev.enroll")(function*(
     DATABASE_URL: connection(settings, "runtime"),
     OWNER_SETUP_MODE
   }, reopen ? ["--reopen"] : []))
-  if (code !== 0) return yield* Effect.fail("Check that the database is running and no owner has enrolled.")
+  if (code !== 0) {
+    return yield* new DevProcessFailed({
+      message: "Enrollment failed. Check that the database is running and no owner has enrolled.",
+      exitCode: code
+    })
+  }
 })
 
 /** @internal */
@@ -127,7 +145,12 @@ export const startServer = Effect.fn("Dev.startServer")(function*(
     DATABASE_MIGRATION_URL: connection(settings, "migrator"),
     FIXTURES: "true"
   }))
-  if (code !== 0) return yield* Effect.fail("Core migration failed. Check the migration log above.")
+  if (code !== 0) {
+    return yield* new DevProcessFailed({
+      message: "Core migration failed. Check the migration log above.",
+      exitCode: code
+    })
+  }
 
   const env: Environment = {
     ...yield* providers(config, environment, connected),
@@ -149,14 +172,18 @@ export const startServer = Effect.fn("Dev.startServer")(function*(
   yield* Console.log("Watching the EnvoyOS server and imported workspace sources on " + bind + ":" + env.PORT)
   const watcher = yield* spawner.spawn(node("main", env))
   const stopped = watcher.exitCode.pipe(
-    Effect.flatMap((status) => Effect.fail("API watcher exited with code " + status))
+    Effect.flatMap((status) =>
+      new DevProcessFailed({ message: "The API watcher stopped. Check the API log above.", exitCode: status })
+    )
   )
   const edge = project + "-edge-1"
   yield* docker(["exec", edge, "wget", "-q", "-T", "2", "-O", "/dev/null", "http://" + upstream + "/health/ready"])
     .pipe(
       Effect.retry({ times: 45, schedule: Schedule.spaced("500 millis") }),
       Effect.mapError(() =>
-        "Caddy could not reach Core at " + upstream + ". Check the API log and Docker host networking."
+        new DevSetupInvalid({
+          message: "Caddy could not reach Core at " + upstream + ". Check the API log and Docker host networking."
+        })
       ),
       Effect.raceFirst(stopped)
     )

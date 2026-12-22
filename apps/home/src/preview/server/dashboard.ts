@@ -1,17 +1,18 @@
 /**
- * The dashboard and Home startup groups, served from the world. Home reads only `home` and `bootstrap`; the
+ * The dashboard and Home startup groups, served from the world. Home reads `home`, `bootstrap` and `widget`; the
  * Console-only endpoints of the shared group answer `unsimulated`.
  * @stability unstable
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
 import { unsimulated } from "@envoyos/preview/Transport"
-import { Unauthorized } from "@envoyos/sdk/Errors"
+import { Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { recordGoal } from "../actions/desktop.ts"
 import { HomeApi } from "../api.ts"
-import { bootstrapFor, fixtures } from "../fixtures.ts"
+import { bootstrapFor, fixtures, goalSnapshot } from "../fixtures.ts"
 import type { World } from "../world/World.ts"
 import { currentSession } from "./security.ts"
 
@@ -31,7 +32,19 @@ const bootstrap = HttpApiBuilder.group(HomeApi, "dashboardBootstrap", (handlers)
 const dashboard = HttpApiBuilder.group(HomeApi, "dashboard", (handlers) =>
   handlers.handleAll({
     home: () => Effect.map(world, fixtures.dashboard.home),
-    widget: () => unsimulated("dashboard", "widget"),
+    // Only Journal's writing goal has a provider in the cast. Its one action records the day's goal.
+    widget: Effect.fnUntraced(function*({ payload }) {
+      const { desktop } = yield* world
+      const app = desktop.apps.find((candidate) => candidate.installation === payload.installation)
+      const widget = app?.desktop?.widgets?.find((candidate) => candidate.id === payload.input.widget)
+      if (!app || widget?.kind !== "live" || widget.provider !== "journal.goal") return yield* new Missing()
+
+      const notebook = payload.input.settings.notebook ?? "Personal"
+      const { action } = payload.input
+      if (action?.id === "complete") yield* Store.act(recordGoal, app.installation, notebook, action.value === true)
+
+      return goalSnapshot(yield* world, notebook)
+    }),
     runOrigin: () => unsimulated("dashboard", "runOrigin"),
     storage: () => unsimulated("dashboard", "storage"),
     uploads: () => unsimulated("dashboard", "uploads"),

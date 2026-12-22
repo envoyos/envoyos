@@ -8,6 +8,7 @@ import type { SystemBootstrap } from "@envoyos/api/Bootstrap"
 import type { dashboard, dashboardBootstrap } from "@envoyos/api/Dashboard"
 import { previewOrigin } from "@envoyos/client/Atoms"
 import type * as Testing from "@envoyos/preview/Testing"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 
 import { ownerId } from "./cast.ts"
 import type { World } from "./world/World.ts"
@@ -27,12 +28,34 @@ export type Session = "owner" | "ownerStale" | "guest" | "signedOut"
  * @since 0.0.1
  */
 export const home = (world: World) => ({
-  apps: world.desktop.apps.map(({ desktop, host, id, name }) => ({ id, name, host, ...desktop && { desktop } })),
+  apps: world.desktop.apps.map(({ desktop, host, id, installation, name }) => ({
+    id,
+    name,
+    host,
+    installation: installation as InstallationId,
+    revision: 1,
+    ...desktop && { desktop }
+  })),
   inbox: world.activity.inbox,
   runs: world.activity.runs,
   approvals: world.activity.approvals,
   machines: world.desktop.machines
 })
+
+/**
+ * The Journal writing goal widget's values for `notebook`.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const goalSnapshot = (world: World, notebook: string) => {
+  const done = world.desktop.goals[notebook] === true
+  const words = done ? 500 : notebook === "Travel" ? 180 : 350
+
+  return {
+    values: { pace: words + " of 500 words", goal: words / 5, done, history: [110, 400, 230, 220, 530, 340, words] }
+  }
+}
 
 /**
  * Home's startup state for `session`, which must be signed in. A guest sees only the apps the owner shares, and only

@@ -1,6 +1,6 @@
 /**
- * The desktop slice: the installed apps the launcher shows, each with the state the panel puts it in, and the
- * machines the health widget counts.
+ * The desktop slice: the installed apps the launcher shows, each with the state the panel puts it in, the machines
+ * the health widget counts, and what the live widgets display.
  * @stability unstable
  * @since 0.0.1
  */
@@ -22,6 +22,8 @@ export type AppState = "open" | "updating" | "failed"
  */
 export interface DesktopApp extends CastApp {
   readonly state: AppState
+  /** The installation id the live widgets address. */
+  readonly installation: string
 }
 
 /**
@@ -46,6 +48,8 @@ export interface Machine {
 export interface Desktop {
   readonly apps: ReadonlyArray<DesktopApp>
   readonly machines: ReadonlyArray<Machine>
+  /** The Journal writing goal: whether today's goal is done, per notebook. */
+  readonly goals: Readonly<Record<string, boolean>>
 }
 
 /**
@@ -55,11 +59,16 @@ export interface Desktop {
  * @since 0.0.1
  */
 export const makeDesktop = (cast: Cast, now: number): Desktop => ({
-  apps: cast.apps.map((app) => ({ ...app, state: "open" })),
+  apps: cast.apps.map((app, index) => ({
+    ...app,
+    state: "open",
+    installation: "00000000-0000-4000-8000-" + String(300 + index).padStart(12, "0")
+  })),
   machines: Array.from({ length: cast.machines }, (_, index) => ({
     id: "machine-" + (index + 1),
     name: index === 0 ? "vps-primary" : "worker-" + (index + 1),
     heartbeat: now - (index + 1) * 15_000,
     draining: false
-  }))
+  })),
+  goals: {}
 })

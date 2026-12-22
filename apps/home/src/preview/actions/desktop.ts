@@ -60,9 +60,27 @@ export const setAppState = Store.defineAction("desktop.setAppState", (world: Wor
 })
 
 /**
+ * Mark the Journal writing goal of `notebook` done or not, as the widget's "Wrote today" job does.
+ * @stability unstable
+ * @category actions
+ * @since 0.0.1
+ */
+export const recordGoal = Store.defineAction(
+  "desktop.recordGoal",
+  (world: World, installation: string, notebook: string, done: boolean) => {
+    if (!world.desktop.apps.some((app) => app.installation === installation)) return Result.fail(new Missing())
+
+    return Store.change(
+      { ...world, desktop: { ...world.desktop, goals: { ...world.desktop.goals, [notebook]: done } } },
+      { app: "system", resource: "widget", id: installation, name: "widget.goal" }
+    )
+  }
+)
+
+/**
  * Every desktop action.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
-export const desktopActions = [setAppState]
+export const desktopActions = [setAppState, recordGoal]

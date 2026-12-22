@@ -5,6 +5,7 @@ import type { Page } from "@envoyos/preview/Pages"
 import * as Store from "@envoyos/preview/Store"
 import * as Testing from "@envoyos/preview/Testing"
 import * as Transport from "@envoyos/preview/Transport"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer } from "effect"
 import { HttpApiClient } from "effect/http-api"
 import { KeyValueStore } from "effect/persistence"
@@ -14,7 +15,7 @@ import { homeAtom } from "../../src/atoms/home.ts"
 import { passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
 import * as Account from "../../src/preview/actions/account.ts"
 import { notify, readAll, requestApproval, settleApproval } from "../../src/preview/actions/activity.ts"
-import { setAppState } from "../../src/preview/actions/desktop.ts"
+import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
 import { HomeApi } from "../../src/preview/api.ts"
 import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
 import { fixtures } from "../../src/preview/fixtures.ts"
@@ -22,11 +23,12 @@ import { actions, install, preview, store } from "../../src/preview/install.ts"
 import { pages } from "../../src/preview/panel/pages.ts"
 import { type Scenario, scenarios } from "../../src/preview/scenarios.ts"
 import { pairing, recoveryCodes } from "../../src/preview/world/account.ts"
-import { makeWorld } from "../../src/preview/world/World.ts"
+import { makeWorld, type World } from "../../src/preview/world/World.ts"
 
 const now = Date.UTC(2026, 11, 22, 9)
 const origin = "http://localhost:5173"
 const scenarioIds = Object.keys(scenarios) as ReadonlyArray<Scenario>
+const journal = makeWorld(castOf("household"), now).desktop.apps.find((app) => app.id === "journal")!.installation
 
 it.effect("every fixture encodes through its endpoint in every scenario", () =>
   Effect.forEach(scenarioIds, (scenario) => Testing.checkFixtures(HomeApi, fixtures, makeWorld(castOf(scenario), now))))
@@ -62,6 +64,7 @@ it.effect("replays every action to the same world", () =>
     entries: [
       Account.enter("pairing"),
       setAppState("journal", "failed"),
+      recordGoal(journal, "Travel", true),
       notify("journal", "Backup finished"),
       readAll(),
       requestApproval("journal"),
@@ -84,6 +87,32 @@ it.effect("replays every action to the same world", () =>
       Account.restore("alex", "a-restored-password")
     ]
   }))
+
+it.effect("records a live widget action and serves the new values", () =>
+  Effect.gen(function*() {
+    const { fetch } = yield* Transport.Transport
+    const client = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
+      Effect.provide(Endpoint.layerFetch(fetch))
+    )
+    const read = (action?: { readonly id: string; readonly value: boolean }) =>
+      client.dashboard.widget({
+        payload: {
+          installation: journal as InstallationId,
+          revision: 1,
+          key: "00000000-0000-4000-8000-000000000999",
+          input: { widget: "goal", settings: { notebook: "Travel" }, ...action && { action } }
+        }
+      }).pipe(Effect.provide(Endpoint.layerFetch(fetch)))
+
+    assert.strictEqual((yield* read())?.values.pace, "180 of 500 words")
+
+    yield* read({ id: "complete", value: true })
+
+    assert.deepStrictEqual((yield* read())?.values.done, true)
+    assert.strictEqual((yield* Store.read<World>()).desktop.goals.Travel, true)
+  }).pipe(
+    Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))
 
 it.effect("signs in through the real account atoms with the scenario's passkey and password", () =>
   Effect.gen(function*() {

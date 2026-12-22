@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { origins } from "@envoyos/react/Branding"
-import { subscribe } from "@envoyos/react/Live"
+import { liveSourceAtom } from "@envoyos/react/Live"
 import { httpRuntime, useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import type { Definition, WidgetInput } from "@envoyos/sdk/Widgets"
@@ -37,8 +37,9 @@ class Source extends Data.Class<{
 
 type Action = NonNullable<typeof WidgetInput.Type["action"]>
 
-const hints = httpRuntime.atom(
-  subscribe({ app: "system", baseUrl: origins("home").api + "/system", resource: "widget" })
+// The registry's live source, which the preview replaces with its own stream.
+const hints = httpRuntime.atom((get) =>
+  get(liveSourceAtom).subscribe({ app: "system", baseUrl: origins("home").api + "/system", resource: "widget" })
 )
   .pipe(Atom.setIdleTTL(0))
 
@@ -152,27 +153,6 @@ function Installed(
   )
 }
 
-const goals = Atom.family((_notebook: string) => Atom.make(false).pipe(Atom.keepAlive))
-
-function Journal(
-  { notebook, size, active, widget }: { notebook: string; size: string; active: boolean; widget: Definition }
-) {
-  const goal = goals(notebook)
-  const done = useAtomValue(goal)
-  const update = useAtomSet(goal)
-  const words = done ? 500 : notebook === "Travel" ? 180 : 350
-
-  return (
-    <LayoutView
-      size={size}
-      layout={widget.layout}
-      active={active}
-      values={{ pace: words + " of 500 words", goal: words / 5, done, history: [110, 400, 230, 220, 530, 340, words] }}
-      onAction={(_, value) => update(value === true)}
-    />
-  )
-}
-
 /** @internal */
 export function LiveCard({ item, size, settings, preview, sample, active }: Props) {
   const { widget, origin, installation, revision } = item
@@ -188,10 +168,7 @@ export function LiveCard({ item, size, settings, preview, sample, active }: Prop
 
   function body(widget: Definition) {
     if (sample) return <LayoutView size={size} layout={widget.layout} active={false} />
-    if (preview && widget.provider === "journal.goal") {
-      return <Journal notebook={options.notebook!} size={size} active={active} widget={widget} />
-    }
-    if (!preview && installation && revision !== undefined && (widget.provider || widget.actions?.length)) {
+    if (installation && revision !== undefined && (widget.provider || widget.actions?.length)) {
       const source = new Source({
         installation,
         revision,

@@ -1,10 +1,6 @@
 import { type ComponentProps, useCallback } from "react"
 
-import {
-  Toggle as TogglePrimitive,
-  ToggleGroup as ToggleGroupPrimitive,
-  ToggleIcon as ToggleIconPrimitive
-} from "@ui-sdk/react/toggle"
+import { Toggle as TogglePrimitive, ToggleIcon as ToggleIconPrimitive } from "@ui-sdk/react/toggle"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { useHaptics } from "./haptics.tsx"
@@ -86,30 +82,4 @@ export function ToggleIcon({
   readonly className?: string
 }) {
   return <ToggleIconPrimitive {...props} className={cn("inline-grid place-items-center", className)} />
-}
-
-export type ToggleGroupProps = Omit<ComponentProps<typeof ToggleGroupPrimitive>, "className"> & {
-  readonly className?: string
-}
-
-/** A row of toggles in one well. Arrow keys move between them. */
-export function ToggleGroup({ className, onValueChange, ...props }: ToggleGroupProps) {
-  const trigger = useHaptics()
-  const change = useCallback<NonNullable<ToggleGroupProps["onValueChange"]>>(
-    (value, details) => {
-      trigger("selection")
-      onValueChange?.(value, details)
-    },
-    [onValueChange, trigger]
-  )
-  return (
-    <ToggleGroupPrimitive
-      {...props}
-      onValueChange={change}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-lg bg-action p-1 shadow-hairline data-[orientation=vertical]:flex-col",
-        className
-      )}
-    />
-  )
 }

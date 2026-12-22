@@ -12,9 +12,10 @@ import {
   UnderlineIcon
 } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
-import { Toggle, ToggleGroup, ToggleIcon } from "@envoyos/ui/toggle"
+import { Toggle, ToggleIcon } from "@envoyos/ui/toggle"
+import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
 
-import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
+import { Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { PROJECTS } from "../../docs/samples/team.ts"
 import type { PageMeta } from "../../registry.ts"
 
@@ -40,38 +41,38 @@ function TextControls() {
     <div className="flex w-full max-w-[420px] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup value={align} onValueChange={setAlign} deselectable={false} aria-label="Alignment">
-          <Toggle value="left" aria-label="Align left">
+          <ToggleGroupItem value="left" aria-label="Align left">
             <ToggleIcon>
               <AlignLeftIcon />
             </ToggleIcon>
-          </Toggle>
-          <Toggle value="center" aria-label="Align center">
+          </ToggleGroupItem>
+          <ToggleGroupItem value="center" aria-label="Align center">
             <ToggleIcon>
               <AlignCenterIcon />
             </ToggleIcon>
-          </Toggle>
-          <Toggle value="right" aria-label="Align right">
+          </ToggleGroupItem>
+          <ToggleGroupItem value="right" aria-label="Align right">
             <ToggleIcon>
               <AlignRightIcon />
             </ToggleIcon>
-          </Toggle>
+          </ToggleGroupItem>
         </ToggleGroup>
         <ToggleGroup multiple value={styles} onValueChange={setStyles} aria-label="Text style">
-          <Toggle value="bold" aria-label="Bold">
+          <ToggleGroupItem value="bold" aria-label="Bold">
             <ToggleIcon>
               <BoldIcon />
             </ToggleIcon>
-          </Toggle>
-          <Toggle value="italic" aria-label="Italic">
+          </ToggleGroupItem>
+          <ToggleGroupItem value="italic" aria-label="Italic">
             <ToggleIcon>
               <ItalicIcon />
             </ToggleIcon>
-          </Toggle>
-          <Toggle value="underline" aria-label="Underline">
+          </ToggleGroupItem>
+          <ToggleGroupItem value="underline" aria-label="Underline">
             <ToggleIcon>
               <UnderlineIcon />
             </ToggleIcon>
-          </Toggle>
+          </ToggleGroupItem>
         </ToggleGroup>
       </div>
       <p
@@ -156,7 +157,12 @@ const PROPS = [
     default: "\"accent\"",
     description: "The colour of a fill toggle's icon."
   },
-  { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "24, 28 or 32px on desktop." },
+  {
+    name: "size",
+    type: "\"sm\" | \"md\" | \"lg\"",
+    default: "\"md\"",
+    description: "24, 32 or 40px on desktop, from the --control-* scale."
+  },
   {
     name: "ToggleGroup multiple",
     type: "boolean",
@@ -295,6 +301,10 @@ const [styles, setStyles] = useState(["bold"])
         >
           <TextControls />
         </Preview>
+        <Note tone="do">
+          Import ToggleGroup and ToggleGroupItem from @envoyos/ui/toggle-group. Use a ToggleGroup for formatting
+          toggles, and a SegmentedControl to pick one choice from two to five.
+        </Note>
       </Section>
 
       <Section title="Props">

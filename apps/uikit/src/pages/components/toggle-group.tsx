@@ -16,7 +16,7 @@ import {
 } from "@envoyos/ui/icons"
 import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
 
-import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
+import { Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar, PROJECTS, TEAM } from "../../docs/samples/team.ts"
 import type { PageMeta } from "../../registry.ts"
 
@@ -175,7 +175,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "24, 28 or 32px on desktop."
+    description: "Item height: 24, 32 or 40px on desktop, from the --control-* scale."
   },
   {
     name: "orientation",
@@ -209,6 +209,10 @@ export default function ToggleGroupPage() {
             )}
           </div>
         </Preview>
+        <Note tone="do">
+          Use a ToggleGroup for formatting toggles, like bold and italic. To pick one choice from two to five, use a
+          SegmentedControl.
+        </Note>
       </Section>
 
       <Section title="Multiple">

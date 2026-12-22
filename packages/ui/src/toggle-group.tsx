@@ -1,15 +1,16 @@
 import { type ComponentProps, createContext, use, useCallback, useMemo } from "react"
 
 import { Toggle as TogglePrimitive, ToggleGroup as ToggleGroupPrimitive } from "@ui-sdk/react/toggle"
-import { cva } from "class-variance-authority"
+import { cva, type VariantProps } from "class-variance-authority"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 import { toggleVariants } from "./toggle.tsx"
 
-type Variant = "ghost" | "outline" | "solid" | "fill"
-type Size = "sm" | "md" | "lg"
-type Tone = "accent" | "danger" | "warning"
+type Look = VariantProps<typeof toggleVariants>
+type Variant = NonNullable<Look["variant"]>
+type Size = NonNullable<Look["size"]>
+type Tone = NonNullable<Look["tone"]>
 
 const GroupContext = createContext<{ readonly variant: Variant; readonly size: Size; readonly tone: Tone }>({
   variant: "ghost",

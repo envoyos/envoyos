@@ -169,10 +169,12 @@ export function RecordTimeline<Row extends DisplayRecord>({ rows, field, name: n
           {showApp && typeof item.row.app === "string"
             ? <AppMark app={item.row.app} />
             : <CalendarIcon className="shrink-0 text-icon" size={15} />}
-          <span className="flex-1 truncate text-[13px] font-medium">
+          {/* The accessible name is one text node: a separate screen-reader-only date reads with a stray space before
+              its comma, and an aria-label that differs from the visible name fails axe. */}
+          <span aria-hidden={item.when ? true : undefined} className="flex-1 truncate text-[13px] font-medium">
             {item.name}
-            {item.when && <span className="sr-only">{", " + describe(item.when)}</span>}
           </span>
+          {item.when && <span className="sr-only">{item.name + ", " + describe(item.when)}</span>}
           {/* The name above carries the full date, so the short form stays out of it. */}
           <span
             aria-hidden="true"

@@ -50,6 +50,7 @@ const CHANNELS = [
 ] as const
 
 /**
+ * Props for `ColorPicker`.
  * @category models
  * @stability unstable
  * @since 0.0.1

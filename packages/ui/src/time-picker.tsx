@@ -23,6 +23,7 @@ const minutesOf = (key: string): number => {
 /**
  * The clock times are named on: `"h23"` reads "21:30", `"h12"` reads "9:30 PM".
  * @stability unstable
+ * @category models
  * @since 0.0.1
  */
 export type HourCycle = "h23" | "h12"

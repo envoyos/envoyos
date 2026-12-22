@@ -10,7 +10,7 @@ import type { PageMeta } from "../../registry.ts"
 export const meta: PageMeta = {
   title: "Tooltip",
   group: "Overlays",
-  order: 5,
+  order: 6,
   lead: "A short label shown on hover or focus.",
   uses: ["@ui-sdk/react/tooltip"]
 }

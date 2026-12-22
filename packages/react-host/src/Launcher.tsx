@@ -25,14 +25,25 @@ export interface LauncherHandle {
 }
 
 /**
- * Only pass destinations already authorized for this host.
+ * Only pass destinations already authorized for this host. `label` names the dialog, and `empty` says what to try
+ * when nothing matches the query.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function Launcher(
-  { dialog, entries, onClose, actions = [], placeholder }: {
+  {
+    dialog,
+    entries,
+    onClose,
+    actions = [],
+    placeholder,
+    label = "Search apps",
+    empty = (query) => "No apps match “" + query + "”."
+  }: {
     placeholder?: string
+    label?: string
+    empty?: (query: string) => string
     actions?: ReadonlyArray<{ name: string; run: () => void }>
     onClose?: () => void
     dialog: RefObject<LauncherHandle | null>
@@ -92,7 +103,7 @@ export function Launcher(
       }}
     >
       <DialogContent
-        aria-label="Open"
+        aria-label={label}
         showClose={false}
         morph={false}
         className="mt-[13dvh] w-[min(45rem,92vw)] rounded-xl bg-popover text-left"
@@ -107,7 +118,7 @@ export function Launcher(
           items[(index + step + items.length) % items.length]?.focus()
         }}
       >
-        <div className="flex h-[min(30rem,74dvh)] min-h-0 flex-col">
+        <div className="flex max-h-[min(30rem,74dvh)] min-h-0 flex-col">
           <div className="flex items-center gap-2 shrink-0 px-4 h-12 border-b border-hairline">
             <Search size={18} className="text-fg-muted" />
             <InputGroupInput
@@ -169,8 +180,8 @@ export function Launcher(
               </Button>
             ))}
             {!commands.length && !matches.length && (
-              <p className="p-6 text-center text-fg-muted" role="status">
-                {placeholder ? "No results" : "No matching apps"}
+              <p className="p-6 text-center text-fg-muted wrap-anywhere" role="status">
+                {term.trim() ? empty(term.trim()) : "Nothing to open yet."}
               </p>
             )}
           </div>

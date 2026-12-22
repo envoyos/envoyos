@@ -17,6 +17,7 @@ const lanes = [
   ["circular"],
   ["conventions"],
   ["topology:check"],
+  ["manifest:schema:check"],
   ["test"]
 ] as const
 
@@ -66,7 +67,7 @@ const runLane = Effect.fnUntraced(function*(lane: ReadonlyArray<string>) {
  */
 export const check = Command.make("check").pipe(
   Command.withDescription(
-    "Run the format, lint, type, API, import, convention, release, stack and test checks at once"
+    "Run the format, lint, type, API, import, convention, release, stack, manifest schema and test checks at once"
   ),
   Command.withHandler(() =>
     Effect.gen(function*() {

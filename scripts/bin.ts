@@ -13,6 +13,7 @@ import { storage } from "@envoyos/storage/maintenance/Command"
 import { Cause, ConfigProvider, Console, Effect, Option, Predicate } from "effect"
 import { CliError, Command } from "effect/cli"
 
+import { manifestSchemaCommand } from "./api/ManifestSchema.ts"
 import { api } from "./api/Report.ts"
 import { check } from "./ci/Check.ts"
 import { conventions } from "./ci/Conventions.ts"
@@ -51,6 +52,7 @@ Command.make("workspace").pipe(
     api,
     circular,
     kitSources,
+    manifestSchemaCommand,
     conventions,
     timings,
     dev,

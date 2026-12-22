@@ -14,6 +14,8 @@
     "api": "node --conditions=workspace-source scripts/bin.ts api",
     "circular": "node --conditions=workspace-source scripts/bin.ts circular && node --conditions=workspace-source scripts/bin.ts kit-sources --check",
     "kit:sources": "node --conditions=workspace-source scripts/bin.ts kit-sources",
+    "manifest:schema": "node --conditions=workspace-source scripts/bin.ts manifest-schema",
+    "manifest:schema:check": "node --conditions=workspace-source scripts/bin.ts manifest-schema --check",
     "conventions": "node --conditions=workspace-source scripts/bin.ts conventions",
     "topology": "node --conditions=workspace-source scripts/bin.ts topology",
     "topology:check": "node --conditions=workspace-source scripts/bin.ts topology --check",

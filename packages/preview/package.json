@@ -1,0 +1,38 @@
+{
+  "name": "@envoyos/preview",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "description": "Browser-only preview kit: an in-page API server, a replayed world, simulated live updates and passkeys, and the control panel.",
+  "type": "module",
+  "exports": {
+    "./Activation": "./src/Activation.ts",
+    "./Live": "./src/Live.ts",
+    "./Network": "./src/Network.ts",
+    "./Pages": "./src/Pages.tsx",
+    "./Panel": "./src/Panel.tsx",
+    "./PanelAtoms": "./src/PanelAtoms.ts",
+    "./PanelControls": "./src/PanelControls.tsx",
+    "./PanelSections": "./src/PanelSections.tsx",
+    "./Passkeys": "./src/Passkeys.ts",
+    "./Settings": "./src/Settings.ts",
+    "./Store": "./src/Store.ts",
+    "./Testing": "./src/Testing.ts",
+    "./Transport": "./src/Transport.ts",
+    "./internal/*": null
+  },
+  "dependencies": {
+    "@effect/atom-react": "4.2.1",
+    "@envoyos/react": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
+    "@envoyos/ui": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "effect": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@envoyos/client": "workspace:*",
+    "@envoyos/react-host": "workspace:*"
+  }
+}

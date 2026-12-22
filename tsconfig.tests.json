@@ -26,6 +26,9 @@
       "path": "packages/react-host"
     },
     {
+      "path": "packages/preview"
+    },
+    {
       "path": "core/database"
     },
     {
@@ -113,7 +116,8 @@
     "apps/server/scripts/**/*.ts",
     "apps/*/test/**/*.ts",
     "core/*/test/**/*.ts",
-    "packages/*/test/**/*.ts"
+    "packages/*/test/**/*.ts",
+    "packages/*/test/**/*.tsx"
   ],
   "compilerOptions": {
     "rootDir": ".",

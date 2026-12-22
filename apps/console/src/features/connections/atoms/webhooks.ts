@@ -68,7 +68,8 @@ export const addWebhook = EnvoyosApiClient.runtime.fn<typeof webhookRegistration
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Enable or disable one endpoint at the version the owner reviewed. A rotated key since fails with `Conflict`.
+ * Enable or disable one endpoint at the version the owner reviewed, and resolve with its new version. A rotated key
+ * since fails with `Conflict`.
  * @stability unstable
  * @category writes
  * @since 0.0.1
@@ -80,7 +81,7 @@ export const configureWebhook = Atom.family((id: string) =>
 
       return yield* client.webhooks.configure({ params: { id }, payload }).pipe(
         endpointWrite(queryKeys.webhooks.changed(id)),
-        Effect.asVoid
+        Effect.map(({ version }) => version)
       )
     })
   ).pipe(Atom.setIdleTTL(0))

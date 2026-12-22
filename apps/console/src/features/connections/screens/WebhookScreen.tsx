@@ -12,7 +12,6 @@ import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
@@ -22,34 +21,41 @@ import { WebhookDialog } from "../components/WebhookDialog.tsx"
 import { type Delivery, deliverySummary, type Webhook } from "../model/webhook.ts"
 import { deliveryActions, webhookActions } from "../model/webhookActions.ts"
 
-function Admission({ webhook, close }: { webhook: Webhook; close: () => void }) {
+// Disabling is undone from its toast, so neither direction asks first.
+function Admission({ webhook }: { webhook: Webhook }) {
   const { notify } = useScreen()
   const configure = useWrite(configureWebhook(webhook.id))
   const action = webhook.enabled ? webhookActions.disable : webhookActions.enable
+  // Undo runs before the list refreshes, so it sends the version this write returned.
+  const change = (enabled: boolean, version: number): Promise<void> =>
+    configure.submit({ enabled, version }).then((exit) => {
+      if (Exit.isFailure(exit)) return
+
+      notify(
+        enabled ? webhookActions.enable.receipt : webhookActions.disable.receipt,
+        enabled ? undefined : { label: "Undo", run: () => void change(true, exit.value) }
+      )
+    })
 
   return (
-    <Confirm
-      title={action.label + "?"}
-      action={action.label}
-      danger={action.danger}
-      pending={configure.pending}
-      failure={configure.result._tag === "Failure"
-        ? failureTag(configure.result) === "Conflict"
-          ? "The signing key changed since you opened this webhook. Review it again before changing it."
-          : failureMessage(configure.result) ?? "Couldn’t update the webhook. Try again."
-        : undefined}
-      onCancel={close}
-      onConfirm={() =>
-        void configure.submit({ enabled: !webhook.enabled, version: webhook.version }).then((exit) => {
-          if (Exit.isFailure(exit)) return
-
-          notify(action.receipt)
-          close()
-        })}
-    >
-      <p>{webhook.label}</p>
-      {webhook.enabled && <p>New deliveries are rejected until you enable it again.</p>}
-    </Confirm>
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        loading={configure.pending}
+        disabled={configure.pending}
+        onClick={() => void change(!webhook.enabled, webhook.version)}
+      >
+        {action.label}
+      </Button>
+      {configure.result._tag === "Failure" && !configure.pending && (
+        <p role="alert" className="w-full text-xs text-danger-fg">
+          {failureTag(configure.result) === "Conflict"
+            ? "The signing key changed since you opened this webhook. Review it again before changing it."
+            : failureMessage(configure.result) ?? "Couldn’t update the webhook. Try again."}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -143,17 +149,14 @@ function Deliveries({ webhook }: { webhook: string }) {
 }
 
 function Details({ webhook }: { webhook: Webhook }) {
-  const [open, setOpen] = useState<"rotate" | "admission">()
+  const [rotating, setRotating] = useState(false)
 
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setOpen("rotate")}>{webhookActions.rotate.label}</Button>
-        <Button size="sm" variant="secondary" onClick={() => setOpen("admission")}>
-          {webhook.enabled ? webhookActions.disable.label : webhookActions.enable.label}
-        </Button>
-        {open === "rotate" && <WebhookDialog current={webhook} close={() => setOpen(undefined)} />}
-        {open === "admission" && <Admission webhook={webhook} close={() => setOpen(undefined)} />}
+        <Button size="sm" variant="secondary" onClick={() => setRotating(true)}>{webhookActions.rotate.label}</Button>
+        <Admission webhook={webhook} />
+        {rotating && <WebhookDialog current={webhook} close={() => setRotating(false)} />}
       </div>
       {(webhook.rejected ?? 0) > 0 && (
         <p className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-xs wrap-anywhere text-warning-fg">

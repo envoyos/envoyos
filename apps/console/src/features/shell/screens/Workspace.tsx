@@ -20,7 +20,7 @@ import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { refreshPreloaded } from "../../../lib/preload.ts"
 import { parseRoute } from "../../../lib/routeView.ts"
-import { ScreenContext } from "../../../providers/ScreenContext.tsx"
+import { ScreenContext, type ToastAction } from "../../../providers/ScreenContext.tsx"
 import { unreadAtom } from "../../activity/atoms/inbox.ts"
 import { providersAtom } from "../../intelligence/atoms/providers.ts"
 import { LiveUpdates } from "../components/LiveUpdates.tsx"
@@ -139,9 +139,14 @@ export function Workspace(
   const search = () => launcher.current?.showModal()
   useHotkey("Mod+K", search)
 
-  const notify = useCallback((message: string) => {
+  // A toast with an action, such as Undo, stays longer so the owner can reach it.
+  const notify = useCallback((message: string, action?: ToastAction) => {
     setToasting(true)
-    import("@envoyos/ui/toast").then(({ toast }) => toast(message), reportError)
+    import("@envoyos/ui/toast").then(
+      ({ toast }) =>
+        toast(message, action && { duration: 8000, action: { label: action.label, onAction: action.run } }),
+      reportError
+    )
   }, [])
 
   return (

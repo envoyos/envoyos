@@ -113,10 +113,12 @@ export const history = core.table("installation_history", {
 export const linkKinds = ["operation", "events", "search", "references"] as const
 
 /**
- * How a granted write operation runs: at once, or after the owner approves each call.
+ * How a granted link runs: a write operation at once or after the owner approves each call, and an event
+ * subscription delivering or paused. A paused subscription receives no deliveries, but its app can still catch up
+ * with `events.read`.
  * @internal
  */
-export const linkModes = ["allow", "ask"] as const
+export const linkModes = ["allow", "ask", "paused"] as const
 
 /**
  * A link waits for its provider, is in force, or was revoked.

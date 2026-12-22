@@ -127,8 +127,8 @@ export const contract = (manifest: Manifest, link: Target): string | null => {
 /**
  * The links a caller's plan grants: every link of a required use whose capability the plan grants, and each link the
  * owner chose, with the chosen mode. Fails with `Invalid` for a link the manifest does not declare, a link whose
- * capability the plan does not grant, a repeated link, or `ask` on anything but an operation. The result is sorted, so
- * the plan hash does not depend on the order the owner chose in.
+ * capability the plan does not grant, a repeated link, `ask` on anything but an operation, or `paused`, which only the
+ * app page sets. The result is sorted, so the plan hash does not depend on the order the owner chose in.
  * @internal
  */
 export const select = Effect.fnUntraced(function*(
@@ -144,7 +144,7 @@ export const select = Effect.fnUntraced(function*(
 
     if (
       !entry || selected.has(key(link)) || !grants.includes(capabilities[link.kind]) ||
-      (link.mode === "ask" && link.kind !== "operation")
+      (link.mode !== "allow" && link.kind !== "operation") || link.mode === "paused"
     ) return yield* new Invalid({ field: "links" })
 
     selected.set(key(link), link)

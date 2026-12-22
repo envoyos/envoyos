@@ -14,6 +14,7 @@ import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import * as Events from "@envoyos/sdk/Events"
 import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
 import * as Notifications from "@envoyos/sdk/Notifications"
 import * as Storage from "@envoyos/sdk/Storage"
@@ -25,6 +26,7 @@ import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { answer, tooLarge } from "../../platform/http/Failure.ts"
 import { context } from "../../platform/http/Request.ts"
+import { installedEvents } from "../events/Catchup.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { createIntent } from "../system/Intents.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
@@ -251,7 +253,7 @@ const authorize = Effect.fnUntraced(
     }
 
     const { decision } = yield* current(decide(client, {
-      operation: Storage.capabilityOf(Notifications.capabilityOf(request.operation)),
+      operation: Storage.capabilityOf(Notifications.capabilityOf(Events.capabilityOf(request.operation))),
       resource: request.resource
     }))
     if (
@@ -293,6 +295,8 @@ const authorize = Effect.fnUntraced(
       ? yield* current(installedBacklinks(client, request.resource, request.payload))
       : request.operation === "intents.create"
       ? yield* current(createIntent(client, request.resource, request.payload, origins.home))
+      : request.operation === "events.read"
+      ? yield* current(installedEvents(client, request.resource, request.payload))
       : request.operation.startsWith("storage.")
       ? yield* current(storageOperation(client, request.operation, request.resource, request.payload))
       : yield* new Invalid({ field: "operation" })

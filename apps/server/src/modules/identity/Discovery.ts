@@ -55,6 +55,7 @@ const platform = Schema.Literals([
   "mcp.tools",
   "notifications.send",
   "events.publish",
+  "events.subscribe",
   "agents.run",
   "jobs.run",
   "telemetry.emit",
@@ -152,6 +153,7 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     case "references.resolve":
     case "intents.create":
     case "events.publish":
+    case "events.subscribe":
     case "agents.run":
     case "jobs.run":
     case "connections.list":

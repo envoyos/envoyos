@@ -52,7 +52,8 @@ export const subscriberTasks: Record<string, PollOperation> = {
   "search.rebuild": "Events.searchRebuild",
   live: "Events.live",
   webhooks: "Events.webhooks",
-  inbox: "Events.inbox"
+  inbox: "Events.inbox",
+  apps: "Events.apps"
 }
 
 const idle = Scheduler.Outcome.Idle({ next: undefined })

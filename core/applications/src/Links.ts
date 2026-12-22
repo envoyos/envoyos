@@ -103,17 +103,20 @@ export const grant = Effect.fn("Links.grant")(function*(
     const provider = found.get(link.provider)
     const available = installed(provider) && offers(provider.release.manifest, link)
 
-    if (row && matches(row, provider)) {
-      if (row.mode === link.mode) continue
+    // A review never pauses a subscription, so an update keeps the pause the owner set on the app page.
+    const mode = row?.mode === "paused" && row.state !== "revoked" ? row.mode : link.mode
 
-      yield* change(row, { mode: link.mode })
-      yield* record(next, "link.mode", next.revision, describe(link) + " " + link.mode)
+    if (row && matches(row, provider)) {
+      if (row.mode === mode) continue
+
+      yield* change(row, { mode })
+      yield* record(next, "link.mode", next.revision, describe(link) + " " + mode)
       continue
     }
 
     const patch = available
-      ? { ...(yield* pin(provider, link)), mode: link.mode }
-      : { state: "pending" as const, publisher: null, contract: null, mode: link.mode, revokedAt: null }
+      ? { ...(yield* pin(provider, link)), mode }
+      : { state: "pending" as const, publisher: null, contract: null, mode, revokedAt: null }
 
     if (row) yield* change(row, patch)
     else yield* tx.insert(appLinks).values({ caller: next.id, ...link, ...patch })
@@ -309,9 +312,11 @@ export const revoke = Effect.fn("Links.revoke")(function*(
 })
 
 /**
- * Switches a link to an operation between running each call at once and asking the owner every time. Switching to
- * `allow` widens access, so it needs a fresh sign-in. Fails with `Invalid` for a link that is not an operation, and
- * with `Conflict` on a stale revision, a revoked link or an unchanged mode.
+ * Switches a link to an operation between running each call at once and asking the owner every time, and an event
+ * subscription between delivering and paused. Switching to `allow` widens access, so it needs a fresh sign-in. Every
+ * switch bumps the revision, so a delivery queued before a pause is refused when a worker claims it. Fails with
+ * `Invalid` for a mode the link's kind does not have, and with `Conflict` on a stale revision, a revoked link or an
+ * unchanged mode.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -326,7 +331,12 @@ export const setMode = Effect.fn("Links.setMode")(function*(
   if (mode === "allow" && !actor.fresh) return yield* new FreshSignInRequired()
 
   const { link, caller } = yield* owned(installation, id, revision)
-  if (link.kind !== "operation") return yield* new Invalid({ field: "mode" })
+  const modes: ReadonlyArray<AppLink["mode"]> = link.kind === "operation"
+    ? ["allow", "ask"]
+    : link.kind === "events"
+    ? ["allow", "paused"]
+    : []
+  if (!modes.includes(mode)) return yield* new Invalid({ field: "mode" })
   if (link.state === "revoked" || link.mode === mode) return yield* new Conflict()
 
   const next = yield* change(link, { mode })

@@ -19,6 +19,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { transact } from "../../platform/http/Request.ts"
+import { deliveries } from "../events/Subscriptions.ts"
 import { download, queue, readHostStatus, reviewConfiguration } from "./Agent.ts"
 import { authorizeDomain, domainLink } from "./DomainAccess.ts"
 import * as SystemFailure from "./Failure.ts"
@@ -139,7 +140,14 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
           )
           if (!row) return yield* new Missing()
 
-          return { uses: yield* forCaller(params.id), provides: yield* forProvider(row.slug) }
+          const delivered = yield* deliveries(tx, params.id)
+          const uses = (yield* forCaller(params.id)).map((link) =>
+            link.kind === "events"
+              ? { ...link, deliveries: delivered.get(link.id) ?? { delivered: 0, failed: [] } }
+              : link
+          )
+
+          return { uses, provides: yield* forProvider(row.slug) }
         })
       ).pipe(failure),
     changeAppLink: ({ params, payload }) =>

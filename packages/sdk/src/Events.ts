@@ -38,3 +38,12 @@ export const Publication = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   fields: Schema.Record(name, Schema.String.check(Schema.isMaxLength(1024)))
 })
+
+/**
+ * The capability that authorizes an installed events operation. Reading the events of other applications is part of
+ * subscribing to them, so `events.read` needs `events.subscribe`. Every other operation is its own capability.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const capabilityOf = (operation: string) => operation === "events.read" ? "events.subscribe" : operation

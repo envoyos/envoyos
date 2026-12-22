@@ -8,7 +8,7 @@ import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProv
 import { capability } from "@envoyos/sdk/Capability"
 import { Requirement } from "@envoyos/sdk/Connections"
 import { FreshSignInRequired } from "@envoyos/sdk/Errors"
-import { applicationId, displayName, InstallationId } from "@envoyos/sdk/Identifiers"
+import { applicationId, displayName, InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { Dashboard } from "@envoyos/sdk/Manifest"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
@@ -150,9 +150,22 @@ export const Invitation = Schema.Struct({
 })
 
 /**
+ * How one event subscription delivered: the deliveries the subscribing app's job completed, and its failed runs the
+ * owner has not retried yet, newest first and at most 20. `at` is in Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const LinkDeliveries = Schema.Struct({
+  delivered: Schema.Int,
+  failed: Schema.Array(Schema.Struct({ run: RunId, at: Schema.Int }))
+})
+
+/**
  * One grant between two installed apps, from either side. `status` is `unavailable` for a granted link whose provider
  * is not running, comes from another publisher or changed the operation's contract. `title`, `risk` and `approval`
- * describe an operation the provider offers now. Times are Unix milliseconds.
+ * describe an operation the provider offers now. `deliveries` comes with each event subscription the app holds.
+ * Times are Unix milliseconds.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -172,7 +185,8 @@ export class AppLink extends Schema.Opaque<AppLink>()(Schema.Struct({
   revokedAt: Schema.NullOr(Schema.Int),
   title: Schema.optionalKey(Schema.String),
   risk: Schema.optionalKey(Schema.Literals(["read", "write"])),
-  approval: Schema.optionalKey(Schema.Literal("always"))
+  approval: Schema.optionalKey(Schema.Literal("always")),
+  deliveries: Schema.optionalKey(LinkDeliveries)
 })) {}
 
 /**
@@ -186,8 +200,9 @@ export class AppLinks extends Schema.Opaque<AppLinks>()(
 ) {}
 
 /**
- * An owner change to one link at the revision shown. Revoking and switching to `ask` narrow access. Confirming a
- * pending link and switching to `allow` widen it, so they need a fresh sign-in.
+ * An owner change to one link at the revision shown. Revoking, switching an operation to `ask` and pausing an event
+ * subscription narrow access. Confirming a pending link and switching to `allow` widen it, so they need a fresh
+ * sign-in.
  * @stability unstable
  * @category schemas
  * @since 0.0.1

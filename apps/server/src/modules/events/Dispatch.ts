@@ -1,5 +1,6 @@
 /**
- * Event consumers: committed hints and the current authorized search projection. Each runs as its own scheduler task.
+ * Event consumers: committed hints, the current authorized search projection and deliveries to subscribing apps. Each
+ * runs as its own scheduler task.
  *
  * @stability unstable
  * @since 0.0.1
@@ -14,6 +15,7 @@ import { Effect, Schema } from "effect"
 
 import type { LiveUpdates } from "../live/LiveUpdates.ts"
 import { providers } from "../workspace/Providers.ts"
+import { deliverToApps } from "./Subscriptions.ts"
 
 /**
  * The search projection could not run: no enabled provider can load the event's resource. The delivery retries.
@@ -88,6 +90,7 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
       "webhooks",
       (claim) => record(claim, (tx) => Outgoing.enqueue(tx, claim.event)).pipe(Effect.as("completed" as const))
     ],
-    ["inbox", (claim) => record(claim, (tx) => Inbox.enqueue(tx, claim.event)).pipe(Effect.as("completed" as const))]
+    ["inbox", (claim) => record(claim, (tx) => Inbox.enqueue(tx, claim.event)).pipe(Effect.as("completed" as const))],
+    ["apps", deliverToApps]
   ])
 }

@@ -18,6 +18,7 @@ import {
   AppCallProof,
   asksOwner,
   AutomationProof,
+  EventProof,
   HomeProof,
   IntentProof,
   ScheduleProof,
@@ -81,11 +82,45 @@ export const appCallStands = Effect.fnUntraced(function*(
 })
 
 /**
+ * The current form of an event delivery's proof for the subscriber run `row`: the subscriber still holds
+ * `events.subscribe` and declares the subscription through the run's job, and its link to the event's provider is
+ * granted, not paused, from the pinned publisher and allowed by the `apps` kill switch. `revision` is the link's
+ * revision now, which the proof must match. `undefined` when the subscription no longer stands.
+ * @internal
+ */
+export const eventSubscription = Effect.fnUntraced(function*(
+  tx: Transaction,
+  row: Pick<Run, "app" | "job">,
+  proof: typeof EventProof.Type
+) {
+  if (!Schema.is(InstallationId)(row.app)) return undefined
+
+  const [link] = yield* tx.select().from(appLinks).where(and(
+    eq(appLinks.id, proof.link),
+    eq(appLinks.caller, row.app),
+    eq(appLinks.kind, "events")
+  ))
+  if (!link) return undefined
+
+  const [subscriber] = yield* tx.select().from(installations).where(eq(installations.id, link.caller))
+  const declared = subscriber?.release.manifest.uses?.find((use) => use.app === link.provider)?.events?.some((item) =>
+    item.topic === link.name && item.version === link.version && item.job === row.job
+  )
+  if (!declared || !subscriber?.grants.includes("events.subscribe")) return undefined
+
+  const found = yield* Links.current(link.caller, link).pipe(Effect.provideService(CurrentTransaction, tx))
+  if (found?.link.mode !== "allow") return undefined
+
+  return { revision: found.link.revision }
+})
+
+/**
  * Whether the run's owner, installation generation and checkpoint proof still permit the handoff. A schedule,
  * Telegram link, automation step or tool grant that changed since submission refuses it, and so does a Home run whose
  * operation the current release no longer provides to Home, and another app's call whose grant no longer stands or
  * that waits for an approval of this exact input. A Home intent stands only for the one run the owner's pick submitted,
- * through an operation the handler still provides to Home. Tagged proofs are tested before the untagged ones, since
+ * through an operation the handler still provides to Home. An event delivery stands only while its subscription
+ * stands at the revision it was delivered under. Tagged proofs are tested before the untagged ones, since
  * `TelegramProof` matches any checkpoint with a UUID `link`.
  * @internal
  */
@@ -135,6 +170,10 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
         item.name === operation.name && item.version === operation.version && item.job === row.job &&
         item.audiences.includes("home")
       ) ?? false)
+  }
+
+  if (Schema.is(EventProof)(row.checkpoint)) {
+    return (yield* eventSubscription(tx, row, row.checkpoint))?.revision === row.checkpoint.linkRevision
   }
 
   if (Schema.is(ScheduleProof)(row.checkpoint)) {

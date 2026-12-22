@@ -20,6 +20,7 @@ import {
   AgentProof,
   AppCallProof,
   AutomationProof,
+  EventProof,
   IntentProof,
   ScheduleProof,
   submitIn,
@@ -261,7 +262,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         }),
         ...(intent && (sent?.action === "share" || sent?.action === "capture") &&
           { intent: { id: intent.intent, source: sent.source, action: sent.action } }),
-        ...(!caller && Schema.is(TelegramProof)(row.checkpoint) &&
+        ...(!caller && !Schema.is(EventProof)(row.checkpoint) && Schema.is(TelegramProof)(row.checkpoint) &&
           { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
         job: row.job,
         version: row.version,

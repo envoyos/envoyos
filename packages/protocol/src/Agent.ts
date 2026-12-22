@@ -32,13 +32,14 @@ const risk = Schema.Literals(["read", "write"])
 export const LinkKind = Schema.Literals(["operation", "events", "search", "references"])
 
 /**
- * Whether a granted write operation runs at once or waits for the owner on every call. A provider's
- * `approval: "always"` asks whatever the mode says.
+ * Whether a granted write operation runs at once or waits for the owner on every call, and whether a granted event
+ * subscription delivers or is paused. A provider's `approval: "always"` asks whatever the mode says. Only an
+ * operation can ask, and only an event subscription can pause.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const LinkMode = Schema.Literals(["allow", "ask"])
+export const LinkMode = Schema.Literals(["allow", "ask", "paused"])
 
 /**
  * One use of another application the owner approves in an install or update review. `provider` is the provider's

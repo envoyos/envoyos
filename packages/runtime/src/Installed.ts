@@ -6,6 +6,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Discovery } from "@envoyos/sdk/Capability"
+import * as Events from "@envoyos/sdk/Events"
 import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import type { Manifest } from "@envoyos/sdk/Manifest"
 import * as Notifications from "@envoyos/sdk/Notifications"
@@ -193,7 +194,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
   const operations = (token: string | { backend: string; release: string }) => {
     const invoke = Effect.fnUntraced(function*(operation: string, resource: string, payload: Schema.Json) {
       const { required, optional } = manifest.capabilities
-      const capability = Storage.capabilityOf(Notifications.capabilityOf(operation))
+      const capability = Storage.capabilityOf(Notifications.capabilityOf(Events.capabilityOf(operation)))
       if (!required.includes(capability) && !optional.includes(capability)) return yield* new AccessDenied()
       const result = yield* request({ ...binding, _tag: "Data", token, operation, resource, payload })
       if (result._tag !== "Data") return yield* new IssuerUnavailable()

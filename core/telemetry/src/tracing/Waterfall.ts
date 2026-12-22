@@ -152,6 +152,7 @@ const background: ReadonlySet<string> = new Set([
   "Events.live",
   "Events.webhooks",
   "Events.inbox",
+  "Events.apps",
   "Automations.tick",
   "ToolFlows.tick",
   "Storage.move",

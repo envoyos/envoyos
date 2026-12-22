@@ -232,7 +232,8 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     | typeof HomeProof.Type
     | typeof AppCallProof.Type
     | typeof AgentProof.Type
-    | typeof IntentProof.Type,
+    | typeof IntentProof.Type
+    | typeof EventProof.Type,
   source?: "interval",
   expiresAt?: number
 ) {

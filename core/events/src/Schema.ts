@@ -211,7 +211,7 @@ export const enabledApps = events.table("enabled_apps", { id: text().primaryKey(
 
 /**
  * Events an app published, keyed by the app's idempotency key. A retry with the same key and content returns its
- * event.
+ * event. `owner` is the owner the app published for, so a delivery to a subscribing app runs as that owner.
  *
  * @stability unstable
  * @category models
@@ -223,7 +223,9 @@ export const publications = events.table("publications", {
   key: uuid().notNull(),
   digest: text().notNull(),
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
-  fields: jsonb().$type<Readonly<Record<string, string>>>().notNull()
+  fields: jsonb().$type<Readonly<Record<string, string>>>().notNull(),
+  // No foreign key: the singleton owner row is never deleted.
+  owner: uuid().notNull().$type<OwnerId>()
 }, (t) => [primaryKey({ columns: [t.app, t.key] }), index("publication_event").on(t.event)])
 
 /**

@@ -16,8 +16,9 @@ import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
-import { submitIn, workload } from "./Installed.ts"
+import { EventProof, submitIn, workload } from "./Installed.ts"
 import { conflict, definition, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
+import { eventSubscription } from "./leases/Proofs.ts"
 import { attempts as attemptRows, history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 
@@ -263,14 +264,25 @@ export const retry = Effect.fn("Runs.retry")(function*(id: RunId, key: string) {
     if (run.installationRevision !== null) {
       const { revision, restoreGeneration } = yield* workload(tx, run.app, run.job)
       if (revision !== run.installationRevision || restoreGeneration !== run.restoreGeneration) return yield* conflict
-      if (run.checkpoint !== null) return yield* new JobError({ reason: "Denied" })
 
-      return yield* submitIn(tx, run.app, run.principal, {
-        job: run.job,
-        version: run.version,
-        key: "rerun:" + sha256Base64Url(id + ":" + key),
-        input: yield* Schema.decodeUnknownEffect(Schema.Json)(run.input)
-      }, id)
+      // A failed event delivery runs again under the subscription as it stands now. Other proofs cannot be renewed.
+      const delivery = Schema.is(EventProof)(run.checkpoint) ? run.checkpoint : undefined
+      const subscription = delivery && (yield* eventSubscription(tx, run, delivery))
+      if (run.checkpoint !== null && !subscription) return yield* new JobError({ reason: "Denied" })
+
+      return yield* submitIn(
+        tx,
+        run.app,
+        run.principal,
+        {
+          job: run.job,
+          version: run.version,
+          key: "rerun:" + sha256Base64Url(id + ":" + key),
+          input: yield* Schema.decodeUnknownEffect(Schema.Json)(run.input)
+        },
+        id,
+        delivery && subscription && EventProof.make({ ...delivery, linkRevision: subscription.revision })
+      )
     }
 
     yield* authorize(tx, run)

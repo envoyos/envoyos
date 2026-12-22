@@ -11,7 +11,7 @@ import { Digest } from "effect/crypto"
 
 import { capability } from "./Capability.ts"
 import { Publication } from "./Events.ts"
-import { applicationId, displayName, operationName, OperationVersion, RunId, Uuid } from "./Identifiers.ts"
+import { applicationId, displayName, operationName, OperationVersion, RunId } from "./Identifiers.ts"
 import { type Declaration, make as job } from "./Jobs.ts"
 import { resourceName } from "./Resource.ts"
 
@@ -138,14 +138,15 @@ export const Uses = Schema.Array(Use).check(
 )
 
 /**
- * The input of a subscribing job for one event another application published. `app` is the provider's manifest id
- * and `occurred` is in Unix milliseconds.
+ * The input of a subscribing job for one event another application published. `event` is the event's UUID, `app` is
+ * the provider's manifest id and `occurred` is in Unix milliseconds.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const EventDelivery = Schema.Struct({
-  event: Uuid,
+  // Core checks a job contract without patterns, and `Uuid` is one, so the job's own schema checks only the length.
+  event: Schema.String.check(Schema.isMinLength(36), Schema.isMaxLength(36)),
   app: applicationId,
   topic: Publication.fields.name,
   version,
@@ -165,6 +166,37 @@ export const EventDelivery = Schema.Struct({
  * @since 0.0.1
  */
 export type EventDelivery = typeof EventDelivery.Type
+
+/**
+ * A catch-up read of the events an application subscribed to, oldest first. Each entry of `topics` names one granted
+ * subscription by the provider's manifest id, the topic and the version. `after` is the `next` cursor of an earlier
+ * page. `limit` defaults to 50 and is at most 100.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const EventQuery = Schema.Struct({
+  topics: Schema.Array(Schema.Struct({ app: applicationId, topic: Publication.fields.name, version })).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(32),
+    distinct((item) => item.app + " " + item.topic + "@" + item.version, "Name each subscription once")
+  ),
+  after: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/))),
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })))
+})
+
+/**
+ * One page of granted events, oldest first. `next` is the cursor to read on from, even when the page is empty, and is
+ * `null` only before the first event. `more` is true when more events were already waiting.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const EventPage = Schema.Struct({
+  items: Schema.Array(EventDelivery),
+  next: Schema.NullOr(Schema.String),
+  more: Schema.Boolean
+})
 
 /**
  * The highest version of `name` provided to `audience` that is not deprecated. This is the version MCP lists and Home

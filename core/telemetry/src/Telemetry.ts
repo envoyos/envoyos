@@ -36,6 +36,7 @@ const polls = [
   "Events.live",
   "Events.webhooks",
   "Events.inbox",
+  "Events.apps",
   "Automations.tick",
   "ToolFlows.tick",
   "Storage.move",

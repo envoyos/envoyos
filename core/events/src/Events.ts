@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { lifecycle } from "./Lifecycle.ts"
@@ -80,13 +81,15 @@ export const catalogue = lifecycle.map(({ name, resource, search, webhooks, inbo
 }))
 
 // Only the search projection can be rebuilt. Every consumer deduplicates by event ID, so interrupted work retries.
+// `apps` delivers installed-app events to the apps the owner subscribed. No lifecycle contract lists it.
 const consumers: ReadonlyMap<string, { readonly source: string; readonly rebuild: boolean }> = new Map(
   [
     ["live", { source: "live", rebuild: false }],
     ["search", { source: "search", rebuild: false }],
     ["search.rebuild", { source: "search", rebuild: true }],
     ["webhooks", { source: "webhooks", rebuild: false }],
-    ["inbox", { source: "inbox", rebuild: false }]
+    ["inbox", { source: "inbox", rebuild: false }],
+    ["apps", { source: "apps", rebuild: false }]
   ] as const
 )
 
@@ -108,7 +111,9 @@ const contracts = register(catalogue, Array.from(consumers.keys()))
 export const definition = (name: string, version: number) => contracts.get(name + "@" + version)
 
 /**
- * Rejects unknown versions, mismatched references and unexpected payload fields.
+ * Rejects unknown versions, mismatched references and unexpected payload fields. An installed app's event has no
+ * lifecycle contract: its manifest declares it, and Core checked it against that declaration when the app published
+ * it. Only `apps` admits one, and `apps` admits nothing else, so a platform event never reaches another app.
  *
  * @stability unstable
  * @category guards
@@ -118,8 +123,9 @@ export function supports(event: Envelope, subscriber: string) {
   const policy = deliveryPolicy(subscriber)
   if (!policy) return false
   const contract = definition(event.name, event.version)
-  return contract?.resource === event.resource &&
-    contract.subscribers.includes(policy.source) &&
-    Schema.is(reference)(event.payload) && event.payload.id === event.resourceId &&
+  const known = policy.source === "apps"
+    ? !contract && Schema.is(Uuid)(event.app)
+    : contract?.resource === event.resource && contract.subscribers.includes(policy.source)
+  return known && Schema.is(reference)(event.payload) && event.payload.id === event.resourceId &&
     Object.keys(event.payload).length === 1
 }

@@ -1,3 +1,6 @@
+/**
+ * Tests the file name of a shared document download.
+ */
 import { assert, it } from "@effect/vitest"
 
 import { downloadName } from "../src/features/share/model/presentation.ts"

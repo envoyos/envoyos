@@ -23,7 +23,6 @@
     "apps/console/src/hooks/useScreen.ts": 1,
     "apps/console/src/lib/collection.ts": 1,
     "apps/console/src/preview/world/installed.ts": 1,
-    "apps/console/src/preview/world/toolPreview.ts": 1,
     "apps/console/src/preview/world/toolRuns.ts": 1,
     "apps/console/src/providers/ScreenContext.tsx": 1,
     "apps/console/src/router.tsx": 1,

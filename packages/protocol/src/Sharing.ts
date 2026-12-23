@@ -84,6 +84,19 @@ export { DocumentDescriptor } from "@envoyos/sdk/Sharing"
 export { DocumentView }
 
 /**
+ * The part of a share link after `#`: the share id for a public share, or `<id>.<token>` for a link share, where the
+ * token is 32 random bytes in base64url. A later form adds a third part that starts with `v` and its version, so no
+ * reader mistakes it for these two.
+ *
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ShareFragment = Schema.String.check(
+  Schema.isPattern(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[\w-]{43})?$/i)
+)
+
+/**
  * Redeems a share fragment, with the passphrase when the owner set one.
  *
  * @category schemas
@@ -91,7 +104,7 @@ export { DocumentView }
  * @since 0.0.1
  */
 export const ShareRedeem = Schema.Struct({
-  fragment: Schema.String.check(Schema.isBetweenLength(36, 180)),
+  fragment: ShareFragment,
   passphrase: ShareOptions.fields.passphrase
 })
 
@@ -152,7 +165,7 @@ export const ShareAccessResult = Schema.Union([
  * @stability unstable
  * @since 0.0.1
  */
-export const ShareCreated = Schema.Struct({ id, fragment: Schema.String })
+export const ShareCreated = Schema.Struct({ id, fragment: ShareFragment })
 
 /**
  * Selects one grant.

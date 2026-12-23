@@ -162,12 +162,14 @@ export const byteLength = (text: string) => new TextEncoder().encode(text).lengt
  */
 export const makeWorld = (cast: Cast, now: number): World => ({
   now,
-  links: cast.links.map((link) => ({
+  links: cast.links.map((link, index) => ({
     id: link.id,
     label: link.label,
     kind: link.kind,
     target: link.target,
-    fragment: ("preview-share-link-" + link.id).padEnd(43, "0"),
+    // A link share's fragment: the share id, then a 43-character token.
+    fragment: "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0") + "." +
+      ("preview-" + link.id).replaceAll(/[^\w-]/g, "-").padEnd(43, "0").slice(0, 43),
     session: "preview-share-session-" + link.id,
     actions: link.actions,
     live: link.live ?? false,

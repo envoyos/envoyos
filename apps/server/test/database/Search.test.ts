@@ -368,7 +368,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         const db = yield* Database
 
         const corpus = provider("drafts", [
-          { ...file("bad id", "Bill"), id: "bad id" },
+          // A record id may hold any character but a control character.
+          { ...file("bad id", "Bill"), id: "bad\nid" },
           file("long", "Invoice " + "x".repeat(1992)),
           file("short", "Bill\0 paid")
         ])

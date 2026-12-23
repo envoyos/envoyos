@@ -2,6 +2,7 @@
  * The frozen manifest wire: its version, its strict decoding, the path of each rule it breaks and its digest.
  */
 import { assert, describe, it } from "@effect/vitest"
+import { Mcp } from "@envoyos/sdk/Mcp"
 import { Effect, Exit, Schema } from "effect"
 import { Digest } from "effect/crypto"
 
@@ -52,6 +53,14 @@ const failure = (value: unknown) => {
 describe("Manifest", () => {
   it("accepts a share handler whose job takes the SDK's delivery", () => {
     assert.strictEqual(failure(notes), "decoded")
+  })
+
+  it("reads an MCP block typed with the exported Mcp schema", () => {
+    const mcp = Schema.decodeUnknownSync(Mcp)({
+      resources: [{ name: "guide", description: "Guide", text: "Read me", mimeType: "text/plain" }]
+    })
+
+    assert.deepStrictEqual(Schema.decodeUnknownSync(Manifest.fields.mcp)(mcp), mcp)
   })
 
   it("requires a profile", () => {

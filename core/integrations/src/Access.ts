@@ -112,7 +112,7 @@ export const credential = Effect.fn("Accounts.credential")(
       }
 
       const token = yield* read(tx, principal, row)
-      const stale = row.oauthClient && rejected && token.access === Redacted.value(rejected)
+      const stale = token.refresh !== undefined && rejected !== undefined && token.access === Redacted.value(rejected)
       const refreshing = (row.refreshUntil ?? 0) > now
 
       // Refresh starts a minute early, so a caller that finds a refresh running can almost always use the old token.
@@ -146,7 +146,12 @@ export const credential = Effect.fn("Accounts.credential")(
     }
 
     const { row, token, lease, stale } = access
-    const current = { account: summary(row), origin: row.origin, token: Redacted.make(token.access) }
+    const current = {
+      account: summary(row),
+      origin: row.origin,
+      token: Redacted.make(token.access),
+      refreshable: token.refresh !== undefined
+    }
 
     if (lease === null) return current
 
@@ -197,7 +202,9 @@ export const credential = Effect.fn("Accounts.credential")(
       const [current] = yield* tx.select().from(connections).where(leased).for("update")
       const now = yield* Clock.currentTimeMillis
 
-      if (!current || current.state !== "active" || lease <= now) return yield* reject("Conflict")
+      // The provider already rotated the refresh token, so it is stored even when the lease ran out, as long as no
+      // other refresh took the lease since.
+      if (!current || current.state !== "active") return yield* reject("Conflict")
 
       if (!rotated || rotated.scopes && row.scopes.some((scope) => !rotated.scopes?.includes(scope))) {
         yield* tx.update(connections).set(connectionPatch(row, { _tag: "Consent" }, now, 1)).where(
@@ -215,7 +222,12 @@ export const credential = Effect.fn("Accounts.credential")(
       yield* asPrincipal(service.replace(row.credential, "integrations", row.id, updated))
       yield* tx.update(connections).set({ expires: rotated.expires, refreshUntil: null }).where(eq(connections.id, id))
 
-      return { account: summary(current), origin: row.origin, token: Redacted.make(rotated.access) }
+      return {
+        account: summary(current),
+        origin: row.origin,
+        token: Redacted.make(rotated.access),
+        refreshable: rotated.refresh !== undefined
+      }
     }))
 
     if (!result) return yield* reject("Reauthorize")

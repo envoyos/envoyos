@@ -77,6 +77,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("OAuth token refresh", (it) => 
       })
     ))
 
+  it.effect("refreshes a built-in OAuth token the provider rejects early and retries the read", () =>
+    withProviders((receiver) =>
+      Effect.gen(function*() {
+        const { slot } = yield* calendarAccount(receiver)
+
+        receiver.failures.expireCalendar = true
+        const read = yield* Invoke.invoke(receiver.owner, "alpha", invocation(slot))
+
+        assert.strictEqual(read.receipt.state, "completed")
+        assert.lengthOf(receiver.refreshes, 1)
+      })
+    ))
+
   it.effect("asks to reauthorize once a refresh returns less scope, then denies calls", () =>
     withProviders((receiver) =>
       Effect.gen(function*() {

@@ -231,8 +231,8 @@ const send = Effect.fnUntraced(
       input: request.input,
       cursor: request.cursor ?? null
     })
-    // Providers can expire tokens early or omit expires_in. Never replay a write.
-    if (!first.access.account.oauth || operation.risk !== "read") return yield* issue(first)
+    // Providers can expire tokens early or omit expires_in, so a refreshable read retries once. Never replay a write.
+    if (!first.access.refreshable || operation.risk !== "read") return yield* issue(first)
     return yield* issue(first).pipe(
       Effect.catchIf(
         (error) => error._tag === "ProviderError" && error.reason === "Unauthorized",

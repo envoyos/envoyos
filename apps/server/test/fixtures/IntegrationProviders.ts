@@ -38,6 +38,8 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
     reportStatus: 200,
     reducedScope: false,
     expireRead: false,
+    // Answers the next calendar event listing with 401, as for a token revoked before it expires.
+    expireCalendar: false,
     tokenStatus: 200,
     tokenError: undefined as string | undefined,
     // The status of the next event creation. A 5xx leaves the write's outcome unknown.
@@ -212,6 +214,12 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
             writes.push(subject)
 
             return reply({ id: "created" })
+          }
+
+          if (failures.expireCalendar) {
+            failures.expireCalendar = false
+
+            return reply({}, 401)
           }
 
           if (url.searchParams.get("pageToken") === "second") return reply({ items: [{ id: subject + "-2" }] })

@@ -13,28 +13,79 @@ import { Clock, Effect, Metric, Option } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 /**
- * Record one observation from `app`. A `requests` histogram is replayed bucket by bucket at the bucket's mean, which
- * keeps every bucket count and the total duration exact.
+ * Matches a browser's request route against the routes the server serves and returns the matching template, or
+ * `other`. A route label becomes a metric series that lives as long as the process, so only served routes may name
+ * one. A template parameter matches any segment.
  *
  * @internal
  */
-export const observe = Effect.fnUntraced(function*(app: string, event: typeof Observation.Type) {
-  const duration = (attributes: Record<string, string>) =>
-    Metric.withAttributes(
-      Metric.histogram("platform_browser_duration_ms", { boundaries: durationBoundaries }),
-      { app, ...attributes }
+export const servedRoutes = (templates: Iterable<string>) => {
+  let parsed: ReadonlyArray<{ readonly template: string; readonly segments: ReadonlyArray<string> }> | undefined
+
+  return (route: string) => {
+    parsed ??= [...templates].map((template) => ({ template, segments: template.split("/") }))
+
+    const segments = route.split("/")
+    const match = parsed.find((candidate) =>
+      candidate.segments.length === segments.length &&
+      candidate.segments.every((segment, index) => segment.startsWith(":") || segment === segments[index])
     )
 
-  if (event._tag === "duration") return yield* Metric.update(duration({ operation: event.operation }), event.value)
+    return match?.template ?? "other"
+  }
+}
 
-  if (event._tag === "requests") {
-    const metric = duration({ operation: "api", route: event.route, status: event.status })
+// One share request may carry 16 histograms of 14 buckets of 1,000 requests each. Replaying all of them would cost
+// 224,000 metric updates, so a batch replays at most this many and drops the rest.
+const replayBudget = 1000
 
-    for (const [, count, sum] of event.buckets) {
-      for (let index = 0; index < count; index++) yield* Metric.update(metric, sum / count)
+/**
+ * Record a batch of observations from `app`. A `requests` histogram is replayed bucket by bucket at the bucket's mean,
+ * which keeps bucket counts and the total duration exact up to the batch's replay budget of 1,000 samples. `route`
+ * labels come from `served`.
+ *
+ * @internal
+ */
+export const record = Effect.fnUntraced(function*(
+  app: string,
+  events: ReadonlyArray<typeof Observation.Type>,
+  served: (route: string) => string
+) {
+  let budget = replayBudget
+
+  for (const event of events) {
+    if (event._tag !== "requests") {
+      yield* observe(app, event)
+      continue
     }
 
-    return
+    const metric = Metric.withAttributes(
+      Metric.histogram("platform_browser_duration_ms", { boundaries: durationBoundaries }),
+      { app, operation: "api", route: served(event.route), status: event.status }
+    )
+
+    for (const [, count, sum] of event.buckets) {
+      const replayed = Math.min(count, budget)
+
+      budget -= replayed
+
+      for (let index = 0; index < replayed; index++) yield* Metric.update(metric, sum / count)
+    }
+  }
+})
+
+const observe = Effect.fnUntraced(function*(
+  app: string,
+  event: Exclude<typeof Observation.Type, { readonly _tag: "requests" }>
+) {
+  if (event._tag === "duration") {
+    return yield* Metric.update(
+      Metric.withAttributes(
+        Metric.histogram("platform_browser_duration_ms", { boundaries: durationBoundaries }),
+        { app, operation: event.operation }
+      ),
+      event.value
+    )
   }
 
   if (event._tag === "shift") {
@@ -80,7 +131,7 @@ export const observe = Effect.fnUntraced(function*(app: string, event: typeof Ob
  * @category layers
  * @since 0.0.1
  */
-export const browserTelemetry = (app: string, revision: string) => {
+export const browserTelemetry = (app: string, revision: string, served: (route: string) => string) => {
   const group = browserGroup(app).prefix(`/${app}`)
   let reset = 0
   let remaining = 0
@@ -106,7 +157,7 @@ export const browserTelemetry = (app: string, revision: string) => {
 
           remaining -= payload.events.length
 
-          yield* Effect.forEach(payload.events, (event) => observe(app, event), { discard: true })
+          yield* record(app, payload.events, served)
 
           return { accepted: payload.events.length }
         })
@@ -124,7 +175,7 @@ export const browserTelemetry = (app: string, revision: string) => {
  * @category layers
  * @since 0.0.1
  */
-export const shareTelemetry = () => {
+export const shareTelemetry = (served: (route: string) => string) => {
   const group = shareBrowser
 
   const layer = HttpApiBuilder.group(
@@ -135,7 +186,7 @@ export const shareTelemetry = () => {
         report: Effect.fnUntraced(function*({ payload }) {
           if (payload.revision !== platformVersion) return yield* new Conflict()
 
-          yield* Effect.forEach(payload.events, (event) => observe("share", event), { discard: true })
+          yield* record("share", payload.events, served)
 
           return { accepted: payload.events.length }
         })

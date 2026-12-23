@@ -37,7 +37,7 @@ import { installationRoutes } from "../modules/system/Installations.ts"
 import { intentRoutes } from "../modules/system/Intents.ts"
 import { operationRoutes } from "../modules/system/Operations.ts"
 import { overviewRoutes } from "../modules/system/OverviewSummary.ts"
-import { browserTelemetry, shareTelemetry } from "../modules/telemetry/Browser.ts"
+import { browserTelemetry, servedRoutes, shareTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRelayRoutes, webhookRoutes } from "../modules/webhooks/Http.ts"
 import type { workerDispatch } from "../modules/workflows/Availability.ts"
@@ -71,6 +71,9 @@ const documented = <Id extends string, Groups extends HttpApiGroup.Constraint>(a
 const registry = (config: ServerConfig) => {
   const { apps, revision } = config
   const ids = apps.map((a) => a.id)
+  // Filled once the API below is built, before any request arrives. Browser telemetry labels routes with it.
+  const templates: Array<string> = []
+  const served = servedRoutes(templates)
   // Only FIXTURES registers static apps, so every registered app is a reference fixture.
   const modules = [
     ...fixtureRoutes(apps, revision),
@@ -87,8 +90,8 @@ const registry = (config: ServerConfig) => {
     telemetryRoutes(ids),
     recoveryRoutes(ids),
     // Console and Home report under the system surface, whose session cookie both hold.
-    ...[...ids, "system"].map((app) => browserTelemetry(app, revision)),
-    shareTelemetry(),
+    ...[...ids, "system"].map((app) => browserTelemetry(app, revision, served)),
+    shareTelemetry(served),
     agentRoutes(ids),
     ...ids.map((app) => applicationAgents(ids, app)),
     intelligenceRoutes(ids),
@@ -125,7 +128,16 @@ const registry = (config: ServerConfig) => {
     ...ids.map(library)
   ]
 
-  return { api: documented(HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group))), modules }
+  const api = documented(HttpApi.make("workspace").add(system, ...modules.map(({ group }) => group)))
+
+  HttpApi.reflect(api, {
+    onGroup: () => {},
+    onEndpoint: ({ endpoint }) => {
+      templates.push(endpoint.method + " " + endpoint.path)
+    }
+  })
+
+  return { api, modules }
 }
 
 /**

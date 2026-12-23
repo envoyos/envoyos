@@ -108,11 +108,7 @@ const compose = Effect.fn("Dev.compose")(function*(
       Effect.tapError(() => checkStartup(project, apps))
     )
 
-    yield* Console.log(
-      "Local HTTPS certificate authority: " + authority + "\nSet up at https://os.localhost:" +
-        settings.HTTPS_PORT +
-        "/ within 10 minutes of first startup. To reopen, run pnpm dev setup."
-    )
+    yield* Console.log("Local HTTPS certificate authority: " + authority)
     for (const app of apps) {
       if (!app.extension) continue
       const directory = ".envoyos/extensions/" + app.slug + "-" + sha256Hex(app.release.image).slice(0, 12)
@@ -130,24 +126,30 @@ const compose = Effect.fn("Dev.compose")(function*(
     `${project} ready on 127.0.0.1. PostgreSQL ${settings.PG_PORT}, S3 ${settings.S3_PORT}` +
       (valkey ? `, Valkey ${settings.VALKEY_PORT}` : "") +
       "\n" + links.join("\n") +
+      "\nSet up at https://os.localhost:" + settings.HTTPS_PORT +
+      "/ within 10 minutes of first startup. To reopen, run pnpm dev setup" + (connected ? " --apps" : "") + "." +
       "\nCtrl+C stops the API. To stop all services run pnpm dev:stop" + (connected ? " --apps" : "") + "."
   )
   yield* watch
 }, Effect.scoped)
 
 const setup = Command.make("setup", {
-  fixtures: Flag.Boolean("fixtures").pipe(Flag.withDefault(false))
-}, ({ fixtures }) => Effect.gen(function*() {
-  const checkout = yield* configure(!fixtures)
-  yield* enroll(checkout, yield* localDocker, !fixtures, true)
+  apps: Flag.Boolean("apps").pipe(Flag.withDefault(false))
+}, ({ apps }) => Effect.gen(function*() {
+  const checkout = yield* configure(apps)
+  yield* enroll(checkout, yield* localDocker, apps, true)
   yield* Console.log("Open https://os.localhost:" + checkout.settings.HTTPS_PORT + "/ now. Setup closes in 10 minutes.")
-})).pipe(Command.withDescription("Reopen first-owner setup for this checkout. Use --fixtures for the fixture stack."))
+})).pipe(
+  Command.withDescription(
+    "Reopen first-owner setup for this checkout. Use --apps for the stack pnpm dev --app started."
+  )
+)
 
 const bootstrap = Command.make("bootstrap", {
-  fixtures: Flag.Boolean("fixtures").pipe(Flag.withDefault(false))
-}, ({ fixtures }) => Effect.gen(function*() {
-  yield* enroll(yield* configure(!fixtures), yield* localDocker, !fixtures, false)
-})).pipe(Command.withDescription("Issue a one-time enrollment secret for this checkout"))
+  apps: Flag.Boolean("apps").pipe(Flag.withDefault(false))
+}, ({ apps }) => Effect.gen(function*() {
+  yield* enroll(yield* configure(apps), yield* localDocker, apps, false)
+})).pipe(Command.withDescription("Issue a one-time enrollment secret for this checkout. Use --apps as for setup."))
 
 const stop = Command.make(
   "stop",

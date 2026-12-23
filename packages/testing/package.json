@@ -1,6 +1,6 @@
 {
   "name": "@envoyos/testing",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "private": false,
   "description": "Effect test fixtures for EnvoyOS identities, capabilities and application services.",
   "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/testing#readme",

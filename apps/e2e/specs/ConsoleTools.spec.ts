@@ -231,7 +231,7 @@ previewTest("automations validate without executing and pause the saved revision
   const save = page.getByRole("button", { name: "Save automation" })
   await expect(save).toBeDisabled()
   await page.getByRole("button", { name: "Dry run" }).click()
-  await expect(page.getByText(/Validated 5 steps/)).toBeVisible()
+  await expect(page.getByText("Checked 5 steps. Nothing ran.")).toBeVisible()
   await save.click()
   await expect(page.getByRole("heading", { name: "Import PDFs" })).toBeVisible()
   await page.getByRole("button", { name: "Pause", exact: true }).click()

@@ -1,45 +1,58 @@
 # Home
 
-Home uses one TanStack Router app for the [desktop](src/features/home) at `/` and [account access](src/features/account) at `/auth`. Both routes use the same origin and Vite build.
+`@envoyos/home` is the owner's daily desktop and the sign-in surface, on one origin at the installation's root domain. The package is private. The edge serves its static build.
+
+| Path                | What it shows                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `/`                 | The desktop: wallpaper, widgets, dock, shortcuts, windows, the command palette and quick capture |
+| `/activity`         | The activity timeline                                                                            |
+| `/intent/:intentId` | The picker for an app's share, open or capture request                                           |
+| `/auth`             | Sign-in, first-owner setup, restore, recovery, invitations, owner access and device pairing      |
+
+A signed-out visit to `/` opens a desktop kept only in this browser. Signing in opens the owner's synced desktop and does not merge the local one.
 
 ## Use the desktop
 
-Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a folder or link. Drag shortcuts onto folders to group them. To create a shortcut in a folder, open that folder and choose **New shortcut**. If you delete the folder while editing, Home saves the shortcut on the desktop. Select a shortcut and press F2 to rename it or Alt and an arrow key to move it.
+- Right-click the wallpaper for New folder, New shortcut, Sort by name, Add widgets, Edit widgets and Change wallpaper.
+- Ctrl+K or Cmd+K opens the palette when signed in. It searches every app, opens apps and their shortcuts, runs what apps provide to Home and offers Quick capture, which sends a line of text to the capture app chosen in Personalization, under Desktop.
+- Ctrl+, or Cmd+, opens Personalization: Wallpaper, Desktop, Widgets and Notifications. Notifications turns on web push for this device and sends a test alert.
+- Ctrl+Shift+U or Cmd+Shift+U opens the widget gallery.
 
-Open **Applications** in the dock to browse apps and their quick links. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons stay in this browser. Owners can sync individual wallpapers from the library. Home restores open panels when you reload the tab.
+When signed in, shortcuts, folders, the dock, widgets and wallpaper choices sync through the server. Home keeps unsent edits in the browser until the server confirms them. Photos, uploaded icons and window sizes stay on the device.
 
-Sign in to sync shortcuts, folders, dock order, widgets and wallpaper choices across devices. Home keeps unsent edits in this browser until the server confirms them. Photos, icons and window sizes stay on this device, separate for each owner. With no session, edits stay on a separate desktop shared by anyone using this browser profile. Signing in opens your saved desktop without merging local changes.
+Guides for the desktop's content: [wallpapers](WALLPAPERS.md), [scenes](SCENES.md), [web wallpapers](WEB-WALLPAPERS.md), [widgets](WIDGETS.md) and [web widgets](WEB-WIDGETS.md). [examples/daylight](examples/daylight) is a web widget to import as a ZIP.
 
-Open Home or Console to set up the workspace at Home’s `/auth?setup`. The first visitor can claim a fresh workspace within 10 minutes. Protected setup requires a private secret. Choose a username and password and save the recovery codes offline. Passkeys are optional for the owner.
+## Sign-in
 
-The desktop summary shows unread messages, pending approvals and recent runs. Installed apps open on their own origins. They can contribute [shortcuts, commands and widgets](../../packages/sdk/README.md#desktop-links-and-widgets) through the application SDK.
+`/auth?setup` claims a fresh installation. It needs the private link that `envoyos bootstrap` issues, unless `envoyos setup --reopen` (or `pnpm dev setup` in a checkout) lets the first visitor claim it for the next 10 minutes. The owner chooses a username and password and saves the recovery codes. Passkeys are optional. More options leads to invitations, account recovery, passkeys and Pair a device, where the owner approves the code a CLI login or worker prints.
 
-## Personalize Home
+The edge serves `/auth` from its own `auth.html` with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). The rules are in the [portable Caddyfile](../../infrastructure/portable/Caddyfile).
 
-Open **Wallpaper** to select Kamakura crossing, Orbital Dawn or Gargantua. The [wallpaper library](WALLPAPERS.md) supports custom files, scenes, playlists, schedules and optional sound. For local previews, use `?preview=wallpapers`, `?preview=kamakura`, `?preview=orbit` or `?preview=gargantua`.
+[sw.ts](src/sw.ts) is a push-only service worker at `/sw.js`. It shows the alerts Core sends and opens an alert's link only on the Home or Console origin, and Home's root for any other link. It caches nothing.
 
-Select the clock in the desktop bar to open the calendar. Browse months, jump to today or press Escape to close it.
+## Run it
 
-Right-click the desktop and choose **Add widgets** or press Ctrl+Shift+U or Cmd+Shift+U. Find a widget, choose a size and add it. Choose **Edit layout** to move, resize or lock widgets. See [Home widgets](WIDGETS.md) for stacks, the builder, app widgets and ZIP imports. Use `?preview=widgets` to try the gallery with sample data.
+```sh
+pnpm preview:home
+```
 
-## Account screens
+This builds the wallpapers, then runs Vite on [localhost:4001](http://localhost:4001/?preview). The scenarios are `owner`, `household`, `heavy` and `fresh`, for example [?preview=household](http://localhost:4001/?preview=household) or [/auth?preview=fresh](http://localhost:4001/auth?preview=fresh). Press Ctrl+. or Cmd+. for the preview panel. Its Account section lists the sample username, password, recovery code and invitation codes to type into the real forms. Preview never calls a live service or creates a real passkey.
 
-Sign-in uses the last built-in wallpaper shown in this browser. Preview choices stay in the tab. For private photos and imported wallpapers, sign-in uses the installation default. Use **More options** for invitations, account recovery, passkey management and device pairing.
+The standalone preview has no installation settings, so the Console and UI kit launchers point at hosts nothing serves. Open those apps with their own preview commands. For real enrollment, start `pnpm dev` and open the printed Home address.
 
-## Run locally
+`pnpm --filter @envoyos/home build` writes `dist/web`, with `sw.js` and the `frames/` documents for wallpapers and widgets. `pnpm build` runs the full web build, which also writes `auth.html` and checks both landings against their budgets. Release builds leave the preview out unless `WEB_PREVIEW=1`.
 
-Run `pnpm preview:home` at the repository root. Open the [sample desktop](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`. The standalone preview has no installation settings, so the Console and UI kit launchers point at `console.` and `ui.` hosts beside the preview, which nothing serves. Open those previews from their own commands.
+## Change the code
 
-The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the passkey origin stable across upgrades.
+The app follows the layout in [AGENTS.md](../../AGENTS.md#browser-applications). [router.tsx](src/router.tsx) builds the file routes in [routes](src/routes): [\_\_root.tsx](src/routes/__root.tsx), the signed-in layout [\_app.tsx](src/routes/_app.tsx) with its pages under [\_app](src/routes/_app), and [auth.tsx](src/routes/auth.tsx). Vite regenerates `src/routeTree.gen.ts`. Commit it with the route change.
 
-## Check the launcher and sign-in
+Each route mounts a screen from [features](src/features): `home` (the desktop), `account` (sign-in), `activity`, `intents`, `palette`, `capture`, `notifications`, `wallpapers` and `widgets`. The preview lives in [src/preview](src/preview). Change it in the same commit as the screen it simulates.
 
-1. Check [no installed apps](http://localhost:4001/?preview=empty), [loading](http://localhost:4001/?preview=loading) and [offline](http://localhost:4001/?preview=offline). Open the [launcher](http://localhost:4001/?preview=launcher). Change themes with the preview panel and check the app grid at phone width.
-2. Open [owner setup](http://localhost:4001/auth?preview=setup) in a new tab. Reload it directly to verify the static host serves the same entry at both paths.
-3. For real enrollment, start local HTTPS and open the printed Home address. Preview never creates a passkey.
+## Test
 
-## Change a route
+```sh
+pnpm exec vitest run apps/home/test
+pnpm test:browser Home.spec.ts HomeSignIn.spec.ts WallpaperFrame.spec.ts
+```
 
-[The router](src/router.tsx) loads [the launcher route](src/routes/index.tsx) and [the sign-in route](src/routes/auth.tsx). Keep account-specific styles and browser event bindings in the sign-in feature. Release them when the screen unmounts.
-
-On a custom host, serve the Home index for both paths and preserve the query string. Keep the sign-in response private with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. If the launcher works but a direct visit to `/auth` fails, compare the edge rules with the [portable configuration](../../infrastructure/portable/Caddyfile).
+The unit tests run in the root `apps` Vitest project. The browser specs need a running `pnpm dev` stack, as the [browser test guide](../e2e/README.md) describes.

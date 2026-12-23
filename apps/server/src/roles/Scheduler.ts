@@ -68,7 +68,9 @@ const published = ({ submitted }: { readonly submitted: number }) => submitted >
  *
  * | Task | Wake keys | `next` | Cadence |
  * | --- | --- | --- | --- |
- * | `Workflows.*` (six stages) | `workflows` | leases, deadlines, approvals, schedules and due runs | |
+ * | `Workflows.expire`, `.recover`, `.recoverInstalled`, `.sweep` | `workflows` | leases, deadlines and approvals | |
+ * | `Workflows.schedules` | `workflows.schedules` | the earliest due schedule | |
+ * | `Workflows.deliver` | `workflows.queue` | the earliest due host run | |
  * | `Agents.*` (four stages) | `agents` | deadlines, retention, definition times and due steps | |
  * | `Events.<subscriber>` | `events:<subscriber>` | the subscriber's earliest due delivery | |
  * | `Automations.tick` | `automations` | earliest due execution of an active rule | |
@@ -129,8 +131,8 @@ export const scheduler = (config: ServerConfig, settings: ExecutionSettings) =>
       task("Workflows.recoverInstalled", workflows.recoverInstalled, ["workflows"]),
       task("Workflows.recover", workflows.recover, ["workflows"]),
       task("Workflows.sweep", workflows.sweep, ["workflows"]),
-      task("Workflows.schedules", workflows.schedules, ["workflows"]),
-      task("Workflows.deliver", workflows.deliver, ["workflows"]),
+      task("Workflows.schedules", workflows.schedules, ["workflows.schedules"]),
+      task("Workflows.deliver", workflows.deliver, ["workflows.queue"]),
       task("Agents.expire", agents.expire, ["agents"]),
       task("Agents.dispatch", agents.dispatch, ["agents"]),
       task("Agents.join", agents.join, ["agents"]),

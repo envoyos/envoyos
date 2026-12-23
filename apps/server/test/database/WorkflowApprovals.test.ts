@@ -76,7 +76,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable run decisions", (it) =
       yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
       const decision = (yield* Approvals.list(account)).find((item) => item.run === run.id)!
       const woken = yield* wakes(Approvals.decide(decision.id, account, decision.digest, "approve"))
-      assert.include(woken, "workflows")
+      assert.include(woken, "workflows.queue")
 
       yield* reserve(apps)
       yield* begin(run.id, 2, "primary", apps)

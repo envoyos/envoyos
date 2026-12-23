@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto"
 
 import { asMigrator } from "../fixtures/Migrator.ts"
 import { TestFailure } from "../fixtures/TestFailure.ts"
+import { wakes } from "../fixtures/Wakes.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
@@ -105,6 +106,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
       yield* change(id, moved.id, moved.revision, "delete")
     }).pipe(Effect.provide(runtime))
   }))
+
+  it.effect("wakes only the schedule task when a schedule is saved", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
+        const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
+        const now = yield* Clock.currentTimeMillis
+        let saved: { readonly id: string; readonly revision: number } | undefined
+
+        const woken = yield* wakes(Effect.gen(function*() {
+          saved = yield* create(id, {
+            app: "alpha",
+            job: "demo.echo",
+            input: { message: "woken" },
+            rule: { kind: "once", at: now + 60000 }
+          })
+        }))
+
+        assert.deepStrictEqual(woken, ["workflows.schedules"])
+        if (saved) yield* change(id, saved.id, saved.revision, "delete")
+      }).pipe(Effect.provide(runtime))
+    }))
 
   it.effect("a full batch of failing schedules neither starves a later due job nor fails the pass", () =>
     Effect.gen(function*() {

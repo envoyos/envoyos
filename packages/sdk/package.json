@@ -66,6 +66,11 @@
       "types": "./dist/Client.d.ts",
       "default": "./dist/Client.js"
     },
+    "./Credentials": {
+      "workspace-source": "./src/Credentials.ts",
+      "types": "./dist/Credentials.d.ts",
+      "default": "./dist/Credentials.js"
+    },
     "./Errors": {
       "workspace-source": "./src/Errors.ts",
       "types": "./dist/Errors.d.ts",

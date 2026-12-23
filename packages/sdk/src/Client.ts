@@ -4,9 +4,9 @@
  * @since 0.0.1
  */
 import { Effect } from "effect"
-import { FetchHttpClient, HttpClient } from "effect/http"
 import { HttpApi, HttpApiClient, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
+import { credentials } from "./Credentials.ts"
 import { Forbidden, PayloadTooLarge, RateLimited, Unauthorized, Unavailable } from "./Errors.ts"
 import { Session } from "./Session.ts"
 
@@ -32,17 +32,7 @@ export const sessionGroup = <const Id extends string>(id: Id) => HttpApiGroup.ma
 
 const api = HttpApi.make("application").add(sessionGroup("app"))
 
-/**
- * Include the browser cookie only when calling a trusted platform origin.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const credentials = (client: HttpClient.HttpClient) =>
-  HttpClient.transformResponse(
-    client,
-    (response) => Effect.provideService(response, FetchHttpClient.RequestInit, { credentials: "include" })
-  )
+export { credentials } from "./Credentials.ts"
 
 /**
  * Resolve the current app session. The base URL includes the app prefix.

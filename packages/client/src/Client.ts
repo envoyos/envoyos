@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { workspaceGroup } from "@envoyos/api/Settings"
-import { credentials } from "@envoyos/sdk/Client"
+import { credentials } from "@envoyos/sdk/Credentials"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 import * as Endpoint from "./Endpoint.ts"
@@ -37,4 +37,4 @@ export const authenticated = (csrf: string) => (client: HttpClient.HttpClient) =
     (request) => HttpClientRequest.setHeader(request, "x-csrf", csrf)
   )
 
-export { credentials } from "@envoyos/sdk/Client"
+export { credentials } from "@envoyos/sdk/Credentials"

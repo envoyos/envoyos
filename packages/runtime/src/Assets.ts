@@ -68,26 +68,28 @@ const inventory = Effect.fnUntraced(function*(root: string, emitted: ReadonlySet
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const entries = yield* fs.readDirectory(root, { recursive: true })
-  const files: Array<typeof AssetFile.Type> = []
 
-  for (const entry of entries) {
-    const relative = entry.split(path.sep).join("/")
-    const sidecar = sidecars.find(({ suffix }) => relative.endsWith(suffix))
-    const original = sidecar ? relative.slice(0, -sidecar.suffix.length) : relative
-    const extension = original.split(".").at(-1)!
-    const type = Object.hasOwn(types, extension) ? types[extension] : undefined
-    if (!type || relative === "asset-manifest.json" || !/^[\w./-]+$/.test(relative)) continue
+  // Every app start, including a wake from sleep, verifies the build, so files are read and hashed concurrently.
+  const read = yield* Effect.forEach(entries, (entry) =>
+    Effect.gen(function*() {
+      const relative = entry.split(path.sep).join("/")
+      const sidecar = sidecars.find(({ suffix }) => relative.endsWith(suffix))
+      const original = sidecar ? relative.slice(0, -sidecar.suffix.length) : relative
+      const extension = original.split(".").at(-1)!
+      const type = Object.hasOwn(types, extension) ? types[extension] : undefined
+      if (!type || relative === "asset-manifest.json" || !/^[\w./-]+$/.test(relative)) return []
 
-    // A sidecar takes its original's type and immutability, and exists only beside an emitted fingerprinted file.
-    const immutable = emitted.has(original) && fingerprinted.test(original)
-    if (sidecar && !immutable) continue
+      // A sidecar takes its original's type and immutability, and exists only beside an emitted fingerprinted file.
+      const immutable = emitted.has(original) && fingerprinted.test(original)
+      if (sidecar && !immutable) return []
 
-    const file = path.join(root, entry)
-    if ((yield* fs.stat(file)).type !== "File") continue
+      const file = path.join(root, entry)
+      if ((yield* fs.stat(file)).type !== "File") return []
 
-    const bytes = yield* fs.readFile(file)
-    files.push({ path: relative, type, immutable, bytes: bytes.length, sha256: digest(bytes) })
-  }
+      const bytes = yield* fs.readFile(file)
+      return [{ path: relative, type, immutable, bytes: bytes.length, sha256: digest(bytes) }]
+    }), { concurrency: 16 })
+  const files: Array<typeof AssetFile.Type> = read.flat()
 
   return files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 })

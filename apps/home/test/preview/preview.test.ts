@@ -9,13 +9,14 @@ import * as Store from "@envoyos/preview/Store"
 import * as Testing from "@envoyos/preview/Testing"
 import * as Transport from "@envoyos/preview/Transport"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { HttpApiClient } from "effect/http-api"
 import { KeyValueStore } from "effect/persistence"
 import { AtomRegistry } from "effect/reactivity"
 
 import { homeAtom } from "../../src/atoms/home.ts"
-import { passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
+import { logoutAtom, passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
+import { pushDeviceAtom } from "../../src/features/notifications/atoms/device.ts"
 import { devicePushAtom, disablePushAtom, enablePushAtom } from "../../src/features/notifications/atoms/push.ts"
 import * as Account from "../../src/preview/actions/account.ts"
 import { notify, readAll, requestApproval, runOperation, settleApproval } from "../../src/preview/actions/activity.ts"
@@ -190,6 +191,15 @@ it.effect("turns push on for this device through the real atoms, after the owner
 
     assert.deepStrictEqual(yield* state(), { _tag: "Off" })
     assert.strictEqual((yield* Store.read<World>()).notifications.channels.at(-1)?.disabled, now)
+
+    // Signing out ends this browser's subscription, so alerts stop reaching it.
+    vi.stubGlobal("location", { origin })
+    yield* write(enablePushAtom)
+    registry.mount(logoutAtom)
+    registry.set(logoutAtom, undefined)
+    yield* AtomRegistry.getResult(registry, logoutAtom, { suspendOnWaiting: true })
+
+    assert.isTrue(Option.isNone(yield* registry.get(pushDeviceAtom).current))
     vi.unstubAllGlobals()
   }).pipe(
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))

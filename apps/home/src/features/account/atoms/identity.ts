@@ -14,6 +14,7 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom } from "effect/reactivity"
 
+import { pushDeviceAtom } from "../../notifications/atoms/device.ts"
 import { WrongCode } from "../model/accountErrors.ts"
 import { browserCredentials, type Credentials } from "./passkeys.ts"
 
@@ -143,16 +144,20 @@ export const claimAtom = identityRuntime.fn<{ readonly invitation: string }>()(
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * End the current Home session (`POST /identity/logout`).
+ * End this browser's push subscription, then the current Home session (`POST /identity/logout`), so alerts stop
+ * reaching a browser nobody is signed in to. Core disables the channel at its next refused send.
  *
  * @stability unstable
  * @category writes
  * @since 0.0.1
  */
-export const logoutAtom = identityRuntime.fn<void>()(() => account.logout({ payload: {} }).pipe(Endpoint.declared))
-  .pipe(
-    Atom.setIdleTTL(0)
+export const logoutAtom = identityRuntime.fn<void>()((_, get) =>
+  get(pushDeviceAtom).unsubscribe.pipe(
+    // A browser that cannot end its subscription must still be able to sign out.
+    Effect.ignore,
+    Effect.andThen(account.logout({ payload: {} }).pipe(Endpoint.declared))
   )
+).pipe(Atom.setIdleTTL(0))
 
 /**
  * Replace the owner's recovery codes (`POST /identity/codes`). Needs a recent verification.

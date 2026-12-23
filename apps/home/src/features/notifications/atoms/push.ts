@@ -10,7 +10,8 @@ import * as Endpoint from "@envoyos/client/Endpoint"
 import { Effect, Option } from "effect"
 import { Atom } from "effect/reactivity"
 
-import { browserPush, deviceId, deviceLabel, type PushDevice } from "../model/pushDevice.ts"
+import { deviceId, deviceLabel } from "../model/pushDevice.ts"
+import { pushDeviceAtom } from "./device.ts"
 
 // The typed operator client would add every API group to this panel's chunk.
 const readKey = Endpoint.make(systemPush.endpoints.key, { baseUrl: "" })
@@ -18,14 +19,6 @@ const register = Endpoint.make(systemPush.endpoints.subscribe, { baseUrl: "" })
 const readChannels = Endpoint.make(notifications.endpoints.channels, { baseUrl: "" })
 const sendTest = Endpoint.make(notifications.endpoints.test, { baseUrl: "" })
 const disable = Endpoint.make(notifications.endpoints.disable, { baseUrl: "" })
-
-/**
- * The browser's push support. A preview replaces it with a simulated device.
- * @stability unstable
- * @category transport
- * @since 0.0.1
- */
-export const pushDeviceAtom = Atom.make<PushDevice>(browserPush).pipe(Atom.keepAlive)
 
 /**
  * This device's push state. `On` needs both a subscription in this browser and an enabled channel for this device in

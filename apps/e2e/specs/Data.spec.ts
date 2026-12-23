@@ -111,5 +111,9 @@ policyTest(
     await expect(page.getByRole("link", { name: "Newest" })).toBeVisible()
     await expect(page.getByRole("link", { name: "Next page" })).toHaveCount(0)
     expect(cursors).toEqual([null, "tide"])
+
+    await page.getByRole("link", { name: "Newest" }).click()
+    await expect(page).not.toHaveURL(/before=/)
+    await expect(page.getByRole("link", { name: "Newest" })).toHaveCount(0)
   }
 )

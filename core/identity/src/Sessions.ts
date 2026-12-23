@@ -35,6 +35,15 @@ export const familyCookie = "__Host-workspace"
 export const appCookie = (app: string) => "__Host-" + app
 
 /**
+ * How long after a sign-in the actor counts as fresh, in milliseconds.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const freshWindow = 300_000
+
+/**
  * Derives the CSRF proof for a specific session token and app.
  *
  * @stability unstable
@@ -109,7 +118,7 @@ export const resolve = Effect.fnUntraced(function*(token: string | undefined, ap
   }
   if (!family || (family.kind === "guest" && !(yield* guestActive(GuestId.make(family.subject))))) return undefined
 
-  const fresh = family.verified + 300000 > now
+  const fresh = family.verified + freshWindow > now
   const actor: Actor = family.kind === "owner"
     ? { kind: "owner", id: OwnerId.make(family.subject), fresh }
     : { kind: "guest", id: GuestId.make(family.subject), fresh }

@@ -12,7 +12,7 @@ import { verifyDevice } from "@envoyos/identity/access/Devices"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
-import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
+import { beginFlow, exchange, freshWindow, proof, resolve } from "@envoyos/identity/Sessions"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import * as Events from "@envoyos/sdk/Events"
 import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
@@ -214,7 +214,7 @@ const authorize = Effect.fnUntraced(
         15000,
         session.expires - now,
         ...(grant ? [grant.expires - now] : []),
-        ...(session.actor.fresh ? [session.verified + 300000 - now] : [])
+        ...(session.actor.fresh ? [session.verified + freshWindow - now] : [])
       )
       if (ttl <= 0) return yield* new Unauthorized()
 

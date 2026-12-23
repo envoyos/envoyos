@@ -10,6 +10,7 @@ import { Database } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { and, asc, eq, min, sql } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -39,10 +40,19 @@ const claimable = and(
   inLiterals(models.state, ["building", "active"])
 )
 
+// A queue row is claimable only while its document still holds the queued digest. Without this join a stale row could
+// stay the oldest due row forever and starve every other row.
+const current = and(
+  eq(documents.app, embeddingQueue.app),
+  eq(documents.kind, embeddingQueue.kind),
+  eq(documents.id, embeddingQueue.id),
+  eq(documents.digest, embeddingQueue.digest)
+)
+
 const nextDue = Effect.gen(function*() {
   const db = yield* Database
   const [row] = yield* db.select({ next: min(embeddingQueue.due).mapWith(Number) }).from(embeddingQueue)
-    .innerJoin(models, eq(models.key, embeddingQueue.model)).where(claimable)
+    .innerJoin(models, eq(models.key, embeddingQueue.model)).innerJoin(documents, current).where(claimable)
 
   return Scheduler.Outcome.Idle({ next: row?.next ?? undefined })
 })
@@ -66,6 +76,48 @@ const claimedRows = (
       and ${embeddingQueue.kind} = claimed.kind and ${embeddingQueue.id} = claimed.id
       and ${embeddingQueue.digest} = claimed.digest`
 
+const isTransient = (result: ReadonlyArray<number> | EmbeddingError | undefined) =>
+  result instanceof EmbeddingError &&
+  (result.reason === "Budget" || result.reason === "Limited" || result.reason === "Unavailable")
+
+// Embeds `inputs` in one call and answers a vector or a failure per input. A failure that points at the input, not at
+// the provider, fails the whole call, so the batch is split in halves until the input that fails stands alone. One bad
+// document then costs its own attempt and its neighbours still embed.
+const embedRows = (
+  embedder: Embedder["Service"],
+  model: typeof models.$inferSelect,
+  inputs: ReadonlyArray<string>
+): Effect.Effect<ReadonlyArray<ReadonlyArray<number> | EmbeddingError>, EffectDrizzleQueryError> =>
+  Effect.gen(function*() {
+    const result = yield* embedder.embed({
+      privacy: model.privacy,
+      inputs,
+      // A key starts one chain of gateway attempts, so a retry after a transient failure needs a new one.
+      key: "search.embed:" + randomUUID(),
+      trace: (yield* submissionTrace) ?? randomUUID()
+    }).pipe(
+      Effect.map((embedding) =>
+        embedding.provider === model.provider && embedding.model === model.model &&
+          embedding.dimension === model.dimension && embedding.vectors.length === inputs.length &&
+          embedding.vectors.every((vector) => vector.length === model.dimension)
+          ? embedding.vectors
+          // The role now resolves to another model or size. Its vectors never go under this model's key, and no
+          // smaller batch would fix that.
+          : inputs.map(() => new EmbeddingError({ reason: "Invalid" }))
+      ),
+      Effect.catchTag("EmbeddingError", (error) => Effect.succeed(error))
+    )
+
+    if (!(result instanceof EmbeddingError)) return result
+    if (isTransient(result) || inputs.length === 1) return inputs.map(() => result)
+
+    const middle = Math.ceil(inputs.length / 2)
+    const first = yield* embedRows(embedder, model, inputs.slice(0, middle))
+    const second = yield* embedRows(embedder, model, inputs.slice(middle))
+
+    return [...first, ...second]
+  })
+
 /**
  * One pass of the `search.embed` task.
  *
@@ -77,8 +129,9 @@ const claimedRows = (
  *    its newer queue row and is embedded again.
  *
  * `Budget`, `Limited` and `Unavailable` move `due` back by `min(1 hour, 30 s * 2^attempts)` without counting an
- * attempt. `Malformed` and `Invalid`, and vectors from a model other than the claimed one, count an attempt with the
- * same backoff and store the reason. A row at 5 attempts stays queued as a visible failure.
+ * attempt. `Malformed` and `Invalid` split the batch in halves until the failing document stands alone, so only that
+ * row counts an attempt, with the same backoff and its reason stored. Vectors from a model other than the claimed one
+ * count an attempt for every row. A row at 5 attempts stays queued as a visible failure.
  *
  * Returns `Worked` after a pass that settled its batch, otherwise `Idle` with the earliest claimable `due`.
  *
@@ -96,6 +149,7 @@ export const embedPass = Effect.gen(function*() {
     Effect.gen(function*() {
       const [oldest] = yield* tx.select({ model: models }).from(embeddingQueue)
         .innerJoin(models, eq(models.key, embeddingQueue.model))
+        .innerJoin(documents, current)
         .where(and(claimable, sql`${embeddingQueue.due} <= ${claimedAt}`))
         .orderBy(asc(embeddingQueue.due)).limit(1)
 
@@ -109,15 +163,7 @@ export const embedPass = Effect.gen(function*() {
         digest: embeddingQueue.digest,
         title: documents.title,
         body: documents.body
-      }).from(embeddingQueue).innerJoin(
-        documents,
-        and(
-          eq(documents.app, embeddingQueue.app),
-          eq(documents.kind, embeddingQueue.kind),
-          eq(documents.id, embeddingQueue.id),
-          eq(documents.digest, embeddingQueue.digest)
-        )
-      ).where(and(
+      }).from(embeddingQueue).innerJoin(documents, current).where(and(
         eq(embeddingQueue.model, model.key),
         sql`${embeddingQueue.attempts} < 5`,
         sql`${embeddingQueue.due} <= ${claimedAt}`
@@ -136,47 +182,38 @@ export const embedPass = Effect.gen(function*() {
   if (!claim) return yield* nextDue
 
   const { model, rows } = claim
-  const result = yield* embedder.embed({
-    privacy: model.privacy,
-    inputs: rows.map((row) => input(row.title, row.body)),
-    // A key starts one chain of gateway attempts, so a retry after a transient failure needs a new one.
-    key: "search.embed:" + randomUUID(),
-    trace: (yield* submissionTrace) ?? randomUUID()
-  }).pipe(
-    Effect.flatMap((embedding) =>
-      embedding.provider === model.provider && embedding.model === model.model &&
-        embedding.dimension === model.dimension && embedding.vectors.length === rows.length &&
-        embedding.vectors.every((vector) => vector.length === model.dimension)
-        ? Effect.succeed(embedding.vectors)
-        // The role now resolves to another model or size. Its vectors never go under this model's key.
-        : Effect.fail(new EmbeddingError({ reason: "Invalid" }))
-    ),
-    Effect.catchTag("EmbeddingError", (error) => Effect.succeed(error))
-  )
+  const results = yield* embedRows(embedder, model, rows.map((row) => input(row.title, row.body)))
 
   const now = yield* Clock.currentTimeMillis
-  const claimed = claimedRows(model.key, rows)
   const backoff = sql`${now} + least(3600000, 30000 * power(2, ${embeddingQueue.attempts}))::bigint`
+  const waiting = rows.filter((_, index) => isTransient(results[index]))
+  const failed = rows.flatMap((row, index) => {
+    const result = results[index]
 
-  if (result instanceof EmbeddingError) {
-    const { reason } = result
+    return result instanceof EmbeddingError && !isTransient(result) ? [{ row, reason: result.reason }] : []
+  })
+  const embedded = rows.flatMap((row, index) => {
+    const result = results[index]
 
-    if (reason === "Budget" || reason === "Limited" || reason === "Unavailable") {
-      yield* db.execute(sql`update ${embeddingQueue} set due = ${backoff} from ${claimed}`)
+    return result instanceof EmbeddingError ? [] : [{ row, vector: result }]
+  })
 
-      return yield* nextDue
-    }
-
-    yield* db.execute(sql`update ${embeddingQueue}
-      set attempts = ${embeddingQueue.attempts} + 1, reason = ${reason}, due = ${backoff} from ${claimed}`)
-
-    return Scheduler.Outcome.Worked()
+  if (waiting.length) {
+    yield* db.execute(sql`update ${embeddingQueue} set due = ${backoff} from ${claimedRows(model.key, waiting)}`)
   }
 
-  const vectors = result
-  const embedded = sql.join(
-    rows.map((row, index) =>
-      sql`(${row.app}, ${row.kind}, ${row.id}, ${row.digest}, ${JSON.stringify(vectors[index])}::vector)`
+  for (const { reason, row } of failed) {
+    yield* db.execute(sql`update ${embeddingQueue}
+      set attempts = ${embeddingQueue.attempts} + 1, reason = ${reason}, due = ${backoff}
+      from ${claimedRows(model.key, [row])}`)
+  }
+
+  if (!embedded.length) return failed.length ? Scheduler.Outcome.Worked() : yield* nextDue
+
+  const claimed = claimedRows(model.key, embedded.map(({ row }) => row))
+  const vectors = sql.join(
+    embedded.map(({ row, vector }) =>
+      sql`(${row.app}, ${row.kind}, ${row.id}, ${row.digest}, ${JSON.stringify(vector)}::vector)`
     ),
     sql`, `
   )
@@ -188,7 +225,7 @@ export const embedPass = Effect.gen(function*() {
       const { rows: stored } = yield* tx.execute<{ app: string }>(sql`insert into search.embeddings
           (model, app, kind, id, dimension, digest, embedding)
         select m.key, d.app, d.kind, d.id, m.dimension, d.digest, v.embedding
-        from (values ${embedded}) as v (app, kind, id, digest, embedding)
+        from (values ${vectors}) as v (app, kind, id, digest, embedding)
         join search.documents d on d.app = v.app and d.kind = v.kind and d.id = v.id and d.digest = v.digest
           and not d.deleted and d.semantic
         join search.models m on m.key = ${model.key} and ${inLiterals(sql.raw("m.state"), ["building", "active"])}

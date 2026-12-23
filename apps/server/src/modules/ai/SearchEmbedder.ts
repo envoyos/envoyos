@@ -16,7 +16,9 @@ import { isNull } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import type { HttpClient } from "effect/http"
 
-// Gateway failures that pass on their own retry later without counting an attempt. The rest point at the binding.
+// Maps a gateway failure to the search queue's reasons. `Budget`, `Limited` and `Unavailable` pass on their own, and
+// so do the owner-fixable `Unpriced` (catalog prices refresh daily) and `Denied` (a privacy or provider setting):
+// queued rows wait for them without counting an attempt. `Malformed` and the rest count one.
 const reason = (error: AIError): EmbeddingError["reason"] => {
   switch (error.reason) {
     case "Budget":
@@ -27,6 +29,8 @@ const reason = (error: AIError): EmbeddingError["reason"] => {
     case "Interrupted":
     case "Unknown":
     case "Conflict":
+    case "Unpriced":
+    case "Denied":
       return "Unavailable"
     default:
       return "Invalid"

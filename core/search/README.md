@@ -1,25 +1,43 @@
-# Search
+# @envoyos/search
 
-Applications contribute searchable documents to a shared index. A result can disappear immediately when access changes, even while the index still contains the old document.
+Core's search projection. Apps and Core sources write revisioned documents and links into one index. A query ranks lexical, trigram and vector candidates, then checks every hit against current access before it returns. A result disappears as soon as access changes, even while the index still holds the old document.
 
-## Index a new resource type
+## Modules
 
-1. Define a stable resource ID and a revision that advances for updates and deletions.
-2. Implement enumeration for rebuilds and a current-access check for reads. Use the same identifiers in both paths.
-3. Queue changes when the source record changes. Include deletions so an old indexing job cannot bring a removed document back.
+- [Providers.ts](src/Providers.ts): the `Provider` contract. A provider enumerates its records for rebuilds and resolves a batch of candidate IDs for the current `Viewer`, returning only what that viewer may see now. A `localOnly` provider is never sent to an external index. Installed apps' projections are `localOnly`.
+- [Indexing.ts](src/Indexing.ts): `write` and `upsert` store one document with a revision guard, so an old update cannot undo a newer deletion. They also store links, queue semantic documents for embedding and bump the app's cache generation. One transaction writes documents of one app only.
+- [Documents.ts](src/Documents.ts): `search(providers, viewer, query, options)` fuses a lexical list with a k-NN list by reciprocal rank. Without an active model, or when embedding fails, the answer is lexical and carries `semantic: "unavailable"`.
+- [Rebuild.ts](src/Rebuild.ts): checkpointed provider scans that rebuild the projection, and `diagnostics`.
+- [External.ts](src/External.ts): optional Meilisearch or Typesense delivery. External indexes supply candidates only.
+- [Models.ts](src/Models.ts): the embedding model lifecycle. `add` builds the model bound to the `system/search-embedding` AI role. `activate` needs every queue row embedded or failed 5 times. The replaced model retires 24 hours later. Vectors come in 384, 768, 1024 and 1536 dimensions, each with its own HNSW index.
+- [Embedding.ts](src/Embedding.ts): `embedPass`, the scheduler's `Search.embed` task. It embeds queued documents outside any transaction and stores a vector only if the document still has the embedded digest.
+- [Embedder.ts](src/Embedder.ts): the embedding service search depends on. Core AI depends on this package, so the server provides `Embedder` through the AI gateway and search never calls a provider itself.
+- [Schema.ts](src/Schema.ts): the `search` PostgreSQL schema (documents, links, models, embeddings, generations, embedding queue, delivery lease and rebuilds).
+- [SearchConfig.ts](src/SearchConfig.ts): `SEARCH_PROVIDER` (`postgres` by default, `meilisearch` or `typesense`) with `SEARCH_URL`, `SEARCH_KEY` and `SEARCH_INDEX`, plus `SEARCH_BATCH_SIZE` (1 to 200, default 50) and `SEARCH_EMBED_BATCH` (1 to 128, default 32).
+- [Purge.ts](src/Purge.ts): removes a purged app's cache generation.
 
-## Where to make changes
+## Operator commands
 
-Each [search provider](src/Providers.ts) enumerates resources and checks access. [Indexing.ts](src/Indexing.ts) compares revisions so an old update cannot undo a newer deletion.
+[Command.ts](src/Command.ts) runs through [apps/server/src/Search.ts](../../apps/server/src/Search.ts) with the server's configuration, including `DATABASE_URL`. Use `pnpm run search`, because `pnpm search` is pnpm's own registry search.
 
-External indexes supply candidates. [Documents.ts](src/Documents.ts) ranks lexical and semantic candidates and checks current permissions before returning results. [Rebuild.ts](src/Rebuild.ts) rebuilds the document projection from the providers.
+```sh
+pnpm run search status
+pnpm run search rebuild [--batch 50] [--steps 100] [--restart]
+pnpm run search sync
+pnpm run search models
+pnpm run search model add [--privacy CLASS]
+pnpm run search model activate --key KEY
+pnpm run search model retry --key KEY
+```
 
-Semantic search runs on one embedding model at a time. [Models.ts](src/Models.ts) adds the model bound to the `system/search-embedding` role as `building`, reports coverage, activates it and retires the previous model 24 hours later. [Embedding.ts](src/Embedding.ts) is the scheduler task that embeds queued documents in batches of `SEARCH_EMBED_BATCH`. [Embedder.ts](src/Embedder.ts) is the call it makes. The server supplies it through the AI gateway, so search never calls a provider. Vector sizes are 384, 768, 1024 and 1536, each with its own HNSW index.
+## Tests
 
-## Check the result
+```sh
+pnpm test:database apps/server/test/database/Search.test.ts apps/server/test/database/AppSearch.test.ts
+```
 
-Search for a distinctive term, then revoke access and repeat the same query. The result should disappear. For a missing document, compare the indexed revision with the source and check rebuild progress.
+`pnpm test:database` starts PostgreSQL clusters in Docker. The package has no tests of its own.
 
-For semantic search, add the model, wait until every document is embedded or failed, activate it and search for a synonym. If the embedding call fails, the search answers lexically and its result carries `semantic: "unavailable"`.
+## Used by
 
-See the [behavior checks](../../apps/server/test/database/Search.test.ts).
+`apps/server`: owner and app search in the [workspace module](../../apps/server/src/modules/workspace), the scheduler tasks and the search CLI. [@envoyos/ai](../ai/README.md) builds its knowledge index and retrieval on the providers, `search` and the schema.

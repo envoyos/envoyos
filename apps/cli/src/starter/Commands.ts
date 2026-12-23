@@ -14,7 +14,7 @@ import { CliPrecondition, CliUsage } from "../Failure.ts"
 import { contract, generate } from "./Contract.ts"
 import { type Example, provider } from "./Examples.ts"
 import { project, starterManifest } from "./Project.ts"
-import { ImageRegistry, publish, ReleaseFeed } from "./Release.ts"
+import { ImageRegistry, publish, ReleaseFeed, schemaRange } from "./Release.ts"
 
 /**
  * Generates a new application directory from the starter, prompting for the name and interface when interactive.
@@ -295,12 +295,14 @@ export const author = Command.make("app").pipe(
           Flag.withDescription("Publisher key file from envoyos app keygen. Defaults to ENVOYOS_RELEASE_KEY.")
         ),
         minimum: Flag.Int("minimum").pipe(
-          Flag.withDefault(1),
-          Flag.withDescription("Oldest database schema version this release runs on.")
+          Flag.optional,
+          Flag.withDescription("Oldest database schema version this release runs on. Defaults to the newest.")
         ),
         maximum: Flag.Int("maximum").pipe(
-          Flag.withDefault(1),
-          Flag.withDescription("Newest database schema version this release runs on.")
+          Flag.optional,
+          Flag.withDescription(
+            "Newest database schema version. Defaults to the migration count in dist/server/Migrations.js."
+          )
         ),
         platform: Flag.String("platform").pipe(
           Flag.withDefault(""),
@@ -319,8 +321,13 @@ export const author = Command.make("app").pipe(
           Flag.withDescription("Docker platform of the host, such as linux/arm64.")
         )
       },
-      Effect.fnUntraced(function*({ dryRun, key, ...options }) {
-        if (dryRun) return yield* build(true).pipe(Effect.flatMap(report(true)))
+      Effect.fnUntraced(function*({ dryRun, key, minimum, maximum, ...options }) {
+        if (dryRun) {
+          const built = yield* build(true)
+          const schema = yield* schemaRange(built.manifest, { minimum, maximum }, ".")
+
+          return yield* Console.log(JSON.stringify({ dryRun, ...built, schema }, null, 2))
+        }
 
         if (!options.image || !options.repository) {
           return yield* new CliUsage({
@@ -330,8 +337,9 @@ export const author = Command.make("app").pipe(
 
         const pem = yield* releaseKey(key)
         const { manifest } = yield* build(true)
+        const schema = yield* schemaRange(manifest, { minimum, maximum }, ".")
 
-        yield* publish(manifest, { ...options, key: pem, directory: "dist" }).pipe(
+        yield* publish(manifest, { ...options, ...schema, key: pem, directory: "dist" }).pipe(
           Effect.provide([ImageRegistry.layer, ReleaseFeed.layer])
         )
       })

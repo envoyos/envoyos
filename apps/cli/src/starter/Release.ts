@@ -6,7 +6,7 @@
  */
 import { signRelease } from "@envoyos/host/Main"
 import type { Manifest } from "@envoyos/sdk/Manifest"
-import { Console, Context, Effect, FileSystem, Layer, Path, Redacted, Schema } from "effect"
+import { Console, Context, Effect, FileSystem, Layer, Option, Path, Redacted, Schema } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { CliPrecondition, CliUnavailable, CliUsage } from "../Failure.ts"
@@ -17,6 +17,56 @@ const fileLimit = 150000
 const imageDigest = Schema.String.check(Schema.isPattern(/^sha256:[a-f0-9]{64}$/))
 
 const buildMetadata = Schema.fromJsonString(Schema.Struct({ "containerimage.digest": imageDigest }))
+
+const migrationCount = Schema.fromJsonString(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)))
+
+/**
+ * The database schema range a release declares. A server app's newest schema version is the number of migration
+ * steps exported as `steps` from its built `dist/server/Migrations.js`, so a release can never claim a range its
+ * migrations do not have; `--maximum` must agree, or name the version itself when the app keeps its migrations
+ * elsewhere. The oldest version defaults to the newest. A static app has no database and declares 1 to 1.
+ * @internal
+ */
+export const schemaRange = Effect.fn("Release.schemaRange")(function*(
+  manifest: Manifest,
+  flags: { readonly minimum: Option.Option<number>; readonly maximum: Option.Option<number> },
+  directory: string
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+
+  const counted = manifest.profile === "static" ? Option.some(1) : yield* spawner.string(
+    ChildProcess.make("node", [
+      "--input-type=module",
+      "-e",
+      "import {steps} from './dist/server/Migrations.js'; console.log(JSON.stringify(steps.length))"
+    ], { cwd: directory, stderr: "ignore" })
+  ).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(migrationCount)),
+    Effect.option
+  )
+
+  if (Option.isNone(counted) && Option.isNone(flags.maximum)) {
+    return yield* new CliPrecondition({
+      message: "Cannot count the migrations in dist/server/Migrations.js.",
+      next: "Export steps from server/Migrations.ts, or pass --maximum with the newest schema version."
+    })
+  }
+
+  const maximum = Option.getOrElse(counted, () => Option.getOrThrow(flags.maximum))
+  if (Option.isSome(flags.maximum) && flags.maximum.value !== maximum) {
+    return yield* new CliUsage({
+      message: "--maximum " + flags.maximum.value + " disagrees with the " + maximum +
+        " migrations this release ships. Drop --maximum."
+    })
+  }
+
+  const minimum = Option.getOrElse(flags.minimum, () => maximum)
+  if (minimum < 1 || minimum > maximum) {
+    return yield* new CliUsage({ message: "Choose --minimum from 1 to " + maximum + ", the newest schema version." })
+  }
+
+  return { minimum, maximum }
+})
 
 /**
  * Builds the application image and pushes it to a registry, returning the digest the registry stored.

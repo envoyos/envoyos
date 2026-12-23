@@ -3,7 +3,7 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Path, Redacted, Sink, Stream } from "effect"
+import { Effect, FileSystem, Layer, Option, Path, Redacted, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 import { generateKeyPairSync } from "node:crypto"
 import { writeFileSync } from "node:fs"
@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs"
 import { readSigned } from "../../../host/src/AppRelease.ts"
 import { authenticate } from "../../../host/src/Feed.ts"
 import { CliPrecondition, CliUnavailable } from "../../src/Failure.ts"
-import { ImageRegistry, publish, ReleaseFeed } from "../../src/starter/Release.ts"
+import { ImageRegistry, publish, ReleaseFeed, schemaRange } from "../../src/starter/Release.ts"
 
 const manifest = {
   format: 1,
@@ -126,6 +126,32 @@ it.effect("refuses before pushing when an input is wrong or the version is alrea
 
     assert.deepStrictEqual({ pushes, releases }, { pushes: [], releases: [] })
     assert.isFalse(yield* fs.exists(directory + "/release.json"))
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+it.effect("derives the schema range from the migrations the release ships", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "envoyos-schema-" })
+    yield* fs.makeDirectory(directory + "/dist/server", { recursive: true })
+    yield* fs.writeFileString(
+      directory + "/dist/server/Migrations.js",
+      "export const steps = [{ version: 1, sql: \"\" }, { version: 2, sql: \"\" }]\n"
+    )
+    const range = (minimum?: number, maximum?: number) =>
+      schemaRange(
+        manifest,
+        { minimum: Option.fromUndefinedOr(minimum), maximum: Option.fromUndefinedOr(maximum) },
+        directory
+      )
+
+    assert.deepStrictEqual(yield* range(), { minimum: 2, maximum: 2 })
+    assert.deepStrictEqual(yield* range(1), { minimum: 1, maximum: 2 })
+    assert.deepInclude(yield* range(undefined, 1).pipe(Effect.flip), { _tag: "CliUsage" })
+    assert.deepInclude(yield* range(3).pipe(Effect.flip), { _tag: "CliUsage" })
+
+    yield* fs.remove(directory + "/dist/server/Migrations.js")
+    assert.deepInclude(yield* range().pipe(Effect.flip), { _tag: "CliPrecondition" })
+    assert.deepStrictEqual(yield* range(undefined, 4), { minimum: 4, maximum: 4 })
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
 
 // Docker answers by exit code and, for a push, a Buildx metadata file. The fake reads the requested path from argv.

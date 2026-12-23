@@ -32,10 +32,7 @@ import { seedInstallation } from "../fixtures/Installation.ts"
 import { installedWorker } from "../fixtures/InstalledWorker.ts"
 import { receiver } from "../fixtures/Model.ts"
 import { asRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const job = (name: string) =>
   make({
@@ -323,7 +320,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
   it.effect("resume an agent with the output of a call the owner approved, and cancel a waiting call with its run", () =>
     Effect.gen(function*() {
       // The pass reads the live clock for its model calls, so the run's deadline must count from live time too.
-      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+      const now = yield* TestClock.withLive(Clock.currentTimeMillis)
       const { services } = yield* receiver
       yield* inRuntime(
         Effect.gen(function*() {
@@ -403,7 +400,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
           assert.strictEqual(held?.status, "cancelled")
           assert.lengthOf(yield* list(principal.owner), 0)
           assert.isNull(yield* worker.claim)
-        }).pipe(Effect.provide(services))
+        }).pipe(Effect.provide(services)),
+        now
       )
     }))
 

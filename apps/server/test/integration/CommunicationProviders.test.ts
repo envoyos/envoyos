@@ -158,8 +158,12 @@ layer(receiver)("Email and model bindings", (it) => {
 
       const result = yield* Fiber.join(reply)
 
-      hold = undefined
-
       assert.include(result.data, { id: "message-id" })
-    }).pipe(Effect.provide(FetchHttpClient.layer)))
+    }).pipe(
+      // The stub is module state, so a failed case must not leave the next request held.
+      Effect.ensuring(Effect.sync(() => {
+        hold = undefined
+      })),
+      Effect.provide(FetchHttpClient.layer)
+    ))
 })

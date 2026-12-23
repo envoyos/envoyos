@@ -24,10 +24,7 @@ import { seedInstallation } from "../fixtures/Installation.ts"
 import { createDocument, installedWorker, seedNotes } from "../fixtures/InstalledWorker.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { wakes } from "../fixtures/Wakes.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const periodic = make({
   name: "document.tick",

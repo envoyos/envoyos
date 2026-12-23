@@ -9,12 +9,9 @@ import { randomUUID } from "node:crypto"
 import { changeQuota, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { installedContext } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 import { exerciseOwnerFailures } from "./OwnerFailures.ts"
 import { exerciseReleaseFreshness } from "./ReleaseChanges.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) => {
   it.effect("requires a fresh sign-in to change the release but not to cancel one", () => exerciseReleaseFreshness)

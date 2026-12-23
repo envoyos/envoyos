@@ -24,7 +24,7 @@ import { randomUUID } from "node:crypto"
 
 import { purges } from "../../src/modules/retention/Purges.ts"
 import { deployment, publisher } from "../fixtures/Deployment.ts"
-import { Postgres } from "../setup/Postgres.ts"
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 /** Tables that name an app without a cascade from its installation and keep its rows after a purge. */
 const keptOnPurge: Readonly<Record<string, string>> = {
@@ -45,9 +45,6 @@ const keptOnPurge: Readonly<Record<string, string>> = {
   "workflows.schedule_changes": "the queue that removes a deleted installation's schedules",
   "workflows.schedules": "reconciliation marks them deleted after the installation goes, and retention prunes them"
 }
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
 
 /**
  * Journal and Tasks installed, then Journal removed. Journal leaves files for the owner and a guest, a native object,

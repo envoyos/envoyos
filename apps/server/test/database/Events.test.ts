@@ -303,6 +303,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
 
   it.effect("publishes an application's run hints under the system tag too", () =>
     Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
       const { runtime } = yield* Postgres
 
       yield* Effect.gen(function*() {

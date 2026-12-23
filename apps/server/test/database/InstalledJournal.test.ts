@@ -14,10 +14,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { documentRequest, installedWorker, type Operation, seedNotes } from "../fixtures/InstalledWorker.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const batch = { _tag: "Begin", name: "batch.1", mode: "safe", digest: "a".repeat(64) } as const
 const commit = { _tag: "Commit", name: batch.name, result: { cursor: 10 } } as const

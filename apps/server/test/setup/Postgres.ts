@@ -8,6 +8,7 @@ import { RelyingParty } from "@envoyos/identity/passkeys/WebAuthn"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
+import { TestClock } from "effect/testing"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import * as BrowserSession from "../../src/modules/identity/Middleware.ts"
@@ -88,3 +89,13 @@ export class Postgres extends Context.Service<Postgres, Effect.Success<ReturnTyp
   static readonly layer = Layer.effect(Postgres, start(false)).pipe(Layer.provide(NodeServices.layer))
   static readonly storage = Layer.effect(Postgres, start(true)).pipe(Layer.provide(NodeServices.layer))
 }
+
+/**
+ * Runs a case in its file's runtime with the test clock set to `at` (Unix milliseconds). `layer(...)` shares one test
+ * clock across a file's cases, so without this a case would start at whatever time the previous case left.
+ */
+export const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>, at = 0) =>
+  TestClock.setTime(at).pipe(
+    Effect.andThen(Postgres),
+    Effect.flatMap(({ runtime }) => Effect.provide(effect, runtime))
+  )

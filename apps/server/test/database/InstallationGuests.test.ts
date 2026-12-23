@@ -15,10 +15,7 @@ import { randomUUID } from "node:crypto"
 import { deployment, publisher } from "../fixtures/Deployment.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
 import { inRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const read = { operation: "entries.read", resource: "entry" }
 const write = { operation: "entries.write", resource: "entry" }

@@ -20,7 +20,7 @@ import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { targets } from "../../src/modules/retention/Targets.ts"
-import { Postgres } from "../setup/Postgres.ts"
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const day = 86_400_000
 const now = Date.UTC(2026, 2, 31, 23)
@@ -111,9 +111,6 @@ const keptTables: Readonly<Record<string, string>> = {
   "workflows.tool_flows": "the owner creates these by hand, a few at a time",
   "workflows.worker_policies": "one per installation"
 }
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
 
 layer(Postgres.layer, { timeout: "60 seconds" })("Retention bounds", (it) => {
   it.effect("prunes old read inbox items once no occurrence names them", () =>

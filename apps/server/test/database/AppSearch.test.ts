@@ -19,10 +19,7 @@ import { installedSearch } from "../../src/modules/workspace/AppSearch.ts"
 import { project } from "../../src/modules/workspace/InstalledSearch.ts"
 import { journalSession } from "../fixtures/InstalledSession.ts"
 import { inRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const asActor = (actor: Actor) => <A, E, R>(work: Effect.Effect<A, E, R>) =>
   Effect.flatMap(Database, (db) => db.transaction((tx) => inRequest(tx, actor)(work)))

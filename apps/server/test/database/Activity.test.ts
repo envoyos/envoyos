@@ -13,10 +13,7 @@ import { randomUUID } from "node:crypto"
 import { publishInstalled } from "../../src/modules/events/Publish.ts"
 import { activityPage } from "../../src/modules/system/Activity.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const as = (actor: Actor) => Effect.provideService(SessionActor, { ...actor, csrf: "test" })
 

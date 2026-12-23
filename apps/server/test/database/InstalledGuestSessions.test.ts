@@ -8,10 +8,7 @@ import { Effect } from "effect"
 
 import { invited, signedIn } from "../fixtures/InstalledGuestSession.ts"
 import { asRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Installed guest sessions", (it) => {
   it.effect("keeps a claimed but unconfirmed guest out of the app", () =>

@@ -20,10 +20,7 @@ import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { widgetResult } from "../../src/modules/system/Widgets.ts"
 import { createDocument, documentRequest, installedWorker, seedNotes } from "../fixtures/InstalledWorker.ts"
 import { asRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const notes = Effect.gen(function*() {
   const seeded = yield* seedNotes()

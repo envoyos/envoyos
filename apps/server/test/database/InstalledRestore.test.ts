@@ -17,6 +17,7 @@ import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import { retry, submitScheduled } from "@envoyos/workflows/Runs"
 import { history } from "@envoyos/workflows/Schedules"
 import { tick } from "@envoyos/workflows/scheduling/Tick"
+import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -27,10 +28,7 @@ import { jobs } from "../../src/modules/workflows/Jobs.ts"
 import { noVault } from "../fixtures/Installation.ts"
 import { documentRequest, installedWorker, seedNotes } from "../fixtures/InstalledWorker.ts"
 import { inRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // poll is generic over its failure, so expectFailure cannot type its pattern here.
 const conflict = { _tag: "JobError", reason: "Conflict" }
@@ -291,10 +289,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed restore", (it) => {
 
     it.effect("runs none of the app's timers", () =>
       inRuntime(Effect.gen(function*() {
-        yield* frozen
+        const { db, app } = yield* frozen
+        const started = db.select({ id: runs.id }).from(runs).where(eq(runs.app, app))
+        const before = yield* started
 
-        // Earlier cases leave only frozen apps behind, so nothing else in this file is due either.
-        assert.strictEqual((yield* tick(submitScheduled))._tag, "Idle")
+        yield* tick(submitScheduled)
+
+        assert.deepStrictEqual(yield* started, before)
       })))
 
     it.effect("refuses new submissions and timers", () =>

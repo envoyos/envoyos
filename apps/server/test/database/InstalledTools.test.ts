@@ -13,10 +13,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { documentRequest, installedWorker, seedNotes } from "../fixtures/InstalledWorker.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // A Notes installation and an MCP client allowed to call its `create` write tool.
 const toolClient = Effect.gen(function*() {

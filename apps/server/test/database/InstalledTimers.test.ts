@@ -13,10 +13,7 @@ import { randomUUID } from "node:crypto"
 
 import { jobs } from "../../src/modules/workflows/Jobs.ts"
 import { documentRequest, installedWorker, seedNotes } from "../fixtures/InstalledWorker.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // A Notes worker and a reminder due ten seconds from now.
 const reminders = Effect.gen(function*() {

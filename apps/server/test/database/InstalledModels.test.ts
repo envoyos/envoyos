@@ -14,10 +14,7 @@ import { randomUUID } from "node:crypto"
 
 import { agentPass } from "../fixtures/AgentStages.ts"
 import { journalSession } from "../fixtures/InstalledSession.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // A local model that serves Journal's summary role.
 const modelFor = (app: string) =>

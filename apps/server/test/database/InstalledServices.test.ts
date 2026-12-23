@@ -15,10 +15,7 @@ import { randomUUID } from "node:crypto"
 
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
 import { journalSession } from "../fixtures/InstalledSession.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Installed services", (it) => {
   it.effect("delivers a notification once per dedupe key", () =>

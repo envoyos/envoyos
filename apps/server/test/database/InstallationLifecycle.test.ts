@@ -11,10 +11,7 @@ import { randomUUID } from "node:crypto"
 
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { deployment, desktop, publisher } from "../fixtures/Deployment.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 const operationId = Schema.decodeUnknownEffect(Schema.Struct({ operation: Schema.String }))
 

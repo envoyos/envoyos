@@ -13,10 +13,7 @@ import { randomUUID } from "node:crypto"
 import { homeOperations, operationOutcome, submitOperation } from "../../src/modules/system/Operations.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { transactAs } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // Job contracts are JSON Schema documents, as a signed release carries them.
 const job = (name: string, properties: Schema.JsonObject = {}, required: ReadonlyArray<string> = []) => ({

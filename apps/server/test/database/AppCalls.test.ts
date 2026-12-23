@@ -30,7 +30,7 @@ import {
   withWorker
 } from "../fixtures/LinkedApps.ts"
 import { asRequest } from "../fixtures/Request.ts"
-import { Postgres } from "../setup/Postgres.ts"
+import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // Planner and a Notes whose operations always ask the owner, whatever the caller's link allows.
 const askingApps = Effect.gen(function*() {
@@ -52,9 +52,6 @@ const askingApps = Effect.gen(function*() {
 
   return yield* Effect.forEach([planner, notes], withWorker)
 })
-
-const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
   it.effect("return a granted read's output through the runtime client, under an AppCallProof", () =>

@@ -103,4 +103,15 @@ it.effect("refuses a kit with a link, a parent path or a file outside the instal
       assert.deepStrictEqual(yield* fs.readDirectory(".operation"), [])
     }
     assert.isFalse(yield* fs.exists(path.join(root, "..", "escape")))
+
+    // A kit that names no layout version is refused before anything is extracted.
+    yield* stageKit(Redacted.make(archive([{ name: "state.json" }])), signed).pipe(
+      Effect.scoped,
+      Effect.provide(fakeDocker(docker)),
+      expectFailure({
+        _tag: "RecoveryRefused",
+        message: "This recovery kit has an unsupported format. Use the CLI release that saved it."
+      })
+    )
+    assert.deepStrictEqual(yield* fs.readDirectory(".operation"), [])
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

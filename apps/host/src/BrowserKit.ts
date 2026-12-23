@@ -155,6 +155,9 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
     ]
   const packFailed = () =>
     new HostStateInvalid({ message: "Could not pack the installation files. Check them and retry." })
+  // Every kit names its layout version, which recovery checks before reading anything else.
+  const format = yield* fs.makeTempDirectoryScoped({ prefix: "kit-format-" }).pipe(Effect.mapError(packFailed))
+  yield* fs.writeFileString(format + "/kit-format", "1\n").pipe(Effect.mapError(packFailed))
   const child = yield* spawner.spawn(ChildProcess.make("tar", [
     "-cf",
     "-",
@@ -169,7 +172,10 @@ const pack = Effect.fnUntraced(function*(method: "portable" | "dokploy") {
     "--exclude=.pending-*",
     "--exclude=*.dump",
     "--exclude=recovery",
-    ...paths
+    ...paths,
+    "-C",
+    format,
+    "kit-format"
   ], { stdin: "ignore", stderr: "ignore" })).pipe(Effect.mapError(packFailed))
   const chunks: Array<Uint8Array> = []
   let length = 0

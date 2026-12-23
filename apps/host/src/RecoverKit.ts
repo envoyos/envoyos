@@ -25,11 +25,12 @@ umask 077
 if [ -f /kit.age ]; then age -d -o /tmp/kit.tar /kit.age; else cat >/tmp/kit.tar; fi
 tar -tvf /tmp/kit.tar >/tmp/entries
 tar -tf /tmp/kit.tar >/tmp/paths
-if grep -qv '^[-d]' /tmp/entries || grep -Ev '^(secrets|state|branding|env)/|^(\\.env|publisher\\.pem|state\\.json)$' /tmp/paths >/dev/null ||
+if grep -qv '^[-d]' /tmp/entries || grep -Ev '^(secrets|state|branding|env)/|^(\\.env|publisher\\.pem|state\\.json|kit-format)$' /tmp/paths >/dev/null ||
    grep -Eq '(^|/)\\.\\.(/|$)' /tmp/paths; then
   echo 'Unexpected entry in recovery kit.' >&2; exit 3
 fi
-tar --no-same-owner -xpf /tmp/kit.tar -C /out
+test "$(tar -xOf /tmp/kit.tar kit-format 2>/dev/null)" = 1 || { echo 'Unsupported recovery kit format.' >&2; exit 5; }
+tar --no-same-owner --exclude=kit-format -xpf /tmp/kit.tar -C /out
 find /out -perm /6000 -exec chmod u-s,g-s {} +
 cd /out
 test "$(sha256sum secrets/vault | cut -d' ' -f1)" = "$(cat state/managed/evidence/vault)" || {
@@ -39,7 +40,8 @@ test "$(sha256sum secrets/vault | cut -d' ' -f1)" = "$(cat state/managed/evidenc
 const unwritable = (file: string) =>
   new HostStateInvalid({ message: "Cannot write " + file + " in the recovery directory.", file })
 
-// The reader exits 3 for an entry outside the kit layout and 4 for a vault that does not match its fingerprint.
+// The reader exits 3 for an entry outside the kit layout, 4 for a vault that does not match its fingerprint and 5 for a
+// kit of another format.
 const decrypt = Effect.fnUntraced(function*(kit: string | Redacted.Redacted<Buffer>, work: string, image: string) {
   const uid = process.getuid?.() ?? 0
   const gid = process.getgid?.() ?? 0
@@ -93,6 +95,8 @@ const decrypt = Effect.fnUntraced(function*(kit: string | Redacted.Redacted<Buff
         ? "Unexpected entry in recovery kit."
         : error.exitCode === 4
         ? "Recovery kit vault fingerprint mismatch."
+        : error.exitCode === 5
+        ? "This recovery kit has an unsupported format. Use the CLI release that saved it."
         : "Could not decrypt the recovery kit. Check the passphrase, file and terminal.",
       reason: "Mismatch"
     })

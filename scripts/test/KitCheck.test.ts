@@ -40,6 +40,7 @@ const archive = (entries: ReadonlyArray<Entry>) =>
 const vault = "vault key"
 
 const valid: ReadonlyArray<Entry> = [
+  { name: "kit-format", content: "1\n" },
   { name: "managed/evidence/generation", content: "generation" },
   { name: "managed/evidence/vault", content: createHash("sha256").update(vault).digest("hex") },
   { name: "server/vault", content: vault }
@@ -77,5 +78,12 @@ it.effect("refuses recovery kits with links, parent paths or files outside the k
 
       assert.notStrictEqual(result.code, 0, name)
       assert.include(result.stderr, "Unexpected entry in recovery kit.", name)
+    }
+
+    for (const format of [[], [{ name: "kit-format", content: "2\n" }]]) {
+      const result = yield* check("format", [...format, ...valid.slice(1)])
+
+      assert.notStrictEqual(result.code, 0)
+      assert.include(result.stderr, "Unsupported recovery kit format.")
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

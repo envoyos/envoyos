@@ -7,12 +7,14 @@ begin_kit() {
   test ! -e "$marker/agent-busy" && test ! -e "$marker/updating.json" && test ! -e "$marker/domain.pending" || { echo "Wait for updates and domain changes to finish." >&2; exit 1; }
 }
 pack() {
+  # Every kit names its layout version, which recovery checks before reading anything else.
+  printf '1\n' >/tmp/kit-format
   # A status refresh may replace a file while tar walks the agent state. Start over
   # rather than accepting a partial archive. end_kit still checks the generation.
-  tar -cf /tmp/kit.tar "$@" || {
+  tar -cf /tmp/kit.tar "$@" -C /tmp kit-format || {
     test "$?" = 1 || exit 1
     sleep 1
-    tar -cf /tmp/kit.tar "$@"
+    tar -cf /tmp/kit.tar "$@" -C /tmp kit-format
   }
 }
 end_kit() {

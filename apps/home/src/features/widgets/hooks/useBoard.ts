@@ -14,7 +14,7 @@ import type { Widget } from "../../home/model/widgets.ts"
 import { removeMediaAtom } from "../atoms/media.ts"
 import { type Board, createTile, decodeBoard, emptyBoard, sizes, type Tile } from "../model/board.ts"
 import { nativeTemplates } from "../native/catalog.tsx"
-import { useWebWidgets } from "../web/WebWidgets.tsx"
+import { useWebWidgets } from "../web/useWebWidgets.ts"
 
 /** @internal */
 export function useBoard(

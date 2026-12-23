@@ -1,27 +1,28 @@
 /**
- * Keep the gallery passive and dispatch only to trusted renderers.
+ * Keep the gallery passive and dispatch only to trusted renderers. Live and custom widgets load when a tile shows one.
  * @stability unstable
  * @since 0.0.1
  */
-import { Choice } from "../../../components/Choice.tsx"
+import { lazy, Suspense } from "react"
+
 import { ClassicCard } from "../../home/components/Widgets.tsx"
-import { LiveCard } from "../app/LiveCard.tsx"
-import { Composition } from "../builder/Composition.tsx"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import type { Tile } from "../model/board.ts"
-import { NativeCard, NativeSettings } from "../native/catalog.tsx"
-import { WebCard, WebSettings } from "../web/WebWidgets.tsx"
+import { NativeCard } from "../native/NativeCard.tsx"
+import { WebCard } from "../web/WebCard.tsx"
+
+const LiveCard = lazy(() => import("../app/LiveCard.tsx").then((module) => ({ default: module.LiveCard })))
+const Composition = lazy(() => import("../builder/Composition.tsx").then((module) => ({ default: module.Composition })))
 
 interface Props {
   board: DesktopBoard
   tile: Tile
   sample?: boolean
   active?: boolean
-  configure?: (settings: Record<string, string>) => void
 }
 
 /** @internal */
-export function TileContent({ board, tile, sample = false, active = true, configure }: Props) {
+export function TileContent({ board, tile, sample = false, active = true }: Props) {
   const { id, template, size, settings } = tile
   const item = board.original(template)
   const native = board.native(template)
@@ -34,40 +35,28 @@ export function TileContent({ board, tile, sample = false, active = true, config
     preview: board.preview,
     items: board.items,
     onConfigure: () => board.select(id),
-    save: configure ?? ((next: Record<string, string>) => {
+    save: (next: Record<string, string>) => {
       if (!sample) board.patch(tile, { settings: next })
-    })
+    }
   }
-  if (native) {
-    return configure ? <NativeSettings kind={native.id} {...props} /> : <NativeCard kind={native.id} {...props} />
+
+  if (native) return <NativeCard kind={native.id} {...props} />
+  if (board.device(template)) return <WebCard {...props} id={template} library={board.library} />
+  if (template === "custom") {
+    return (
+      <Suspense fallback={null}>
+        <Composition {...props} />
+      </Suspense>
+    )
   }
-  if (board.device(template)) {
-    return configure
-      ? <WebSettings {...props} id={template} library={board.library} />
-      : <WebCard {...props} id={template} library={board.library} />
-  }
-  if (template === "custom") return configure ? null : <Composition {...props} />
   if (!item) return null
   if (item.source === "app" && item.widget.kind === "live") {
-    if (configure) {
-      return (
-        <>
-          {item.widget.settings?.map((s) => (
-            <div className="grid gap-2" key={s.id}>
-              {s.label}
-              <Choice
-                label={s.label}
-                options={s.options.map((value) => ({ label: value, value }))}
-                value={settings[s.id] ?? s.options[0]}
-                onValueChange={(value) => configure({ ...settings, [s.id]: value })}
-              />
-            </div>
-          ))}
-        </>
-      )
-    }
-    return <LiveCard item={item} {...props} />
+    return (
+      <Suspense fallback={null}>
+        <LiveCard item={item} {...props} />
+      </Suspense>
+    )
   }
-  if (configure) return null
+
   return <ClassicCard item={item} small={size.endsWith("x1")} show={board.show} edit={() => board.edit(item.id)} />
 }

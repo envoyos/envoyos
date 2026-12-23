@@ -21,8 +21,8 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { Choice } from "../../../components/Choice.tsx"
 import { templates } from "../../home/model/templates.ts"
 import { Builder } from "../builder/Builder.tsx"
-import { TileContent } from "../components/TileContent.tsx"
-import { SizePicker } from "../components/WidgetDialogs.tsx"
+import { TileSettings } from "../components/TileSettings.tsx"
+import { SizePicker } from "../components/WidgetConfigure.tsx"
 import { WidgetPreview } from "../components/WidgetPreview.tsx"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import type { Tile } from "../model/board.ts"
@@ -83,7 +83,7 @@ function Detail({ board, entry, back }: { board: DesktopBoard; entry: Entry; bac
             <p className="mt-1 text-fg-muted">{entry.description}</p>
           </div>
           <SizePicker board={board} tile={tile} change={set} />
-          <TileContent board={board} tile={tile} sample configure={(settings) => set({ ...tile, settings })} />
+          <TileSettings board={board} tile={tile} configure={(settings) => set({ ...tile, settings })} />
           <Button
             className="justify-self-start"
             onClick={() => {

@@ -1,1 +1,0 @@
-ALTER TABLE "workflows"."runs" ALTER COLUMN "binding_revision" SET DATA TYPE integer USING "binding_revision"::integer;

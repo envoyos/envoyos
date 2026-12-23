@@ -1,1 +1,0 @@
-ALTER TABLE "core"."share_sessions" ADD COLUMN "deadline" bigint NOT NULL;

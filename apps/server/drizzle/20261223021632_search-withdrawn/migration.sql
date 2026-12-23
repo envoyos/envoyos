@@ -1,1 +1,0 @@
-ALTER TABLE "search"."documents" ADD COLUMN "withdrawn" boolean DEFAULT false NOT NULL;

@@ -1,0 +1,363 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5f23b7cf-3862-4acf-b3e5-868eedb81c15",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "alpha"
+      ],
+      "writes": [
+        "s|sch|alpha",
+        "n|sch|alpha",
+        "e|sch|alpha"
+      ]
+    },
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "beta"
+      ],
+      "writes": [
+        "s|sch|beta",
+        "n|sch|beta",
+        "e|sch|beta"
+      ]
+    },
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "demo"
+      ],
+      "writes": [
+        "s|sch|demo",
+        "n|sch|demo",
+        "e|sch|demo"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "alpha",
+        "items"
+      ],
+      "writes": [
+        "s|tbl|alpha.items",
+        "n|tbl|alpha.items",
+        "e|tbl|alpha.items",
+        "n|rel|alpha.items",
+        "n|type|alpha.items",
+        "n|rel|alpha.items_pkey"
+      ],
+      "reads": [
+        "n|sch|alpha"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "beta",
+        "items"
+      ],
+      "writes": [
+        "s|tbl|beta.items",
+        "n|tbl|beta.items",
+        "e|tbl|beta.items",
+        "n|rel|beta.items",
+        "n|type|beta.items",
+        "n|rel|beta.items_pkey"
+      ],
+      "reads": [
+        "n|sch|beta"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "demo",
+        "items"
+      ],
+      "writes": [
+        "s|tbl|demo.items",
+        "n|tbl|demo.items",
+        "e|tbl|demo.items",
+        "n|rel|demo.items",
+        "n|type|demo.items",
+        "n|rel|demo.items_pkey"
+      ],
+      "reads": [
+        "n|sch|demo"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "demo",
+        "items",
+        "demo_grant"
+      ],
+      "writes": [
+        "s|idx|demo.demo_grant",
+        "n|idx|demo.demo_grant",
+        "e|idx|demo.demo_grant",
+        "n|rel|demo.demo_grant"
+      ],
+      "reads": [
+        "n|tbl|demo.items",
+        "n|sch|demo",
+        "n|col|demo.items.grant"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "demo",
+        "items"
+      ],
+      "writes": [
+        "s|fk|demo.items.items_grant_invitations_id_fkey",
+        "n|fk|demo.items.items_grant_invitations_id_fkey",
+        "e|fk|demo.items.items_grant_invitations_id_fkey",
+        "n|con|demo.items.items_grant_invitations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|demo.items",
+        "n|sch|demo",
+        "n|tbl|core.invitations",
+        "n|sch|core",
+        "n|col|demo.items.grant",
+        "n|col|core.invitations.id",
+        "e|uniqueness|core.invitations.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "alpha",
+      "entityType": "schemas"
+    },
+    {
+      "name": "beta",
+      "entityType": "schemas"
+    },
+    {
+      "name": "demo",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "alpha",
+      "name": "items",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "beta",
+      "name": "items",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "demo",
+      "name": "items",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "alpha",
+      "table": "items",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "alpha",
+      "table": "items",
+      "name": "message",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "alpha",
+      "table": "items",
+      "name": "embedding",
+      "type": "vector(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "beta",
+      "table": "items",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "beta",
+      "table": "items",
+      "name": "message",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "beta",
+      "table": "items",
+      "name": "embedding",
+      "type": "vector(3)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "demo",
+      "table": "items",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "demo",
+      "table": "items",
+      "name": "grant",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "demo",
+      "table": "items",
+      "name": "message",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "demo",
+      "table": "items",
+      "name": "demo_grant",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "grant",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "demo",
+      "table": "items",
+      "name": "items_grant_invitations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "grant"
+      ],
+      "schemaTo": "core",
+      "tableTo": "invitations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "alpha",
+      "table": "items",
+      "name": "items_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "beta",
+      "table": "items",
+      "name": "items_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "demo",
+      "table": "items",
+      "name": "items_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    }
+  ]
+}

@@ -1,1 +1,0 @@
-CREATE INDEX "event_topic" ON "events"."outbox" ("app","name","version","occurred","id");

@@ -1,1 +1,0 @@
-ALTER TABLE "core"."app_links" DROP CONSTRAINT "app_links_kind", ADD CONSTRAINT "app_links_kind" CHECK ("kind" IN ('operation', 'events', 'search', 'references', 'files'));

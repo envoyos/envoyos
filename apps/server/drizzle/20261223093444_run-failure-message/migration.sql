@@ -1,1 +1,0 @@
-ALTER TABLE "workflows"."runs" ADD COLUMN "failure_message" text;

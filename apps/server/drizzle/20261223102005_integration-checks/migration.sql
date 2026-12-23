@@ -1,2 +1,0 @@
-ALTER TABLE "integrations"."bindings" ADD CONSTRAINT "bindings_environment" CHECK ("environment" IN ('development', 'staging', 'production'));--> statement-breakpoint
-ALTER TABLE "integrations"."tool_packages" ADD CONSTRAINT "tool_packages_format" CHECK ("format" IN ('openapi', 'graphql', 'mcp'));

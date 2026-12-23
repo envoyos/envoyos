@@ -21,7 +21,7 @@
 - [config](src/config): settings read through `Config`, one file per area.
 - [operator](src/operator): the trusted commands behind `envoyos operator` and `pnpm operator`.
 - [modules/fixtures](src/modules/fixtures): the routing fixture routes. They load only with `FIXTURES=true`.
-- [drizzle](drizzle): Core's migrations. The schemas live in `core/*/src/**/Schema.ts`, as [drizzle.config.ts](../../drizzle.config.ts) lists. [drizzle-fixtures](drizzle-fixtures) holds the fixture tables.
+- [drizzle](drizzle): Core's migrations. The schemas live in `core/*/src/**/Schema.ts`, as [drizzle.config.ts](../../drizzle.config.ts) lists. [drizzle-fixtures](drizzle-fixtures) holds the fixture tables. [drizzle-handwritten](drizzle-handwritten) holds the SQL each baseline appends to what Drizzle generates.
 
 The other files in `src` are one-shot entry points: [Migrate.ts](src/Migrate.ts), [Bootstrap.ts](src/Bootstrap.ts), [Healthcheck.ts](src/Healthcheck.ts), [Operator.ts](src/Operator.ts), [ProviderProbe.ts](src/ProviderProbe.ts), [RecoverOwner.ts](src/RecoverOwner.ts), [Search.ts](src/Search.ts) and [Storage.ts](src/Storage.ts).
 

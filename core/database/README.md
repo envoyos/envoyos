@@ -37,7 +37,15 @@ pnpm db:generate --custom --name run-wake-trigger
 pnpm db:migrate --local
 ```
 
-The first command generates SQL from your Drizzle schema change. Drizzle does not manage functions, triggers or grants. Write those by hand in their own migration from the second command, and start the file with a comment saying why. A new table needs its `GRANT ... TO runtime` there too.
+The first command generates SQL from your Drizzle schema change. Drizzle does not manage functions, triggers, grants or seed rows. Write those by hand in their own migration from the second command, and start the file with a comment saying why. A new table needs its `GRANT ... TO runtime` there too, and an entry in [Grants.ts](../../apps/server/test/fixtures/Grants.ts).
+
+Each journal starts with one `baseline` migration: the SQL drizzle-kit generates from the whole schema, followed by the hand-written SQL in [apps/server/drizzle-handwritten](../../apps/server/drizzle-handwritten). While EnvoyOS is in beta, squash the later migrations into a new baseline before a release:
+
+```sh
+pnpm db:baseline
+```
+
+First fold each later hand-written migration into `core.sql` or `fixtures.sql` there, keeping only the latest definition of each object. The command then regenerates both journals from the schema, migrates one fresh database with the history committed at `HEAD` (or `--from <ref>`) and another with the new baseline, and fails unless their dumps match, privileges and seed rows included. Column order may differ. It needs Docker and writes the dumps and their diff to `.envoyos/baseline`. A squashed baseline cannot upgrade an existing database, so reset it.
 
 The runner applies all pending ordinary migrations in one transaction. A migration whose first line is `-- envoyos:no-transaction` runs alone, outside a transaction, one statement at a time, with no statement timeout. Use it for `CREATE INDEX CONCURRENTLY`. It is recorded only after its last statement, so write each statement to survive a rerun.
 

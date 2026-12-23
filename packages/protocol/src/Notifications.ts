@@ -121,7 +121,9 @@ export const Preference = Schema.Struct({
 export const Mailbox = text(254).check(Schema.isPattern(/^[a-zA-Z0-9._+%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/))
 
 /**
- * A browser's subscription includes its public key and shared authentication secret.
+ * A browser's subscription includes its public key and shared authentication secret. The endpoint must belong to a
+ * browser push service: Chrome's FCM, Firefox's Mozilla service, Safari's Apple service or Edge's WNS on Windows. The
+ * host allowlist keeps Core from posting to arbitrary URLs.
  *
  * @stability unstable
  * @category schemas
@@ -132,7 +134,7 @@ export const PushDestination = Schema.Struct({
   device: key,
   endpoint: text(2048).check(
     Schema.isPattern(
-      /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)\/[A-Za-z0-9:_/=.%-]+$/
+      /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\/[A-Za-z0-9:_/=.%-]+(\?[A-Za-z0-9:_/=.%&+-]*)?$/
     )
   ),
   keys: Schema.Struct({

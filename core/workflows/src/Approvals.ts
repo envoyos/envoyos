@@ -12,7 +12,7 @@ import { Clock, Effect } from "effect"
 
 import { authorize } from "./Authority.ts"
 import { conflict, JobError } from "./Jobs.ts"
-import { approvals, type Run, runs } from "./Schema.ts"
+import { approvals, reports, type Run, runs } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 
 /**
@@ -23,6 +23,16 @@ import { locked, transition } from "./Transitions.ts"
  * @since 0.0.1
  */
 export const recoveryHold = "RecoveryHold"
+
+/**
+ * The failure a run carries while it reconciles an uncertain outcome that arrived after the owner cancelled it. An
+ * outcome found absent then ends the run instead of sending it again.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const cancelRequested = "CancelRequested"
 
 const action = (row: Run) =>
   sha256Base64Url(
@@ -182,15 +192,28 @@ export const signal = Effect.fn("Runs.signal")(
 
       yield* authorize(tx, row)
 
+      const now = yield* Clock.currentTimeMillis
       if (kind === "confirmed") {
+        // A confirmed report publishes as a normal completion does, and only under a decision that still holds.
+        if (row.job === "report.generate") {
+          if (!(yield* released(tx, row))) {
+            return yield* transition(tx, row, actor, kind, { status: "failed", failure: "ExpiredApproval" })
+          }
+
+          yield* tx.update(reports).set({ published: now }).where(eq(reports.run, row.id))
+        }
+
         return yield* transition(tx, row, actor, kind, {
           status: "completed",
           progress: 100,
+          failure: null,
           output: { confirmed: true }
         })
       }
 
-      const now = yield* Clock.currentTimeMillis
+      if (row.failure === cancelRequested) {
+        return yield* transition(tx, row, actor, kind, { status: "cancelled", failure: null })
+      }
       if (now >= row.deadline) return yield* transition(tx, row, actor, kind, { status: "timed_out" })
 
       return yield* transition(tx, row, actor, kind, {

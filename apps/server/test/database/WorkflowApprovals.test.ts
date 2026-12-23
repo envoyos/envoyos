@@ -6,7 +6,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { begin, finish } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
-import { get, inspect, retry, submit } from "@envoyos/workflows/Runs"
+import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Effect } from "effect"
@@ -127,6 +127,46 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable run decisions", (it) =
             expectFailure({ _tag: "JobError", reason: "Conflict" })
           )
           yield* retry(row.id, randomUUID()).pipe(expectFailure({ _tag: "JobError", reason: "Conflict" }))
+        }).pipe(Effect.provide(runtime))
+      }))
+
+    it.effect("stay cancelled when the owner cancelled before the outcome turned out absent", () =>
+      Effect.gen(function*() {
+        const { runtime } = yield* Postgres
+        yield* Effect.gen(function*() {
+          const { account } = yield* enrollment
+          const row = yield* submit(echo(account))
+          yield* reserve(apps)
+          yield* begin(row.id, 1, "primary", apps)
+          yield* cancel(row.id, account)
+          yield* finish(row.id, 1, { kind: "uncertain" }, apps)
+          assert.strictEqual((yield* get(row.id)).status, "reconciling")
+
+          const resolved = yield* Approvals.signal(row.id, account, 1, "absent")
+
+          assert.strictEqual(resolved.status, "cancelled")
+        }).pipe(Effect.provide(runtime))
+      }))
+
+    it.effect("publish an approved report whose upload the owner confirms", () =>
+      Effect.gen(function*() {
+        const { runtime } = yield* Postgres
+        yield* Effect.gen(function*() {
+          const { db, account } = yield* enrollment
+          const run = yield* submit(report(account))
+          yield* reserve(apps)
+          yield* begin(run.id, 1, "primary", apps)
+          yield* finish(run.id, 1, { kind: "approval", checkpoint: { draft: true } }, apps)
+          const decision = (yield* Approvals.list(account)).find((item) => item.run === run.id)!
+          yield* Approvals.decide(decision.id, account, decision.digest, "approve")
+          yield* reserve(apps)
+          yield* begin(run.id, 2, "primary", apps)
+          yield* finish(run.id, 2, { kind: "uncertain" }, apps)
+
+          assert.strictEqual((yield* Approvals.signal(run.id, account, 2, "confirmed")).status, "completed")
+
+          const [published] = yield* db.select().from(reports).where(eq(reports.run, run.id))
+          assert.isNotNull(published.published)
         }).pipe(Effect.provide(runtime))
       }))
   })

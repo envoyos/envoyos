@@ -12,7 +12,7 @@ import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull, lte, min, ne } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Result } from "effect"
 
-import { released, request } from "./Approvals.ts"
+import { cancelRequested, released, request } from "./Approvals.ts"
 import { authorize } from "./Authority.ts"
 import { definition, JobError } from "./Jobs.ts"
 import { attempts, reports, type Run, runs } from "./Schema.ts"
@@ -106,8 +106,12 @@ const failed = Effect.fnUntraced(
 
 const close = Effect.fnUntraced(
   function*(tx: Transaction, row: Run, actor: string, result: Outcome, apps: ReadonlyArray<string>, now: number) {
+    // The effect may have happened, so even a cancelled run reconciles first. The cancel holds if it did not.
     if (result.kind === "uncertain") {
-      return yield* transition(tx, row, actor, "check provider outcome", { status: "reconciling" })
+      return yield* transition(tx, row, actor, "check provider outcome", {
+        status: "reconciling",
+        ...row.status === "cancelling" && { failure: cancelRequested }
+      })
     }
 
     if (row.status === "cancelling") return yield* transition(tx, row, actor, "stopped", { status: "cancelled" })

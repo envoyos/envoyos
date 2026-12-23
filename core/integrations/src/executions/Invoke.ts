@@ -171,11 +171,6 @@ const reserve = Effect.fnUntraced(
           attempts: pending ? 0 : 1
         }).returning()
 
-      if (previous) {
-        yield* tx.delete(vault).where(
-          and(eq(vault.owner, owner), eq(vault.service, "approval"), eq(vault.purpose, previous.id))
-        )
-      }
       if (!previous && source === "owner" && principal.fresh) {
         const credentials = yield* Credentials
         yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
@@ -287,6 +282,13 @@ export const invoke = Effect.fn("Integrations.invoke")(
       )).returning()
 
       if (!updated) return yield* reject("Conflict")
+
+      // The approved request stays sealed while the outcome is unknown, so a write the owner marks absent can resume.
+      if (state !== "unknown") {
+        yield* tx.delete(vault).where(
+          and(eq(vault.owner, row.owner), eq(vault.service, "approval"), eq(vault.purpose, row.id))
+        )
+      }
 
       const [account] = yield* tx.select().from(connections).where(eq(connections.id, row.connection)).for("update")
 

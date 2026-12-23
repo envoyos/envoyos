@@ -39,7 +39,9 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
     reducedScope: false,
     expireRead: false,
     tokenStatus: 200,
-    tokenError: undefined as string | undefined
+    tokenError: undefined as string | undefined,
+    // The status of the next event creation. A 5xx leaves the write's outcome unknown.
+    createStatus: 200
   }
 
   const server = createServer((request, response) => {
@@ -199,6 +201,14 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
         if (path === "/calendar/v3/calendars/primary/events") {
           if (request.method === "POST") {
+            if (failures.createStatus !== 200) {
+              const status = failures.createStatus
+
+              failures.createStatus = 200
+
+              return reply({}, status)
+            }
+
             writes.push(subject)
 
             return reply({ id: "created" })

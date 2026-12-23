@@ -119,6 +119,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Integration approvals", (it) =
       })
     ))
 
+  it.effect("resumes a write the owner marked absent after its outcome was unknown", () =>
+    withProviders((receiver) =>
+      Effect.gen(function*() {
+        const { owner, writes, failures } = receiver
+        const { first, pending } = yield* approvedWrite(receiver)
+        const { id, digest } = pending.receipt
+
+        failures.createStatus = 503
+        const unknown = yield* Approvals.resume(owner, "alpha", first.id, id, "app")
+        assert.strictEqual(unknown.receipt.state, "unknown")
+
+        yield* Approvals.decide(owner, id, { action: "absent", digest })
+        const completed = yield* Approvals.resume(owner, "alpha", first.id, id, "app")
+
+        assert.strictEqual(completed.receipt.state, "completed")
+        assert.deepStrictEqual(writes, ["work"])
+        yield* Approvals.resume(owner, "alpha", first.id, id, "app").pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Missing" })
+        )
+      })
+    ))
+
   it.effect("shows an owner call's request only to a freshly signed-in owner", () =>
     withProviders((receiver) =>
       Effect.gen(function*() {

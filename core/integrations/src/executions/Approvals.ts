@@ -55,7 +55,8 @@ export const decide = Effect.fn("Integrations.decide")(
       const [updated] = yield* tx.update(executions).set({ state, approvedBy: principal.owner, updated: now })
         .where(eq(executions.id, id)).returning()
 
-      if (action !== "approve") {
+      // An approved or absent write resumes from its sealed request.
+      if (action === "confirmed" || action === "reject") {
         yield* tx.delete(vault).where(
           and(eq(vault.owner, principal.owner), eq(vault.service, "approval"), eq(vault.purpose, id))
         )

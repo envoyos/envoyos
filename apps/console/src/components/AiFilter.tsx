@@ -21,7 +21,7 @@ import { useState } from "react"
 import { suggestFilters } from "../atoms/filterSuggestion.ts"
 import { useWrite } from "../hooks/useWrite.ts"
 import { type Conditions, type Facts, periods } from "../lib/collection.ts"
-import { failureTag } from "../lib/failureMessage.ts"
+import { failureMessage, failureTag } from "../lib/failureMessage.ts"
 
 function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions | undefined {
   const rules = []
@@ -55,6 +55,20 @@ function normalize(input: Conditions, columns: ReadonlyArray<Facts>): Conditions
   return rules.length ? { any: input.any, rules } : undefined
 }
 
+// Only a role or budget refusal is fixed by setup, so the other failures keep their own message.
+function aiFilterFailure(result: Parameters<typeof failureTag>[0]) {
+  switch (failureTag(result)) {
+    case "Malformed":
+      return "The model returned unusable filters. Try a different description."
+    case "Forbidden":
+      return "Couldn’t generate filters. Assign the Console filter role in Model access, then try again."
+    case "Budget":
+      return "Couldn’t generate filters. An AI budget blocked the Console filter. Review its limit in Budgets."
+    default:
+      return failureMessage(result) ?? "Couldn’t generate filters. Check your connection and try again."
+  }
+}
+
 /**
  * A dialog that asks for filters in plain words and applies the suggestion once it names only known columns and values.
  * @stability unstable
@@ -68,7 +82,6 @@ export function AiFilter(
   const { result, submit, reset } = useWrite(suggestFilters)
   const source = result._tag === "Success" ? result.value : undefined
   const next = source && normalize(source, columns)
-  const error = failureTag(result)
 
   return (
     <Dialog
@@ -125,9 +138,7 @@ export function AiFilter(
             )}
             {!result.waiting && result._tag === "Failure" && (
               <p role="alert">
-                {error === "Malformed"
-                  ? "The model returned unusable filters. Try a different description."
-                  : "Couldn’t generate filters. Check the Console filter role in Profiles and its limit in Budgets."}
+                {aiFilterFailure(result)}
               </p>
             )}
             {!result.waiting && source && !next && (

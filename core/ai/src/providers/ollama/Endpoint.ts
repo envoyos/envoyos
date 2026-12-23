@@ -25,7 +25,10 @@ export const endpoint = Effect.gen(function*() {
   const host = url.hostname
 
   if (host !== "[::1]" && !/^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)[0-9.]+$/.test(host)) {
-    return yield* reject("Denied")
+    return yield* reject(
+      "Denied",
+      "Set AI_OLLAMA_ORIGIN to the Ollama server's private IP address, such as http://172.17.0.1:11434. Host names are refused."
+    )
   }
 
   return origin + "/v1"

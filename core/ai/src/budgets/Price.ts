@@ -86,7 +86,7 @@ export const estimate = Effect.fnUntraced(function*(profile: Profile, input: Gat
     Buffer.byteLength(JSON.stringify([input.tools, input.schema]))
 
   if (!pricing || pricing.expiresAt !== undefined && pricing.expiresAt <= (yield* Clock.currentTimeMillis)) {
-    return yield* reject("Unpriced")
+    return yield* reject("Unpriced", "Model prices are out of date. Open Models and save the profile.")
   }
 
   if (!embedding && input.mode !== "transcription" && bytes + output > profile.context) return yield* reject("Invalid")

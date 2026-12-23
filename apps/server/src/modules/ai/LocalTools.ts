@@ -101,6 +101,10 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       if (operation === "workspace.settings.search") return { enabled }
       if (!enabled) return yield* new ProviderError({ reason: "Denied" })
 
+      if (!Schema.is(Schema.Struct({ query: Schema.String }))(input)) {
+        return yield* new ProviderError({ reason: "Invalid" })
+      }
+
       const sources = (yield* providers([app])).filter((source) =>
         source.kind !== "demo" && source.kind !== "public-file"
       )
@@ -108,7 +112,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       return yield* search(
         sources,
         { owner, audience: "owner", environment: "private", grantRevision: "owner" },
-        String(input.query),
+        input.query,
         { limit: 10, semantic: false }
       )
     }
@@ -129,7 +133,7 @@ export const localTools = Layer.effect(
   LocalTools,
   Effect.gen(function*() {
     const cache = yield* ReadCache
-    // 10A-C compile fix: platform operations that call out use the runtime's outbound client.
+    // Platform operations that call out use the runtime's outbound client.
     const client = yield* HttpClient.HttpClient
     const search = yield* SearchConfig
     const storage = yield* StorageConfig

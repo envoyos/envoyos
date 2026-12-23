@@ -26,7 +26,7 @@ serverConfig.pipe(
   ),
   Effect.provide(searchEmbedder.pipe(Layer.provideMerge([Database.layer, Credentials.optionalLayer]))),
   Effect.provide([AIConfig.layer, IntegrationsConfig.layer, SearchConfig.layer]),
-  // 10A-C compile fix: core HTTP callers require the outbound client.
+  // Core HTTP callers require the outbound client.
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv()), OutboundHttp.layer]),
   NodeRuntime.runMain
 )

@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { Application } from "@envoyos/sdk/Application"
 import { DeviceId, InstallationId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, PubSub } from "effect"
@@ -7,8 +8,9 @@ import { TestClock } from "effect/testing"
 import { randomBytes, randomUUID } from "node:crypto"
 
 import { make } from "../src/Devices.ts"
+import { installed } from "../src/Installed.ts"
 
-it.effect("reuses a verified answer until Core reports the device revoked", () =>
+it.effect("reuses a verified answer until the process's one watch reports the device revoked", () =>
   Effect.gen(function*() {
     const origin = "https://clipper.example.org"
     const issuer = "https://api.example.org"
@@ -19,12 +21,14 @@ it.effect("reuses a verified answer until Core reports the device revoked", () =
     const binding = { application: "clipper", origin, issuer, installation }
     const encoder = new TextEncoder()
     let watch: ReadableStreamDefaultController<Uint8Array> | undefined
+    let watches = 0
     let verifies = 0
     let revoked = false
 
     const fetch: typeof globalThis.fetch = (url, init) =>
       new Request(url, init).json().then((input) => {
         if (input._tag === "Watch") {
+          watches++
           return new Response(
             new ReadableStream<Uint8Array>({
               start: (controller) => {
@@ -52,9 +56,19 @@ it.effect("reuses a verified answer until Core reports the device revoked", () =
       yield* HttpClient.HttpClient,
       (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
     )
-    const devices = yield* make({
+    const app = Application.make({
       id: "clipper",
-      capabilities: { required: ["devices.pair"], optional: [] }
+      profile: "data",
+      name: "Clipper",
+      description: "Web clipper",
+      version: "1.0.0",
+      surfaces: ["api"],
+      capabilities: { required: ["devices.pair"], optional: [] },
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
+    })
+    const { devices } = yield* Effect.gen(function*() {
+      const auth = yield* installed(app)
+      return { devices: yield* make(app, auth.signals) }
     }).pipe(
       Effect.provideService(HttpClient.HttpClient, client),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
@@ -80,4 +94,5 @@ it.effect("reuses a verified answer until Core reports the device revoked", () =
     assert.strictEqual(yield* PubSub.take(reports), device)
     yield* devices.verify(token).pipe(expectFailure({ _tag: "AccessDenied" }))
     assert.strictEqual(verifies, 2)
+    assert.strictEqual(watches, 1)
   }).pipe(Effect.provide(FetchHttpClient.layer)))

@@ -6,7 +6,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Discovery, requiredCapability } from "@envoyos/sdk/Capability"
-import type { PrincipalId } from "@envoyos/sdk/Identifiers"
+import type { DeviceId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import type { Manifest } from "@envoyos/sdk/Manifest"
 import type { Measured } from "@envoyos/sdk/Telemetry"
@@ -42,7 +42,7 @@ import {
   sessionFailure
 } from "./ServiceResponse.ts"
 
-export { IssuerUnavailable, type Refusal }
+export { failureStatus, IssuerUnavailable, type Refusal }
 
 /**
  * The answer of {@link InstalledSession} `check`. Installed apps only ever see `allow` or `deny`.
@@ -88,6 +88,19 @@ export class InstalledSession extends Context.Service<
   }
 >()("@envoyos/runtime/InstalledSession") {}
 
+/**
+ * What the process's one watch to Core reports. `Reset` marks each start and end of the watch, when a frame may have
+ * been missed. `Revoked` reports changed grants, guests or sessions, and `DeviceRevoked` a revoked or rotated paired
+ * device.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Signal =
+  | { readonly _tag: "Reset" }
+  | { readonly _tag: "Revoked" }
+  | { readonly _tag: "DeviceRevoked"; readonly device: DeviceId }
+
 const cookie = (name: string, value: string, maxAge: "5 minutes" | "7 days" | 0) =>
   HttpServerResponse.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge })
 
@@ -97,7 +110,8 @@ const failure = (error: AccessDenied | IssuerUnavailable | Refusal) =>
 
 /**
  * Acquire once with FetchHttpClient.layer. Mount routes next to the API and provide protect to private routes.
- * Guests require explicit opt-in and an active invitation. Keep app credentials outside the browser.
+ * Guests require explicit opt-in and an active invitation. Keep app credentials outside the browser. `signals`
+ * subscribes to the process's one watch to Core, so `Devices.make` needs no watch of its own.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -276,11 +290,13 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     timeToLive: (exit) => Exit.isSuccess(exit) ? Duration.millis(exit.value.decision.ttl) : Duration.zero
   })
   const revocations = yield* PubSub.sliding<number>(1)
+  const signals = yield* PubSub.sliding<Signal>(64)
+  const reset = Cache.invalidateAll(decisions).pipe(Effect.andThen(PubSub.publish(signals, { _tag: "Reset" })))
 
   // One watch per process. Core pushes `Revoked` when grants, guests or sessions of this installation change. A frame
   // may have been missed whenever the watch is down, so every start and end of a watch drops every decision.
   yield* Effect.gen(function*() {
-    yield* Cache.invalidateAll(decisions)
+    yield* reset
 
     const response = yield* post("session", { ...binding, _tag: "Watch" }).pipe(
       Effect.mapError(() => new IssuerUnavailable())
@@ -290,14 +306,19 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     yield* readSignals(response, binding).pipe(
       Stream.runForEach((frame) =>
         frame._tag === "Revoked"
-          ? Cache.invalidateAll(decisions).pipe(Effect.andThen(PubSub.publish(revocations, frame.generation)))
+          ? Cache.invalidateAll(decisions).pipe(
+            Effect.andThen(PubSub.publish(revocations, frame.generation)),
+            Effect.andThen(PubSub.publish(signals, { _tag: "Revoked" }))
+          )
+          : frame._tag === "DeviceRevoked"
+          ? PubSub.publish(signals, { _tag: "DeviceRevoked", device: frame.device })
           : Effect.void
       )
     )
 
     return yield* new IssuerUnavailable()
   }).pipe(
-    Effect.ensuring(Cache.invalidateAll(decisions)),
+    Effect.ensuring(reset),
     Effect.retry(Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")])),
     Effect.forkScoped
   )
@@ -470,5 +491,5 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     Effect.filterOrFail((session) => session.actor.kind === "owner", () => new AccessDenied())
   )
 
-  return { routes, protect, protectWith, owner, background }
+  return { routes, protect, protectWith, owner, background, signals: PubSub.subscribe(signals) }
 })

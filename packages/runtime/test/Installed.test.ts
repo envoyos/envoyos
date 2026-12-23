@@ -1,5 +1,16 @@
 import { assert, it } from "@effect/vitest"
+import { AccessDenied } from "@envoyos/sdk/Access"
 import { Application, discover } from "@envoyos/sdk/Application"
+import {
+  Budget,
+  Conflict,
+  Invalid,
+  Missing,
+  PayloadTooLarge,
+  QuotaExceeded,
+  StaleRelease,
+  UploadRejected
+} from "@envoyos/sdk/Errors"
 import { InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -9,7 +20,7 @@ import { TestClock } from "effect/testing"
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
 
 import { make } from "../src/Cache.ts"
-import { installed, InstalledSession } from "../src/Installed.ts"
+import { failureStatus, installed, InstalledSession, IssuerUnavailable } from "../src/Installed.ts"
 import { services } from "../src/Services.ts"
 import { observe } from "../src/Telemetry.ts"
 
@@ -675,3 +686,21 @@ it.effect("reports observed timings from a background buffer without waiting for
     assert.strictEqual((yield* request("/flood")).status, 204)
     assert.strictEqual((yield* dropped).count - before, 88)
   }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it("answers each installed session failure with its own status", () => {
+  assert.deepStrictEqual(
+    [
+      new AccessDenied(),
+      new IssuerUnavailable(),
+      new Invalid(),
+      new Budget(),
+      new Missing(),
+      new Conflict(),
+      new UploadRejected({ reason: "Integrity" }),
+      new StaleRelease(),
+      new PayloadTooLarge(),
+      new QuotaExceeded()
+    ].map(failureStatus),
+    [401, 503, 400, 402, 404, 409, 409, 409, 413, 413]
+  )
+})

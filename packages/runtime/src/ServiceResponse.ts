@@ -148,8 +148,11 @@ export const sessionFailure = (failure: IssuerFailure): AccessDenied | IssuerUna
 }
 
 /**
- * The HTTP status an installed app answers for an installed session failure.
- * @internal
+ * The HTTP status an installed app answers for an installed session failure: 401 for `AccessDenied`, 503 for
+ * `IssuerUnavailable`, and each refusal's own status, such as 404 for `Missing` or 402 for `Budget`.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
  */
 export const failureStatus = (failure: AccessDenied | IssuerUnavailable | Refusal) => {
   if (failure instanceof AccessDenied) return 401

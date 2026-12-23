@@ -9,23 +9,11 @@ import type { Verified } from "@envoyos/sdk/Devices"
 import type { DeviceId } from "@envoyos/sdk/Identifiers"
 import { Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import type { Manifest } from "@envoyos/sdk/Manifest"
-import {
-  Cache,
-  Clock,
-  Context,
-  Duration,
-  Effect,
-  Exit,
-  Layer,
-  PubSub,
-  Schedule,
-  Schema,
-  type Scope,
-  Stream
-} from "effect"
+import { Cache, Clock, Context, Duration, Effect, Exit, Layer, PubSub, Schema, type Scope } from "effect"
 
 import { installationConfig, issuerClient } from "./Installation.ts"
-import { IssuerUnavailable, readFailure, readSignals, sessionFailure } from "./ServiceResponse.ts"
+import type { Signal } from "./Installed.ts"
+import { IssuerUnavailable, readFailure, sessionFailure } from "./ServiceResponse.ts"
 
 /**
  * Checks paired device tokens for this installation. `verify` answers the device, its owner, the scopes it holds and
@@ -43,13 +31,16 @@ export class Devices extends Context.Service<Devices, {
 }>()("@envoyos/runtime/Devices") {}
 
 /**
- * Builds {@link Devices} for `manifest` and opens one watch to Core for the life of the scope. An app that does not
- * declare `devices.pair` gets `AccessDenied` for every token without a call to Core.
+ * Builds {@link Devices} for `manifest`. `signals` is the `signals` of `installed`, so the process keeps one watch to
+ * Core. An app that does not declare `devices.pair` gets `AccessDenied` for every token without a call to Core.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export const make = Effect.fn("Devices.make")(function*(manifest: Pick<Manifest, "id" | "capabilities">) {
+export const make = Effect.fn("Devices.make")(function*(
+  manifest: Pick<Manifest, "id" | "capabilities">,
+  signals: Effect.Effect<PubSub.Subscription<Signal>, never, Scope.Scope>
+) {
   const clock = yield* Clock.Clock
   const { issuer, origin, installation, credential } = yield* installationConfig
   const post = yield* issuerClient(issuer, credential)
@@ -93,30 +84,17 @@ export const make = Effect.fn("Devices.make")(function*(manifest: Pick<Manifest,
   })
   const revocations = yield* PubSub.sliding<DeviceId>(64)
 
-  // Revocations are rare, so a revoked device drops every cached answer instead of tracking tokens per device. A frame
-  // may have been missed whenever the watch is down, so every start and end of a watch drops them too.
+  // Revocations are rare, so every signal drops every cached answer instead of tracking tokens per device. That
+  // includes a reset, since a frame may have been missed whenever the watch is down.
   if (pairs) {
-    yield* Effect.gen(function*() {
-      yield* Cache.invalidateAll(answers)
-
-      const response = yield* post("session", { ...binding, _tag: "Watch" }).pipe(
-        Effect.mapError(() => new IssuerUnavailable())
-      )
-      if (response.status !== 200) return yield* Effect.fail(sessionFailure(yield* readFailure(response)))
-
-      yield* readSignals(response, binding).pipe(
-        Stream.runForEach((frame) => {
-          if (frame._tag === "Alive") return Effect.void
-          if (frame._tag === "Revoked") return Cache.invalidateAll(answers)
-
-          return Cache.invalidateAll(answers).pipe(Effect.andThen(PubSub.publish(revocations, frame.device)))
-        })
-      )
-
-      return yield* new IssuerUnavailable()
-    }).pipe(
-      Effect.ensuring(Cache.invalidateAll(answers)),
-      Effect.retry(Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")])),
+    const watch = yield* signals
+    yield* PubSub.take(watch).pipe(
+      Effect.flatMap((signal) =>
+        signal._tag === "DeviceRevoked"
+          ? Cache.invalidateAll(answers).pipe(Effect.andThen(PubSub.publish(revocations, signal.device)))
+          : Cache.invalidateAll(answers)
+      ),
+      Effect.forever,
       Effect.forkScoped
     )
   }
@@ -133,9 +111,12 @@ export const make = Effect.fn("Devices.make")(function*(manifest: Pick<Manifest,
 })
 
 /**
- * Provides {@link Devices} for `manifest`. Acquire it once per process, beside `installed`.
+ * Provides {@link Devices} for `manifest`, fed by the `signals` of `installed`. Acquire it once per process.
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const layer = (manifest: Pick<Manifest, "id" | "capabilities">) => Layer.effect(Devices, make(manifest))
+export const layer = (
+  manifest: Pick<Manifest, "id" | "capabilities">,
+  signals: Effect.Effect<PubSub.Subscription<Signal>, never, Scope.Scope>
+) => Layer.effect(Devices, make(manifest, signals))

@@ -9,7 +9,8 @@ import { resolve } from "node:path"
 import { build } from "vite"
 
 import { type Landing, landingCost } from "./Budget.ts"
-import { screensInLayout } from "./LayoutScreens.ts"
+import { explain } from "./Explain.ts"
+import { layoutFailures, type LayoutRule } from "./LayoutScreens.ts"
 
 /**
  * A web app did not build, or a landing broke its budget. `failures` lists every broken check.
@@ -87,6 +88,49 @@ const landings = {
 
 type WebApp = keyof typeof landings
 
+// Page code that a layout or landing loads ships with every page that never uses it. Console's `_app` still carries
+// each route's loader atoms, because the router keeps loaders in the route tree (A19-02).
+const layoutRules: Partial<Record<WebApp, ReadonlyArray<LayoutRule>>> = {
+  console: [
+    {
+      layout: "src/routes/_app.tsx",
+      name: "page screens",
+      leaks: /^src\/features\/(?:data|settings)\/screens\//,
+      known: []
+    },
+    {
+      layout: "src/routes/_app.tsx",
+      name: "page atoms",
+      leaks: /^src\/features\/(?!home\/|shell\/)[^/]+\/atoms\//,
+      known: [
+        "src/features/access/atoms/",
+        "src/features/activity/atoms/",
+        "src/features/connections/atoms/",
+        "src/features/data/atoms/",
+        "src/features/execution/atoms/",
+        "src/features/intelligence/atoms/",
+        "src/features/observability/atoms/",
+        "src/features/platform/atoms/",
+        "src/features/settings/atoms/"
+      ]
+    }
+  ],
+  home: [
+    {
+      layout: "src/routes/_app/index.tsx",
+      name: "native widget renderers",
+      leaks: /^src\/features\/widgets\/native\/(?!catalog\.tsx$|types\.ts$)/,
+      known: [
+        "src/features/widgets/native/Almanac.tsx",
+        "src/features/widgets/native/Feed.tsx",
+        "src/features/widgets/native/Media.tsx",
+        "src/features/widgets/native/NativeCard.tsx",
+        "src/features/widgets/native/NativeSettings.tsx"
+      ]
+    }
+  ]
+}
+
 const isWebApp = (name: string): name is WebApp => Object.hasOwn(landings, name)
 
 // Each document preloads the union of its landings' modules. Console's signed-out visitor fetches the signed-in shell it
@@ -99,14 +143,17 @@ const documents = (rows: ReadonlyArray<Landing>) => {
 
 // Builds one app and measures its landings. Returns the printed rows and the failures, so apps can build at once and
 // still report in a fixed order.
-const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string, preview: boolean) {
+const buildApp = Effect.fnUntraced(function*(
+  name: WebApp,
+  settings: { readonly releaseKey: string; readonly preview: boolean; readonly explain: boolean }
+) {
   const appLandings: ReadonlyArray<Landing> = landings[name]
   const rows: Array<string> = []
   const failures: Array<string> = []
   const result = yield* Effect.tryPromise(() => build({
     // `previewBundle` emits the preview in any mode but `production`.
-    mode: preview ? "preview" : "production",
-    define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
+    mode: settings.preview ? "preview" : "production",
+    define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(settings.releaseKey) } : {},
     plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(appLandings) })],
     root: "apps/" + name,
     configFile: "apps/" + name + "/vite.config.ts"
@@ -117,12 +164,10 @@ const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string, p
     return yield* new WebBuildFailed({ message: "Change " + failure + ".", failures: [failure] })
   }
 
-  if (name === "console") {
-    const screens = ["features/data/screens/", "features/settings/screens/"].map((folder) =>
-      resolve("apps/console/src", folder)
-    )
-    const leaks = screensInLayout(result.output, resolve("apps/console/src/routes/_app.tsx"), screens)
-    if (leaks.length) failures.push("console _app loads page screens: " + leaks.join(", "))
+  for (const rule of layoutRules[name] ?? []) {
+    for (const failure of layoutFailures(result.output, resolve("apps/" + name), rule)) {
+      failures.push(name + " " + failure)
+    }
   }
 
   for (const landing of appLandings) {
@@ -134,6 +179,13 @@ const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string, p
         cost.files.length + " files" + (landing.files ? ", limit " + landing.files : "") + ", " + waves +
         (waves === 1 ? " wave" : " waves")
     )
+    if (settings.explain) {
+      const shares = explain(result.output, cost.files, resolve("apps/" + name))
+      const table = (title: string, lines: ReadonlyArray<{ readonly name: string; readonly bytes: number }>) =>
+        "  " + title + ":\n" + lines.map((line) => "    " + String(line.bytes).padStart(7) + " " + line.name).join("\n")
+
+      rows.push(table("largest packages", shares.packages) + "\n" + table("largest modules", shares.modules))
+    }
 
     if (cost.bytes > landing.bytes) failures.push(label + " exceeds its compressed budget: " + cost.bytes)
     if (landing.files && cost.files.length > landing.files) {
@@ -166,7 +218,8 @@ export interface BuildOptions {
 /**
  * Build each app, then check every landing's compressed bytes, files and request waves before staging local sites.
  * Every landing is measured and printed before the build fails, so one report shows every row. The apps build at once.
- * `WEB_APPS` (for example `console,home`) builds only those apps, for a faster loop while changing one of them. A run
+ * `WEB_APPS` (for example `console,home`) builds only those apps, for a faster loop while changing one of them.
+ * `WEB_EXPLAIN=1` prints each landing's largest packages and modules in estimated compressed bytes. A run
  * that does not enforce its checks prints each failure and succeeds, so a budget breach never blocks local development.
  * @stability unstable
  * @category building
@@ -185,7 +238,9 @@ export const buildSystem = Effect.fnUntraced(function*(options: BuildOptions) {
     })
   }
 
-  const reports = yield* Effect.forEach(names.filter(isWebApp), (name) => buildApp(name, releaseKey, options.preview), {
+  const explainLandings = yield* Config.Boolean("WEB_EXPLAIN").pipe(Config.withDefault(false))
+  const settings = { releaseKey, preview: options.preview, explain: explainLandings }
+  const reports = yield* Effect.forEach(names.filter(isWebApp), (name) => buildApp(name, settings), {
     concurrency: "unbounded"
   })
 

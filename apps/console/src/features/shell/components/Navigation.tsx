@@ -31,13 +31,17 @@ import {
 } from "@envoyos/ui/sidebar"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useRouterState } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 
 import type { Screen } from "../../../providers/ScreenContext.tsx"
 import type { useSidebar } from "../hooks/useSidebar.ts"
 import type { Page } from "../model/pages.ts"
 import { destination, parentOf, settingsLinks, settingsPages } from "../model/sidebar.ts"
-import { SidebarPreferences } from "./SidebarPreferences.tsx"
+
+// The preferences open from a menu, so their reorder list stays off the landing chunk until the first open.
+const SidebarPreferences = lazy(() =>
+  import("./SidebarPreferences.tsx").then(({ SidebarPreferences }) => ({ default: SidebarPreferences }))
+)
 
 /**
  * Opens the navigation drawer on narrow screens. It lives in the page header, outside the sidebar.
@@ -102,6 +106,8 @@ export function Navigation(
   const { isMobile, openMobile, setOpenMobile } = useKitSidebar()
   const rail = useRef<HTMLDivElement>(null)
   const [customizing, setCustomizing] = useState(false)
+  // Stays mounted after the first open, so the dialog can animate closed.
+  const [customized, setCustomized] = useState(false)
   const pinned = favorites.includes(current.key)
   const active = settings ? area : parentOf(page)[0]
   const close = () => setOpenMobile(false)
@@ -215,12 +221,22 @@ export function Navigation(
           {!settings && (
             <a href={href("updates")} onClick={close} className="text-xs text-fg-muted hover:text-ink">Updates</a>
           )}
-          <IconButton aria-label="Customize sidebar" onClick={() => setCustomizing(true)}>
+          <IconButton
+            aria-label="Customize sidebar"
+            onClick={() => {
+              setCustomized(true)
+              setCustomizing(true)
+            }}
+          >
             <SlidersHorizontalIcon size={16} />
           </IconButton>
         </SidebarFooter>
       </Sidebar>
-      <SidebarPreferences open={customizing} setOpen={setCustomizing} sidebar={sidebar} />
+      {customized && (
+        <Suspense>
+          <SidebarPreferences open={customizing} setOpen={setCustomizing} sidebar={sidebar} />
+        </Suspense>
+      )}
     </>
   )
 }

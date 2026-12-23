@@ -10,7 +10,7 @@ import { ArrowUpRight, CaretRightIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 
 import { StillConnecting } from "../../../components/LoadFailure.tsx"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
@@ -19,7 +19,6 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { measurementName, measurementValue } from "../../observability/model/measurements.ts"
 import { pages } from "../../shell/model/pages.ts"
 import { overviewAtom } from "../atoms/overview.ts"
-import { SetupChecklist } from "../components/SetupChecklist.tsx"
 import { WorkspaceSummary } from "../components/WorkspaceSummary.tsx"
 import { cardValues, type overviewPanels, panelLabel, type Reading } from "../model/readings.ts"
 
@@ -119,6 +118,11 @@ function Panel({ name }: { name: PanelName }) {
   return <ReadingCard name={name} reading={readings.value[name] ?? { freshness: "unavailable" }} />
 }
 
+// The checklist opens from a click and pulls in setup, recovery and service reads, so it stays off the landing chunk.
+const SetupChecklist = lazy(() =>
+  import("../components/SetupChecklist.tsx").then(({ SetupChecklist }) => ({ default: SetupChecklist }))
+)
+
 /**
  * Read every card in one request. A failing source marks only its own card unavailable.
  * @stability unstable
@@ -141,7 +145,13 @@ export function OverviewScreen() {
           <CaretRightIcon className={"motion-safe:transition-transform" + (setup ? " rotate-90" : "")} />
         </Button>
       </div>
-      {setup && <SetupChecklist />}
+      {setup && (
+        <Suspense
+          fallback={<p role="status" className="px-3 text-xs text-fg-muted @min-[720px]:px-[22px]">Loading…</p>}
+        >
+          <SetupChecklist />
+        </Suspense>
+      )}
       <section
         aria-label="System health"
         className="grid gap-3 px-3 pb-3 empty:hidden @min-[560px]:grid-cols-2 @min-[720px]:px-[22px]"

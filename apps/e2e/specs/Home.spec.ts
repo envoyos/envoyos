@@ -45,7 +45,7 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
   await page.reload()
 
   await expect(gargantua).toHaveAttribute("aria-pressed", "true")
-  await expect(page.locator("[data-scene='Gargantua'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='horizon'] img")).toBeVisible()
   await settings.getByRole("button", { name: "Close window" }).click()
   await page.keyboard.press("ControlOrMeta+k")
   await expect(page.getByRole("dialog", { name: "Search apps", exact: true })).toHaveCount(0)
@@ -54,12 +54,12 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
   await expect(page).toHaveURL(origins.kit + "/")
 
   await page.goto(origins.home + "/auth")
-  await expect(page.locator("[data-scene='Gargantua'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='horizon'] img")).toBeVisible()
 
   expect(downloads).toHaveLength(1)
 
   await page.goto(origins.home + "/auth?preview")
-  await expect(page.locator("[data-scene='Dusk'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='still'] img")).toBeVisible()
 })
 
 previewTest("Home drops shortcuts into the visible scrolled column", async ({ page }) => {
@@ -220,7 +220,7 @@ previewTest(
 
     await library.getByRole("button", { name: "Start schedule" }).click()
 
-    await expect(page.locator("[data-scene='Kamakura crossing'] canvas[data-ready]")).toBeAttached()
+    await expect(page.locator("[data-scene='garden'] canvas[data-ready]")).toBeAttached()
   }
 )
 
@@ -270,7 +270,7 @@ previewTest("Home restores desktop preferences and launches registered actions",
 
   await install("Orbital Dawn")
   await expect(settings.getByRole("button", { name: "Sunrise", exact: true })).toHaveAttribute("aria-pressed", "true")
-  await expect(page.locator("[data-scene='Orbital Dawn'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='orbit'] img")).toBeVisible()
 
   // Exercise the animation clock even on browser runners without WebGPU.
   await settings.getByRole("button", { name: "Kamakura crossing" }).click()

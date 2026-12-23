@@ -2,8 +2,9 @@
  * Tests the wallpaper rotation schedule on the installation's wall clock.
  */
 import { assert, it } from "@effect/vitest"
+import { Option } from "effect"
 
-import { nextRotation, scheduled } from "../src/features/wallpapers/model/rotation.ts"
+import { decodeRotation, nextRotation, scheduled } from "../src/features/wallpapers/model/rotation.ts"
 
 const slots = [{ at: "22:00", entry: "Night" }, { at: "06:00", entry: "Morning" }]
 
@@ -32,4 +33,20 @@ it("waits for the next slot or midnight in the installation's zone", () => {
     nextRotation(now, { interval: undefined, start: 0, times: ["06:00"], daily: false, timeZone: "Asia/Tokyo" }),
     Date.parse("2026-12-22T21:00:00Z")
   )
+})
+
+it("decodes a saved rotation that lacks newer fields, and refuses an unpadded slot time", () => {
+  const saved = decodeRotation(
+    JSON.stringify({ playlist: ["garden", "still"], schedule: [{ at: "07:00", entry: "orbit" }] })
+  )
+
+  assert.deepStrictEqual(Option.getOrUndefined(saved), {
+    playlist: ["garden", "still"],
+    schedule: [{ at: "07:00", entry: "orbit" }],
+    interval: 30,
+    random: false,
+    start: 0,
+    dark: "orbit"
+  })
+  assert.isTrue(Option.isNone(decodeRotation(JSON.stringify({ schedule: [{ at: "7:00", entry: "orbit" }] }))))
 })

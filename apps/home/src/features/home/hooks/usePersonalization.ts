@@ -8,6 +8,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useTheme } from "@envoyos/ui/theme"
+import { Option } from "effect"
 import { useLayoutEffect, useMemo, useState } from "react"
 
 import { useLibrary } from "../../wallpapers/hooks/useLibrary.ts"
@@ -31,7 +32,7 @@ const defaults = installation?.defaults
 export function usePersonalization(preview: boolean) {
   const scope = useHomeScope()
   const initial = gallery.find((entry) => entry.id === defaults?.wallpaper) ?? defaultScene
-  const [wall, choose] = usePreference("home.background", initial.name)
+  const [wall, choose] = usePreference("home.background", initial.id)
   const [photo, setPhoto] = useState(() => picture("background", preview, scope))
   const [mode, setMode] = usePreference(
     "home.wallpaperMode",
@@ -53,20 +54,16 @@ export function usePersonalization(preview: boolean) {
   const { resolved } = useTheme()
   const library = useLibrary(scope)
   const packs = usePacks(preview, (id) => {
-    const name = gallery.find((entry) => entry.id === id)?.name
-    if (wall === name) choose(defaultScene.name)
+    if (wall === id) choose(defaultScene.id)
   })
   const [rotationValue, saveRotation] = usePreference("home.rotation", "{}", "json")
-  const saved = useMemo(() => {
-    const decoded = decodeRotation(rotationValue)
-
-    return decoded._tag === "Some"
-      ? decoded.value
-      : { playlist: [], schedule: [], dark: gallery[1].name, random: false, interval: 30, start: 0 }
-  }, [rotationValue])
+  const saved = useMemo(
+    () => Option.getOrElse(decodeRotation(rotationValue), () => Option.getOrThrow(decodeRotation("{}"))),
+    [rotationValue]
+  )
   const dark = resolved === "dark"
   const bundled: ReadonlyArray<Wallpaper> = useMemo(() => [
-    ...photo ? [{ name: "Photo", thumbnail: photo, layers: [] }] : [],
+    ...photo ? [{ id: "photo", name: "Photo", thumbnail: photo, layers: [] }] : [],
     ...gallery.map((entry) => {
       const installed = packs.installed.get(entry.id)
 
@@ -74,10 +71,10 @@ export function usePersonalization(preview: boolean) {
     })
   ], [photo, packs.installed])
   const available = [
-    ...bundled.filter((item) => !item.layers.length || item.files).map((item) => item.name),
+    ...bundled.filter((item) => !item.layers.length || item.files).map((item) => item.id),
     ...library.items.filter((item) => item.manifest.type !== "web" || item.trusted).map((item) => item.id)
   ]
-  const rotation = available.includes(saved.dark) ? saved : { ...saved, dark: defaultScene.name }
+  const rotation = available.includes(saved.dark) ? saved : { ...saved, dark: defaultScene.id }
 
   // Rotation modes change the wallpaper at slot boundaries, so the desktop renders at those moments only.
   const now = useRotationSlot({
@@ -101,19 +98,22 @@ export function usePersonalization(preview: boolean) {
     : mode === "Adaptive" && dark
     ? rotation.dark
     : wall
-  const active = available.includes(requested) ? requested : defaultScene.name
+  const active = available.includes(requested) ? requested : defaultScene.id
   const artwork = library.items.find((item) => item.id === active)
   const scenePending = packs.loading || library.loading &&
       (mode === "Daily" || mode === "Playlist" || (!artwork && requested.startsWith("wall-")))
-  const artworkScene = useMemo(() => artwork && { name: artwork.id, thumbnail: "", layers: [] }, [artwork])
-  const scene: Wallpaper = artworkScene ?? bundled.find((item) => item.name === active) ?? defaultScene
+  const artworkScene = useMemo(
+    () => artwork && { id: artwork.id, name: artwork.manifest.name, thumbnail: "", layers: [] },
+    [artwork]
+  )
+  const scene: Wallpaper = artworkScene ?? bundled.find((item) => item.id === active) ?? defaultScene
   const [power, setPower] = usePreference("home.wallpaperPower", "Normal")
   const [rate, setRate] = usePreference("home.wallpaperRate", "30")
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
 
   const [poster] = useState(() => lastPoster(preview))
   // A bundled scene without its pack on this device paints Dusk. Personalization says so.
-  const missingPack = !scenePending && !artwork && scene.id !== undefined && scene.id !== defaultScene.id &&
+  const missingPack = !scenePending && !artwork && scene.id !== "photo" && scene.id !== defaultScene.id &&
       !scene.files
     ? scene.name
     : undefined

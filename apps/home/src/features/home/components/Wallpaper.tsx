@@ -42,7 +42,7 @@ export const Landscape = memo(
       const top = fit === "Fill" && scene.id === "horizon" ? "35.65%" : "50%"
 
       return (
-        <div data-scene={scene.name} className="relative size-full overflow-hidden [container-type:size]">
+        <div data-scene={scene.id} className="relative size-full overflow-hidden [container-type:size]">
           <div
             className="absolute aspect-video"
             style={{ width, left: focus, top, translate: "-" + focus + " -" + top }}
@@ -123,7 +123,7 @@ export function Wallpaper(
         ) :
         (
           <Landscape
-            key={p.scene.name}
+            key={p.scene.id}
             scene={p.scene}
             fit={p.fit}
             onTimeline={onTimeline}

@@ -203,19 +203,26 @@ previewTest("a wallpaper playlist advances at its slot boundary", async ({ page 
       "workspace.preview.home",
       JSON.stringify({
         "home.wallpaperMode": "Playlist",
-        "home.rotation": { playlist: ["Dusk", "Photo"], schedule: [], interval: 1, random: false, start, dark: "Dusk" }
+        "home.rotation": {
+          playlist: ["still", "photo"],
+          schedule: [],
+          interval: 1,
+          random: false,
+          start,
+          dark: "still"
+        }
       })
     )
   }, { start: time - 30_000, photo })
   await page.goto(homePage + "/?preview=owner")
 
   const desktop = page.locator("[data-desktop]")
-  await expect(desktop.locator("[data-scene='Dusk'] img")).toBeVisible()
+  await expect(desktop.locator("[data-scene='still'] img")).toBeVisible()
 
   await page.clock.runFor(20_000)
-  await expect(desktop.locator("[data-scene='Dusk'] img")).toBeVisible()
+  await expect(desktop.locator("[data-scene='still'] img")).toBeVisible()
 
   await page.clock.runFor(15_000)
   await expect(desktop.locator(`img[src='${photo}']`)).toHaveCount(1)
-  await expect(desktop.locator("[data-scene='Dusk']")).toHaveCount(0)
+  await expect(desktop.locator("[data-scene='still']")).toHaveCount(0)
 })

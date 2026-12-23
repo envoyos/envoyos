@@ -27,19 +27,19 @@ export function WallpaperPicker({ prefs: p, openLibrary }: {
           <Button
             variant="unstyled"
             size="custom"
-            key={item.name}
+            key={item.id}
             aria-label={item.name}
-            aria-pressed={scene.name === item.name}
+            aria-pressed={scene.id === item.id}
             aria-description={needsDownload(item) ? "Open in the library to download" : undefined}
             className="group grid min-w-0 content-start gap-1.5 rounded-lg text-xs text-fg-muted transition-colors hover:text-ink aria-pressed:text-ink aria-pressed:[&_img]:ring-2 aria-pressed:[&_img]:ring-accent-solid"
             onClick={() => {
               if (needsDownload(item)) {
-                p.library.select(item.name)
+                p.library.select(item.id)
                 openLibrary()
                 return
               }
 
-              p.choose(item.name)
+              p.choose(item.id)
               p.setMode("Fixed")
             }}
           >

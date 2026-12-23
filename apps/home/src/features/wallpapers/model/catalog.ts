@@ -22,7 +22,7 @@ export function needsDownload(scene?: Wallpaper) {
 export function catalog(prefs: Preferences): ReadonlyArray<Card> {
   return [
     ...prefs.bundled.map((original) => ({
-      id: original.name,
+      id: original.id,
       name: original.name,
       type: original.layers.length ? "Scene" : "Image",
       original

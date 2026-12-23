@@ -25,7 +25,7 @@ export function useMotion(scene: Wallpaper) {
 
     return saved._tag === "Some" ? saved.value : {}
   }, [value])
-  const current = all[scene.name] ??
+  const current = all[scene.id] ??
     { paused: installation?.defaults?.wallpaperMotion === false, speed: 100, disabled: [] }
   const speed = Math.min(200, Math.max(25, current.speed))
 
@@ -34,6 +34,6 @@ export function useMotion(scene: Wallpaper) {
     speed,
     layers: scene.layers.filter((layer) => !current.disabled.includes(layer)),
     change: (patch: Partial<typeof settings.Type>) =>
-      save(JSON.stringify({ ...all, [scene.name]: { ...current, ...patch } }))
+      save(JSON.stringify({ ...all, [scene.id]: { ...current, ...patch } }))
   }
 }

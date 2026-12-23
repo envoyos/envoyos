@@ -114,9 +114,10 @@ export function GuestHome({ launch }: { readonly launch: NonNullable<ReturnType<
               label="Wallpaper"
               value={personal.active}
               onValueChange={personal.choose}
-              options={personal.bundled.filter((item) => !!item.id && (!item.layers.length || item.files)).map((
-                { name }
-              ) => ({ value: name, label: name }))}
+              options={personal.bundled.filter((item) => item.id !== "photo" && (!item.layers.length || item.files))
+                .map((
+                  { id, name }
+                ) => ({ value: id, label: name }))}
             />
           </div>
           <div className="flex items-center gap-2">

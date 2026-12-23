@@ -39,7 +39,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
 }) {
   const { custom: item, original, id } = card
   const { run, store, sync, canSync, busy, remove } = p.library
-  const motion = useMotion(original ?? { name: id, thumbnail: "", layers: [] })
+  const motion = useMotion(original ?? { id, name: card.name, thumbnail: "", layers: [] })
   const [confirm, ask] = useState(false)
   const [name, rename] = useState(card.name)
   const packId = original?.layers.length ? original.id : undefined
@@ -61,7 +61,7 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
       <div className="relative aspect-video overflow-hidden rounded-xl bg-[#172138] shadow-hairline">
         {original && (
           <Landscape
-            key={original.name}
+            key={original.id}
             scene={original}
             fit="Fit"
             fps={p.fps}
@@ -263,13 +263,13 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
                     onClick={() =>
                       run(
                         remove(item).pipe(Effect.tap(() => Effect.sync(() => {
-                          if (p.wall === id) p.choose(defaultScene.name)
+                          if (p.wall === id) p.choose(defaultScene.id)
                           if (favorite) toggle()
                           collect("")
                           p.changeRotation({
                             playlist: p.rotation.playlist.filter((value) => value !== id),
                             schedule: p.rotation.schedule.filter((slot) => slot.entry !== id),
-                            dark: p.rotation.dark === id ? defaultScene.name : p.rotation.dark
+                            dark: p.rotation.dark === id ? defaultScene.id : p.rotation.dark
                           })
                         })))
                       )}

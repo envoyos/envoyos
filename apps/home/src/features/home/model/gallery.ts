@@ -12,7 +12,8 @@ import space from "../../../wallpapers/thumb/space.webp"
 export interface Wallpaper {
   files?: ReadonlyMap<string, Blob> | undefined
   version?: string | undefined
-  id?: string
+  // Saved choices name a wallpaper by this, never by its display name, so a rename keeps them.
+  id: string
   name: string
   thumbnail: string
   focus?: number
@@ -51,9 +52,9 @@ export const gallery = [
 const signInKey = "home.signInScene"
 
 /** @internal */
-export function rememberScene(name: string, preview: boolean) {
+export function rememberScene(id: string, preview: boolean) {
   // Only a bundled ID may cross the sign-in boundary. Never store a photo or a package reference here.
-  const scene = gallery.find((entry) => entry.name === name)
+  const scene = gallery.find((entry) => entry.id === id)
 
   try {
     const storage = preview ? sessionStorage : localStorage
@@ -89,8 +90,8 @@ export interface Poster {
  * A photo or library item clears it: like the sign-in scene, only a bundled ID stays on the device.
  * @internal
  */
-export function rememberPoster(name: string, fit: string, preview: boolean) {
-  const scene = gallery.find((entry) => entry.name === name)
+export function rememberPoster(id: string, fit: string, preview: boolean) {
+  const scene = gallery.find((entry) => entry.id === id)
 
   try {
     const storage = preview ? sessionStorage : localStorage

@@ -119,7 +119,7 @@ export function Personalization(
                 preview={preview}
                 change={(url) => {
                   p.setPhoto(url)
-                  p.choose(url ? "Photo" : defaultScene.name)
+                  p.choose(url ? "photo" : defaultScene.id)
                   p.setMode("Fixed")
                 }}
               />
@@ -144,8 +144,8 @@ export function Personalization(
           </div>
           {p.mode === "Adaptive" && (
             <p className="text-xs text-fg-muted">
-              Dark wallpaper:{" "}
-              {p.library.items.find((item) => item.id === p.rotation.dark)?.manifest.name ?? p.rotation.dark}
+              Dark wallpaper: {p.bundled.find((item) => item.id === p.rotation.dark)?.name ??
+                p.library.items.find((item) => item.id === p.rotation.dark)?.manifest.name ?? p.rotation.dark}
             </p>
           )}
           <div className={row}>

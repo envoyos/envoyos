@@ -4,18 +4,29 @@
  * @since 0.0.1
  */
 import type { Manifest } from "@envoyos/protocol/Wallpaper"
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
-const slot = Schema.Struct({ at: Schema.String, entry: Schema.String })
+// `at` compares as text, so it must be zero-padded `HH:MM`.
+const slot = Schema.Struct({
+  at: Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/)),
+  entry: Schema.String
+})
 
-/** @internal */
+const defaulted = <S extends Schema.Top>(schema: S, value: S["Encoded"]) =>
+  schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)))
+
+/**
+ * The saved rotation. Every field has a default, so a saved value written before a field existed still decodes. Entries
+ * name wallpapers by id.
+ * @internal
+ */
 export const decodeRotation = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({
-  playlist: Schema.Array(Schema.String),
-  schedule: Schema.Array(slot),
-  interval: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
-  random: Schema.Boolean,
-  start: Schema.Number,
-  dark: Schema.String
+  playlist: defaulted(Schema.Array(Schema.String), []),
+  schedule: defaulted(Schema.Array(slot), []),
+  interval: defaulted(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })), 30),
+  random: defaulted(Schema.Boolean, false),
+  start: defaulted(Schema.Number, 0),
+  dark: defaulted(Schema.String, "orbit")
 })))
 
 /**

@@ -213,6 +213,50 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) =>
         assert.deepStrictEqual(yield* read("/system/jobs/system/planner.sync"), { _tag: "Missing" })
       })))
 
+    it.effect("pages the unfinished runs past newer finished ones", () =>
+      withServer(Effect.gen(function*() {
+        const { db, account, client, fresh } = yield* held
+        const app = randomUUID()
+        const row = (index: number, status: "waiting_capacity" | "completed") => ({
+          principal: account,
+          app,
+          job: "notes.sync",
+          key: "key-" + index,
+          digest: "digest",
+          input: {},
+          status,
+          created: 1000 + index,
+          updated: 1000 + index,
+          deadline: Number.MAX_SAFE_INTEGER,
+          due: 1000 + index
+        })
+        const read = (query: string) =>
+          Effect.flatMap(
+            client.execute(HttpClientRequest.get("/system/runs?app=" + app + query, { headers: fresh })),
+            (response) =>
+              Effect.flatMap(
+                response.json,
+                Schema.decodeUnknownEffect(Schema.Struct({
+                  items: Schema.Array(Schema.Struct({ status: Schema.String })),
+                  next: Schema.NullOr(Schema.String)
+                }))
+              )
+          )
+
+        yield* db.insert(runs).values([
+          ...Array.from({ length: 150 }, (_, index) => row(index, "waiting_capacity")),
+          ...Array.from({ length: 120 }, (_, index) => row(150 + index, "completed"))
+        ])
+        const first = yield* read("&status=unfinished")
+        const second = yield* read("&status=unfinished&before=" + first.next)
+
+        assert.lengthOf(first.items, 100)
+        assert.isNotNull(first.next)
+        assert.lengthOf(second.items, 50)
+        assert.isNull(second.next)
+        assert.isTrue([...first.items, ...second.items].every((run) => run.status === "waiting_capacity"))
+      })))
+
     it.effect("accepts one owner decision for the current generation", () =>
       withServer(Effect.gen(function*() {
         const { fresh, decide } = yield* held

@@ -13,6 +13,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { unfinished } from "../../features/execution/model/runStatus.ts"
 import {
   approveRun,
   cancelRun,
@@ -87,8 +88,11 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
     }),
     runs: Effect.fnUntraced(function*({ query }) {
       const { runs } = (yield* world).execution
+      const shown = runs.filter((run) =>
+        (!query.app || run.app === query.app) && (!query.status || unfinished(run.status))
+      )
 
-      return runsPage(query.app ? runs.filter((run) => run.app === query.app) : runs, query.before)
+      return runsPage(shown, query.before)
     }),
     inspect: ({ params }) => runOf(params.id),
     journal: Effect.fnUntraced(function*({ params }) {

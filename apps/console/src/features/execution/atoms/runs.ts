@@ -13,7 +13,6 @@ import { type AsyncResult, Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 import type { Run, RunEvent, RunsPage } from "../model/run.ts"
-import { unfinished } from "../model/runStatus.ts"
 
 // Route params and cursors are plain strings. A malformed one reads as a missing run and never reaches the server.
 const decodeId = Schema.decodeUnknownOption(RunId)
@@ -37,6 +36,14 @@ function refreshing<A, E>(
 const pageAtom = Atom.family((before: RunId | "") =>
   EnvoyosApiClient.query("execution", "runs", {
     query: before ? { before } : {},
+    reactivityKeys: queryKeys.runs.list,
+    timeToLive: "1 minute"
+  })
+)
+
+const unfinishedPageAtom = Atom.family((before: RunId | "") =>
+  EnvoyosApiClient.query("execution", "runs", {
+    query: before ? { before, status: "unfinished" } : { status: "unfinished" },
     reactivityKeys: queryKeys.runs.list,
     timeToLive: "1 minute"
   })
@@ -99,14 +106,14 @@ export const runsAtom = Atom.family((before: string): Atom.Atom<AsyncResult.Asyn
 )
 
 /**
- * The newest runs that still wait for a worker or run on one.
+ * One page of the runs that still wait for a worker or run on one, newest first, however many finished runs are newer.
+ * Pass `""` for the first page, or the previous page's `next`.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const queuedRunsAtom = Atom.mapResult(
-  runsAtom(""),
-  (page): ReadonlyArray<Run> => page.items.filter((run) => unfinished(run.status))
+export const queuedRunsAtom = Atom.family((before: string): Atom.Atom<AsyncResult.AsyncResult<RunsPage, unknown>> =>
+  before ? byRunId(before, unfinishedPageAtom) : unfinishedPageAtom("")
 )
 
 /**

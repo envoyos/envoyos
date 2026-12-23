@@ -151,15 +151,20 @@ export const list = Effect.fnUntraced(function*(app?: string, principal?: Princi
 const pageSize = 100
 
 /**
- * Returns up to 100 runs older than `before`, newest first, optionally for one app. `next` is the cursor for the following page, or `null` on
- * the last page. An unknown cursor fails with `Missing`.
+ * Returns up to 100 runs older than `before`, newest first, optionally for one app, and with `status: "unfinished"`
+ * only those that have not reached a terminal state. `next` is the cursor for the following page, or `null` on the
+ * last page. An unknown cursor fails with `Missing`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const page = Effect.fnUntraced(function*(
-  query: { readonly before?: RunId | undefined; readonly app?: string | undefined } = {}
+  query: {
+    readonly before?: RunId | undefined
+    readonly app?: string | undefined
+    readonly status?: "unfinished" | undefined
+  } = {}
 ) {
   const db = yield* Database
   const [cursor] = query.before
@@ -170,6 +175,7 @@ export const page = Effect.fnUntraced(function*(
 
   const rows = yield* db.select().from(runs).where(and(
     query.app ? eq(runs.app, query.app) : undefined,
+    query.status === "unfinished" ? inLiterals(runs.status, nonTerminal) : undefined,
     cursor
       ? or(lt(runs.created, cursor.created), and(eq(runs.created, cursor.created), lt(runs.id, cursor.id)))
       : undefined

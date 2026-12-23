@@ -177,10 +177,16 @@ export const execution = HttpApiGroup.make("execution").add(
     success: Job
   }).annotate(OpenApi.Summary, "Read one job of an app, or of `system`"),
   HttpApiEndpoint.get("runs", "/system/runs", {
-    query: { before: Schema.optionalKey(RunId), app: Schema.optionalKey(Schema.NonEmptyString) },
+    query: {
+      before: Schema.optionalKey(RunId),
+      app: Schema.optionalKey(Schema.NonEmptyString),
+      status: Schema.optionalKey(Schema.Literal("unfinished")).annotate({
+        description: "`unfinished` keeps only the runs that have not completed, failed, been cancelled or timed out."
+      })
+    },
     error,
     success: cursorPage(run)
-  }).annotate(OpenApi.Summary, "List runs, 100 per page, newest first, optionally for one app"),
+  }).annotate(OpenApi.Summary, "List runs, 100 per page, newest first, optionally for one app or unfinished only"),
   HttpApiEndpoint.get("inspect", "/system/runs/:id", { params: runParams, error, success: run }).annotate(
     OpenApi.Summary,
     "Read one run"

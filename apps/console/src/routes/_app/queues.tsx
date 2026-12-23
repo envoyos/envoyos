@@ -11,16 +11,19 @@ import { workerPoliciesAtom } from "../../features/execution/atoms/workerPolicie
 import { ExecutionSkeleton } from "../../features/execution/components/ExecutionSkeleton.tsx"
 import { QueuesScreen } from "../../features/execution/screens/QueuesScreen.tsx"
 import { preload } from "../../lib/preload.ts"
+import { listSearch } from "../../lib/routeSearch.ts"
 
 /**
- * Loads the queued runs and worker policies.
+ * Loads one page of unfinished runs and the worker policies. `?before=` holds the server cursor of the page.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/queues")({
   staticData: { page: "queues" },
-  loader: ({ context }) => preload(context.registry, queuedRunsAtom, workerPoliciesAtom),
+  validateSearch: listSearch,
+  loaderDeps: ({ search }) => ({ before: search.before ?? "" }),
+  loader: ({ context, deps }) => preload(context.registry, queuedRunsAtom(deps.before), workerPoliciesAtom),
   pendingComponent: ExecutionSkeleton,
   errorComponent: RouteFailure,
   component: QueuesScreen

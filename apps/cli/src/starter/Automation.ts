@@ -110,11 +110,11 @@ const work = run(application, {
     })${handlers}
 })
 
-// A configuration mismatch, a rejected claim or a missing setting fails the same way on every attempt.
+// A configuration mismatch, a refused or rejected claim or a missing setting fails the same way on every attempt.
 // It ends the process so the container restarts and Console shows the failure.
 const transient = (error: unknown) =>
   error instanceof WorkerError
-    ? error.reason !== "Configuration" && error.reason !== "Rejected"
+    ? error.reason !== "Configuration" && error.reason !== "Denied" && error.reason !== "Rejected"
     : error instanceof OutboxError && error.reason !== "Invalid"
 
 const supervise = <A, E, R>(effect: Effect.Effect<A, E, R>) =>

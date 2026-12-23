@@ -11,7 +11,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { fingerprint, normalizeRecord, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
-import { documents, embeddingQueue, generations, links, models } from "./Schema.ts"
+import { documents, embeddingQueue, embeddings, generations, links, models } from "./Schema.ts"
 
 /**
  * Applies a record and preserves deletion markers against older revisions. Content is normalized first, so only an
@@ -21,8 +21,9 @@ import { documents, embeddingQueue, generations, links, models } from "./Schema.
  * The write locks its app's cache generation row and then its own document, with a transaction advisory lock, so
  * writers in different apps never wait on each other. The revision guard, not a global lock, stops a stale row from
  * bringing back a deleted one. A changed semantic document is queued once for every `building` or `active` search
- * model, and the `search.embed` task embeds it later outside any transaction. Stored vectors are never deleted here:
- * a vector whose digest no longer matches its document stays out of results until it is overwritten. A changed write
+ * model, and the `search.embed` task embeds it later outside any transaction. A deletion, or a document that is no
+ * longer semantic, deletes its stored vectors, since a vector can give back much of its text. Otherwise a vector whose
+ * digest no longer matches its document stays out of results until it is overwritten. A changed write
  * bumps its app's cache generation. One transaction must write documents of one app only, or two writers could lock
  * the generation rows in opposite orders.
  *
@@ -105,6 +106,9 @@ export const write = Effect.fnUntraced(
 
     if (incoming.deleted || !incoming.semantic) {
       yield* tx.delete(embeddingQueue).where(queued)
+      yield* tx.delete(embeddings).where(
+        and(eq(embeddings.app, key.app), eq(embeddings.kind, key.kind), eq(embeddings.id, key.id))
+      )
     } else {
       yield* tx.insert(embeddingQueue).select(
         tx.select({

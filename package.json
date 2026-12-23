@@ -49,6 +49,7 @@
     "db:migrate": "node --conditions=workspace-source scripts/bin.ts database migrate",
     "db:status": "node --conditions=workspace-source scripts/bin.ts database status",
     "db:check": "node --conditions=workspace-source scripts/bin.ts database check",
+    "db:baseline": "node --conditions=workspace-source scripts/bin.ts baseline",
     "worker": "node --conditions=workspace-source apps/cli/src/Main.ts worker",
     "operator": "node --conditions=workspace-source apps/server/src/Operator.ts",
     "preview:uikit": "pnpm --filter @envoyos/uikit dev",

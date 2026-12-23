@@ -18,6 +18,7 @@ import { api } from "./api/Report.ts"
 import { check } from "./ci/Check.ts"
 import { conventions } from "./ci/Conventions.ts"
 import { timings } from "./ci/Timings.ts"
+import { baseline } from "./database/Baseline.ts"
 import { dev } from "./dev/Command.ts"
 import { buildFixtures } from "./fixtures/Build.ts"
 import { bootstrap } from "./identity/Bootstrap.ts"
@@ -58,6 +59,7 @@ Command.make("workspace").pipe(
     dev,
     fixtures,
     database,
+    baseline,
     topology
   ]),
   Command.run({ version: platformVersion }),

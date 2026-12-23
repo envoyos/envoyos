@@ -16,6 +16,7 @@
 | `pnpm manifest:schema`, `pnpm manifest:schema:check` | `manifest-schema`         | Write or check `packages/sdk/manifest.schema.json`                                                           |
 | `pnpm build:fixtures`                                | `build-fixtures`          | Build the [routing fixtures](../fixtures/apps) and bundle the [linked fixtures](../fixtures/linked)          |
 | `pnpm db:migrate`, `db:status`, `db:check`           | `database`                | Run or inspect the Core migrations                                                                           |
+| `pnpm db:baseline`                                   | `baseline`                | Squash the migrations into one baseline and prove it builds the same schema                                  |
 | `pnpm storage`                                       | `storage`                 | Object storage reconciliation and relocation                                                                 |
 | `pnpm identity:bootstrap`                            | `bootstrap`               | Issue a one-use owner enrollment secret, valid for 15 minutes                                                |
 

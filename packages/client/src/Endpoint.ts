@@ -137,13 +137,17 @@ export const make = <const Endpoint extends HttpApiEndpoint.Top>(
 
     if (encodeParams) {
       const encoded = (yield* encodeParams(params)) as Record<string, string>
-      path = path.replace(/:(\w+)/g, (_, name: string) => {
-        const value = encoded[name]!
-        // Dot segments survive encoding and URL normalization would resolve them, as `HttpApiClient` also refuses.
-        if (value === "." || value === "..") throw new Error("Invalid path parameter: " + name)
-
-        return encodeURIComponent(value)
-      })
+      // Dot segments survive encoding and URL normalization would resolve them, as `HttpApiClient` also refuses.
+      const dot = Object.keys(encoded).find((name) => encoded[name] === "." || encoded[name] === "..")
+      if (dot !== undefined) {
+        return yield* new HttpClientError.HttpClientError({
+          reason: new HttpClientError.InvalidUrlError({
+            request: HttpClientRequest.make(endpoint.method)(endpoint.path),
+            description: "Invalid path parameter: " + dot
+          })
+        })
+      }
+      path = path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(encoded[name]!))
     }
 
     let request = HttpClientRequest.make(endpoint.method)(path).pipe(

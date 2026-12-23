@@ -137,6 +137,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Guest invitations", (it) => {
         yield* tick
 
         const pending = yield* db.select({ link: challenges.link, code: challenges.code }).from(challenges)
+        assert.isNotEmpty(pending)
         assert.isTrue(pending.every((item) => item.link === null && item.code === null))
       })))
 })

@@ -246,7 +246,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed schedules", (it) => 
 
         assert.isNull(yield* claim)
         yield* TestClock.adjust("1 minute")
-        assert.isDefined(yield* claim)
+        const next = yield* claim
+        if (!next || next === true) return assert.fail("Expected the next interval")
       })))
   })
 

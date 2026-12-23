@@ -395,7 +395,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         const app = randomUUID()
         const deliver = pendingBatch.pipe(
           Effect.flatMap((batch) => batch ?? Effect.die("Expected a configured search provider")),
-          Effect.repeat({ until: (result) => result?.submitted === 0 }),
+          Effect.repeat({ until: (result) => result?.submitted === 0, times: 20 }),
           Effect.provide(settings)
         )
 

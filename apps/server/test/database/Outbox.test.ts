@@ -68,14 +68,14 @@ layer(database, { timeout: "90 seconds" })("Installed app outbox", (it) => {
       yield* sql.withTransaction(save)
       assert.strictEqual(yield* Outbox.dispatch(randomUUID(), () => Effect.die("wrong app")), 0)
       const run = randomUUID()
-      const accepted = yield* Deferred.make<void>()
-      const worker = yield* Outbox.dispatch(item.installation, (request) => Effect.gen(function*() {
-        assert.deepStrictEqual(request, item)
-        yield* Deferred.succeed(accepted, undefined)
-        return yield* Effect.never
-      })).pipe(Effect.forkChild)
+      // The forked handler only records the request, so a wrong one fails in this fiber instead of hanging it.
+      const accepted = yield* Deferred.make<unknown>()
+      const worker = yield* Outbox.dispatch(
+        item.installation,
+        (request) => Deferred.succeed(accepted, request).pipe(Effect.andThen(Effect.never))
+      ).pipe(Effect.forkChild)
 
-      yield* Deferred.await(accepted)
+      assert.deepStrictEqual(yield* Deferred.await(accepted), item)
       yield* Fiber.interrupt(worker)
       const redeliver = Outbox.dispatch(item.installation, (request) => {
         assert.deepStrictEqual(request, item)

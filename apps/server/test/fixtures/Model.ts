@@ -74,7 +74,16 @@ export const receiver = Effect.gen(function*() {
       }
 
       const body = Buffer.concat(chunks).toString()
-      const { model, stream, response_format, input, dimensions } = JSON.parse(body)
+      let parsed
+      try {
+        parsed = JSON.parse(body)
+      } catch {
+        // An uncaught throw here would leave the response open and hang the client instead of failing the case.
+        response.writeHead(400, { "content-type": "application/json" })
+        response.end(JSON.stringify({ error: { type: "invalid_request_error", message: "The body is not JSON." } }))
+        return
+      }
+      const { model, stream, response_format, input, dimensions } = parsed
       calls.push(model)
 
       if (model === "missing") {

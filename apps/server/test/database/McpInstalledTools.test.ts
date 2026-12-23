@@ -271,9 +271,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
         yield* db.update(runs).set({ status: "completed", output: { id: "note-1" } }).where(eq(runs.app, app))
 
         yield* Effect.repeat(step, { times: 50, until: () => call.pollUnsafe() !== undefined })
+        if (call.pollUnsafe() === undefined) return assert.fail("The tool call did not finish after the run completed")
 
         assert.deepStrictEqual(yield* Fiber.join(call), { id: "note-1" })
-        assert.isAtMost(spans.filter((name) => name === "Jobs.inspect").length, 5)
+        // At least one, so a renamed span cannot pass the bound with a count of zero.
+        const inspections = spans.filter((name) => name === "Jobs.inspect").length
+        assert.isAtLeast(inspections, 1)
+        assert.isAtMost(inspections, 5)
       }).pipe(Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
     }))
 

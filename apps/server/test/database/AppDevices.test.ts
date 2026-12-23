@@ -170,12 +170,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("App devices", (it) => {
       yield* step(revokeDevice({ id: device.id }), actor)
       assert.strictEqual((yield* send(clipper, { _tag: "Verify", token: device.token })).status, 401)
 
+      // Bounded and stopped at the end of the stream, so a missing frame fails here instead of spinning.
       let received = ""
-      while (!received.includes("DeviceRevoked")) received += (yield* Effect.promise(() => frames.read())).value
+      for (let read = 0; read < 20 && !received.includes("DeviceRevoked"); read++) {
+        const next = yield* Effect.promise(() => frames.read())
+        if (next.done) break
+        received += next.value
+      }
       yield* Effect.promise(() => frames.cancel())
 
       const frame = received.split("\n").find((line) => line.includes("DeviceRevoked"))
-      assert.containsSubset(JSON.parse(frame!), { _tag: "DeviceRevoked", device: device.id })
+      if (frame === undefined) return assert.fail("The watch ended without DeviceRevoked: " + received)
+      assert.containsSubset(JSON.parse(frame), { _tag: "DeviceRevoked", device: device.id })
     })))
 
   it.effect("refuses to verify one app's client for another app", () =>

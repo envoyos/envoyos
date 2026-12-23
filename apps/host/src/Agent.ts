@@ -26,7 +26,7 @@ import {
 
 import { operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
-import { catalog } from "./AppReview.ts"
+import { offered } from "./AppReview.ts"
 import { wakeSleeping } from "./AppSleep.ts"
 import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
@@ -69,7 +69,7 @@ const initial = Effect.gen(function*() {
   yield* fs.remove("agent-busy", { force: true })
   if (!(yield* fs.exists(keyFile))) yield* fs.writeFileString(keyFile, secretHex(), { flag: "wx", mode: 0o644 })
   const key = yield* fs.readFileString(keyFile)
-  const apps = yield* catalog
+  const apps = yield* offered()
   let state: typeof Agent.Type = (yield* fs.exists(status))
     ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(status))
     : { at: 0, domain, catalog: apps, review: null, managed: [], capacity: 0, history: [] }

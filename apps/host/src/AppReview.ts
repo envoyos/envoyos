@@ -52,11 +52,17 @@ export const defaults = {
 }
 
 /**
+ * Where the agent image keeps the bundled Tide release.
+ * @internal
+ */
+export const bundledCatalog = "/opt/tide.json"
+
+/**
  * The bundled Tide release, checked against its publisher.
  * @internal
  */
-export const catalog = Effect.gen(function*() {
-  const { release, publisher } = yield* readSigned("/opt/tide.json")
+export const catalog = Effect.fn("Applications.catalog")(function*(file: string = bundledCatalog) {
+  const { release, publisher } = yield* readSigned(file)
   const { id: slug, name, description, version } = release.manifest
   if (slug !== "tide" || publisher !== tidePublisher) {
     return yield* new ReleaseRejected({
@@ -68,6 +74,20 @@ export const catalog = Effect.gen(function*() {
 })
 
 /**
+ * The catalog the agent offers. A bundled release this platform rejects is logged and left out, so the agent still
+ * starts and only the Tide offer is missing.
+ * @internal
+ */
+export const offered = (file: string = bundledCatalog) =>
+  catalog(file).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("The bundled Tide catalog was rejected, so Tide is not offered.", error).pipe(
+        Effect.as([])
+      )
+    )
+  )
+
+/**
  * Review a release request and store the plan the owner approves.
  * @internal
  */
@@ -76,8 +96,8 @@ export const review = Effect.fnUntraced(
     const fs = yield* FileSystem.FileSystem
     const file = "review.json"
     if (request.source === "tide") {
-      const [item] = yield* catalog
-      if (!item.refresh) yield* copy("/opt/tide.json", file)
+      const [item] = yield* catalog()
+      if (!item.refresh) yield* copy(bundledCatalog, file)
       else {
         const next = yield* latest("envoyos/tide", "tide", tidePublisher, item.version, "manual").pipe(
           Effect.mapError(() =>

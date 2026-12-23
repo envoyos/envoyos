@@ -1,6 +1,8 @@
 /**
- * Signed application releases: manifest validation and binding authority and the image to the publisher.
+ * Signed application releases: manifest validation, binding authority and the image to the publisher, and the
+ * bundled Tide catalog the agent offers.
  */
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -8,6 +10,8 @@ import { Effect } from "effect"
 import { generateKeyPairSync } from "node:crypto"
 
 import { signRelease } from "../src/AppRelease.ts"
+import { catalog, offered } from "../src/AppReview.ts"
+import { tideCatalog } from "./fixtures/Tide.ts"
 
 it.effect("binds application authority and the image to the publisher before installation", () =>
   Effect.gen(function*() {
@@ -81,3 +85,12 @@ it.effect("binds application authority and the image to the publisher before ins
       )
     }
   }))
+
+// The bundled catalog holds Tide 0.1.0-beta.2, which still declares `tools`. When a re-signed Tide release replaces
+// it, expect `catalog` to succeed and `offered` to list Tide.
+it.effect("starts the agent without a Tide offer while the bundled catalog does not verify", () =>
+  Effect.gen(function*() {
+    yield* catalog(tideCatalog).pipe(expectFailure({ _tag: "ReleaseRejected", reason: "Version" }))
+
+    assert.deepStrictEqual(yield* offered(tideCatalog), [])
+  }).pipe(Effect.provide(NodeServices.layer)))

@@ -71,26 +71,22 @@ export const configureAgent = Store.defineAction(
 )
 
 /**
- * Revoke an agent at the revision the owner read: it keeps its history but loses its definition.
+ * Revoke an agent at the revision the owner read: it keeps its history and its revision but loses its definition. As
+ * production, an agent already revoked, at another revision or unknown fails `Conflict`.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
 export const revokeAgent = Store.defineAction(
   "intelligence.revokeAgent",
-  (world: World, id: string, revision: number): Outcome<Missing | Conflict> => {
+  (world: World, id: string, revision: number): Outcome<Conflict> => {
     const agent = world.intelligence.agents.list.find((item) => item.id === id)
-    if (!agent) return Result.fail(new Missing({}))
-    if (agent.revision !== revision) return Result.fail(new Conflict({}))
+    if (!agent?.definition || agent.revision !== revision) return Result.fail(new Conflict({}))
 
     const { definition: _, ...revoked } = agent
 
     return Store.change(
-      agents(world, {
-        list: world.intelligence.agents.list.map((item) =>
-          item.id === id ? { ...revoked, revision: revision + 1 } : item
-        )
-      }),
+      agents(world, { list: world.intelligence.agents.list.map((item) => item.id === id ? revoked : item) }),
       hint(id, "agent.revoked")
     )
   }
@@ -345,22 +341,20 @@ export const denyMcpConsent = Store.defineAction(
 )
 
 /**
- * Remove an MCP client: revoke it, close its sessions and drop its grants.
+ * Remove an MCP client: revoke it and close its sessions. As production, removing it again succeeds, and its grants
+ * stay, so they show what it held.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
 export const removeMcpClient = Store.defineAction(
   "intelligence.removeMcpClient",
-  (world: World, id: string): Outcome<Missing | Conflict> => {
-    const target = world.intelligence.mcp.clients.find((item) => item.id === id)
-    if (!target) return Result.fail(new Missing({}))
-    if (target.revoked) return Result.fail(new Conflict({}))
+  (world: World, id: string): Outcome<Missing> => {
+    if (!world.intelligence.mcp.clients.some((item) => item.id === id)) return Result.fail(new Missing({}))
 
     return Store.change(mcp(world, {
       clients: world.intelligence.mcp.clients.map((item) => item.id === id ? { ...item, revoked: true } : item),
-      sessions: world.intelligence.mcp.sessions.map((item) => item.client === id ? { ...item, closed: true } : item),
-      grants: world.intelligence.mcp.grants.filter((item) => item.client !== id)
+      sessions: world.intelligence.mcp.sessions.map((item) => item.client === id ? { ...item, closed: true } : item)
     }))
   }
 )

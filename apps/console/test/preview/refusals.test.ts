@@ -8,6 +8,7 @@ import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { changeAccess, claimInvitation, inviteGuest } from "../../src/preview/actions/access.ts"
+import { removeMcpClient, revokeAgent } from "../../src/preview/actions/agents.ts"
 import { changeRetention, restorePoint, resumeCredentials } from "../../src/preview/actions/data.ts"
 import {
   approveRun,
@@ -19,6 +20,7 @@ import {
   signalRun
 } from "../../src/preview/actions/execution.ts"
 import { decideTool, loseTool } from "../../src/preview/actions/tools.ts"
+import { redeliver } from "../../src/preview/actions/webhooks.ts"
 import { castOf } from "../../src/preview/cast.ts"
 import { previewId } from "../../src/preview/ids.ts"
 import type { World } from "../../src/preview/world/World.ts"
@@ -263,5 +265,37 @@ describe("access, as the server's dashboard changeAccess", () => {
     const ids = [a, b].map((id) => claimedBoth.access.guests.find((each) => each.id === id)?.guest)
 
     assert.notStrictEqual(ids[0], ids[1])
+  })
+})
+
+describe("webhooks, agents and MCP clients, as core/integrations, core/agents and core/mcp", () => {
+  const outgoing = world.connections.histories.flatMap((history) => history.outgoing)
+  const failed = outgoing.find((each) => each.state === "failed")!
+  const delivered = outgoing.find((each) => each.state === "delivered")!
+  const agent = world.intelligence.agents.list.find((each) => each.definition)!
+  const client = world.intelligence.mcp.clients.find((each) => !each.revoked)!
+
+  it("a retry needs a failed delivery and leaves it pending for the worker", () => {
+    const retried = worldOf(redeliver.apply(world, failed.id, "retry"))
+    const state = retried.connections.histories.flatMap((history) => history.outgoing)
+      .find((each) => each.id === failed.id)?.state
+
+    assert.strictEqual(state, "pending")
+    assert.strictEqual(refusal(redeliver.apply(world, delivered.id, "retry")), "Conflict")
+    assert.strictEqual(refusal(redeliver.apply(world, failed.id, "confirmed")), "Conflict")
+  })
+
+  it("an agent revoke keeps the revision and refuses a second one", () => {
+    const revoked = worldOf(revokeAgent.apply(world, agent.id, agent.revision))
+
+    assert.strictEqual(revoked.intelligence.agents.list.find((each) => each.id === agent.id)?.revision, agent.revision)
+    assert.strictEqual(refusal(revokeAgent.apply(revoked, agent.id, agent.revision)), "Conflict")
+  })
+
+  it("removing an MCP client again succeeds and keeps its grants", () => {
+    const removed = worldOf(removeMcpClient.apply(world, client.id))
+
+    assert.strictEqual(refusal(removeMcpClient.apply(removed, client.id)), "applied")
+    assert.strictEqual(removed.intelligence.mcp.grants.length, world.intelligence.mcp.grants.length)
   })
 })

@@ -113,7 +113,9 @@ export const rotateWebhook = Store.defineAction(
 )
 
 /**
- * Retry an outgoing delivery, which then succeeds, or settle it as `confirmed` or `absent`.
+ * Retry a failed outgoing delivery, or settle an unknown one as `confirmed` or `absent`, as production does: a
+ * confirmed delivery is `accepted`, and a retry or an absent one is `pending` again for the worker. A disabled webhook
+ * refuses all but `confirmed`, and a delivery in any other state fails `Conflict`.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -123,38 +125,20 @@ export const redeliver = Store.defineAction(
   (world: World, delivery: string, action: "retry" | "confirmed" | "absent"): Outcome<Missing | Conflict> => {
     const history = world.connections.histories.find((item) => item.outgoing.some(({ id }) => id === delivery))
     const current = history?.outgoing.find(({ id }) => id === delivery)
+    const webhook = world.connections.webhooks.find((item) => item.id === history?.webhook)
 
-    if (!history || !current) return Result.fail(new Missing({}))
+    if (!history || !current || !webhook) return Result.fail(new Missing({}))
+    if (current.state !== (action === "retry" ? "failed" : "unknown") || (!webhook.enabled && action !== "confirmed")) {
+      return Result.fail(new Conflict({}))
+    }
 
-    if (current.state === "delivered") return Result.fail(new Conflict({}))
-
-    const state = action === "absent" ? "failed" : "delivered"
-    const generation = current.generation + (action === "retry" ? 1 : 0)
+    const state = action === "confirmed" ? "accepted" : "pending"
 
     return Store.change(
-      update(
-        setHistory(world, history.webhook, (item) => ({
-          ...item,
-          outgoing: item.outgoing.map((row) =>
-            row.id === delivery ? { ...row, state, generation, due: world.now } : row
-          ),
-          attempts: action === "retry"
-            ? [{
-              delivery,
-              generation,
-              version: 1,
-              started: world.now,
-              elapsed: 310,
-              status: 200,
-              outcome: "delivered",
-              reason: null
-            }, ...item.attempts]
-            : item.attempts
-        })),
-        ({ webhooks }) => ({
-          webhooks: replace(webhooks, history.webhook, (item) => ({ ...item, lastFailure: null }))
-        })
-      ),
+      setHistory(world, history.webhook, (item) => ({
+        ...item,
+        outgoing: item.outgoing.map((row) => row.id === delivery ? { ...row, state, due: world.now } : row)
+      })),
       { resource: "webhook", id: history.webhook, name: "webhook.delivery." + state }
     )
   }

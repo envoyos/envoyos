@@ -117,8 +117,9 @@ function Appearance({ theme }: { theme: ThemeBinding }) {
 function Preview({ children, surface, theme }: Props) {
   const [values, update] = useSessionStorage<Values>("workspace.preview." + surface, {})
   const set = useMemo(() => (key: string, value: Value) => update((old) => ({ ...old, [key]: value })), [update])
+  const preferences = useMemo(() => ({ values, set }), [values, set])
   return (
-    <Context value={{ values, set }}>
+    <Context value={preferences}>
       <Appearance theme={theme} />
       {children}
     </Context>
@@ -133,9 +134,10 @@ function LocalHome({ children, theme }: Props) {
     if (!storage.stage(key, value)) fail(true)
     update((old) => ({ ...old, [key]: value }))
   }, [storage])
+  const preferences = useMemo(() => ({ values, set }), [values, set])
   return (
     <scope.Provider value="local">
-      <Context value={{ values, set }}>
+      <Context value={preferences}>
         <Appearance theme={theme} />
         {children}
         {failed && (
@@ -171,6 +173,8 @@ function Editor({ children, surface, theme, launch }: Props & {
     if (journal && !journal.stage(key, value)) warn(true)
     queue((old) => ({ ...old, [key]: value }))
   }, [journal])
+  // A new context value re-renders every preference reader, so it changes only with the values.
+  const preferences = useMemo(() => ({ values: { ...committed.values, ...pending }, set }), [committed, pending, set])
 
   useEffect(() => {
     commit((old) => session.display.revision > old.revision ? session.display : old)
@@ -196,7 +200,7 @@ function Editor({ children, surface, theme, launch }: Props & {
   }, [pending, failed, error, committed, refreshing, submit])
   return (
     <scope.Provider value={session.actor.id}>
-      <Context value={{ values: { ...committed.values, ...pending }, set }}>
+      <Context value={preferences}>
         <Appearance theme={theme} />
         {children}
         {volatile && !!Object.keys(pending).length && !failed && (

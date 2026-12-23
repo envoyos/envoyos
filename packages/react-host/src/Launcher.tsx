@@ -9,6 +9,7 @@ import { ArrowUpRight, Search, type SystemIcon, X } from "@envoyos/ui/icons"
 import { InputGroupInput } from "@envoyos/ui/input"
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import { type RefObject, useImperativeHandle, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { AppMark } from "./AppLabel.tsx"
 
@@ -25,8 +26,8 @@ export interface LauncherHandle {
 }
 
 /**
- * Only pass destinations already authorized for this host. `label` names the dialog, and `empty` says what to try
- * when nothing matches the query.
+ * Only pass destinations already authorized for this host. `label` names the dialog, `empty` says what to try when
+ * nothing matches the query, and `count` is what a screen reader hears as the matches change.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -39,11 +40,13 @@ export function Launcher(
     actions = [],
     placeholder,
     label = "Search apps",
-    empty = (query) => "No apps match “" + query + "”."
+    empty = (query) => "No apps match “" + query + "”.",
+    count = (results) => results === 1 ? "1 result" : results + " results"
   }: {
     placeholder?: string
     label?: string
     empty?: (query: string) => string
+    count?: (results: number) => string
     actions?: ReadonlyArray<{ name: string; run: () => void }>
     onClose?: () => void
     dialog: RefObject<LauncherHandle | null>
@@ -62,7 +65,7 @@ export function Launcher(
   const [open, setOpen] = useState(false)
   const resultsList = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")
-  const [term] = useDebouncedValue(query, { wait: 90 })
+  const [term, debouncer] = useDebouncedValue(query, { wait: 90 })
   const commands = actions.filter((action) => action.name.toLowerCase().includes(term.trim().toLowerCase()))
 
   function close() {
@@ -129,16 +132,21 @@ export function Launcher(
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                  const match = results(query)[0]
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return
 
-                  if (match) {
-                    const anchor = Array.from(resultsList.current?.querySelectorAll("a") ?? [])
-                      .find((item) => item.getAttribute("href") === match.href)
-                    if (anchor) anchor.click()
-                    else location.assign(match.href)
-                  } else actions.find((action) => action.name.toLowerCase().includes(query.trim().toLowerCase()))?.run()
-                }
+                // Show the typed query's results before opening the first, so Enter opens a shown entry through
+                // its own link.
+                flushSync(() => debouncer.flush())
+
+                const match = results(query)[0]
+                const anchor = match &&
+                  Array.from(resultsList.current?.querySelectorAll("a") ?? []).find((item) =>
+                    item.getAttribute("href") === match.href
+                  )
+
+                if (anchor) anchor.click()
+                else if (match) location.assign(match.href)
+                else actions.find((action) => action.name.toLowerCase().includes(query.trim().toLowerCase()))?.run()
               }}
             />
             <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={close}>
@@ -165,7 +173,7 @@ export function Launcher(
                 </a>
               )
             })}
-            {commands.length > 0 && <h3 className="px-3 pt-3 pb-1 text-xs font-medium text-fg-muted">Actions</h3>}
+            {commands.length > 0 && <h2 className="px-3 pt-3 pb-1 text-xs font-medium text-fg-muted">Actions</h2>}
             {commands.map((action) => (
               <Button
                 variant="unstyled"
@@ -180,10 +188,17 @@ export function Launcher(
               </Button>
             ))}
             {!commands.length && !matches.length && (
-              <p className="p-6 text-center text-fg-muted wrap-anywhere" role="status">
+              <p className="p-6 text-center text-fg-muted wrap-anywhere">
                 {term.trim() ? empty(term.trim()) : "Nothing to open yet."}
               </p>
             )}
+            <p className="sr-only" role="status">
+              {!term.trim()
+                ? ""
+                : matches.length + commands.length
+                ? count(matches.length + commands.length)
+                : empty(term.trim())}
+            </p>
           </div>
         </div>
       </DialogContent>

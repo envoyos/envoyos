@@ -120,7 +120,11 @@ export async function storageJourney(page: Page, api: string, share: string) {
   const partial = await visitor.request.get(share + content, { headers: { range: "bytes=-4" } })
   expect(partial.status()).toBe(206)
   expect((await partial.body()).toString()).toBe("tail")
-  expect((await visitor.request.get(share + content, { headers: { range: "bytes=9-1" } })).status()).toBe(416)
+  // A range past the end is unsatisfiable. A last byte before the first is ignored, as RFC 9110 says, so the whole
+  // file is sent.
+  const past = "bytes=" + buffer.length + "-"
+  expect((await visitor.request.get(share + content, { headers: { range: past } })).status()).toBe(416)
+  expect((await visitor.request.get(share + content, { headers: { range: "bytes=9-1" } })).status()).toBe(200)
   // Refusals with a valid credential never answer 401: another app's object is missing, and a grant that does not
   // cover a resource answers 404, or 403 when it names the resource but not the action.
   expect((await page.request.get(origins.api + "/beta" + content)).status()).toBe(404)

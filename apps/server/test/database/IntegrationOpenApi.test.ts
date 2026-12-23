@@ -9,7 +9,7 @@ import { importOpenApi } from "@envoyos/integrations/connections/OpenApi"
 import * as Approvals from "@envoyos/integrations/executions/Approvals"
 import * as Invoke from "@envoyos/integrations/executions/Invoke"
 import * as Sweep from "@envoyos/integrations/executions/Sweep"
-import { executions } from "@envoyos/integrations/Schema"
+import { connections, executions } from "@envoyos/integrations/Schema"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
@@ -120,7 +120,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Imported APIs", (it) => {
     withProviders((receiver) =>
       Effect.gen(function*() {
         const { owner, key } = receiver
-        yield* importedLibrary(receiver)
+        const { account } = yield* importedLibrary(receiver)
+
+        // Stored routes carry their format, so a later release can tell which shape a deployed row holds.
+        const [stored] = yield* (yield* Database).select({ routes: connections.routes }).from(connections).where(
+          eq(connections.id, account.id)
+        )
+        assert.deepStrictEqual(stored.routes?.map((route) => route.format), [1, 1])
 
         const catalogue = yield* Catalogue.imported(owner.owner)
 

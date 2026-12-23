@@ -72,6 +72,16 @@ export const connectionStates = ["active", "reauthorize", "quarantined", "discon
 export const connectionHealth = ["healthy", "unchecked", "degraded", "consent"] as const
 
 /**
+ * An imported OpenAPI route as a connection stores it. `format` versions the stored JSON, so a later release can tell
+ * which shape a deployed row holds.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type StoredRoute = Route & { readonly format: 1 }
+
+/**
  * A revision changes when consent or identity changes, independently of routine refresh.
  *
  * @stability unstable
@@ -85,7 +95,7 @@ export const connections = integrations.table("connections", {
   provider: text({ enum: providers }).notNull(),
   origin: text().notNull(),
   oauthClient: uuid("oauth_client").references(() => apiClients.id, { onDelete: "set null" }),
-  routes: jsonb().$type<ReadonlyArray<Route>>(),
+  routes: jsonb().$type<ReadonlyArray<StoredRoute>>(),
   subject: text().notNull(),
   label: text().notNull(),
   description: text().notNull().default(""),

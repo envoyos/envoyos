@@ -171,9 +171,7 @@ export const settings = Effect.fnUntraced(function*(api: string, input: typeof D
     0,
     256
   )
-  const key = sha256Base64Url(
-    JSON.stringify([origin, issuer, authorization, token, revocation, registration, resource])
-  )
+  const endpoints = { origin, issuer, authorization, token, revocation, registration, resource }
 
   return {
     origin,
@@ -187,9 +185,38 @@ export const settings = Effect.fnUntraced(function*(api: string, input: typeof D
     methods,
     metadata: metadata.client_id_metadata_document_supported === true,
     issuerParameter: metadata.authorization_response_iss_parameter_supported === true,
-    callback: api + "/integrations/openapi/" + key + "/callback"
+    callback: issuerCallback(api, endpoints)
   }
 })
+
+/**
+ * The redirect URI EnvoyOS registers with an imported API's OAuth issuer. Owners register it with the issuer, and the
+ * client metadata document's URL derives from it, so the key's inputs, their order and the route are frozen: any
+ * change breaks every OAuth client already registered.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function issuerCallback(
+  api: string,
+  endpoints: {
+    readonly origin: string
+    readonly issuer: string
+    readonly authorization: string
+    readonly token: string
+    readonly revocation: string
+    readonly registration: string
+    readonly resource: string
+  }
+) {
+  const { origin, issuer, authorization, token, revocation, registration, resource } = endpoints
+  const key = sha256Base64Url(
+    JSON.stringify([origin, issuer, authorization, token, revocation, registration, resource])
+  )
+
+  return api + "/integrations/openapi/" + key + "/callback"
+}
 
 /**
  * Returns the OAuth client metadata document published beside a callback. The document's own URL is the client ID.

@@ -9,6 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
+import type { Route } from "@envoyos/protocol/OpenApi"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
@@ -32,7 +33,7 @@ export const save = Effect.fnUntraced(function*(
   principal: Principal,
   account: {
     provider: Account["provider"]
-    routes?: Account["routes"]
+    routes?: ReadonlyArray<Route> | null
     oauthClient?: string
     origin: string
     label: string
@@ -123,7 +124,7 @@ export const save = Effect.fnUntraced(function*(
     )
     const values = {
       provider: account.provider,
-      routes: account.routes ?? null,
+      routes: account.routes?.map((route) => ({ ...route, format: 1 as const })) ?? null,
       oauthClient: account.oauthClient ?? null,
       subject,
       origin: account.origin,

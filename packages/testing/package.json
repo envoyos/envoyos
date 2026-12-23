@@ -29,6 +29,11 @@
       "workspace-source": "./src/Fixtures.ts",
       "types": "./dist/Fixtures.d.ts",
       "default": "./dist/Fixtures.js"
+    },
+    "./Installed": {
+      "workspace-source": "./src/Installed.ts",
+      "types": "./dist/Installed.d.ts",
+      "default": "./dist/Installed.js"
     }
   },
   "files": [

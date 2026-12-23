@@ -17,7 +17,7 @@ import * as Inbox from "@envoyos/notifications/Inbox"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { readUncached } from "@envoyos/settings/Settings"
-import { desc } from "drizzle-orm"
+import { desc, or } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
@@ -37,12 +37,20 @@ const launcher = Effect.fnUntraced(function*(config: ServerConfig) {
   const guestApps: Array<NonNullable<SystemBootstrap["guestApps"]>[number]> = []
   const versions: Array<string> = []
 
+  // One read for every configured app: the latest current grant of each.
+  const grants = config.apps.length === 0 ? [] : yield* tx.selectDistinctOn([invitations.app], {
+    app: invitations.app,
+    id: invitations.id,
+    expires: invitations.expires,
+    role: invitations.role
+  }).from(invitations).where(or(...config.apps.map((app) => currentGrant(app.id, actor.id, now)))).orderBy(
+    invitations.app,
+    desc(invitations.expires),
+    invitations.id
+  )
+
   for (const app of config.apps) {
-    const [demo] = yield* tx.select({ id: invitations.id, expires: invitations.expires, role: invitations.role })
-      .from(invitations).where(currentGrant(app.id, actor.id, now)).orderBy(
-        desc(invitations.expires),
-        invitations.id
-      ).limit(1)
+    const demo = grants.find((grant) => grant.app === app.id)
     if (!demo) continue
     versions.push(demo.id)
     guestApps.push({

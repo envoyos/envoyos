@@ -12,7 +12,7 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 
-import { indexes } from "./context/Schema.ts"
+import { evaluations, indexes } from "./context/Schema.ts"
 import { requests, usageDays } from "./Schema.ts"
 
 /**
@@ -111,5 +111,27 @@ export const pruneKnowledgeModels: Prune<EffectDrizzleQueryError | SqlError> = E
         return removed.size
       })
     )
+  }
+)
+
+/**
+ * Deletes knowledge evaluation reports created before `before`, oldest first.
+ *
+ * @stability unstable
+ * @category maintenance
+ * @since 0.0.1
+ */
+export const pruneEvaluations: Prune<EffectDrizzleQueryError> = Effect.fn("AI.pruneEvaluations")(
+  function*(before: number, limit: number) {
+    const db = yield* Database
+
+    // Reports are append-only, so no writer locks them, and the runtime has no UPDATE right for a row lock.
+    const batch = db.select({ id: evaluations.id }).from(evaluations).where(lt(evaluations.created, before))
+      .orderBy(evaluations.created).limit(limit)
+
+    const deleted = yield* db.delete(evaluations).where(inArray(evaluations.id, batch)).returning({
+      id: evaluations.id
+    })
+    return deleted.length
   }
 )

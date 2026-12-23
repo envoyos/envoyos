@@ -109,3 +109,25 @@ export const pruneExpired: Prune<EffectDrizzleQueryError | SqlError> = Effect.fn
     )
   }
 )
+
+/**
+ * Deletes clients that expired before `before`, revoked or not. Their grants, sessions, invocations and refresh tokens
+ * cascade. The runner passes the `activity` window, so every invocation of a removed client is already older than it.
+ *
+ * @stability unstable
+ * @category maintenance
+ * @since 0.0.1
+ */
+export const pruneClients: Prune<EffectDrizzleQueryError> = Effect.fn("Mcp.pruneClients")(
+  function*(before, limit) {
+    const db = yield* Database
+
+    const removed = yield* db.delete(clients).where(inArray(
+      clients.id,
+      db.select({ id: clients.id }).from(clients).where(lt(clients.expires, before))
+        .orderBy(clients.expires).limit(limit).for("update", { skipLocked: true })
+    )).returning({ id: clients.id })
+
+    return removed.length
+  }
+)

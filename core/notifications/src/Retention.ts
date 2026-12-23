@@ -8,12 +8,12 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { vault } from "@envoyos/identity/Schema"
-import { and, eq, inArray, lt, notExists, or } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, lt, notExists, or } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 
-import { challenges, deliveries, interactions, occurrences, receipts, telegramCodes, updates } from "./Schema.ts"
+import { challenges, deliveries, inbox, interactions, occurrences, receipts, telegramCodes, updates } from "./Schema.ts"
 
 /**
  * Deletes occurrences recorded before `before` with their deliveries. An occurrence stays while any of its deliveries
@@ -152,6 +152,31 @@ export const pruneUpdates: Prune<EffectDrizzleQueryError> = Effect.fn("Notificat
       db.select({ id: updates.id }).from(updates).where(lt(updates.at, before))
         .orderBy(updates.at).limit(limit).for("update", { skipLocked: true })
     )).returning({ id: updates.id })
+
+    return removed.length
+  }
+)
+
+/**
+ * Deletes inbox items the owner read and that last changed before `before`, once no occurrence names them. An unread
+ * item stays whatever its age. A new notification for a removed group starts a new item.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const pruneInbox: Prune<EffectDrizzleQueryError> = Effect.fn("Notifications.pruneInbox")(
+  function*(before, limit) {
+    const db = yield* Database
+
+    const removed = yield* db.delete(inbox).where(inArray(
+      inbox.id,
+      db.select({ id: inbox.id }).from(inbox).where(and(
+        isNotNull(inbox.read),
+        lt(inbox.updated, before),
+        notExists(db.select({ id: occurrences.id }).from(occurrences).where(eq(occurrences.item, inbox.id)))
+      )).orderBy(inbox.updated).limit(limit).for("update", { skipLocked: true })
+    )).returning({ id: inbox.id })
 
     return removed.length
   }

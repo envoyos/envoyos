@@ -6,20 +6,24 @@
  */
 import { Database } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
-import { and, eq, inArray, lt, ne, notExists, or, sql } from "drizzle-orm"
+import { and, eq, inArray, lt, notExists, notInArray, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { automationStates, deliveries, executions, openAutomationStates, outbox } from "./Schema.ts"
+
+const settledDeliveryStates = ["completed", "failed", "quarantined"] as const
 
 const terminalAutomationStates = automationStates.filter((state) =>
   !openAutomationStates.some((open) => open === state)
 )
 
 /**
- * Deletes events that occurred before `before` once every delivery completed before it and no automation run still
- * points at the event. Deliveries, attempts, receipts and publications go by cascade, so an app's publish key stops
+ * Deletes events that occurred before `before` once every delivery settled before it and no automation run still
+ * points at the event. A delivery settles when it completes, or when it failed or was quarantined: the owner can retry
+ * one until the window passes, and after that it no longer keeps its event. Deliveries, attempts, receipts and publications go by cascade, so an app's publish key stops
  * deduplicating when its event goes. Automation runs keep their event until `pruneAutomations` removes them, so each
- * follows its own window. A delivery in any other state, including `unknown`, keeps the event.
+ * follows its own window. A delivery in any other state, including `unknown`, which needs the owner's decision, keeps the
+ * event.
  *
  * @stability unstable
  * @category retention
@@ -37,7 +41,7 @@ export const pruneEvents = Effect.fn("Retention.pruneEvents")(function*(before: 
             tx.select({ one: sql`1` }).from(deliveries).where(
               and(
                 eq(deliveries.event, outbox.id),
-                or(ne(deliveries.state, "completed"), sql`${deliveries.due} >= ${before}`)
+                or(notInArray(deliveries.state, [...settledDeliveryStates]), sql`${deliveries.due} >= ${before}`)
               )
             )
           ),

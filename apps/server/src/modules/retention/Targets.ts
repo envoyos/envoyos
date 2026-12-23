@@ -6,7 +6,7 @@
  * @since 0.0.1
  */
 import * as Agents from "@envoyos/agents/Retention"
-import { pruneKnowledgeModels, pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
+import { pruneEvaluations, pruneKnowledgeModels, pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
 import { pruneIntents } from "@envoyos/applications/Retention"
 import type { Database } from "@envoyos/database/Database"
 import { type Prune, pruneIdempotency } from "@envoyos/database/Retention"
@@ -63,13 +63,19 @@ export const targets: ReadonlyArray<Target> = [
   { name: "notifications.occurrences", category: "activity", prune: Notifications.pruneOccurrences },
   { name: "notifications.receipts", category: "activity", prune: Notifications.pruneReceipts },
   { name: "mcp.invocations", category: "activity", prune: Mcp.pruneInvocations },
+  { name: "notifications.inbox", category: "activity", prune: Notifications.pruneInbox },
+  // An expired client is refused everywhere. It stays one window longer, so its invocations age out first.
+  { name: "mcp.clients", category: "activity", prune: Mcp.pruneClients },
   { name: "events.automations", category: "runs", prune: pruneAutomations },
   { name: "workflows.runs", category: "runs", prune: Workflows.pruneRuns },
   { name: "workflows.occurrences", category: "runs", prune: Workflows.pruneOccurrences },
   { name: "workflows.tool_runs", category: "runs", prune: Workflows.pruneToolRuns },
   { name: "agents.runs", category: "runs", prune: Agents.pruneRuns },
+  // Deleted schedules have no deletion time. Each goes once its occurrences have followed their runs out.
+  { name: "workflows.schedules", category: 0, prune: Workflows.pruneSchedules },
   { name: "ai.requests", category: "usage", prune: pruneRequests },
   { name: "ai.usage_days", category: "usage", prune: pruneUsageDays },
+  { name: "knowledge.evaluations", category: "usage", prune: pruneEvaluations },
   { name: "audit", category: "audit", prune: Identity.pruneAudit },
   { name: "storage.reclaimBlobs", category: "files", prune: Reclaim.reclaimBlobs, remote: true },
   // Purges 7 days after the `files` window, so a reclaimed file's row outlives its bytes by a week.

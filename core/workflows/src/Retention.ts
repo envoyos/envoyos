@@ -12,7 +12,7 @@ import { alias } from "drizzle-orm/pg-core"
 import { Effect } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 
-import { occurrences } from "./scheduling/Schema.ts"
+import { occurrences, schedules } from "./scheduling/Schema.ts"
 import { runs, steps, terminal, toolRuns } from "./Schema.ts"
 
 const child = alias(runs, "child")
@@ -120,5 +120,28 @@ export const expireSteps: Prune<EffectDrizzleQueryError | SqlError> = Effect.fn(
         return batch.length
       })
     )
+  }
+)
+
+/**
+ * Deletes deleted schedules once no occurrence names them. Occurrences follow their runs out under the `runs` window,
+ * so a deleted schedule goes on the pass after its last occurrence. A schedule has no deletion time, so `before` is
+ * not read.
+ *
+ * @stability unstable
+ * @category maintenance
+ * @since 0.0.1
+ */
+export const pruneSchedules: Prune<EffectDrizzleQueryError> = Effect.fn("Workflows.pruneSchedules")(
+  function*(_before: number, limit: number) {
+    const db = yield* Database
+
+    const batch = db.select({ id: schedules.id }).from(schedules).where(and(
+      eq(schedules.deleted, true),
+      notExists(db.select({ key: occurrences.key }).from(occurrences).where(eq(occurrences.schedule, schedules.id)))
+    )).limit(limit).for("update", { skipLocked: true })
+
+    const deleted = yield* db.delete(schedules).where(inArray(schedules.id, batch)).returning({ id: schedules.id })
+    return deleted.length
   }
 )

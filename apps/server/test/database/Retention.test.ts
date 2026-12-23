@@ -152,7 +152,7 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
-  it.effect("keeps events with an unfinished delivery or a running automation", () =>
+  it.effect("keeps events with an unsettled delivery or a running automation", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
       const { runtime } = yield* Postgres
@@ -161,6 +161,11 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         const db = yield* Database
         const pending = yield* completedEvent
         yield* db.update(deliveries).set({ state: "pending" }).where(eq(deliveries.event, pending))
+        const undecided = yield* completedEvent
+        yield* db.update(deliveries).set({ state: "unknown" }).where(eq(deliveries.event, undecided))
+        // A dead letter the owner never retried stops keeping its event once the window passes.
+        const failed = yield* completedEvent
+        yield* db.update(deliveries).set({ state: "failed" }).where(eq(deliveries.event, failed))
         const automated = yield* completedEvent
         const run = yield* automation(automated, "running")
 
@@ -168,6 +173,8 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         yield* sweep(targets)
 
         assert.isTrue(yield* exists(pending))
+        assert.isTrue(yield* exists(undecided))
+        assert.isFalse(yield* exists(failed))
         assert.isTrue(yield* exists(automated))
 
         // A finished run follows the runs window, and its event goes on the pass after it.

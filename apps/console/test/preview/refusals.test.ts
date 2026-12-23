@@ -4,8 +4,10 @@
  */
 import { assert, describe, it } from "@effect/vitest"
 import { defaultRetention } from "@envoyos/protocol/Retention"
+import { GuestId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
+import { changeAccess, claimInvitation, inviteGuest } from "../../src/preview/actions/access.ts"
 import { changeRetention, restorePoint, resumeCredentials } from "../../src/preview/actions/data.ts"
 import {
   approveRun,
@@ -228,5 +230,38 @@ describe("automation rules, as the server's events Rules.change", () => {
       refusal(changeRule.apply(world, { _tag: "start", id: rule, event: previewId("event", 0) })),
       "Missing"
     )
+  })
+})
+
+describe("access, as the server's dashboard changeAccess", () => {
+  const device = world.access.devices.find((each) => !each.revoked)!
+  const share = world.access.shares.find((each) => each.revoked === null)!
+  const guest = world.access.guests.find((each) => !each.revoked)!
+
+  it("routes by the action: a device revoke repeats, a revoked share is gone and a guest is no device", () => {
+    const revoked = worldOf(changeAccess.apply(world, device.id, { action: "revoke" }))
+    const unpublished = worldOf(changeAccess.apply(world, share.id, { action: "unpublish" }))
+
+    assert.strictEqual(refusal(changeAccess.apply(revoked, device.id, { action: "revoke" })), "applied")
+    assert.strictEqual(refusal(changeAccess.apply(unpublished, share.id, { action: "unpublish" })), "Missing")
+    assert.strictEqual(refusal(changeAccess.apply(world, guest.id, { action: "revoke" })), "Missing")
+    assert.strictEqual(refusal(changeAccess.apply(world, share.id, { action: "revoke" })), "Missing")
+  })
+
+  it("disables only the guest who claimed the invitation", () => {
+    const other = GuestId.make(previewId("guest", 999_999))
+
+    assert.strictEqual(refusal(changeAccess.apply(world, guest.id, { action: "disable", guestId: other })), "Conflict")
+  })
+
+  it("gives each claimed invitation its own guest", () => {
+    const first = worldOf(inviteGuest.apply(world, "Avery"))
+    const a = first.access.guests[0]!.id
+    const second = worldOf(inviteGuest.apply(worldOf(claimInvitation.apply(first, a)), "Blake"))
+    const b = second.access.guests[0]!.id
+    const claimedBoth = worldOf(claimInvitation.apply(second, b))
+    const ids = [a, b].map((id) => claimedBoth.access.guests.find((each) => each.id === id)?.guest)
+
+    assert.notStrictEqual(ids[0], ids[1])
   })
 })

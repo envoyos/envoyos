@@ -57,16 +57,19 @@ const changeGuest = (world: World, guest: Guest, change: typeof AccessChange.Typ
         : Result.fail(new Conflict({}))
     case "disable":
     case "cancel":
-    case "revoke":
       return setGuest(world, { ...guest, revoked: true, revision: guest.revision + 1 }, "identity.invitation.revoked")
+    // `changeAccess` routes these to devices and shares.
+    case "revoke":
     case "unpublish":
-      return Result.fail(new Conflict({}))
+      return Result.fail(new Missing({}))
   }
 }
 
 /**
- * Apply an owner change to the access record `id`: a guest invitation, a share, a device or a session. A change that
- * no longer applies fails `Conflict`; an unknown id fails `Missing`.
+ * Apply an owner change to the access record `id`, routed by the action as production routes it. `revoke` revokes a
+ * device or signs a session out, and a device already revoked stays revoked. `unpublish` revokes a share, and a share
+ * already revoked is `Missing`. Every other action changes a guest invitation, where a change that no longer applies
+ * fails `Conflict`. An id the action cannot name fails `Missing`.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -74,13 +77,29 @@ const changeGuest = (world: World, guest: Guest, change: typeof AccessChange.Typ
 export const changeAccess = Store.defineAction(
   "access.change",
   (world: World, id: string, change: typeof AccessChange.Type): Outcome => {
-    const guest = world.access.guests.find((each) => each.id === id)
-    if (guest) return changeGuest(world, guest, change)
+    if (change.action === "revoke") {
+      const device = world.access.devices.find((each) => each.id === id)
+      if (device?.revoked) return Store.change(world)
+      if (device) {
+        return Store.change(
+          withAccess(world, {
+            devices: replace(world.access.devices, (each) => each.id === id, () => ({ ...device, revoked: true }))
+          }),
+          { resource: "device", id, name: "identity.device.revoked" }
+        )
+      }
 
-    const share = world.access.shares.find((each) => each.id === id)
-    if (share) {
-      if (change.action !== "unpublish" && change.action !== "revoke") return Result.fail(new Conflict({}))
-      if (share.revoked !== null) return Result.fail(new Conflict({}))
+      // Production announces no live event for a session; the change refreshes every list.
+      if (world.access.sessions.some((each) => each.id === id)) {
+        return Store.change(withAccess(world, { sessions: world.access.sessions.filter((each) => each.id !== id) }))
+      }
+
+      return Result.fail(new Missing({}))
+    }
+
+    if (change.action === "unpublish") {
+      const share = world.access.shares.find((each) => each.id === id && each.revoked === null)
+      if (!share) return Result.fail(new Missing({}))
 
       return Store.change(
         withAccess(world, {
@@ -94,24 +113,13 @@ export const changeAccess = Store.defineAction(
       )
     }
 
-    const device = world.access.devices.find((each) => each.id === id)
-    if (device) {
-      if (change.action !== "revoke" || device.revoked) return Result.fail(new Conflict({}))
-
-      return Store.change(
-        withAccess(world, {
-          devices: replace(world.access.devices, (each) => each.id === id, () => ({ ...device, revoked: true }))
-        }),
-        { resource: "device", id, name: "identity.device.revoked" }
-      )
+    const guest = world.access.guests.find((each) => each.id === id)
+    if (!guest) return Result.fail(new Missing({}))
+    if ((change.action === "disable" || change.action === "confirm") && guest.guest !== change.guestId) {
+      return Result.fail(new Conflict({}))
     }
 
-    if (world.access.sessions.some((each) => each.id === id) && change.action === "revoke") {
-      // Production announces no live event for a session; the change refreshes every list.
-      return Store.change(withAccess(world, { sessions: world.access.sessions.filter((each) => each.id !== id) }))
-    }
-
-    return Result.fail(new Missing({}))
+    return changeGuest(world, guest, change)
   }
 )
 
@@ -146,6 +154,8 @@ export const inviteGuest = Store.defineAction("access.invite", (world: World, na
   )
 })
 
+const claimed = (world: World) => world.access.guests.filter((guest) => guest.guest !== null).length
+
 /**
  * The invited person claims an invitation, which then waits for the owner's approval.
  * @stability unstable
@@ -162,7 +172,8 @@ export const claimInvitation = Store.defineAction(
           ? Result.fail(new Conflict({}))
           : setGuest(
             world,
-            { ...guest, guest: GuestId.make(previewId("guest", 3_000 + world.access.guests.indexOf(guest))) },
+            // Claims only grow, so their count never names a guest an earlier claim made.
+            { ...guest, guest: GuestId.make(previewId("guest", 3_000 + claimed(world))) },
             "identity.invitation.accepted"
           )
     )

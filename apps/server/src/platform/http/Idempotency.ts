@@ -8,19 +8,10 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { Database, Transaction } from "@envoyos/database/Database"
 import { databaseReason } from "@envoyos/database/DatabaseError"
 import { idempotency, idempotencyTtl } from "@envoyos/database/schema/Idempotency"
-import { Conflict } from "@envoyos/sdk/Errors"
+import { Conflict, Unavailable } from "@envoyos/sdk/Errors"
 import { lt } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Clock, Effect, Schema } from "effect"
-
-/**
- * The database could not confirm the outcome.
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", {}) {}
+import { Clock, Effect } from "effect"
 
 interface Mutation {
   readonly authorize: (

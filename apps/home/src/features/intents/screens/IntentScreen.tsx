@@ -12,11 +12,11 @@ import { type ReactNode, useState } from "react"
 
 import { dispatchAtom, intentAtom } from "../atoms/intents.ts"
 import { IntentSubject } from "../components/IntentSubject.tsx"
-import { heading, unhandled } from "../model/intentCopy.ts"
+import { dispatchFailure, heading, unhandled } from "../model/intentCopy.ts"
 
 type Outcome =
   | { readonly _tag: "Idle" }
-  | { readonly _tag: "Sending" }
+  | { readonly _tag: "Sending"; readonly app: string; readonly key: string }
   | { readonly _tag: "Sent"; readonly app: string }
   | { readonly _tag: "Failed"; readonly message: string }
 
@@ -46,7 +46,13 @@ export function IntentScreen({ id }: { readonly id: string }) {
   const dispatch = useAtomSet(dispatchAtom(id), { mode: "promiseExit" })
   const [outcome, setOutcome] = useState<Outcome>({ _tag: "Idle" })
 
-  if (result._tag === "Initial") return <Page title="Loading the request…" />
+  if (result._tag === "Initial") {
+    return (
+      <Page title="Opening the request">
+        <p role="status" className="text-sm text-fg-muted">Loading…</p>
+      </Page>
+    )
+  }
 
   const view = Option.getOrUndefined(AsyncResult.value(result))
   const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
@@ -96,7 +102,7 @@ export function IntentScreen({ id }: { readonly id: string }) {
   }
 
   function pick(item: typeof IntentHandler.Type) {
-    setOutcome({ _tag: "Sending" })
+    setOutcome({ _tag: "Sending", app: item.name, key: item.installation + item.handler })
     void dispatch({ installation: item.installation, handler: item.handler }).then((exit) => {
       if (Exit.isSuccess(exit)) {
         if (exit.value._tag === "Opened") return location.assign(exit.value.url)
@@ -105,12 +111,11 @@ export function IntentScreen({ id }: { readonly id: string }) {
       }
 
       const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause))
-      setOutcome({
-        _tag: "Failed",
-        message: Predicate.isTagged(error, "Conflict")
-          ? "This request was already sent or expired."
-          : "Couldn’t send it. Check the connection and try again."
-      })
+      const message = dispatchFailure(Predicate.hasProperty(error, "_tag") ? String(error._tag) : undefined, item.name)
+
+      // A handler that is gone or refused, or a request that moved on, changes the list: read it again.
+      if (!message || Predicate.isTagged(error, "Missing")) reload()
+      setOutcome(message ? { _tag: "Failed", message } : { _tag: "Idle" })
     })
   }
 
@@ -126,7 +131,8 @@ export function IntentScreen({ id }: { readonly id: string }) {
                 <Button
                   variant="secondary"
                   className="w-full justify-between"
-                  disabled={outcome._tag === "Sending"}
+                  disabled={outcome._tag === "Sending" && outcome.key !== item.installation + item.handler}
+                  loading={outcome._tag === "Sending" && outcome.key === item.installation + item.handler}
                   onClick={() => pick(item)}
                 >
                   <span>{item.title}</span>
@@ -136,6 +142,7 @@ export function IntentScreen({ id }: { readonly id: string }) {
             ))}
           </ul>
         )}
+      {outcome._tag === "Sending" && <p role="status" className="text-sm text-fg-muted">Sending to {outcome.app}…</p>}
       {outcome._tag === "Failed" && <p role="alert" className="text-sm text-danger">{outcome.message}</p>}
       {home}
     </Page>

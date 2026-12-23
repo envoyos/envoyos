@@ -6,6 +6,7 @@
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { createFileRoute } from "@tanstack/react-router"
 
+import { RouteMessage } from "../../components/RouteMessage.tsx"
 import { ActivityScreen } from "../../features/activity/screens/ActivityScreen.tsx"
 import { Session } from "../../lib/session.tsx"
 
@@ -20,21 +21,11 @@ export const Route = createFileRoute("/_app/activity")({
   staticData: { preview: "activity" }
 })
 
-function Message({ title, text, link }: { readonly title: string; readonly text: string; readonly link?: boolean }) {
-  return (
-    <main className="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
-      <h1 role="alert" className="text-lg font-semibold tracking-tight">{title}</h1>
-      <p className="max-w-xs text-sm text-pretty text-fg-muted">{text}</p>
-      {link && <a className="text-sm text-accent underline" href="/auth">Sign in</a>}
-    </main>
-  )
-}
-
 function Activity() {
   const launch = useLaunch()
 
   if (launch?.session.actor.kind !== "owner") {
-    return <Message title="Owner access required" text="Only the workspace owner can see activity across apps." />
+    return <RouteMessage title="Owner access required" text="Only the workspace owner can see activity across apps." />
   }
 
   return <ActivityScreen desktop="/" />
@@ -42,7 +33,7 @@ function Activity() {
 
 function ActivityRoute() {
   return (
-    <Session signedOut={<Message title="Sign in to continue" text="Sign in to Home to see activity." link />}>
+    <Session signedOut={<RouteMessage title="Sign in to continue" text="Sign in to Home to see activity." signIn />}>
       <Activity />
     </Session>
   )

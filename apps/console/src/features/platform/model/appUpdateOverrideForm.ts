@@ -6,6 +6,8 @@
 import { UpdatePolicy } from "@envoyos/protocol/Updates"
 import { Schema, SchemaGetter } from "effect"
 
+import { isTimeZone } from "../../../lib/timeZones.ts"
+
 type Policy = typeof UpdatePolicy.Type
 type Mode = Policy["mode"]
 
@@ -45,7 +47,7 @@ export const AppUpdateOverrideValues = Schema.Struct({
  */
 export const AppUpdatesValues = Schema.Struct({
   mode: choice(mode),
-  zone: Schema.String.check(Schema.makeFilter((text) => text.trim() !== "" || "Enter a time zone, such as UTC.")),
+  zone: Schema.String.check(Schema.makeFilter((text) => isTimeZone(text.trim()) || "Choose a time zone, such as UTC.")),
   hour: Schema.String.check(
     Schema.makeFilter((text) => /^(?:[0-9]|1[0-9]|2[0-3])$/.test(text.trim()) || "Enter an hour from 0 to 23.")
   ),

@@ -31,6 +31,7 @@ import { useState } from "react"
 
 import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
+import { TimeZoneSelect } from "../../../components/TimeZoneSelect.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
@@ -60,7 +61,6 @@ function Release({ status }: { status: typeof Installation.Type }) {
   const [hour, setHour] = useState(3)
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
 
-  const zones = Array.from(new Set(["UTC", zone, ...Intl.supportedValuesOf("timeZone")]))
   const busy = loading || result.waiting || pending
   const failed = result._tag === "Failure" && !result.waiting
   const verify = failed && failureTag(result) === "FreshSignInRequired"
@@ -227,13 +227,7 @@ function Release({ status }: { status: typeof Installation.Type }) {
                       </NativeSelect>
                     </label>
                     <label className="grid min-w-0 gap-1.5">
-                      Time zone<NativeSelect
-                        disabled={busy}
-                        value={zone}
-                        onChange={(event) => setZone(event.target.value)}
-                      >
-                        {zones.map((name) => <option key={name}>{name}</option>)}
-                      </NativeSelect>
+                      Time zone<TimeZoneSelect disabled={busy} value={zone} change={setZone} />
                     </label>
                     <Button
                       variant="secondary"

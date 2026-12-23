@@ -23,6 +23,7 @@ import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useMemo } from "react"
 
+import { TimeZoneSelect } from "../../../components/TimeZoneSelect.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
@@ -209,12 +210,23 @@ export function DeliveryRule({ initial, quiet, apps, existing, close, verified }
                   {(field) => (
                     <Field className="min-w-0" invalid={!!fieldError(field.state.meta)}>
                       <FieldLabel>{name === "timezone" ? "Time zone" : "Limit per 24 hours"}</FieldLabel>
-                      <Input
-                        {...name === "limit" && { inputMode: "numeric", placeholder: "Unlimited" }}
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value)}
-                      />
+                      {name === "timezone" ?
+                        (
+                          <TimeZoneSelect
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            change={field.handleChange}
+                          />
+                        ) :
+                        (
+                          <Input
+                            inputMode="numeric"
+                            placeholder="Unlimited"
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(event) => field.handleChange(event.target.value)}
+                          />
+                        )}
                       {fieldError(field.state.meta) && (
                         <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
                       )}

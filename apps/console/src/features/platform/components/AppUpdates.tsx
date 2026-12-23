@@ -13,6 +13,7 @@ import { NativeSelect } from "@envoyos/ui/native-select"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 
+import { TimeZoneSelect } from "../../../components/TimeZoneSelect.tsx"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { AppUpdatesForm, type AppUpdatesValues, appUpdatesValues } from "../model/appUpdateOverrideForm.ts"
@@ -41,6 +42,7 @@ function PolicyForm({ policy, slugs, send, disabled }: {
   send: Props["send"]
   disabled: boolean
 }) {
+  const format = useFormat()
   const defaultValues: typeof AppUpdatesValues.Encoded = appUpdatesValues(policy, slugs)
   const form = useForm({
     defaultValues,
@@ -73,12 +75,7 @@ function PolicyForm({ policy, slugs, send, disabled }: {
             return (
               <Field invalid={!!error}>
                 <FieldLabel>Time zone</FieldLabel>
-                <Input
-                  value={field.state.value}
-                  placeholder="e.g. Asia/Kolkata"
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.currentTarget.value)}
-                />
+                <TimeZoneSelect value={field.state.value} onBlur={field.handleBlur} change={field.handleChange} />
                 {error && <FieldError role="alert">{error}</FieldError>}
               </Field>
             )
@@ -90,13 +87,16 @@ function PolicyForm({ policy, slugs, send, disabled }: {
 
             return (
               <Field invalid={!!error}>
-                <FieldLabel>Hour (0–23)</FieldLabel>
-                <Input
-                  inputMode="numeric"
+                <FieldLabel>Maintenance hour</FieldLabel>
+                <NativeSelect
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
-                />
+                >
+                  {Array.from({ length: 24 }, (_, hour) => (
+                    <option key={hour} value={String(hour)}>{format.clock(hour * 60)}</option>
+                  ))}
+                </NativeSelect>
                 {error && <FieldError role="alert">{error}</FieldError>}
               </Field>
             )

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { secretHex } from "@envoyos/crypto/Random"
-import { Clock, Effect, Schedule, Schema } from "effect"
+import { Clock, Effect, Redacted, Schedule, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 
 import { ProviderCheckError } from "./ProviderCheckError.ts"
@@ -30,8 +30,8 @@ const rejected = Effect.mapError(() => new ProviderCheckError({ reason: "Rejecte
 export const probeAxiom = Effect.fnUntraced(function*<R>(
   check: (request: HttpClientRequest.HttpClientRequest) => Effect.Effect<unknown, ProviderCheckError, R>,
   endpoint: string,
-  read: string,
-  ingest: string,
+  read: Redacted.Redacted<string>,
+  ingest: Redacted.Redacted<string>,
   logs: string,
   traces: string,
   metrics: string
@@ -89,7 +89,7 @@ export const probeAxiom = Effect.fnUntraced(function*<R>(
     const response = yield* check(
       HttpClientRequest.post(endpoint + "/v1/" + kind).pipe(
         HttpClientRequest.setHeaders({
-          Authorization: "Bearer " + ingest,
+          Authorization: "Bearer " + Redacted.value(ingest),
           [kind === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset"]: dataset
         }),
         HttpClientRequest.bodyJsonUnsafe(signal[kind])
@@ -101,7 +101,7 @@ export const probeAxiom = Effect.fnUntraced(function*<R>(
     yield* Effect.gen(function*() {
       const response = yield* check(
         HttpClientRequest.post(endpoint + "/v1/query/_apl?format=tabular").pipe(
-          HttpClientRequest.setHeaders({ Authorization: "Bearer " + read }),
+          HttpClientRequest.setHeaders({ Authorization: "Bearer " + Redacted.value(read) }),
           HttpClientRequest.bodyJsonUnsafe({
             apl: "['" + dataset + "'] | where trace_id == '" + traceId + "' | project trace_id | take 1",
             startTime: new Date(now - 60000).toISOString(),

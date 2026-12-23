@@ -16,7 +16,7 @@ const token = Schema.String.check(Schema.isPattern(/^\S{1,4096}$/))
 const credentials = {
   bucket: Schema.String.check(Schema.isPattern(/^(?!xn--)(?!.*-s3alias$)[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)),
   access: token,
-  secret: token
+  secret: Schema.RedactedFromValue(token, { disallowEncode: true })
 }
 
 const destination = Schema.Union([
@@ -71,7 +71,8 @@ export const checkDestination = Effect.fnUntraced(function*(
   const target = yield* Schema.decodeUnknownEffect(destination, { onExcessProperty: "error" })(input).pipe(
     Effect.mapError(() => new ProviderCheckError({ reason: "Invalid" }))
   )
-  const { bucket, access, secret } = target
+  const { bucket, access } = target
+  const secret = Redacted.value(target.secret)
   const region = "region" in target ? target.region : "auto"
   const endpoint = "account" in target ?
     "https://" + target.account + ".r2.cloudflarestorage.com" :

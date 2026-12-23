@@ -20,8 +20,10 @@ import { ProviderCheckError } from "./ProviderCheckError.ts"
 import { defaults, encryptOverlay, keys, readOverlay, type snapshot } from "./ProviderOverlay.ts"
 import { canDetachStorage } from "./StorageGuard.ts"
 
-const token = Schema.String.check(Schema.isPattern(/^\S{1,4096}$/))
-const telegram = Schema.Struct({ token: Schema.String.check(Schema.isPattern(/^\d+:[a-zA-Z0-9_-]+$/)) })
+const secret = (pattern: RegExp) =>
+  Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(pattern)), { disallowEncode: true })
+const token = secret(/^\S{1,4096}$/)
+const telegram = Schema.Struct({ token: secret(/^\d+:[a-zA-Z0-9_-]+$/) })
 const axiom = Schema.Struct({
   region: domain,
   logs: dataset,
@@ -58,12 +60,18 @@ const probe = Effect.fnUntraced(function*(request: typeof ProviderRequest.Type) 
   switch (request.provider) {
     case "telegram": {
       const { token } = yield* decodeFields(telegram, request.fields)
-      const result = yield* check(HttpClientRequest.get("https://api.telegram.org/bot" + token + "/getMe"))
+      const result = yield* check(
+        HttpClientRequest.get("https://api.telegram.org/bot" + Redacted.value(token) + "/getMe")
+      )
       const { result: { username } } = yield* Schema.decodeUnknownEffect(Schema.Struct({
         ok: Schema.Literal(true),
         result: Schema.Struct({ is_bot: Schema.Literal(true), username: Schema.NonEmptyString })
       }))(result).pipe(Effect.mapError(() => new ProviderCheckError({ reason: "Rejected" })))
-      return { TELEGRAM_BOT_TOKEN: token, TELEGRAM_BOT_USERNAME: username, TELEGRAM_WEBHOOK_SECRET: opaqueToken() }
+      return {
+        TELEGRAM_BOT_TOKEN: Redacted.value(token),
+        TELEGRAM_BOT_USERNAME: username,
+        TELEGRAM_WEBHOOK_SECRET: opaqueToken()
+      }
     }
     case "axiom": {
       const { region, read, ingest, metrics, logs, traces } = yield* decodeFields(axiom, request.fields)
@@ -74,8 +82,8 @@ const probe = Effect.fnUntraced(function*(request: typeof ProviderRequest.Type) 
         AXIOM_LOGS: logs,
         AXIOM_TRACES: traces,
         AXIOM_METRICS: metrics,
-        AXIOM_READ_TOKEN: read,
-        AXIOM_DIRECT_TOKEN: ingest,
+        AXIOM_READ_TOKEN: Redacted.value(read),
+        AXIOM_DIRECT_TOKEN: Redacted.value(ingest),
         TELEMETRY_ENDPOINT: endpoint,
         TELEMETRY_PROVIDER: "axiom"
       }

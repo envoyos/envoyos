@@ -251,7 +251,15 @@ it.effect("requires Axiom to return its synthetic trace and reject no data point
       if (reject && url.endsWith("/metrics")) return Effect.succeed({ partialSuccess: { rejectedDataPoints: "1" } })
       return Effect.succeed({})
     }
-    const probe = probeAxiom(check, "https://example.invalid", read, ingest, "logs", "traces", "metrics")
+    const probe = probeAxiom(
+      check,
+      "https://example.invalid",
+      Redacted.make(read),
+      Redacted.make(ingest),
+      "logs",
+      "traces",
+      "metrics"
+    )
     yield* probe
     assert.lengthOf(trace!, 32)
     assert.lengthOf(bodies.filter((body) => body.includes(trace!)), 4)

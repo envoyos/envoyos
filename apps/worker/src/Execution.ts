@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Ack, Assignment, leaseMs, Status } from "@envoyos/api/Machines"
-import { Clock, Effect, Semaphore, Stream } from "effect"
+import { Clock, Effect, Schedule, Semaphore, Stream } from "effect"
 import { HttpClient } from "effect/http"
 import { createHash } from "node:crypto"
 
@@ -76,9 +76,16 @@ const checksum = Effect.fnUntraced(function*(work: Work, send: Send, claimed: nu
   return yield* send("complete", { ...lease, sha256: result.success }, Ack)
 })
 
+// A brief outage, such as a server restart, must not stop attempts that still hold their leases.
+const outage = {
+  while: (error: WorkerError) => error.reason === "Unavailable",
+  schedule: Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")])
+}
+
 /**
- * Advertises local capacity and runs at most `WORKER_CAPACITY` attempts at once. Stops active work if the control
- * connection fails.
+ * Advertises local capacity and runs at most `WORKER_CAPACITY` attempts at once. A claim or heartbeat that finds the
+ * server unavailable retries with a backoff of up to 30 seconds, and active work goes on meanwhile. A refusal, a
+ * revoked credential or a denied machine stops active work.
  *
  * @stability unstable
  * @category execution
@@ -91,7 +98,7 @@ export const start = Effect.fnUntraced(function*(send: Send) {
 
   yield* Effect.logInfo("worker connected").pipe(Effect.annotateLogs({ machine: worker.id, capacity: worker.capacity }))
 
-  const pulse = Effect.sleep("15 seconds").pipe(Effect.andThen(heartbeat), Effect.forever)
+  const pulse = Effect.sleep("15 seconds").pipe(Effect.andThen(Effect.retry(heartbeat, outage)), Effect.forever)
 
   // Claim only with a free local slot, so a server that hands out more work cannot overrun `WORKER_CAPACITY`.
   const free = yield* Semaphore.make(slots)
@@ -99,7 +106,7 @@ export const start = Effect.fnUntraced(function*(send: Send) {
     yield* free.take(1)
 
     const claimed = yield* Clock.currentTimeMillis
-    const work = yield* send("claim", {}, Assignment).pipe(Effect.onError(() => free.release(1)))
+    const work = yield* send("claim", {}, Assignment).pipe(Effect.retry(outage), Effect.onError(() => free.release(1)))
     if (!work) {
       yield* free.release(1)
       return yield* Effect.sleep("5 seconds")

@@ -1,5 +1,6 @@
 /**
- * Tests the worker's attempt capacity, pairing retry and its lease across a missed progress update.
+ * Tests the worker's attempt capacity, pairing retry, its lease across a missed progress update and outage, and how
+ * control responses map to retries.
  */
 import { assert, it } from "@effect/vitest"
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
@@ -11,7 +12,7 @@ import { WorkerConfig } from "../../src/config/WorkerConfig.ts"
 import { start } from "../../src/Execution.ts"
 import type { Send } from "../../src/Pairing.ts"
 import { pair } from "../../src/Pairing.ts"
-import { WorkerError } from "../../src/Transport.ts"
+import { post, WorkerError } from "../../src/Transport.ts"
 
 const settings = (values: Record<string, string>) =>
   WorkerConfig.layer.pipe(
@@ -174,4 +175,70 @@ it.effect("keeps a machine attempt through one missed progress update while the 
 
     assert.strictEqual(updates, 2)
     assert.notInclude(actions, "fail")
+  }))
+
+it.effect("finishes an attempt while a later claim finds the server unavailable", () =>
+  Effect.gen(function*() {
+    const run = randomUUID()
+    const image = new TextEncoder().encode("image")
+    const completed = yield* Deferred.make<void>()
+    let claims = 0
+
+    // A retry runs the same request again, so each run of a claim counts.
+    const send = ((action: string) => Effect.suspend(() => {
+      if (action === "heartbeat") return Effect.succeed({ id: randomUUID(), capacity: 2, draining: false })
+      if (action === "claim") {
+        claims++
+        if (claims === 1) {
+          return Effect.succeed({
+            run,
+            generation: 1,
+            job: "image.checksum",
+            bytes: image.length,
+            url: "https://a.test/"
+          })
+        }
+        return claims === 2 ? Effect.fail(new WorkerError({ reason: "Unavailable" })) : Effect.never
+      }
+      if (action === "complete") return Deferred.succeed(completed, undefined).pipe(Effect.as({ run }))
+
+      return Effect.succeed({ run })
+    })) as unknown as Send
+
+    const client = HttpClient.make((request) =>
+      Effect.sleep("10 seconds").pipe(Effect.as(HttpClientResponse.fromWeb(request, new Response(image))))
+    )
+    const worker = yield* start(send).pipe(
+      Effect.provideService(HttpClient.HttpClient, client),
+      Effect.provideService(WorkerConfig, { domain: "example.org", port: 443, home: "", file: "/w.json", capacity: 2 }),
+      Effect.forkChild
+    )
+
+    while (!(yield* Deferred.isDone(completed)) && worker.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("1 second")
+    }
+
+    assert.isTrue(yield* Deferred.isDone(completed))
+    assert.isAbove(claims, 2)
+    yield* Fiber.interrupt(worker)
+  }))
+
+it.effect("retries only an outage, not a refusal", () =>
+  Effect.gen(function*() {
+    const reason = (status: number) =>
+      post("https://example.org/worker", {}, Schema.Unknown).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) =>
+            Effect.succeed(HttpClientResponse.fromWeb(request, new Response("{}", { status })))
+          )
+        ),
+        Effect.flip,
+        Effect.map((error) => error.reason)
+      )
+
+    assert.deepStrictEqual(
+      yield* Effect.forEach([400, 401, 403, 404, 409, 429, 502], reason),
+      ["Refused", "Unauthorized", "Denied", "Refused", "Refused", "Unavailable", "Unavailable"]
+    )
   }))

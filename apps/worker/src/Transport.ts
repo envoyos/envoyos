@@ -17,6 +17,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 export class WorkerError extends Schema.TaggedError<WorkerError>()("WorkerError", {
   reason: Schema.Literals([
     "Unauthorized",
+    "Denied",
     "Unavailable",
     "InvalidResponse",
     "InvalidCredential",
@@ -50,7 +51,19 @@ export const post = Effect.fnUntraced(
     const response = yield* HttpClient.execute(token ? HttpClientRequest.bearerToken(request, token) : request)
       .pipe(Effect.mapError(() => new WorkerError({ reason: "Unavailable" })))
     if (response.status !== 200) {
-      return yield* new WorkerError({ reason: response.status === 401 ? "Unauthorized" : "Unavailable" })
+      // Release the connection, then tell a refusal apart from an outage. Only an outage is worth another try.
+      yield* Effect.ignore(response.arrayBuffer)
+
+      const { status } = response
+      return yield* new WorkerError({
+        reason: status === 401
+          ? "Unauthorized"
+          : status === 403
+          ? "Denied"
+          : status >= 400 && status < 500 && status !== 408 && status !== 429
+          ? "Refused"
+          : "Unavailable"
+      })
     }
 
     return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(

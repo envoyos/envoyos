@@ -86,7 +86,11 @@ export function stateMessage(state: ShareState, draft: boolean) {
     case "Unverified":
       return "Couldn’t verify access. Check your connection and try again."
     case "Expired":
-      return "Access ended. Ask the owner for a new link."
+      return state.reason === "session"
+        ? "Your session ended after a while without use. Open the original link again to continue."
+        : state.reason === "left"
+        ? "The preview closed when you left the page. Open the original link again to continue."
+        : "This link no longer gives access. Ask the owner for a new link."
     case "Uploading": {
       const { phase, transferred, total } = state.progress
 

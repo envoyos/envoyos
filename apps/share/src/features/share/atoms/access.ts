@@ -10,20 +10,30 @@ import { DocumentView, type ShareAccess, type SharedFile } from "@envoyos/protoc
 import { identity } from "@envoyos/react-host/IdentityMark"
 import { Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
-import { Atom, type AtomRegistry } from "effect/reactivity"
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 
 import { downloadName, fileUrl, previewsAsText, textPreviewBytes } from "../model/presentation.ts"
-import { grantedItem, Item } from "../model/shareState.ts"
+import { type EndReason, grantedItem, Item } from "../model/shareState.ts"
 import { redeemAtom } from "./redeem.ts"
 import { exchange, shareRuntime, withSession } from "./shareRuntime.ts"
 
 /**
- * True once access ended: the grant expired, the server refused the session, or the recipient left the page.
+ * Why access ended, once it has: the session ran out, the server refused the session, or the recipient left the page.
+ * The first reason wins.
  * @stability unstable
  * @category atoms
  * @since 0.0.1
  */
-export const endedAtom = Atom.make(false).pipe(Atom.keepAlive)
+export const endedAtom = Atom.make<EndReason | undefined>(undefined).pipe(Atom.keepAlive)
+
+/**
+ * When the share session ends unless it is used again, in Unix milliseconds. Each access check slides it, so the page
+ * moves its end timer to the latest answer.
+ * @stability unstable
+ * @category atoms
+ * @since 0.0.1
+ */
+export const sessionEndsAtom = Atom.make<number | undefined>(undefined).pipe(Atom.keepAlive)
 
 /**
  * The newest file of a live file share, once an access check reports a replacement.
@@ -42,7 +52,17 @@ export const currentFileAtom = Atom.make<typeof SharedFile.Type | undefined>(und
  */
 export const reviewedAtom = Atom.make<string | undefined>(undefined).pipe(Atom.keepAlive)
 
-const end = (registry: AtomRegistry.AtomRegistry) => Effect.sync(() => registry.set(endedAtom, true))
+// A refusal after the session's end means the session ran out, which a hidden tab's throttled timer can report late.
+const end = (registry: AtomRegistry.AtomRegistry) =>
+  Effect.sync(() => {
+    if (registry.get(endedAtom)) return
+
+    const redeemed = registry.get(redeemAtom)
+    const ends = registry.get(sessionEndsAtom) ??
+      (AsyncResult.isSuccess(redeemed) ? redeemed.value.expiresAt : undefined)
+
+    registry.set(endedAtom, ends !== undefined && Date.now() >= ends ? "session" : "revoked")
+  })
 
 const access = (
   registry: AtomRegistry.AtomRegistry,
@@ -162,7 +182,10 @@ export const checkAtom = shareRuntime.fn<void>()(Effect.fnUntraced(function*(_, 
   const grant = yield* get.result(redeemAtom)
   const result = yield* access(get.registry, grant.session, { check: true })
 
-  if (!grant.live || !("valid" in result)) return
+  if (!("valid" in result)) return
+
+  get.set(sessionEndsAtom, result.expiresAt)
+  if (!grant.live) return
 
   const shown = get(currentFileAtom) ?? grant.file
   if (shown && result.file && result.file.id !== shown.id) get.set(currentFileAtom, result.file)

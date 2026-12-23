@@ -63,6 +63,15 @@ export interface Progress {
 }
 
 /**
+ * Why access ended. `session` is a session that ran out unused, `revoked` a request the server refused (the owner
+ * withdrew or expired the link), and `left` a page the recipient navigated away from.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type EndReason = "session" | "revoked" | "left"
+
+/**
  * The recipient's screen. `Ready`, `PreviewFailed`, `Updated`, `CommentSent` and `Unverified` keep the item so the
  * screen can still show it. `loading` is true while a preview read runs. `NeedsPassphrase` with attempts above zero
  * follows a redemption that failed for a reason other than a refusal.
@@ -79,7 +88,7 @@ export type ShareState = Data.TaggedEnum<{
   PreviewFailed: { readonly grant: Grant; readonly item: Item }
   Updated: { readonly grant: Grant; readonly item: Item }
   Unverified: { readonly grant: Grant; readonly item: Item }
-  Expired: {}
+  Expired: { readonly reason: EndReason }
   Uploading: { readonly grant: Grant; readonly progress: Progress }
   UploadPaused: { readonly grant: Grant; readonly progress: Progress }
   Uploaded: { readonly grant: Grant }
@@ -156,8 +165,7 @@ const refused = <E>(result: AsyncResult.Failure<unknown, E>) => {
 }
 
 /**
- * Everything the screen state depends on. `ended` is set when access ends: expiry, a refused request or leaving the
- * page. `reviewed` is the document revision the recipient last acted on. `comment` is the result of the latest action
+ * Everything the screen state depends on. `ended` holds why access ended, once it has. `reviewed` is the document revision the recipient last acted on. `comment` is the result of the latest action
  * when that action was a comment, with the revision it was sent for. `verified` is false after an access check failed
  * for a reason other than a refusal.
  * @stability unstable
@@ -166,7 +174,7 @@ const refused = <E>(result: AsyncResult.Failure<unknown, E>) => {
  */
 export interface ShareInputs {
   readonly fragment: boolean
-  readonly ended: boolean
+  readonly ended?: EndReason | undefined
   readonly attempts: number
   readonly redeem: AsyncResult.AsyncResult<Grant, unknown>
   readonly item: AsyncResult.AsyncResult<Item, unknown>
@@ -187,7 +195,7 @@ export interface ShareInputs {
 export function deriveShareState(inputs: ShareInputs): ShareState {
   const { redeem } = inputs
 
-  if (inputs.ended) return ShareState.Expired()
+  if (inputs.ended) return ShareState.Expired({ reason: inputs.ended })
 
   if (!AsyncResult.isSuccess(redeem) || redeem.waiting) {
     if (redeem.waiting) return ShareState.Checking()

@@ -6,14 +6,20 @@ import { Forbidden } from "@envoyos/sdk/Errors"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
-import { deriveShareState, idleUpload, Item, type ShareInputs } from "../src/features/share/model/shareState.ts"
+import { stateMessage } from "../src/features/share/model/presentation.ts"
+import {
+  deriveShareState,
+  idleUpload,
+  Item,
+  type ShareInputs,
+  ShareState
+} from "../src/features/share/model/shareState.ts"
 
 const grant = { session: "session", document: true, live: true, actions: ["preview", "comment"] } as const
 const view = (revision: string) => ({ revision, title: "Trip plan", content: "Meet at the station" })
 
 const opened: ShareInputs = {
   fragment: true,
-  ended: false,
   attempts: 0,
   redeem: AsyncResult.success(grant),
   item: AsyncResult.success(Item.Document({ view: view("b".repeat(64)) })),
@@ -37,11 +43,19 @@ it("derives the recipient's screen from the link, redemption and document revisi
     ],
     ["reviewed revision", {}, "Ready"],
     ["newer revision", { reviewed: "a".repeat(64) }, "Updated"],
-    ["expired with a fragment", { ended: true }, "Expired"]
+    ["expired with a fragment", { ended: "session" }, "Expired"]
   ]
 
   assert.deepStrictEqual(
     cases.map(([, inputs]) => deriveShareState({ ...opened, ...inputs })._tag),
     cases.map(([, , tag]) => tag)
   )
+})
+
+it("tells the recipient whether reopening the link can bring access back", () => {
+  const message = (reason: "session" | "revoked" | "left") => stateMessage(ShareState.Expired({ reason }), false)
+
+  assert.include(message("session"), "Open the original link again")
+  assert.include(message("left"), "Open the original link again")
+  assert.include(message("revoked"), "Ask the owner for a new link")
 })

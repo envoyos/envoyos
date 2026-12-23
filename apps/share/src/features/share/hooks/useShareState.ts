@@ -17,7 +17,8 @@ import {
   endedAtom,
   itemAtom,
   reviewedAtom,
-  sendTextAtom
+  sendTextAtom,
+  sessionEndsAtom
 } from "../atoms/access.ts"
 import { attemptsAtom, redeemAtom } from "../atoms/redeem.ts"
 import { discardUploadAtom, sendFileAtom, uploadAtom } from "../atoms/upload.ts"
@@ -103,6 +104,7 @@ export function useShareState(fragment: string): ShareView & { readonly actions:
   const redeem = useAtomValue(redeemAtom)
   const attempts = useAtomValue(attemptsAtom)
   const ended = useAtomValue(endedAtom)
+  const sessionEnds = useAtomValue(sessionEndsAtom)
   const item = useAtomValue(itemAtom)
   const file = useAtomValue(currentFileAtom)
   const reviewed = useAtomValue(reviewedAtom)
@@ -130,19 +132,21 @@ export function useShareState(fragment: string): ShareView & { readonly actions:
   const grant = AsyncResult.isSuccess(redeem) ? redeem.value : undefined
   const open = !!grant && !ended
 
-  useEffect(() => {
-    if (!grant?.expiresAt || ended) return
+  const endsAt = sessionEnds ?? grant?.expiresAt
 
-    const timer = window.setTimeout(() => setEnded(true), grant.expiresAt - Date.now())
+  useEffect(() => {
+    if (!endsAt || ended) return
+
+    const timer = window.setTimeout(() => setEnded("session"), endsAt - Date.now())
 
     return () => window.clearTimeout(timer)
-  }, [ended, grant, setEnded])
+  }, [ended, endsAt, setEnded])
 
   useEffect(() => {
     if (!fragment) return
 
     // A history restoration must never repaint a private preview.
-    const leave = () => setEnded(true)
+    const leave = () => setEnded((current) => current ?? "left")
 
     window.addEventListener("pagehide", leave)
     return () => window.removeEventListener("pagehide", leave)

@@ -25,9 +25,11 @@ import type { AccountHost } from "../features/account/hooks/useCeremony.ts"
 import type { OwnerProfile } from "../features/account/model/accountMode.ts"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 import { ActivityScreen } from "../features/activity/screens/ActivityScreen.tsx"
+import { SessionEnded } from "../features/home/components/SessionEnded.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { IntentScreen } from "../features/intents/screens/IntentScreen.tsx"
+import { markSignedIn, wasSignedIn } from "../lib/sessionMarker.ts"
 import { HomeApi } from "./api.ts"
 import { install, preview } from "./install.ts"
 import { sections } from "./panel/sections.tsx"
@@ -107,15 +109,31 @@ function Desktop({ bootstrap }: { readonly bootstrap: Tab["bootstrap"] }) {
   const refresh = useAtomRefresh(bootstrap)
   const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
   const signedOut = Predicate.isTagged(error, "Unauthorized")
-
-  // Signed out, Home sends the browser to sign in, as it does live.
-  useEffect(() => {
-    if (signedOut) location.replace("/auth")
-  }, [signedOut])
-
-  if (result._tag === "Initial" || signedOut) return null
-
   const session = Option.getOrUndefined(AsyncResult.value(result))
+  const [ended, dismiss] = useState(wasSignedIn)
+
+  useEffect(() => {
+    if (session) markSignedIn()
+  }, [session])
+
+  // A tab that was never signed in goes to sign-in, which also covers a fresh workspace's setup. The preview cannot
+  // read whether the workspace has an owner, so it never shows the browser-local desktop that live Home shows then.
+  useEffect(() => {
+    if (signedOut && !ended) location.replace("/auth")
+  }, [signedOut, ended])
+
+  if (result._tag === "Initial" || signedOut && !ended) return null
+
+  // When this tab's session ended, Home says so over the desktop, as it does live. The desktop's reads are refused.
+  if (signedOut) {
+    return (
+      <>
+        <Home preview />
+        {ended && <SessionEnded onDismiss={() => dismiss(false)} />}
+      </>
+    )
+  }
+
   if (!session) return <Unreachable retry={refresh} />
 
   return session.actor.kind === "guest"

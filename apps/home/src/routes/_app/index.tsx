@@ -8,10 +8,12 @@ import { useOwner } from "@envoyos/react-host/Owner"
 import { createFileRoute } from "@tanstack/react-router"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 
+import { SessionEnded } from "../../features/home/components/SessionEnded.tsx"
 import { LastWallpaper } from "../../features/home/components/Wallpaper.tsx"
 import { lastPoster } from "../../features/home/model/gallery.ts"
 import { Home } from "../../features/home/screens/HomeScreen.tsx"
 import { Session } from "../../lib/session.tsx"
+import { markSignedIn, wasSignedIn } from "../../lib/sessionMarker.ts"
 
 /**
  * The `/` route: the desktop, the local desktop while signed out, or the guest home.
@@ -29,6 +31,9 @@ const GuestHome = lazy(() =>
 function Desktop({ onShown }: { onShown: () => void }) {
   const launch = useLaunch()
   useEffect(() => onShown(), [onShown])
+  useEffect(() => {
+    if (launch) markSignedIn()
+  }, [launch])
 
   return launch?.session.actor.kind === "guest" ?
     (
@@ -54,17 +59,26 @@ function Backdrop() {
     null
 }
 
-// Signed out, the desktop is local to this browser once the workspace has an owner.
+// Signed out, the desktop is local to this browser once the workspace has an owner. A tab whose session ended says so
+// over it, so the owner's desktop never just turns into another one.
 function SignedOut({ onShown }: { onShown: () => void }) {
   const owner = useOwner(false, "home")
   const setup = owner && owner.setup !== "complete"
+  const [ended, dismiss] = useState(wasSignedIn)
 
   useEffect(() => {
     if (setup) location.replace("/auth?setup")
     else if (owner === null) location.replace("/auth")
   }, [owner, setup])
 
-  return owner ? setup ? null : <Desktop onShown={onShown} /> : null
+  if (!owner || setup) return null
+
+  return (
+    <>
+      <Desktop onShown={onShown} />
+      {ended && <SessionEnded onDismiss={() => dismiss(false)} />}
+    </>
+  )
 }
 
 function HomeRoute() {

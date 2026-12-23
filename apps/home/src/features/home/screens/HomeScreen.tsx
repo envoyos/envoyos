@@ -5,6 +5,7 @@
  */
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { useLaunch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { installation, origins } from "@envoyos/react/Branding"
@@ -77,8 +78,15 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const retry = useAtomRefresh(query)
   const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
   // A lost connection keeps the last summary on screen. Signed out, Home leaves for sign-in instead.
-  const unreachable = scope !== "local" && dashboard._tag === "Failure" &&
-    !Predicate.isTagged(Option.getOrUndefined(Cause.findErrorOption(dashboard.cause)), "Unauthorized")
+  const refused = scope !== "local" && dashboard._tag === "Failure" &&
+    Predicate.isTagged(Option.getOrUndefined(Cause.findErrorOption(dashboard.cause)), "Unauthorized")
+  const unreachable = scope !== "local" && dashboard._tag === "Failure" && !refused
+  const relaunch = useLaunch()?.refresh
+
+  // The summary refused the session before the bootstrap noticed: read the session again, which signs this tab out.
+  useEffect(() => {
+    if (refused) relaunch?.()
+  }, [refused, relaunch])
   const identities = useMemo(() => new Map(summary?.apps.map((app) => [app.id, app])), [summary])
   const apps = useMemo(() => {
     const products = new Map(

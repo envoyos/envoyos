@@ -14,6 +14,7 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom } from "effect/reactivity"
 
+import { forgetSignedIn } from "../../../lib/sessionMarker.ts"
 import { pushDeviceAtom } from "../../notifications/atoms/device.ts"
 import { WrongCode } from "../model/accountErrors.ts"
 import { browserCredentials, type Credentials } from "./passkeys.ts"
@@ -155,7 +156,9 @@ export const logoutAtom = identityRuntime.fn<void>()((_, get) =>
   get(pushDeviceAtom).unsubscribe.pipe(
     // A browser that cannot end its subscription must still be able to sign out.
     Effect.ignore,
-    Effect.andThen(account.logout({ payload: {} }).pipe(Endpoint.declared))
+    Effect.andThen(account.logout({ payload: {} }).pipe(Endpoint.declared)),
+    // A deliberate sign-out is not a session that ended.
+    Effect.tap(() => Effect.sync(forgetSignedIn))
   )
 ).pipe(Atom.setIdleTTL(0))
 

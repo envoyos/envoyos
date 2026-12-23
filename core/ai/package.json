@@ -11,9 +11,9 @@
     }
   },
   "dependencies": {
-    "@effect/ai-anthropic": "4.2.1",
-    "@effect/ai-openai": "4.2.1",
-    "@effect/ai-openai-compat": "4.2.1",
+    "@effect/ai-anthropic": "4.2.2",
+    "@effect/ai-openai": "4.2.2",
+    "@effect/ai-openai-compat": "4.2.2",
     "@effect/platform-node": "catalog:",
     "@envoyos/applications": "workspace:*",
     "@envoyos/cache": "workspace:*",

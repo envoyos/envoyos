@@ -8,7 +8,7 @@
     "./access.css": "./src/access.css"
   },
   "dependencies": {
-    "@effect/atom-react": "4.2.1",
+    "@effect/atom-react": "4.2.2",
     "@envoyos/api": "workspace:*",
     "@envoyos/client": "workspace:*",
     "@envoyos/react": "workspace:*",
@@ -16,7 +16,7 @@
     "@envoyos/telemetry-browser": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tanstack/react-pacer": "0.24.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
     "react": "19.3.1",

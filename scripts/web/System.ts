@@ -73,7 +73,7 @@ const landings = {
     }
   ],
   console: [
-    { route: "before sign-in", document: "index.html", modules: [], bytes: 202752, files: 2 },
+    { route: "before sign-in", document: "index.html", modules: [], bytes: 203776, files: 2 },
     {
       route: "/",
       document: "index.html",

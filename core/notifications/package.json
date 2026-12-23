@@ -11,8 +11,8 @@
     }
   },
   "dependencies": {
-    "@aws-sdk/client-sns": "3.1189.0",
-    "@effect/chat-telegram": "4.2.1",
+    "@aws-sdk/client-sns": "3.1195.0",
+    "@effect/chat-telegram": "4.2.2",
     "@effect/platform-node": "catalog:",
     "@envoyos/applications": "workspace:*",
     "@envoyos/crypto": "workspace:*",
@@ -27,7 +27,7 @@
     "@types/web-push": "3.6.4",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
-    "nodemailer": "10.6.6",
+    "nodemailer": "11.1.0",
     "web-push": "4.0.0"
   },
   "devDependencies": {

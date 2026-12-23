@@ -10,7 +10,7 @@
     "@envoyos/react-host": "workspace:*",
     "@envoyos/sdk": "workspace:*",
     "@envoyos/telemetry-browser": "workspace:*",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
     "react": "19.3.1",

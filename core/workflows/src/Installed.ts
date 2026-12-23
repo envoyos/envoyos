@@ -82,10 +82,16 @@ export const AppCallProof = Schema.TaggedStruct("AppCallProof", {
 })
 
 /**
- * The granted event link and the published event a subscribing job receives.
+ * The granted event link, the published event a subscribing job receives, and the call chain the event carries from
+ * the run that published it, oldest first.
  * @internal
  */
-export const EventProof = Schema.TaggedStruct("EventProof", { link: Uuid, linkRevision: revision, event: Uuid })
+export const EventProof = Schema.TaggedStruct("EventProof", {
+  link: Uuid,
+  linkRevision: revision,
+  event: Uuid,
+  chain: Schema.Array(InstallationId).check(Schema.isMaxLength(3))
+})
 
 /**
  * The Home intent the owner dispatched to a share or capture handler.
@@ -142,6 +148,28 @@ export const Proof = Schema.Union([
  * @internal
  */
 export type Proof = typeof Proof.Type
+
+/**
+ * The call chain an event carries when `publisher` publishes it from a run under `proof`. A run another app started,
+ * by a call, an agent tool call or an event, extends that chain with the publisher, so a subscriber cannot call back
+ * into it and the chain's depth limit holds across events. A root run starts no chain, so a subscriber may still call
+ * the publisher back.
+ * @internal
+ */
+export const publishedChain = (
+  proof: Proof | undefined,
+  publisher: InstallationId
+): ReadonlyArray<InstallationId> => {
+  switch (proof?._tag) {
+    case "AppCallProof":
+    case "EventProof":
+      return [...proof.chain, publisher]
+    case "AgentProof":
+      return [proof.caller, publisher]
+    default:
+      return []
+  }
+}
 
 /**
  * The proof stored in a run's checkpoint, or `undefined` when the checkpoint is empty or holds none of them.

@@ -18,11 +18,13 @@ import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { call } from "../../src/modules/applications/Calls.ts"
 import { installedEvents } from "../../src/modules/events/Catchup.ts"
 import { publishInstalled } from "../../src/modules/events/Publish.ts"
 import { deliverToApps } from "../../src/modules/events/Subscriptions.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { installedWorker } from "../fixtures/InstalledWorker.ts"
+import { callFrom, grant as linkApps, request, seedApp, target, withWorker } from "../fixtures/LinkedApps.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -167,7 +169,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
         _tag: "EventProof",
         link: link.id,
         linkRevision: link.revision,
-        event
+        event,
+        chain: []
       })
       assert.containsSubset(delivered[0]?.input, {
         event,
@@ -403,5 +406,70 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
         (run) => Schema.decodeUnknownEffect(EventDelivery)(run.input)
       )
       assert.sameMembers(delivered.map((item) => item.resource.revision), [7, 7, 6])
+    })))
+
+  it.effect("carry a provider run's call chain to the subscriber of the event it publishes, which cannot call back", () =>
+    inRuntime(Effect.gen(function*() {
+      const lookup = make({
+        name: "item.lookup",
+        version: 1,
+        timeout: 300000,
+        attempts: 1,
+        concurrency: 4,
+        capabilities: ["events.publish"],
+        input: Schema.Struct({ title: Schema.String }),
+        output: Schema.Struct({ id: Schema.String })
+      })
+      const journal = yield* seedApp("journal", undefined, {
+        grants: ["events.publish"],
+        manifest: { jobs: [lookup], events: [{ name: topic, version: 1, resource: "entry", fields: ["title"] }] }
+      }).pipe(Effect.flatMap(withWorker))
+      const planner = yield* seedApp("planner", journal.owner, {
+        grants: ["events.subscribe"],
+        jobs: [{ ...changed, capabilities: ["apps.call"] }],
+        manifest: {
+          uses: [{
+            app: journal.installation.slug,
+            purpose: "Plan around new entries",
+            required: true,
+            events: [{ topic, version: 1, job: changed.name }]
+          }]
+        }
+      }).pipe(Effect.flatMap(withWorker))
+      yield* linkApps(planner, journal, "lookup")
+      yield* planner.db.insert(appLinks).values({
+        caller: planner.installation.id,
+        provider: journal.installation.slug,
+        publisher: journal.installation.publisher,
+        kind: "events",
+        name: topic,
+        version: 1,
+        state: "granted",
+        grantedAt: 0
+      })
+
+      // Planner calls Journal, and Journal's provider run publishes the event.
+      yield* call(planner.installation, planner.actor.id, target(journal, "lookup"), request())
+      const { id, generation } = (yield* journal.claim) as { id: string; generation: number }
+      const response = yield* journal.post({
+        _tag: "Service",
+        capability: "events.publish",
+        resource: topic,
+        payload: { key: randomUUID(), id: randomUUID(), revision: 1, version: 1, name: topic, fields: { title: "A" } },
+        id,
+        generation
+      })
+      const event = (yield* Effect.promise(() => response.json())) as string
+
+      assert.strictEqual(yield* consume(yield* claimOf(event)), "completed")
+      const [delivered] = yield* runsOf(planner)
+      assert.containsSubset(delivered?.checkpoint, {
+        _tag: "EventProof",
+        chain: [planner.installation.id, journal.installation.id]
+      })
+
+      assert.deepStrictEqual(yield* callFrom(planner, yield* planner.claim, target(journal, "lookup")), {
+        value: { failure: "Denied" }
+      })
     })))
 })

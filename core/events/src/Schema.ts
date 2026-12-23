@@ -7,7 +7,7 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import type { Rule } from "@envoyos/protocol/Automation"
 import { Control, DeliveryState } from "@envoyos/protocol/Events"
-import type { OwnerId } from "@envoyos/sdk/Identifiers"
+import type { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -225,7 +225,9 @@ export const publications = events.table("publications", {
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),
   fields: jsonb().$type<Readonly<Record<string, string>>>().notNull(),
   // No foreign key: the singleton owner row is never deleted.
-  owner: uuid().notNull().$type<OwnerId>()
+  owner: uuid().notNull().$type<OwnerId>(),
+  // The call chain the event carries from the run that published it, oldest first. Empty for a root run.
+  chain: uuid().$type<InstallationId>().array().notNull().default(sql`'{}'::uuid[]`)
 }, (t) => [primaryKey({ columns: [t.app, t.key] }), index("publication_event").on(t.event)])
 
 /**

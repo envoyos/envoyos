@@ -16,7 +16,7 @@ import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sd
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
-import { proofOf, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
+import { proofOf, publishedChain, submitIn } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
@@ -282,7 +282,8 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           installation,
           op.resource,
           op.payload,
-          tx
+          tx,
+          publishedChain(proof, installation.id)
         )
       })).pipe(
         Effect.catchIf(

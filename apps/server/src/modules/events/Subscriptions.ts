@@ -8,7 +8,7 @@ import { appLinks, installations } from "@envoyos/applications/Schema"
 import { CurrentTransaction, Database, type Transaction } from "@envoyos/database/Database"
 import type { Claim, Consumer, Result } from "@envoyos/events/Dispatch"
 import { publications } from "@envoyos/events/Schema"
-import type { OwnerId, RunId } from "@envoyos/sdk/Identifiers"
+import type { InstallationId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import type { EventDelivery } from "@envoyos/sdk/Operations"
 import { cancelRuns, EventProof, installedKey, submitIn } from "@envoyos/workflows/Installed"
 import { runs } from "@envoyos/workflows/Schema"
@@ -39,14 +39,20 @@ const published = Effect.fnUntraced(function*(claim: Claim) {
     occurred: event.occurred
   }
 
-  return { delivery, owner: row.publication.owner, provider: row.provider }
+  return { delivery, owner: row.publication.owner, provider: row.provider, chain: row.publication.chain }
 })
 
 // Submits the subscriber's job for one link, after checking the grant again under a share lock. The key names the
 // event and the link, so a retried delivery joins the job it already submitted. A job submitted under an earlier
 // release of the subscriber or an earlier revision of the link never runs again, so the delivery cancels it and
 // submits the job under the current ones, unless the earlier job already completed or is running.
-const submit = Effect.fnUntraced(function*(delivery: EventDelivery, owner: OwnerId, provider: string, link: Link) {
+const submit = Effect.fnUntraced(function*(
+  delivery: EventDelivery,
+  owner: OwnerId,
+  provider: string,
+  chain: ReadonlyArray<InstallationId>,
+  link: Link
+) {
   const tx = yield* CurrentTransaction
 
   const found = yield* Links.current(link.caller, link)
@@ -63,7 +69,7 @@ const submit = Effect.fnUntraced(function*(delivery: EventDelivery, owner: Owner
   if (!job || !caller.grants.includes("events.subscribe")) return
 
   const key = "event:" + delivery.event + ":" + link.id
-  const proof = EventProof.make({ link: link.id, linkRevision: found.link.revision, event: delivery.event })
+  const proof = EventProof.make({ link: link.id, linkRevision: found.link.revision, event: delivery.event, chain })
   const request = (key: string) => ({ job: job.name, version: job.version, key, input: delivery })
 
   yield* submitIn(tx, caller.id, owner, request(key), undefined, proof).pipe(
@@ -121,7 +127,7 @@ export const deliverToApps: Consumer = Effect.fnUntraced(function*(claim) {
   let busy = false
   for (const link of links) {
     yield* db.transaction((tx) =>
-      submit(delivery, owner, provider.id, link).pipe(Effect.provideService(CurrentTransaction, tx))
+      submit(delivery, owner, provider.id, event.chain, link).pipe(Effect.provideService(CurrentTransaction, tx))
     ).pipe(
       Effect.catchTag("JobError", (error) => {
         if (error.reason === "Busy") {

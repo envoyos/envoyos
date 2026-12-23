@@ -11,12 +11,14 @@ import { submissionTrace } from "@envoyos/database/TraceContext"
 import { publications } from "@envoyos/events/Schema"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Publication } from "@envoyos/sdk/Events"
+import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 /**
- * Publishes an event an installed app declared in its manifest, once per reference.
+ * Publishes an event an installed app declared in its manifest, once per reference. `chain` is the call chain the
+ * event carries from the run that published it; a publication that would carry more than three apps is denied.
  * @internal
  */
 export const publishInstalled = Effect.fn("Installed.publish")(
@@ -25,7 +27,8 @@ export const publishInstalled = Effect.fn("Installed.publish")(
     client: Installation,
     resource: string,
     payload: Schema.Json,
-    transaction?: Transaction
+    transaction?: Transaction,
+    chain: ReadonlyArray<InstallationId> = []
   ) {
     const input = yield* Schema.decodeUnknownEffect(Publication, { onExcessProperty: "error" })(payload)
     const contract = client.release.manifest.events?.find((e) => e.name === resource && e.version === input.version)
@@ -34,6 +37,8 @@ export const publishInstalled = Effect.fn("Installed.publish")(
       !contract || input.name !== resource ||
       Object.keys(input.fields).some((field) => !contract.fields.includes(field))
     ) return yield* new ServiceError({ reason: "Denied" })
+    // A subscriber's call would extend the chain past its depth limit, so the event could never be acted on.
+    if (chain.length > 3) return yield* new ServiceError({ reason: "Denied" })
 
     const db = yield* Database
     const app = client.id
@@ -82,7 +87,8 @@ export const publishInstalled = Effect.fn("Installed.publish")(
         digest,
         event: id,
         fields: input.fields,
-        owner: principal.owner
+        owner: principal.owner,
+        chain: [...chain]
       })
 
       // Send an installation-only hint to Home. Never send the app's record ID or fields.

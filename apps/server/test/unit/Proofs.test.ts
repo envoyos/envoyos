@@ -29,7 +29,7 @@ const proofs: ReadonlyArray<Proof> = [
   AutomationProof.make({ automation: randomUUID(), step: 0, operation }),
   ToolProof.make({ client: randomUUID(), tool: "notes.save", operation, write: false }),
   AppCallProof.make({ caller, link: randomUUID(), linkRevision: 1, operation, write: false, chain: [caller] }),
-  EventProof.make({ link: randomUUID(), linkRevision: 1, event: randomUUID() }),
+  EventProof.make({ link: randomUUID(), linkRevision: 1, event: randomUUID(), chain: [] }),
   IntentProof.make({ intent: randomUUID() }),
   AgentProof.make({ run: randomUUID(), step: 0, caller, link: randomUUID(), linkRevision: 1, operation, write: false }),
   HomeProof.make({ operation: "save", version: 1 })

@@ -17,6 +17,7 @@ import {
   AgentProof,
   AppCallProof,
   cancelIn,
+  EventProof,
   inspectIn,
   submitIn,
   validatePayload,
@@ -173,7 +174,8 @@ const answer = Effect.fnUntraced(function*(
  * Runs one `apps.call` request of `caller` for its owner. `call` submits the provider's operation once per key and
  * waits outside any transaction for up to `waitMs`, 25 s at most, answering `running` when the run is still going.
  * `inspect` and `cancel` act only on runs this caller started for the same target. A call from a worker lease passes
- * its run as `origin`: the chain of callers grows by one and may hold three apps, none of them the provider. Fails with
+ * its run as `origin`: the chain of callers, which an event subscriber run inherits from the event, grows by one and
+ * may hold three apps, none of them the provider. The backend session starts a new chain. Fails with
  * a `ServiceError`: `Denied` without a standing grant, `Missing` for an unknown operation or run, `Conflict` for a
  * changed version, a contract other than the one the caller was built against or a reused key, `Limited` while the
  * provider is at capacity and `Invalid` for a malformed request or output.
@@ -194,7 +196,7 @@ export const call = Effect.fn("Apps.call")(
     }
 
     // A provider run an agent started counts the agent's app as the first caller, so it cannot call that app back.
-    const before = Schema.is(AppCallProof)(origin?.checkpoint)
+    const before = Schema.is(AppCallProof)(origin?.checkpoint) || Schema.is(EventProof)(origin?.checkpoint)
       ? origin.checkpoint.chain
       : Schema.is(AgentProof)(origin?.checkpoint)
       ? [origin.checkpoint.caller]

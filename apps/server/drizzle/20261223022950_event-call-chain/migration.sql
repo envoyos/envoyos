@@ -1,0 +1,1 @@
+ALTER TABLE "events"."publications" ADD COLUMN "chain" uuid[] DEFAULT '{}'::uuid[] NOT NULL;

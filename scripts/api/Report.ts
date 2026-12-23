@@ -124,7 +124,7 @@ const describe = ({ id, kind, change }: Break) => id + " (" + kind + ") " + chan
 
 /**
  * Compares the reports with the built declarations. Without flags it only reads: it fails when a `stable`
- * declaration changed, was removed or lost its tag, and otherwise lists out-of-date reports. `--update` writes the
+ * declaration changed, was removed or lost its tag, or when a report is out of date. `--update` writes the
  * reports when nothing stable broke. `--accept` also writes stable breaks, once a changeset for the package names
  * each broken declaration id, such as `@envoyos/sdk/Manifest#Manifest`.
  * @stability unstable
@@ -183,12 +183,13 @@ export const api = Command.make("api", {
 
     if (!update && !accept) {
       const changed = [...stale, ...removed].sort()
-      yield* Console.log(
-        changed.length === 0
-          ? "API reports are current"
-          : "No stable declaration broke. Out of date, run pnpm api --update:\n" + changed.join("\n")
-      )
-      return
+      if (changed.length === 0) return yield* Console.log("API reports are current")
+
+      // CI runs this read-only form, so a stale report must fail there or unstable changes merge unrecorded.
+      return yield* new ApiReportFailed({
+        message: "No stable declaration broke. Out of date, run pnpm api --update:\n" + changed.join("\n"),
+        problems: changed
+      })
     }
 
     for (const file of stale) {

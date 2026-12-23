@@ -136,7 +136,8 @@ export const runTool = Atom.family((binding: string) =>
         Effect.flatMap((id) =>
           client.integrations.testOperation({ params: { app }, payload: { ...call, binding: id } })
         ),
-        endpointWrite(queryKeys.executions.list)
+        // A write waits for approval, so it joins the approval queue.
+        endpointWrite([...queryKeys.executions.list, ...queryKeys.approvals.list])
       )
       const result: ToolCall = { state: receipt.state, data }
 

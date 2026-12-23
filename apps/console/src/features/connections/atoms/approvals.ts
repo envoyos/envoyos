@@ -69,7 +69,14 @@ export const decideOperation = Atom.family((id: string) =>
       const client = yield* EnvoyosApiClient
 
       return yield* client.integrations.decide({ params: { id }, payload }).pipe(
-        endpointWrite([...queryKeys.executions.changed(id), ...queryKeys.flows.list]),
+        // An agent run waits on this call, and the approval queue and Home count it.
+        endpointWrite([
+          ...queryKeys.executions.changed(id),
+          ...queryKeys.flows.list,
+          ...queryKeys.approvals.list,
+          ...queryKeys.agents.invalidate,
+          ...queryKeys.home.list
+        ]),
         Effect.asVoid
       )
     })

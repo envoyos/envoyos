@@ -24,7 +24,10 @@ import type { ToolOperation } from "../model/toolOperation.ts"
 function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation> }) {
   const screen = useScreen()
 
-  const items = operations.map((item) => ({ ...item, access: item.approval ? "Approval required" : "Read access" }))
+  const items = operations.map((item) => ({
+    ...item,
+    access: item.approval ? "Approval required" : "Runs without approval"
+  }))
   const [binding, setBinding] = useState("")
   const bindings = useAtomValue(bindingsAtom)
 

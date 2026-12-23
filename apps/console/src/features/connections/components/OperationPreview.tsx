@@ -148,7 +148,10 @@ export function OperationPreview({ binding }: { binding: Binding }) {
           </div>
         )}
         {submitted && AsyncResult.isFailure(run.result) && (
-          <p role="alert">Check history before retrying. Retry keeps the same request ID.</p>
+          <p role="alert" className="text-danger">
+            {run.message({ fallback: "Couldn’t run the request. Check history before retrying." })}{" "}
+            Retry keeps the same request ID.
+          </p>
         )}
         {AsyncResult.isFailure(check.result) && (
           <p role="alert" className="text-danger">

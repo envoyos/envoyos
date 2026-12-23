@@ -6,6 +6,7 @@
 import { Button } from "@envoyos/ui/button"
 import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
+import { useState } from "react"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
@@ -18,15 +19,16 @@ import { ToolFlows } from "../components/ToolFlows.tsx"
 import { executionList } from "../model/listings.ts"
 import type { Execution } from "../model/toolOperation.ts"
 
-const settle = [["confirmed", "Already completed"], ["absent", "Allow retry"]] as const
+const settle = [["confirmed", "Already completed", "secondary"], ["absent", "Allow retry", "secondary"]] as const
 
-const decide = [["approve", "Approve"], ["reject", "Reject"]] as const
+const decide = [["approve", "Approve", "secondary"], ["reject", "Reject", "danger-soft"]] as const
 
 // Ask for the exact pending input only when the owner opens its review.
 function Review({ execution }: { execution: Execution }) {
   const { notify } = useScreen()
   const review = useWrite(reviewOperation(execution.id))
   const decision = useWrite(decideOperation(execution.id))
+  const [chosen, choose] = useState("")
 
   const unknown = execution.state === "unknown"
   const inspection = AsyncResult.isSuccess(review.result) &&
@@ -57,19 +59,21 @@ function Review({ execution }: { execution: Execution }) {
       )}
       {(unknown || inspection) && digest && (
         <div className="flex flex-wrap gap-2">
-          {(unknown ? settle : decide).map(([action, label]) => (
+          {(unknown ? settle : decide).map(([action, label, variant]) => (
             <Button
               key={action}
-              variant="secondary"
-              loading={decision.pending}
+              variant={variant}
+              loading={decision.pending && chosen === action}
               disabled={decision.pending}
-              onClick={() =>
+              onClick={() => {
+                choose(action)
                 void decision.submit({ digest, action }).then((exit) => {
                   if (Exit.isFailure(exit)) return
 
                   notify("Decision recorded")
                   review.reset()
-                })}
+                })
+              }}
             >
               {label}
             </Button>

@@ -23,8 +23,8 @@ export const submissionTrace = Effect.currentSpan.pipe(
 )
 
 /**
- * The trace ID of the current span. Work that runs without a span, such as a test or a CLI call, gets a fresh ID, so
- * audit rows always carry one.
+ * The trace ID of the current span. Work that runs without a span, such as a test or a CLI call, gets a fresh ID in
+ * the same 32 hex digit form, as `events.publish` does, so audit rows always carry one that a trace lookup can match.
  *
  * @stability unstable
  * @category operations
@@ -33,7 +33,7 @@ export const submissionTrace = Effect.currentSpan.pipe(
 export const currentTraceId = Effect.currentSpan.pipe(
   Effect.option,
   Effect.map(Option.match({
-    onNone: () => randomUUID(),
+    onNone: () => randomUUID().replaceAll("-", ""),
     onSome: (span) => span.traceId
   }))
 )

@@ -3,11 +3,12 @@ import { assert, layer } from "@effect/vitest"
 import { requests } from "@envoyos/ai/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { inbox } from "@envoyos/notifications/Schema"
-import { OwnerId } from "@envoyos/sdk/Identifiers"
+import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -112,6 +113,75 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) =>
         assert.notProperty(yield* read("/system/bootstrap/home"), "shell")
         // No backup repository is configured, so the backup service has no readings yet.
         assert.deepStrictEqual(yield* read("/system/overview/summary"), { spend: 12, backups: {} })
+      }).pipe(Effect.provide(server))
+    }).pipe(Effect.scoped))
+
+  it.effect("launches a guest into each configured app with its latest current grant", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const config = yield* serverConfig.pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ DOMAIN: domain, FIXTURES: "true" })))
+      )
+      const apps = config.apps.map((app) => app.id)
+      const bootstrap = dashboardBootstrapRoutes(config)
+      const server = HttpRouter.serve(
+        HttpApiBuilder.layer(HttpApi.make("workspace").add(bootstrap.group)).pipe(
+          Layer.provide(bootstrap.layer),
+          Layer.provide([memberSession(apps), ownerSession(apps), freshSignIn])
+        ),
+        { disableListenLog: true, disableLogger: true }
+      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provideMerge(runtime))
+
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+      const now = yield* Clock.currentTimeMillis
+      const host = OwnerId.make(randomUUID())
+      const guest = GuestId.make(randomUUID())
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const client = yield* HttpClient.HttpClient
+        const address = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+        const token = randomUUID()
+
+        yield* db.insert(owner).values({ id: host }).onConflictDoNothing()
+        yield* db.insert(guests).values({ id: guest })
+        const [family] = yield* db.insert(families).values({
+          subject: guest,
+          digest: randomUUID(),
+          kind: "guest",
+          verified: now,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({
+          host: address,
+          app: "system",
+          digest: sha256Base64Url(token),
+          family: family.id
+        })
+        const grant = (app: string, expires: number, confirmed = true) => ({
+          id: randomUUID(),
+          owner: host,
+          label: app,
+          app,
+          role: "reader" as const,
+          workspace: "demo",
+          guestId: guest,
+          redeemUntil: now,
+          confirmed,
+          expires
+        })
+        yield* db.insert(invitations).values([
+          grant("alpha", now + day),
+          grant("alpha", now + 2 * day),
+          grant("beta", now - 1),
+          grant(apps[2] ?? "beta", now + day, false)
+        ])
+
+        const headers = { host: address, cookie: appCookie("system") + "=" + token }
+        const response = yield* client.execute(HttpClientRequest.get("/system/bootstrap/home", { headers }))
+        const launch = (yield* response.json) as { guestApps: ReadonlyArray<{ id: string; expires: number }> }
+
+        assert.deepStrictEqual(launch.guestApps.map(({ id, expires }) => [id, expires]), [["alpha", now + 2 * day]])
       }).pipe(Effect.provide(server))
     }).pipe(Effect.scoped))
 })

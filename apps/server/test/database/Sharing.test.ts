@@ -229,6 +229,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("does not count a correct passphrase as a failure when the shared item is gone", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const { db, resourceId, request, create } = yield* example
+        const passphrase = randomUUID()
+        const { id, fragment } = yield* create({ audience: "link", passphrase })
+        yield* db.delete(alphaItems).where(eq(alphaItems.id, resourceId))
+
+        yield* request(undefined, "redeem", { fragment, passphrase }).pipe(expectFailure({ _tag: "Missing" }))
+        const [row] = yield* db.select({ failures: shares.failures }).from(shares).where(eq(shares.id, id))
+
+        assert.strictEqual(row.failures, 0)
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("doubles the passphrase wait after each failure past five and audits text reads", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

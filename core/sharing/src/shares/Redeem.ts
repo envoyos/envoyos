@@ -39,6 +39,13 @@ const claimAttempt = Effect.fnUntraced(function*(row: Share) {
   return yield* new RateLimited({ retryAfter: Math.min(Math.max(Math.ceil(wait / 1000), 1), 3600) })
 })
 
+// A correct passphrase clears the count before the read, so a share whose item is gone never locks its owner out.
+const forgive = Effect.fnUntraced(function*(row: Share) {
+  const tx = yield* CurrentTransaction
+
+  yield* tx.update(shares).set({ failures: 0, retryAt: 0 }).where(eq(shares.id, row.id))
+})
+
 // Takes one use of the share and opens a session. Zero rows updated means another viewer took the last use, or the
 // owner revoked or changed the share after it was read.
 const grant = Effect.fnUntraced(function*(row: Share, fingerprint: string) {
@@ -131,6 +138,8 @@ export const redeemShare = Effect.fn("Sharing.redeem")(
 
         return { denied: true as const }
       }
+
+      yield* transact(() => forgive(row))
     }
 
     const fingerprint = yield* read

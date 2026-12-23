@@ -4,10 +4,11 @@
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { open, seal } from "@envoyos/crypto/Seal"
 import { derivedKey } from "@envoyos/identity/Vault"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Clock, Effect, FileSystem, Option, type PlatformError, Redacted, Schema, Stream } from "effect"
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import { dirname, isAbsolute, join } from "node:path"
 
 import { syncDirectory, writeSynced } from "./DurableFiles.ts"
@@ -66,20 +67,12 @@ export const localFiles = Effect.fnUntraced(function*(root: string, origin: stri
     const payload = typeof value === "number"
       ? { key, method: "PUT", size: value, expires }
       : { key, method: "GET", name: value.slice(0, 150), expires }
-    const iv = randomBytes(12)
-    const cipher = createCipheriv("aes-256-gcm", secret, iv)
-    const bytes = Buffer.concat([iv, cipher.update(JSON.stringify(payload)), cipher.final(), cipher.getAuthTag()])
-    return origin + "/public/files?grant=" + bytes.toString("base64url")
+    return origin + "/public/files?grant=" + seal(secret, JSON.stringify(payload)).toString("base64url")
   })
   const authorize = Effect.fnUntraced(function*(token: string, method: string) {
     if (token.length > 2048) return yield* invalid
     const raw = yield* Effect.try({
-      try: () => {
-        const bytes = Buffer.from(token, "base64url")
-        const cipher = createDecipheriv("aes-256-gcm", secret, bytes.subarray(0, 12))
-        cipher.setAuthTag(bytes.subarray(-16))
-        return Buffer.concat([cipher.update(bytes.subarray(12, -16)), cipher.final()]).toString()
-      },
+      try: () => open(secret, Buffer.from(token, "base64url")).toString(),
       catch: () => new ProviderError({ reason: "Denied" })
     })
     const parsed = yield* decode(raw).pipe(Effect.orElseSucceed(() => undefined))

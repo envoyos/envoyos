@@ -5,12 +5,13 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
+import * as Seal from "@envoyos/crypto/Seal"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { reject } from "@envoyos/integrations/Authority"
 import { Invalid } from "@envoyos/sdk/Errors"
 import { and, eq, gt, isNotNull, lte } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto"
+import { createHmac } from "node:crypto"
 
 import { currentScopes } from "./Access.ts"
 import { clients, refreshTokens, requests, sessions } from "./Schema.ts"
@@ -41,25 +42,13 @@ type TokenPair = typeof TokenPair.Type
 // The key comes from the token itself, which Core never stores, so the stored digest cannot open the sealed pair.
 const replayKey = (refresh: string) => createHmac("sha256", refresh).update("envoyos mcp refresh replay").digest()
 
-const seal = (refresh: string, pair: TokenPair) => {
-  const iv = randomBytes(12)
-  const cipher = createCipheriv("aes-256-gcm", replayKey(refresh), iv)
-  const sealed = Buffer.concat([cipher.update(JSON.stringify(pair), "utf8"), cipher.final()])
-
-  return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url")
-}
+const seal = (refresh: string, pair: TokenPair) =>
+  Seal.seal(replayKey(refresh), JSON.stringify(pair)).toString("base64url")
 
 // A pair that fails to open or decode is treated as no pair, so the reuse revokes the grant.
 const unseal = (refresh: string, value: string) =>
   Effect.try({
-    try: () => {
-      const bytes = Buffer.from(value, "base64url")
-      const decipher = createDecipheriv("aes-256-gcm", replayKey(refresh), bytes.subarray(0, 12))
-
-      decipher.setAuthTag(bytes.subarray(12, 28))
-
-      return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")
-    },
+    try: () => Seal.open(replayKey(refresh), Buffer.from(value, "base64url")).toString("utf8"),
     catch: () => new Invalid({ field: "refresh_token" })
   }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(TokenPair))),

@@ -13,6 +13,11 @@
       "workspace-source": "./src/Random.ts",
       "types": "./dist/Random.d.ts",
       "default": "./dist/Random.js"
+    },
+    "./Seal": {
+      "workspace-source": "./src/Seal.ts",
+      "types": "./dist/Seal.d.ts",
+      "default": "./dist/Seal.js"
     }
   },
   "dependencies": {

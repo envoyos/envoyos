@@ -6,10 +6,11 @@
  * @since 0.0.1
  */
 import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
+import { open as openSealed, seal as sealBytes } from "@envoyos/crypto/Seal"
 import { outside } from "@envoyos/database/Isolation"
 import { Effect, FileSystem, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto"
+import { hkdfSync } from "node:crypto"
 
 import { vaultConfig } from "./IdentityConfig.ts"
 import type { vault } from "./Schema.ts"
@@ -175,14 +176,9 @@ export const keyRing = Effect.fnUntraced(function*(source: Redacted.Redacted<str
     if (Redacted.value(value).length > 65536) yield* outside("credentials.seal")(Effect.void)
 
     return yield* Effect.try({
-      try: () => {
-        const nonce = randomBytes(12)
-        const cipher = createCipheriv("aes-256-gcm", Redacted.value(key), nonce)
-        cipher.setAAD(associated({ ...record, version: current }))
-
-        return Buffer.concat([nonce, cipher.update(Redacted.value(value), "utf8"), cipher.final(), cipher.getAuthTag()])
-          .toString("base64")
-      },
+      try: () =>
+        sealBytes(Redacted.value(key), Redacted.value(value), associated({ ...record, version: current }))
+          .toString("base64"),
       catch: (cause) => new VaultError({ cause })
     })
   })
@@ -192,16 +188,10 @@ export const keyRing = Effect.fnUntraced(function*(source: Redacted.Redacted<str
     if (!key) return yield* new VaultError()
 
     return yield* Effect.try({
-      try: () => {
-        const sealed = Buffer.from(record.ciphertext, "base64")
-        const cipher = createDecipheriv("aes-256-gcm", Redacted.value(key), sealed.subarray(0, 12), {
-          authTagLength: 16
-        })
-        cipher.setAAD(associated(record))
-        cipher.setAuthTag(sealed.subarray(-16))
-
-        return Redacted.make(Buffer.concat([cipher.update(sealed.subarray(12, -16)), cipher.final()]).toString("utf8"))
-      },
+      try: () =>
+        Redacted.make(
+          openSealed(Redacted.value(key), Buffer.from(record.ciphertext, "base64"), associated(record)).toString("utf8")
+        ),
       catch: (cause) => new VaultError({ cause })
     })
   })

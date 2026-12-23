@@ -2,6 +2,7 @@
  * Home's sign-in screens: setup, passkeys, recovery, pairing and the session a guest switch leaves.
  */
 import { expect } from "@playwright/test"
+import { randomUUID } from "node:crypto"
 
 import { previewTest } from "../fixtures/Isolation.ts"
 import { origins } from "../fixtures/Origins.ts"
@@ -125,7 +126,9 @@ previewTest("screen previews are linkable and cannot submit live operations", as
 policyTest(
   "Home clears verified shortcuts on a guest switch and keeps them out of signed-out history",
   async ({ page }) => {
-    let kind = "owner"
+    let kind: "owner" | "guest" | "signed-out" = "owner"
+    // The launch decodes the actor id as a UUID, so a fixture id must be one.
+    const actors = { owner: randomUUID(), guest: randomUUID(), "signed-out": randomUUID() }
     await page.route("**/public/owner.json", (route) => route.fulfill({
       json: { setup: "complete", name: null, image: null }
     }))
@@ -154,7 +157,7 @@ policyTest(
     await page.route(origins.api + "/system/bootstrap/home", (route) => route.fulfill({
       status: kind === "signed-out" ? 401 : 200,
       headers,
-      json: { ...record, actor: { id: kind, kind, fresh: true } }
+      json: { ...record, actor: { id: actors[kind], kind, fresh: true } }
     }))
     await page.route(
       origins.api + "/system/home",

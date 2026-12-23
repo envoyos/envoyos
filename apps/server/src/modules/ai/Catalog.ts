@@ -127,20 +127,28 @@ export const catalogPrices = HttpClient.get("https://models.dev/api.json").pipe(
 )
 
 /**
- * Resolve automatic prices at save time. Enabled profiles require verified rates.
+ * Prices a profile at save time. The catalog price wins for every model the catalog lists, whatever pricing the
+ * payload carries, so a profile whose model changed never keeps the old model's rates. A price without `expiresAt`
+ * is one the owner set by hand, and it stands for a model the catalog does not list. A catalog price sent back from
+ * an earlier save is dropped and read again. An enabled profile needs a price: without one it fails `Unpriced`, and
+ * when the catalog is unreachable it fails with the read error, unless the owner set the price by hand.
+ *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const resolveProfile = Effect.fnUntraced(function*(payload: typeof Profile.Type, read: typeof catalogPrices) {
-  if (payload.pricing) return payload
-
-  const catalog = payload.enabled ? read : read.pipe(
+  const { pricing: sent, ...unpriced } = payload
+  const manual = sent?.expiresAt === undefined ? sent : undefined
+  const catalog = payload.enabled && !manual ? read : read.pipe(
     Effect.tapCause((cause) => Effect.logWarning("Model price catalog read fell back", cause)),
     Effect.orElseSucceed(() => [])
   )
   const entries = payload.provider === "ollama" ? [] : yield* catalog
-  const config = pricedProfile(payload, entries, yield* Clock.currentTimeMillis)
+  const listed = catalogModel(entries, payload.provider, payload.model) !== undefined
+  const config = listed || !manual
+    ? pricedProfile(unpriced, entries, yield* Clock.currentTimeMillis)
+    : { ...unpriced, pricing: manual }
 
   if (!config.pricing && config.enabled) return yield* new AIError({ reason: "Unpriced" })
   return config

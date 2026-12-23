@@ -114,3 +114,39 @@ it.effect("allows disabled drafts during a catalog outage without enabling unpri
     const explicit = { ...config, enabled: true, pricing: price }
     assert.deepStrictEqual(yield* resolveProfile(explicit, offline), explicit)
   }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("prices a saved profile from the catalog, whatever price the payload carries", () =>
+  Effect.gen(function*() {
+    const entries = yield* pricesFrom({
+      openai: {
+        models: {
+          small: { id: "small", modalities: { input: ["text"], output: ["text"] }, cost: { input: 0.1, output: 1 } }
+        }
+      }
+    })
+    const config = {
+      provider: "openai",
+      model: "small",
+      name: "writer",
+      context: 1024,
+      maxTokens: 100,
+      modes: ["text"],
+      apps: [],
+      aliases: [],
+      privacy: ["internal"],
+      enabled: true,
+      streaming: true
+    } as const
+
+    // The previous model's catalog price, sent back after the owner switched the model.
+    const stale = { revision: 3, expiresAt: 1, input: 9000000, output: 9000000 }
+    const saved = yield* resolveProfile({ ...config, pricing: stale }, Effect.succeed(entries))
+    assert.containsSubset(saved.pricing, { input: 100000, output: 1000000 })
+
+    // A hand-set price does not override a model the catalog lists.
+    const manual = yield* resolveProfile(
+      { ...config, pricing: { revision: 1, input: 1, output: 1 } },
+      Effect.succeed(entries)
+    )
+    assert.containsSubset(manual.pricing, { input: 100000, output: 1000000 })
+  }).pipe(Effect.provide(FetchHttpClient.layer)))

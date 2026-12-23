@@ -127,7 +127,7 @@ previewTest("application links survive reload and command search keeps its heigh
   await dialog.getByRole("textbox").fill("zzzz")
   await expect(dialog.getByRole("status")).toHaveText("No matches for “zzzz”. Try a page name or a run ID.")
   // The list fits its results, so the panel shrinks to the empty message instead of keeping its full height.
-  expect((await dialog.boundingBox())!.height).toBeLessThan(size!.height)
+  await expect.poll(async () => (await dialog.boundingBox())?.height).toBeLessThan(size!.height)
   await page.keyboard.press("Escape")
   await app.getByRole("link", { name: "Overview", exact: true }).click()
   await event.click()

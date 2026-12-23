@@ -71,7 +71,7 @@ previewTest("a keyboard-selected log interval opens its trace on a narrow screen
   await buckets.first().press("End")
   await page.keyboard.press("Enter")
   await expect(histogram.getByRole("button", { name: "Clear range" })).toBeVisible()
-  expect(await results.locator("[data-record]").count()).toBeLessThan(count)
+  await expect.poll(() => results.locator("[data-record]").count()).toBeLessThan(count)
 
   await results.getByRole("link", { name: "Open trace" }).first().click()
   await expect(page.getByRole("complementary", { name: "Span inspector" })).toBeVisible()

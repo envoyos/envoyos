@@ -30,7 +30,7 @@ previewTest(
     // A retry queues a new run that links the failed one.
     await expect(properties).toContainText(/queued/i)
     await expect(properties.getByRole("link", { name: "Parent run" })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     await properties.getByRole("button", { name: "Back" }).click()
     await page.getByRole("button", { name: "Open navigation" }).click()
     await page.getByRole("link", { name: "Applications", exact: true }).click()
@@ -135,7 +135,7 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   await expect(page.locator("main [inert] a[href^=\"/workflows/\"]").first()).toHaveCSS("visibility", "hidden")
   await page.keyboard.press("Escape")
   await expect(cards.first()).toBeFocused()
-  expect(await cards.last().boundingBox()).toEqual(position)
+  await expect.poll(() => cards.last().boundingBox()).toEqual(position)
 })
 
 previewTest("machine attempts link to the run and preserve preview on reload", async ({ page }) => {

@@ -14,7 +14,7 @@ import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { SignalChart } from "../components/SignalChart.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
 import { Waterfall } from "../components/Waterfall.tsx"
-import { traceList } from "../model/listings.ts"
+import { traceList, traceSearchList } from "../model/listings.ts"
 import { type Signals, visibleRows } from "../model/signal.ts"
 
 /**
@@ -55,7 +55,7 @@ function TraceList({ traces }: { traces: Signals }) {
   return (
     <>
       <SignalChart signals={traces} traces range={range} select={setRange} />
-      <Collection listing={traceList} rows={traces.rows} range={range} clearRange={() => setRange(undefined)}>
+      <Collection listing={traceSearchList} rows={traces.rows} range={range} clearRange={() => setRange(undefined)}>
         {(rows) => <SignalRows kind="traces" rows={visibleRows(traces.rows, rows)} />}
       </Collection>
     </>

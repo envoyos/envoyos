@@ -31,6 +31,8 @@ export const logList: Listing<Row> = {
     "trace"
   ]),
   link: opens("logs"),
+  // Search filters the loaded page, and Core reads at most 100 rows a window.
+  placeholder: "Search the newest 100 entries",
   empty: {
     artwork: IllustrationLogs,
     title: "No logs in this time range",
@@ -63,3 +65,11 @@ export const traceList: Listing<Row> = {
     guidance: "Try a longer time range or choose another app."
   }
 }
+
+/**
+ * The trace search. Search filters the loaded page, and Core reads at most 100 traces a window.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const traceSearchList: Listing<Row> = { ...traceList, placeholder: "Search the newest 100 traces" }

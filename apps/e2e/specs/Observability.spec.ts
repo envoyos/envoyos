@@ -99,8 +99,11 @@ previewTest("shows trace and log times on the same clock", async ({ page }) => {
 
   await page.goto("/logs?preview=household")
   await expect(page.getByRole("table", { name: "Log entries" }).locator("time").first()).toHaveText(clock)
+  // Search filters only the loaded page, so the box says how far it reaches.
+  await expect(page.getByPlaceholder("Search the newest 100 entries")).toBeVisible()
 
   await page.goto("/traces?preview=household")
+  await expect(page.getByPlaceholder("Search the newest 100 traces")).toBeVisible()
   await page.locator("[data-record]").first().click()
   await expect(page.getByRole("region", { name: "Trace waterfall" }).locator("time").first()).toHaveText(clock)
 })

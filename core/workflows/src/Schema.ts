@@ -16,7 +16,6 @@ import type { BindingId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
-  bigint,
   boolean,
   index,
   integer,
@@ -139,7 +138,7 @@ export const runs = workflowSchema.table("runs", {
   binding: uuid().$type<BindingId>().references(() => bindings.id, { onDelete: "set null" }),
   // The application credential setting lets a report's `bindingId` name a vault credential in place of a slot binding.
   credential: uuid().$type<BindingId>().references(() => vault.id, { onDelete: "set null" }),
-  bindingRevision: bigint("binding_revision", { mode: "number" }),
+  bindingRevision: integer("binding_revision"),
   // No foreign key: a report names an app-owned resource and an image job names a storage object.
   target: uuid(),
   key: text().notNull(),

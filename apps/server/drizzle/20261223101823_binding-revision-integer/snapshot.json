@@ -1,0 +1,39 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "32980f99-378b-48a0-8e3f-3aca1aba2c88",
+  "prevIds": [
+    "ca401d2b-6a86-4de9-ba3a-8d5a4d0d81bf"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "workflows",
+        "runs",
+        "binding_revision"
+      ],
+      "writes": [
+        "s|colprop|workflows.runs.binding_revision.type",
+        "s|colprop|workflows.runs.binding_revision.default"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.runs.binding_revision"
+      ],
+      "sqlHash": "65dcdc0bd8ef9de8"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"workflows\",\"runs\",\"binding_revision\"]",
+      "set": {
+        "type": "integer"
+      }
+    }
+  ]
+}

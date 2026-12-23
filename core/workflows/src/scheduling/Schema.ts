@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { epochMillis, oneOf } from "@envoyos/database/Columns"
+import { durationMillis, epochMillis, oneOf } from "@envoyos/database/Columns"
 import type { Principal } from "@envoyos/protocol/Identity"
 import type { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { TimerStatus } from "@envoyos/sdk/Jobs"
@@ -28,7 +28,7 @@ export const schedules = workflowSchema.table(
     stableKey: text("stable_key"),
     jobVersion: integer("job_version"),
     declared: boolean().notNull().default(false),
-    expiresAfterMs: epochMillis("expires_after_ms"),
+    expiresAfterMs: durationMillis("expires_after_ms"),
     lastSkippedAt: epochMillis("last_skipped_at"),
     skipReason: text("skip_reason"),
     owner: text().notNull().$type<Principal>(),

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { byteCount, epochMillis, oneOf } from "@envoyos/database/Columns"
+import { byteCount, durationMillis, epochMillis, oneOf } from "@envoyos/database/Columns"
 import type { ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Job } from "@envoyos/sdk/Processing"
 import { sql } from "drizzle-orm"
@@ -227,7 +227,7 @@ export const collections = storage.table("collections", {
   id: uuid().notNull(),
   mediaTypes: text("media_types").array().notNull(),
   limitBytes: byteCount("limit_bytes").notNull(),
-  retentionMs: epochMillis("retention_ms").notNull()
+  retentionMs: durationMillis("retention_ms").notNull()
 }, (row) => [primaryKey({ columns: [row.app, row.owner, row.id] })])
 
 /**

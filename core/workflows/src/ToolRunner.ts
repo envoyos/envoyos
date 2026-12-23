@@ -61,8 +61,16 @@ const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
 
 const active: Array<typeof toolRunStatuses[number]> = ["ready", "pending", "running"]
 
+// Infrastructure failures retry on later ticks, but a step that keeps failing this way ends its run.
+const stepAttempts = 5
+
 const advance = Effect.fnUntraced(
-  function*(apps: ReadonlyArray<string>, flow: typeof flows.$inferSelect, run: typeof runs.$inferSelect) {
+  function*(
+    strikes: Map<string, number>,
+    apps: ReadonlyArray<string>,
+    flow: typeof flows.$inferSelect,
+    run: typeof runs.$inferSelect
+  ) {
     const db = yield* Database
     const actor = { apps, owner: flow.owner, trace: run.id, fresh: false }
     const step = flow.steps[run.step]
@@ -99,10 +107,14 @@ const advance = Effect.fnUntraced(
       return call.receipt
     }))
 
-    // Only the integration decides that a step failed. Infrastructure errors leave the run active for the next tick.
+    // The integration decides that a step failed. Infrastructure errors leave the run active for the next tick, until
+    // the step has failed that way `stepAttempts` times in a row.
     const failure = result._tag === "Failure" ? result.failure : undefined
-    if (failure && failure._tag !== "IntegrationError") {
-      return yield* Effect.logWarning("Tool flow step will retry", failure)
+    const attempt = (strikes.get(run.id) ?? 0) + 1
+    strikes.delete(run.id)
+    if (failure && failure._tag !== "IntegrationError" && attempt < stepAttempts) {
+      strikes.set(run.id, attempt)
+      return yield* Effect.logWarning("Tool flow step will retry", failure).pipe(Effect.annotateLogs({ attempt }))
     }
 
     const receipt = result._tag === "Success" ? result.success : null
@@ -115,7 +127,8 @@ const advance = Effect.fnUntraced(
       : "failed"
     const receipts = receipt ? [...run.receipts.slice(0, run.step), receipt.id] : run.receipts
     const reason = status === "failed"
-      ? receipt?.reason ?? receipt?.state ?? failure?.reason ?? "Unavailable"
+      ? receipt?.reason ?? receipt?.state ?? (failure?._tag === "IntegrationError" ? failure.reason : failure?._tag) ??
+        "Unavailable"
       : null
 
     yield* db.transaction((tx) => Effect.gen(function*() {
@@ -136,13 +149,7 @@ const advance = Effect.fnUntraced(
   }
 )
 
-/**
- * Resume the same provider key after restarts, concurrent polls and owner approval.
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<string>) {
+const tickPass = Effect.fn("ToolFlows.tick")(function*(strikes: Map<string, number>, apps: ReadonlyArray<string>) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
 
@@ -154,7 +161,7 @@ export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<st
 
   for (const { flow, run } of work) {
     const installed = flow.steps.map((step) => step.app).filter(Schema.is(Uuid))
-    yield* advance([...apps, ...installed], flow, run)
+    yield* advance(strikes, [...apps, ...installed], flow, run)
   }
 
   if (work.length === 50) return Scheduler.Outcome.Worked()
@@ -166,3 +173,13 @@ export const tick = Effect.fn("ToolFlows.tick")(function*(apps: ReadonlyArray<st
 
   return Scheduler.idleUntil(upcoming.next, ready ? now + 5000 : null)
 })
+
+/**
+ * Resume the same provider key after restarts, concurrent polls and owner approval. A step that fails on
+ * infrastructure retries on later passes, and its run fails after 5 such failures in a row. The returned pass keeps
+ * those counts, so run the same value on every pass.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tick = (apps: ReadonlyArray<string>) => tickPass(new Map(), apps)

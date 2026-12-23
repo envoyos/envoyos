@@ -1,9 +1,11 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
+import { vault } from "@envoyos/identity/Schema"
 import { disconnect as disconnectConnection } from "@envoyos/integrations/connections/Disconnect"
 import * as Sync from "@envoyos/integrations/Sync"
 import { pruneToolRuns } from "@envoyos/workflows/Retention"
+import { toolFlows } from "@envoyos/workflows/Schema"
 import * as Flows from "@envoyos/workflows/ToolFlows"
 import { tick as advanceFlows } from "@envoyos/workflows/ToolRunner"
 import { eq, sql } from "drizzle-orm"
@@ -102,6 +104,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Tool flows", (it) => {
         yield* advance
 
         assert.lengthOf((yield* current).runs, 1)
+      })
+    ))
+
+  it.effect("fails a run whose step keeps failing on infrastructure", () =>
+    withProviders((receiver) =>
+      Effect.gen(function*() {
+        const { owner } = receiver
+        const { flow, current, advance } = yield* eventFlow(receiver)
+        const db = yield* Database
+        const [saved] = yield* db.select({ credential: toolFlows.credential }).from(toolFlows)
+          .where(eq(toolFlows.id, flow.id))
+        // A sealed input that no longer opens fails before any integration sees the step.
+        yield* db.update(vault).set({ ciphertext: "unreadable" }).where(eq(vault.id, saved.credential))
+        yield* Flows.control(owner, { action: "run", key: randomUUID(), id: flow.id })
+
+        for (let pass = 0; pass < 4; pass++) yield* advance
+        assert.strictEqual((yield* current).runs[0]?.status, "ready")
+
+        yield* advance
+        assert.strictEqual((yield* current).runs[0]?.status, "failed")
       })
     ))
 

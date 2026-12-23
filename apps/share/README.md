@@ -1,29 +1,36 @@
 # Share
 
-Share opens links on the recipient's host. It shows the file, document, or upload destination the owner shared. Open a named invitation with **Sign in**, then return to the original tab to open the item.
+`@envoyos/share` is the page a recipient opens from a share link, on `share.<domain>`. It shows a file, a collection, a document or text, takes uploads to a drop link and sends comments when the owner allows them. The recipient needs no account. The package is private, and the edge serves its static build.
 
-A fixed document stays on the published version. A live document follows the owner’s edits. If the owner allows comments, **Send comment** sends your words with the version you reviewed. An edit can interrupt a submission. Check the new text and image previews before sending again.
+## How a link opens
 
-Share checks access when you return to the tab and every 30 seconds while it stays visible. If a check fails, **Retry access check** reuses your current session. Closing or leaving the page clears the preview. Opening the original link again can count as another use. Revoking access cannot recall a downloaded copy.
+The link's secret is the URL fragment. [client.tsx](src/client.tsx) takes it out of the address bar before anything renders and redeems it once through the same origin ([redeem.ts](src/features/share/atoms/redeem.ts)). A second redemption could spend another use of a limited link, so the page never retries it. Keep the fragment out of telemetry, logs and screenshots.
 
-Run `pnpm preview:share` at the repository root. Open the [sample link](http://localhost:4003/?preview) to exercise the recipient view without a real share.
+The session that redemption returns lasts 15 minutes without use, slides with each request and ends at most 12 hours after redemption or at the share's expiry. The page checks access every 30 seconds while it is visible and when the tab regains focus. It hides the content while the tab is hidden. Leaving or reloading the page ends access, and the recipient must open the link again. Revoking a share cannot recall a downloaded copy.
 
-[share.ts](src/features/share/share.ts) reads the link fragment and redeems it through the same origin. Keep the fragment out of telemetry and screenshots. The edge serves the static build in `dist/web`. The [sharing service](../../core/sharing/README.md) checks grants on the server.
+Comments and text uploads hold up to 4,096 characters. The server scans a dropped file only up to 16 MiB and refuses a larger one. [upload.ts](src/features/share/atoms/upload.ts) resumes a paused upload from its checkpoint.
 
-## Review a recipient journey
+The [sharing service](../../core/sharing/README.md) checks every grant on the server. When the edge starts, [Render.ts](../../scripts/web/Render.ts) fills the page's title and Open Graph tags from the installation's branding. They never name the shared item.
 
-1. Open the sample link in a new tab. Check the item name and available actions before opening a preview.
-2. Open the [sample collection](http://localhost:4003/?preview=collection) or [choose a file](http://localhost:4003/?preview=drop). In preview, downloads use sample text. Uploads and comments stay in the browser. Try **Pause upload** and **Resume upload** at phone width.
-3. On a disposable HTTPS installation, issue a real link and open it in a separate browser profile. Verify the allowed action, revoke the grant, and retry in a fresh session.
+## Code
 
-## Resume a transfer
+The app is one screen with no router. [ShareScreen.tsx](src/features/share/screens/ShareScreen.tsx) renders the state that [useShareState.ts](src/features/share/hooks/useShareState.ts) derives. [shareState.ts](src/features/share/model/shareState.ts) names each screen state. The [atoms](src/features/share/atoms) hold the requests, and [shareRuntime.ts](src/features/share/atoms/shareRuntime.ts) is the transport: same origin, no HTTP cache and no redirects.
 
-If the server no longer recognizes a saved upload, **Discard unfinished upload** clears the local checkpoint. This does not free a server reservation immediately.
+## Preview
 
-Drag one file onto the upload area or choose **browse files**. Check its name and size, then choose **Send file**. Keep the tab open. Pause during transfer, then resume with the same file. Discard releases the unfinished upload. Closing a tab, clearing site storage or losing the grant can prevent resumption. Wait for **File sent** before closing the page.
+```sh
+pnpm preview:share
+```
 
-If a read fails after opening a link, choose **Retry preview**. Share repeats the read with the current grant. Redeeming the original link again can use another allowance.
+Open [localhost:4003/?preview](http://localhost:4003/?preview). The scenarios are `file`, `document`, `drop` and `expired`, for example [?preview=drop](http://localhost:4003/?preview=drop). Press Ctrl+. or Cmd+. to open the preview panel and switch scenarios or simulate changes. The preview serves `ShareApi` inside the page from [src/preview](src/preview) and never calls a live service. Downloads use sample text, and uploads and comments stay in the browser.
 
-## Diagnose a link
+Preview opens only on `localhost` and `*.localhost`. Release builds leave the preview bundle out unless `WEB_PREVIEW=1`. For the real flow, issue a link on a disposable `pnpm dev` stack and open it in a separate browser profile.
 
-When the site opens without its item, check whether the sender copied the complete URL including the fragment. When redemption returns HTML, inspect the [edge configuration](../../infrastructure/portable/Caddyfile) for a static fallback catching the API request. Share only the response status and request ID when reporting a failure.
+## Test
+
+```sh
+pnpm exec vitest run apps/share/test
+pnpm test:browser Share.spec.ts
+```
+
+The unit tests run in the root `apps` Vitest project and cover the screen states, download names and the preview fixtures, routes and actions. [Share.spec.ts](../e2e/specs/Share.spec.ts) redeems a link and resumes an upload in the preview.

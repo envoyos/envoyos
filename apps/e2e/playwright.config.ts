@@ -16,8 +16,11 @@ export default defineConfig({
   // only bootstrap, so they start first and the parallel preview files fill the other workers around them.
   projects: [
     { name: "identity", testMatch: identity },
-    // The kit catalog needs no stack, so CI runs it in its own job.
-    { name: "kit", testMatch: kit },
+    // The kit catalog needs no stack, so CI runs it in its own job. One server serves every kit worker, and the
+    // teardown project stops it after the last kit test.
+    { name: "kit-server", testMatch: "KitServer.setup.ts", teardown: "kit-server-stop" },
+    { name: "kit-server-stop", testMatch: "KitServer.teardown.ts" },
+    { name: "kit", testMatch: kit, dependencies: ["kit-server"] },
     { name: "system", testIgnore: [identity, kit] }
   ]
 })

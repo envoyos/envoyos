@@ -1,25 +1,24 @@
 /**
- * Starts the UI kit catalog dev server for the specs that open it, so other spec runs never start it.
- *
- * @stability unstable
- * @since 0.0.1
+ * Starts the UI kit catalog dev server once per run for the `kit` project, and stops it after the last kit test.
+ * The `kit-server` setup project calls `start` and its teardown project calls `stop`, so no worker owns the server
+ * and a worker that ends early never takes it away from the others.
  */
-import { test as base } from "@playwright/test"
 import { spawn } from "node:child_process"
-import { stripVTControlCharacters } from "node:util"
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 
 import { environment } from "./Environment.ts"
 
-/**
- * Where the catalog dev server listens.
- *
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
+/** Where the catalog dev server listens. */
 export const kit = "http://localhost:4167"
 
 const ready = kit + "/controls.html"
+
+const results = join(import.meta.dirname, "..", "test-results")
+
+// The setup and teardown projects run in different workers, so the server's process group id passes through a file.
+const pidFile = join(results, "kit-server.pid")
+const logFile = join(results, "kit-server.log")
 
 async function reachable() {
   try {
@@ -30,47 +29,60 @@ async function reachable() {
 }
 
 /**
- * A test that has the catalog dev server running for its worker. A server left running from an earlier local run
- * serves the same pages, so outside CI the worker reuses it instead of starting another.
- *
- * @stability unstable
- * @category constructors
- * @since 0.0.1
+ * Starts the catalog and resolves once Vite listens. Outside CI a server left running from an earlier
+ * local run serves the same pages, so it is reused and left running.
  */
-export const test = base.extend<object, { kitServer: void }>({
-  // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
-  kitServer: [async ({}, use) => {
-    if (!environment.ci && await reachable()) return use()
+export async function start() {
+  if (!environment.ci && await reachable()) return
 
-    // Detached, so stopping the group also stops the Vite process that pnpm starts.
-    const server = spawn("pnpm", ["--filter", "@envoyos/uikit", "dev", "--port", "4167", "--strictPort"], {
-      detached: true,
-      stdio: ["ignore", "pipe", "pipe"]
+  mkdirSync(results, { recursive: true })
+  const log = openSync(logFile, "w")
+  // Detached, so the server outlives the setup worker and stopping the group stops it. The output goes to a file
+  // because the worker's pipes close when it ends.
+  const server = spawn(process.execPath, [join(import.meta.dirname, "KitCatalog.ts"), new URL(kit).port], {
+    cwd: join(import.meta.dirname, "..", "..", "uikit"),
+    detached: true,
+    stdio: ["ignore", log, log, "ipc"]
+  })
+  closeSync(log)
+  writeFileSync(pidFile, String(server.pid))
+
+  const listening = new Promise<void>((resolve, reject) => {
+    server.once("message", () => resolve())
+    server.once("exit", (code) => {
+      reject(new Error("The UI kit dev server exited with " + code + ":\n" + readFileSync(logFile, "utf8")))
     })
-    const output: Array<string> = []
-    await new Promise<void>((resolve, reject) => {
-      server.stdout.on("data", (chunk: Buffer) => {
-        output.push(chunk.toString())
-        if (stripVTControlCharacters(chunk.toString()).includes(kit)) resolve()
-      })
-      server.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()))
-      // Another worker may have taken the port first, and then its server serves this worker too.
-      server.on("exit", async (code) => {
-        if (await reachable()) return resolve()
+  })
 
-        reject(new Error("The UI kit dev server exited with " + code + ":\n" + output.join("")))
-      })
-    })
-    const stop = () => {
-      if (server.exitCode === null) process.kill(-server.pid!, "SIGTERM")
-    }
-    if (!await reachable()) {
-      stop()
-      throw new Error("The UI kit dev server does not serve " + ready + ":\n" + output.join(""))
-    }
-
-    await use()
-
+  try {
+    await listening
+  } catch (error) {
     stop()
-  }, { scope: "worker", auto: true, timeout: 90_000 }]
-})
+    throw error
+  }
+  server.removeAllListeners()
+  server.unref()
+
+  if (!await reachable()) {
+    stop()
+    throw new Error("The UI kit dev server does not serve " + ready + ":\n" + readFileSync(logFile, "utf8"))
+  }
+}
+
+/** Stops the catalog this run started. A reused local server has no pid file and keeps running. */
+export function stop() {
+  let pid: number
+  try {
+    pid = Number(readFileSync(pidFile, "utf8"))
+  } catch {
+    return
+  }
+  rmSync(pidFile, { force: true })
+
+  try {
+    process.kill(-pid, "SIGTERM")
+  } catch (error) {
+    // The group is already gone when the server exited on its own.
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+  }
+}

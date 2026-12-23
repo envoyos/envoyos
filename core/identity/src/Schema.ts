@@ -27,7 +27,12 @@ export const families = core.table("session_families", {
   kind: text({ enum: AccountKind.literals }).notNull(),
   verified: epochMillis().notNull(),
   expires: epochMillis("expires_at").notNull()
-}, (t) => [oneOf("session_families_kind", t.kind, AccountKind.literals)])
+}, (t) => [
+  // Every sign-in deletes the expired families, and a guest's revocation deletes the guest's.
+  index("session_families_expiry").on(t.expires),
+  index("session_families_subject").on(t.kind, t.subject),
+  oneOf("session_families_kind", t.kind, AccountKind.literals)
+])
 
 /**
  * Token digests bound to a host, application and session family.

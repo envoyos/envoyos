@@ -1,0 +1,157 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1e52129f-20ad-43f5-8145-555c44d1b425",
+  "prevIds": [
+    "97f9021a-d640-424c-a972-f1d868cbd103"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "session_families",
+        "session_families_expiry"
+      ],
+      "writes": [
+        "s|idx|core.session_families_expiry",
+        "n|idx|core.session_families_expiry",
+        "e|idx|core.session_families_expiry",
+        "n|rel|core.session_families_expiry"
+      ],
+      "reads": [
+        "n|tbl|core.session_families",
+        "n|sch|core",
+        "n|col|core.session_families.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "session_families",
+        "session_families_subject"
+      ],
+      "writes": [
+        "s|idx|core.session_families_subject",
+        "n|idx|core.session_families_subject",
+        "e|idx|core.session_families_subject",
+        "n|rel|core.session_families_subject"
+      ],
+      "reads": [
+        "n|tbl|core.session_families",
+        "n|sch|core",
+        "n|col|core.session_families.kind",
+        "n|col|core.session_families.subject"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "agents",
+        "definitions",
+        "agent_event"
+      ],
+      "writes": [
+        "s|idx|agents.agent_event",
+        "n|idx|agents.agent_event",
+        "e|idx|agents.agent_event",
+        "n|rel|agents.agent_event"
+      ],
+      "reads": [
+        "n|tbl|agents.definitions",
+        "n|sch|agents",
+        "n|col|agents.definitions.app"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "session_families",
+        "name": "session_families_expiry",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "session_families",
+        "name": "session_families_subject",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "subject",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "definitions",
+        "name": "agent_event",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "(\"policy\"->>'event')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"active\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

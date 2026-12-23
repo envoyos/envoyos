@@ -169,6 +169,10 @@ export const runs = workflowSchema.table("runs", {
   index("runs_credential").on(r.credential),
   index("runs_active").on(r.app, r.status, r.due).where(sql`${r.status} NOT IN (${finished})`),
   index("runs_finished").on(r.updated).where(sql`${r.status} IN (${finished})`),
+  // Home's recent runs read the newest runs of every app, scanning this backward.
+  index("runs_recent").on(r.updated, r.id),
+  // Console counts each event link's deliveries from the runs its events started.
+  index("runs_event_proof").on(r.app, r.status).where(sql`${r.checkpoint}->>'_tag' = 'EventProof'`),
   oneOf("runs_environment", r.environment, runEnvironments),
   oneOf("runs_status", r.status, JobStatus.literals)
 ])
@@ -221,7 +225,12 @@ export const approvals = workflowSchema.table("approvals", {
   expires: epochMillis().notNull(),
   decision: text({ enum: approvalDecisions }),
   decided: epochMillis()
-}, (r) => [unique().on(r.run, r.generation), oneOf("approvals_decision", r.decision, approvalDecisions)])
+}, (r) => [
+  unique().on(r.run, r.generation),
+  // Home lists the approvals still waiting for an approver.
+  index("approvals_open").on(r.approver, r.expires).where(sql`${r.decision} IS NULL`),
+  oneOf("approvals_decision", r.decision, approvalDecisions)
+])
 
 /**
  * Ordered progress and compensation records for each run.

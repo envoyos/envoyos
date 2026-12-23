@@ -85,6 +85,8 @@ export const definitions = agents.table("definitions", {
   primaryKey({ columns: [table.id, table.revision] }),
   index("agent_owner").on(table.owner, table.app, table.active),
   index("agent_wake").on(table.next),
+  // Every published event looks up the active agents of its app that wait for its name.
+  index("agent_event").on(table.app, sql`(${table.policy}->>'event')`).where(sql`${table.active}`),
   oneOf("definitions_environment", table.environment, Environment.literals)
 ])
 

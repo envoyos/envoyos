@@ -72,7 +72,9 @@ export const outbox = events.table(
   },
   (t) => [
     index("event_resource").on(t.app, t.resource, t.resourceId, t.revision),
-    index("event_page").on(t.occurred, t.id)
+    index("event_page").on(t.occurred, t.id),
+    // Catch-up, tool flows and event history read one topic of one app in order.
+    index("event_topic").on(t.app, t.name, t.version, t.occurred, t.id)
   ]
 )
 

@@ -1,0 +1,88 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b08042da-7fe4-46ec-b346-0718843368b0",
+  "prevIds": [
+    "b83d74c8-198e-42d0-8bb0-640aeb69edac"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "outbox",
+        "event_topic"
+      ],
+      "writes": [
+        "s|idx|events.event_topic",
+        "n|idx|events.event_topic",
+        "e|idx|events.event_topic",
+        "n|rel|events.event_topic"
+      ],
+      "reads": [
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.outbox.app",
+        "n|col|events.outbox.name",
+        "n|col|events.outbox.version",
+        "n|col|events.outbox.occurred",
+        "n|col|events.outbox.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "event_topic",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "version",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "occurred",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

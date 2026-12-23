@@ -181,7 +181,8 @@ export const installedOf = (
     nameSource: app.slug === "library" ? "operator" : "publisher",
     origin: "https://" + app.slug + ".example.com",
     version: "1.0.0",
-    publisher: app.publisher,
+    // The server sends the publisher key's SHA-256 fingerprint, never a name.
+    publisher: digestOf(app.publisher),
     status: app.status,
     revision: 2,
     grants,

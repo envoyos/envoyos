@@ -59,7 +59,7 @@ export interface ShareView {
   readonly concealed: boolean
 }
 
-type Action = "download" | "text" | "comment" | "discard" | "empty"
+type Action = "download" | "text" | "comment" | "discard" | "empty" | "blank"
 
 const notices = {
   download: ["Preparing download…", undefined, "Couldn’t download the text. Check your connection and try again."],
@@ -192,6 +192,8 @@ export function useShareState(fragment: string): ShareView & { readonly actions:
 
   const latest = action === "empty"
     ? "Write a comment before sending."
+    : action === "blank"
+    ? "Write a message before sending."
     : action === "download"
     ? notice(download, notices.download)
     : action === "text"
@@ -211,6 +213,11 @@ export function useShareState(fragment: string): ShareView & { readonly actions:
       runDownload()
     },
     sendText: (content) => {
+      if (!content.trim()) {
+        setAction("blank")
+        return Promise.resolve(false)
+      }
+
       setAction("text")
       return runText(content).then(resolved)
     },

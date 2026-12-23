@@ -113,6 +113,7 @@ export function ShareScreen({ state, notice, busy, concealed, upload, actions, l
             {composer && (
               <Composer
                 mode="upload"
+                focus={!reader}
                 value={text}
                 onChange={setText}
                 onSubmit={() => void actions.sendText(text).then((sent) => sent && setText(""))}

@@ -15,8 +15,9 @@ const limit = 4096
  * A message or comment form for the recipient.
  * @internal
  */
-export function Composer({ mode, value, onChange, onSubmit }: {
+export function Composer({ mode, focus = true, value, onChange, onSubmit }: {
   mode: "comment" | "upload"
+  focus?: boolean
   value: string
   onChange: (value: string) => void
   onSubmit: () => void
@@ -26,7 +27,9 @@ export function Composer({ mode, value, onChange, onSubmit }: {
   const comment = mode === "comment"
   const field = comment ? "feedback" : "content"
 
-  useEffect(() => heading.current?.focus(), [])
+  useEffect(() => {
+    if (focus) heading.current?.focus()
+  }, [focus])
 
   return (
     <form
@@ -61,7 +64,7 @@ export function Composer({ mode, value, onChange, onSubmit }: {
         <span className="text-xs text-fg-muted tabular-nums">
           {format.number(value.length)} of {format.number(limit)} characters
         </span>
-        <Button type="submit" shape="rounded" size="lg" disabled={!value.length}>
+        <Button type="submit" shape="rounded" size="lg" disabled={!value.trim()}>
           <Send />
           {comment ? "Send comment" : "Send text"}
         </Button>

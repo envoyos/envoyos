@@ -65,8 +65,8 @@ export const mcp = Command.make("mcp").pipe(Command.withSubcommands([
   Command.make("clients", {}, () => asOwner(Mcp.list)),
   Command.make("grants", {}, () => asOwner((owner) => Mcp.grants(owner))),
   Command.make("tools", { id }, ({ id }) => asOwner((owner, apps) => Mcp.tools(owner, apps, id))),
-  Command.make("sessions", {}, () => asOwner(Mcp.sessions)),
-  Command.make("history", {}, () => asOwner(Mcp.history))
+  Command.make("sessions", {}, () => asOwner((owner) => Mcp.sessions(owner))),
+  Command.make("history", {}, () => asOwner((owner) => Mcp.history(owner)))
 ]))
 
 /**

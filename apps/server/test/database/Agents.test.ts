@@ -20,6 +20,7 @@ import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { connections } from "@envoyos/integrations/Schema"
 import type { Definition } from "@envoyos/protocol/Agents"
+import { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Deferred, Effect, Fiber, Layer } from "effect"
@@ -248,7 +249,7 @@ const triggered = Effect.fnUntraced(function*(fixture: Receiver) {
   const disconnect = (state: "active" | "disconnected") =>
     db.update(connections).set({ state }).where(eq(connections.id, setup.connection.id))
   const history = (agent: typeof retried.id) =>
-    Effect.map(Runs.history(owner), (runs) => runs.filter((run) => run.agent === agent))
+    Effect.map(Runs.history(owner), ({ items }) => items.filter((run) => run.agent === agent))
 
   return { ...setup, db, automatic, scheduled, other, retried, created, updated, waiting, disconnect, history }
 })
@@ -321,6 +322,36 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       })
 
       yield* Runs.inspect(owner, id, "beta").pipe(expectFailure({ _tag: "IntegrationError", reason: "Missing" }))
+    })))
+
+  it.effect("pages the run history 100 at a time, newest first", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const db = yield* Database
+      const { agent } = yield* connected(fixture)
+      const first = yield* Runs.submit(owner, "alpha", agent.id, {
+        task: "Schedule",
+        key: randomUUID(),
+        revision: agent.revision
+      })
+      const [row] = yield* db.select().from(runs).where(eq(runs.id, first.id))
+
+      yield* db.insert(runs).values(Array.from({ length: 149 }, (_, index) => ({
+        ...row,
+        id: AgentRunId.make(randomUUID()),
+        key: randomUUID(),
+        created: row.created + index + 1
+      })))
+      const page = yield* Runs.history(owner)
+      const rest = yield* Runs.history(owner, undefined, AgentRunId.make(page.next ?? ""))
+
+      assert.lengthOf(page.items, 100)
+      assert.lengthOf(rest.items, 50)
+      assert.isNull(rest.next)
+      assert.strictEqual(rest.items.at(-1)?.id, first.id)
+      yield* Runs.history(owner, undefined, AgentRunId.make(randomUUID())).pipe(
+        expectFailure({ _tag: "IntegrationError", reason: "Missing" })
+      )
     })))
 
   it.effect("holds a proposed tool call for approval with the model's input", () =>
@@ -534,7 +565,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         yield* TestClock.adjust("1 second")
         yield* tick(owner.apps)
 
-        const history = yield* Runs.history(owner)
+        const history = (yield* Runs.history(owner)).items
         const row = history.find((item) => item.agent === root.id)
 
         assert.isDefined(row)
@@ -632,7 +663,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         yield* tick(owner.apps)
         yield* tick(owner.apps)
 
-        const [run] = yield* Runs.history(owner)
+        const [run] = (yield* Runs.history(owner)).items
 
         assert.lengthOf(prompts, 1)
         assert.include(prompts[0], "private-marker")

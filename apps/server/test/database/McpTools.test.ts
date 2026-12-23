@@ -74,7 +74,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
           ])
           assert.strictEqual((yield* client.listPrompts())[0]?.name, "summarize")
           assert.strictEqual((yield* client.listResources())[0]?.uri, "workspace://reports")
-          assert.lengthOf(yield* Clients.sessions(scenario.owner.owner), 1)
+          assert.lengthOf((yield* Clients.sessions(scenario.owner.owner)).items, 1)
         }))
     ))
 
@@ -152,7 +152,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
           )
 
           assert.isTrue(lost.isError)
-          const states = (yield* Clients.history(scenario.owner.owner))
+          const states = (yield* Clients.history(scenario.owner.owner)).items
             .filter((row) => row.operation === "workspace.program").map((row) => row.state)
           assert.deepEqual(states, ["failed"])
         }))
@@ -220,7 +220,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
           assert.strictEqual(crossAccount.isError, true)
           assert.deepStrictEqual(forbidden.content, crossAccount.content)
           assert.deepStrictEqual(forbidden.content, [{ type: "text", text: "Operation unavailable" }])
-          assert.lengthOf((yield* Clients.history(scenario.owner.owner)).filter((row) => row.state === "denied"), 2)
+          assert.lengthOf(
+            (yield* Clients.history(scenario.owner.owner)).items.filter((row) => row.state === "denied"),
+            2
+          )
           assert.deepEqual(scenario.reports, ["11"])
         }))
     ))
@@ -245,9 +248,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
           assert.strictEqual(limited.isError, true)
           assert.deepStrictEqual(limited.content, [{ type: "text", text: "Rate limited. Retry after 86400 seconds." }])
           assert.deepEqual(
-            (yield* Clients.history(scenario.owner.owner)).filter((row) => row.operation === operation).map((row) =>
-              row.state
-            ),
+            (yield* Clients.history(scenario.owner.owner)).items.filter((row) => row.operation === operation).map((
+              row
+            ) => row.state),
             ["failed"]
           )
           assert.deepEqual(scenario.reports, ["11"])

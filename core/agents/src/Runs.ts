@@ -9,7 +9,7 @@ import { audit } from "@envoyos/identity/Contract"
 import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { cancelRuns } from "@envoyos/workflows/Installed"
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { controls, definitions, type Run, runs, steps } from "./Schema.ts"
@@ -73,23 +73,39 @@ const summary = (row: Run) => ({
   expires: row.expires
 })
 
+const pageSize = 100
+
 /**
- * Recent status includes receipt IDs for the existing approval review flow.
+ * Up to 100 runs older than `before`, newest first, with the receipt IDs the approval review reads. `next` is the
+ * cursor for the following page, or `null` on the last page. A cursor the caller cannot see fails with `Missing`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const history = Effect.fn("Agents.history")(function*(principal: Principal, app?: string) {
+export const history = Effect.fn("Agents.history")(function*(principal: Principal, app?: string, before?: AgentRunId) {
   const db = yield* Database
   const environment = yield* deployment
-  const rows = yield* db.select().from(runs).where(and(
+  const scope = and(
     eq(runs.owner, principal.owner),
     eq(runs.environment, environment),
     inArray(runs.app, visible(principal, app))
-  )).orderBy(desc(runs.created), runs.id).limit(100)
+  )
+  const [cursor] = before
+    ? yield* db.select({ id: runs.id, created: runs.created }).from(runs).where(and(scope, eq(runs.id, before)))
+    : []
 
-  return rows.map(summary)
+  if (before && !cursor) return yield* reject("Missing")
+
+  const rows = yield* db.select().from(runs).where(and(
+    scope,
+    cursor
+      ? or(lt(runs.created, cursor.created), and(eq(runs.created, cursor.created), lt(runs.id, cursor.id)))
+      : undefined
+  )).orderBy(desc(runs.created), desc(runs.id)).limit(pageSize + 1)
+  const items = rows.slice(0, pageSize).map(summary)
+
+  return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
 })
 
 /**

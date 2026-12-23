@@ -16,7 +16,7 @@ import { resolve } from "@envoyos/integrations/Bindings"
 import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, lt, or } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -187,16 +187,42 @@ export const list = Effect.fn("Mcp.list")(function*(owner: OwnerId) {
   return rows.map(summary)
 })
 
+const pageSize = 100
+
+// Rows strictly older than the cursor row, newest first by start time and then by id.
+const olderThan = (
+  table: typeof Tables.sessions | typeof Tables.invocations,
+  cursor: { readonly id: string; readonly started: number } | undefined
+) =>
+  cursor
+    ? or(lt(table.started, cursor.started), and(eq(table.started, cursor.started), lt(table.id, cursor.id)))
+    : undefined
+
+const page = <A extends { readonly id: string }>(rows: ReadonlyArray<A>) => {
+  const items = rows.slice(0, pageSize)
+
+  return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
+}
+
 /**
- * Lists the latest 100 session management IDs, never transport session handles.
+ * Lists up to 100 session management IDs older than `before`, newest first, never transport session handles. A
+ * cursor that is not one of the owner's sessions fails with `Missing`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const sessions = Effect.fn("Mcp.sessions")(function*(owner: OwnerId) {
+export const sessions = Effect.fn("Mcp.sessions")(function*(owner: OwnerId, before?: string) {
   const db = yield* Database
   const { sessions, clients } = Tables
+  const [cursor] = before
+    ? yield* db.select({ id: sessions.id, started: sessions.started }).from(sessions)
+      .innerJoin(clients, eq(clients.id, sessions.client))
+      .where(and(eq(clients.owner, owner), eq(sessions.id, before)))
+    : []
+
+  if (before && !cursor) return yield* reject("Missing")
+
   const rows = yield* db.select({
     id: sessions.id,
     client: sessions.client,
@@ -205,26 +231,37 @@ export const sessions = Effect.fn("Mcp.sessions")(function*(owner: OwnerId) {
     closed: sessions.closed
   })
     .from(sessions).innerJoin(clients, eq(clients.id, sessions.client))
-    .where(eq(clients.owner, owner)).orderBy(desc(sessions.started)).limit(100)
+    .where(and(eq(clients.owner, owner), olderThan(sessions, cursor)))
+    .orderBy(desc(sessions.started), desc(sessions.id)).limit(pageSize + 1)
 
-  return rows
+  return page(rows)
 })
 
 /**
- * Reads the latest 100 dispositions across the owner's clients.
+ * Reads up to 100 dispositions older than `before` across the owner's clients, newest first. A cursor that is not
+ * one of the owner's invocations fails with `Missing`.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const history = Effect.fn("Mcp.history")(function*(owner: OwnerId) {
+export const history = Effect.fn("Mcp.history")(function*(owner: OwnerId, before?: string) {
   const db = yield* Database
   const { invocations, clients } = Tables
+  const [cursor] = before
+    ? yield* db.select({ id: invocations.id, started: invocations.started }).from(invocations)
+      .innerJoin(clients, eq(clients.id, invocations.client))
+      .where(and(eq(clients.owner, owner), eq(invocations.id, before)))
+    : []
+
+  if (before && !cursor) return yield* reject("Missing")
+
   const rows = yield* db.select({ activity: invocations }).from(invocations)
     .innerJoin(clients, eq(clients.id, invocations.client))
-    .where(eq(clients.owner, owner)).orderBy(desc(invocations.started)).limit(100)
+    .where(and(eq(clients.owner, owner), olderThan(invocations, cursor)))
+    .orderBy(desc(invocations.started), desc(invocations.id)).limit(pageSize + 1)
 
-  return rows.map((row) => row.activity)
+  return page(rows.map((row) => row.activity))
 })
 
 /**

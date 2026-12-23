@@ -98,10 +98,10 @@ export const mcpRoutes = (config: ServerConfig) => {
       return callback(yield* db.transaction((tx) => pending(tx, audience(config), payload.request, true)))
     })),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),
-    sessions: () => owner((actor) => Clients.sessions(actor.owner)),
+    sessions: ({ query }) => owner((actor) => Clients.sessions(actor.owner, query.before)),
     close: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "session")),
     grants: () => owner((actor) => Clients.grants(actor.owner)),
-    history: () => owner((actor) => Clients.history(actor.owner))
+    history: ({ query }) => owner((actor) => Clients.history(actor.owner, query.before))
   }))
 
   return { group: mcp, layer }

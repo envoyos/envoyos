@@ -57,26 +57,26 @@ export const mcpGrantsAtom = EnvoyosApiClient.query("mcp", "grants", {
 })
 
 /**
- * Open and closed MCP sessions.
+ * The newest 100 open and closed MCP sessions. The server pages older ones with a cursor.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const mcpSessionsAtom = EnvoyosApiClient.query("mcp", "sessions", {
-  reactivityKeys: keys.sessions,
-  timeToLive: "1 minute"
-})
+export const mcpSessionsAtom = Atom.mapResult(
+  EnvoyosApiClient.query("mcp", "sessions", { query: {}, reactivityKeys: keys.sessions, timeToLive: "1 minute" }),
+  (page) => page.items
+)
 
 /**
- * Recent MCP tool invocations.
+ * The newest 100 MCP tool invocations. The server pages older ones with a cursor.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
-  reactivityKeys: keys.history,
-  timeToLive: "1 minute"
-})
+export const mcpHistoryAtom = Atom.mapResult(
+  EnvoyosApiClient.query("mcp", "history", { query: {}, reactivityKeys: keys.history, timeToLive: "1 minute" }),
+  (page) => page.items
+)
 
 /**
  * One pending client authorization request. It is read once per consent screen and never cached.

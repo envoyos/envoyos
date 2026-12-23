@@ -38,15 +38,19 @@ export const agentSetupAtom = EnvoyosApiClient.query("agents", "setup", {
 })
 
 /**
- * Agent runs, newest first.
+ * The newest 100 agent runs, newest first. The server pages older runs with a cursor.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const agentRunsAtom = EnvoyosApiClient.query("agents", "history", {
-  reactivityKeys: queryKeys.agents.list,
-  timeToLive: "1 minute"
-})
+export const agentRunsAtom = Atom.mapResult(
+  EnvoyosApiClient.query("agents", "history", {
+    query: {},
+    reactivityKeys: queryKeys.agents.list,
+    timeToLive: "1 minute"
+  }),
+  (page) => page.items
+)
 
 /**
  * One agent run with its steps, by the ID in the URL. An ID that is not a run ID fails with `Missing`.

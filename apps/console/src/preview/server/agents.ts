@@ -17,7 +17,17 @@ import { cancelAgentRun, configureAgent, revokeAgent, stopAgents } from "../acti
 import { nextId } from "../actions/intelligence.ts"
 import { shownLink } from "../world/links.ts"
 import type { World } from "../world/World.ts"
+import { cursorPage } from "./cursorPage.ts"
 import { written } from "./written.ts"
+
+// The server pages agent runs 100 at a time, newest first, without their steps and answers.
+const historyPage = (world: World, before?: string) =>
+  cursorPage(
+    world.intelligence.agents.runs.map(({ steps: _, answer: __, ...run }) => run),
+    before,
+    100,
+    (run) => run.id
+  )
 
 const world = Store.read<World>()
 
@@ -78,7 +88,7 @@ export const agentsFixtures = {
       }),
     // The server lists active definitions only; a revoked agent keeps its runs but leaves the list.
     list: (world) => world.intelligence.agents.list.filter((agent) => agent.definition !== undefined),
-    history: (world) => world.intelligence.agents.runs.map(({ steps: _, answer: __, ...run }) => run)
+    history: (world) => historyPage(world)
   }
 } satisfies Testing.Fixtures<typeof agents, World>
 
@@ -114,7 +124,7 @@ export const agentsGroup = HttpApiBuilder.group(EnvoyosApi, "agents", (handlers)
 
       return payload
     }),
-    history: () => Effect.map(world, read.history),
+    history: ({ query }) => Effect.map(world, (current) => historyPage(current, query.before)),
     inspect: Effect.fnUntraced(function*({ params }) {
       const run = (yield* world).intelligence.agents.runs.find((item) => item.id === params.id)
       if (!run) return yield* new Missing({})

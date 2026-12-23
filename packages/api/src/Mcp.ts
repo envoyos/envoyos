@@ -11,7 +11,7 @@ import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors } from "./Contract.ts"
+import { cursorPage, operationErrors } from "./Contract.ts"
 import { FreshSignIn, OwnerSession } from "./Security.ts"
 
 const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
@@ -98,16 +98,18 @@ export const mcp = HttpApiGroup.make("mcp").add(
     error,
     success: Schema.Array(McpGrant)
   }).annotate(OpenApi.Summary, "List MCP grants"),
-  HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(Session) }).annotate(
-    OpenApi.Summary,
-    "List MCP sessions"
-  ),
+  HttpApiEndpoint.get("sessions", "/system/mcp/sessions", {
+    error,
+    query: { before: Schema.optionalKey(Uuid) },
+    success: cursorPage(Session)
+  }).annotate(OpenApi.Summary, "List MCP sessions, 100 per page, newest first"),
   HttpApiEndpoint.post("close", "/system/mcp/sessions/:id/close", { error, params, success }).annotate(
     OpenApi.Summary,
     "Close an MCP session"
   ),
-  HttpApiEndpoint.get("history", "/system/mcp/invocations", { error, success: Schema.Array(Activity) }).annotate(
-    OpenApi.Summary,
-    "List MCP invocations"
-  )
+  HttpApiEndpoint.get("history", "/system/mcp/invocations", {
+    error,
+    query: { before: Schema.optionalKey(Uuid) },
+    success: cursorPage(Activity)
+  }).annotate(OpenApi.Summary, "List MCP invocations, 100 per page, newest first")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")

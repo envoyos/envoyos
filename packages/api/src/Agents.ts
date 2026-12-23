@@ -11,7 +11,7 @@ import { AgentId, AgentRunId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { operationErrors } from "./Contract.ts"
+import { cursorPage, operationErrors } from "./Contract.ts"
 import { OwnerSession, Surface } from "./Security.ts"
 
 const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
@@ -61,7 +61,8 @@ const step = Schema.Struct({
  */
 export const AgentRun = Schema.Struct(summary)
 
-const history = Schema.Array(AgentRun)
+const history = cursorPage(AgentRun)
+const historyQuery = { before: Schema.optionalKey(AgentRunId) }
 
 /**
  * One agent run with its steps and final answer.
@@ -160,9 +161,9 @@ export const agents = HttpApiGroup.make("agents").add(
     OpenApi.Summary,
     "Pause or resume agents for all apps or one app"
   ),
-  HttpApiEndpoint.get("history", "/system/agents/runs", { error, success: history }).annotate(
+  HttpApiEndpoint.get("history", "/system/agents/runs", { error, query: historyQuery, success: history }).annotate(
     OpenApi.Summary,
-    "List agent runs"
+    "List agent runs, 100 per page, newest first"
   ),
   HttpApiEndpoint.get("inspect", "/system/agents/runs/:id", { error, params: runParams, success: detail }).annotate(
     OpenApi.Summary,
@@ -191,9 +192,9 @@ export const forApplication = <const App extends string>(app: App) =>
     ),
     HttpApiEndpoint.post("run", "/agents/:id/run", { error, params, payload: Agents.AgentSubmission, success: receipt })
       .annotate(OpenApi.Summary, "Run one of the app's agents"),
-    HttpApiEndpoint.get("history", "/agents/runs", { error, success: history }).annotate(
+    HttpApiEndpoint.get("history", "/agents/runs", { error, query: historyQuery, success: history }).annotate(
       OpenApi.Summary,
-      "List the app's agent runs"
+      "List the app's agent runs, 100 per page, newest first"
     ),
     HttpApiEndpoint.get("inspect", "/agents/runs/:id", { error, params: runParams, success: detail }).annotate(
       OpenApi.Summary,

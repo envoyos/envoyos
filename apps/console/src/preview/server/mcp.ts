@@ -16,6 +16,11 @@ import { HttpApiBuilder } from "effect/http-api"
 import { addMcpClient, closeMcpSession, denyMcpConsent, removeMcpClient } from "../actions/agents.ts"
 import { nextId } from "../actions/intelligence.ts"
 import type { World } from "../world/World.ts"
+import { cursorPage } from "./cursorPage.ts"
+
+// The server pages sessions and invocations 100 at a time, newest first.
+const byId = <A extends { readonly id: string }>(rows: ReadonlyArray<A>, before?: string) =>
+  cursorPage(rows, before, 100, (row) => row.id)
 
 const world = Store.read<World>()
 
@@ -31,8 +36,8 @@ export const mcpFixtures = {
     catalogue: (world) => world.intelligence.mcp.catalogue,
     clients: (world) => world.intelligence.mcp.clients,
     grants: (world) => world.intelligence.mcp.grants,
-    sessions: (world) => world.intelligence.mcp.sessions,
-    history: (world) => world.intelligence.mcp.history
+    sessions: (world) => byId(world.intelligence.mcp.sessions),
+    history: (world) => byId(world.intelligence.mcp.history)
   }
 } satisfies Testing.Fixtures<typeof mcp, World>
 
@@ -84,11 +89,11 @@ export const mcpGroup = HttpApiBuilder.group(EnvoyosApi, "mcp", (handlers) =>
       return { id: params.id }
     }),
     grants: () => Effect.map(world, read.grants),
-    sessions: () => Effect.map(world, read.sessions),
+    sessions: ({ query }) => Effect.map(world, (current) => byId(current.intelligence.mcp.sessions, query.before)),
     close: Effect.fnUntraced(function*({ params }) {
       yield* Store.act(closeMcpSession, params.id)
 
       return { id: params.id }
     }),
-    history: () => Effect.map(world, read.history)
+    history: ({ query }) => Effect.map(world, (current) => byId(current.intelligence.mcp.history, query.before))
   }))

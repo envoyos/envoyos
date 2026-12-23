@@ -5,7 +5,7 @@ import { Database } from "@envoyos/database/Database"
 import { vault } from "@envoyos/identity/Schema"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import * as Clients from "@envoyos/mcp/Clients"
-import { clients, grants, invocations, refreshTokens } from "@envoyos/mcp/Schema"
+import { clients, grants, invocations, refreshTokens, sessions } from "@envoyos/mcp/Schema"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
@@ -37,6 +37,54 @@ const unauthorized = (url: string, token: string) =>
   )
 
 layer(Postgres.layer, { timeout: "90 seconds" })("MCP clients", (it) => {
+  it.effect("pages sessions and invocations 100 at a time, newest first", () =>
+    Effect.flatMap(Postgres, ({ runtime }) =>
+      Effect.gen(function*() {
+        const db = yield* Database
+        const owner = OwnerId.make(randomUUID())
+        const [client] = yield* db.insert(clients).values({
+          owner,
+          name: "Reports",
+          scopes: [{ app: "alpha", prompts: false, resources: false }],
+          discovery: "direct",
+          audience,
+          clientId: "envoyos-desktop",
+          redirect: "http://127.0.0.1:9123/callback",
+          ongoing: false,
+          challenge: sha256Base64Url(opaqueToken()),
+          created: 0,
+          expires: Date.UTC(2100, 0, 1),
+          window: 0
+        }).returning()
+
+        yield* db.insert(sessions).values(Array.from({ length: 150 }, (_, index) => ({
+          digest: randomUUID(),
+          client: client.id,
+          started: index,
+          expires: Date.UTC(2100, 0, 1)
+        })))
+        yield* db.insert(invocations).values(Array.from({ length: 150 }, (_, index) => ({
+          client: client.id,
+          operation: "access",
+          state: "allowed",
+          trace: "",
+          started: index
+        })))
+
+        const sessionPage = yield* Clients.sessions(owner)
+        const sessionRest = yield* Clients.sessions(owner, sessionPage.next ?? "")
+        const historyPage = yield* Clients.history(owner)
+        const historyRest = yield* Clients.history(owner, historyPage.next ?? "")
+
+        for (const [page, rest] of [[sessionPage, sessionRest], [historyPage, historyRest]] as const) {
+          assert.deepStrictEqual([page.items.length, rest.items.length, rest.next], [100, 50, null])
+          assert.deepStrictEqual([page.items[0]?.started, rest.items.at(-1)?.started], [149, 0])
+        }
+        yield* Clients.sessions(OwnerId.make(randomUUID()), sessionPage.next ?? "").pipe(
+          expectFailure({ _tag: "IntegrationError", reason: "Missing" })
+        )
+      }).pipe(Effect.provide(runtime))))
+
   it.effect("renews access in the same session and rejects the replaced access token", () =>
     withReports((scenario) =>
       asReportsClient(scenario, (issued, access) =>
@@ -51,7 +99,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP clients", (it) => {
           access.token = renewed.access_token
 
           assert.include(JSON.stringify(yield* client.readResource({ uri })), "11")
-          assert.lengthOf(yield* Clients.sessions(scenario.owner.owner), 1)
+          assert.lengthOf((yield* Clients.sessions(scenario.owner.owner)).items, 1)
           assert.strictEqual(yield* unauthorized(scenario.url, issued.token), 401)
         }))
     ))
@@ -74,7 +122,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP clients", (it) => {
           )
           assert.containsSubset(revoked.reason, { _tag: "HttpError", status: 401 })
           assert.isTrue(
-            (yield* Clients.history(scenario.owner.owner)).some((item) =>
+            (yield* Clients.history(scenario.owner.owner)).items.some((item) =>
               item.operation === "access" && item.state === "denied"
             )
           )

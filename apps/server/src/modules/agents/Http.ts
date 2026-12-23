@@ -81,7 +81,7 @@ export const agentRoutes = (apps: ReadonlyArray<string>) => {
     configure: ({ payload }) => owner((actor) => Definitions.save(actor, payload)),
     revoke: ({ params, payload }) => owner((actor) => Definitions.revoke(actor, params.id, payload.revision)),
     stop: ({ payload }) => owner((actor) => Runs.stop(actor, payload.paused, payload.app)),
-    history: () => owner((actor) => Runs.history(actor)),
+    history: ({ query }) => owner((actor) => Runs.history(actor, undefined, query.before)),
     inspect: ({ params }) => owner((actor) => Runs.inspect(actor, params.id)),
     cancel: ({ params }) => owner((actor) => Runs.cancel(actor, params.id))
   }))
@@ -105,7 +105,7 @@ export const applicationAgents = (apps: ReadonlyArray<string>, app: string) => {
     (handlers) => handlers.handleAll({
       list: () => owner((actor) => Runs.list(actor, app)),
       run: ({ params, payload }) => owner((actor) => Runs.submit(actor, app, params.id, payload)),
-      history: () => owner((actor) => Runs.history(actor, app)),
+      history: ({ query }) => owner((actor) => Runs.history(actor, app, query.before)),
       inspect: ({ params }) => owner((actor) => Runs.inspect(actor, params.id, app)),
       cancel: ({ params }) => owner((actor) => Runs.cancel(actor, params.id, app))
     })

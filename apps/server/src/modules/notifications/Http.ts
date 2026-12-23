@@ -9,17 +9,17 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { RequestContext } from "@envoyos/identity/Contract"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
+import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
 import { save } from "@envoyos/notifications/Preferences"
 import { preferences } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
-import { Clock, Effect, Option } from "effect"
+import { Clock, Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { PushSettings } from "../../config/PushSettings.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
 
@@ -121,12 +121,12 @@ export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
     group.identifier,
     (handlers) =>
       handlers.handleAll({
+        // Only a server holding all three VAPID settings can sign a push, so only it hands out the public key.
         key: () =>
-          Effect.flatMap(PushSettings, ({ publicKey }) =>
-            Option.match(publicKey, {
-              onNone: () => Effect.fail(new Unavailable()),
-              onSome: (publicKey) => Effect.succeed({ publicKey })
-            })).pipe(failure),
+          Effect.flatMap(
+            NotificationsConfig,
+            ({ push }) => push ? Effect.succeed({ publicKey: push.publicKey }) : Effect.fail(new Unavailable())
+          ).pipe(failure),
         subscribe: ({ payload }) =>
           transact(
             apps,

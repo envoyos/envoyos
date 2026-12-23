@@ -12,7 +12,6 @@ import { InfrastructureSettings } from "./InfrastructureSettings.ts"
 import { IntelligenceSettings } from "./IntelligenceSettings.ts"
 import { LiveSettings } from "./LiveSettings.ts"
 import { ProcessingSettings } from "./ProcessingSettings.ts"
-import { PushSettings } from "./PushSettings.ts"
 import { RateLimitSettings } from "./RateLimitSettings.ts"
 
 /**
@@ -29,6 +28,5 @@ export const settings = Layer.mergeAll(
   IntelligenceSettings.layer,
   LiveSettings.layer,
   ProcessingSettings.layer,
-  PushSettings.layer,
   RateLimitSettings.layer
 )

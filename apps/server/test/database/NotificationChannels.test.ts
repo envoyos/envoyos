@@ -6,16 +6,16 @@ import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof as csrfProof } from "@envoyos/identity/Sessions"
 import * as Channels from "@envoyos/notifications/Channels"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
+import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
 import { deliver } from "@envoyos/notifications/Transport"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { sql } from "drizzle-orm"
-import { Effect, Fiber, Layer, Option } from "effect"
+import { ConfigProvider, Effect, Fiber, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
 
-import { PushSettings } from "../../src/config/PushSettings.ts"
 import { notifications, pushRegistration } from "../../src/modules/notifications/Http.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { call, now, origin } from "../fixtures/NotificationOwner.ts"
@@ -24,10 +24,14 @@ import { asRequest } from "../fixtures/Request.ts"
 import { configured } from "../fixtures/ServerServices.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-// Home's own registration routes and the channel list, behind the owner's system session.
-const homeServer = Effect.gen(function*() {
+// Home's own registration routes and the channel list, behind the owner's system session. `settings` replaces the
+// receiver's notification settings.
+const homeServer = Effect.fnUntraced(function*(settings?: Record<string, unknown>) {
   const { runtime } = yield* Postgres
   const { services } = yield* receiver
+  const config = settings
+    ? NotificationsConfig.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(settings))))
+    : Layer.empty
   const push = pushRegistration([], "system")
   const owner = notifications([])
 
@@ -38,13 +42,32 @@ const homeServer = Effect.gen(function*() {
     ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
-    Layer.provide([
-      Layer.succeed(PushSettings, { publicKey: Option.some("public-key") }),
-      services
-    ]),
+    Layer.provide(Layer.provideMerge(config, services)),
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provideMerge(runtime)
   )
+})
+
+// A fresh owner signed in to Home on the test server, as the headers Home's requests carry.
+const homeSession = Effect.gen(function*() {
+  const db = yield* Database
+  const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+  const token = randomUUID()
+  const [family] = yield* db.insert(families).values({
+    subject: randomUUID(),
+    digest: randomUUID(),
+    kind: "owner",
+    verified: now,
+    expires: now + 600000
+  }).returning()
+  yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+
+  return {
+    host,
+    origin: "https://home.example.test",
+    cookie: appCookie("system") + "=" + token,
+    "x-csrf": csrfProof(token, "system")
+  }
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) => {
@@ -53,25 +76,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) =
       yield* TestClock.setTime(now)
 
       yield* Effect.gen(function*() {
-        const db = yield* Database
         const client = yield* HttpClient.HttpClient
-        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
-        const token = randomUUID()
-        const [family] = yield* db.insert(families).values({
-          subject: randomUUID(),
-          digest: randomUUID(),
-          kind: "owner",
-          verified: now,
-          expires: now + 600000
-        }).returning()
-        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
-
-        const headers = {
-          host,
-          origin: "https://home.example.test",
-          cookie: appCookie("system") + "=" + token,
-          "x-csrf": csrfProof(token, "system")
-        }
+        const headers = yield* homeSession
         const key = yield* client.execute(HttpClientRequest.get("/system/notifications/push-key", { headers }))
         const registered = yield* client.execute(
           HttpClientRequest.post("/system/notifications/push", { headers }).pipe(
@@ -88,7 +94,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) =
         )
         const listed = yield* client.execute(HttpClientRequest.get("/system/notifications/channels", { headers }))
 
-        assert.deepStrictEqual(yield* key.json, { publicKey: "public-key" })
+        // The receiver's VAPID public key: an uncompressed P-256 point in base64url.
+        assert.match(JSON.stringify(yield* key.json), /^\{"publicKey":"[A-Za-z0-9_-]{87}"\}$/)
         assert.containsSubset(yield* registered.json, { verification: "verified" })
         assert.containsSubset(yield* listed.json, [{
           label: "Home on this Mac",
@@ -98,7 +105,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) =
           verified: now,
           disabled: null
         }])
-      }).pipe(Effect.provide(yield* homeServer))
+      }).pipe(Effect.provide(yield* homeServer()))
+    }).pipe(Effect.scoped))
+
+  it.effect("offers Home no push key while the server lacks the keys to sign a push", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+
+      yield* Effect.gen(function*() {
+        const client = yield* HttpClient.HttpClient
+        const headers = yield* homeSession
+        const key = yield* client.execute(HttpClientRequest.get("/system/notifications/push-key", { headers }))
+
+        assert.strictEqual(key.status, 503)
+      }).pipe(Effect.provide(yield* homeServer({ VAPID_PUBLIC_KEY: "public-key" })))
     }).pipe(Effect.scoped))
 
   it.effect("routes email and verified phone destinations through separate transports", () =>

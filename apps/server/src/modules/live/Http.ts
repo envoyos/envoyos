@@ -8,7 +8,7 @@ import { liveGroup, type LiveHint, type LiveMessage, systemLive } from "@envoyos
 import { CurrentTransaction, type Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
-import { Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Missing, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { desc } from "drizzle-orm"
 import { Clock, Effect, Queue, Stream } from "effect"
 import type { HttpServerRequest } from "effect/http"
@@ -106,6 +106,22 @@ export const follow = <E, R>(
   return Stream.concat(Stream.succeed(refresh), batches)
 }
 
+/**
+ * Authorizes a stream at connect. A refusal fails as itself. Any other failure, such as a database outage, answers
+ * `503 Unavailable`, which the client retries, instead of a defect.
+ *
+ * @internal
+ */
+export const connect = <A, E, R>(authorize: Effect.Effect<A, E, R>) =>
+  authorize.pipe(
+    Effect.catch(Effect.fnUntraced(function*(error) {
+      if (isRefusal(error)) return yield* Effect.fail<Unauthorized | Forbidden | Missing>(error)
+
+      yield* Effect.logWarning("live authorization unavailable", error)
+      return yield* new Unavailable()
+    }))
+  )
+
 interface Query {
   readonly resource?: string | undefined
   readonly id?: string | undefined
@@ -115,9 +131,7 @@ const subscribe = (apps: ReadonlyArray<string>, app: string) =>
   Effect.fnUntraced(function*({ query }: { readonly query: Query }) {
     const context = yield* Effect.context<Database | HttpServerRequest.HttpServerRequest>()
     const authorize = audience(apps, app, query.resource, query.id).pipe(Effect.provide(context))
-    const initial = yield* authorize.pipe(
-      Effect.catch((error) => isRefusal(error) ? Effect.fail(error) : Effect.die(error))
-    )
+    const initial = yield* connect(authorize)
     const updates = yield* LiveUpdates
     const revocations = yield* AccessRevocations
 

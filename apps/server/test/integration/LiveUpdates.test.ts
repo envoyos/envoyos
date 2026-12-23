@@ -8,7 +8,7 @@ import { ConfigProvider, Effect, Fiber, Layer, Option, Queue, Stream } from "eff
 import { TestClock } from "effect/testing"
 
 import { LiveSettings } from "../../src/config/LiveSettings.ts"
-import { follow } from "../../src/modules/live/Http.ts"
+import { connect, follow } from "../../src/modules/live/Http.ts"
 import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
 
 const local = LiveUpdates.layer.pipe(
@@ -66,3 +66,12 @@ it.effect("checks an idle stream once a minute and ends it when a session ends",
     assert.deepStrictEqual(yield* Fiber.join(messages), [{ refresh: true }, { revoked: true }])
     assert.strictEqual(checks, 2)
   }).pipe(Effect.provide(local)))
+
+it.effect("answers a connect during an outage as unavailable and a refusal as itself", () =>
+  Effect.gen(function*() {
+    const outage = yield* Effect.flip(connect(Effect.fail(new Error("database unavailable"))))
+    const refusal = yield* Effect.flip(connect(Effect.fail(new Unauthorized())))
+
+    assert.strictEqual(outage._tag, "Unavailable")
+    assert.strictEqual(refusal._tag, "Unauthorized")
+  }))

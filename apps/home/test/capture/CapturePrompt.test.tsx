@@ -2,7 +2,7 @@
 /**
  * Tests that quick capture keeps the owner's text through a failed send and retries under the same key.
  */
-import { afterAll, assert, beforeAll, it } from "@effect/vitest"
+import { assert, it } from "@effect/vitest"
 import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
@@ -10,20 +10,15 @@ import { CapturePrompt } from "../../src/features/capture/components/CaptureProm
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
 // The error summary animates its height, and happy-dom rejects a cancelled Web Animation's `finished` promise, which the
-// animation library leaves unhandled. Reduced motion does not help once an earlier file in the worker has read the
-// preference, so the cancelled promise is marked handled for this file only.
-const cancel = Animation.prototype.cancel
+// animation library leaves unhandled. Reduced motion skips the animation unless an earlier file in the worker already
+// read the preference, so the test also observes each running animation's end.
+Reflect.get(window, "happyDOM").settings.device.prefersReducedMotion = "reduce"
 
-beforeAll(() => {
-  Animation.prototype.cancel = function(this: Animation) {
-    this.finished.catch(() => undefined)
-    cancel.call(this)
+const observeAnimations = (root: Element) => {
+  for (const node of [root, ...root.querySelectorAll("*")]) {
+    for (const animation of node.getAnimations()) animation.finished.catch(() => undefined)
   }
-})
-
-afterAll(() => {
-  Animation.prototype.cancel = cancel
-})
+}
 
 const type = (field: HTMLTextAreaElement, text: string) => {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text)
@@ -54,11 +49,13 @@ it("keeps the text after a failed send and retries it under the same key", async
   const form = element.querySelector("form")!
   await act(async () => type(field, "Call the bank"))
   await act(async () => form.requestSubmit())
+  observeAnimations(element)
 
   assert.strictEqual(field.value, "Call the bank")
   assert.include(element.textContent, "Couldn’t send to Notes.")
 
   await act(async () => form.requestSubmit())
+  observeAnimations(element)
 
   assert.deepStrictEqual(sent.map((one) => one.text), ["Call the bank", "Call the bank"])
   assert.strictEqual(sent[0]!.key, sent[1]!.key)

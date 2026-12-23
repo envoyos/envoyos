@@ -5,7 +5,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
 import { open as openSealed, seal as sealBytes } from "@envoyos/crypto/Seal"
 import { outside } from "@envoyos/database/Isolation"
 import { Effect, FileSystem, Option, Redacted, Schema } from "effect"
@@ -82,6 +81,8 @@ export const ringSource = Effect.gen(function*() {
   }
   if (config.provider === "kms") {
     const { keyId: KeyId, region, ring: encrypted } = config
+    // Only KMS installs load the AWS client, so every other process skips about a megabyte of startup code.
+    const { DecryptCommand, KMSClient } = yield* Effect.promise(() => import("@aws-sdk/client-kms"))
     const result = yield* Effect.acquireUseRelease(
       Effect.sync(() => new KMSClient({ region })),
       (client) =>

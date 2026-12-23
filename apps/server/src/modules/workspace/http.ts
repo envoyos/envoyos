@@ -17,7 +17,7 @@ import type { Application } from "@envoyos/protocol/Application"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { parse } from "@envoyos/sdk/Resource"
 import { search } from "@envoyos/search/Documents"
-import { activate, add, coverage } from "@envoyos/search/Models"
+import { activate, add, coverage, retry } from "@envoyos/search/Models"
 import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { flags as evaluateFlags, publicSearchEnabled } from "@envoyos/settings/Flags"
 import { read } from "@envoyos/settings/Settings"
@@ -298,6 +298,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
         models: () => coverage().pipe(declared),
         addModel: ({ payload }) => add(payload.privacy).pipe(probed),
         activateModel: ({ payload }) => activate(payload.key).pipe(declared),
+        retryModel: ({ payload }) => retry(payload.key).pipe(declared),
         retention: () => owner(retentionStatus()).pipe(declared),
         changeRetention: ({ payload }) => owner(changeRetention(payload)).pipe(declared)
       })

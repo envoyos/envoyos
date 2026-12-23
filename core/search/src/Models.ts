@@ -249,6 +249,40 @@ export const activate = Effect.fn("Search.activateModel")(function*(key: string)
 })
 
 /**
+ * Queues the failed rows of a building or active search model again: rows at 5 attempts start over at 0 attempts and
+ * are due now, so the `search.embed` task retries them after a provider outage. Fails `UnknownModel` for a key that
+ * names no search model, and `Incomplete` for a retiring one.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const retry = Effect.fn("Search.retryModel")(function*(key: string) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+
+  yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      yield* lockModels(tx)
+
+      const [target] = yield* tx.select({ state: models.state }).from(models).where(
+        and(eq(models.key, key), eq(models.purpose, "search"))
+      )
+
+      if (!target) return yield* new SearchError({ reason: "UnknownModel" })
+      if (target.state === "retiring") return yield* new SearchError({ reason: "Incomplete" })
+
+      yield* tx.update(embeddingQueue).set({ attempts: 0, reason: null, due: now }).where(
+        and(eq(embeddingQueue.model, key), sql`${embeddingQueue.attempts} >= 5`)
+      )
+      yield* tx.execute(sql`select pg_notify('envoyos_work', 'search.embed')`)
+    })
+  )
+
+  return yield* coverage()
+})
+
+/**
  * One pass of the `Search.retire` task. A retiring search model keeps its vectors until {@link retireAfter} has
  * passed since the active model's activation. Each pass then deletes up to 5,000 of its embedding rows, and the pass
  * that finds fewer deletes the model row, whose queue rows cascade. Knowledge models never retire here: a knowledge

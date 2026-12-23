@@ -559,6 +559,23 @@ export const activateModel = Store.defineAction("data.activateModel", (world: Wo
 })
 
 /**
+ * Queue a model's failed documents again: they count as pending, as the server does until the embed task retries them.
+ * @stability unstable
+ * @category actions
+ * @since 0.0.1
+ */
+export const retryModel = Store.defineAction("data.retryModel", (world: World, key: string) => {
+  const target = world.data.models.find((model) => model.key === key)
+  if (!target || target.state === "retiring") return Result.fail(new Conflict({}))
+
+  return Store.change(withData(world, {
+    models: world.data.models.map((model) =>
+      model.key === key ? { ...model, pending: model.pending + model.failed, failed: 0, failures: [] } : model
+    )
+  }))
+})
+
+/**
  * Clear the cache: its entries go, and the counters start again.
  * @stability unstable
  * @category actions

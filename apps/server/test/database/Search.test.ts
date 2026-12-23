@@ -15,7 +15,7 @@ import { Embedder, EmbeddingError } from "@envoyos/search/Embedder"
 import { embedPass } from "@envoyos/search/Embedding"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import { upsert, write } from "@envoyos/search/Indexing"
-import { activate, add, coverage } from "@envoyos/search/Models"
+import { activate, add, coverage, retry } from "@envoyos/search/Models"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { documents, embeddingQueue, embeddings, links, models } from "@envoyos/search/Schema"
@@ -931,7 +931,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       }).pipe(Effect.provide([runtime, local]))
     }))
 
-  it.effect("embeds the rest of a batch when one document fails", () =>
+  it.effect("embeds the rest of a batch when one document fails, and retries the failure on request", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* emptyIndex
@@ -986,6 +986,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.deepStrictEqual(queued, [{ id: "5", attempts: 1 }])
         assert.strictEqual(stored.length, 7)
         assert.isAtMost(calls.length, 7)
+
+        // The owner queues a permanent failure again once its cause is fixed.
+        yield* db.update(embeddingQueue).set({ attempts: 5 })
+        yield* retry("fixture/fixture-embed/384/poison")
+        const [retried] = yield* db.select({ attempts: embeddingQueue.attempts, reason: embeddingQueue.reason }).from(
+          embeddingQueue
+        )
+        assert.deepStrictEqual(retried, { attempts: 0, reason: null })
+        yield* retry("missing").pipe(expectFailure({ _tag: "SearchError", reason: "UnknownModel" }))
       }).pipe(Effect.provide([runtime, local, poisoned]))
     }))
 

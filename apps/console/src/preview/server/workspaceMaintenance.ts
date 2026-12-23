@@ -13,7 +13,7 @@ import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { activateModel, addModel, changeRetention, rebuildSearch, setQuota } from "../actions/data.ts"
+import { activateModel, addModel, changeRetention, rebuildSearch, retryModel, setQuota } from "../actions/data.ts"
 import { blockCapability, pauseSchedule } from "../actions/platform.ts"
 import { changeRelease } from "../actions/release.ts"
 import type { World } from "../world/World.ts"
@@ -105,6 +105,9 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       }),
       activateModel: Effect.fnUntraced(function*({ payload }) {
         return (yield* Store.act(activateModel, payload.key)).data.models
+      }),
+      retryModel: Effect.fnUntraced(function*({ payload }) {
+        return (yield* Store.act(retryModel, payload.key)).data.models
       }),
       retention: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.retention),
       changeRetention: Effect.fnUntraced(function*({ payload }) {

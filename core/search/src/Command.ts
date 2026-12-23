@@ -11,7 +11,7 @@ import { Command, Flag } from "effect/cli"
 
 import { EmbeddingError } from "./Embedder.ts"
 import { syncExternal } from "./External.ts"
-import { activate, add, coverage } from "./Models.ts"
+import { activate, add, coverage, retry } from "./Models.ts"
 import { type Provider, SearchError } from "./Providers.ts"
 import { diagnostics, rebuild } from "./Rebuild.ts"
 
@@ -30,7 +30,7 @@ const show = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 /**
  * Operator commands: `status`, `sync`, `rebuild` of the document projection, `models` with their coverage, and
- * `model add` and `model activate`. The caller provides `Database` and the `Embedder`.
+ * `model add`, `model activate` and `model retry`. The caller provides `Database` and the `Embedder`.
  *
  * @stability unstable
  * @category configuration
@@ -65,6 +65,7 @@ export const searchCommand = <E>(sources: Effect.Effect<ReadonlyArray<Provider>,
         },
         (input) => show(add(input.privacy))
       ),
-      Command.make("activate", { key: Flag.String("key") }, (input) => show(activate(input.key)))
+      Command.make("activate", { key: Flag.String("key") }, (input) => show(activate(input.key))),
+      Command.make("retry", { key: Flag.String("key") }, (input) => show(retry(input.key)))
     ]))
   ]))

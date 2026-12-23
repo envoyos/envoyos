@@ -262,6 +262,11 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     payload: Schema.Struct({ key: Schema.NonEmptyString.check(Schema.isMaxLength(512)) }),
     success: Schema.Array(SearchModel)
   }).annotate(OpenApi.Summary, "Switch semantic search to a fully built model"),
+  HttpApiEndpoint.post("retryModel", "/system/search/models/retry", {
+    error,
+    payload: Schema.Struct({ key: Schema.NonEmptyString.check(Schema.isMaxLength(512)) }),
+    success: Schema.Array(SearchModel)
+  }).annotate(OpenApi.Summary, "Embed a model's failed documents again"),
   HttpApiEndpoint.get("retention", "/system/retention", { error, success: RetentionStatus }).annotate(
     OpenApi.Summary,
     "Read how long history is kept and the last retention pass"

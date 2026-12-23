@@ -4,7 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Console, Effect, FileSystem, Option, Redacted, Terminal } from "effect"
+import { Link } from "@envoyos/protocol/Agent"
+import { Uuid } from "@envoyos/sdk/Identifiers"
+import { Console, Effect, FileSystem, Option, Redacted, Schema, Terminal } from "effect"
 import { Argument, Command, Flag, Prompt } from "effect/cli"
 
 import { appArchive } from "./AppArchive.ts"
@@ -302,6 +304,26 @@ const target = {
   project: Flag.String("project").pipe(Flag.withDefault("")),
   domain: Flag.String("domain").pipe(Flag.withDefault(""))
 }
+const linkFlag = /^([^:]+):([^:]+):([^@]+)@(\d{1,10})(?:=([a-z]+))?$/
+
+/**
+ * Read one `--link provider:kind:name@version[=allow|ask]` flag.
+ * @internal
+ */
+export const parseLink = (text: string) => {
+  const [, provider, kind, name, version, mode] = linkFlag.exec(text) ?? []
+
+  return Schema.decodeUnknownEffect(Link)({ provider, kind, name, version: Number(version), mode: mode ?? "allow" })
+    .pipe(
+      Effect.mapError(() =>
+        new HostUsage({
+          message:
+            "Write --link as provider:kind:name@version, optionally =ask, for example notes:operation:create@1=ask."
+        })
+      )
+    )
+}
+
 const deployApp = (action: "install" | "update") =>
   Command.make(
     action,
@@ -311,6 +333,18 @@ const deployApp = (action: "install" | "update") =>
       origin: Flag.String("origin").pipe(Flag.withDefault("")),
       manual: Flag.Boolean("manual").pipe(Flag.withDefault(false)),
       grant: Flag.String("grant").pipe(Flag.withDefault("")),
+      link: Flag.String("link").pipe(
+        Flag.atLeast(0),
+        Flag.withDescription(
+          "A use of another app to grant, as provider:kind:name@version[=allow|ask]. Repeat it for each use. " +
+            "Given once or more, it replaces the review's choices; required uses stay granted. Omitted on update, " +
+            "the owner's current links carry over."
+        )
+      ),
+      confirm: Flag.String("confirm").pipe(
+        Flag.atLeast(0),
+        Flag.withDescription("A pending link request to this app to confirm, by its ID from --plan. Repeatable.")
+      ),
       port: Flag.Int("port").pipe(Flag.optional),
       publisher: Flag.String("publisher").pipe(Flag.withDefault("")),
       plan: Flag.Boolean("plan").pipe(Flag.withDefault(false)),
@@ -318,18 +352,27 @@ const deployApp = (action: "install" | "update") =>
       finish: Flag.Boolean("finish").pipe(Flag.withDefault(false)),
       abort: Flag.Boolean("abort").pipe(Flag.withDefault(false))
     },
-    (input) =>
-      exclusive(
-        operatorHost(input.project, input.domain).pipe(
-          Effect.flatMap((host) =>
-            deployApplication(host, {
-              ...input,
-              port: Option.getOrUndefined(input.port),
-              update: action === "update"
-            })
+    ({ link, confirm, ...input }) =>
+      Effect.gen(function*() {
+        const links = yield* Effect.forEach(link, parseLink)
+        if (!confirm.every(Schema.is(Uuid))) {
+          return yield* new HostUsage({ message: "Confirm a link request by the ID that --plan prints." })
+        }
+
+        return yield* exclusive(
+          operatorHost(input.project, input.domain).pipe(
+            Effect.flatMap((host) =>
+              deployApplication(host, {
+                ...input,
+                ...links.length && { links },
+                ...confirm.length && { confirm },
+                port: Option.getOrUndefined(input.port),
+                update: action === "update"
+              })
+            )
           )
         )
-      )
+      })
   ).pipe(
     Command.withDescription("Review with --plan. Confirm with --apply <approval> --publisher <fingerprint>.")
   )

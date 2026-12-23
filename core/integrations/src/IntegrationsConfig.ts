@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { Environment, OAuthProvider } from "@envoyos/protocol/Integrations"
-import { Config, Context, Effect, Layer, Option, Redacted } from "effect"
+import { ApiConsent } from "@envoyos/protocol/OpenApiOAuth"
+import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 
 const optional = <A>(config: Config.Config<A>) => Config.option(config).pipe(Config.map(Option.getOrUndefined))
 
@@ -40,12 +41,26 @@ export interface OAuthClient {
 }
 
 /**
+ * One OAuth client an operator configured for an imported API's callback in `OPENAPI_OAUTH_CLIENTS`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const ConfiguredApiClient = Schema.Struct({
+  id: Schema.NonEmptyString,
+  secret: Schema.String,
+  method: ApiConsent.fields.method
+})
+
+/**
  * Integration settings:
  * - `fixtureOrigin` is `PROVIDER_FIXTURE_ORIGIN` when `FIXTURES` is on, and otherwise undefined. Each caller checks
  *   that it is a loopback origin.
  * - `posthogOrigins` and `webhookDestinations` are the extra allowed origins in `POSTHOG_ORIGINS` and the exact
  *   webhook URLs in `WEBHOOK_DESTINATIONS`.
- * - `apiClients` is `OPENAPI_OAUTH_CLIENTS`, the JSON record of OpenAPI OAuth clients by callback.
+ * - `apiClients` is `OPENAPI_OAUTH_CLIENTS`, the JSON record of OpenAPI OAuth clients by callback. A malformed value
+ *   fails the layer, naming the key.
  * - `oauth` holds each provider's OAuth client, and `githubInstallationId` is `GITHUB_INSTALLATION_ID`.
  *
  * @stability unstable
@@ -56,7 +71,7 @@ export class IntegrationsConfig extends Context.Service<IntegrationsConfig, {
   readonly fixtureOrigin: string | undefined
   readonly posthogOrigins: ReadonlyArray<string>
   readonly webhookDestinations: ReadonlyArray<string>
-  readonly apiClients: Redacted.Redacted<string>
+  readonly apiClients: Redacted.Redacted<Readonly<Record<string, typeof ConfiguredApiClient.Type>>>
   readonly oauth: Readonly<Record<typeof OAuthProvider.Type, OAuthClient>>
   readonly githubInstallationId: string | undefined
 }>()("@envoyos/integrations/IntegrationsConfig") {
@@ -67,7 +82,10 @@ export class IntegrationsConfig extends Context.Service<IntegrationsConfig, {
       const fixtureOrigin = yield* optional(Config.String("PROVIDER_FIXTURE_ORIGIN"))
       const posthogOrigins = yield* list("POSTHOG_ORIGINS")
       const webhookDestinations = yield* list("WEBHOOK_DESTINATIONS")
-      const apiClients = yield* Config.Redacted("OPENAPI_OAUTH_CLIENTS").pipe(Config.withDefault(Redacted.make("{}")))
+      const apiClients = yield* Config.schema(
+        Schema.fromJsonString(Schema.Record(Schema.String, ConfiguredApiClient)),
+        "OPENAPI_OAUTH_CLIENTS"
+      ).pipe(Config.withDefault({}), Config.map(Redacted.make))
       const githubInstallationId = yield* optional(Config.String("GITHUB_INSTALLATION_ID"))
 
       const oauth = Object.fromEntries(

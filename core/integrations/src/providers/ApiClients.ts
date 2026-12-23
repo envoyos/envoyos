@@ -5,35 +5,24 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { ApiConsent, type Discovery, ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
+import { type ApiConsent, type Discovery, ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { authority, fresh, type Principal, reject } from "../Authority.ts"
-import { IntegrationsConfig } from "../IntegrationsConfig.ts"
+import { ConfiguredApiClient, IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { apiClients } from "../Schema.ts"
 import { clientDocument, request, settings } from "./ApiDiscovery.ts"
 
-const credentials = Schema.Struct({
-  id: Schema.NonEmptyString,
-  secret: Schema.String,
-  method: ApiConsent.fields.method
-})
-
-const registration = Schema.Struct({ config: ProviderSetup, ...credentials.fields })
+const registration = Schema.Struct({ config: ProviderSetup, ...ConfiguredApiClient.fields })
 
 type Client = typeof registration.Type
 
 const configured = Effect.fnUntraced(function*(callback: string) {
-  const value = (yield* IntegrationsConfig).apiClients
+  const clients = Redacted.value((yield* IntegrationsConfig).apiClients)
 
-  const clients = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, credentials)))(
-    Redacted.value(value)
-  )
-    .pipe(Effect.mapError(() => reject("Invalid")))
-
-  return clients[callback]
+  return Object.hasOwn(clients, callback) ? clients[callback] : undefined
 })
 
 const saved = Effect.fnUntraced(function*(principal: Principal, callback: string) {

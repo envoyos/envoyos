@@ -4,6 +4,7 @@ import { definitions, runs as agentRuns, steps as agentSteps } from "@envoyos/ag
 import { pruneRequests, pruneUsageDays } from "@envoyos/ai/Retention"
 import { requests, usageDays } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
+import { revisions } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { type AgentId, type AgentRunId, type ObjectId, OwnerId, type RunId } from "@envoyos/sdk/Identifiers"
 import { pruneMoves, pruneUploads } from "@envoyos/storage/maintenance/Retention"
@@ -12,7 +13,7 @@ import { blobs, uploads } from "@envoyos/storage/uploads/Schema"
 import { pruneOccurrences, pruneRuns, pruneToolRuns } from "@envoyos/workflows/Retention"
 import { occurrences, schedules } from "@envoyos/workflows/scheduling/Schema"
 import { attempts, history, runs, toolFlows, toolRuns } from "@envoyos/workflows/Schema"
-import { eq, inArray } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -102,8 +103,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and u
           run: finished.id
         })
 
+        const counters = (id: string) =>
+          db.select({ resource: revisions.resource }).from(revisions).where(
+            and(eq(revisions.app, "alpha"), eq(revisions.resourceId, id))
+          )
+        assert.deepStrictEqual(yield* counters(finished.id), [{ resource: "run" }])
+
         // Cascades run as the table owner, so the runtime removes history it cannot delete directly.
         assert.strictEqual(yield* pruneRuns(now - 90 * day, 500), 1)
+        assert.isEmpty(yield* counters(finished.id))
+        assert.deepStrictEqual(yield* counters(recent.id), [{ resource: "run" }])
 
         // The parent of a live child stays.
         const ids = [finished.id, parent.id, active.id, recent.id]
@@ -224,8 +233,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and u
         })
         yield* db.insert(agentRuns).values([released, sealed, active, parent, child])
         yield* db.insert(agentSteps).values({ run: released.id, generation: 0, kind: "model", created: old })
+        yield* db.insert(revisions).values([released, sealed].map(({ id }) => ({
+          app: "alpha",
+          resource: "agent",
+          resourceId: id,
+          revision: 2
+        })))
 
         assert.strictEqual(yield* pruneAgentRuns(now - 90 * day, 500), 1)
+        assert.deepStrictEqual(
+          (yield* db.select({ id: revisions.resourceId }).from(revisions).where(
+            inArray(revisions.resourceId, [released.id, sealed.id])
+          )).map((row) => row.id),
+          [sealed.id]
+        )
         assert.sameMembers(
           (yield* db.select({ id: agentRuns.id }).from(agentRuns).where(eq(agentRuns.agent, agent))).map((row) =>
             row.id

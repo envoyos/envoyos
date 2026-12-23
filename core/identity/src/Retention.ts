@@ -1,5 +1,5 @@
 /**
- * Retention targets for identity records: audit history and expired sign-in proofs.
+ * Retention targets for identity records: audit history, anonymous denies and expired sign-in proofs.
  *
  * @stability unstable
  * @since 0.0.1
@@ -49,6 +49,26 @@ export const pruneAudit = Effect.fn("Retention.pruneAudit")(
     return row?.removed ?? 0
   },
   Effect.catchIf(isCheckViolation, Effect.die)
+) satisfies Prune<unknown>
+
+/**
+ * Deletes up to `limit` anonymous deny records older than `before` from `core.identity_audit`. Each refused anonymous
+ * request writes one, so they grow with hostile traffic. Calls `core.prune_anonymous_denies`, which never cuts inside
+ * 30 days by the database's clock. Decisions by the owner, a guest or a device keep the 365-day floor of `pruneAudit`.
+ *
+ * @stability unstable
+ * @category retention
+ * @since 0.0.1
+ */
+export const pruneAnonymousDenies = Effect.fn("Retention.pruneAnonymousDenies")(
+  function*(before: number, limit: number) {
+    const db = yield* Database
+    const { rows: [row] } = yield* db.execute<{ removed: number }>(
+      sql`select core.prune_anonymous_denies(${before}::bigint, ${limit}::integer) as removed`
+    )
+
+    return row?.removed ?? 0
+  }
 ) satisfies Prune<unknown>
 
 const pruneChallenges = Effect.fnUntraced(function*(tx: Transaction, before: number, limit: number) {

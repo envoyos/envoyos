@@ -76,6 +76,8 @@ export const targets: ReadonlyArray<Target> = [
   { name: "storage.purgeRows", category: "files", prune: Reclaim.purgeRows },
   // Fixed windows: protocol and security lifetimes, not owner choices.
   { name: "core.idempotency", category: idempotencyTtl, prune: pruneIdempotency },
+  // Refused anonymous requests are hostile traffic, not owner history, so they keep only the database's 30-day floor.
+  { name: "identity.anonymous_denies", category: 30 * day, prune: Identity.pruneAnonymousDenies },
   { name: "workflows.steps", category: 30 * day, prune: Workflows.expireSteps },
   { name: "core.shares", category: 0, prune: Sharing.expireShares },
   { name: "core.share_sessions", category: day, prune: Sharing.pruneSessions },

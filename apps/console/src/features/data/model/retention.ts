@@ -57,6 +57,7 @@ export const targetNames: Readonly<Record<string, string>> = {
   "storage.reclaimBlobs": "Space used by deleted files",
   "storage.purgeRows": "Records of deleted files",
   "core.idempotency": "Retry keys",
+  "identity.anonymous_denies": "Refused anonymous requests",
   "workflows.steps": "Workflow step content",
   "core.shares": "Expired and revoked shares",
   "core.share_sessions": "Share visitor sessions",

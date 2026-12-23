@@ -280,6 +280,44 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("prunes anonymous denies after 30 days and keeps every other decision", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        yield* start
+        const db = yield* Database
+        const now = yield* Clock.currentTimeMillis
+        const target = randomUUID()
+        const row = (trace: string, actor: string, decision: string, age: number) => ({
+          actor,
+          action: "begin",
+          target,
+          decision,
+          at: now - age * day,
+          trace
+        })
+
+        yield* db.insert(identityAudit).values([
+          row("old anonymous deny", "anonymous", "deny", 31),
+          row("recent anonymous deny", "anonymous", "deny", 29),
+          row("old anonymous allow", "anonymous", "allow", 31),
+          row("old owner deny", randomUUID(), "deny", 31)
+        ])
+        yield* sweep(targets)
+
+        const kept = yield* db.select({ trace: identityAudit.trace }).from(identityAudit).where(
+          eq(identityAudit.target, target)
+        )
+        assert.sameMembers(kept.map((row) => row.trace), [
+          "recent anonymous deny",
+          "old anonymous allow",
+          "old owner deny"
+        ])
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("refuses an audit cut inside 365 days", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))

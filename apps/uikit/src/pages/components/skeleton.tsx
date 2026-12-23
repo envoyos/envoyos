@@ -20,12 +20,12 @@ export const meta: PageMeta = {
   group: "Feedback",
   order: 4,
   lead: "Loading placeholders drawn from the real component.",
-  uses: ["skullet"]
+  uses: []
 }
 
 const PROPS = [
   { name: "data", type: "T | null | undefined", description: "Skeleton: loading while empty." },
-  { name: "sample", type: "T", description: "Skeleton: stand-in data the shape is measured from." },
+  { name: "sample", type: "T", description: "Skeleton: stand-in data the bars are drawn from." },
   {
     name: "children",
     type: "(data: T) => ReactNode",
@@ -37,11 +37,6 @@ const PROPS = [
     name: "width / height / radius",
     type: "number | string",
     description: "SkeletonBox: a single bar."
-  },
-  {
-    name: "reveal",
-    type: "\"smart\" | \"together\" | \"sequence\" | \"sweep\" | RevealSpec",
-    description: "SkeletonProvider: how content replaces bars."
   }
 ] as const
 

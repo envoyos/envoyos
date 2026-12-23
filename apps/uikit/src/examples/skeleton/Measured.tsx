@@ -57,7 +57,7 @@ export default function Measured() {
 
   return (
     <SkeletonProvider>
-      <div className="flex w-full min-w-0 max-w-[340px] flex-col items-stretch gap-5 [&>button]:self-center [&>[skullet-reveal]]:min-w-0">
+      <div className="flex w-full min-w-0 max-w-[340px] flex-col items-stretch gap-5 [&>button]:self-center [&>[data-skeleton]]:min-w-0">
         <Skeleton data={person} sample={SAMPLE} label="Loading person">
           {(loaded) => <PersonCard person={loaded} />}
         </Skeleton>

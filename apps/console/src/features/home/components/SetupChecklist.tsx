@@ -94,7 +94,7 @@ export function SetupChecklist() {
 
           return (
             <li key={check.page} className="grid">
-              <Skeleton loading={check.pending} label={check.title} className="grid [&>[skullet-pane]]:h-full">
+              <Skeleton loading={check.pending} label={check.title} className="grid [&>[data-skeleton-pane]]:h-full">
                 <a
                   href={href(check.page)}
                   className="flex h-full items-start gap-2 p-3 hover:bg-hover @min-[720px]:p-4"

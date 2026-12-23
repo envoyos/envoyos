@@ -1,0 +1,68 @@
+/*
+ * Skeletons draw over the real content, laid out with sample data: a bar struck through each line of text and a
+ * block over each image, icon and control, so the space matches the content and nothing moves when it arrives.
+ * Containers keep their surfaces and borders. Bars are `ink` at low alpha, so one value follows the `.dark` class.
+ * They pulse instead of sweeping, because a light highlight band reads as a flash on dark surfaces.
+ */
+[data-skeleton] {
+  --skeleton-bar: color-mix(in srgb, var(--color-ink) 11%, transparent);
+}
+
+[data-skeleton-loading] {
+  pointer-events: none;
+  user-select: none;
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+[data-skeleton-loading],
+[data-skeleton-loading] :not([data-skeleton-box]) {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  text-decoration: line-through var(--skeleton-bar) !important;
+  text-decoration-thickness: 0.72em !important;
+  text-decoration-skip-ink: none !important;
+}
+
+[data-skeleton-loading] ::placeholder {
+  color: transparent !important;
+}
+
+/* Empty text still takes a line, so a label without sample text draws a bar. */
+[data-skeleton-loading] :is(a, b, code, dd, dt, em, h1, h2, h3, h4, h5, h6, label, li, p, small, span, strong, td, th, time):empty:not(svg *, [data-skeleton-box])::before {
+  content: "000000";
+}
+
+[data-skeleton-loading] :is(audio, button, canvas, embed, iframe, img, input, object, picture, select, svg, textarea, video):not(svg *) {
+  background: var(--skeleton-bar) !important;
+  border-radius: 6px;
+}
+
+[data-skeleton-loading] svg * {
+  fill: transparent !important;
+  stroke: transparent !important;
+}
+
+[data-skeleton-loading] :is(img, video) {
+  object-position: -100vw 0;
+}
+
+[data-skeleton-box] {
+  display: block;
+  max-width: 100%;
+  background: var(--skeleton-bar, color-mix(in srgb, var(--color-ink) 11%, transparent));
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skeleton-loading],
+  [data-skeleton-box] {
+    animation: none;
+  }
+}

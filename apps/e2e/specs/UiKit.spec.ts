@@ -299,7 +299,8 @@ for (const path of catalogPages) {
 
     await page.goto(kit + path)
 
-    await expect(page.locator("article h1")).toBeVisible()
+    // Examples may render their own h1, so check the catalog page heading.
+    await expect(page.locator("article h1").first()).toBeVisible()
     expect(errors).toEqual([])
   })
 }

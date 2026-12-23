@@ -59,10 +59,11 @@ export const enginePoolConfig = Config.all({
 })
 
 /**
- * How often a runner refreshes its shard assignments, in milliseconds, from `ENGINE_REFRESH_MS`.
+ * How often a runner refreshes its shard assignments, in milliseconds, from `ENGINE_REFRESH_MS`. The default of 15 s
+ * suits one runner, whose assignments never move. Lower it when several runners share the shards.
  * @internal
  */
 export const assignmentRefresh = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 15000 })),
   "ENGINE_REFRESH_MS"
-).pipe(Config.withDefault(5000))
+).pipe(Config.withDefault(15000))

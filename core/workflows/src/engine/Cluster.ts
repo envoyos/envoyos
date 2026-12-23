@@ -67,6 +67,8 @@ export const cluster = (address: RunnerAddress.RunnerAddress, groups: ReadonlyAr
           runnerListenAddress: Option.some(address),
           availableShardGroups: ["default", "scheduler"],
           assignedShardGroups: groups,
+          // Fixed: stored messages and locks are keyed by shard, so a different count strands them. The idle cost is
+          // statement size, not statement count.
           shardsPerGroup: 64,
           // The runner refreshes at min(interval, expiration / 3), so a shorter expiry would silently shorten the
           // interval. 30 s keeps three refresh attempts before a failing runner gives up its shards, and leaves 20 s

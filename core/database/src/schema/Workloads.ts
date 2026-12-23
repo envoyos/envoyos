@@ -1,7 +1,7 @@
 /**
  * Installation-wide capability blocks for applications.
  *
- * @stability experimental
+ * @stability unstable
  * @since 0.0.1
  */
 import { primaryKey, text } from "drizzle-orm/pg-core"
@@ -22,7 +22,7 @@ export const blockableCapabilities = ["storage", "mcp", "search", "apps"] as con
  * Installation-wide controls. Removal restores ordinary per-user authorization.
  *
  * @category schemas
- * @stability experimental
+ * @stability unstable
  * @since 0.0.1
  */
 export const blockedCapabilities = core.table("blocked_capabilities", {

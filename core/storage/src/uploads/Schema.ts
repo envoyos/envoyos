@@ -200,7 +200,7 @@ export const nativeStates = ["pending", "live", "deleting"] as const
  * reservation, so a `pending` row left by a crashed write can be found and released.
  *
  * @category schemas
- * @stability experimental
+ * @stability unstable
  * @since 0.0.1
  */
 export const nativeObjects = storage.table("native_objects", {

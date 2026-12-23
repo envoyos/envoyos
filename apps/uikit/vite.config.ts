@@ -78,5 +78,8 @@ export default defineConfig({
   server: { host: "localhost", port: 4000, strictPort: true },
   build: { outDir: "dist/web", emptyOutDir: true },
   resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
+  // The scan does not follow the pages' `?example` imports, so a cold cache met an example's dependencies only as a
+  // page loaded. Vite then optimized them again, and the page's chunk failed to load or held a second React.
+  optimizeDeps: { entries: ["index.html", "controls.html", "src/examples/**/*.tsx"] },
   plugins: [pageMetadata, themeBoot(), tailwindcss(), viteReact()]
 })

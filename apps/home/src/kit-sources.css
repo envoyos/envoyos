@@ -84,6 +84,7 @@
 @source "../../../packages/sdk/src/Agents.ts";
 @source "../../../packages/sdk/src/Bootstrap.ts";
 @source "../../../packages/sdk/src/Branding.ts";
+@source "../../../packages/sdk/src/Canonical.ts";
 @source "../../../packages/sdk/src/Capability.ts";
 @source "../../../packages/sdk/src/Client.ts";
 @source "../../../packages/sdk/src/Connections.ts";
@@ -108,6 +109,7 @@
 @source "../../../packages/sdk/src/Storage.ts";
 @source "../../../packages/sdk/src/Telegram.ts";
 @source "../../../packages/sdk/src/Widgets.ts";
+@source "../../../packages/sdk/src/internal/operationRules.ts";
 @source "../../../packages/telemetry-browser/src/BrowserTelemetry.ts";
 @source "../../../packages/telemetry-browser/src/Errors.ts";
 @source "../../../packages/telemetry-browser/src/Histogram.ts";

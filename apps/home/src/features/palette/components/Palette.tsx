@@ -9,9 +9,10 @@ import "../palette.css"
 import type { HomeOperation } from "@envoyos/api/Operations"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { usePreference } from "@envoyos/react-host/Preferences"
-import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import { acceptedParts, openUrl } from "@envoyos/sdk/Intents"
 import { format } from "@envoyos/sdk/Resource"
+import { Button } from "@envoyos/ui/button"
 import {
   Command,
   CommandEmpty,
@@ -27,7 +28,7 @@ import { ActivityIcon, ArrowUpRight, PencilIcon, PlayIcon } from "@envoyos/ui/ic
 import { toast, Toaster } from "@envoyos/ui/toast"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { use, useEffect, useState } from "react"
+import { use, useEffect, useRef, useState } from "react"
 
 import { captureAtom } from "../../capture/atoms/capture.ts"
 import { CapturePrompt } from "../../capture/components/CapturePrompt.tsx"
@@ -94,13 +95,39 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
   const [capturing, setCapturing] = useState(false)
   const term = useSettled(query)
   const found = useAtomValue(searchAtom(term))
-  const results: ReadonlyArray<SearchResult> = term ? Option.getOrUndefined(AsyncResult.value(found))?.items ?? [] : []
+  const retrySearch = useAtomRefresh(searchAtom(term))
+  const answered = Option.getOrUndefined(AsyncResult.value(found))?.items
+  // The previous answer stays listed until the next term's answer lands, so the list does not empty between words.
+  const [lastResults, keepResults] = useState<ReadonlyArray<SearchResult>>([])
+  const typed = query.trim().length >= shortest
+  const settled = typed && term === query.trim()
+  const searching = typed && (!settled || AsyncResult.isInitial(found) || found.waiting)
+  const failed = settled && AsyncResult.isFailure(found) && !found.waiting
+  const results: ReadonlyArray<SearchResult> = !typed ? [] : answered && !found.waiting ? answered : lastResults
   const listed = useAtomValue(operationsAtom)
   const operations = Option.getOrUndefined(AsyncResult.value(listed)) ?? []
   const execute = useAtomSet(runOperationAtom, { mode: "promiseExit" })
   const send = useAtomSet(captureAtom, { mode: "promiseExit" })
   const identities = use(AppIdentities)
   const handlers = Option.getOrUndefined(AsyncResult.value(useAtomValue(handlersAtom))) ?? []
+  const refreshOperations = useAtomRefresh(operationsAtom)
+  const refreshHandlers = useAtomRefresh(handlersAtom)
+  const opened = useRef(open)
+
+  useEffect(() => {
+    if (answered && !found.waiting) keepResults(answered)
+  }, [answered, found.waiting])
+
+  // The palette stays mounted after its first open, so it reads what apps offer again each time it opens: an app
+  // installed or removed meanwhile shows at once.
+  useEffect(() => {
+    if (open && !opened.current) {
+      refreshOperations()
+      refreshHandlers()
+    }
+
+    opened.current = open
+  }, [open, refreshHandlers, refreshOperations])
   const [chosen] = usePreference(captureKey, "")
   const capture = defaultHandler(handlers, chosen)
   // Another app's open or edit handler that takes a result's kind opens it there.
@@ -219,8 +246,17 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
                   aria-label="Search apps, records and actions"
                   placeholder="Search apps, records and actions…"
                 />
-                <CommandEmpty>Nothing matches “{query.trim()}”.</CommandEmpty>
+                {!searching && !failed && <CommandEmpty>Nothing matches “{query.trim()}”.</CommandEmpty>}
                 <CommandList>
+                  {searching && results.length === 0 && (
+                    <p role="status" className="px-3 py-2 text-xs text-fg-muted">Searching your apps…</p>
+                  )}
+                  {failed && (
+                    <div role="alert" className="flex items-center gap-3 px-3 py-2 text-xs text-fg-muted">
+                      Couldn’t search your apps. Check the connection and try again.
+                      <Button size="sm" variant="ghost" onClick={retrySearch}>Retry</Button>
+                    </div>
+                  )}
                   {results.length > 0 && (
                     <CommandGroup>
                       <CommandGroupLabel>Results</CommandGroupLabel>

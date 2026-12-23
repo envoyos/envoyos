@@ -107,7 +107,7 @@ const crossApp = Effect.gen(function*() {
   const asOwner = transactAs(actor)
 
   // A granted link of another kind than an operation, as an owner review would write it.
-  const link = Effect.fnUntraced(function*(kind: "events" | "search" | "references", caller: App = planner) {
+  const link = Effect.fnUntraced(function*(kind: "events" | "search" | "references" | "files", caller: App = planner) {
     const name = kind === "events" ? topic : kind === "search" ? "entry" : "*"
     const [row] = yield* db.insert(appLinks).values({
       caller: caller.installation.id,
@@ -377,13 +377,16 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
         assert.lengthOf(yield* publish, 1)
       })))
 
-    it.effect("a handoff and its adoption need a link between the apps", () =>
+    it.effect("a handoff and its adoption need a files link from the recipient", () =>
       inRuntime(Effect.gen(function*() {
-        const { notes, planner, handoff, adopt, revoked } = yield* crossApp
+        const { notes, planner, link, handoff, adopt, revoked } = yield* crossApp
 
         yield* handoff().pipe(expectFailure({ _tag: "Forbidden" }))
 
-        const row = yield* grant(planner, notes, "lookup")
+        yield* grant(planner, notes, "lookup")
+        yield* handoff().pipe(expectFailure({ _tag: "Forbidden" }))
+
+        const row = yield* link("files")
         const { token } = yield* handoff()
         yield* revoked(row)
         yield* adopt(token).pipe(expectFailure({ _tag: "Forbidden" }))
@@ -507,9 +510,9 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
 
     it.effect("hands a file only to the app its token names, as a copy the sender cannot read", () =>
       inRuntime(Effect.gen(function*() {
-        const { notes, planner, mail, file, handoff, adopt } = yield* crossApp
-        yield* grant(planner, notes, "lookup")
-        yield* grant(mail, notes, "lookup")
+        const { notes, planner, mail, file, link, handoff, adopt } = yield* crossApp
+        yield* link("files")
+        yield* link("files", mail)
 
         yield* planner.invoke("objects.read", { id: file }).pipe(expectFailure({ _tag: "Missing" }))
 
@@ -573,9 +576,11 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
 
     it.effect("stops calls and handoffs into a blocked provider", () =>
       inRuntime(Effect.gen(function*() {
-        const { notes, planner, lookup, handoff, block } = yield* crossApp
+        const { notes, planner, lookup, link, handoff, block } = yield* crossApp
         yield* grant(planner, notes, "lookup")
+        yield* link("files")
         yield* lookup()
+        yield* handoff()
 
         yield* block(notes)
 

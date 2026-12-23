@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { peer } from "@envoyos/applications/Links"
+import { filePeer } from "@envoyos/applications/Links"
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { blocked } from "@envoyos/database/Capabilities"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
@@ -18,8 +18,8 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Clock, Effect } from "effect"
 
 /**
- * Issues a token that lets the app `to` names adopt `objectId` once. Fails `Forbidden` unless the owner granted a
- * link between the two running apps. The caller has checked that the file is the sender's.
+ * Issues a token that lets the app `to` names adopt `objectId` once. Fails `Forbidden` unless the owner granted that
+ * app a `files` link to this one and both are running. The caller has checked that the file is the sender's.
  * @internal
  */
 export const handOff = Effect.fnUntraced(function*(
@@ -31,7 +31,7 @@ export const handOff = Effect.fnUntraced(function*(
 ) {
   const tx = yield* CurrentTransaction
 
-  const recipient = yield* peer(installation, { slug: to })
+  const recipient = yield* filePeer(installation, { slug: to }, "sends")
   if (!recipient) return yield* new Forbidden()
 
   return yield* issue(tx, { app: installation.id, owner, objectId, recipient: recipient.id, now })
@@ -42,7 +42,7 @@ export const handOff = Effect.fnUntraced(function*(
 const sender = Effect.fnUntraced(
   function*(installation: Installation, handoff: { app: string; intent: string | null }) {
     const tx = yield* CurrentTransaction
-    if (!handoff.intent) return yield* peer(installation, { id: InstallationId.make(handoff.app) })
+    if (!handoff.intent) return yield* filePeer(installation, { id: InstallationId.make(handoff.app) }, "receives")
 
     const found = yield* active(handoff.app).pipe(Effect.catchTag("Missing", () => Effect.succeed(undefined)))
     if (!found || found.restoring || (yield* blocked(tx, "apps", [installation.id, found.id]))) return undefined
@@ -55,9 +55,9 @@ const sender = Effect.fnUntraced(
  * Spends a token addressed to `installation` and returns the provider work that copies the file into `collection`.
  * The token, the link and the recipient's quota are checked first. The copy goes to a new key of the recipient, and
  * a second transaction checks the token, the installation, the link and the quota again, then spends the token and
- * records the object, so any failed adoption leaves the token usable. A file sent through a Home intent needs no link, only a
- * running sender. Fails `Forbidden` for a token that is unknown, used, expired or for another app or owner, and when
- * the link is gone. Fails `Missing` when the sender deleted the file.
+ * records the object, so any failed adoption leaves the token usable. A file sent through a Home intent needs no link,
+ * only a running sender. Fails `Forbidden` for a token that is unknown, used, expired or for another app or owner, and
+ * when the `files` link is gone. Fails `Missing` when the sender deleted the file.
  * @internal
  */
 export const adopt = Effect.fnUntraced(function*(

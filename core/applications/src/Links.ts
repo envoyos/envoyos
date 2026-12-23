@@ -432,17 +432,19 @@ export const current = Effect.fn("Links.current")(function*(caller: Installation
 })
 
 /**
- * The other running installation when the owner granted a link between it and `installation` in either direction,
- * of any kind. `undefined` when there is none, when the link no longer matches its provider's publisher or contract,
- * or when the `apps` kill switch blocks either app. Locks the links `FOR SHARE`, as `current` does. File handoffs use
- * it, since a file may follow a link either way.
+ * The other running installation when files may move between it and `installation`, which `sends` or `receives` them.
+ * That takes a granted `files` link from the recipient to the sender's manifest id that still matches the sender's
+ * publisher and offer, so a search, reference or operation link never lets a file through, and a link carries files
+ * one way only. `undefined` when there is none, or when the `apps` kill switch blocks either app. Locks the link
+ * `FOR SHARE`, as `current` does.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const peer = Effect.fn("Links.peer")(function*(
+export const filePeer = Effect.fn("Links.filePeer")(function*(
   installation: Installation,
-  other: { readonly id: InstallationId } | { readonly slug: string }
+  other: { readonly id: InstallationId } | { readonly slug: string },
+  role: "sends" | "receives"
 ) {
   const tx = yield* CurrentTransaction
 
@@ -451,14 +453,14 @@ export const peer = Effect.fn("Links.peer")(function*(
   )
   if (!found || found.id === installation.id || !running(found) || !running(installation)) return undefined
 
-  const rows = yield* tx.select().from(appLinks).where(and(
-    eq(appLinks.state, "granted"),
-    or(
-      and(eq(appLinks.caller, installation.id), eq(appLinks.provider, found.slug)),
-      and(eq(appLinks.caller, found.id), eq(appLinks.provider, installation.slug))
-    )
+  const [sender, recipient] = role === "sends" ? [installation, found] : [found, installation]
+  const [link] = yield* tx.select().from(appLinks).where(and(
+    eq(appLinks.caller, recipient.id),
+    eq(appLinks.provider, sender.slug),
+    eq(appLinks.kind, "files"),
+    eq(appLinks.state, "granted")
   )).for("share")
-  if (!rows.some((row) => matches(row, row.caller === installation.id ? found : installation))) return undefined
+  if (!link || !matches(link, sender)) return undefined
   if (yield* blocked(tx, "apps", [installation.id, found.id])) return undefined
 
   return found

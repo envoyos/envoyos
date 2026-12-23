@@ -51,7 +51,8 @@ export const capabilities = {
   operation: "apps.call",
   events: "events.subscribe",
   search: "search.query",
-  references: "references.resolve"
+  references: "references.resolve",
+  files: "storage.objects.write"
 } as const
 
 // Every link one use declares, in manifest order, with the mode a new grant starts with.
@@ -79,7 +80,8 @@ const sections = (use: Use): ReadonlyArray<Link> => [
   })),
   ...(use.references
     ? [{ provider: use.app, kind: "references" as const, name: "*", version: 0, mode: "allow" as const }]
-    : [])
+    : []),
+  ...(use.files ? [{ provider: use.app, kind: "files" as const, name: "*", version: 0, mode: "allow" as const }] : [])
 ]
 
 /**
@@ -101,8 +103,8 @@ export const provided = (manifest: Manifest, link: Target): Provided | undefined
     : undefined
 
 /**
- * Whether a provider's release offers a link: the operation version to apps, the event version, the searchable kind, or
- * a resource kind that resolves references.
+ * Whether a provider's release offers a link: the operation version to apps, the event version, the searchable kind,
+ * a resource kind that resolves references, or files it may hand over with `storage.objects.share`.
  * @internal
  */
 export const offers = (manifest: Manifest, link: Target) => {
@@ -115,6 +117,8 @@ export const offers = (manifest: Manifest, link: Target) => {
       return manifest.resources?.some((item) => item.name === link.name) ?? false
     case "references":
       return manifest.resources?.some((item) => item.resolve) ?? false
+    case "files":
+      return [...manifest.capabilities.required, ...manifest.capabilities.optional].includes("storage.objects.share")
   }
 }
 

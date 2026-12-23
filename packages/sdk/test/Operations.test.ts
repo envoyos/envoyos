@@ -128,12 +128,16 @@ describe("uses", () => {
     }]
   } as const
 
-  it("rejects operations without apps.call", () => {
+  it("rejects a use without its capability", () => {
+    const files = { app: "drive", purpose: "Receive files", required: false, files: true } as const
+
     Application.make(tide)
+    Application.make({ ...tide, capabilities: { required: ["storage.objects.write"], optional: [] }, uses: [files] })
     assert.throws(
       () => Application.make({ ...tide, capabilities: { required: [], optional: [] } }),
       /Missing capability apps.call/
     )
+    assert.throws(() => Application.make({ ...tide, uses: [files] }), /Missing capability storage.objects.write/)
   })
 
   it("rejects an app that uses itself", () => {

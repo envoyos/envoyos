@@ -107,10 +107,11 @@ export const history = core.table("installation_history", {
 ])
 
 /**
- * What a link grants: an operation version, an event version, a searchable resource kind or reference resolution.
+ * What a link grants: an operation version, an event version, a searchable resource kind, reference resolution, or
+ * files the provider hands to the caller.
  * @internal
  */
-export const linkKinds = ["operation", "events", "search", "references"] as const
+export const linkKinds = ["operation", "events", "search", "references", "files"] as const
 
 /**
  * How a granted link runs: a write operation at once or after the owner approves each call, and an event

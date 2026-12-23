@@ -33,7 +33,8 @@ const kinds: Record<Link["kind"], string> = {
   operation: "Run",
   events: "Receive events",
   search: "Search",
-  references: "Show titles of items"
+  references: "Show titles of items",
+  files: "Receive files"
 }
 
 /**
@@ -41,7 +42,7 @@ const kinds: Record<Link["kind"], string> = {
  * @internal
  */
 export function linkLabel(link: Pick<Link, "kind" | "name" | "version" | "title">) {
-  if (link.kind === "references") return kinds.references
+  if (link.kind === "references" || link.kind === "files") return kinds[link.kind]
   if (link.title) return link.title + " (v" + link.version + ")"
 
   return kinds[link.kind] + " " + link.name + (link.version ? " v" + link.version : "")

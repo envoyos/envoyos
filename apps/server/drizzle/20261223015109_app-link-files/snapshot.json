@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "94b1024b-adcf-4888-a1de-613eea6db518",
+  "prevIds": [
+    "518038a5-d84d-498c-a8d9-0f42bd393bf1"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "core",
+        "app_links"
+      ],
+      "writes": [
+        "s|ck|core.app_links.app_links_kind"
+      ],
+      "reads": [
+        "n|tbl|core.app_links",
+        "n|sch|core",
+        "n|col|core.app_links.kind",
+        "e|col|core.app_links.kind"
+      ],
+      "sqlHash": "9fb38b8dfa8cbfb7"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"core\",\"app_links\",\"app_links_kind\"]",
+      "set": {
+        "value": "\"kind\" IN ('operation', 'events', 'search', 'references', 'files')"
+      }
+    }
+  ]
+}

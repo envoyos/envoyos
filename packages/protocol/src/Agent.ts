@@ -23,13 +23,13 @@ const purpose = Schema.String.check(Schema.isMaxLength(256))
 const risk = Schema.Literals(["read", "write"])
 
 /**
- * What a link grants from its provider: one operation version, one event version, searching one resource kind, or
- * resolving the provider's references.
+ * What a link grants from its provider: one operation version, one event version, searching one resource kind,
+ * resolving the provider's references, or receiving files the provider hands over.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const LinkKind = Schema.Literals(["operation", "events", "search", "references"])
+export const LinkKind = Schema.Literals(["operation", "events", "search", "references", "files"])
 
 /**
  * Whether a granted write operation runs at once or waits for the owner on every call, and whether a granted event

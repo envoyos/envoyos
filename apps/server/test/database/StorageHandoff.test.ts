@@ -17,6 +17,7 @@ import { quotas } from "@envoyos/storage/uploads/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { submit } from "@envoyos/workflows/Installed"
 import { and, eq } from "drizzle-orm"
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -28,9 +29,16 @@ import { installedWorker } from "../fixtures/InstalledWorker.ts"
 import { asRequest, transactAs } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-// One installed storage call at the test clock's current time, so a case can let a token expire.
+// One installed storage call at the test clock's current time, so a case can let a token expire. `between` runs after
+// the authorization commits and before the provider work.
 const call = Effect.fnUntraced(
-  function*(installation: Installation, actor: Actor, operation: string, payload: Schema.Json) {
+  function*(
+    installation: Installation,
+    actor: Actor,
+    operation: string,
+    payload: Schema.Json,
+    between: Effect.Effect<unknown, EffectDrizzleQueryError> = Effect.void
+  ) {
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
@@ -40,11 +48,13 @@ const call = Effect.fnUntraced(
         asRequest({ ...request, tx })
       )
     )
+    yield* between
+
     return Effect.isEffect(value) ? yield* value : value
   }
 )
 
-// Drive holds a published `abc`. Notes and Mail each use Drive's search, granted by the owner.
+// Drive holds a published `abc`. The owner granted Notes and Mail each a `files` link to Drive.
 const linked = Effect.gen(function*() {
   const db = yield* Database
   const drive = yield* seedInstallation({ slug: "drive" })
@@ -68,8 +78,8 @@ const linked = Effect.gen(function*() {
       caller: caller.id,
       provider: drive.installation.slug,
       publisher: "test",
-      kind: "search",
-      name: "entry",
+      kind: "files",
+      name: "*",
       version: 0,
       state: "granted",
       grantedAt: drive.now
@@ -130,19 +140,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage handoff", (it) => {
       inStorage(Effect.gen(function*() {
         const { db, notes, owner, actor, handoff, adopt } = yield* linked
         const { token } = yield* handoff()
-        const now = yield* Clock.currentTimeMillis
-        const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
-
-        const copy = yield* db.transaction((tx) =>
-          storageOperation(notes, "storage.objects.adopt", "entry", { token }).pipe(asRequest({ ...request, tx }))
-        )
         const quota = and(eq(quotas.app, notes.id), eq(quotas.owner, owner.id))
-        const [{ limitBytes }] = yield* db.update(quotas).set({ limitBytes: 2 }).where(quota).returning()
-        assert.isTrue(Effect.isEffect(copy))
-        yield* (copy as Effect.Effect<unknown, unknown>).pipe(
+
+        yield* call(notes, actor, "adopt", { token }, db.update(quotas).set({ limitBytes: 2 }).where(quota)).pipe(
           expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" })
         )
-        yield* db.update(quotas).set({ limitBytes: limitBytes + 3 }).where(quota)
+        yield* db.update(quotas).set({ limitBytes: 3 }).where(quota)
 
         assert.containsSubset(yield* adopt(token), { bytes: 3 })
       })))
@@ -231,6 +234,73 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage handoff", (it) => {
 
         yield* adopt(token).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* handoff().pipe(expectFailure({ _tag: "Forbidden" }))
+      })))
+
+    describe("refuse a link that does not let files through", () => {
+      const cases: ReadonlyArray<readonly [string, Partial<typeof appLinks.$inferInsert>]> = [
+        ["a search link", { kind: "search", name: "entry" }],
+        ["a paused event subscription", { kind: "events", name: "entry.changed", version: 1, mode: "paused" }],
+        ["a link pinned to another publisher", { publisher: "other" }],
+        ["a pending link", { state: "pending" }]
+      ]
+
+      for (const [name, change] of cases) {
+        it.effect(name, () =>
+          inStorage(Effect.gen(function*() {
+            const { db, link, handoff, adopt } = yield* linked
+            const { token } = yield* handoff()
+
+            yield* db.update(appLinks).set(change).where(eq(appLinks.id, link.id))
+
+            yield* handoff().pipe(expectFailure({ _tag: "Forbidden" }))
+            yield* adopt(token).pipe(expectFailure({ _tag: "Forbidden" }))
+          })))
+      }
+
+      it.effect("a link the other way", () =>
+        inStorage(Effect.gen(function*() {
+          const { db, drive, notes, link, handoff } = yield* linked
+          yield* db.update(appLinks).set({ caller: drive.id, provider: notes.slug }).where(eq(appLinks.id, link.id))
+
+          yield* handoff().pipe(expectFailure({ _tag: "Forbidden" }))
+        })))
+    })
+
+    it.effect("needs the sender's share grant, in a request and in a job", () =>
+      inStorage(Effect.gen(function*() {
+        const { db, drive, token, notes, owner, actor, file } = yield* linked
+        const job = make({
+          name: "file.send",
+          version: 1,
+          timeout: 60000,
+          attempts: 1,
+          concurrency: 1,
+          capabilities: ["storage.objects.read"],
+          input: Schema.Struct({ id: Schema.String }),
+          output: Schema.Struct({ token: Schema.String })
+        })
+        const grants = ["jobs.run", ...drive.grants.filter((grant) => grant !== "storage.objects.share")]
+        yield* db.update(installations).set({
+          grants,
+          release: { ...drive.release, manifest: { ...drive.release.manifest, jobs: [job] } }
+        }).where(eq(installations.id, drive.id))
+        yield* call({ ...drive, grants }, actor, "handoff", { id: file, to: notes.slug }).pipe(
+          expectFailure({ _tag: "Forbidden" })
+        )
+
+        const run = yield* submit(drive.id, owner.id, { job: job.name, version: 1, key: "send", input: { id: file } })
+        const worker = yield* installedWorker(drive, token)
+        assert.containsSubset(yield* worker.claim, { id: run.id })
+        const response = yield* worker.post({
+          _tag: "Service",
+          capability: "storage.objects.handoff",
+          resource: "entry",
+          payload: { id: file, to: notes.slug },
+          id: run.id,
+          generation: 1
+        })
+
+        assert.strictEqual(response.status, 403)
       })))
 
     it.effect("refuse a guest on either side", () =>

@@ -86,8 +86,10 @@ export const Provides = Schema.Array(Provided).check(
 /**
  * What one application uses from one provider, identified by its manifest id. The owner grants each section in the
  * install review, and each needs its own capability: `apps.call` for operations, `events.subscribe` for events,
- * `search.query` for search and `references.resolve` for references. Each event subscription names the caller's own
- * job, which receives an `EventDelivery`.
+ * `search.query` for search, `references.resolve` for references and `storage.objects.write` for files. Each event
+ * subscription names the caller's own job, which receives an `EventDelivery`. `files` asks to receive files the
+ * provider hands over with `storage.objects.handoff`. It is the only use that lets files move between two apps, and
+ * only from the provider to this app.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -111,10 +113,12 @@ export const Use = Schema.Struct({
     )
   ),
   search: Schema.optionalKey(Schema.Array(resourceName).check(Schema.isMinLength(1), Schema.isMaxLength(32))),
-  references: Schema.optionalKey(Schema.Literal(true))
+  references: Schema.optionalKey(Schema.Literal(true)),
+  files: Schema.optionalKey(Schema.Literal(true))
 }).check(
   Schema.makeFilter((use) =>
-    !!(use.operations || use.events || use.search || use.references) || "Declare what the app uses from " + use.app
+    !!(use.operations || use.events || use.search || use.references || use.files) ||
+    "Declare what the app uses from " + use.app
   )
 )
 
@@ -393,7 +397,8 @@ export const violation = (manifest: {
         ["apps.call", use.operations],
         ["events.subscribe", use.events],
         ["search.query", use.search],
-        ["references.resolve", use.references]
+        ["references.resolve", use.references],
+        ["storage.objects.write", use.files]
       ] as const
     ) {
       if (section && missing(grant)) return missing(grant)

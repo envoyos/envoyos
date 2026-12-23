@@ -15,7 +15,7 @@ import type { LocalApp } from "./Applications.ts"
 export interface LocalLink {
   readonly caller: string
   readonly provider: string
-  readonly kind: "operation" | "events" | "search" | "references"
+  readonly kind: "operation" | "events" | "search" | "references" | "files"
   readonly name: string
   readonly version: number
   readonly contract: string | null

@@ -3,10 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { Digest } from "effect/crypto"
+
+import { canonical } from "./Canonical.ts"
 
 import { applicationId } from "./Identifiers.ts"
-import { localId, Pin, resourceName } from "./Resource.ts"
+import { Pin, RecordId, resourceName } from "./Resource.ts"
 
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
 
@@ -17,7 +20,7 @@ const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
  * @since 0.0.1
  */
 export const ObjectFile = Schema.Struct({
-  id: localId,
+  id: RecordId,
   name: Schema.NonEmptyString.check(Schema.isMaxLength(255)),
   mediaType: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
   sha256: digest,
@@ -36,14 +39,29 @@ export const Manifest = Schema.Struct({
   records: Schema.Array(Schema.Struct({
     origin: Pin,
     content: Schema.Json,
-    attachments: Schema.Array(localId),
+    attachments: Schema.Array(RecordId),
     links: Schema.Array(Schema.Struct({ relation: resourceName, target: Pin }))
   })),
   objects: Schema.Array(ObjectFile)
 })
 
 /**
- * Manifest integrity is independent of JSON object property ordering. A checksum is not authentication.
+ * The lowercase hex SHA-256 of the archive manifest's canonical JSON, the `sha256` an `Archive` carries. It does not
+ * depend on key order. A checksum is not authentication.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const archiveDigest = Effect.fnUntraced(function*(manifest: typeof Manifest.Type) {
+  const digest = yield* Digest.Digest
+  const encoded = yield* Schema.encodeEffect(Manifest)(manifest)
+
+  return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(canonical(encoded as Schema.Json)))
+})
+
+/**
+ * Manifest integrity is independent of JSON object property ordering, through `archiveDigest`. A checksum is not
+ * authentication.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -62,7 +80,7 @@ export const Report = Schema.Struct({
   review: digest,
   records: Schema.Array(Schema.Struct({
     origin: Pin,
-    id: localId,
+    id: RecordId,
     links: Schema.Array(Schema.Struct({ relation: resourceName, target: Pin }))
   })),
   conflicts: Schema.Array(Schema.String)

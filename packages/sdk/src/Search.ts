@@ -6,7 +6,8 @@
  */
 import { Schema } from "effect"
 
-import { localId, Pin, Reference, resourceName } from "./Resource.ts"
+import { Pin, RecordId, Reference, resourceName } from "./Resource.ts"
+import { destination } from "./Widgets.ts"
 
 /**
  * A link from a projected record to a record in any app. `relation` names the field that holds it, such as `attachment`.
@@ -18,22 +19,20 @@ import { localId, Pin, Reference, resourceName } from "./Resource.ts"
 export const Link = Schema.Struct({ relation: resourceName, target: Reference })
 
 /**
- * Local routes cannot redirect to another origin. Deletions retain only a revision marker. A revision replaces every
- * link of the earlier one, so a link left out is removed. Links are stored even without `search.content`.
+ * `path` is a page on the app's own origin, with the same rules as a widget destination. Deletions retain only a
+ * revision marker. A revision replaces every link of the earlier one, so a link left out is removed. Links are stored
+ * even without `search.content`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Projection = Schema.Struct({
   kind: Pin.fields.kind,
-  id: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,255}$/)),
+  id: RecordId,
   revision: Pin.fields.revision,
   title: Schema.String.check(Schema.isMaxLength(1024)),
   text: Schema.String.check(Schema.isMaxLength(65536)),
-  path: Schema.String.check(
-    Schema.isPattern(/^\/(?:[a-zA-Z0-9_-]\/?)*(?:[?#][a-zA-Z0-9_.=&-]+)?$/),
-    Schema.isMaxLength(512)
-  ),
+  path: destination,
   deleted: Schema.Boolean,
   links: Schema.optionalKey(Schema.Array(Link).check(Schema.isMaxLength(256)))
 })
@@ -54,7 +53,7 @@ export const BacklinkCursor = Schema.String.check(Schema.isMinLength(1), Schema.
  * @since 0.0.1
  */
 export const BacklinkQuery = Schema.Struct({
-  id: localId,
+  id: RecordId,
   cursor: Schema.optionalKey(BacklinkCursor),
   limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })))
 })

@@ -8,7 +8,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Forbidden, Invalid, PayloadTooLarge, RateLimited, Unauthorized, Unavailable } from "./Errors.ts"
-import { localId, Reference, resourceName } from "./Resource.ts"
+import { RecordId, Reference, resourceName } from "./Resource.ts"
 import { Projection } from "./Search.ts"
 
 /**
@@ -18,6 +18,25 @@ import { Projection } from "./Search.ts"
  * @since 0.0.1
  */
 export const maxReferences = 50
+
+/**
+ * The reference resolution protocol a provider speaks, declared as `resources[].resolve` in its manifest. Any change
+ * to the query or the reply, an added field included, bumps it and both tags in `resolveTags`, since both sides
+ * decode strictly.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const resolveProtocol = 1 as const
+
+/**
+ * The HMAC domain tags of protocol 1: Core signs the `ResolveQuery` body after `query`, and the provider signs its
+ * `ResolveReply` body after `reply`.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const resolveTags = { query: "envoyos:resolve:1:", reply: "envoyos:resolved:1:" } as const
 
 /**
  * What the viewer may do with a record, as its provider decides. `none` hides the title.
@@ -49,10 +68,10 @@ export type Viewer = typeof Viewer.Type
  * @category schemas
  * @since 0.0.1
  */
-export const LocalReference = Schema.Struct({ kind: resourceName, id: localId })
+export const LocalReference = Schema.Struct({ kind: resourceName, id: RecordId })
 
 /**
- * The body Core signs with the tag `envoyos:resolve:1:` and posts to the provider's `/envoyos/resolve`. `at` is Core's
+ * The body Core signs with `resolveTags.query` and posts to the provider's `/envoyos/resolve`. `at` is Core's
  * clock in Unix milliseconds. The provider refuses a query more than ten seconds away from its own clock.
  * @stability unstable
  * @category schemas
@@ -100,7 +119,7 @@ export const Resolved = Schema.Union([
 ])
 
 /**
- * The provider's reply, signed with the tag `envoyos:resolved:1:`. It echoes the query's nonce and answers every
+ * The provider's reply, signed with `resolveTags.reply`. It echoes the query's nonce and answers every
  * queried record in query order.
  * @stability unstable
  * @category schemas

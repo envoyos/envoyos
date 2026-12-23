@@ -6,6 +6,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { Database } from "@envoyos/database/Database"
+import { RecordId } from "@envoyos/sdk/Resource"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { type Effect, Schema } from "effect"
 
@@ -21,7 +22,7 @@ const content = Schema.String.check(Schema.makeFilter((value) => !value.includes
  * @since 0.0.1
  */
 export const RecordInput = Schema.Struct({
-  id: key,
+  id: RecordId,
   owner: key,
   revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   title: content.check(Schema.isMaxLength(1024)),

@@ -6,6 +6,7 @@
 import { Schema } from "effect"
 
 import { Uuid } from "./Identifiers.ts"
+import { RecordId, resourceName } from "./Resource.ts"
 
 const name = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,47}$/))
 const topic = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$/), Schema.isMaxLength(96))
@@ -20,7 +21,7 @@ const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483
 export const Topics = Schema.Array(Schema.Struct({
   name: topic,
   version,
-  resource: name,
+  resource: resourceName,
   fields: Schema.Array(name).check(Schema.isMaxLength(24))
 })).check(Schema.isMaxLength(64))
 
@@ -34,7 +35,7 @@ export const Publication = Schema.Struct({
   key: Uuid,
   name: topic,
   version,
-  id: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+  id: RecordId,
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   fields: Schema.Record(name, Schema.String.check(Schema.isMaxLength(1024)))
 })

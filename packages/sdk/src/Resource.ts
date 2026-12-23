@@ -16,12 +16,14 @@ import { applicationId } from "./Identifiers.ts"
 export const resourceName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/))
 
 /**
- * An application-local record identifier. Treat it as an opaque string without control characters.
+ * An application-local record identifier: 1 to 256 characters with no control characters, opaque to Core. The same
+ * grammar names a record in a reference, a search projection, an event and an archive, so any record an app can
+ * reference it can also index, announce and export.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const localId = Schema.NonEmptyString.check(
+export const RecordId = Schema.NonEmptyString.check(
   Schema.isMaxLength(256),
   Schema.makeFilter((value) => Array.from(value).every((character) => character >= " "))
 )
@@ -33,7 +35,7 @@ export const localId = Schema.NonEmptyString.check(
  * @category schemas
  * @since 0.0.1
  */
-export const Reference = Schema.Struct({ app: applicationId, kind: resourceName, id: localId })
+export const Reference = Schema.Struct({ app: applicationId, kind: resourceName, id: RecordId })
 
 /**
  * A pointer to one record of an application.

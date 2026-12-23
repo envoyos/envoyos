@@ -3,18 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { canonical } from "@envoyos/sdk/Canonical"
 import { Archive, ImportRejected, type Manifest, Report } from "@envoyos/sdk/Portability"
 import type { Pin } from "@envoyos/sdk/Resource"
 import { Effect, Schema } from "effect"
 import { createHash } from "node:crypto"
 
-const hash = (input: unknown) =>
-  createHash("sha256").update(
-    JSON.stringify(input, (_, value) =>
-      value && typeof value === "object" && !Array.isArray(value)
-        ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
-        : value)
-  ).digest("hex")
+// The same text `archiveDigest` hashes, with Node's hash, so packing needs no Digest service.
+const hash = (input: Schema.Json) => createHash("sha256").update(canonical(input)).digest("hex")
 
 const validate = Effect.fnUntraced(function*(archive: typeof Archive.Type) {
   yield* Schema.decodeUnknownEffect(Archive)(archive, { onExcessProperty: "error" }).pipe(

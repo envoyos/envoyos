@@ -179,7 +179,7 @@ const allowed = new Set(
   }).flat()
 )
 
-const authentication: ReadonlyArray<Context.Key<any, any>> = [
+const authentication: ReadonlyArray<Context.Key<unknown, unknown>> = [
   Security.OwnerSession,
   Security.MemberSession,
   Security.ShareGrant,
@@ -199,6 +199,7 @@ it.effect("declares every endpoint typed, authenticated, documented and with sdk
     const { api, apps } = yield* contract
     const app = new RegExp("(^|:)(" + apps.join("|") + ")$")
     const problems: Array<string> = []
+    const found = new Set<string>()
 
     HttpApi.reflect(api, {
       onGroup: () => {},
@@ -208,6 +209,7 @@ it.effect("declares every endpoint typed, authenticated, documented and with sdk
         for (const [part, schema] of parts(endpoint)) {
           for (const site of openSites(schema.ast)) {
             const key = name + " " + part + site.path
+            found.add(key)
             if (!allowed.has(key)) problems.push("open value at " + key)
             else if (!site.described) problems.push("undescribed open value at " + key)
           }
@@ -233,6 +235,9 @@ it.effect("declares every endpoint typed, authenticated, documented and with sdk
     })
 
     assert.deepStrictEqual([...new Set(problems)], [])
+    // An entry for a removed or tightened endpoint would keep its permission to reopen, and a detector that stops
+    // matching would find nothing and pass.
+    assert.deepStrictEqual([...allowed].filter((key) => !found.has(key)), [])
   }))
 
 // Two routes for one operation drift apart in their checks, limits and CORS entries. Per-app groups repeat by design.

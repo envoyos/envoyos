@@ -2,7 +2,8 @@
  * The Vite plugin that builds an app's preview as a bundle of its own. A bundle shares each module once, so the
  * preview's in-page server would add the parts of the Effect modules it uses to the page's own chunks, even behind a
  * dynamic import. The build bundles the preview entry on its own instead, with its own copy of React and the runtime,
- * and the page imports it by URL. The dev server serves it as source.
+ * and the page imports it by URL. The dev server serves it as source. A `production` build leaves the preview out, so a
+ * release ships none of it.
  * @stability unstable
  * @since 0.0.1
  */
@@ -21,11 +22,19 @@ export interface Options {
   readonly plugins: ReadonlyArray<PluginOption>
 }
 
+// What the page imports in place of the entry when the build leaves the preview out. Importing it fails, so a gate that
+// opens on such a build reports why instead of rendering nothing.
+const absent = "\0envoyos-preview-absent"
+
 /**
- * Bundle `entry` on its own in production builds. The page's dynamic import of `entry` becomes an import of the
- * bundle's entry chunk by absolute URL, and every file of the bundle is emitted under `assets/preview-*`. The nested
- * build takes the page's `resolve`, `define` and worker format, so the preview resolves and replaces what the page
- * does. The entry chunk loads no CSS: the page's own styles must cover the preview.
+ * Bundle `entry` on its own in builds of any mode but `production`, such as `vite build --mode preview`. The page's
+ * dynamic import of `entry` becomes an import of the bundle's entry chunk by absolute URL, and every file of the bundle
+ * is emitted under `assets/preview-*`. The nested build takes the page's mode, `resolve`, `define` and worker format,
+ * so the preview resolves and replaces what the page does. The entry chunk loads no CSS: the page's own styles must
+ * cover the preview.
+ *
+ * A `production` build, the default of `vite build`, emits no preview file. The page's import of `entry` then loads a
+ * module that fails with an error naming the missing mode, so the page must catch the import's failure.
  * @stability unstable
  * @category plugins
  * @since 0.0.1
@@ -37,6 +46,7 @@ export const previewBundle = (options: Options): Plugin => {
   let mode = "production"
   let files: ReadonlyArray<Rolldown.OutputChunk | Rolldown.OutputAsset> = []
   let entry = ""
+  let included = false
 
   return {
     name: "envoyos-preview-bundle",
@@ -49,8 +59,11 @@ export const previewBundle = (options: Options): Plugin => {
     configResolved(config) {
       root = config.root
       mode = config.mode
+      included = mode !== "production"
     },
     buildStart() {
+      if (!included) return
+
       return build({
         configFile: false,
         envDir: false,
@@ -89,10 +102,18 @@ export const previewBundle = (options: Options): Plugin => {
       // Most imports cannot name the entry, so they skip the second resolution.
       if (!importer || !source.endsWith(name)) return null
 
-      return this.resolve(source, importer, { ...resolveOptions, skipSelf: true }).then((resolved) =>
+      return this.resolve(source, importer, { ...resolveOptions, skipSelf: true }).then((resolved) => {
+        if (resolved?.id !== options.entry) return null
+
         // Kept as written: the page loads the bundle from the site root.
-        resolved?.id === options.entry ? { id: "/" + entry, external: "absolute" as const } : null
-      )
+        return included ? { id: "/" + entry, external: "absolute" as const } : absent
+      })
+    },
+    load(id) {
+      if (id !== absent) return null
+
+      return "throw new Error(" +
+        JSON.stringify("This build leaves out the preview. Build with `vite build --mode preview` to include it.") + ")"
     },
     generateBundle(_, bundle) {
       // Both builds may bundle the same worker and emit the same file.

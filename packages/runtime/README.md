@@ -1,94 +1,181 @@
-# Application runtime
+# @envoyos/runtime
 
-Run an independent Node application with scoped Effect Layers. Use the generated Journal server as a complete example.
+The Node.js server side of an installed EnvoyOS app. It serves your HTTP API and built web assets, signs the owner in through Core, checks every request against Core's current decision, runs your jobs and gives you clients for the Core services your manifest declares. You declare the app with [`@envoyos/sdk`](../sdk/README.md) and run it with this package.
 
-- Provide `server` from `@envoyos/runtime/Server` to HttpRouter.serve. It listens on HOST and PORT, defaulting to 127.0.0.1 and 4100. Merge `health(application, verify(application.id, steps))` into the router. Local development without Core can pass `{ local: true }` as the third argument.
-- Provide `database` from `@envoyos/runtime/Database` once at startup. Set DATABASE_URL to a dedicated PostgreSQL database with its own credentials. DATABASE_POOL_MAX defaults to 3 and accepts 1–64. The pool allows five seconds for connection and checkout, 60 seconds for idle connections and 15 seconds per statement. Migrations allow five minutes per statement.
-- Run `migrate(application.id, steps)` from the migration process. Supply every trusted SQL step in order, starting at version 1. Append steps and leave old SQL unchanged. A transaction lock serializes concurrent starts. Divergent history fails startup. Never include transaction control or interpolated user input.
-- Wrap protected operations with `runAuthorized` from `@envoyos/runtime/Session`. Provide the SDK Authority from an authenticated server session. The check matches installation, actor, app, operation, resource and expiry on every call. Never accept grants from request bodies.
+Every module is server-only. Each export resolves to `null` under the `browser` condition, so a bundler fails instead of shipping the runtime to a page.
 
-## Readiness
+## Install
 
-Declare `database` in the signed manifest. Set `minimum` and `recommended` between 1 and 64. Count dedicated `listeners` and `workflows` inside the minimum. Leave at least one connection for requests. Set `requiresIssuer` when the first user request needs Core. Test real sign-in and reads under load before choosing the minimum.
+```sh
+pnpm add @envoyos/runtime @envoyos/sdk effect
+```
 
-`GET /health/live` returns 204 while HTTP responds. `GET /health` returns only id, version, format and ready. It returns 503 when a required check fails. Concurrent requests share a two-second cache. The journal check uses the application pool with a 1.2 second deadline. Core readiness runs alongside it with a 1.5 second deadline.
+`effect` is a peer dependency with the range `>=4.2.1 <4.3.0`. The runtime brings `@effect/platform-node` and `@effect/sql-pg`, and it needs PostgreSQL.
 
-Managed containers set `ENVOYOS_PROBE_FILE=true`. Keep a writable private /tmp, a POSIX shell, cat, date and stat in the image. The runtime samples every 15 seconds. The private health file records pending borrowers and a timed checkout in milliseconds. A missing measurement is null. Docker checks the local ready flag every two seconds during startup and every 30 seconds thereafter. A flag older than 25 seconds fails. Public checks can detect failure within 3.5 seconds of a previously successful sample. Host inventory normally refreshes once a minute.
+## Run an installed app
 
-A single coordinator waits for all free slots. Each assignment renews independently. The worker requests two slots by default. When the worker has a database pool or DATABASE_POOL_MAX, it caps claims at half the connections left after listener and workflow reservations, rounded down with a minimum of one. A single free connection must serve both requests and jobs. Update Core before rebuilding the worker with this SDK.
+`envoyos create app <name>` generates a server like this one in `server/Main.ts`:
 
-Pass the same manifest object to the worker and HTTP layers. The worker reports its last exchange with Core. After a minute without contact the host reports it stopped. The optional `capabilities` callback reports observed AI and storage availability without sending test requests or spending credits.
+```ts
+import { NodeRuntime } from "@effect/platform-node"
+import { database, verify } from "@envoyos/runtime/Database"
+import { installed, InstalledSession } from "@envoyos/runtime/Installed"
+import { health, server, web } from "@envoyos/runtime/Server"
+import { run } from "@envoyos/runtime/Worker"
+import { Effect, Layer, Schema } from "effect"
+import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 
-## Installed applications
+import { application } from "../app.ts"
 
-Acquire `installed(application)` from `@envoyos/runtime/Installed` with `FetchHttpClient.layer` once at startup, inside a scope that lives as long as the server, such as `Layer.effect` or `Effect.scoped` around the program. The scope holds the revocation watch and the telemetry buffer. Merge `auth.routes` into the server. Apply `routes.pipe(Layer.provide(auth.protect))` to every private API group. The public `web(application)` layer serves the Vite shell and assets from `dist/web`. Keep secrets and user content out of that directory. For deep links, pass `web(application, { history: ["/entries", "/settings"] })`. Only those paths and their children fall back to the index page.
+const steps = [{ version: 1, sql: "CREATE TABLE notes (id uuid PRIMARY KEY, title text NOT NULL)" }]
 
-Supply `ENVOYOS_ISSUER` (the HTTPS API origin), `ENVOYOS_ORIGIN` (the registered app origin), `ENVOYOS_INSTALLATION` (UUID) and `ENVOYOS_CREDENTIAL` (the server's enrolled secret). Preserve the public Host header at the proxy. Exclude callback query strings and authorization headers from logs.
+const routes = HttpRouter.add(
+  "GET",
+  "/api/me",
+  Effect.gen(function*() {
+    const session = yield* InstalledSession
 
-The managed host selects `ENVOYOS_TRANSPORT=private`. Leave it unset for standalone installations to use public HTTPS. Never put a private address in `ENVOYOS_ISSUER`. The runtime derives its internal address from the installation UUID and verifies the public binding on replies. It refuses redirects and never retries an uncertain write over another route.
+    return HttpServerResponse.jsonUnsafe({ actor: session.actor.id })
+  })
+)
 
-Core answers `Authorize` with a signed decision: the actor, the CSRF proof and every operation the actor may perform. The runtime verifies the proof with a key derived from `ENVOYOS_CREDENTIAL` and caches the decision for its TTL, at most 15 seconds, for requests of every method. Concurrent requests for one token share one call. A failed or mismatched reply is never cached. Authorization calls time out after five seconds. The runtime also holds one `Watch` stream open to Core. Core pushes a revocation when the installation's grants, its guests or its sessions change, and the runtime drops every cached decision, so the next request asks again. While the watch is down, the runtime drops decisions and retries with backoff up to every 30 seconds, and the TTL bounds revocation to 15 seconds. Worker calls allow 18 seconds, service calls up to three minutes and streamed model responses up to three minutes between lines.
+const Lookup = Schema.Struct({ title: Schema.String })
 
-Start at `/auth/login`. The runtime exchanges a single-use code at `/auth/callback` and sets a secure host-only cookie. Fetch `/auth/session` for the actor, revision and CSRF proof. Send the proof in `x-csrf` on same-origin writes. Every protected request reads the current decision. Open HTTP streams read it again on each pushed revocation and when it expires, and close when the actor or grant changes or the issuer cannot renew it. Reauthentication is required after an installation revision changes.
+const worker = run(application, {
+  "notes.cleanup": (assignment) => Effect.succeed(assignment.input),
+  "notes.lookup": (assignment) =>
+    Schema.decodeUnknownEffect(Lookup)(assignment.input).pipe(
+      Effect.map(({ title }) => ({ id: "n1", title }))
+    )
+})
 
-For routes that also accept application device tokens, use `yield* auth.owner` for the browser branch. It rejects guests and enforces the same cookie, host, origin and CSRF checks. Bind the returned value to `InstalledSession` on that request only. Interrupt streaming responses with its `revoked` effect, which completes when the stream must end. Never fall back to a device token after browser authentication fails.
+const program = Effect.gen(function*() {
+  const auth = yield* installed(application)
+  const app = Layer.mergeAll(
+    health(application, verify(application.id, steps)),
+    auth.routes,
+    routes.pipe(Layer.provide(auth.protect)),
+    web(application, { history: ["/notes"] })
+  )
+  const serve = HttpRouter.serve(app).pipe(Layer.provide(server), Layer.launch)
 
-Read `yield* InstalledSession` inside a protected route. Call `yield* current.check("intelligence.use", "drafting")` before each delegated operation and proceed only on `decision === "allow"`. The check is local: it allows an operation only when the manifest declares it and the current decision lists it, and makes no Core call while the decision is fresh. Core still checks every service call online. Validate resource ownership in the app as well. Only opt into `{ allowGuests: true }` after implementing resource isolation for invited users. Use `auth.protectWith(scope)` on every guest route. Plain `auth.protect` stays owner-only. Declare guest actions in `manifest.access.actions` and set `access.tester` only when the app can isolate and expire synthetic records. For a guest, use `InstalledSession.grant.workspace` for every record, export, cache and operation receipt. Deny an absent grant or a mismatched workspace selector. A refreshed grant may contain fewer actions. Recheck before deferred work. The Notes starter demonstrates these rules.
+  return yield* Effect.all([serve, worker], { concurrency: "unbounded", discard: true })
+})
 
-## Publish a document
+program.pipe(Effect.scoped, Effect.provide([database, FetchHttpClient.layer]), NodeRuntime.runMain)
+```
 
-Declare a resource and request `sharing.documents`. In installed mode merge `documentResolver(resolve)` from `@envoyos/runtime/Sharing` into the router alongside the auth routes. Core posts signed version 1 requests to `/envoyos/document` at the registered HTTPS origin. Preserve the Host header and request body. The runtime verifies the installation, request signature and time. The reply is signed for the request nonce. No owner cookie or bearer token travels with it.
+`application` is the manifest from the [SDK README](../sdk/README.md#declare-the-app). Pass the same object to every layer and to the worker.
 
-Read one eligible record using the resource name and UUID. Return `undefined` for missing, deleted or ineligible records. Return a plain title (1–200 characters), content (up to 100,000 characters) and the lowercase SHA-256 hex digest of `JSON.stringify([title, content])` as `revision`. Core allows two seconds. Avoid calls back into Core and release database connections before asking Core to publish.
+### Settings
 
-For image previews, include `images` from `DocumentImages` in `@envoyos/sdk/Sharing`. Send one to four JPEGs as base64 strings without a URL prefix. Strip metadata and keep each preview within 16 megapixels and 350,000 base64 characters. Include the ordered images in the digest as `JSON.stringify([title, content, images])`. Omit `images` for text alone. Readers can save anything they see.
+| Variable               | Meaning                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `ENVOYOS_ISSUER`       | Core's public HTTPS API origin. Never a private address.                                     |
+| `ENVOYOS_ORIGIN`       | The app's registered HTTPS origin.                                                           |
+| `ENVOYOS_INSTALLATION` | The installation UUID.                                                                       |
+| `ENVOYOS_CREDENTIAL`   | The server's enrolled secret.                                                                |
+| `ENVOYOS_TRANSPORT`    | `public` (default) or `private`. The managed host sets `private`.                            |
+| `ENVOYOS_PROBE_FILE`   | `true` makes the runtime write a private health file for the container check. Default false. |
+| `DATABASE_URL`         | The app's own PostgreSQL database.                                                           |
+| `DATABASE_POOL_MAX`    | Pool size from 1 to 64. Default 3.                                                           |
+| `HOST`, `PORT`         | The listener. Default `127.0.0.1` and `4100`.                                                |
 
-Use that same projection in your owner review. From an owner route call `publishDocument(resource, id, revision, options)` with an expiry in Unix milliseconds. Show the returned URL once. Keep the URL and passphrase out of logs. Use `listDocuments(resource, id)` for current links and comments and `revokeDocument(resource, id, shareId)` to withdraw a grant.
+The managed host sets all of them. Preserve the public `Host` header at your proxy, and keep callback query strings and authorization headers out of logs.
 
-## Offline sync and portability
+## Sign-in and authorization
 
-Run migrations with a dedicated role. At startup call `verify(application.id, steps)` with the runtime role. It reads the migration ledger and rejects missing, changed or unexpected versions. Grant the runtime role only SELECT on that ledger.
+Acquire `installed(application)` once at startup, in a scope that lives as long as the server. The scope holds the process's one watch stream to Core and its telemetry buffer. It returns:
 
-Add `migration` from `@envoyos/runtime/Sync` as one numbered step. Each stream has one audience. Authorize every request before selecting a stream and derive the principal from the session. Validate document fields before `push`. Pass null as the first cursor to `pull`, then send the last durably saved cursor. Each response holds at most 500 documents. While `next` is set, pull again with the same cursor and `page: { generation, after: next }`, then save the last page's cursor. A reset replaces the snapshot once its last page arrives. Keep local edits until accepted. A conflict returns both versions, and replaying it returns a conflict again. A retry must reuse the same operation ID and content. Revoke a compromised login as well as its sync device.
+- `routes`: `/auth/login`, `/auth/callback` and `/auth/session`. Merge them into the router.
+- `protect`: middleware for owner-only routes. It checks the session cookie, the host, the origin and the CSRF proof in `x-csrf` on writes.
+- `protectWith(scope)`: the same for routes that also admit guests. Pass `{ allowGuests: true }` to `installed` to use it.
+- `owner`: an effect that runs the browser check and rejects guests, for a route that also accepts device tokens. Never fall back to a device token after it fails.
+- `signals`: the watch's revocations, for `Devices.make(application, signals)`.
 
-`@envoyos/runtime/Portability` exports `pack`, `plan` and `restore`. Pass allowlisted fields only. Verify the archive’s source separately, since checksums detect corruption but cannot prove origin. Show conflicts before importing. Supply authorized replacements for foreign links, then recompute the review under a database transaction. Never restore a source grant. Each inline object can contain up to 1 MiB. Supply the current import permission as `allowImport`, the remaining quota as `availableBytes` and a pure `accepts(kind, content)` schema check. Read `bytesRequired` and `conflicts` from the plan. Refresh permissions, free space and occupied IDs before calling `restore`. The plan reserves no space.
+Core answers each session with a signed decision that lists every operation the actor may perform. The runtime verifies it with a key derived from `ENVOYOS_CREDENTIAL` and caches it for at most 15 seconds. Core pushes a revocation over the watch when grants, guests or sessions change, and the runtime drops every cached decision. While the watch is down, it retries with backoff up to every 30 seconds, and the 15-second limit bounds how long a revoked decision can live.
 
-## Installed data
+Inside a protected route, read `InstalledSession`. Call `session.check(operation, resource)` before each privileged step and go ahead only on `decision === "allow"`. The check is local while the decision is fresh. Core still checks every service call. For a guest, scope every record to `session.grant.workspace`.
 
-Use `@envoyos/runtime/Search` to project the title, content and relative path of a declared resource kind. Write pending changes in the same local transaction as the document. Retry delivery until acknowledged. Send deletion markers with their revision. Always check the caller again when opening a result.
+`runAuthorized(application, capability, resource, effect)` from `@envoyos/runtime/Session` does the same check against the SDK `Authority` service.
 
-Create a process-local cache with `make<A>(capacity, ttlMs)` from `@envoyos/runtime/Cache`. Pass a resource reference, operation and variant to `read`, along with the local authorization and load effects. Every hit checks both the installation and the local permission. Use `purge` for one representation and `stats` for local counters. Call `invalidate(reference)` on withdrawal. It clears every cached revision and variant of that resource for all actors in the installation and rejects outstanding fills. The caller still owns local authorization.
+## Call Core
 
-## Local live updates
+Each module below calls Core over the current `InstalledSession`. Core checks the installation, the actor and the grant on every call.
 
-Create one `make(application)` from `@envoyos/runtime/Live` per API process. Declare each topic in the app manifest. After commit call `live.publish(reference, "note.updated")`. The process sends only a hint. Publish durable business events separately through the outbox.
+- `services` from `@envoyos/runtime/Services` provides the SDK `Intelligence`, `Agents` and `Connections` services. Provide it per request: `effect.pipe(Effect.provide(services))`.
+- `notifications` from `@envoyos/runtime/Notifications` provides the SDK `Notifications` service.
+- `Apps.layer` from `@envoyos/runtime/Apps` provides `Apps`, which calls another app's provided operations. Bind a generated contract to it with `client` from `@envoyos/sdk/Contracts`.
+- `@envoyos/runtime/Storage` uploads, reads, lists, shares and hands off files. `read`, `download` and the other per-file calls take the file's `ObjectId`.
+- `@envoyos/runtime/Search` projects records into the owner's search, reads backlinks and queries granted kinds.
+- `@envoyos/runtime/Events` publishes events, reads the events this app subscribed to, and `catchUp` reads every waiting page from a stored cursor.
+- `@envoyos/runtime/Jobs` submits, inspects and cancels jobs, and creates, replaces and cancels schedules, from an owner session.
+- `@envoyos/runtime/Intents` asks Core for an intent and sends the owner to Home to pick the app that takes the item.
+- `@envoyos/runtime/References` resolves references for the signed-in person. `resolver` answers Core's signed `POST /envoyos/resolve` for your own records, and `routes` serves `POST /api/envoyos/references/resolve` to your frontend.
+- `@envoyos/runtime/Sharing` publishes documents and file grants. Merge `documentResolver(resolve)` to answer Core's signed `POST /envoyos/document`.
+- `@envoyos/runtime/Processing` runs the host's file processing on an immutable object.
+- `observe(operation)` from `@envoyos/runtime/Telemetry` queues a timing for the optional `telemetry.emit` capability. A process buffers up to 512 measurements and sends them in batches of 64, so a response never waits for Core.
 
-In an installed route, return `live.subscribe(reference, "notes.read", current, after)`. Use a server-chosen reference and operation. The `current` effect must check local access and return the current revision or null if access ended. The runtime also checks access against the current decision on entry, on each wake-up, after each pushed revocation and after a minute without one. Issuer outages fail the stream. A denied grant ends it with `revoked`.
+## Jobs
 
-Reconnect with the last revision fetched through the authorized API. An absent cursor, gap, restart with changed data or missed local signal produces `refresh`. Fetch again on either a hint or a refresh. Drop the view on revocation. No broker or durable message history is required.
+`run(application, handlers, slots)` from `@envoyos/runtime/Worker` claims jobs from Core over outbound HTTPS. `slots` defaults to 2. Give one handler per declared job. A handler gets the `Assignment` and returns JSON that matches the job's output schema.
 
-## Installed services
+- The same assignment `id` can arrive again with a later `generation`. Commit its receipt in the same transaction as the change.
+- Fail with `JobFailed({ message })` to end the run without a retry. The caller, such as an MCP client, sees the first 1 KiB of the message.
+- `service(assignment, capability, resource, payload)` publishes an event or sends a notification under the job's lease. `call(assignment, provider, name, version, input, options)` calls another app's operation.
+- Provide `services` inside a handler to use a model. Each job runs with its own `InstalledSession`.
+- An outage backs off for 2 to 5 seconds and claims again. A refused claim ends `run` with `WorkerError` `Denied`, and a manifest mismatch with `Configuration`. Supervise the worker so those end the process.
 
-Import `services` from `@envoyos/runtime/Services`. Inside an authenticated app route, use `operation.pipe(Effect.provide(services))` with the current `InstalledSession`. The layer supplies the SDK intelligence, agent and connection services. Keep it scoped to the request. The issuer checks the installation and owner session on every call. Provider keys stay on the issuer.
+`@envoyos/runtime/Outbox` queues job submissions in your database, in the same transaction as the change. Add its `migration` as a step and run `dispatchOutbox(application)` from `@envoyos/runtime/Worker` beside the worker. It delivers an intent committed in the same process at once, and polls once a minute when idle. `@envoyos/runtime/Workflow` gives a job replayable steps with `step`, `external` and `delayUntil`.
 
-## Application measurements
+## Database
 
-Wrap a protected operation with `work.pipe(observe("document.write"))` from `@envoyos/runtime/Telemetry`. Declare `telemetry.emit` as optional. Without an installed session, the wrapper skips reporting. The wrapper only queues the timing: one buffer per process holds up to 512 measurements and sends them to Core in batches of up to 64 about a second apart, so a response never waits for Core. A full buffer or a failed batch increments `application_telemetry_dropped_total` and preserves the operation result. Core accepts measurements with the app credential alone, for owners and guests alike, and keeps its limit of 240 per installation per minute.
+`database` from `@envoyos/runtime/Database` is a PostgreSQL pool with 5-second connect and checkout timeouts, a 60-second idle timeout and a 15-second statement timeout. Run `migrate(application.id, steps)` from a separate migration process with a dedicated role. Steps start at version 1. Append new steps and never edit old ones. Pass `verify(application.id, steps)` to `health`: it reads the migration ledger with `SELECT` only and fails on a missing, changed or extra step.
 
-## Background jobs
+`@envoyos/runtime/Sync` replicates JSON documents to paired devices. Add its `migration` as one of your steps. `@envoyos/runtime/Portability` packs, plans and restores the app's export archive.
 
-Use durable schedules for one-off reminders and recurring work. Core holds the timer and supplies the original scheduled instant to the worker.
+## HTTP
 
-Use `submit({ job, version, key, input })`, `inspect(id)` and `cancel(id)` from `@envoyos/runtime/Jobs` inside an owner session. Retry a lost response with the same key and payload. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with the installation’s backend configuration and `FetchHttpClient.layer`. Give each declared job an Effect function returning JSON.
+`server` from `@envoyos/runtime/Server` listens on `HOST` and `PORT`. It caps request bodies at 8 MiB (`maxBodySize`) and answers `413` above it. Provide `HttpIncomingMessage.MaxBodySize` around a route that needs another limit. A client has 30 seconds to send headers and 2 minutes for the whole request.
 
-A handler may receive the same assignment ID with a later generation. Commit its receipt alongside the mutation. For approved notifications and events use `service(assignment, capability, resource, payload)` with a stable deduplication key. The issuer rechecks the current lease and grant before accepting the operation.
+`health(application, verify)` serves `GET /health/live`, which returns 204 while HTTP responds, and `GET /health`, which returns the app's id, version, format and readiness, or 503 when a required check fails. Pass `{ local: true }` to skip the Core check in local development.
 
-Every job runs with its own `InstalledSession`. Provide `services` inside the handler to use an assigned model. Declare `intelligence.use` on the app and the job. Streaming requires a role with streaming enabled. Wait for the completed frame before acting on a tool proposal. Losing the lease interrupts the handler. An unhandled service denial ends the current job without retrying. The worker continues claiming jobs. A refused renewal ends only that job. Output that breaks the declared output schema fails the run without a retry and is logged as an error. An outage or a malformed claim reply makes the worker back off and claim again. A refused claim ends `run` with `Denied`, and a manifest mismatch with `Configuration`. The starter supervises the worker and the outbox dispatcher separately: it retries each failure with a backoff of up to one minute, and lets a `Configuration` or `Rejected` failure end the process so the container restarts. Preserve the request key across retries.
+`web(application, { history })` serves `dist/web`. It verifies every file against `asset-manifest.json` at start and stops on a missing or mixed build. Only `/`, each `history` root, the manifest icon and `/assets/<name>` are served. Add `assetDelivery()` from `@envoyos/runtime/Server` to your Vite plugins to write that manifest.
 
-## Browser builds
+## Testing
 
-Import `assetDelivery` from `@envoyos/runtime/Server` in the Vite config and add `assetDelivery()` to its plugins. Use the default hashed output names and a flat `assets/` directory. The plugin adds a small same-origin recovery script and writes `dist/web/asset-manifest.json`. Ship the entire directory read-only. The server checks sizes and SHA-256 hashes at startup. A missing or mixed build stops startup. Roll back the whole directory with the server image.
+`@envoyos/testing/Installed` has a fake issuer that answers `installed()` with decisions signed the way Core signs them, and a session value for route tests. See the [testing README](../testing/README.md).
 
-Only emitted versioned assets get a year of immutable caching. Public files copied into the build revalidate, even if their names look hashed. A missing asset returns 404. History routes serve HTML only for extensionless paths. Keep API responses private and set `Cache-Control: no-store` on session and personal data.
+## Entry points
 
-A failed lazy import probes the current release. A clean tab can reload once per minute when the release changed. After an input or change event, offline or with storage disabled, the tab offers a manual refresh. Save edits before refreshing. The runtime stores only a reload timestamp.
+| Import                           | What it holds                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@envoyos/runtime/Access`        | `authorize`: match an operation's resource scope against the current grants.                               |
+| `@envoyos/runtime/Apps`          | The `Apps` service, its `layer`, and `call`, `inspect` and `cancel` for other apps' operations.            |
+| `@envoyos/runtime/Cache`         | `make(application, capacity, ttlMs)`: a process-local cache that rechecks access on every hit.             |
+| `@envoyos/runtime/Database`      | `database`, `migrate`, `verify` and `MigrationError`.                                                      |
+| `@envoyos/runtime/Devices`       | Checks of the clients the app pairs through Core, cached for up to 15 seconds.                             |
+| `@envoyos/runtime/Events`        | `publish`, `read` and `catchUp`.                                                                           |
+| `@envoyos/runtime/Installed`     | `installed`, `InstalledSession`, `failureStatus` and `IssuerUnavailable`.                                  |
+| `@envoyos/runtime/Intents`       | `create`: hand an item to another app through Home.                                                        |
+| `@envoyos/runtime/Jobs`          | Job and schedule calls from an owner session.                                                              |
+| `@envoyos/runtime/Live`          | `make(application)`: local invalidation hints with `publish` and `subscribe`.                              |
+| `@envoyos/runtime/Notifications` | `notifications`, the layer for the SDK `Notifications` service.                                            |
+| `@envoyos/runtime/Outbox`        | The durable job outbox: `migration`, `enqueue`, `inspect`, `retry`, `dispatch`, `run`, `once` and `prune`. |
+| `@envoyos/runtime/Portability`   | `pack`, `plan` and `restore`.                                                                              |
+| `@envoyos/runtime/Processing`    | `run`: process an immutable object with the host's adapter.                                                |
+| `@envoyos/runtime/References`    | `resolver`, `resolve` and `routes`.                                                                        |
+| `@envoyos/runtime/Search`        | `project`, `backlinks` and `query`.                                                                        |
+| `@envoyos/runtime/Server`        | `server`, `health`, `web`, `maxBodySize`, `assetDelivery` and `verifiedAssets`.                            |
+| `@envoyos/runtime/Services`      | `services`, the layer for `Intelligence`, `Agents` and `Connections`.                                      |
+| `@envoyos/runtime/Session`       | `runAuthorized`.                                                                                           |
+| `@envoyos/runtime/Sharing`       | `share`, `revoke`, `publishDocument`, `listDocuments`, `revokeDocument` and `documentResolver`.            |
+| `@envoyos/runtime/Storage`       | File transfers, reads, listings, previews, handoffs and adoption.                                          |
+| `@envoyos/runtime/Sync`          | `migration`, `enroll`, `pull`, `push`, `devices` and `revoke`.                                             |
+| `@envoyos/runtime/Telemetry`     | `observe`.                                                                                                 |
+| `@envoyos/runtime/Worker`        | `run`, `service`, `call`, `dispatchOutbox`, `JobFailed` and `WorkerError`.                                 |
+| `@envoyos/runtime/Workflow`      | `step`, `deduplicated`, `external`, `delayUntil`, `StepFailure` and `Suspended`.                           |
+
+## Stability
+
+Every API is `@stability unstable` during the beta, and a beta release may break any of them. Update the runtime and the SDK together. Every exchange with Core carries `protocol: 1`.

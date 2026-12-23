@@ -294,6 +294,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
       })
     })))
 
+  // A step waiting on a provider backs off to a minute between polls, so the run's end wakes it instead.
+  it.effect("wakes a waiting operation step when its job finishes, and finishes the run without waiting", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { db, operation, publish, find, dispatch } = yield* journal
+      yield* operation("file_entry")
+
+      const event = yield* publish()
+      const execution = yield* dispatch(event)
+      const reference = RunId.make(execution.history[0].reference!)
+
+      const finish = db.update(runs).set({ status: "completed", output: { filed: "yes" } }).where(
+        eq(runs.id, reference)
+      )
+      assert.include(yield* wakes(finish), "automations")
+
+      yield* tick
+      const done = yield* find(event)
+      assert.equal(done.state, "completed")
+    })))
+
   it.effect("retries an operation step while the provider's worker drains, and submits it once the worker resumes", () =>
     inWorkspace(Effect.gen(function*() {
       const { db, app, operation, publish, find, dispatch } = yield* journal

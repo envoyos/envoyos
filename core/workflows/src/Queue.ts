@@ -83,6 +83,15 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
 })
 
 /**
+ * How long a pass that leaves due work blocked waits before it looks again, unless a wake-up comes first.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const blockedRecheckMs = 5000
+
+/**
  * Submits each reserved generation to the engine and records its execution ID.
  *
  * @stability unstable
@@ -103,7 +112,8 @@ export const deliver = Effect.fn("Queue.deliver")(function*(apps: ReadonlyArray<
 
   if (batch.length) return Scheduler.Outcome.Worked()
 
-  // A due run left over waits for capacity, and the scheduler rechecks it shortly.
+  // A due run left over waits for capacity or for a job this process does not run. Neither clears within a second,
+  // and a new run or a changed due time still wakes the task at once.
   const now = yield* Clock.currentTimeMillis
   const [ready] = yield* db.select({ due: min(runs.due) }).from(runs).where(and(
     isNull(runs.installationRevision),
@@ -112,7 +122,7 @@ export const deliver = Effect.fn("Queue.deliver")(function*(apps: ReadonlyArray<
     gt(runs.deadline, now)
   ))
 
-  return Scheduler.idleUntil(ready.due)
+  return Scheduler.idleUntil(ready.due !== null && ready.due <= now ? now + blockedRecheckMs : ready.due)
 })
 
 // Running and cancelling runs belong to recovery, and reconciling runs wait for the owner.

@@ -10,6 +10,7 @@ import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { and, count, eq, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Exit } from "effect"
 
+import { blockedRecheckMs } from "../Queue.ts"
 import { nonTerminal, policies, runs } from "../Schema.ts"
 import { policy } from "../WorkerPolicies.ts"
 import { reconcileSchedules } from "./Declarations.ts"
@@ -180,9 +181,11 @@ const tickPass = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unknow
 
   if (remaining < tickBatch) return Scheduler.Outcome.Worked()
 
+  // A schedule still due waits for app capacity. Capacity frees slowly, so a recheck every few seconds is enough.
   const [upcoming] = yield* db.select({ next: min(schedules.nextAt) }).from(schedules).where(runnable(apps))
+  const blocked = upcoming.next !== null && upcoming.next <= now
 
-  return Scheduler.idleUntil(upcoming.next)
+  return Scheduler.idleUntil(blocked ? now + blockedRecheckMs : upcoming.next)
 })
 
 /**

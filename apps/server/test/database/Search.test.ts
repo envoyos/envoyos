@@ -10,7 +10,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import type * as Profiles from "@envoyos/protocol/ai/Profiles"
-import { search } from "@envoyos/search/Documents"
+import { rankStatement, search } from "@envoyos/search/Documents"
 import { Embedder, EmbeddingError } from "@envoyos/search/Embedder"
 import { embedPass } from "@envoyos/search/Embedding"
 import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
@@ -18,13 +18,14 @@ import { upsert, write } from "@envoyos/search/Indexing"
 import { activate, add, coverage } from "@envoyos/search/Models"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { diagnostics, rebuild } from "@envoyos/search/Rebuild"
-import { documents, embeddingQueue, embeddings, models } from "@envoyos/search/Schema"
+import { documents, embeddingQueue, embeddings, links, models } from "@envoyos/search/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq, sql } from "drizzle-orm"
 import { Cause, Clock, ConfigProvider, Deferred, Effect, Fiber, Layer, Option, Predicate } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { isSqlError } from "effect/sql/SqlError"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
@@ -341,8 +342,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       assert.strictEqual((yield* lookup(guest)).items[0]?.title, "Visitor receipt")
 
       granted = false
-      assert.deepStrictEqual(yield* lookup(viewer), { items: [], count: 0 })
-      assert.deepStrictEqual(yield* lookup(guest), { items: [], count: 0 })
+      assert.deepStrictEqual(yield* lookup(viewer), { items: [] })
+      assert.deepStrictEqual(yield* lookup(guest), { items: [] })
       const cache = yield* ReadCache
       assert.isAtLeast((yield* cache.stats).hits, 2)
       granted = true
@@ -351,7 +352,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       yield* rebuild([alpha, beta], 1, 8, true)
       assert.isFalse(yield* upsert(alpha, removed))
       rows.unshift(removed)
-      assert.deepStrictEqual(yield* lookup(viewer), { items: [], count: 0 })
+      assert.deepStrictEqual(yield* lookup(viewer), { items: [] })
       assert.strictEqual((yield* search([alpha, beta], viewer, "receipt")).items[0]?.link, "/beta/files/same")
       assert.isTrue(yield* upsert(alpha, { ...removed, revision: 3, deleted: true }))
       assert.isFalse(yield* upsert(alpha, { ...removed, revision: 2 }))
@@ -565,7 +566,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       assert.strictEqual(state, "23514")
     }))
 
-  it.effect("ranks 384-dimension vectors through their HNSW index", () =>
+  it.effect("plans the rank statement on its HNSW, full-text and trigram indexes", () =>
     Effect.gen(function*() {
       const { backup, runtime } = yield* Postgres
 
@@ -576,7 +577,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
           state, created) values ('hnsw-384', 'search', 'fixture', 'fixture', 'hnsw', 384, 'confidential', 'retiring', 1)`)
         yield* db.execute(
           sql`insert into search.documents (app, kind, id, owner, revision, title, body, digest, deleted,
-          indexed_at) select 'hnsw', 'file', n::text, 'owner', 1, 'Row', 'Row', 'd', false, 1
+          indexed_at) select 'hnsw', 'file', n::text, 'owner', 1, 'Row ' || n, 'Row body ' || n, 'd', false, 1
           from generate_series(1, 2000) n`
         )
         yield* db.execute(sql`insert into search.embeddings (app, kind, id, model, dimension, digest, embedding)
@@ -586,28 +587,51 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         yield* db.execute(sql`analyze search.documents, search.embeddings`)
       }).pipe(Effect.provide(Layer.fresh(backup)))
 
-      const plan = yield* Effect.gen(function*() {
-        const db = yield* Database
-        const query = JSON.stringify(Array.from({ length: 384 }, (_, index) => index % 7))
+      const plan = Effect.fnUntraced(
+        function*(semantic: boolean) {
+          const db = yield* Database
+          const providers = [provider("hnsw", [])]
+          const statement = rankStatement({
+            owner: "owner",
+            query: "invoice",
+            words: ["invoice"],
+            window: 50,
+            lexical: semantic ? [] : providers,
+            remote: [],
+            semantic: semantic
+              ? {
+                model: "hnsw-384",
+                dimension: 384,
+                values: Array.from({ length: 384 }, (_, index) => index % 7),
+                providers
+              }
+              : undefined
+          })
 
-        return yield* db.transaction((tx) => Effect.gen(function*() {
-          yield* tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`)
+          return yield* db.transaction((tx) =>
+            Effect.gen(function*() {
+              yield* tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`)
 
-          const { rows: [row] } = yield* tx.execute<{ "QUERY PLAN": unknown }>(sql`explain (format json)
-            select e.app, e.kind, e.id from search.embeddings e
-            join search.documents d using (app, kind, id)
-            where e.dimension = 384 and e.model = 'hnsw-384' and e.digest = d.digest
-              and d.owner = 'owner' and not d.deleted
-            order by e.embedding::vector(384) <=> ${query}::vector(384)
-            limit 50`)
+              const { rows: [row] } = yield* tx.execute<{ "QUERY PLAN": unknown }>(
+                sql`explain (format json) ${statement}`
+              )
 
-          return JSON.stringify(row["QUERY PLAN"])
-        }))
-      }).pipe(Effect.provide(runtime))
+              return JSON.stringify(row["QUERY PLAN"])
+            })
+          )
+        },
+        Effect.provide(runtime)
+      )
 
-      assert.include(plan, "\"Index Name\":\"embeddings_hnsw_384\"")
-      assert.include(plan, "\"Node Type\":\"Index Scan\"")
-    }))
+      const semantic = yield* plan(true)
+      assert.include(semantic, "\"Index Name\":\"embeddings_hnsw_384\"")
+      assert.include(semantic, "\"Node Type\":\"Index Scan\"")
+
+      const lexical = yield* plan(false)
+      assert.include(lexical, "\"Node Type\":\"Bitmap Index Scan\"")
+      assert.include(lexical, "\"Index Name\":\"search_terms\"")
+      assert.include(lexical, "\"Index Name\":\"search_title\"")
+    }), 30000)
 
   it.effect("builds and activates a real model", () =>
     Effect.gen(function*() {
@@ -644,6 +668,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         const { items, semantic } = yield* search([fleet], viewer, "vehicle")
         assert.strictEqual(items[0]?.id, "car")
         assert.isUndefined(semantic)
+
+        // The cached query vector expires after 10 minutes. Embedding the same query again must not reuse its key.
+        yield* TestClock.adjust("11 minutes")
+        const repeated = yield* search([fleet], viewer, "vehicle")
+        assert.strictEqual(repeated.items[0]?.id, "car")
+        assert.isUndefined(repeated.semantic)
       }).pipe(Effect.provide(services))
     }))
 
@@ -715,6 +745,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         yield* Models.configure(actor, embeddingProfile("busy"))
         yield* upsert(provider("limited", []), file("waiting", "Waiting note"))
 
+        const now = yield* Clock.currentTimeMillis
         const outcome = yield* embedPass
         const [row] = yield* db.select({
           attempts: embeddingQueue.attempts,
@@ -723,9 +754,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         })
           .from(embeddingQueue).where(eq(embeddingQueue.id, "waiting"))
 
-        // The test clock stands at 0, so the first backoff is due at 30 seconds.
-        assert.deepStrictEqual(row, { attempts: 0, due: 30000, reason: null })
-        assert.deepStrictEqual(outcome, Scheduler.Outcome.Idle({ next: 30000 }))
+        // The first backoff is due 30 seconds later.
+        assert.deepStrictEqual(row, { attempts: 0, due: now + 30000, reason: null })
+        assert.deepStrictEqual(outcome, Scheduler.Outcome.Idle({ next: now + 30000 }))
       }).pipe(Effect.provide(services))
     }))
 
@@ -820,5 +851,188 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
 
         assert.deepStrictEqual((yield* search([source], viewer, "vehicle")).items, [])
       }).pipe(Effect.scoped, Effect.provide([runtime, local, fixtureEmbedder]))
+    }))
+
+  it.effect("clears the links, vectors and queued embeddings of a deleted or withdrawn document", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* emptyIndex
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const app = randomUUID()
+        const kinds = (kind: string) => ({ ...provider(app, []), kind })
+        const target = { app: "tide", kind: "task", id: "1" }
+        const linked = (id: string, title: string) => ({
+          ...file(id, title),
+          links: [{ relation: "mentions", target }]
+        })
+        const left = Effect.fnUntraced(function*(id: string) {
+          const key = (table: typeof links | typeof embeddings | typeof embeddingQueue) =>
+            and(eq(table.app, app), eq(table.id, id))
+          const counts = [
+            yield* db.select({ id: links.id }).from(links).where(key(links)),
+            yield* db.select({ id: embeddings.id }).from(embeddings).where(key(embeddings)),
+            yield* db.select({ id: embeddingQueue.id }).from(embeddingQueue).where(key(embeddingQueue))
+          ]
+
+          return counts.map((rows) => rows.length)
+        })
+        const vector = (kind: string, id: string) =>
+          db.insert(embeddings).values({
+            app,
+            kind,
+            id,
+            model: "fixture/fixture-embed/384/clear",
+            dimension: 384,
+            digest: "x",
+            embedding: fixtureVector(id, 384)
+          })
+
+        yield* db.insert(models).values({
+          key: "fixture/fixture-embed/384/clear",
+          purpose: "search",
+          profile: "search-embedding",
+          provider: "fixture",
+          model: "fixture-embed",
+          dimension: 384,
+          privacy: "confidential",
+          state: "building",
+          created: 1
+        })
+        yield* db.execute(
+          sql`insert into core.installations (id, slug, origin, publisher, digest, release, revision, status, grants)
+          values (${app}, 'cleared', 'https://cleared.example', 'test', 'digest',
+            '{"manifest":{"resources":[{"name":"note"},{"name":"task"}]}}', 1, 'active', '["search.index"]')`
+        )
+
+        for (const [kind, id] of [["note", "deleted"], ["note", "kept"], ["task", "dropped"]] as const) {
+          yield* upsert(kinds(kind), linked(id, "Linked " + id))
+          yield* vector(kind, id)
+          assert.deepStrictEqual(yield* left(id), [1, 1, 1])
+        }
+
+        yield* upsert(kinds("note"), { ...file("deleted", "Linked deleted"), revision: 2, deleted: true })
+        assert.deepStrictEqual(yield* left("deleted"), [0, 0, 0])
+
+        // A release that drops the task kind withdraws only its documents.
+        yield* db.execute(sql`update core.installations set revision = 2,
+          release = '{"manifest":{"resources":[{"name":"note"}]}}' where id = ${app}`)
+        assert.deepStrictEqual(yield* left("dropped"), [0, 0, 0])
+        assert.deepStrictEqual(yield* left("kept"), [1, 1, 1])
+
+        const [dropped] = yield* db.select().from(documents).where(
+          and(eq(documents.app, app), eq(documents.id, "dropped"))
+        )
+        assert.containsSubset(dropped, { withdrawn: true, title: "" })
+
+        yield* db.execute(sql`update core.installations set grants = '[]', revision = 3 where id = ${app}`)
+        assert.deepStrictEqual(yield* left("kept"), [0, 0, 0])
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("embeds the rest of a batch when one document fails", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* emptyIndex
+
+      const calls: Array<number> = []
+      const poisoned = Layer.succeed(
+        Embedder,
+        Embedder.of({
+          embed: (request) =>
+            Effect.suspend(() => {
+              calls.push(request.inputs.length)
+
+              return request.inputs.some((input) => input.includes("Poison"))
+                ? Effect.fail(new EmbeddingError({ reason: "Invalid" }))
+                : Effect.succeed({
+                  vectors: request.inputs.map((input) => fixtureVector(input, 384)),
+                  dimension: 384,
+                  profile: "search-embedding",
+                  provider: "fixture",
+                  model: "fixture-embed"
+                })
+            })
+        })
+      )
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const source = provider("poisoned", [])
+
+        yield* db.insert(models).values({
+          key: "fixture/fixture-embed/384/poison",
+          purpose: "search",
+          profile: "search-embedding",
+          provider: "fixture",
+          model: "fixture-embed",
+          dimension: 384,
+          privacy: "confidential",
+          state: "building",
+          created: 1
+        })
+        for (const index of [0, 1, 2, 3, 4, 5, 6, 7]) {
+          yield* upsert(source, file(String(index), index === 5 ? "Poison note" : "Plain note " + index))
+        }
+
+        yield* embedPass
+
+        const queued = yield* db.select({ id: embeddingQueue.id, attempts: embeddingQueue.attempts }).from(
+          embeddingQueue
+        )
+        const stored = yield* db.select({ id: embeddings.id }).from(embeddings).where(eq(embeddings.app, "poisoned"))
+
+        assert.deepStrictEqual(queued, [{ id: "5", attempts: 1 }])
+        assert.strictEqual(stored.length, 7)
+        assert.isAtMost(calls.length, 7)
+      }).pipe(Effect.provide([runtime, local, poisoned]))
+    }))
+
+  it.effect("waits without counting an attempt while a model's prices are out of date", () =>
+    Effect.gen(function*() {
+      const { actor, services } = yield* embedding
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const expired = embeddingProfile("expired")
+
+        yield* db.insert(models).values({
+          key: "ollama/expired/384",
+          purpose: "search",
+          profile: "search-expired",
+          provider: "ollama",
+          model: "expired",
+          dimension: 384,
+          privacy: "confidential",
+          state: "building",
+          created: 0
+        })
+        // The price expired before the test clock's current time.
+        yield* Models.configure(actor, { ...expired, pricing: { ...expired.pricing, expiresAt: 0 } })
+        yield* upsert(provider("unpriced", []), file("waiting", "Waiting note"))
+
+        yield* embedPass
+        const [row] = yield* db.select({ attempts: embeddingQueue.attempts, reason: embeddingQueue.reason })
+          .from(embeddingQueue).where(eq(embeddingQueue.id, "waiting"))
+
+        assert.deepStrictEqual(row, { attempts: 0, reason: null })
+      }).pipe(Effect.provide(services))
+    }))
+
+  it.effect("shows the part of the body around the first matched word", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const record = { ...file("long", "Trip notes"), text: "Packing list. ".repeat(40) + "The harbor opens at six." }
+        const source = provider("snippets", [record])
+
+        yield* upsert(source, record)
+        const [hit] = (yield* search([source], viewer, "harbor", { semantic: false })).items
+
+        assert.include(hit?.snippet, "The harbor opens at six.")
+        assert.isAtMost(hit?.snippet.length ?? 0, 220)
+      }).pipe(Effect.provide([runtime, local]))
     }))
 })

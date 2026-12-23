@@ -60,7 +60,6 @@ const reset = HttpApiEndpoint.post("reset", "/settings/:key/reset", {
 // `semantic: "unavailable"` marks a lexical-only answer because the embedding provider failed.
 const found = Schema.Struct({
   items: Schema.Array(item),
-  count: Schema.Int,
   semantic: Schema.optionalKey(Schema.Literal("unavailable"))
 })
 const find = HttpApiEndpoint.post("find", "/search", { payload: Schema.Struct(options), success: found, error })

@@ -332,7 +332,7 @@ export const directory = (apps: ReadonlyArray<string>) => {
           ).pipe(Effect.flatten)
 
           const enabled = yield* allowed
-          if (!enabled.length) return { items: [], count: 0 }
+          if (!enabled.length) return { items: [] }
 
           const result = yield* search(
             enabled.map(publicFiles),

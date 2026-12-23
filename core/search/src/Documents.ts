@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
-import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { EmbeddingDimension, type Privacy } from "@envoyos/protocol/ai/Profiles"
 import { type SQL, sql } from "drizzle-orm"
@@ -69,16 +68,38 @@ type Options = {
   readonly semanticApps?: ReadonlyArray<string>
 }
 
+// Characters of body text a hit shows, around its first matched word.
+const snippetLength = 220
+
+// The window of `text` around the first query word it contains, or its start. Cuts fall on code point boundaries.
+const snippet = (text: string, words: ReadonlyArray<string>) => {
+  const lower = text.toLowerCase()
+  const found = words.map((word) => lower.indexOf(word)).filter((index) => index >= 0)
+  const first = found.length ? Math.min(...found) : 0
+  let start = Math.max(0, Math.min(first - snippetLength / 2, text.length - snippetLength))
+  let end = Math.min(text.length, start + snippetLength)
+
+  if (/[\uDC00-\uDFFF]/.test(text[start] ?? "")) start++
+  if (/[\uD800-\uDBFF]/.test(text[end - 1] ?? "")) end--
+
+  return text.slice(start, end)
+}
+
 const providerKey = (app: string, kind: string) => JSON.stringify([app, kind])
 const candidateKey = (app: string, kind: string, id: string) => JSON.stringify([app, kind, id])
 
 const scope = (providers: ReadonlyArray<Provider>) =>
   sql`(d.app, d.kind) in (${sql.join(providers.map(({ app, kind }) => sql`(${app}, ${kind})`), sql`, `)})`
 
-// One statement per pass: a lexical list, an external list and a k-NN list, each ranked by position and fused by
-// reciprocal rank. `semantic.dimension` comes from the `embeddingDimension` literals, so it is safe to inline, and
-// it must be a literal for the planner to pick the partial `embeddings_hnsw_<N>` index.
-const rankStatement = (input: {
+/**
+ * One statement per pass: a lexical list, an external list and a k-NN list, each ranked by position and fused by
+ * reciprocal rank. `semantic.dimension` comes from the `embeddingDimension` literals, so it is safe to inline, and
+ * it must be a literal for the planner to pick the partial `embeddings_hnsw_<N>` index. Exported so tests can explain
+ * the plan of the statement that actually runs.
+ *
+ * @internal
+ */
+export const rankStatement = (input: {
   readonly owner: string
   readonly query: string
   readonly words: ReadonlyArray<string>
@@ -91,16 +112,18 @@ const rankStatement = (input: {
   const lists: Array<SQL> = []
 
   if (lexical.length) {
-    const terms = sql`to_tsvector('english', d.title || ' ' || d.body)`
+    // The match test repeats the `search_terms` index expression so the planner uses the index. Scoring reads `t.terms`,
+    // parsed once per matched document: `offset 0` keeps the planner from inlining the parse into every reference.
+    const parsed = sql`to_tsvector('english', d.title || ' ' || d.body)`
     const tsquery = sql`to_tsquery('english', ${words.join(" | ")})`
     const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%"
     const matched = sql.join(
-      words.map((word) => sql`(${terms} @@ plainto_tsquery('english', ${word}))::int`),
+      words.map((word) => sql`(t.terms @@ plainto_tsquery('english', ${word}))::int`),
       sql` + `
     )
     const score = sql`(case when lower(d.title) = lower(${query}) then 4 when d.title ilike ${pattern} then 2 else 0 end
       + (${matched})::float8 / ${words.length}::float8
-      + ts_rank_cd(${terms}, ${tsquery}, 32)
+      + ts_rank_cd(t.terms, ${tsquery}, 32)
       + similarity(d.title, ${query}))`
 
     lists.push(sql`select app, kind, id, null::text as digest,
@@ -108,8 +131,9 @@ const rankStatement = (input: {
       from (
         select d.app, d.kind, d.id, ${score} as score
         from search.documents d
+        cross join lateral (select ${parsed} as terms offset 0) t
         where d.owner = ${owner} and ${scope(lexical)} and not d.deleted
-          and (${terms} @@ ${tsquery} or d.title ilike ${pattern} or d.title % ${query})
+          and (${parsed} @@ ${tsquery} or d.title ilike ${pattern} or d.title % ${query})
         order by score desc, d.app, d.kind, d.id
         limit ${window}
       ) lexical`)
@@ -220,7 +244,9 @@ const embedQuery = Effect.fnUntraced(function*(model: ActiveModel, query: string
       const result = yield* embedder.value.embed({
         privacy: model.privacy,
         inputs: [query],
-        key: "search.query:" + sha256Hex(JSON.stringify([model.key, query])),
+        // A key starts one chain of gateway attempts and is never accepted twice. The cache above already deduplicates,
+        // so a repeated query after the cache expires needs a new key.
+        key: "search.query:" + randomUUID(),
         trace: Option.match(span, { onNone: () => randomUUID(), onSome: (span) => span.traceId })
       })
       const [values] = result.vectors
@@ -258,7 +284,7 @@ export const search = Effect.fn("Search.query")(
     }
     const query = input.trim().toLowerCase()
     const words = [...new Set(query.match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 16)
-    if (!words.length || !providers.length) return { items: [], count: 0 }
+    if (!words.length || !providers.length) return { items: [] }
 
     const db = yield* Database
     const cache = yield* ReadCache
@@ -380,7 +406,7 @@ export const search = Effect.fn("Search.query")(
           kind,
           id,
           title: current.title,
-          snippet: current.text.slice(0, 220),
+          snippet: snippet(current.text, words),
           link: current.link ?? (provider.listOnly
             ? provider.route
             : provider.route + "/" + encodeURIComponent(id) + (provider.suffix ?? ""))
@@ -389,7 +415,7 @@ export const search = Effect.fn("Search.query")(
       }
 
       if (items.length === limit || size >= 4096 || ordered.length < size) {
-        return { items, count: items.length, ...unavailable ? { semantic: "unavailable" as const } : {} }
+        return { items, ...unavailable ? { semantic: "unavailable" as const } : {} }
       }
     }
   }

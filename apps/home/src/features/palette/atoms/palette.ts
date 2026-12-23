@@ -25,7 +25,7 @@ const run = Endpoint.make(operations.endpoints.run, { baseUrl: "" })
  */
 export const searchAtom = Atom.family((query: string) =>
   Connection.runtime.atom(
-    query === "" ? Effect.succeed({ items: [], count: 0 }) : Endpoint.declared(find({ payload: { query, limit: 8 } }))
+    query === "" ? Effect.succeed({ items: [] }) : Endpoint.declared(find({ payload: { query, limit: 8 } }))
   ).pipe(Atom.setIdleTTL("30 seconds"))
 )
 

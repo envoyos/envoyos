@@ -1,6 +1,6 @@
 # Build release images through docker-bake.hcl, which supplies the `bundle` context from bundle.Dockerfile.
 # `pnpm dev` builds only the development stage, which needs no bundle.
-FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS development
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS development
 WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
@@ -25,7 +25,7 @@ FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20f
 
 # The edge renders documents for the current domain at start and on each domain change, so it keeps a JavaScript
 # runtime. Alpine keeps it small; the build stages stay on Debian with the rest of the workspace.
-FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data
 COPY --from=bundle /edge.mjs /etc/caddy/edge.mjs

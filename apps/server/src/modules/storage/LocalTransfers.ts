@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { contentDisposition } from "@envoyos/storage/ContentDisposition"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { byteRange, downloadHeaders } from "@envoyos/storage/Downloads"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Stream } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -26,26 +27,23 @@ const transfer = Effect.gen(function*() {
     return HttpServerResponse.empty({ status: 200 })
   }
   const { size } = yield* local.head(grant.key)
+  // A signed key is written once, so it names one version of the bytes.
+  const etag = "\"" + sha256Base64Url(grant.key) + "\""
   const headers = {
+    ...downloadHeaders(grant.name, "application/octet-stream", "attachment"),
     "accept-ranges": "bytes",
-    "content-disposition": contentDisposition("attachment", grant.name),
-    "content-type": "application/octet-stream",
-    "x-content-type-options": "nosniff"
+    etag
   }
 
-  // One `bytes=start-end` or `bytes=start-` range. Any other form is ignored and the whole file is sent, as RFC 9110
-  // allows.
-  const range = /^bytes=(\d{1,16})-(\d{0,16})$/.exec(request.headers.range ?? "")
-  if (!range) {
+  const range = byteRange(request.headers.range, size, { ifRange: request.headers["if-range"], etag })
+  if (range._tag === "Unsatisfiable") {
+    return HttpServerResponse.empty({ status: 416, headers: { ...headers, "content-range": "bytes */" + size } })
+  }
+  if (range._tag === "Full") {
     return HttpServerResponse.stream(local.read(grant.key), { headers: { ...headers, "content-length": String(size) } })
   }
 
-  const start = Number(range[1])
-  const end = Math.min(range[2] ? Number(range[2]) : size - 1, size - 1)
-  if (start > end) {
-    return HttpServerResponse.empty({ status: 416, headers: { ...headers, "content-range": "bytes */" + size } })
-  }
-
+  const { start, end } = range
   return HttpServerResponse.stream(local.read(grant.key, { start, end }), {
     status: 206,
     headers: {

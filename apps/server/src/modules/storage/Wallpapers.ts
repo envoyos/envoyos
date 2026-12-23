@@ -9,7 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { CurrentActor } from "@envoyos/identity/Contract"
 import { maxBytes } from "@envoyos/protocol/WallpaperArchive"
 import { Unauthorized } from "@envoyos/sdk/Errors"
-import { contentDisposition } from "@envoyos/storage/ContentDisposition"
+import { downloadHeaders } from "@envoyos/storage/Downloads"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { charge, release } from "@envoyos/storage/uploads/Native"
 import { ByteSize, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -56,7 +56,7 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
 
         return HttpServerResponse.uint8Array(body, {
           contentType,
-          headers: { "content-disposition": contentDisposition("attachment", id + ".envoywall") }
+          headers: downloadHeaders(id + ".envoywall", contentType, "attachment")
         })
       }
 
@@ -95,7 +95,13 @@ export function wallpaperTransfers(apps: ReadonlyArray<string>) {
     Effect.catchTag("Unauthorized", () => Effect.succeed(HttpServerResponse.empty({ status: 401 }))),
     Effect.catchTag("NativeQuotaExceeded", () => Effect.succeed(HttpServerResponse.empty({ status: 507 }))),
     Effect.catchTag("Conflict", () => Effect.succeed(HttpServerResponse.empty({ status: 409 }))),
-    Effect.catchTag("HttpServerError", () => Effect.succeed(HttpServerResponse.empty({ status: 413 }))),
+    // Only a body over the limit is too large. A reset connection or a malformed body is a bad request.
+    Effect.catchTag("HttpServerError", (error) =>
+      Effect.succeed(
+        HttpServerResponse.empty({
+          status: error.reason._tag === "RequestParseError" && error.reason.reason === "BodyTooLarge" ? 413 : 400
+        })
+      )),
     Effect.catchTag("ProviderError", (error) => {
       if (error.reason === "Missing") return Effect.succeed(HttpServerResponse.empty({ status: 404 }))
       if (error.reason === "Invalid") return Effect.succeed(HttpServerResponse.empty({ status: 400 }))

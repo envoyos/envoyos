@@ -139,8 +139,9 @@ const make = Effect.gen(function*() {
         )
       )
 
-  const read = Effect.fn("Storage.read")(function*(id: string, key: string, range?: Range) {
-    const { size } = yield* head(id, key)
+  // A caller that already knows the size, such as a download of a recorded object, saves the provider round trip.
+  const read = Effect.fn("Storage.read")(function*(id: string, key: string, range?: Range, known?: number) {
+    const size = known ?? (yield* head(id, key)).size
 
     if (range && (range.start < 0 || range.end < range.start || range.end >= size)) return yield* invalid
     return stream(id, key, range)

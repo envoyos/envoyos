@@ -30,6 +30,8 @@ const declared = Failure.declare(StorageFailure.upload)
 const mode = (request: Request) =>
   new URL(request.url, "https://localhost").searchParams.get("download") === "1" ? "download" : "preview"
 
+const ranged = (request: Request) => ({ range: request.headers.range, ifRange: request.headers["if-range"] })
+
 // The socket stays quiet while the provider copy is hashed.
 const completion = (access: Access, id: string, request: Request) => {
   if (request.source instanceof IncomingMessage) request.source.setTimeout(3600000)
@@ -77,7 +79,7 @@ export const transfers = (apps: ReadonlyArray<string>, app: string) => {
         abort: ({ params }) => owner((access) => Uploads.abort(access, params.id)),
         complete: ({ params, request }) => owner((access) => completion(access, params.id, request)),
         content: ({ params, request }) =>
-          owner((access) => download(access, params.id, mode(request), request.headers.range)),
+          owner((access) => download(access, params.id, mode(request), ranged(request))),
         collection: ({ params, query }) => owner((access) => collection(access, params.id, query.before))
       })
   )
@@ -111,7 +113,7 @@ export const shareTransfers = (apps: ReadonlyArray<string>) => {
           const read = mode(request)
 
           return shareAccess(apps, read, params.id).pipe(
-            Effect.flatMap((access) => download(access, params.id, read, request.headers.range)),
+            Effect.flatMap((access) => download(access, params.id, read, ranged(request))),
             declared
           )
         },

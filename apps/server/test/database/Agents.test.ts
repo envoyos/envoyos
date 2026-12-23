@@ -414,6 +414,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       yield* Runs.inspect(owner, completed).pipe(expectFailure({ _tag: "IntegrationError", reason: "Denied" }))
     })))
 
+  it.effect("drops the events an agent matches while its app is paused, so resuming starts none of them", () =>
+    agents(Effect.fnUntraced(function*(fixture) {
+      const { owner } = fixture
+      const { other, created, waiting, history } = yield* triggered(fixture)
+
+      yield* Runs.stop(owner, true, "alpha")
+      yield* created
+      yield* Runs.stop(owner, false, "alpha")
+      yield* triggers(owner.apps)
+
+      assert.isEmpty(yield* waiting(other.id))
+      assert.isEmpty(yield* history(other.id))
+    })))
+
   it.effect("starts only the event-triggered agents whose tools are reachable", () =>
     agents(Effect.fnUntraced(function*(fixture) {
       const { scheduled, retried, other, history } = yield* backedOff(fixture)

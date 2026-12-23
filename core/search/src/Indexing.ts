@@ -52,6 +52,7 @@ export const write = Effect.fnUntraced(
       title: deleted ? "" : row.title,
       body: deleted ? "" : row.text,
       deleted,
+      withdrawn: false,
       digest: deleted ? "" : fingerprint(row),
       deliveredTo: null,
       indexedAt: now
@@ -72,7 +73,7 @@ export const write = Effect.fnUntraced(
     const changed = !stored || incoming.revision > stored.revision ||
       (incoming.revision === stored.revision && (
         (deleted && !stored.deleted) ||
-        (local !== undefined && stored.localPath === "withdrawn")
+        (local !== undefined && stored.withdrawn)
       ))
 
     if (!changed) return false

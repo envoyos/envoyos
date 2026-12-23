@@ -56,6 +56,9 @@ export const documents = searchSchema.table("documents", {
   semantic: boolean().default(true).notNull(),
   digest: text().notNull(),
   deleted: boolean().notNull(),
+  // Set when the app lost a search grant or changed its resources, so the row is blank and its external copy must go.
+  // A projection of the same revision clears it.
+  withdrawn: boolean().notNull().default(false),
   deliveredTo: text("delivered_to"),
   indexedAt: epochMillis("indexed_at").notNull()
 }, (r) => [

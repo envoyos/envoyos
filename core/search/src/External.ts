@@ -101,8 +101,12 @@ const withdrawnTarget = (target: string) => digest([target, "withdrawn"])
 
 const undelivered = (target: string) =>
   or(
-    and(isNull(documents.localPath), sql`${documents.deliveredTo} is distinct from ${target}`),
-    and(eq(documents.localPath, "withdrawn"), sql`${documents.deliveredTo} is distinct from ${withdrawnTarget(target)}`)
+    and(
+      isNull(documents.localPath),
+      eq(documents.withdrawn, false),
+      sql`${documents.deliveredTo} is distinct from ${target}`
+    ),
+    and(eq(documents.withdrawn, true), sql`${documents.deliveredTo} is distinct from ${withdrawnTarget(target)}`)
   )
 
 /**
@@ -185,7 +189,7 @@ const deliver = Effect.fnUntraced(
             digest: documents.digest,
             deleted: documents.deleted,
             hidden,
-            localPath: documents.localPath,
+            withdrawn: documents.withdrawn,
             title: documents.title,
             body: documents.body
           }).from(documents).where(undelivered(target)).orderBy(
@@ -267,9 +271,7 @@ const deliver = Effect.fnUntraced(
             if (!held) return yield* failure()
 
             yield* tx.update(documents).set({
-              deliveredTo: sql`case when ${documents.localPath} = 'withdrawn' then ${
-                withdrawnTarget(target)
-              } else ${target} end`
+              deliveredTo: sql`case when ${documents.withdrawn} then ${withdrawnTarget(target)} else ${target} end`
             }).where(or(...rows.map((row) =>
               and(
                 eq(documents.app, row.app),
@@ -277,7 +279,9 @@ const deliver = Effect.fnUntraced(
                 eq(documents.id, row.id),
                 eq(documents.revision, row.revision),
                 eq(documents.deleted, row.deleted),
-                row.localPath === "withdrawn" ? eq(documents.localPath, "withdrawn") : isNull(documents.localPath),
+                row.withdrawn
+                  ? eq(documents.withdrawn, true)
+                  : and(eq(documents.withdrawn, false), isNull(documents.localPath)),
                 eq(hidden, row.hidden)
               )
             )))

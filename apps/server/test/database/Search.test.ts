@@ -429,6 +429,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.isDefined(delivered)
 
         yield* db.execute(sql`update core.installations set grants = '[]', revision = 2 where id = ${app}`)
+        const [withdrawn] = yield* db.select().from(documents).where(eq(documents.app, app))
+        assert.containsSubset(withdrawn, { deleted: true, withdrawn: true, localPath: null, title: "" })
         assert.isTrue(yield* pending)
         assert.strictEqual(yield* externalStatus.pipe(Effect.provide(settings)), "1 changes pending")
         batches.length = 0

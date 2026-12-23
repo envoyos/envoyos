@@ -286,30 +286,7 @@ const owner = HttpApiBuilder.group(HomeApi, "identityOwner", (handlers) =>
       yield* Store.act(approvePairing, payload.code)
 
       return request
-    }),
-    sessions: () => unsimulated("identityOwner", "sessions"),
-    audit: () => unsimulated("identityOwner", "audit"),
-    passkeys: () => unsimulated("identityOwner", "passkeys"),
-    vault: () => unsimulated("identityOwner", "vault"),
-    shares: () => unsimulated("identityOwner", "shares"),
-    uploads: () => unsimulated("identityOwner", "uploads"),
-    devices: () => unsimulated("identityOwner", "devices"),
-    invitations: () => unsimulated("identityOwner", "invitations"),
-    "share-create": () => unsimulated("identityOwner", "share-create"),
-    "share-revoke": () => unsimulated("identityOwner", "share-revoke"),
-    "passkey-remove": () => unsimulated("identityOwner", "passkey-remove"),
-    "vault-rotate": () => unsimulated("identityOwner", "vault-rotate"),
-    terminate: () => unsimulated("identityOwner", "terminate"),
-    "vault-resume": () => unsimulated("identityOwner", "vault-resume"),
-    "binding-revoke": () => unsimulated("identityOwner", "binding-revoke"),
-    rotate: () => unsimulated("identityOwner", "rotate"),
-    revoke: () => unsimulated("identityOwner", "revoke"),
-    invite: () => unsimulated("identityOwner", "invite"),
-    "email-invite": () => unsimulated("identityOwner", "email-invite"),
-    confirm: () => unsimulated("identityOwner", "confirm"),
-    cancel: () => unsimulated("identityOwner", "cancel"),
-    reset: () => unsimulated("identityOwner", "reset"),
-    disable: () => unsimulated("identityOwner", "disable")
+    })
   }))
 
 /**

@@ -8,13 +8,10 @@
  * @since 0.0.1
  */
 import {
-  AuditRecord,
   Begin,
-  BindingRevision,
   Challenge,
   Claim,
   Claimed,
-  CredentialRecord,
   Demo,
   DemoView,
   DomainHandoff,
@@ -22,49 +19,21 @@ import {
   Done,
   Enrollment,
   Finish,
-  PasskeyRecord,
-  PasskeyTarget,
   PasswordRequest,
-  RecoveryCodes,
-  SessionRecord,
-  Target,
-  VaultRotation
+  RecoveryCodes
 } from "@envoyos/protocol/Identity"
 import {
-  DeviceList,
-  DeviceTarget,
   Pair,
   Pairing,
   PairingCode,
   PairingRequest,
   Poll,
   PollResult,
-  Rotated,
   TerminalCommand,
   TerminalSnapshot
 } from "@envoyos/protocol/IdentityDevices"
-import {
-  Confirm,
-  Disable,
-  Disabled,
-  EmailInvitation,
-  EmailInvite,
-  Invitation,
-  InvitationList,
-  InvitationTarget,
-  Invite,
-  VerifyInvite,
-  VerifyInviteResult
-} from "@envoyos/protocol/IdentityInvitations"
-import {
-  ShareCreated,
-  ShareOptions,
-  ShareRecord,
-  ShareRevoked,
-  ShareTarget,
-  ShareUploadRecord
-} from "@envoyos/protocol/Sharing"
-import { FreshSignInRequired, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
+import { VerifyInvite, VerifyInviteResult } from "@envoyos/protocol/IdentityInvitations"
+import { FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -144,85 +113,20 @@ export const identityAccount = HttpApiGroup.make("identityAccount").add(
 )
 
 /**
- * The owner's sessions, credentials, paired clients, invitations and shares. Changes need a recent verification.
+ * The ceremonies the owner runs on Home: replacing recovery codes and reviewing a pairing. Each needs a recent
+ * verification. The owner's access lists and every other access change live under `/system/access`.
  *
  * @stability unstable
  * @category groups
  * @since 0.0.1
  */
 export const identityOwner = HttpApiGroup.make("identityOwner").add(
-  HttpApiEndpoint.post("sessions", "/identity/sessions", {
-    payload: empty,
-    success: Schema.Array(SessionRecord),
-    error
-  }).annotate(OpenApi.Summary, "List active Home sessions"),
-  HttpApiEndpoint.post("audit", "/identity/audit", { payload: empty, success: Schema.Array(AuditRecord), error })
-    .annotate(OpenApi.Summary, "List the latest 100 identity decisions"),
-  HttpApiEndpoint.post("passkeys", "/identity/passkeys", {
-    payload: empty,
-    success: Schema.Array(PasskeyRecord),
-    error
-  }).annotate(OpenApi.Summary, "List the owner's passkeys"),
-  HttpApiEndpoint.post("vault", "/identity/vault", { payload: empty, success: Schema.Array(CredentialRecord), error })
-    .annotate(OpenApi.Summary, "List vault credentials and what uses them"),
-  HttpApiEndpoint.post("shares", "/identity/shares", { payload: empty, success: Schema.Array(ShareRecord), error })
-    .annotate(OpenApi.Summary, "List share grants"),
-  HttpApiEndpoint.post("uploads", "/identity/uploads", {
-    payload: ShareTarget,
-    success: Schema.Array(ShareUploadRecord),
-    error
-  }).annotate(OpenApi.Summary, "List what viewers sent through one share"),
-  HttpApiEndpoint.post("devices", "/identity/devices", { payload: empty, success: DeviceList, error })
-    .annotate(OpenApi.Summary, "List paired clients"),
-  HttpApiEndpoint.post("invitations", "/identity/invitations", { payload: empty, success: InvitationList, error })
-    .annotate(OpenApi.Summary, "List invitations"),
-  HttpApiEndpoint.post("share-create", "/identity/share-create", {
-    payload: ShareOptions,
-    success: ShareCreated,
-    error
-  })
-    .annotate(OpenApi.Summary, "Create a share grant"),
-  HttpApiEndpoint.post("share-revoke", "/identity/share-revoke", { payload: ShareTarget, success: ShareRevoked, error })
-    .annotate(OpenApi.Summary, "Revoke a share grant"),
   HttpApiEndpoint.post("codes", "/identity/codes", { payload: empty, success: RecoveryCodes, error })
     .middleware(FreshSignIn).annotate(OpenApi.Summary, "Replace the recovery codes"),
-  HttpApiEndpoint.post("passkey-remove", "/identity/passkey-remove", { payload: PasskeyTarget, success: Done, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Remove a passkey and end every owner session"),
-  HttpApiEndpoint.post("vault-rotate", "/identity/vault-rotate", { payload: empty, success: VaultRotation, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Re-encrypt one credential with the current vault key"),
-  HttpApiEndpoint.post("terminate", "/identity/terminate", { payload: Target, success: Done, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "End one Home session"),
-  HttpApiEndpoint.post("vault-resume", "/identity/vault-resume", { payload: Target, success: Target, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Resume a credential that restore suspended"),
-  HttpApiEndpoint.post("binding-revoke", "/identity/binding-revoke", {
-    payload: BindingRevision,
-    success: Schema.Struct({ revoked: Schema.Literal(true) }),
-    error
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Revoke an app's integration binding"),
   HttpApiEndpoint.post("inspect", "/identity/inspect", { payload: PairingCode, success: PairingRequest, error })
     .middleware(FreshSignIn).annotate(OpenApi.Summary, "Review a pending pairing"),
   HttpApiEndpoint.post("approve", "/identity/approve", { payload: PairingCode, success: PairingRequest, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Approve a pending pairing"),
-  HttpApiEndpoint.post("rotate", "/identity/rotate", { payload: DeviceTarget, success: Rotated, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Replace a paired client's token"),
-  HttpApiEndpoint.post("revoke", "/identity/revoke", { payload: DeviceTarget, success: DeviceTarget, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Revoke a paired client"),
-  HttpApiEndpoint.post("invite", "/identity/invite", { payload: Invite, success: Invitation, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Create an invitation"),
-  HttpApiEndpoint.post("email-invite", "/identity/email-invite", {
-    payload: EmailInvite,
-    success: EmailInvitation,
-    // The mail provider's credential is suspended until the owner reconnects it.
-    error: [...error, Reauthorize]
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Mail an invitation"),
-  HttpApiEndpoint.post("confirm", "/identity/confirm", { payload: Confirm, success: InvitationTarget, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Confirm a claimed invitation"),
-  HttpApiEndpoint.post("cancel", "/identity/cancel", { payload: InvitationTarget, success: InvitationTarget, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Cancel an invitation"),
-  HttpApiEndpoint.post("reset", "/identity/reset", { payload: InvitationTarget, success: InvitationTarget, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Clear a demo invitation's records"),
-  HttpApiEndpoint.post("disable", "/identity/disable", { payload: Disable, success: Disabled, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Disable a guest")
+    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Approve a pending pairing")
 ).middleware(OwnerSession).middleware(IdentityGate).annotate(Surface, "family").annotate(
   OpenApi.Description,
   "Owner only. " + familyCookie

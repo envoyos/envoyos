@@ -217,7 +217,7 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Ide
 
       yield* Effect.gen(function*() {
         assert.strictEqual((yield* post("begin", { mode: "nope" })).status, 400)
-        assert.strictEqual((yield* post("sessions", {})).status, 401)
+        assert.strictEqual((yield* post("codes", {})).status, 401)
       }).pipe(Effect.provide(runtime))
     }))
 

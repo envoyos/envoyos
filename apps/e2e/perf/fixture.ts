@@ -130,22 +130,16 @@ export async function seed(fixture: Fixture, browser: Browser) {
       "workspace",
       "insert into alpha.items(id,message) values(gen_random_uuid(),'Sample item') returning id"
     )
-    await page.goto(origin("home"))
-    const share = await page.evaluate(async (resourceId) => {
-      const r = await fetch("/identity/share-create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          app: "alpha",
-          resourceId,
-          audience: "link",
-          actions: ["preview"],
-          expiresAt: Date.now() + 3600000
-        })
-      })
-      if (!r.ok) throw Error("Share " + r.status)
-      return (await r.json()).fragment
-    }, resourceId)
+    // Console's sign-in leaves the system session that owner access changes need.
+    await page.goto(origin("console"))
+    const session = await page.request.get(origin("api") + "/system/session")
+    if (!session.ok()) throw Error("System session " + session.status())
+    const r = await page.request.post(origin("api") + "/system/access/shares", {
+      headers: { origin: origin("api"), "x-csrf": (await session.json()).csrf },
+      data: { app: "alpha", resourceId, audience: "link", actions: ["preview"], expiresAt: Date.now() + 3600000 }
+    })
+    if (!r.ok()) throw Error("Share " + r.status())
+    const share = (await r.json()).fragment
     const state = await ctx.storageState()
     writeFileSync(fixture.dir + "/seed.json", JSON.stringify({ state, share }))
   } finally {

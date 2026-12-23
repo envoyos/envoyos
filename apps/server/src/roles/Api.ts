@@ -19,7 +19,7 @@ import { accountRoutes, ceremonyRoutes, domainRoutes } from "../modules/identity
 import { deviceRoutes } from "../modules/identity/Devices.ts"
 import { installedRoutes } from "../modules/identity/Installed.ts"
 import * as BrowserSession from "../modules/identity/Middleware.ts"
-import { ownerAccountRoutes } from "../modules/identity/Owner.ts"
+import { ownerCeremonyRoutes } from "../modules/identity/Owner.ts"
 import { ownerReferenceRoutes } from "../modules/identity/References.ts"
 import { shareRoutes } from "../modules/identity/Shares.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
@@ -30,6 +30,7 @@ import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, shareTransfers, transfers } from "../modules/storage/http.ts"
 import { localTransfers } from "../modules/storage/LocalTransfers.ts"
 import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
+import { accessManagementRoutes } from "../modules/system/AccessManagement.ts"
 import { activityRoutes } from "../modules/system/Activity.ts"
 import { dashboardBootstrapRoutes, dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
@@ -80,7 +81,8 @@ const registry = (config: ServerConfig) => {
     ceremonyRoutes(config),
     domainRoutes,
     accountRoutes(config),
-    ownerAccountRoutes(config),
+    ownerCeremonyRoutes(config),
+    accessManagementRoutes(config),
     deviceRoutes(config),
     shareRoutes(config),
     installationRoutes(ids),

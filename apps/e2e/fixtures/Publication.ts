@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test"
 
+import { access } from "./Access.ts"
 import { origins } from "./Origins.ts"
 import { rebuildIndex } from "./Search.ts"
 
-export async function publicationJourney(page: Page, visitor: Page, auth: string, share: string, resourceId: string) {
-  const headers = { origin: auth }
+export async function publicationJourney(page: Page, visitor: Page, share: string, resourceId: string) {
   const data = {
     app: "alpha",
     resourceType: "file",
@@ -14,16 +14,8 @@ export async function publicationJourney(page: Page, visitor: Page, auth: string
     confirm: true,
     expiresAt: Date.now() + 60000
   }
-  const publish = async (indexPublic: boolean) => {
-    const response = await page.request.post(auth + "/identity/share-create", {
-      headers,
-      data: { ...data, indexPublic }
-    })
-    expect(response.status()).toBe(200)
-    return (await response.json()).id
-  }
-  const revoke = async (id: string) =>
-    expect((await page.request.post(auth + "/identity/share-revoke", { headers, data: { id } })).status()).toBe(200)
+  const publish = async (indexPublic: boolean) => (await access(page, "POST", "/shares", { ...data, indexPublic })).id
+  const revoke = (id: string) => access(page, "POST", "/" + id, { action: "unpublish" })
   const { csrf } = await (await page.request.get(origins.api + "/system/session")).json()
   const rebuild = () => rebuildIndex(page.request, csrf)
   const query = async () => {

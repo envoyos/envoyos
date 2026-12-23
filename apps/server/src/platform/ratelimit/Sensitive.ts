@@ -19,8 +19,7 @@ export const RateClient = Context.Reference<string>("RateClient", { defaultValue
 
 // Operations anyone may call also count toward an aggregate of ten times the client limit, which bounds a
 // distributed guess. Operations that need a session count per client only. Anonymous callers reach them too, before
-// the session check, so a shared aggregate would let a flood lock the owner out of approving a device or confirming
-// an invitation.
+// the session check, so a shared aggregate would let a flood lock the owner out of approving a device.
 const anonymous = (bucket: string) => ({ bucket, limit: 30, aggregate: true })
 const signedIn = (bucket: string, limit = 30) => ({ bucket, limit, aggregate: false })
 
@@ -34,14 +33,9 @@ const buckets: ReadonlyMap<string, { readonly bucket: string; readonly limit: nu
     ["poll", anonymous("poll")],
     ["inspect", signedIn("pairing")],
     ["approve", signedIn("pairing")],
-    ["rotate", signedIn("pairing")],
     ["verify-invite", anonymous("invitation")],
     ["claim", signedIn("invitation")],
-    ["invite", signedIn("invitation")],
-    ["email-invite", signedIn("invitation")],
-    ["confirm", signedIn("invitation")],
     ["share-redeem", anonymous("redemption")],
-    ["share-create", signedIn("publication")],
     // A recipient reads a shared collection item by item, so share access allows more than a guess would need.
     ["share-access", signedIn("share-access", 120)]
   ])

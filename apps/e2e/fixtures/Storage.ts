@@ -1,12 +1,13 @@
 import { expect, type Page } from "@playwright/test"
 import { createHash, randomUUID } from "node:crypto"
 
+import { access } from "./Access.ts"
 import { origins } from "./Origins.ts"
 import { publicationJourney } from "./Publication.ts"
 
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex")
 
-export async function storageJourney(page: Page, api: string, auth: string, share: string) {
+export async function storageJourney(page: Page, api: string, share: string) {
   const context = page.context()
   const part = 5 * 1024 * 1024
   const buffer = Buffer.concat([Buffer.alloc(part, 1), Buffer.alloc(part, 2), Buffer.from("tail")])
@@ -69,21 +70,15 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
 
   const visitor = await context.browser()!.newPage({ ignoreHTTPSErrors: true })
   const open = async (resourceType: "file" | "drop" | "collection", resourceId: string) => {
-    const link = await page.request.post(auth + "/identity/share-create", {
-      headers: { origin: auth },
-      data: {
-        app: "alpha",
-        resourceType,
-        resourceId,
-        audience: "link",
-        actions: resourceType !== "drop" ? ["preview", "download"] : ["upload"],
-        ...(resourceType === "drop" ? { maxBytes: 18, maxFiles: 1 } : {}),
-        expiresAt: Date.now() + 60000
-      }
+    const { fragment, id: grantId } = await access(page, "POST", "/shares", {
+      app: "alpha",
+      resourceType,
+      resourceId,
+      audience: "link",
+      actions: resourceType !== "drop" ? ["preview", "download"] : ["upload"],
+      ...(resourceType === "drop" ? { maxBytes: 18, maxFiles: 1 } : {}),
+      expiresAt: Date.now() + 60000
     })
-    expect(link.status()).toBe(200)
-
-    const { fragment, id: grantId } = await link.json()
     await visitor.goto(share + "/#" + fragment)
     await visitor.getByText("Open shared item").click()
     await expect(visitor).toHaveURL(share + "/")
@@ -129,10 +124,7 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   // Refusals with a valid credential never answer 401: another app's object is missing, and a grant that does not
   // cover a resource answers 404, or 403 when it names the resource but not the action.
   expect((await page.request.get(origins.api + "/beta" + content)).status()).toBe(404)
-  expect(
-    (await page.request.post(auth + "/identity/share-revoke", { headers: { origin: auth }, data: { id: grantId } }))
-      .status()
-  ).toBe(200)
+  await access(page, "POST", "/" + grantId, { action: "unpublish" })
   expect((await visitor.request.get(share + content)).status()).toBe(401)
   await visitor.evaluate(() => window.dispatchEvent(new Event("focus")))
   await expect(visitor.getByRole("heading", { name: "Link unavailable" })).toBeVisible()
@@ -208,6 +200,6 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   await expect(visitor.locator("#message")).toContainText("Upload failed")
   await expect(visitor.locator("#discard")).toBeHidden()
   expect((await visitor.request.get(share + "/storage/objects")).status()).toBe(404)
-  await publicationJourney(page, visitor, auth, share, id!)
+  await publicationJourney(page, visitor, share, id!)
   await visitor.close()
 }

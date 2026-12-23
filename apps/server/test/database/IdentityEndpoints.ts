@@ -7,7 +7,7 @@ import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { ceremonyRoutes } from "../../src/modules/identity/Ceremony.ts"
-import { ownerAccountRoutes } from "../../src/modules/identity/Owner.ts"
+import { ownerCeremonyRoutes } from "../../src/modules/identity/Owner.ts"
 import { shareRoutes } from "../../src/modules/identity/Shares.ts"
 import * as Security from "../../src/platform/http/Security.ts"
 import { domain } from "../fixtures/Applications.ts"
@@ -19,7 +19,7 @@ export const identityEndpoints = Effect.fnUntraced(function*(settings: Readonly<
   const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ DOMAIN: domain, ...settings }))
   const config = yield* serverConfig.pipe(Effect.provide(environment))
   const ceremony = ceremonyRoutes(config)
-  const account = ownerAccountRoutes(config)
+  const account = ownerCeremonyRoutes(config)
   const share = shareRoutes(config)
 
   const server = HttpRouter.serve(

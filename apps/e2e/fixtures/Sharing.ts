@@ -3,24 +3,26 @@ import { expect, type Page } from "@playwright/test"
 import { Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { access } from "./Access.ts"
+
 /** Verify recipient access and leave one active link for the recovery journey. */
 export async function recipientJourney(
   guest: Page,
+  owner: Page,
   share: string,
-  command: (operation: string, payload: object) => Promise<unknown>,
-  guestId: string,
+  invitation: { id: string; guest: string },
   data: { id: string; message: string }
 ) {
   const guestContext = guest.context()
   const browser = guestContext.browser()!
   const preview = { app: "alpha", resourceId: data.id, actions: ["preview"] }
   const publish = async (payload: object) => {
-    const result = await command("share-create", { ...preview, expiresAt: Date.now() + 60000, ...payload })
+    const result = await access(owner, "POST", "/shares", { ...preview, expiresAt: Date.now() + 60000, ...payload })
     return (result as { fragment: string }).fragment
   }
   const expiresAt = Date.now() + 2000
   const short = await publish({ audience: "link", expiresAt })
-  const named = await publish({ audience: "guest", guestId })
+  const named = await publish({ audience: "guest", guestId: invitation.guest })
 
   await guest.goto(share + "/#" + named)
   const open = guest.getByRole("button", { name: "Open shared item" })
@@ -37,7 +39,7 @@ export async function recipientJourney(
   await open.press("Enter")
   await expect(guest.locator("#preview")).toHaveText(data.message)
 
-  await command("disable", { guestId })
+  await access(owner, "POST", "/" + invitation.id, { action: "disable", guestId: invitation.guest })
   await guest.evaluate(() => window.dispatchEvent(new Event("focus")))
   await expect(guest.getByRole("heading", { name: "Link unavailable" })).toBeVisible()
   await expect(guest.getByText(data.message)).toHaveCount(0)

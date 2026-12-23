@@ -5,6 +5,7 @@ import { type APIRequestContext, expect, type Page, request as playwrightRequest
 import { Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { access } from "../fixtures/Access.ts"
 import { environment } from "../fixtures/Environment.ts"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
@@ -62,6 +63,13 @@ async function command(op: string, input: object) {
   })
   expect(response.status(), op).toBe(200)
   return response.json()
+}
+
+// The guest who claimed the invitation, from the owner's guest list.
+async function invitedGuest(): Promise<string> {
+  const { items } = await access(owner, "GET", "/guests")
+
+  return items.find((row: { id: string }) => row.id === invite.id).guest
 }
 
 function inspect(terminal: APIRequestContext, bearer: string, command: string, options = {}) {
@@ -243,7 +251,7 @@ test("an app write needs the session's own CSRF token", async () => {
   ).toBe(401)
   expect((await request.post(api + "/items", { headers: { ...headers, "x-csrf": csrf }, data: item })).status())
     .toBe(200)
-  expect(await command("passkeys", {})).toHaveLength(1)
+  expect(await access(owner, "GET", "/passkeys")).toHaveLength(1)
 })
 
 test("Console shows the workspace profile and refuses equal quiet hours", async () => {
@@ -329,7 +337,7 @@ test("a paired device reads its item until the owner revokes it", async () => {
   }, { url: stream, token })
   expect(await reader.evaluate(async (open) => (await open.read()).done)).toBe(false)
 
-  await command("revoke", { id: pair.id })
+  await access(owner, "POST", "/" + pair.id, { action: "revoke" })
 
   expect(await reader.evaluate(async (open) => (await open.read()).done)).toBe(true)
   expect((await owner.request.get(stream, { headers: { authorization: "Bearer " + token } })).status()).toBe(401)
@@ -405,7 +413,13 @@ test("an invited guest waits for approval, then opens only the app they joined",
   const guestContext = await browser.newContext({ ignoreHTTPSErrors: true })
   guestPolicy = await recordPolicyViolations(guestContext)
   guest = await guestContext.newPage()
-  invite = await command("invite", { app: "alpha", label: "Tester", role: "tester", days: 7, redeemHours: 2 })
+  invite = await access(owner, "POST", "/invitations", {
+    app: "alpha",
+    label: "Tester",
+    role: "tester",
+    days: 7,
+    redeemHours: 2
+  })
   await authenticator(guest)
   await guest.goto(origins.home + "/auth#claim=" + encodeURIComponent(invite.invitation))
   await expect(guest.locator("#secret")).toHaveValue(invite.invitation)
@@ -429,7 +443,7 @@ test("an invited guest waits for approval, then opens only the app they joined",
   await guest.getByRole("option", { name: "List" }).click()
   expect((await saveLayout).status()).toBe(200)
 
-  await command("confirm", { id: invite.id })
+  await access(owner, "POST", "/" + invite.id, { action: "confirm", guestId: await invitedGuest() })
   await guest.reload()
 
   await expect(guest.getByRole("combobox", { name: "Layout" })).toHaveText("List")
@@ -462,7 +476,7 @@ test("cancelling the invitation revokes the guest, an offline page included", as
   await offline.getByLabel("Account").selectOption("west")
   await expect(offline.getByLabel("Account")).toHaveValue("west")
 
-  await command("cancel", { id: invite.id })
+  await access(owner, "POST", "/" + invite.id, { action: "cancel" })
   await connectivity(false)
 
   await expect(offline.getByText("Access revoked")).toBeVisible()
@@ -475,10 +489,7 @@ test("cancelling the invitation revokes the guest, an offline page included", as
 })
 
 test("a former guest opens a private link the owner shares", async () => {
-  const { invitations } = await command("invitations", {})
-  const { guestId } = invitations.find((row: { id: string }) => row.id === invite.id)
-
-  fragment = await recipientJourney(guest, origins.share, command, guestId, item)
+  fragment = await recipientJourney(guest, owner, origins.share, { id: invite.id, guest: await invitedGuest() }, item)
 })
 
 test("owners import and run scoped OpenAPI tools", async () => {
@@ -600,7 +611,7 @@ test("both fixture apps share one session, the kit controls and uploads", async 
 })
 
 test("owner storage serves uploads and the links that share them", async () => {
-  await storageJourney(owner, api, origins.home, origins.share)
+  await storageJourney(owner, api, origins.share)
 })
 
 test("recovery invalidates previous sessions, grants and links", async ({ browser }) => {

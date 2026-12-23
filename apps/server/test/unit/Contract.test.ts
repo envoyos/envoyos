@@ -4,7 +4,7 @@
 import { assert, it } from "@effect/vitest"
 import * as Security from "@envoyos/api/Security"
 import * as Errors from "@envoyos/sdk/Errors"
-import { ConfigProvider, Context, Effect, Schema, SchemaAST } from "effect"
+import { ConfigProvider, Context, Effect, Option, Schema, SchemaAST } from "effect"
 import { HttpApi, HttpApiEndpoint, type HttpApiMiddleware, OpenApi } from "effect/http-api"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
@@ -233,4 +233,24 @@ it.effect("declares every endpoint typed, authenticated, documented and with sdk
     })
 
     assert.deepStrictEqual([...new Set(problems)], [])
+  }))
+
+// Two routes for one operation drift apart in their checks, limits and CORS entries. Per-app groups repeat by design.
+it.effect("serves each operation on one route", () =>
+  Effect.gen(function*() {
+    const { api, apps } = yield* contract
+    const perApp = new RegExp("(^|:)(" + apps.join("|") + ")$")
+    const routes = new Map<string, Array<string>>()
+
+    HttpApi.reflect(api, {
+      onGroup: () => {},
+      onEndpoint: ({ endpoint, group }) => {
+        if (perApp.test(group.identifier)) return
+
+        const summary = Context.getOption(endpoint.annotations, OpenApi.Summary).pipe(Option.getOrElse(() => ""))
+        routes.set(summary, [...(routes.get(summary) ?? []), endpoint.method + " " + endpoint.path])
+      }
+    })
+
+    assert.deepStrictEqual([...routes].filter(([, paths]) => paths.length > 1), [])
   }))

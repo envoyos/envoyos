@@ -12,7 +12,6 @@ import { Effect, Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import type { AgentBinding, IntegrationOperation } from "../model/agentAccess.ts"
 
 const runId = Schema.decodeUnknownOption(AgentRunId)
 
@@ -65,35 +64,6 @@ export const agentRunAtom = Atom.family((id: string) =>
         timeToLive: "1 minute"
       })
   })
-)
-
-/**
- * The bindings an agent may take tools from.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const agentBindingsAtom = Atom.mapResult(
-  EnvoyosApiClient.query("integrations", "bindings", {
-    reactivityKeys: queryKeys.bindings.list,
-    timeToLive: "1 minute"
-  }),
-  (rows): ReadonlyArray<AgentBinding> => rows
-)
-
-/**
- * The operation catalogue, for each grant's approval policy.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const operationsAtom = Atom.mapResult(
-  EnvoyosApiClient.query("integrations", "operations", {
-    query: {},
-    reactivityKeys: queryKeys.tools.list,
-    timeToLive: "1 minute"
-  }),
-  (rows): ReadonlyArray<IntegrationOperation> => rows
 )
 
 /**

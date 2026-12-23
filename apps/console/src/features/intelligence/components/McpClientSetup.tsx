@@ -15,7 +15,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useMemo } from "react"
 
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { agentBindingsAtom } from "../atoms/agents.ts"
+import { bindingsAtom } from "../../connections/atoms/bindings.ts"
 import { consentMcp, consentRequestAtom, mcpCatalogueAtom } from "../atoms/mcp.ts"
 import { consentSelection, mcpClientForm } from "../model/mcpClientForm.ts"
 import { applicationPermissions, connectedPermissions } from "../model/mcpPermissions.ts"
@@ -31,8 +31,8 @@ export function McpClientSetup({ request }: { request: string }) {
   const pending = useAtomValue(consentRequestAtom(request))
   const catalogue = useAtomValue(mcpCatalogueAtom)
   const refreshTools = useAtomRefresh(mcpCatalogueAtom)
-  const bindings = useAtomValue(agentBindingsAtom)
-  const refreshBindings = useAtomRefresh(agentBindingsAtom)
+  const bindings = useAtomValue(bindingsAtom)
+  const refreshBindings = useAtomRefresh(bindingsAtom)
 
   const unavailable = AsyncResult.isFailure(catalogue) || AsyncResult.isFailure(bindings)
   const loading = AsyncResult.isInitial(catalogue) || AsyncResult.isInitial(bindings)

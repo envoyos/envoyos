@@ -27,7 +27,8 @@ import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/humanize.ts"
-import { agentBindingsAtom, agentSetupAtom, revokeAgent } from "../atoms/agents.ts"
+import { bindingsAtom } from "../../connections/atoms/bindings.ts"
+import { agentSetupAtom, revokeAgent } from "../atoms/agents.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { AgentForm } from "./AgentForm.tsx"
 
@@ -41,10 +42,10 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
   const { view } = useScreen()
   const apps = useAtomValue(agentSetupAtom)
   const models = useAtomValue(profilesAtom)
-  const bindings = useAtomValue(agentBindingsAtom)
+  const bindings = useAtomValue(bindingsAtom)
   const refreshApps = useAtomRefresh(agentSetupAtom)
   const refreshModels = useAtomRefresh(profilesAtom)
-  const refreshBindings = useAtomRefresh(agentBindingsAtom)
+  const refreshBindings = useAtomRefresh(bindingsAtom)
 
   const [selected, setSelected] = useState("")
   const [start, setStart] = useState<string>()

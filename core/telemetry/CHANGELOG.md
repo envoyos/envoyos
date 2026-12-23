@@ -1,5 +1,33 @@
 # @envoyos/telemetry
 
+## 0.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies [cde2bea]
+- Updated dependencies [33b261d]
+- Updated dependencies [fce9be7]
+- Updated dependencies [92ed51c]
+- Updated dependencies [92ed51c]
+- Updated dependencies [92ed51c]
+- Updated dependencies [c5eba27]
+- Updated dependencies [7182f2b]
+- Updated dependencies [ef9fe72]
+- Updated dependencies [1ea5f24]
+- Updated dependencies [b0f96d1]
+- Updated dependencies [153913f]
+- Updated dependencies [abb8582]
+- Updated dependencies [51c4818]
+- Updated dependencies [78a583c]
+- Updated dependencies [a985de2]
+- Updated dependencies [b298b8b]
+- Updated dependencies [b0f96d1]
+- Updated dependencies [0132a93]
+- Updated dependencies [8d07fe1]
+- Updated dependencies [1c87ff3]
+  - @envoyos/protocol@0.1.0-beta.3
+  - @envoyos/sdk@0.1.0-beta.3
+
 ## 0.1.0-beta.2
 
 ### Patch Changes

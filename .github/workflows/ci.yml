@@ -186,7 +186,7 @@ jobs:
             sleep 1
           done
           curl -kfsS --max-time 3 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null
-          TEST_BOOTSTRAP="$(node --conditions=workspace-source scripts/bin.ts dev bootstrap --fixtures)"
+          TEST_BOOTSTRAP="$(node --conditions=workspace-source scripts/bin.ts dev bootstrap)"
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP

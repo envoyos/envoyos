@@ -88,34 +88,60 @@ const simple = (
 ) => Command.make(action, {}, () => execute({ action })).pipe(Command.withDescription(description))
 
 const update = Command.make("update").pipe(Command.withSubcommands([
-  Command.make("check", {}, () => execute({ action: "check" })),
-  Command.make("plan", {}, () => execute({ action: "plan" })),
+  Command.make("check", {}, () => execute({ action: "check" })).pipe(
+    Command.withDescription("Fetch and verify the newest signed release on this host's channel")
+  ),
+  Command.make("plan", {}, () => execute({ action: "plan" })).pipe(
+    Command.withDescription("Show the migrations and images the newest release would apply")
+  ),
   Command.make(
     "schedule",
-    { version: Argument.String("version"), hour: Flag.Int("hour"), zone: Flag.String("zone") },
+    {
+      version: Argument.String("version"),
+      hour: Flag.Int("hour").pipe(Flag.withDescription("Hour of the day to apply it, 0 to 23")),
+      zone: Flag.String("zone").pipe(Flag.withDescription("IANA time zone of the hour, such as Europe/Berlin"))
+    },
     (options) => execute({ action: "schedule", ...options })
-  ),
+  ).pipe(Command.withDescription("Approve a version for automatic update in a daily hour")),
   Command.make(
     "cancel",
     { version: Argument.String("version") },
     ({ version }) => execute({ action: "cancel", version })
-  ),
+  ).pipe(Command.withDescription("Withdraw the scheduled approval for a version")),
   Command.make("apply", { version: Argument.String("version") }, ({ version }) => execute({ action: "apply", version }))
+    .pipe(Command.withDescription("Back up, stop and update to a version now"))
 ]))
+
+const configModes = {
+  validate: "Check the edited .env without changing anything",
+  plan: "Show what applying the edited .env would change",
+  apply: "Apply the edited .env to the running services"
+} as const
 
 const config = Command.make("config").pipe(Command.withSubcommands([
   ...(["validate", "plan", "apply"] as const).map((mode) =>
-    Command.make(mode, {}, () => execute({ action: "config", mode }))
+    Command.make(mode, {}, () => execute({ action: "config", mode })).pipe(
+      Command.withDescription(configModes[mode])
+    )
   ),
   Command.make("example", {
-    full: Flag.Boolean("full").pipe(Flag.withDefault(false)),
-    app: Flag.String("app").pipe(Flag.withDefault(""))
-  }, ({ full, app }) => example(full, app))
+    full: Flag.Boolean("full").pipe(Flag.withDefault(false), Flag.withDescription("Include the optional settings")),
+    app: Flag.String("app").pipe(
+      Flag.withDefault(""),
+      Flag.withDescription("Print only the branding keys of home, auth, console or share")
+    )
+  }, ({ full, app }) => example(full, app)).pipe(Command.withDescription("Print an example .env"))
 ]))
 
 const restore = Command.make(
   "restore",
-  { id: Argument.String("backup"), confirm: Flag.Boolean("confirm").pipe(Flag.withDefault(false)) },
+  {
+    id: Argument.String("backup").pipe(Argument.withDescription("A backup ID from envoyos backup list")),
+    confirm: Flag.Boolean("confirm").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Confirm that every current database record is replaced")
+    )
+  },
   ({ id, confirm }) =>
     confirm
       ? execute({ action: "restore", id })
@@ -137,9 +163,21 @@ const volumes = Command.make("volumes").pipe(Command.withSubcommands([
 
 const service = Command.make(
   "service",
-  { once: Flag.Boolean("once").pipe(Flag.withDefault(false)) },
+  {
+    once: Flag.Boolean("once").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Process pending work once and exit instead of running as a service")
+    )
+  },
   ({ once }) => once ? exclusive(tick) : keepTicking(exclusive(tick), { spaced: "5 seconds", pause: "1 minute" })
 )
+
+const archiveOperations = {
+  now: "Send a backup off-site now",
+  list: "List the off-site snapshots",
+  check: "Check the integrity of the off-site repository",
+  drill: "Restore the newest snapshot into an isolated copy and check it"
+} as const
 
 /**
  * Run these operations on the Docker host, inside the installation directory.
@@ -175,26 +213,36 @@ export const hostCommands = [
       yield* stack.compose(["run", "--rm", "--no-deps", "-T", ...fields, "backup", "backup", "publish-files"], {
         timeout: "2 hours"
       })
-    }))),
+    }))).pipe(Command.withDescription("Publish the off-site file copies again after recovering from a kit")),
     Command.make("export", {
       slug: Argument.String("slug"),
-      recipient: Flag.String("recipient"),
-      identity: Flag.String("identity")
-    }, (input) => exclusive(appArchive(input))),
+      recipient: Flag.String("recipient").pipe(Flag.withDescription("age public key the archive is encrypted to")),
+      identity: Flag.String("identity").pipe(Flag.withDescription("age identity file the offline check decrypts with"))
+    }, (input) => exclusive(appArchive(input))).pipe(
+      Command.withDescription("Export one app's data as an encrypted archive and check that it decrypts")
+    ),
     Command.make("verify", {
       slug: Argument.String("slug"),
-      recipient: Flag.String("recipient"),
-      identity: Flag.String("identity"),
-      file: Flag.String("file")
-    }, (input) => exclusive(appArchive(input))),
-    Command.make("recover", { id: Argument.String("snapshot") }, ({ id }) => execute({ action: "recover", id })),
+      recipient: Flag.String("recipient").pipe(Flag.withDescription("age public key the archive was encrypted to")),
+      identity: Flag.String("identity").pipe(Flag.withDescription("age identity file that decrypts it")),
+      file: Flag.String("file").pipe(Flag.withDescription("Path to the archive"))
+    }, (input) => exclusive(appArchive(input))).pipe(Command.withDescription("Check an exported app archive offline")),
+    Command.make(
+      "recover",
+      { id: Argument.String("snapshot").pipe(Argument.withDescription("A full snapshot ID from archive list")) },
+      ({ id }) => execute({ action: "recover", id })
+    ).pipe(Command.withDescription("Restore Core from an off-site snapshot into a new database volume on this host")),
     ...(["now", "list", "check", "drill"] as const).map((operation) =>
-      Command.make(operation, {}, () => execute({ action: "archive", operation }))
+      Command.make(operation, {}, () => execute({ action: "archive", operation })).pipe(
+        Command.withDescription(archiveOperations[operation])
+      )
     )
   ])).pipe(Command.withDescription("Back up, verify and restore application data and files off-site")),
   Command.make("recover", {
-    kit: Flag.String("kit"),
-    snapshot: Flag.String("snapshot"),
+    kit: Flag.String("kit").pipe(
+      Flag.withDescription("Path to the recovery kit, a .envoyos file from Console or a CLI kit")
+    ),
+    snapshot: Flag.String("snapshot").pipe(Flag.withDescription("The off-site snapshot ID that matches the kit")),
     archive: Flag.String("archive").pipe(
       Flag.withDefault(""),
       Flag.withDescription("Copy of the local archive volume")
@@ -215,14 +263,20 @@ export const hostCommands = [
     input.kit.endsWith(".envoyos")
       ? exclusive(withConsoleKit(input.kit, (kit) => recoverKit({ ...input, kit })))
       : exclusive(recoverKit(input))).pipe(
-      Command.withDescription("Recover a matching encrypted kit and snapshot into an empty directory")
+      Command.withDescription("Rebuild a lost host in an empty directory from a recovery kit and its off-site snapshot")
     ),
   Command.make(
     "recover-points",
     {
-      kit: Flag.String("kit"),
-      manifest: Flag.String("manifest").pipe(Flag.withDefault("")),
-      key: Flag.String("key").pipe(Flag.withDefault(""))
+      kit: Flag.String("kit").pipe(Flag.withDescription("Path to the .envoyos recovery kit from Console")),
+      manifest: Flag.String("manifest").pipe(
+        Flag.withDefault(""),
+        Flag.withDescription("Path to the signed release manifest")
+      ),
+      key: Flag.String("key").pipe(
+        Flag.withDefault(""),
+        Flag.withDescription("Trusted publisher public key for a private release")
+      )
     },
     (input) =>
       exclusive(
@@ -232,14 +286,20 @@ export const hostCommands = [
         )
       )
   ).pipe(
-    Command.withDescription("List off-site recovery points matching a Console kit")
+    Command.withDescription("List the off-site points a Console recovery kit can restore, before running recover")
   ),
   Command.make("recover-browser", {
-    port: Flag.Int("port").pipe(Flag.withDefault(28443)),
-    manifest: Flag.String("manifest").pipe(Flag.withDefault("")),
-    key: Flag.String("key").pipe(Flag.withDefault(""))
+    port: Flag.Int("port").pipe(Flag.withDefault(28443), Flag.withDescription("Local port of the wizard")),
+    manifest: Flag.String("manifest").pipe(
+      Flag.withDefault(""),
+      Flag.withDescription("Path to the signed release manifest")
+    ),
+    key: Flag.String("key").pipe(
+      Flag.withDefault(""),
+      Flag.withDescription("Trusted publisher public key for a private release")
+    )
   }, (options) => exclusive(recoverBrowser(options))).pipe(
-    Command.withDescription("Open a private recovery wizard for an empty replacement host")
+    Command.withDescription("Rebuild a lost host from a browser wizard instead of recover's flags")
   ),
   Command.make("recover-owner", {}, () => exclusive(recoverOwner)).pipe(
     Command.withDescription("Enroll the replacement owner after an offline restore")
@@ -294,7 +354,12 @@ export const hostCommands = [
   service.pipe(Command.withDescription("Process Console requests and monitor the update channel")),
   Command.make(
     "unlock",
-    { force: Flag.Boolean("force").pipe(Flag.withDefault(false)) },
+    {
+      force: Flag.Boolean("force").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Confirm that no other envoyos command is running")
+      )
+    },
     Effect.fnUntraced(function*({ force }) {
       if (!force) {
         return yield* new HostUsage({
@@ -308,8 +373,14 @@ export const hostCommands = [
 ] as const
 
 const target = {
-  project: Flag.String("project").pipe(Flag.withDefault("")),
-  domain: Flag.String("domain").pipe(Flag.withDefault(""))
+  project: Flag.String("project").pipe(
+    Flag.withDefault(""),
+    Flag.withDescription("Compose project of an external deployment, such as Dokploy. Give it with --domain")
+  ),
+  domain: Flag.String("domain").pipe(
+    Flag.withDefault(""),
+    Flag.withDescription("Root domain of that external deployment")
+  )
 }
 const linkFlag = /^([^:]+):([^:]+):([^@]+)@(\d{1,10})(?:=([a-z]+))?$/
 
@@ -336,10 +407,19 @@ const deployApp = (action: "install" | "update") =>
     action,
     {
       ...target,
-      file: Argument.String("release"),
-      origin: Flag.String("origin").pipe(Flag.withDefault("")),
-      manual: Flag.Boolean("manual").pipe(Flag.withDefault(false)),
-      grant: Flag.String("grant").pipe(Flag.withDefault("")),
+      file: Argument.String("release").pipe(Argument.withDescription("Path to the signed release.json")),
+      origin: Flag.String("origin").pipe(
+        Flag.withDefault(""),
+        Flag.withDescription("HTTPS origin of the app. Defaults to https://<slug>.<domain>")
+      ),
+      manual: Flag.Boolean("manual").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Deploy the app server yourself. The host writes its compose file and settings")
+      ),
+      grant: Flag.String("grant").pipe(
+        Flag.withDefault(""),
+        Flag.withDescription("Optional capabilities to grant, separated by commas")
+      ),
       link: Flag.String("link").pipe(
         Flag.atLeast(0),
         Flag.withDescription(
@@ -352,12 +432,24 @@ const deployApp = (action: "install" | "update") =>
         Flag.atLeast(0),
         Flag.withDescription("A pending link request to this app to confirm, by its ID from --plan. Repeatable.")
       ),
-      port: Flag.Int("port").pipe(Flag.optional),
-      publisher: Flag.String("publisher").pipe(Flag.withDefault("")),
-      plan: Flag.Boolean("plan").pipe(Flag.withDefault(false)),
-      apply: Flag.String("apply").pipe(Flag.withDefault("")),
-      finish: Flag.Boolean("finish").pipe(Flag.withDefault(false)),
-      abort: Flag.Boolean("abort").pipe(Flag.withDefault(false))
+      port: Flag.Int("port").pipe(Flag.optional, Flag.withDescription("Host port of the app on an unmanaged host")),
+      publisher: Flag.String("publisher").pipe(
+        Flag.withDefault(""),
+        Flag.withDescription("Publisher key fingerprint the plan printed")
+      ),
+      plan: Flag.Boolean("plan").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Review the release and print an approval")
+      ),
+      apply: Flag.String("apply").pipe(Flag.withDefault(""), Flag.withDescription("Approval the plan printed")),
+      finish: Flag.Boolean("finish").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Activate a --manual deployment once its server is up")
+      ),
+      abort: Flag.Boolean("abort").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Cancel a pending --manual deployment")
+      )
     },
     ({ link, confirm, ...input }) =>
       Effect.gen(function*() {
@@ -384,6 +476,15 @@ const deployApp = (action: "install" | "update") =>
     Command.withDescription("Review with --plan. Confirm with --apply <approval> --publisher <fingerprint>.")
   )
 
+const appActions = {
+  disable: "Stop an app and close its route. Its data stays",
+  enable: "Start a disabled app again",
+  remove: "Remove a disabled app from Core. Its database stays until purge",
+  doctor: "Print an app's state and check its origin",
+  purge: "Delete a removed app's database and files for good",
+  lock: "Fix an app's display name so the owner cannot rename it"
+} as const
+
 /**
  * Commands that manage applications on this host.
  * @internal
@@ -394,12 +495,19 @@ export const applicationCommands = [
     "recover",
     {
       slug: Argument.String("slug"),
-      source: Flag.String("source"),
-      core: Flag.String("core").pipe(Flag.withDefault("workspace"))
+      source: Flag.String("source").pipe(Flag.withDescription("Container that runs the restored PostgreSQL")),
+      core: Flag.String("core").pipe(
+        Flag.withDefault("workspace"),
+        Flag.withDescription("Core database name in that container")
+      )
     },
     (input) =>
       exclusive(recoverApplication(input).pipe(Effect.flatMap((result) => Console.log(JSON.stringify(result)))))
-  ).pipe(Command.withDescription("Extract and verify one application on an isolated restored PostgreSQL container")),
+  ).pipe(
+    Command.withDescription(
+      "Copy one app's data from a restored Core container into this installation, without restoring Core"
+    )
+  ),
   deployApp("install"),
   deployApp("update"),
   ...(["disable", "enable", "remove", "doctor", "purge", "lock"] as const).map((action) =>
@@ -408,8 +516,14 @@ export const applicationCommands = [
       {
         ...target,
         slug: Argument.String("slug"),
-        name: Flag.String("name").pipe(Flag.withDefault("")),
-        confirm: Flag.String("confirm").pipe(Flag.withDefault(""))
+        name: Flag.String("name").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("With lock, the display name to fix. Omit it to unlock")
+        ),
+        confirm: Flag.String("confirm").pipe(
+          Flag.withDefault(""),
+          Flag.withDescription("With purge, the installation UUID from its operator directory")
+        )
       },
       ({ project, domain, slug, name, confirm }) =>
         exclusive(
@@ -417,7 +531,7 @@ export const applicationCommands = [
             Effect.flatMap((host) => manageApplication(host, action, slug, name || null, confirm))
           )
         )
-    )
+    ).pipe(Command.withDescription(appActions[action]))
   ),
   Command.make(
     "list",
@@ -427,10 +541,10 @@ export const applicationCommands = [
         Effect.flatMap((host) => host.request({ action: "list" })),
         Effect.flatMap((rows) => Console.log(JSON.stringify(rows, null, 2)))
       )
-  ),
+  ).pipe(Command.withDescription("Print the apps Core has installed")),
   Command.make(
     "sync",
     target,
     ({ project, domain }) => exclusive(operatorHost(project, domain).pipe(Effect.flatMap(reconcile)))
-  )
+  ).pipe(Command.withDescription("Bring this host's app containers and routes in line with Core"))
 ]

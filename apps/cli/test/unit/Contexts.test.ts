@@ -1,11 +1,11 @@
 /**
- * Saved installation contexts: the versioned file, private permissions and a file this CLI cannot read.
+ * Saved installation contexts and the origins the served installation names.
  */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { ConfigProvider, Effect, FileSystem } from "effect"
 
-import { contexts } from "../../src/Contexts.ts"
+import { consoleOrigin, contexts } from "../../src/Contexts.ts"
 
 it.effect("saves contexts in a private, versioned file and refuses one of another format", () =>
   Effect.gen(function*() {
@@ -29,3 +29,21 @@ it.effect("saves contexts in a private, versioned file and refuses one of anothe
     const refused = yield* Effect.flip(load)
     assert.deepInclude(refused, { _tag: "CliPrecondition", message: "Cannot read " + file + "." })
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
+
+it("links revocations to the Console the Home page names, and to no other host", () => {
+  const page = (origins: object) =>
+    "<script type=\"application/json\" id=\"os-installation\">" + JSON.stringify({ origins }) + "</script>"
+  const named = (home: string, console: string) => page({ home, api: "https://api.example.org", console })
+
+  assert.strictEqual(
+    consoleOrigin("https://example.org", named("https://example.org", "https://console.example.org")),
+    "https://console.example.org"
+  )
+  assert.strictEqual(
+    consoleOrigin("https://home.example.org", named("https://home.example.org", "https://console.example.org")),
+    "https://console.example.org"
+  )
+  assert.isUndefined(consoleOrigin("https://example.org", named("https://example.org", "https://evil.example")))
+  assert.isUndefined(consoleOrigin("https://example.org", named("https://other.org", "https://console.example.org")))
+  assert.isUndefined(consoleOrigin("https://example.org", "<html></html>"))
+})

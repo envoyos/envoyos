@@ -130,6 +130,29 @@ export const resolveOrigin = Effect.fnUntraced(function*(context: string, input:
   return yield* validate("https://" + (home ? home + "." : "") + hostname + ":" + port)
 })
 
+const installedOrigins = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({
+  origins: Schema.Struct({ home: Schema.String, api: Schema.String, console: Schema.String })
+})))
+
+const installedMetadata = (html: string) =>
+  installedOrigins(/<script type="application\/json" id="os-installation">([^<]+)<\/script>/.exec(html)?.[1])
+
+/**
+ * Returns the Console origin the served Home page names for `origin`, or `undefined`. Console is always the
+ * `console.` sibling of the installation root, so any other value is ignored rather than followed.
+ * @internal
+ */
+export function consoleOrigin(origin: string, html: string): string | undefined {
+  const host = new URL(origin).host
+  const installed = installedMetadata(html)
+  if (Option.isNone(installed) || installed.value.origins.home !== origin) return
+
+  const console = installed.value.origins.console
+  const roots = host.startsWith("home.") ? [host, host.slice(5)] : [host]
+
+  return roots.some((root) => console === "https://console." + root) ? console : undefined
+}
+
 /**
  * Returns the API origin for a home origin, using the sibling `api.` host only when the served page names it.
  * @internal

@@ -9,7 +9,7 @@ import { Console, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 
-import { apiOrigin, resolveOrigin } from "./Contexts.ts"
+import { apiOrigin, consoleOrigin, resolveOrigin } from "./Contexts.ts"
 import { credential } from "./Credential.ts"
 import { CliDenied, CliPrecondition, CliUnavailable, CliUsage } from "./Failure.ts"
 
@@ -141,32 +141,42 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
       : { removed: true, note: "Removed the local credential. The server had already revoked it." }
   })
 
+  const check = (url: string) =>
+    Effect.gen(function*() {
+      const client = yield* HttpClient.HttpClient
+      const response = yield* client.get(url)
+      if (response.status < 200 || response.status > 299) {
+        return yield* new CliUnavailable({ message: url + " answered HTTP " + response.status + ".", url })
+      }
+
+      return yield* response.text
+    }).pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.timeout("5 seconds"),
+      Effect.catchTags({
+        HttpClientError: () => Effect.fail(new CliUnavailable({ message: "Cannot reach " + url + ".", url })),
+        TimeoutError: () => Effect.fail(new CliUnavailable({ message: "Cannot reach " + url + ".", url }))
+      }),
+      Effect.provide(FetchHttpClient.layer)
+    )
+
   const doctor = Effect.gen(function*() {
-    const client = yield* HttpClient.HttpClient
-
-    const check = (url: string) =>
-      Effect.gen(function*() {
-        const response = yield* client.get(url)
-        if (response.status < 200 || response.status > 299) {
-          return yield* new CliUnavailable({ message: url + " answered HTTP " + response.status + ".", url })
-        }
-
-        return yield* response.text
-      }).pipe(
-        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-        Effect.timeout("5 seconds"),
-        Effect.catchTags({
-          HttpClientError: () => Effect.fail(new CliUnavailable({ message: "Cannot reach " + url + ".", url })),
-          TimeoutError: () => Effect.fail(new CliUnavailable({ message: "Cannot reach " + url + ".", url }))
-        })
-      )
-
     const html = yield* check(auth)
     const api = apiOrigin(origin, html)
     yield* check(api + "/health/ready")
 
     return { host, ready: true }
-  }).pipe(Effect.provide(FetchHttpClient.layer))
+  })
 
-  return { auth, login, read, logout, doctor }
+  // Owner changes to access happen in Console, so the CLI links to the page that makes them.
+  const consolePage = Effect.fnUntraced(function*(path: string) {
+    const console = consoleOrigin(origin, yield* check(auth))
+    if (!console) {
+      return yield* new CliUnavailable({ message: "The installation did not name its Console.", url: auth })
+    }
+
+    return console + path
+  })
+
+  return { auth, login, read, logout, doctor, consolePage }
 })

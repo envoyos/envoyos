@@ -67,15 +67,16 @@ const context = Command.make("context").pipe(
   ])
 )
 
+// The Console page where the owner confirms each revocation. Pages with a record route open that record.
 const revocations = [
-  ["clients", "revoke"],
-  ["bindings", "binding-revoke"],
-  ["invites", "cancel"],
-  ["shares", "share-revoke"]
+  ["clients", (id: string) => "/devices/" + id],
+  ["bindings", (id: string) => "/bindings/" + id],
+  ["invites", () => "/guests"],
+  ["shares", () => "/shares"]
 ] as const
-const grants = revocations.map(([resource, operation]) =>
+const grants = revocations.map(([resource, page]) =>
   Command.make(resource).pipe(
-    Command.withDescription("Inspect " + resource + " or prepare a revocation for browser confirmation."),
+    Command.withDescription("Inspect " + resource + " or open the Console page that revokes one."),
     Command.withSubcommands([
       read("list", resource, "List " + resource + "."),
       Command.make("revoke", { ...target, id: Argument.String("id") }, (flags) => Effect.gen(function*() {
@@ -84,17 +85,13 @@ const grants = revocations.map(([resource, operation]) =>
         }
 
         const api = yield* remote(flags.context)
-        const rows: ReadonlyArray<{ readonly id: string; readonly revision?: number }> = yield* api.read(resource)
-        const grant = rows.find((row) => row.id === flags.id)
-        if (!grant) return yield* new CliUsage({ message: "Unknown grant. Run envoyos " + resource + " list." })
+        const rows: ReadonlyArray<{ readonly id: string }> = yield* api.read(resource)
+        if (!rows.some((row) => row.id === flags.id)) {
+          return yield* new CliUsage({ message: "Unknown grant. Run envoyos " + resource + " list." })
+        }
 
-        const link = new URL(api.auth)
-        link.searchParams.set("revoke", operation)
-        link.searchParams.set("id", flags.id)
-        if (grant.revision !== undefined) link.searchParams.set("revision", String(grant.revision))
-
-        yield* print({ status: "awaiting-confirmation", review: link.href }, flags)
-      })).pipe(Command.withDescription("Print a link that asks the browser to confirm the revocation."))
+        yield* print({ status: "awaiting-confirmation", review: yield* api.consolePage(page(flags.id)) }, flags)
+      })).pipe(Command.withDescription("Print the Console page where you confirm the revocation."))
     ])
   )
 )

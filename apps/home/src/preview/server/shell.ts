@@ -1,11 +1,11 @@
 /**
  * The shell groups, served from the world: the owner's search, the operations the palette runs, the activity
- * timeline and reference resolution. Only the owner reads them, as in Core.
+ * timeline and reference resolution. Their `OwnerSession` middleware admits only the owner, as in Core.
  * @stability unstable
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import { Invalid } from "@envoyos/sdk/Errors"
 import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -13,15 +13,8 @@ import { HttpApiBuilder } from "effect/http-api"
 import { runOperation } from "../actions/activity.ts"
 import { HomeApi } from "../api.ts"
 import type { World } from "../world/World.ts"
-import { currentSession } from "./security.ts"
 
 const world = Store.read<World>()
-
-const owner = Effect.gen(function*() {
-  const session = yield* currentSession
-  if (session === "signedOut") return yield* new Unauthorized()
-  if (session === "guest") return yield* new Forbidden()
-})
 
 const pageSize = 100
 
@@ -29,7 +22,6 @@ const search = HttpApiBuilder.group(HomeApi, "workspaceSearch", (handlers) =>
   handlers.handle(
     "find",
     Effect.fnUntraced(function*({ payload }) {
-      yield* owner
       const words = payload.query.toLowerCase().split(/\s+/).filter(Boolean)
       const found = (yield* world).shell.records.filter((record) =>
         words.every((word) => (record.title + " " + record.snippet).toLowerCase().includes(word))
@@ -52,11 +44,9 @@ const search = HttpApiBuilder.group(HomeApi, "workspaceSearch", (handlers) =>
 const operations = HttpApiBuilder.group(HomeApi, "operations", (handlers) =>
   handlers.handleAll({
     list: Effect.fnUntraced(function*() {
-      yield* owner
       return (yield* world).shell.operations
     }),
     run: Effect.fnUntraced(function*({ payload }) {
-      yield* owner
       yield* Store.act(runOperation, payload.app, payload.name)
 
       return { run: RunId.make("00000000-0000-4000-8000-000000000503"), status: "succeeded" as const }
@@ -67,7 +57,6 @@ const activity = HttpApiBuilder.group(HomeApi, "activity", (handlers) =>
   handlers.handle(
     "list",
     Effect.fnUntraced(function*({ query }) {
-      yield* owner
       const { desktop, shell } = yield* world
       const events = [...shell.events].sort((a, b) => b.occurred - a.occurred)
       const known = query.cursor === undefined ? -1 : events.findIndex((event) => event.id === query.cursor)
@@ -97,7 +86,6 @@ const references = HttpApiBuilder.group(HomeApi, "references", (handlers) =>
   handlers.handle(
     "resolve",
     Effect.fnUntraced(function*({ payload }) {
-      yield* owner
       const { desktop, shell } = yield* world
 
       return {

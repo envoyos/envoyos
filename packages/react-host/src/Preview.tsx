@@ -1,19 +1,8 @@
 /**
- * Local preview controls. Each app owns its states and fixtures.
+ * The preview gate. Each app owns its states, fixtures and panel.
  * @stability unstable
  * @since 0.0.1
  */
-import { lazy, Suspense, useEffect, useState } from "react"
-
-const Controls = lazy(() => import("./PreviewControls.tsx").then((module) => ({ default: module.PreviewControls })))
-
-/** @internal */
-export interface PreviewProps {
-  app: string
-  scenarios: Scenarios
-  state: string
-}
-
 type Scenarios = Readonly<Record<string, string>>
 
 /**
@@ -53,32 +42,4 @@ export function previewState(app: string, scenarios: Scenarios, routes = false, 
   }
 
   return selected
-}
-
-/**
- * Switch scenarios by reloading the app so in-memory fixture edits never leak between them.
- * @category previews
- * @stability unstable
- * @since 0.0.1
- */
-export function PreviewPanel(props: PreviewProps) {
-  // Listen while the controls chunk loads so an early shortcut still opens the panel.
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const toggle = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key !== ".") return
-      event.preventDefault()
-      setOpen((current) => !current)
-    }
-
-    window.addEventListener("keydown", toggle)
-    return () => window.removeEventListener("keydown", toggle)
-  }, [])
-
-  return (
-    <Suspense fallback={null}>
-      <Controls {...props} open={open} setOpen={setOpen} />
-    </Suspense>
-  )
 }

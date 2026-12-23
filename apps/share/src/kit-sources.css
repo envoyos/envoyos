@@ -30,7 +30,6 @@
 @source "../../../packages/react-host/src/BrowserTelemetry.tsx";
 @source "../../../packages/react-host/src/IdentityMark.tsx";
 @source "../../../packages/react-host/src/Preview.tsx";
-@source "../../../packages/react-host/src/PreviewControls.tsx";
 @source "../../../packages/react/src/Branding.tsx";
 @source "../../../packages/react/src/Runtime.tsx";
 @source "../../../packages/sdk/src/Branding.ts";

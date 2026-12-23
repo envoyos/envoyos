@@ -1,11 +1,12 @@
 /**
- * The intents group, served from the world. Only the owner reads or sends an intent. The source app's name comes from
- * the cast, and the handlers are the other apps whose declared handlers accept the item, by the rule Core uses.
+ * The intents group, served from the world. Its `OwnerSession` middleware admits only the owner. The source app's
+ * name comes from the cast, and the handlers are the other apps whose declared handlers accept the item, by the rule
+ * Core uses.
  * @stability unstable
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import { Conflict, Forbidden, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { type InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { acceptedParts, openUrl } from "@envoyos/sdk/Intents"
 import { Effect } from "effect"
@@ -15,18 +16,10 @@ import { captureText, sendIntent } from "../actions/intents.ts"
 import { HomeApi } from "../api.ts"
 import type { PreviewIntent } from "../world/intents.ts"
 import type { World } from "../world/World.ts"
-import { currentSession } from "./security.ts"
 
 const world = Store.read<World>()
 
-const owner = Effect.gen(function*() {
-  const session = yield* currentSession
-  if (session === "signedOut") return yield* new Unauthorized()
-  if (session === "guest") return yield* new Forbidden()
-})
-
 const found = Effect.fnUntraced(function*(id: string) {
-  yield* owner
   const { intents } = yield* world
   const intent = intents.items.find((candidate) => candidate.id === id)
   if (!intent) return yield* new Missing()
@@ -86,7 +79,6 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
         : { _tag: "Sent" as const, run: RunId.make("00000000-0000-4000-8000-000000000501"), app: target.name }
     }),
     handlers: Effect.fnUntraced(function*() {
-      yield* owner
       return (yield* world).desktop.apps.filter((app) => app.state === "open").flatMap((app) =>
         (app.handles ?? []).map((handler) => ({
           installation: app.installation as InstallationId,
@@ -99,7 +91,6 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
       )
     }),
     capture: Effect.fnUntraced(function*({ payload }) {
-      yield* owner
       const current = yield* world
       const target = current.desktop.apps.find((app) => app.installation === payload.installation)
       if (!target) return yield* new Missing()

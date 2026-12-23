@@ -140,7 +140,7 @@ const colorOf = (row: Row) => row.color
 const fillOf = (row: Row) => `url(#${gradientId(row.key)})`
 
 const SURFACE =
-  "relative w-full [&_.ts-chart-host]:outline-none [&_.ts-chart-host:focus-visible]:rounded-md [&_.ts-chart-host:focus-visible]:shadow-focus"
+  "relative w-full [&_.ts-chart-host]:outline-none [&_.ts-chart-host:focus-visible]:rounded-md [&_.ts-chart-host:focus-visible]:shadow-focus [&_.ts-chart-host:focus-visible]:outline-hidden"
 
 /**
  * Props for `Chart`. `label` is required and names the chart for screen readers. `height` is in pixels and

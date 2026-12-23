@@ -8,6 +8,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarSearch,
   SidebarTrigger
 } from "../../src/sidebar.tsx"
 import { mount, unmountAll } from "./mount.ts"
@@ -144,6 +145,51 @@ describe("Sidebar", () => {
       await drag(edge, 200)
 
       assert.deepStrictEqual([afterClose, root.getAttribute("data-state")], ["collapsed", "expanded"])
+    })
+  })
+
+  describe("search in the rail", () => {
+    const renderRail = async () => {
+      await page.viewport(1280, 800)
+      const host = document.createElement("div")
+      await act(async () =>
+        mount(host).render(
+          <SidebarProvider defaultOpen={false}>
+            <Sidebar label="Workspace">
+              <SidebarSearch />
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton>
+                    <span>Inbox</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </Sidebar>
+          </SidebarProvider>
+        )
+      )
+
+      return () => host.querySelector("[data-slot=sidebar-root]")?.getAttribute("data-state")
+    }
+
+    it("collapses again when focus passes the search without typing", async () => {
+      const state = await renderRail()
+
+      await userEvent.click(page.getByRole("searchbox", { name: "Search" }).element())
+      const opened = state()
+      await userEvent.tab()
+
+      assert.deepStrictEqual([opened, state()], ["expanded", "collapsed"])
+    })
+
+    it("stays open once something is typed", async () => {
+      const state = await renderRail()
+
+      await userEvent.click(page.getByRole("searchbox", { name: "Search" }).element())
+      await userEvent.keyboard("in")
+      await userEvent.tab()
+
+      assert.strictEqual(state(), "expanded")
     })
   })
 })

@@ -109,7 +109,8 @@ export function TabsTab({ className, ...props }: ClassNameProp<ComponentProps<ty
 
 /**
  * A wrapper that stacks every panel in one grid cell, so the container keeps the size of the tallest panel when
- * you switch tabs.
+ * you switch tabs. Panels inside stay mounted, and the ones not shown keep their box but stay out of sight, focus
+ * and the accessibility tree.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -121,8 +122,28 @@ export function TabsPanels({
   readonly className?: string
   readonly children: ReactNode
 }) {
-  return <div className={cn("grid *:col-start-1 *:row-start-1", className)}>{children}</div>
+  return (
+    <StackedContext value={true}>
+      <div className={cn("grid *:col-start-1 *:row-start-1", className)}>{children}</div>
+    </StackedContext>
+  )
 }
+
+const StackedContext = createContext(false)
+
+// Preflight hides `[hidden]` with an `!important` rule in the base layer, which no utility can override. A
+// stacked panel that is not shown trades `hidden` for `inert` and `invisible`, so it still sizes the cell.
+// `until-found` stays, because find in page needs it and preflight leaves it alone.
+function renderStacked(props: Record<string, unknown>) {
+  const { hidden, ...rest } = props
+  if (hidden === "until-found") return <div {...props} />
+
+  const kept = hidden !== undefined
+
+  return <div {...rest} inert={kept || undefined} data-kept={kept || undefined} />
+}
+
+const STACKED = { keepMounted: true, render: renderStacked }
 
 /**
  * The content for one tab. Its `value` matches a `TabsTab`.
@@ -134,11 +155,14 @@ export function TabsPanel({
   className,
   ...props
 }: ClassNameProp<ComponentProps<typeof TabsPanelPrimitive>>) {
+  const stacked = use(StackedContext)
+
   return (
     <TabsPanelPrimitive
+      {...(stacked ? STACKED : undefined)}
       {...props}
       className={cn(
-        "outline-none focus-ring",
+        "outline-none focus-ring data-kept:invisible",
         className
       )}
     />

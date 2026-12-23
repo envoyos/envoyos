@@ -49,7 +49,7 @@ export function TimelineItem({
     <TimelineItemPrimitive
       {...props}
       className={cn(
-        "group/timeline relative grid grid-cols-[28px_1fr_auto] gap-x-3 pb-6 outline-none last:pb-0 focus-visible:rounded-md focus-visible:shadow-focus",
+        "group/timeline relative grid grid-cols-[28px_1fr_auto] gap-x-3 pb-6 outline-none last:pb-0 focus-visible:rounded-md focus-visible:shadow-focus focus-visible:outline-hidden",
         "animate-[timeline-rise_0.5s_var(--ease-snappy)_both] [animation-delay:calc(min(var(--timeline-index,0),8)*60ms)] motion-reduce:animate-none",
         className
       )}

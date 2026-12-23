@@ -36,6 +36,7 @@ import {
 } from "./columns.tsx"
 import { useOverflowEdges } from "./overflow.ts"
 import { useTableShortcuts } from "./shortcuts.ts"
+import { useTableStatus } from "./status.ts"
 import { Toolbar } from "./Toolbar.tsx"
 import { useVirtualRows } from "./virtual.ts"
 
@@ -90,8 +91,9 @@ export type DataTableSelection<TData extends RowData> =
 
 /**
  * Sorting, debounced search, column visibility, selection, pagination or virtual scroll. Keys work while
- * the table has focus or the pointer: / search, j and k move, x selects. Escape clears the search from the
- * search field and the selection from the table.
+ * focus is in the table: / search, j and k move, x selects. Escape clears the search from the search field
+ * and the selection from the table. A hidden status region announces the row count after a search, the
+ * selection count and loading.
  *
  * @stability unstable
  * @category components
@@ -193,6 +195,7 @@ export function DataTable<TData extends RowData>({
   const filteredCount = table.getFilteredRowModel().rows.length
   // Rows the search hides stay selected but drop out of the count and the bulk actions.
   const selected = table.getFilteredSelectedRowModel().rows
+  const status = useTableStatus({ query: debounced, filteredCount, selectedCount: selected.length })
 
   const { rendered, padTop, padBottom, reveal, measure } = useVirtualRows({
     root,
@@ -279,6 +282,8 @@ export function DataTable<TData extends RowData>({
           data-shortcut-table=""
           className={cn("@container/grid relative flex min-w-0 w-full flex-col gap-3 outline-none", className)}
         >
+          {/* Mounted empty with the table, so the first message is announced. */}
+          <span role="status" className="sr-only">{loading ? labels.loadingRows ?? "Loading rows" : status}</span>
           {!searchable && toolbar === undefined && hideable.length === 0 ?
             null :
             (
@@ -311,8 +316,12 @@ export function DataTable<TData extends RowData>({
             >
               {/* Phones stack each row into a card: the same table, laid out as blocks. A display other than the
                   table ones strips the implicit roles, so every part names its role. */}
+              {/* A virtual table renders a window of its rows and a page renders one page, so the count and each
+                  row's position are given, counting the header row as 1. */}
               <table
                 role="table"
+                aria-rowcount={loading ? undefined : filteredCount + 1}
+                aria-busy={loading || undefined}
                 className="w-full border-separate border-spacing-0 text-left text-[13px] @max-[640px]/grid:block @min-[640px]/grid:min-w-[640px]"
               >
                 <thead
@@ -323,6 +332,7 @@ export function DataTable<TData extends RowData>({
                     <tr
                       key={group.id}
                       role="row"
+                      aria-rowindex={1}
                       className="@max-[640px]/grid:flex @max-[640px]/grid:h-11 @max-[640px]/grid:items-center @max-[640px]/grid:gap-x-3 @max-[640px]/grid:overflow-x-auto @max-[640px]/grid:px-4 @max-[640px]/grid:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)] @max-[640px]/grid:[scrollbar-width:none]"
                     >
                       {group.headers.map((header) => <HeaderCell key={header.id} header={header} />)}
@@ -349,6 +359,7 @@ export function DataTable<TData extends RowData>({
                             key={row.id}
                             row={row}
                             index={index}
+                            position={(virtual ? 0 : start) + index + 2}
                             focused={index === focused}
                             selectable={selectable}
                             titleId={titleId}

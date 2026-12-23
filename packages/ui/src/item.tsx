@@ -24,7 +24,7 @@ const hoverLayer =
  * @since 0.0.1
  */
 export const itemVariants = cva(
-  "group/item relative flex w-full items-center gap-3 text-left has-[[data-slot=item-link]:focus-visible]:shadow-focus",
+  "group/item relative flex w-full items-center gap-3 text-left has-[[data-slot=item-link]:focus-visible]:shadow-focus has-[[data-slot=item-link]:focus-visible]:outline-hidden",
   {
     variants: {
       variant: {

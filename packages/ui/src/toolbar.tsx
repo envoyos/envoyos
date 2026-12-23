@@ -135,7 +135,7 @@ export function ToolbarInput({
     <ToolbarInputPrimitive
       {...props}
       className={cn(
-        "h-7 pointer-coarse:h-9 w-40 min-w-24 rounded-sm bg-field px-3 text-[13px] text-fg outline-none transition-shadow placeholder:text-fg-subtle focus-visible:shadow-focus data-disabled:opacity-45",
+        "h-7 pointer-coarse:h-9 w-40 min-w-24 rounded-sm bg-field px-3 text-[13px] text-fg outline-none transition-shadow placeholder:text-fg-subtle focus-visible:shadow-focus focus-visible:outline-hidden data-disabled:opacity-45",
         className
       )}
     />

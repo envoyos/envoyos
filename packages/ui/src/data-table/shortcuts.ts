@@ -12,8 +12,8 @@ import { useShortcut } from "../lib/shortcut.ts"
 const ESCAPE_OWNERS = "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]"
 
 /**
- * Whether this table owns the shortcuts: it holds focus, or nothing does and the pointer is over it. A
- * focused table keeps them even when the pointer moves over another table.
+ * Whether this table owns the shortcuts: focus is inside it. Hover alone never turns them on, because single
+ * letter keys that fire without focus reach a table the user never chose (WCAG 2.1.4).
  */
 function useShortcutOwner(root: RefObject<HTMLElement | null>): boolean {
   const [active, setActive] = useState(false)
@@ -23,21 +23,14 @@ function useShortcutOwner(root: RefObject<HTMLElement | null>): boolean {
     if (!element) {
       return undefined
     }
-    const update = () => {
-      const focused = document.activeElement?.closest("[data-shortcut-table]")
-      setActive(focused ? focused === element : element.matches(":hover"))
-    }
+    const update = () => setActive(document.activeElement?.closest("[data-shortcut-table]") === element)
     update()
     document.addEventListener("focusin", update)
     document.addEventListener("focusout", update)
-    element.addEventListener("pointerenter", update)
-    element.addEventListener("pointerleave", update)
 
     return () => {
       document.removeEventListener("focusin", update)
       document.removeEventListener("focusout", update)
-      element.removeEventListener("pointerenter", update)
-      element.removeEventListener("pointerleave", update)
     }
   }, [root])
 
@@ -75,8 +68,8 @@ export function useTableShortcuts({
   useShortcut("J", () => move(1), { enabled: active })
   useShortcut("K", () => move(-1), { enabled: active })
   useShortcut("X", toggleFocused, { enabled: active })
-  // Escape is live while the table is only hovered, so decide from where it was pressed: the search
-  // clears itself, the table clears the selection, and a field or popup elsewhere keeps both.
+  // Decide from where Escape was pressed: the search clears itself, the table clears the selection, and a
+  // field or popup keeps both.
   useShortcut(
     "Escape",
     (event) => {

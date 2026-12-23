@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { m } from "motion/react"
-import { type ComponentProps, type FocusEvent, type ReactNode, useCallback } from "react"
+import { type ComponentProps, type FocusEvent, type ReactNode, useCallback, useRef } from "react"
 import { flushSync } from "react-dom"
 
 import { SearchIcon } from "./icons.tsx"
@@ -121,7 +121,8 @@ export type SidebarSearchProps = Omit<ComponentProps<"input">, "size"> & {
 
 /**
  * A search field for filtering the sidebar. In the icon rail it shrinks to its icon; focusing it
- * there expands the sidebar first, so you can type straight away.
+ * there expands the sidebar first, so you can type straight away. Leaving it empty collapses the
+ * sidebar again, so tabbing past the search keeps the rail.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -130,19 +131,35 @@ export function SidebarSearch({
   className,
   end,
   onFocus,
+  onBlur,
   placeholder,
   "aria-label": ariaLabel,
   ...props
 }: SidebarSearchProps) {
   const labels = useUiLabels()
   const { collapsed, setOpen } = useSidebar()
+  // Set while the sidebar is open only because the search took focus in the rail.
+  const peeked = useRef(false)
   const focus = useCallback(
     (event: FocusEvent<HTMLInputElement>) => {
       onFocus?.(event)
+      if (!collapsed) return
+
+      peeked.current = true
       // Commit the expanded layout before the caret shows, so typing never happens in the rail.
-      if (collapsed) flushSync(() => setOpen(true))
+      flushSync(() => setOpen(true))
     },
     [collapsed, onFocus, setOpen]
+  )
+  const blur = useCallback(
+    (event: FocusEvent<HTMLInputElement>) => {
+      onBlur?.(event)
+      if (!peeked.current) return
+
+      peeked.current = false
+      if (event.currentTarget.value === "") setOpen(false)
+    },
+    [onBlur, setOpen]
   )
 
   return (
@@ -151,7 +168,7 @@ export function SidebarSearch({
       className={cn(
         "flex h-9 w-full shrink-0 cursor-text items-center gap-3 overflow-hidden rounded-sm bg-field px-3 text-sm shadow-hairline text-fg group-data-[mobile]/sidebar:h-11 group-data-[mobile]/sidebar:rounded-md group-data-[mobile]/sidebar:text-base",
         "transition-[background-color,box-shadow] duration-150 ease-out hover:bg-field-2/60",
-        "focus-within:bg-bg focus-within:shadow-[inset_0_0_0_1px_var(--color-border),var(--shadow-focus)] focus-within:hover:bg-bg",
+        "focus-within:bg-bg focus-within:shadow-[inset_0_0_0_1px_var(--color-border),var(--shadow-focus)] focus-within:outline-hidden focus-within:hover:bg-bg",
         className
       )}
     >
@@ -162,6 +179,7 @@ export function SidebarSearch({
         placeholder={placeholder ?? labels.search ?? "Search"}
         aria-label={ariaLabel ?? labels.search ?? "Search"}
         onFocus={focus}
+        onBlur={blur}
         className="min-w-0 flex-1 bg-transparent tracking-[-0.011em] outline-none placeholder:text-fg-subtle group-data-[collapsible=icon]/sidebar:opacity-0 [&::-webkit-search-cancel-button]:appearance-none"
       />
       {end ? <span className="shrink-0 group-data-[collapsible=icon]/sidebar:hidden">{end}</span> : null}

@@ -26,6 +26,7 @@ export interface UiLabels {
     readonly selectedCount: (count: number) => string;
     readonly clearSelection: string;
     readonly rowCount: (count: number) => string;
+    readonly loadingRows: string;
     readonly columns: string;
     readonly showColumns: string;
     readonly emptyTable: string;

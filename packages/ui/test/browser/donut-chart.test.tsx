@@ -1,6 +1,6 @@
 import { afterEach, assert, describe, it } from "@effect/vitest"
 import { act } from "react"
-import { userEvent } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 
 import { DonutChart } from "../../src/donut-chart.tsx"
 import { mount, unmountAll } from "./mount.ts"
@@ -46,5 +46,18 @@ describe("DonutChart", () => {
     // The pinned segment keeps the centre after the pointer and focus leave.
     assert.include(host.textContent, "Replies")
     assert.include(host.querySelector(".pointer-events-none")?.textContent ?? "", "Replies")
+  })
+
+  it("lists each segment for screen readers when the legend is off", async () => {
+    const host = document.createElement("div")
+    await act(async () => mount(host).render(<DonutChart label="Posts by kind" legend={false} segments={SEGMENTS} />))
+
+    const items = page.getByRole("list", { name: "Posts by kind" }).getByRole("listitem").elements()
+
+    assert.deepStrictEqual(items.map((item) => item.textContent), [
+      "Replies, 1, 34%",
+      "Posts, 1, 33%",
+      "Quotes, 1, 33%"
+    ])
   })
 })

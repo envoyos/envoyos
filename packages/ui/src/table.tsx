@@ -16,7 +16,9 @@ import { cn } from "./lib/cn.ts"
 const surface = "panel-surface bg-panel shadow-card [--surface:var(--color-panel)]"
 
 /** An outer focus ring would be clipped by the rounded card, so rows draw theirs inside. */
-const insetFocus = "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]"
+// Forced colours drop the shadow, so `outline-hidden` draws a system outline there instead.
+const insetFocus =
+  "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)] focus-visible:outline-hidden focus-visible:-outline-offset-2"
 
 /**
  * An inset grouped list: a heading, then one card of 56px rows with a title, a value and a chevron, as in a settings
@@ -145,7 +147,8 @@ const STACK = cn(
 )
 
 /**
- * A table inside a scrolling card. The card responds to its own width, not the viewport's.
+ * A table inside a scrolling card. The card responds to its own width, not the viewport's. Every part names its
+ * role, because a stacked table changes `display`, which strips the implicit table roles in Safari.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -162,6 +165,7 @@ export function Table({ className, layout = "scroll", containerClassName, ...pro
       )}
     >
       <table
+        role="table"
         {...props}
         className={cn(
           "w-full caption-bottom border-separate border-spacing-0 text-[13px]",
@@ -181,6 +185,7 @@ export function Table({ className, layout = "scroll", containerClassName, ...pro
 export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
   return (
     <thead
+      role="rowgroup"
       {...props}
       className={cn("sticky top-0 z-10 bg-panel/90 backdrop-blur-md", className)}
     />
@@ -194,7 +199,7 @@ export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
  * @since 0.0.1
  */
 export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
-  return <tbody {...props} className={cn("[&>tr:last-child>td]:border-b-0", className)} />
+  return <tbody role="rowgroup" {...props} className={cn("[&>tr:last-child>td]:border-b-0", className)} />
 }
 
 /**
@@ -206,6 +211,7 @@ export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
 export function TableRow({ className, ...props }: ComponentProps<"tr">) {
   return (
     <tr
+      role="row"
       {...props}
       className={cn(
         "transition-colors duration-100 in-[tbody]:hover:bg-hover",
@@ -247,6 +253,8 @@ export type TableHeadProps = ComponentProps<"th"> & {
 export function TableHead({ className, sort, onSort, numeric = false, children, ...props }: TableHeadProps) {
   return (
     <th
+      role="columnheader"
+      scope="col"
       {...props}
       aria-sort={sort}
       className={cn(
@@ -302,6 +310,7 @@ export type TableCellProps = ComponentProps<"td"> & {
 export function TableCell({ className, numeric = false, label, ...props }: TableCellProps) {
   return (
     <td
+      role="cell"
       {...props}
       data-label={label}
       className={cn(

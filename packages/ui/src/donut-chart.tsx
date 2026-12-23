@@ -88,7 +88,10 @@ export type DonutChartProps = {
   readonly size?: number
   readonly thickness?: number
   readonly format?: (value: number) => string
-  /** A legend beside the ring; hovering either side highlights both, and pressing a row keeps its highlight. */
+  /**
+   * A legend beside the ring; hovering either side highlights both, and pressing a row keeps its highlight.
+   * Without it, a visually hidden list gives screen readers each segment's label, value and share.
+   */
   readonly legend?: boolean
   readonly className?: string
 }
@@ -186,7 +189,7 @@ export function DonutChart({
   return (
     <div className={cn("flex flex-wrap items-center justify-center gap-8", className)}>
       <div
-        className="relative shrink-0 [&_.ts-chart-host]:rounded-full [&_.ts-chart-host]:outline-none [&_.ts-chart-host:focus-visible]:shadow-focus"
+        className="relative shrink-0 [&_.ts-chart-host]:rounded-full [&_.ts-chart-host]:outline-none [&_.ts-chart-host:focus-visible]:shadow-focus [&_.ts-chart-host:focus-visible]:outline-hidden"
         style={box}
       >
         <Chart
@@ -226,7 +229,16 @@ export function DonutChart({
             ))}
           </ul>
         ) :
-        null}
+        (
+          // Without the legend nothing else speaks the data: the chart reads only its label.
+          <ul aria-label={label} className="sr-only">
+            {segments.map((segment, index) => (
+              <li key={segment.key}>
+                {`${segment.label}, ${format(segment.value)}, ${shares[index] ?? 0}%`}
+              </li>
+            ))}
+          </ul>
+        )}
     </div>
   )
 }

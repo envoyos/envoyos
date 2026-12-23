@@ -54,6 +54,8 @@ export interface UiLabels {
   readonly clearSelection: string
   /** "<count> rows", beside the table search. */
   readonly rowCount: (count: number) => string
+  /** "Loading rows", announced while a table loads. */
+  readonly loadingRows: string
   /** "Columns". */
   readonly columns: string
   /** "Show columns". */

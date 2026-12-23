@@ -122,7 +122,7 @@ export function SkeletonRows({
   readonly selectable: boolean
 }) {
   return SKELETON_WIDTHS.map((width, index) => (
-    <tr key={width + String(index)} role="row" className={cn(ROW, selectable && SELECTABLE_ROW)}>
+    <tr key={width + String(index)} role="row" aria-hidden="true" className={cn(ROW, selectable && SELECTABLE_ROW)}>
       {columns.map((column) => {
         const role = cellRole(column.id, titleId)
 
@@ -153,9 +153,11 @@ export function SkeletonRows({
  * @category components
  * @since 0.0.1
  */
-export function BodyRow<TData extends RowData>({ row, index, focused, selectable, titleId, measure }: {
+export function BodyRow<TData extends RowData>({ row, index, position, focused, selectable, titleId, measure }: {
   readonly row: DataTableRow<TData>
   readonly index: number
+  /** The row's place among every row the search keeps, counting the header row as 1, for `aria-rowindex`. */
+  readonly position: number
   readonly focused: boolean
   readonly selectable: boolean
   readonly titleId: string | undefined
@@ -166,6 +168,7 @@ export function BodyRow<TData extends RowData>({ row, index, focused, selectable
     <tr
       role="row"
       ref={measure}
+      aria-rowindex={position}
       data-index={index}
       data-row-index={index}
       data-selected={row.getIsSelected() || undefined}
@@ -174,7 +177,7 @@ export function BodyRow<TData extends RowData>({ row, index, focused, selectable
       className={cn(
         ROW,
         selectable && SELECTABLE_ROW,
-        "group/row outline-none transition-colors duration-100 hover:bg-hover data-focused:bg-hover data-selected:bg-accent-50 data-selected:hover:bg-accent-100/70"
+        "group/row outline-none focus-visible:outline-hidden focus-visible:-outline-offset-2 transition-colors duration-100 hover:bg-hover data-focused:bg-hover data-selected:bg-accent-50 data-selected:hover:bg-accent-100/70"
       )}
     >
       {row.getVisibleCells().map((cell, cellIndex) => {

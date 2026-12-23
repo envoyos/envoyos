@@ -7,6 +7,7 @@
 import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
+import { capacity } from "@envoyos/limits/Policy"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, inArray, isNull, lte, ne, or, sql, sum } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -96,6 +97,22 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
     reserved: Number(reserved.bytes) + Number(native.bytes)
   }
 })
+
+/**
+ * Whether `bytes` more fit the quota `limit` of `app` and `owner`, counting stored bytes and held reservations. The
+ * caller holds the quota lock from `lockQuota`, so no other admission can pass between this check and its write.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const fits = Effect.fnUntraced(
+  function*(tx: Transaction, app: string, owner: PrincipalId, limit: number, bytes: number) {
+    const { stored, reserved } = yield* usage(tx, app, owner)
+
+    return !capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, bytes).blocked
+  }
+)
 
 /**
  * Reads limits and usage for the operator without creating quota rows or taking locks.

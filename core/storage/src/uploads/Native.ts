@@ -6,14 +6,13 @@
  */
 import { blocked } from "@envoyos/database/Capabilities"
 import type { Database, Transaction } from "@envoyos/database/Database"
-import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden } from "@envoyos/sdk/Errors"
 import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { lockQuota, usage } from "./Quota.ts"
+import { fits, lockQuota } from "./Quota.ts"
 import { nativeObjects } from "./Schema.ts"
 
 /**
@@ -69,8 +68,7 @@ export const charge = Effect.fnUntraced(function*<A, E, R, E2, R2>(
 
     const extra = bytes - (existing?.bytes ?? 0)
     if (extra > 0) {
-      const { stored, reserved } = yield* usage(tx, app, owner)
-      if (capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, extra).blocked) {
+      if (!(yield* fits(tx, app, owner, limit, extra))) {
         return yield* new NativeQuotaExceeded()
       }
     }

@@ -10,7 +10,6 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
-import { capacity } from "@envoyos/limits/Policy"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { ObjectId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, inArray, isNull, lt } from "drizzle-orm"
@@ -21,7 +20,7 @@ import { randomUUID } from "node:crypto"
 import { UploadError } from "./Contract.ts"
 import { StorageProvider } from "./provider/StorageProvider.ts"
 import { checkCollection } from "./uploads/Collections.ts"
-import { lockQuota, usage } from "./uploads/Quota.ts"
+import { fits, lockQuota } from "./uploads/Quota.ts"
 import { blobs, handoffs, objects } from "./uploads/Schema.ts"
 
 /**
@@ -125,8 +124,7 @@ export const admit = Effect.fnUntraced(function*(
   const { app, owner } = scope
   const limit = yield* lockQuota(tx, app, owner)
 
-  const { stored, reserved } = yield* usage(tx, app, owner)
-  if (capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, file.bytes).blocked) {
+  if (!(yield* fits(tx, app, owner, limit, file.bytes))) {
     return yield* new UploadError({ reason: "QuotaExceeded" })
   }
 

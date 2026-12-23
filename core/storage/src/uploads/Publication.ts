@@ -7,7 +7,6 @@
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { capacity } from "@envoyos/limits/Policy"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
@@ -18,7 +17,7 @@ import { type Access, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { StorageConfig } from "../StorageConfig.ts"
 import { checkCollection } from "./Collections.ts"
-import { lockQuota, usage } from "./Quota.ts"
+import { fits, lockQuota } from "./Quota.ts"
 import { blobs, objects, type Upload, uploads } from "./Schema.ts"
 
 /**
@@ -121,9 +120,8 @@ export const publish = Effect.fnUntraced(
       yield* access.check(tx, "complete", row.bytes)
       const lineage = yield* ancestry(tx, row, now)
       if (staged.length) {
-        const { stored, reserved } = yield* usage(tx, app, owner)
         const additional = staged.reduce((sum, file) => sum + file.bytes, 0)
-        if (capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, additional).blocked) {
+        if (!(yield* fits(tx, app, owner, limit, additional))) {
           return yield* new UploadError({ reason: "QuotaExceeded" })
         }
       }

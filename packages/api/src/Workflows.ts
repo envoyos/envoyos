@@ -15,7 +15,17 @@ import { FreshSignIn, MemberSession, OwnerSession, Surface } from "./Security.ts
 const params = { id: Uuid }
 const runParams = { id: RunId }
 const key = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,160}$/))
-const job = Schema.Struct({
+/**
+ * One job the owner can run: Core's own or one an active app declares. Deadlines are in milliseconds.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Job = Schema.Struct({
+  app: Schema.String.annotate({
+    description: "The installation id that declares the job, the same value its runs carry, or `system` for Core's own."
+  }),
   name: Schema.String,
   scope: Schema.String,
   version: Schema.Int,
@@ -157,15 +167,15 @@ export const execution = HttpApiGroup.make("execution").add(
     error,
     success: Schema.Struct({ ...workerPolicy, app: Uuid })
   }).annotate(OpenApi.Summary, "Update a job's worker policy"),
-  HttpApiEndpoint.get("jobs", "/system/jobs", { error, success: Schema.Array(job) }).annotate(
+  HttpApiEndpoint.get("jobs", "/system/jobs", { error, success: Schema.Array(Job) }).annotate(
     OpenApi.Summary,
-    "List registered jobs"
+    "List Core's jobs and every active app's declared jobs"
   ),
-  HttpApiEndpoint.get("job", "/system/jobs/:name", {
-    params: { name: Schema.String },
+  HttpApiEndpoint.get("job", "/system/jobs/:app/:name", {
+    params: { app: Schema.String, name: Schema.String },
     error,
-    success: job
-  }).annotate(OpenApi.Summary, "Read one registered job"),
+    success: Job
+  }).annotate(OpenApi.Summary, "Read one job of an app, or of `system`"),
   HttpApiEndpoint.get("runs", "/system/runs", {
     query: { before: Schema.optionalKey(RunId), app: Schema.optionalKey(Schema.NonEmptyString) },
     error,

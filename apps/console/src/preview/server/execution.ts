@@ -78,7 +78,9 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
     }),
     jobs: () => Effect.map(world, executionFixtures.execution.jobs),
     job: Effect.fnUntraced(function*({ params }) {
-      const job = (yield* world).execution.jobs.find((candidate) => candidate.name === params.name)
+      const job = (yield* world).execution.jobs.find((candidate) =>
+        candidate.app === params.app && candidate.name === params.name
+      )
       if (!job) return yield* new Missing({})
 
       return job

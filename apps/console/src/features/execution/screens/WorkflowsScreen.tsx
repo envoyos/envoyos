@@ -22,7 +22,7 @@ const noHistory = Atom.make(AsyncResult.success<ReadonlyArray<never>>([]))
  * @since 0.0.1
  */
 export function WorkflowsScreen() {
-  const { jobName } = useParams({ strict: false })
+  const params = useParams({ strict: false })
 
   return (
     <QueryState atom={jobsAtom} name="workflows" pending={<ExecutionSkeleton />}>
@@ -32,7 +32,7 @@ export function WorkflowsScreen() {
           record={workflowRecord}
           rows={jobs}
           next={null}
-          selected={jobs.find((job) => job.name === jobName)}
+          selected={jobs.find((job) => job.app === params.app && job.name === params.job)}
           related={noHistory}
           controls={null}
         />

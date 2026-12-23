@@ -6,11 +6,10 @@
  */
 import { DeviceId, RunId } from "@envoyos/sdk/Identifiers"
 import * as Approvals from "@envoyos/workflows/Approvals"
-import { jobs as declaredJobs } from "@envoyos/workflows/Jobs"
+import * as Jobs from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
-import { Console } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
 import { id, key } from "./Arguments.ts"
@@ -99,5 +98,5 @@ export const approvals = Command.make("approvals").pipe(Command.withSubcommands(
  * @internal
  */
 export const jobs = Command.make("jobs").pipe(
-  Command.withSubcommands([Command.make("list", {}, () => Console.log(JSON.stringify(declaredJobs)))])
+  Command.withSubcommands([Command.make("list", {}, () => print(Jobs.catalogue()))])
 )

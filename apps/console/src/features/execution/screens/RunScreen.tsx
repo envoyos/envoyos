@@ -16,6 +16,7 @@ import { ExecutionSkeleton } from "../components/ExecutionSkeleton.tsx"
 import { RunActions } from "../components/RunActions.tsx"
 import { RunJournal } from "../components/RunJournal.tsx"
 import { runRecord } from "../model/listings.ts"
+import { workflowApp, workflowKey } from "../model/workflow.ts"
 
 /**
  * The run's status, the app that called it, actions, related links, activity and, for a journaled run, its saved
@@ -58,7 +59,10 @@ export function RunScreen() {
                 </p>
               )}
               <nav aria-label="Related records" className="flex flex-wrap items-center gap-2">
-                <a className={link} href={screen.href("workflows", run.job)}>
+                <a
+                  className={link}
+                  href={screen.href("workflows", workflowKey({ app: workflowApp(run.app), name: run.job }))}
+                >
                   <Workflow size={14} />View workflow
                 </a>
                 {run.parent != null && (

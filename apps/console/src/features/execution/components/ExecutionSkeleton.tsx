@@ -28,10 +28,10 @@ const layouts: Partial<Record<Page, ReactNode>> = {
  * @since 0.0.1
  */
 export function ExecutionSkeleton() {
-  const { runId, scheduleId, jobName } = useParams({ strict: false })
+  const { runId, scheduleId, job } = useParams({ strict: false })
   const { page } = useScreen().view
 
-  if (runId ?? scheduleId ?? jobName) return <InspectorSkeleton fullPage />
+  if (runId ?? scheduleId ?? job) return <InspectorSkeleton fullPage />
 
   return layouts[page] ?? <ListSkeleton />
 }

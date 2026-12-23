@@ -41,7 +41,10 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
     return picks.flatMap(([label, run]) => run ? [{ label, path: "/runs/" + run.id }] : [])
   },
   workflows: (world) =>
-    world.execution.jobs.slice(0, 1).map((job) => ({ label: "Workflow " + job.name, path: "/workflows/" + job.name })),
+    world.execution.jobs.slice(0, 1).map((job) => ({
+      label: "Workflow " + job.name,
+      path: "/workflows/" + job.app + "/" + job.name
+    })),
   schedules: (world) =>
     world.execution.schedules.slice(0, 1).map((schedule) => ({
       label: "Schedule of " + schedule.job,

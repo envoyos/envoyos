@@ -37,7 +37,10 @@ export function linksFor(view: View, params: URLSearchParams, scenario: string |
       }
     }
     if (to.signals === "traces") query.set("mode", mode)
-    if (record && to.recordPath) return "/" + target + "/" + encodeURIComponent(record) + "?" + query
+    // A record key may span segments, as a workflow's `<app>/<job>` does.
+    if (record && to.recordPath) {
+      return "/" + target + "/" + record.split("/").map(encodeURIComponent).join("/") + "?" + query
+    }
     if (record) query.set("id", record)
 
     return (to.path ?? "/" + target) + "?" + query

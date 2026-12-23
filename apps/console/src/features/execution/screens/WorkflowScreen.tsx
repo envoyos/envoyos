@@ -12,6 +12,7 @@ import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { jobsAtom } from "../atoms/jobs.ts"
 import { ExecutionRows } from "../components/ExecutionRows.tsx"
+import { ofWorkflow } from "../model/workflow.ts"
 
 /**
  * The job's recent runs and its schedules. The parent route renders the job list and its states.
@@ -21,14 +22,14 @@ import { ExecutionRows } from "../components/ExecutionRows.tsx"
  */
 export function WorkflowScreen() {
   const screen = useScreen()
-  const { jobName } = useParams({ from: "/_app/workflows/$jobName" })
+  const params = useParams({ from: "/_app/workflows/$app/$job" })
   const jobs = Option.getOrElse(AsyncResult.value(useAtomValue(jobsAtom)), () => [])
-  const job = jobs.find(({ name }) => name === jobName)
+  const job = jobs.find(({ app, name }) => app === params.app && name === params.job)
 
   if (!job) return null
 
-  const sameJob = (row: { readonly job?: unknown; readonly app?: unknown }) =>
-    row.job === job.name && (!job.app || row.app === job.app)
+  const sameJob = ofWorkflow(job)
+
   return (
     <div className="grid min-w-0 gap-4">
       <RelatedActivity

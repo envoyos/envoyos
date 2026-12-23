@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Job } from "@envoyos/api/Workflows"
 import { defaultFormatSettings, makeFormat } from "@envoyos/ui/format"
 import { IllustrationPermissions } from "@envoyos/ui/illustrations/identity"
 import { IllustrationQueue } from "@envoyos/ui/illustrations/infrastructure"
@@ -17,10 +18,10 @@ import { type Listing, opens, type RecordView } from "../../../lib/listing.ts"
 import { RunHistory, ScheduledRuns } from "../components/RunHistory.tsx"
 import type { Approval } from "./approval.ts"
 import type { Event } from "./event.ts"
-import type { Job } from "./job.ts"
 import { executionName, scheduleRule } from "./recordName.ts"
 import type { Run } from "./run.ts"
 import type { Schedule } from "./schedule.ts"
+import { workflowKey } from "./workflow.ts"
 
 /**
  * The run list.
@@ -125,10 +126,10 @@ export const scheduleList: Listing<Schedule> = {
  * @category models
  * @since 0.0.1
  */
-export const workflowList: Listing<Job> = {
+export const workflowList: Listing<typeof Job.Type> = {
   columns: sharedColumns,
   name: executionName,
-  link: opens("workflows"),
+  link: (job, href) => href("workflows", workflowKey(job)),
   empty: {
     artwork: IllustrationWorkflows,
     guidance: "Installed apps register workflows when they start.",
@@ -169,7 +170,11 @@ export const scheduleRecord: RecordView<Schedule> = {
  * @category models
  * @since 0.0.1
  */
-export const workflowRecord: RecordView<Job> = { name: executionName, layout: "execution", properties: false }
+export const workflowRecord: RecordView<typeof Job.Type> = {
+  name: executionName,
+  layout: "execution",
+  properties: false
+}
 
 /**
  * The event record view.

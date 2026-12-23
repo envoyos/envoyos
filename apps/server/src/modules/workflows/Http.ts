@@ -12,7 +12,7 @@ import { Database } from "@envoyos/database/Database"
 import { Missing } from "@envoyos/sdk/Errors"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { AppCallProof } from "@envoyos/workflows/Installed"
-import { jobs } from "@envoyos/workflows/Jobs"
+import * as Jobs from "@envoyos/workflows/Jobs"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Policies from "@envoyos/workflows/WorkerPolicies"
@@ -111,8 +111,14 @@ export const management = () => {
     h.handleAll({
       policies: () => owner(() => Policies.inspect()),
       policy: ({ params, payload }) => owner((id) => Policies.change(id, params.id, payload)),
-      jobs: () => Effect.succeed(jobs),
-      job: ({ params }) => found(Array.findFirst(jobs, (job) => job.name === params.name)),
+      jobs: () => owner(() => Jobs.catalogue()),
+      job: ({ params }) =>
+        owner(() =>
+          Effect.flatMap(
+            Jobs.catalogue(),
+            (jobs) => found(Array.findFirst(jobs, (job) => job.app === params.app && job.name === params.name))
+          )
+        ),
       runs: ({ query }) =>
         owner(() =>
           Effect.flatMap(Runs.page(query), (page) => Effect.map(runs(page.items), (items) => ({ ...page, items })))

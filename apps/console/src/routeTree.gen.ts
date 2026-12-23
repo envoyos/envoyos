@@ -72,13 +72,13 @@ import { Route as AppStorageAppIdRouteImport } from "./routes/_app/storage/$appI
 import { Route as AppTracesIndexRouteImport } from "./routes/_app/traces/index"
 import { Route as AppTracesTraceIdRouteImport } from "./routes/_app/traces/$traceId"
 import { Route as AppWebhooksWebhookIdRouteImport } from "./routes/_app/webhooks/$webhookId"
-import { Route as AppWorkflowsJobNameRouteImport } from "./routes/_app/workflows/$jobName"
 import { Route as AppApplicationsAppIdIndexRouteImport } from "./routes/_app/applications/$appId/index"
 import { Route as AppApplicationsAppIdConnectionsRouteImport } from "./routes/_app/applications/$appId/connections"
 import { Route as AppApplicationsAppIdDeploymentsRouteImport } from "./routes/_app/applications/$appId/deployments"
 import { Route as AppApplicationsAppIdIntelligenceRouteImport } from "./routes/_app/applications/$appId/intelligence"
 import { Route as AppApplicationsAppIdResourcesRouteImport } from "./routes/_app/applications/$appId/resources"
 import { Route as AppApplicationsAppIdSettingsRouteImport } from "./routes/_app/applications/$appId/settings"
+import { Route as AppWorkflowsAppJobRouteImport } from "./routes/_app/workflows/$app/$job"
 
 const AppRoute = AppRouteImport.update({
   id: "/_app",
@@ -396,11 +396,6 @@ const AppWebhooksWebhookIdRoute = AppWebhooksWebhookIdRouteImport.update({
   path: "/$webhookId",
   getParentRoute: () => AppWebhooksRoute,
 } as any)
-const AppWorkflowsJobNameRoute = AppWorkflowsJobNameRouteImport.update({
-  id: "/$jobName",
-  path: "/$jobName",
-  getParentRoute: () => AppWorkflowsRoute,
-} as any)
 const AppApplicationsAppIdIndexRoute =
   AppApplicationsAppIdIndexRouteImport.update({
     id: "/",
@@ -437,6 +432,11 @@ const AppApplicationsAppIdSettingsRoute =
     path: "/settings",
     getParentRoute: () => AppApplicationsAppIdRouteRoute,
   } as any)
+const AppWorkflowsAppJobRoute = AppWorkflowsAppJobRouteImport.update({
+  id: "/$app/$job",
+  path: "/$app/$job",
+  getParentRoute: () => AppWorkflowsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
@@ -498,7 +498,6 @@ export interface FileRoutesByFullPath {
   "/storage/$appId": typeof AppStorageAppIdRoute
   "/traces/$traceId": typeof AppTracesTraceIdRoute
   "/webhooks/$webhookId": typeof AppWebhooksWebhookIdRoute
-  "/workflows/$jobName": typeof AppWorkflowsJobNameRoute
   "/applications/": typeof AppApplicationsIndexRoute
   "/runs/": typeof AppRunsIndexRoute
   "/traces/": typeof AppTracesIndexRoute
@@ -507,6 +506,7 @@ export interface FileRoutesByFullPath {
   "/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
   "/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
   "/applications/$appId/settings": typeof AppApplicationsAppIdSettingsRoute
+  "/workflows/$app/$job": typeof AppWorkflowsAppJobRoute
   "/applications/$appId/": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -568,7 +568,6 @@ export interface FileRoutesByTo {
   "/storage/$appId": typeof AppStorageAppIdRoute
   "/traces/$traceId": typeof AppTracesTraceIdRoute
   "/webhooks/$webhookId": typeof AppWebhooksWebhookIdRoute
-  "/workflows/$jobName": typeof AppWorkflowsJobNameRoute
   "/applications": typeof AppApplicationsIndexRoute
   "/runs": typeof AppRunsIndexRoute
   "/traces": typeof AppTracesIndexRoute
@@ -577,6 +576,7 @@ export interface FileRoutesByTo {
   "/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
   "/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
   "/applications/$appId/settings": typeof AppApplicationsAppIdSettingsRoute
+  "/workflows/$app/$job": typeof AppWorkflowsAppJobRoute
   "/applications/$appId": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRoutesById {
@@ -641,7 +641,6 @@ export interface FileRoutesById {
   "/_app/storage/$appId": typeof AppStorageAppIdRoute
   "/_app/traces/$traceId": typeof AppTracesTraceIdRoute
   "/_app/webhooks/$webhookId": typeof AppWebhooksWebhookIdRoute
-  "/_app/workflows/$jobName": typeof AppWorkflowsJobNameRoute
   "/_app/applications/": typeof AppApplicationsIndexRoute
   "/_app/runs/": typeof AppRunsIndexRoute
   "/_app/traces/": typeof AppTracesIndexRoute
@@ -650,6 +649,7 @@ export interface FileRoutesById {
   "/_app/applications/$appId/intelligence": typeof AppApplicationsAppIdIntelligenceRoute
   "/_app/applications/$appId/resources": typeof AppApplicationsAppIdResourcesRoute
   "/_app/applications/$appId/settings": typeof AppApplicationsAppIdSettingsRoute
+  "/_app/workflows/$app/$job": typeof AppWorkflowsAppJobRoute
   "/_app/applications/$appId/": typeof AppApplicationsAppIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -714,7 +714,6 @@ export interface FileRouteTypes {
     | "/storage/$appId"
     | "/traces/$traceId"
     | "/webhooks/$webhookId"
-    | "/workflows/$jobName"
     | "/applications/"
     | "/runs/"
     | "/traces/"
@@ -723,6 +722,7 @@ export interface FileRouteTypes {
     | "/applications/$appId/intelligence"
     | "/applications/$appId/resources"
     | "/applications/$appId/settings"
+    | "/workflows/$app/$job"
     | "/applications/$appId/"
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -784,7 +784,6 @@ export interface FileRouteTypes {
     | "/storage/$appId"
     | "/traces/$traceId"
     | "/webhooks/$webhookId"
-    | "/workflows/$jobName"
     | "/applications"
     | "/runs"
     | "/traces"
@@ -793,6 +792,7 @@ export interface FileRouteTypes {
     | "/applications/$appId/intelligence"
     | "/applications/$appId/resources"
     | "/applications/$appId/settings"
+    | "/workflows/$app/$job"
     | "/applications/$appId"
   id:
     | "__root__"
@@ -856,7 +856,6 @@ export interface FileRouteTypes {
     | "/_app/storage/$appId"
     | "/_app/traces/$traceId"
     | "/_app/webhooks/$webhookId"
-    | "/_app/workflows/$jobName"
     | "/_app/applications/"
     | "/_app/runs/"
     | "/_app/traces/"
@@ -865,6 +864,7 @@ export interface FileRouteTypes {
     | "/_app/applications/$appId/intelligence"
     | "/_app/applications/$appId/resources"
     | "/_app/applications/$appId/settings"
+    | "/_app/workflows/$app/$job"
     | "/_app/applications/$appId/"
   fileRoutesById: FileRoutesById
 }
@@ -1315,13 +1315,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppWebhooksWebhookIdRouteImport
       parentRoute: typeof AppWebhooksRoute
     }
-    "/_app/workflows/$jobName": {
-      id: "/_app/workflows/$jobName"
-      path: "/$jobName"
-      fullPath: "/workflows/$jobName"
-      preLoaderRoute: typeof AppWorkflowsJobNameRouteImport
-      parentRoute: typeof AppWorkflowsRoute
-    }
     "/_app/applications/$appId/": {
       id: "/_app/applications/$appId/"
       path: "/"
@@ -1363,6 +1356,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/applications/$appId/settings"
       preLoaderRoute: typeof AppApplicationsAppIdSettingsRouteImport
       parentRoute: typeof AppApplicationsAppIdRouteRoute
+    }
+    "/_app/workflows/$app/$job": {
+      id: "/_app/workflows/$app/$job"
+      path: "/$app/$job"
+      fullPath: "/workflows/$app/$job"
+      preLoaderRoute: typeof AppWorkflowsAppJobRouteImport
+      parentRoute: typeof AppWorkflowsRoute
     }
   }
 }
@@ -1476,11 +1476,11 @@ const AppWebhooksRouteWithChildren = AppWebhooksRoute._addFileChildren(
 )
 
 interface AppWorkflowsRouteChildren {
-  AppWorkflowsJobNameRoute: typeof AppWorkflowsJobNameRoute
+  AppWorkflowsAppJobRoute: typeof AppWorkflowsAppJobRoute
 }
 
 const AppWorkflowsRouteChildren: AppWorkflowsRouteChildren = {
-  AppWorkflowsJobNameRoute: AppWorkflowsJobNameRoute,
+  AppWorkflowsAppJobRoute: AppWorkflowsAppJobRoute,
 }
 
 const AppWorkflowsRouteWithChildren = AppWorkflowsRoute._addFileChildren(

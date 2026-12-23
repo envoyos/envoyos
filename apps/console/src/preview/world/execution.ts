@@ -93,7 +93,7 @@ export interface Subscriber {
  */
 export interface ExecutionSlice {
   readonly runs: ReadonlyArray<Run>
-  readonly jobs: ReadonlyArray<Served<"execution", "jobs">[number]>
+  readonly jobs: ReadonlyArray<Job>
   readonly policies: ReadonlyArray<Policy>
   readonly approvals: ReadonlyArray<Approval>
   readonly schedules: ReadonlyArray<Schedule>
@@ -116,6 +116,35 @@ const jobNames: Readonly<Record<string, ReadonlyArray<string>>> = {
   journal: ["journal.digest"],
   library: ["library.import"]
 }
+
+type Job = Served<"execution", "jobs">[number]
+
+const coreJob = (
+  name: string,
+  scope: string,
+  group: string,
+  concurrency: number,
+  priority = 2,
+  timeout = hour
+): Job => ({
+  app: "system",
+  name,
+  scope,
+  version: 1,
+  group,
+  concurrency,
+  timeout,
+  priority,
+  attempts: 3
+})
+
+// Core's own jobs, which the server lists before every app's.
+const coreJobs = [
+  coreJob("search.repair", "system", "search", 1, 0),
+  coreJob("report.generate", "app", "reports", 2),
+  coreJob("image.checksum", "app", "paired", 4, 2, 24 * hour),
+  coreJob("demo.echo", "app", "demo", 2)
+]
 
 /**
  * The jobs `app` registers.
@@ -584,19 +613,23 @@ export const execution = (cast: Cast, now: number): ExecutionSlice => {
 
   return {
     runs,
-    jobs: cast.platform.apps.flatMap((app) =>
-      // The server scopes a job to `app` or `system`; its group names the app that registered it.
-      jobsOf(app).map((name, index) => ({
-        name,
-        scope: "app",
-        version: 1,
-        group: app.slug,
-        concurrency: index === 0 ? 3 : 1,
-        attempts: 5,
-        timeout: 10 * minute,
-        priority: 2
-      }))
-    ),
+    jobs: [
+      ...coreJobs,
+      ...cast.platform.apps.filter((app) => app.status === "active").flatMap((app) =>
+        // An installed job carries its installation id, as its runs do, and its group is the app's slug.
+        jobsOf(app).map((name, index) => ({
+          app: app.id,
+          name,
+          scope: "app",
+          version: 1,
+          group: app.slug,
+          concurrency: index === 0 ? 3 : 1,
+          attempts: 5,
+          timeout: 10 * minute,
+          priority: 2
+        }))
+      )
+    ],
     policies: policiesOf(cast),
     approvals: approvalsOf(runs, now),
     schedules: schedulesOf(cast, now),

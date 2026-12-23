@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Transaction } from "@envoyos/database/Database"
+import { installations } from "@envoyos/applications/Schema"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { BindingId, ObjectId, Uuid } from "@envoyos/sdk/Identifiers"
-import { eq } from "drizzle-orm"
+import { asc, eq } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
 
@@ -156,13 +157,15 @@ const registry = register(definitions)
 export const definition = (name: string, version = 1) => registry.get(name + "@" + version)
 
 /**
- * Operator-visible execution policies with deadlines in milliseconds.
+ * Operator-visible execution policies of the platform's own jobs, with deadlines in milliseconds. Their `app` is
+ * `system`, since any built-in surface may submit an app-scoped one.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export const jobs = definitions.map(({ name, scope, version, group, concurrency, timeout, priority, attempts }) => ({
+  app: "system",
   name,
   scope,
   version,
@@ -172,6 +175,38 @@ export const jobs = definitions.map(({ name, scope, version, group, concurrency,
   priority,
   attempts
 }))
+
+/**
+ * Every job the owner can run: the platform's own, then each active installation's declared jobs in slug order. An
+ * installed job's `app` is its installation id, the value its runs carry, and its `group` is the app's slug.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const catalogue = Effect.fn("Jobs.catalogue")(function*() {
+  const rows = yield* (yield* Database).select({
+    id: installations.id,
+    slug: installations.slug,
+    release: installations.release
+  }).from(installations).where(eq(installations.status, "active")).orderBy(asc(installations.slug))
+
+  const installed = rows.flatMap(({ id, slug, release }) =>
+    (release.manifest.jobs ?? []).map(({ name, version, concurrency, timeout, attempts }) => ({
+      app: id,
+      name,
+      scope: "app",
+      version,
+      group: slug,
+      concurrency,
+      timeout,
+      priority: 2,
+      attempts
+    }))
+  )
+
+  return [...jobs, ...installed]
+})
 
 /**
  * Decodes only the fields declared by the job and enforces the application scope.

@@ -176,6 +176,43 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) =>
         assert.deepStrictEqual(page.items.map((run) => run.id), [notes.id])
       })))
 
+    it.effect("lists Core's jobs and each active app's declared jobs, and reads one by app and name", () =>
+      withServer(Effect.gen(function*() {
+        const { client, fresh } = yield* held
+        const sync = {
+          name: "planner.sync",
+          version: 3,
+          input: { type: "object" },
+          output: { type: "object" },
+          timeout: 60000,
+          attempts: 2,
+          concurrency: 4
+        }
+        const { installation } = yield* seedInstallation({ slug: "planner", manifest: { jobs: [sync] } })
+        const read = (path: string) =>
+          Effect.flatMap(client.execute(HttpClientRequest.get(path, { headers: fresh })), (response) => response.json)
+        const listed = {
+          app: installation.id,
+          name: "planner.sync",
+          scope: "app",
+          version: 3,
+          group: installation.slug,
+          concurrency: 4,
+          timeout: 60000,
+          priority: 2,
+          attempts: 2
+        }
+
+        const jobs = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ app: Schema.String, name: Schema.String }))
+        )(yield* read("/system/jobs"))
+
+        assert.deepInclude(jobs, { app: "system", name: "search.repair" })
+        assert.deepInclude(jobs, { app: installation.id, name: "planner.sync" })
+        assert.deepStrictEqual(yield* read("/system/jobs/" + installation.id + "/planner.sync"), listed)
+        assert.deepStrictEqual(yield* read("/system/jobs/system/planner.sync"), { _tag: "Missing" })
+      })))
+
     it.effect("accepts one owner decision for the current generation", () =>
       withServer(Effect.gen(function*() {
         const { fresh, decide } = yield* held

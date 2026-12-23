@@ -251,6 +251,8 @@ test("an app write needs the session's own CSRF token", async () => {
   ).toBe(401)
   expect((await request.post(api + "/items", { headers: { ...headers, "x-csrf": csrf }, data: item })).status())
     .toBe(200)
+  // The passkey journey signed out, and the app sign-in opened no Console session.
+  await request.get(origins.api + "/system/login")
   expect(await access(owner, "GET", "/passkeys")).toHaveLength(1)
 })
 
@@ -518,7 +520,8 @@ test("an automation draft survives a failed refresh", async () => {
   const headers = { "access-control-allow-origin": origins.console, "access-control-allow-credentials": "true" }
   const inventory = {
     apps: [{
-      id: randomUUID(),
+      id: "journal",
+      publisher: "fixture",
       name: "Journal",
       revision: 1,
       grants: [],

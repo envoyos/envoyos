@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto"
 
 import { invocation, type Receiver, withProviders } from "../fixtures/ConnectedAccounts.ts"
 import { ownerCall } from "../fixtures/GoogleCalendar.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 // Saves a background flow that replays the owner's call twice whenever alpha publishes `sync.updated`.
@@ -77,10 +78,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Tool flows", (it) => {
         yield* advance
         assert.strictEqual((yield* current).runs[0]?.status, "completed")
 
-        // Events take their time from the database clock, which the test clock cannot move. Age the event instead.
-        const db = yield* Database
-        yield* db.update(outbox).set({ occurred: sql`${outbox.occurred} - 600000` }).where(
-          eq(outbox.name, "sync.updated")
+        // Events take their time from the database clock, which the test clock cannot move. The runtime cannot
+        // update the append-only outbox, so the migrator ages the event instead.
+        yield* asMigrator(
+          Effect.flatMap(Database, (db) =>
+            db.update(outbox).set({ occurred: sql`${outbox.occurred} - 600000` }).where(
+              eq(outbox.name, "sync.updated")
+            ))
         )
         yield* advance
         yield* TestClock.adjust("1 minute")

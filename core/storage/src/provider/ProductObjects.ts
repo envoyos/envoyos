@@ -19,6 +19,17 @@ import type { Resolve } from "./Locations.ts"
 import { expiry } from "./Multipart.ts"
 
 /**
+ * Checks that a key is a product object path: `products/` then non-empty segments of word characters, dots and
+ * dashes, none of them `.` or `..`. Every provider applies this one rule.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const productKey = (key: string) =>
+  key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
+  !key.split("/").some((segment) => segment === ".." || segment === "." || !segment)
+
+/**
  * Require clean bytes before publishing a transfer or native object.
  *
  * @stability unstable
@@ -39,11 +50,11 @@ export class UploadScanner
  * @since 0.0.1
  */
 export const productObjects = (resolve: Resolve, location: string, app: string, scan?: UploadScanner["Service"]) => {
-  const address = Effect.fnUntraced(function*(key: string) {
-    if (
-      !/^[a-z][a-z0-9-]*$/.test(app) || !/^[\w./-]*$/.test(key) || key.startsWith("/") || key.includes("//") ||
-      key.split("/").some((segment) => segment === ".." || segment === ".")
-    ) return yield* invalid
+  const allowed = /^[a-z][a-z0-9-]*$/.test(app)
+  // A listing prefix may be empty or end at a `/`, so it is checked as if a name followed.
+  const address = Effect.fnUntraced(function*(key: string, listing = false) {
+    const path = "products/" + app + "/" + (listing && (!key || key.endsWith("/")) ? key + "x" : key)
+    if (!allowed || !productKey(path)) return yield* invalid
 
     const { s3, bucket, prefix, signer } = yield* resolve(location, "")
     const root = prefix + "products/" + app + "/"
@@ -80,7 +91,7 @@ export const productObjects = (resolve: Resolve, location: string, app: string, 
       yield* send((abortSignal) => s3.send(new DeleteObjectCommand(input), { abortSignal }))
     }),
     list: Effect.fn("Product.list")(function*(prefix: string, pageSize = 1000) {
-      const { s3, input, root } = yield* address(prefix)
+      const { s3, input, root } = yield* address(prefix, true)
       const items: Array<{ key: string; bytes: number }> = []
       let cursor: string | undefined
 

@@ -27,7 +27,7 @@ import { filesystemArchive } from "./FilesystemArchive.ts"
 import { localFiles } from "./LocalFiles.ts"
 import { locations, type Resolve } from "./Locations.ts"
 import { attachment, expiry, multipart } from "./Multipart.ts"
-import { productObjects, UploadScanner } from "./ProductObjects.ts"
+import { productKey, productObjects, UploadScanner } from "./ProductObjects.ts"
 
 /**
  * Exposes the failure type shared by storage adapters.
@@ -62,10 +62,9 @@ const make = Effect.gen(function*() {
     const entry = entries.find((value) => value.id === id)
 
     if (!entry) return Effect.fail(new ProviderError({ reason: "Unavailable" }))
-    const productKey = key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
-      !key.split("/").some((segment) => segment === ".." || segment === ".")
-
-    if ((!productKey && !/^[a-zA-Z0-9_/-]*$/.test(key)) || key.startsWith("/") || key.includes("//")) return invalid
+    if (!productKey(key) && (!/^[a-zA-Z0-9_/-]*$/.test(key) || key.startsWith("/") || key.includes("//"))) {
+      return invalid
+    }
 
     return Effect.succeed(entry)
   }

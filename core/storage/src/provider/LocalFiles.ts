@@ -14,7 +14,7 @@ import { dirname, isAbsolute, join } from "node:path"
 import { syncDirectory, writeSynced } from "./DurableFiles.ts"
 import { invalid, ProviderError } from "./Errors.ts"
 import { expiry } from "./Multipart.ts"
-import type { UploadScanner } from "./ProductObjects.ts"
+import { productKey, type UploadScanner } from "./ProductObjects.ts"
 
 const failure = (error: PlatformError.PlatformError) =>
   new ProviderError({ reason: error.reason._tag === "NotFound" ? "Missing" : "Unavailable" })
@@ -31,10 +31,7 @@ const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(grant))
  * @category predicates
  * @since 0.0.1
  */
-export const localFileKey = (key: string) =>
-  /^[\w-]+(?:\/[\w-]+)*$/.test(key) ||
-  key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
-    !key.split("/").some((segment) => segment === ".." || segment === "." || !segment)
+export const localFileKey = (key: string) => /^[\w-]+(?:\/[\w-]+)*$/.test(key) || productKey(key)
 
 const directory = Schema.is(Uuid)
 

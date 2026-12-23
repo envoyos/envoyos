@@ -15,6 +15,24 @@ export interface Item {
 }
 ```
 
+## interface Link (unstable)
+
+```ts
+export interface Link {
+    readonly provider: string;
+    readonly operation: string;
+    readonly mode: "allow" | "ask" | "paused" | "revoked";
+}
+```
+
+## interface Options (unstable)
+
+```ts
+export interface Options {
+    readonly links?: ReadonlyArray<Link> | undefined;
+}
+```
+
 ## interface Provider (unstable)
 
 ```ts
@@ -45,7 +63,7 @@ declare const Providers_base: Context.ServiceClass<Providers, "@envoyos/preview/
 
 ```ts
 export interface Shape {
-    readonly apps: Caller<UnregisteredProvider | SimulationError>;
+    readonly apps: Caller<UnregisteredProvider | SimulationError | ServiceError<"Denied">>;
     readonly resolve: (references: ReadonlyArray<Reference>) => Effect.Effect<ReadonlyArray<Resolution>, UnregisteredProvider>;
     readonly events: (query: typeof EventQuery.Type) => Effect.Effect<typeof EventPage.Type, UnregisteredProvider>;
     readonly search: (query: typeof Query.Type) => Effect.Effect<typeof Hits.Type, UnregisteredProvider>;
@@ -83,7 +101,7 @@ declare const UnregisteredProvider_base: Schema.Class<UnregisteredProvider, Sche
 ## const layer (unstable)
 
 ```ts
-export declare const layer: <R = never>(providers: ReadonlyArray<Provider<R>>) => Layer.Layer<Providers, never, R>;
+export declare const layer: <R = never>(providers: ReadonlyArray<Provider<R>>, options?: Options) => Layer.Layer<Providers, never, R>;
 ```
 
 ## const provide (unstable)

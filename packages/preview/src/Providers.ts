@@ -3,6 +3,7 @@
  * would call another app reads `Providers` instead of Core: `apps` answers `Apps.call`, `resolve` answers reference
  * chips, `events` answers `Events.read` and `search` answers `Search.query`. Nothing reaches the network. A call that
  * names an app no fake stands for fails with `UnregisteredProvider`, so a missing fake shows instead of a silent gap.
+ * Given `links`, a call also needs the caller's link to the operation, as Core checks the grant.
  * @stability unstable
  * @since 0.0.1
  */
@@ -15,6 +16,8 @@ import {
   simulate,
   type SimulationError
 } from "@envoyos/sdk/Contracts"
+import { RunId } from "@envoyos/sdk/Identifiers"
+import { ServiceError } from "@envoyos/sdk/Intelligence"
 import type { EventDelivery, EventPage, EventQuery } from "@envoyos/sdk/Operations"
 import type { Access, Resolution } from "@envoyos/sdk/References"
 import { format, type Reference } from "@envoyos/sdk/Resource"
@@ -22,6 +25,7 @@ import type { Hits, Query } from "@envoyos/sdk/Search"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 
 /**
@@ -116,13 +120,36 @@ export const provide = <const C extends Contract, R = never>(
 })
 
 /**
+ * The previewed app's link to one provider operation, in the state the owner left it. `allow` runs the call, `ask`
+ * holds it for the owner's approval, and a `paused` or `revoked` link refuses it.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Link {
+  readonly provider: string
+  readonly operation: string
+  readonly mode: "allow" | "ask" | "paused" | "revoked"
+}
+
+/**
+ * What `layer` checks besides the fakes. Without `links`, every call runs as if each link were granted.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Options {
+  readonly links?: ReadonlyArray<Link> | undefined
+}
+
+/**
  * The preview's stand-ins for the calls an app's backend makes to other apps through Core.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface Shape {
-  readonly apps: Caller<UnregisteredProvider | SimulationError>
+  readonly apps: Caller<UnregisteredProvider | SimulationError | ServiceError<"Denied">>
   readonly resolve: (
     references: ReadonlyArray<Reference>
   ) => Effect.Effect<ReadonlyArray<Resolution>, UnregisteredProvider>
@@ -143,16 +170,38 @@ const cursor = (position: number) => "p" + position
 
 const position = (after: string | undefined) => after === undefined ? 0 : Number(after.slice(1)) || 0
 
+// A held call is a run of its own, outside the fakes' runs, so its id comes from a range they never use.
+const heldRun = (index: number) =>
+  Schema.decodeUnknownSync(RunId)("00000000-0000-4000-9000-" + index.toString(16).padStart(12, "0"))
+
+interface Held {
+  readonly provider: string
+  readonly name: string
+  readonly version: number
+  readonly key: string
+  readonly run: RunId
+  readonly status: "waiting_approval" | "cancelled"
+}
+
+const reply = ({ provider, name, version, run, status }: Held) => ({ provider, name, version, run, status })
+
 /**
  * Serves `Providers` from `providers`. A handler's requirements come from the layer's context, so a handler may read
  * the preview's `Store`. Each call answers at once: an operation's run is `succeeded` or `failed` in the first answer,
  * the owner may see every record unless its `access` says otherwise, and search matches titles and snippets without
  * regard to case.
+ *
+ * Given `links`, a call needs a link to its provider operation: with none, or one `paused` or `revoked`, it fails with
+ * `ServiceError` `Denied`. A link in `ask`, or an operation marked `approval: "always"`, holds the call: its run stays
+ * `waiting_approval`, the handler never runs, the same key joins the held run, and `cancel` cancels it.
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const layer = <R = never>(providers: ReadonlyArray<Provider<R>>): Layer.Layer<Providers, never, R> =>
+export const layer = <R = never>(
+  providers: ReadonlyArray<Provider<R>>,
+  options: Options = {}
+): Layer.Layer<Providers, never, R> =>
   Layer.effect(
     Providers,
     Effect.gen(function*() {
@@ -169,11 +218,56 @@ export const layer = <R = never>(providers: ReadonlyArray<Provider<R>>): Layer.L
         return provider ? Effect.succeed(provider) : Effect.fail(new UnregisteredProvider({ app }))
       }
 
+      const held = yield* Ref.make<ReadonlyArray<Held>>([])
+      const heldOf = (run: { readonly run: RunId }) =>
+        Effect.map(Ref.get(held), (current) => current.find((item) => item.run === run.run))
+
       const apps: Shape["apps"] = {
-        call: (provider, name, version, input, options) =>
-          Effect.provideContext(simulated.call(provider, name, version, input, options), context),
-        inspect: (run, output) => Effect.provideContext(simulated.inspect(run, output), context),
-        cancel: (run) => Effect.provideContext(simulated.cancel(run), context)
+        call: Effect.fnUntraced(function*(provider, name, version, input, call) {
+          const operation = registered.get(provider)?.fake.contract.operations[name]?.[`v${version}`]
+          const link = options.links?.find((item) => item.provider === provider && item.operation === name)
+          if (options.links && (!link || link.mode === "paused" || link.mode === "revoked")) {
+            return yield* new ServiceError({ reason: "Denied" })
+          }
+          if (!operation || (link?.mode !== "ask" && operation.approval !== "always")) {
+            return yield* Effect.provideContext(simulated.call(provider, name, version, input, call), context)
+          }
+
+          const run = yield* Ref.modify(held, (current): [Held, ReadonlyArray<Held>] => {
+            const earlier = current.find((item) =>
+              item.provider === provider && item.name === name && item.version === version && item.key === call.key
+            )
+            if (earlier) return [earlier, current]
+
+            const next: Held = {
+              provider,
+              name,
+              version,
+              key: call.key,
+              run: heldRun(current.length + 1),
+              status: "waiting_approval"
+            }
+
+            return [next, [...current, next]]
+          })
+
+          return reply(run)
+        }),
+        inspect: Effect.fnUntraced(function*(run, output) {
+          const found = yield* heldOf(run)
+          if (found) return reply(found)
+
+          return yield* Effect.provideContext(simulated.inspect(run, output), context)
+        }),
+        cancel: Effect.fnUntraced(function*(run) {
+          const found = yield* heldOf(run)
+          if (!found) return yield* Effect.provideContext(simulated.cancel(run), context)
+
+          const cancelled = { ...found, status: "cancelled" as const }
+          yield* Ref.update(held, (current) => current.map((item) => item.run === found.run ? cancelled : item))
+
+          return reply(cancelled)
+        })
       }
 
       const resolve: Shape["resolve"] = (references) =>

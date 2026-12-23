@@ -151,3 +151,82 @@ it.effect("fails a call to an unregistered provider with a named error and no ne
     }
     assert.strictEqual(network.mock.calls.length, 0)
   }).pipe(Effect.provide(preview)))
+
+const Gamma = {
+  app: "gamma",
+  operations: {
+    add_meal: {
+      v1: {
+        name: "add_meal",
+        version: 1,
+        risk: "write",
+        digest: "b".repeat(64),
+        input: Schema.Struct({ title: Schema.String }),
+        output: Schema.Struct({ id: Schema.String })
+      }
+    },
+    pay: {
+      v1: {
+        name: "pay",
+        version: 1,
+        risk: "write",
+        approval: "always",
+        digest: "c".repeat(64),
+        input: Schema.Struct({ title: Schema.String }),
+        output: Schema.Struct({ id: Schema.String })
+      }
+    }
+  }
+} as const satisfies Contract
+
+const linked = (mode: "allow" | "ask" | "paused" | "revoked") =>
+  providers([
+    provide(Gamma, {
+      operations: {
+        add_meal: { v1: () => Effect.succeed({ id: "meal-1" }) },
+        pay: { v1: () => Effect.succeed({ id: "payment-1" }) }
+      }
+    })
+  ], {
+    links: [{ provider: "gamma", operation: "add_meal", mode }, { provider: "gamma", operation: "pay", mode: "allow" }]
+  })
+
+const call = (name: string, key = "k") =>
+  Effect.flatMap(Providers, (fake) => fake.apps.call("gamma", name, 1, { title: "Soup" }, { key }))
+
+it.effect("refuses a call without a granted link, as Core does", () =>
+  Effect.gen(function*() {
+    for (const mode of ["paused", "revoked"] as const) {
+      const error = yield* Effect.flip(call("add_meal").pipe(Effect.provide(linked(mode))))
+      assert.strictEqual(error._tag === "ServiceError" ? error.reason : error._tag, "Denied")
+    }
+
+    const unlinked = providers([
+      provide(Gamma, { operations: { add_meal: { v1: () => Effect.succeed({ id: "m" }) } } })
+    ], {
+      links: []
+    })
+    const error = yield* Effect.flip(call("add_meal").pipe(Effect.provide(unlinked)))
+    assert.strictEqual(error._tag === "ServiceError" ? error.reason : error._tag, "Denied")
+
+    assert.strictEqual((yield* call("add_meal").pipe(Effect.provide(linked("allow")))).status, "succeeded")
+  }))
+
+it.effect("holds a call for approval when the link asks or the operation always needs it", () =>
+  Effect.gen(function*() {
+    const fake = yield* Providers
+
+    const asked = yield* call("add_meal")
+    const again = yield* call("add_meal")
+    const always = yield* call("pay", "p")
+
+    assert.deepStrictEqual(
+      [asked.status, asked.output, always.status],
+      ["waiting_approval", undefined, "waiting_approval"]
+    )
+    assert.strictEqual(again.run, asked.run)
+    assert.notStrictEqual(always.run, asked.run)
+    assert.strictEqual((yield* fake.apps.inspect(asked)).status, "waiting_approval")
+    assert.strictEqual((yield* fake.apps.cancel(asked)).status, "cancelled")
+    assert.strictEqual((yield* fake.apps.inspect(asked)).status, "cancelled")
+  }).pipe(Effect.provide(linked("ask"))))

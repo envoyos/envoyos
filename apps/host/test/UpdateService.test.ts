@@ -264,6 +264,25 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("UpdateService", (it) => {
       assert.notInclude(attempted, "migrate")
     }))
 
+  it.effect("retries an automatic update whose image pull failed before the stack stopped", () =>
+    Effect.gen(function*() {
+      const { fs, path, cwd, run, calls, logged } = yield* serviceFixture()
+      const docker = path.join(path.dirname(calls), "docker")
+      const script = yield* fs.readFileString(docker)
+
+      yield* fs.writeFileString(docker, script + "case \"$*\" in *\" pull \"*) exit 1 ;; esac\n")
+      assert.notStrictEqual(yield* run, 0)
+      assert.isFalse(yield* fs.exists(path.join(cwd, "state/failed-update.json")))
+      assert.notInclude(yield* logged, "stop")
+
+      yield* fs.writeFileString(docker, script)
+      yield* fs.remove(path.join(cwd, "checked.json"))
+      yield* fs.remove(path.join(cwd, "state/failed-check.json"), { force: true })
+      yield* fs.remove(calls)
+      yield* run
+      assert.include(yield* logged, "-T migrate")
+    }))
+
   it.effect("holds automatic updates outside the approved hour until cancellation", () =>
     Effect.gen(function*() {
       const { fs, run, status, calls, review, request, replace, checked } = yield* serviceFixture()

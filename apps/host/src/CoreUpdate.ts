@@ -25,6 +25,8 @@ import { retire } from "./Volumes.ts"
 
 const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))
 
+const failedFile = "state/failed-update.json"
+
 /**
  * The failure for a state file the agent cannot read.
  * @internal
@@ -139,9 +141,14 @@ export const launch = Effect.fnUntraced(
         Console.error(
           "Kept database volume " + volume + " for review. envoyos volumes prune removes it after 7 days."
         ).pipe(
+          // Only a failure after the stack stopped costs downtime, so only it stops automatic retries of the version.
+          Effect.andThen(Clock.currentTimeMillis),
+          Effect.flatMap((at) => write(failedFile, { version: release.version, at })),
           Effect.andThen(retire([volume], "failed-update")),
           Effect.andThen(installation),
-          Effect.flatMap(resumeCore)
+          Effect.flatMap(resumeCore),
+          // A failed rollback is logged, so the update error is the one the owner sees.
+          Effect.catchCause((cause) => Effect.logError("Rollback failed", cause))
         )
       )
     )
@@ -163,15 +170,16 @@ export const install = Effect.fnUntraced(
 )
 
 /**
- * Check for a release and install it, skipping a version whose automatic update failed before. Each attempt stops
- * the stack and copies the database, so automatic mode tries a version only once.
+ * Check for a release and install it, skipping a version whose update failed after it stopped the stack. Each such
+ * attempt costs downtime and a database copy, so automatic mode tries it once. A failure before the stop, such as an
+ * image pull during a registry outage, is retried at the next check.
  * @internal
  */
 export const automatic = Effect.fnUntraced(function*(host: Host) {
   const fs = yield* FileSystem.FileSystem
   const next = yield* check(host)
   const version = next.release.version
-  const file = "state/failed-update.json"
+  const file = failedFile
   const failed = (yield* fs.exists(file).pipe(Effect.mapError(() => unreadable(file))))
     ? yield* fs.readFileString(file).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(failedUpdate)),
@@ -183,9 +191,5 @@ export const automatic = Effect.fnUntraced(function*(host: Host) {
     return yield* publish("Automatic update to " + version + " failed earlier. Apply it manually.")
   }
 
-  yield* install(host, next).pipe(
-    Effect.tapError(() =>
-      Clock.currentTimeMillis.pipe(Effect.flatMap((at) => write(file, { version, at })), Effect.orDie)
-    )
-  )
+  yield* install(host, next)
 })

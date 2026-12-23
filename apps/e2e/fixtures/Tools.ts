@@ -84,7 +84,10 @@ export async function toolsJourney(page: Page, origin: string, preview: boolean)
   await page.getByRole("button", { name: "Request approval" }).click()
   await expect(page.locator("pre").filter({ hasText: "\"pending\"" })).toBeVisible()
   await page.getByText("Open history and approvals").click()
-  await page.getByText(/add.?book/i).first().click()
+  // The old screen stays mounted until the history route loads, and it also shows "addBook". Rows exist only in the
+  // history, so this waits for the new screen.
+  const pending = page.getByRole("row").filter({ hasText: "Pending" }).filter({ hasText: /add.?book/i })
+  await pending.getByRole("link", { name: /add.?book/i }).click()
   await page.getByRole("button", { name: "Inspect request" }).click()
   await expect(page.locator("pre").filter({ hasText: "Ocean" })).toBeVisible()
   await page.getByRole("button", { name: "Approve", exact: true }).click()

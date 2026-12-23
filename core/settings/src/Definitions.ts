@@ -28,7 +28,10 @@ export const scopes = Schema.Literals(["device", "application", "owner"])
 export type Scope = typeof scopes.Type
 
 /**
- * Versioned setting contract with allowed scopes, decoder and fallback.
+ * Versioned setting contract with allowed scopes, decoder and fallback. When `version` goes up, `migrate` turns a
+ * stored value of an earlier version `from` into the current shape before it is decoded. An override no migration
+ * covers, or one of a later version, reads as absent, so the next scope or the fallback applies until it is written
+ * again.
  *
  * @stability unstable
  * @category models
@@ -42,6 +45,7 @@ export interface Definition {
   readonly schema: Schema.Codec<Schema.Json, unknown>
   readonly fallback: Schema.Json
   readonly kind: "preference" | "flag" | "credential"
+  readonly migrate?: (value: Schema.Json, from: number) => Schema.Json
 }
 
 /**

@@ -136,8 +136,18 @@ export const head = ({ id, definition }: Subject) => and(eq(revisions.owner, id)
 
 type Override = typeof overrides.$inferSelect
 
+// The stored value in the definition's current shape, or `undefined` when no migration reaches it.
+const current = (definition: Definition, record: Override) => {
+  if (record.version === definition.version) return record.value
+  if (record.version > definition.version || !definition.migrate) return undefined
+
+  return definition.migrate(record.value as Schema.Json, record.version)
+}
+
 /**
- * Picks the narrowest eligible override. A record newer than the head revision or of another version is corrupt.
+ * Picks the narrowest eligible override. A record of an earlier version reads through the definition's migration,
+ * and one no migration covers reads as absent. A record newer than the head revision, or one that does not decode,
+ * is corrupt.
  *
  * @internal
  */
@@ -151,11 +161,19 @@ export const effective = Effect.fnUntraced(
       const record = records.find((row) => row.scope === scope && row.target === target(subject, scope))
 
       if (!record) continue
-      if (record.version !== definition.version || record.revision > revision) {
-        return yield* new SettingsError({ reason: "Corrupt" })
+      if (record.revision > revision) return yield* new SettingsError({ reason: "Corrupt" })
+
+      const stored = current(definition, record)
+
+      if (stored === undefined) {
+        yield* Effect.logWarning("Setting override is unreadable").pipe(
+          Effect.annotateLogs({ key, from: record.version, to: definition.version })
+        )
+
+        continue
       }
 
-      const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(
+      const value = yield* Schema.decodeUnknownEffect(schema)(stored).pipe(
         Effect.catch(() => new SettingsError({ reason: "Corrupt" }))
       )
 

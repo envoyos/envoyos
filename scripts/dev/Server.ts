@@ -7,7 +7,6 @@ import { docker } from "@envoyos/host/Docker"
 import { Config, Console, Duration, Effect, Redacted, Schedule, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createServer, isIPv4 } from "node:net"
-import { networkInterfaces } from "node:os"
 
 import type { Checkout } from "./Checkout.ts"
 import { DevProcessFailed, DevSetupInvalid } from "./DevError.ts"
@@ -37,20 +36,24 @@ const available = (host: string, port: string) =>
 export const address = Effect.fn("Dev.address")(function*(port: string) {
   let bind = "127.0.0.1"
   if (process.platform === "linux") {
-    const interfaces = networkInterfaces()
-    const local = new Set(Object.values(interfaces).flat().map((ip) => ip?.address))
-    // Newer engines may list the IPv6 range first or leave the gateway empty, so read every range.
-    const gateways = yield* docker([
-      "network",
-      "inspect",
-      "bridge",
-      "--format",
-      "{{range .IPAM.Config}}{{.Gateway}} {{end}}"
-    ])
-    // Desktop runs its engine in a VM. Native Linux has the Docker bridge on the host.
-    const gateway = gateways.split(/\s+/).find((ip) => isIPv4(ip) && local.has(ip)) ??
-      interfaces.docker0?.find((ip) => ip.family === "IPv4")?.address
-    if (gateway !== undefined) bind = gateway
+    const engine = yield* docker(["info", "--format", "{{.OperatingSystem}}"])
+
+    // Desktop runs its engine in a VM. Native Linux has the Docker bridge on the host. The bridge
+    // is down while no container uses it, and Node lists only running interfaces, so the engine
+    // decides rather than the local addresses.
+    if (!engine.includes("Docker Desktop")) {
+      // Newer engines may list the IPv6 range first, so read every range.
+      const gateways = yield* docker([
+        "network",
+        "inspect",
+        "bridge",
+        "--format",
+        "{{range .IPAM.Config}}{{.Gateway}} {{end}}"
+      ])
+
+      const gateway = gateways.split(/\s+/).find((ip) => isIPv4(ip))
+      if (gateway !== undefined) bind = gateway
+    }
   }
   yield* available(bind, port)
   return { bind, upstream: (bind === "127.0.0.1" ? "host.docker.internal" : bind) + ":" + port }

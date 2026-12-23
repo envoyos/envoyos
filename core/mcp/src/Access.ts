@@ -222,14 +222,13 @@ export const authorization = <E>(
             return { status }
           })
 
-          if (
-            client.revoked || !client.accessExpires || client.accessExpires <= now || client.expires <= now ||
-            client.scopes.some((s) => !apps.includes(s.app) && s.revision === undefined)
-          ) {
+          if (client.revoked || !client.accessExpires || client.accessExpires <= now || client.expires <= now) {
             return yield* reject(401)
           }
 
-          const { scopes, approved } = yield* currentScopes(tx, client.scopes)
+          // A static app no longer configured drops alone, as a removed installation does.
+          const configured = client.scopes.filter((s) => s.revision !== undefined || apps.includes(s.app))
+          const { scopes, approved } = yield* currentScopes(tx, configured)
 
           // No scope can work again: a 401 makes the client refresh, fail and ask the owner to approve again.
           if (!approved) return yield* reject(401)

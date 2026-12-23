@@ -3,6 +3,7 @@ import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { connections } from "@envoyos/integrations/Schema"
 import * as Clients from "@envoyos/mcp/Clients"
+import { clients } from "@envoyos/mcp/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -74,6 +75,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
           assert.strictEqual((yield* client.listPrompts())[0]?.name, "summarize")
           assert.strictEqual((yield* client.listResources())[0]?.uri, "workspace://reports")
           assert.lengthOf(yield* Clients.sessions(scenario.owner.owner), 1)
+        }))
+    ))
+
+  // A static app removed from config drops alone, as a removed installation does, instead of revoking the client.
+  it.effect("keeps serving a client after one of its static apps leaves the configuration", () =>
+    withReports((scenario) =>
+      asReportsClient(scenario, (issued) =>
+        Effect.gen(function*() {
+          const db = yield* Database
+          const client = yield* McpClient.McpClient
+          const [row] = yield* db.select({ scopes: clients.scopes }).from(clients).where(
+            eq(clients.id, issued.client.id)
+          )
+
+          yield* db.update(clients).set({
+            scopes: [...row.scopes, { app: "retired", prompts: false, resources: false }]
+          }).where(eq(clients.id, issued.client.id))
+
+          assert.include((yield* client.listTools()).map((tool) => tool.name), operation)
         }))
     ))
 

@@ -49,7 +49,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
       assert.containsSubset(lease, {
         caller: {
           installation: planner.installation.id,
-          app: planner.installation.slug,
+          app: planner.installation.release.manifest.id,
           operation: "lookup",
           version: 1
         }

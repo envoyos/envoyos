@@ -5,7 +5,7 @@
  */
 import { JsonSchema, Schema, SchemaRepresentation } from "effect"
 
-import { capability } from "./Capability.ts"
+import { capability, JobOperation } from "./Capability.ts"
 import { applicationId, InstallationId, ObjectId, operationName, PrincipalId, RunId, Uuid } from "./Identifiers.ts"
 import { ServiceReason } from "./Intelligence.ts"
 
@@ -380,22 +380,7 @@ export const Command = Schema.Struct({
     Schema.TaggedStruct("Deliver", { owner: id, revision: version, request: Submission }),
     Schema.TaggedStruct("Service", {
       ...lease,
-      capability: Schema.Literals([
-        "jobs.run",
-        "apps.call",
-        "notifications.send",
-        "events.publish",
-        "telegram.commands",
-        "intelligence.use",
-        "storage.objects.read",
-        "storage.objects.list",
-        "storage.objects.handoff",
-        "storage.objects.adopt",
-        "storage.objects.write",
-        "storage.objects.reserve",
-        "storage.objects.publish",
-        "storage.objects.delete"
-      ]),
+      capability: JobOperation,
       resource: Schema.String,
       payload: Schema.Json
     }),

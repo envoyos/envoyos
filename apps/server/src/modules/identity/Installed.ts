@@ -13,11 +13,9 @@ import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, freshWindow, proof, resolve } from "@envoyos/identity/Sessions"
+import { requiredCapability } from "@envoyos/sdk/Capability"
 import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
-import * as Events from "@envoyos/sdk/Events"
 import { Decision, Protocol, protocol, Unsupported } from "@envoyos/sdk/Installation"
-import * as Notifications from "@envoyos/sdk/Notifications"
-import * as Storage from "@envoyos/sdk/Storage"
 import { eq } from "drizzle-orm"
 import { Effect, Schema, Stream } from "effect"
 import * as ByteSize from "effect/ByteSize"
@@ -258,7 +256,7 @@ const authorize = Effect.fnUntraced(
     }
 
     const { decision } = yield* current(decide(client, {
-      operation: Storage.capabilityOf(Notifications.capabilityOf(Events.capabilityOf(request.operation))),
+      operation: requiredCapability(request.operation),
       resource: request.resource
     }))
     if (

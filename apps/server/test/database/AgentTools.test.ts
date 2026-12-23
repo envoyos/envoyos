@@ -211,7 +211,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
         id: run!.id,
         caller: {
           installation: planner.installation.id,
-          app: planner.installation.slug,
+          app: planner.installation.release.manifest.id,
           operation: "create",
           version: 1
         }

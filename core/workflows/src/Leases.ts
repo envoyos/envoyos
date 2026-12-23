@@ -9,9 +9,9 @@ import { installations, intents } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { requiredCapability } from "@envoyos/sdk/Capability"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Command, Lease } from "@envoyos/sdk/Jobs"
-import * as Storage from "@envoyos/sdk/Storage"
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Metric, Schema } from "effect"
 
@@ -224,7 +224,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         : undefined
       // `permitted` just found the caller active, so its row is there.
       const [calling] = caller
-        ? yield* tx.select({ slug: installations.slug }).from(installations).where(
+        ? yield* tx.select({ release: installations.release }).from(installations).where(
           eq(installations.id, caller.caller)
         )
         : []
@@ -232,7 +232,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       // `permitted` just found the intent. Its source cascades with it, and an intent the owner captured in Home has
       // none, so the source reads as `home`.
       const [sent] = intent
-        ? yield* tx.select({ action: intents.action, source: installations.slug }).from(intents).leftJoin(
+        ? yield* tx.select({ action: intents.action, source: installations.release }).from(intents).leftJoin(
           installations,
           eq(installations.id, intents.source)
         ).where(eq(intents.id, intent.intent))
@@ -256,13 +256,13 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         ...(caller && calling && {
           caller: {
             installation: caller.caller,
-            app: calling.slug,
+            app: calling.release.manifest.id,
             operation: caller.operation.slice(0, caller.operation.lastIndexOf("@")),
             version: Number(caller.operation.slice(caller.operation.lastIndexOf("@") + 1))
           }
         }),
         ...(intent && (sent?.action === "share" || sent?.action === "capture") &&
-          { intent: { id: intent.intent, source: sent.source ?? "home", action: sent.action } }),
+          { intent: { id: intent.intent, source: sent.source?.manifest.id ?? "home", action: sent.action } }),
         ...(!caller && !Schema.is(EventProof)(row.checkpoint) && Schema.is(TelegramProof)(row.checkpoint) &&
           { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
         job: row.job,
@@ -305,8 +305,9 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) {
       return yield* new JobError({ reason: "Denied" })
     }
-    // Listing, handing off and adopting files are authorized by the storage capability each one needs.
-    const capability = Storage.capabilityOf(operation.capability)
+    // An app's own references resolve without the grant, so the service decides that grant itself.
+    if (operation.capability === "references.resolve") return true
+    const capability = requiredCapability(operation.capability)
     if (
       !installation.grants.includes(capability) ||
       !(definition.capabilities?.includes(capability) || definition.optionalCapabilities?.includes(capability))

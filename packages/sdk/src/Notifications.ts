@@ -106,17 +106,6 @@ export const Preference = Schema.Struct({
 export type Preference = typeof Preference.Type
 
 /**
- * The capability that authorizes an installed notifications operation. An app that may notify the owner may read the
- * owner's preferences, so `notifications.preferences` needs `notifications.send`. Every other operation is its own
- * capability.
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const capabilityOf = (operation: string) =>
-  operation === "notifications.preferences" ? "notifications.send" : operation
-
-/**
  * `send` returns the owner's grouped inbox item, independent of provider acceptance. `preferences` reads the owner's
  * effective choice for one declared category, or for every declared category in manifest order, so an app can, for
  * example, skip a message no channel would carry. A category the manifest does not declare fails `Denied`. Both need

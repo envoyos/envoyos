@@ -498,7 +498,7 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
         assert.containsSubset(JSON.parse(lease), {
           caller: {
             installation: planner.installation.id,
-            app: planner.installation.slug,
+            app: planner.installation.release.manifest.id,
             operation: "lookup",
             version: 1
           }

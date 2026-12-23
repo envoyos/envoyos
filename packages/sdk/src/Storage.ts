@@ -139,23 +139,6 @@ export const Adoption = Schema.Union([
 ])
 
 /**
- * The capability that authorizes an installed storage operation. Listing is a read, so `storage.objects.list` needs
- * `storage.objects.read`. A handoff lets a file leave the app, so it needs `storage.objects.share`, and adopting one
- * stores a file, so it needs `storage.objects.write`. Every other operation is its own capability.
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const capabilityOf = (operation: string) =>
-  operation === "storage.objects.list"
-    ? "storage.objects.read"
-    : operation === "storage.objects.handoff"
-    ? "storage.objects.share"
-    : operation === "storage.objects.adopt"
-    ? "storage.objects.write"
-    : operation
-
-/**
  * Collection limits in bytes and milliseconds. Zero retention means no scheduled expiry.
  * @stability unstable
  * @category schemas

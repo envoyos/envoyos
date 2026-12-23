@@ -121,6 +121,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
         assert.equal(sent, id)
         const session = yield* InstalledSession
         assert.isTrue(yield* session.invoke("intelligence.use", "drafting", { action: "availability" }))
+        assert.equal(yield* session.invoke("notifications.preferences", "*", null), id)
         const frames = yield* Stream.runCollect(session.stream!("drafting", { action: "stream" }))
         assert.deepStrictEqual(frames, ["text", "done"])
 
@@ -155,6 +156,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
       "Claim",
       "Renew",
       "Claim",
+      "Service",
       "Service",
       "Service",
       "Service",

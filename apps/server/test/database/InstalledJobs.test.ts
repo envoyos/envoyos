@@ -304,6 +304,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed jobs", (it) => {
       )
     })))
 
+  it.effect("indexes a search record from a job that declares search.index", () =>
+    inRuntime(Effect.gen(function*() {
+      const indexer = { ...createDocument, name: "note.index", capabilities: ["search.index"] }
+      const seeded = yield* seedNotes([indexer], ["search.index"])
+      const { claim, post } = yield* installedWorker(seeded.installation, seeded.token)
+      const indexing = yield* submit(seeded.installation.id, seeded.actor.id, {
+        ...documentRequest(),
+        job: indexer.name
+      })
+      const creating = yield* submit(seeded.installation.id, seeded.actor.id, documentRequest())
+      // A claim leases one run, so each run takes its own.
+      yield* claim
+      yield* claim
+      const service = {
+        _tag: "Service" as const,
+        capability: "search.index" as const,
+        resource: "note",
+        payload: { kind: "note", id: "n1", revision: 1, title: "Plan", text: "", path: "/notes/n1", deleted: false },
+        id: indexing.id,
+        generation: 1
+      }
+
+      const indexed = yield* post(service)
+      assert.strictEqual(indexed.status, 200)
+      assert.deepStrictEqual(yield* Effect.promise(() => indexed.json()), { value: true })
+      // The installation holds search.index, but document.create does not declare it.
+      assert.strictEqual((yield* post({ ...service, id: creating.id })).status, 403)
+    })))
+
   it.effect("refuses completion output that breaks the job schema", () =>
     inRuntime(Effect.gen(function*() {
       const { app, account, claim, poll } = yield* notes

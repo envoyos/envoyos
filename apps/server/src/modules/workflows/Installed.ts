@@ -11,11 +11,11 @@ import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { readPhoto } from "@envoyos/notifications/telegram/Photo"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
+import { requiredCapability } from "@envoyos/sdk/Capability"
 import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
-import * as Storage from "@envoyos/sdk/Storage"
 import { AgentProof, AppCallProof, EventProof, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
@@ -28,11 +28,16 @@ import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { context } from "../../platform/http/Request.ts"
 import { call } from "../applications/Calls.ts"
+import { installedEvents } from "../events/Catchup.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { readVersioned } from "../identity/Installed.ts"
+import { installedReferences } from "../identity/References.ts"
 import { serve } from "../identity/Services.ts"
-import { notify } from "../notifications/Installed.ts"
+import { notify, preferencesOf } from "../notifications/Installed.ts"
 import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
+import { installedSearch } from "../workspace/AppSearch.ts"
+import { project } from "../workspace/InstalledSearch.ts"
+import { installedBacklinks } from "../workspace/Links.ts"
 import { type Claim, workerDispatch } from "./Availability.ts"
 import { jobsIn } from "./Jobs.ts"
 
@@ -170,11 +175,47 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
 
         const current = <A, E, R>(self: Effect.Effect<A, E, R>) =>
           inRequest(self.pipe(Effect.provideService(CurrentActor, { kind: "owner" as const, id: owner, fresh: false })))
+        // An app's own references resolve without the grant, so this operation decides its grant itself. The
+        // providers are asked after the lease transaction commits, then the lease is checked again.
+        if (op.capability === "references.resolve") {
+          const resolve = yield* current(installedReferences(installation, op.payload))
+          return Effect.gen(function*() {
+            const value = yield* resolve
+            yield* leased
+            return HttpServerResponse.jsonUnsafe({ value }, { headers })
+          })
+        }
         const authorization = yield* current(decide(installation, {
-          operation: Storage.capabilityOf(op.capability),
+          operation: requiredCapability(op.capability),
           resource: op.resource
         }))
         if (authorization.decision !== "allow") return yield* new Forbidden()
+        if (op.capability === "search.index") {
+          return { value: yield* current(project(installation, op.resource, op.payload)) }
+        }
+        if (op.capability === "links.read") {
+          return { value: yield* current(installedBacklinks(installation, op.resource, op.payload)) }
+        }
+        if (op.capability === "events.read") {
+          return { value: yield* current(installedEvents(installation, op.resource, op.payload)) }
+        }
+        if (op.capability === "search.query") {
+          // Providers answer after the lease transaction commits.
+          const search = yield* current(installedSearch(installation, op.resource, op.payload))
+          return Effect.gen(function*() {
+            const value = yield* search
+            yield* leased
+            return HttpServerResponse.jsonUnsafe({ value }, { headers })
+          })
+        }
+        if (op.capability === "notifications.preferences") {
+          // Preferences are read in their own transaction, after the lease transaction commits.
+          return Effect.gen(function*() {
+            const value = yield* preferencesOf(owner, installation, op.resource, op.payload)
+            yield* leased
+            return HttpServerResponse.jsonUnsafe({ value }, { headers })
+          })
+        }
         if (op.capability === "jobs.run") {
           return { value: yield* jobsIn(tx, installation.id, owner, op.resource, op.payload) }
         }

@@ -188,7 +188,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
         assert.strictEqual(sent._tag, "Sent")
         const worker = yield* installedWorker(alpha.installation, alpha.token)
         assert.containsSubset(yield* worker.claim, {
-          intent: { id: intent.id, source: beta.installation.slug, action: "share" },
+          intent: { id: intent.id, source: beta.installation.release.manifest.id, action: "share" },
           input: { intent: intent.id, action: "share", source: beta.installation.slug, text: "Buy milk" }
         })
         assert.lengthOf(yield* db.select().from(runs).where(eq(runs.app, alpha.installation.id)), 1)

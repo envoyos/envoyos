@@ -1,7 +1,9 @@
 /**
  * A Notes app with background jobs and a worker that speaks the installed worker protocol for it.
  */
+import { NodeServices } from "@effect/platform-node"
 import type { Installation } from "@envoyos/applications/Registry"
+import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
@@ -54,18 +56,18 @@ export const documentRequest = () => ({
  * - `document.export` and `document.restricted` deliver through the outbox; the second needs an ungranted capability.
  * - `document.tool` backs the `create` operation provided to MCP and runs for up to an hour.
  *
- * `jobs` adds to these.
+ * `jobs` adds to these, and `grants` adds to {@link notesGrants}. A `search.index` grant declares a `note` resource.
  */
-export const seedNotes = (jobs: ReadonlyArray<Job> = []) =>
+export const seedNotes = (jobs: ReadonlyArray<Job> = [], grants: ReadonlyArray<string> = []) =>
   seedInstallation({
     slug: "notes",
     name: "Notes",
-    grants: notesGrants,
+    grants: [...notesGrants, ...grants],
     features: ["postgres"],
     manifest: {
       description: "Notes",
-      resources: [],
-      capabilities: { required: notesGrants, optional: ["telegram.commands"] },
+      resources: grants.includes("search.index") ? [{ name: "note", label: "Note" }] : [],
+      capabilities: { required: [...notesGrants, ...grants], optional: ["telegram.commands"] },
       desktop: {
         widgets: [{
           id: "goal",
@@ -146,7 +148,10 @@ export const installedWorker = Effect.fnUntraced(function*(installation: Install
   })
 
   const routes = workerRoutes({ domain: "example.org", suffix: "" }).pipe(
-    Layer.provideMerge(Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])))
+    Layer.provideMerge([
+      Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])),
+      ReadCache.layer.pipe(Layer.provide(NodeServices.layer))
+    ])
   )
   const api = HttpRouter.toWebHandler(routes, { disableLogger: true })
   yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))

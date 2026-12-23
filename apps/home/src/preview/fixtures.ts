@@ -34,16 +34,19 @@ export const home = (world: World) => ({
     id,
     // Preview apps install under their manifest id.
     manifest: id,
+    // The server names the installation only for an app with a live widget it can render or act on.
+    ...desktop?.widgets?.some((widget) => widget.kind === "live" && (widget.provider || widget.actions?.length)) &&
+      { installation: installation as InstallationId, revision: 1 },
     name,
     host,
-    installation: installation as InstallationId,
-    revision: 1,
-    ...desktop && { desktop }
+    ...desktop && { desktop },
+    origin: "https://" + host
   })),
-  inbox: world.activity.inbox,
-  runs: world.activity.runs,
-  approvals: world.activity.approvals,
-  machines: world.desktop.machines
+  // The server reads the newest 12 of each feed and 24 machines.
+  inbox: world.activity.inbox.slice(0, 12),
+  runs: world.activity.runs.slice(0, 12),
+  approvals: world.activity.approvals.slice(0, 12),
+  machines: world.desktop.machines.slice(0, 24)
 })
 
 /**

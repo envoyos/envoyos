@@ -10,12 +10,13 @@ import { Result } from "effect"
 
 import type { Row } from "../world/activity.ts"
 import type { AppState } from "../world/desktop.ts"
+import { created, homeId } from "../world/ids.ts"
 import type { World } from "../world/World.ts"
 
 const outcomes: Record<AppState, { readonly run: string; readonly status: string; readonly notice?: string }> = {
-  open: { run: "Start", status: "Succeeded" },
-  updating: { run: "Update", status: "Running" },
-  failed: { run: "Start", status: "Failed", notice: "didn’t start. Check its logs in Console." }
+  open: { run: "Start", status: "completed" },
+  updating: { run: "Update", status: "running" },
+  failed: { run: "Start", status: "failed", notice: "didn’t start. Check its logs in Console." }
 }
 
 /**
@@ -30,7 +31,7 @@ export const setAppState = Store.defineAction("desktop.setAppState", (world: Wor
 
   const outcome = outcomes[state]
   const run: Row = {
-    id: "run-p" + (world.activity.runs.length + 1),
+    id: homeId("run", created + world.activity.runs.length + 1),
     app: id,
     title: outcome.run + " " + app.name,
     updated: world.now,
@@ -38,7 +39,7 @@ export const setAppState = Store.defineAction("desktop.setAppState", (world: Wor
   }
   const notice: ReadonlyArray<Row> = outcome.notice
     ? [{
-      id: "notice-p" + (world.activity.inbox.length + 1),
+      id: homeId("notice", created + world.activity.inbox.length + 1),
       app: id,
       title: app.name + " " + outcome.notice,
       updated: world.now,

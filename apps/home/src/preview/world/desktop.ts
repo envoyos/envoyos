@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Cast, CastApp } from "../cast.ts"
+import { homeId } from "./ids.ts"
 
 /**
  * How an app is doing. `open` serves its page. `updating` installs a new release. `failed` did not start.
@@ -65,7 +66,7 @@ export const makeDesktop = (cast: Cast, now: number): Desktop => ({
     installation: "00000000-0000-4000-8000-" + String(300 + index).padStart(12, "0")
   })),
   machines: Array.from({ length: cast.machines }, (_, index) => ({
-    id: "machine-" + (index + 1),
+    id: homeId("machine", index + 1),
     name: index === 0 ? "vps-primary" : "worker-" + (index + 1),
     heartbeat: now - (index + 1) * 15_000,
     draining: false

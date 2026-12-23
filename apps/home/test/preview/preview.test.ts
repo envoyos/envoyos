@@ -31,6 +31,7 @@ import { actions, install, preview, store } from "../../src/preview/install.ts"
 import { pages } from "../../src/preview/panel/pages.ts"
 import { type Scenario, scenarios } from "../../src/preview/scenarios.ts"
 import { pairing, recoveryCodes } from "../../src/preview/world/account.ts"
+import { homeId } from "../../src/preview/world/ids.ts"
 import { sharedText } from "../../src/preview/world/intents.ts"
 import { channelId } from "../../src/preview/world/notifications.ts"
 import { makeWorld, type World } from "../../src/preview/world/World.ts"
@@ -42,6 +43,25 @@ const journal = makeWorld(castOf("household"), now).desktop.apps.find((app) => a
 
 it.effect("every fixture encodes through its endpoint in every scenario", () =>
   Effect.forEach(scenarioIds, (scenario) => Testing.checkFixtures(HomeApi, fixtures, makeWorld(castOf(scenario), now))))
+
+it("serves a Home summary in the shapes and limits the server sends", () => {
+  const summary = fixtures.dashboard.home(makeWorld(castOf("heavy"), now))
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+  assert.isAtMost(summary.inbox.length, 12)
+  assert.isAtMost(summary.runs.length, 12)
+  assert.isAtMost(summary.approvals.length, 12)
+  assert.isAtMost(summary.machines.length, 24)
+  for (const row of [...summary.inbox, ...summary.runs, ...summary.approvals, ...summary.machines]) {
+    assert.match(row.id, uuid)
+  }
+  for (const run of summary.runs) assert.include(["queued", "running", "completed", "failed"], run.status)
+  for (const app of summary.apps) {
+    assert.isString(app.origin)
+    const live = app.desktop?.widgets?.some((widget) => widget.kind === "live" && widget.provider)
+    assert.strictEqual(app.installation !== undefined, !!live, app.id)
+  }
+})
 
 // Each visit loads what the route loads: the desktop reads its startup state, then the owner's summary through the
 // real Home atom. The account page reads nothing until a ceremony runs.
@@ -81,7 +101,7 @@ it.effect("replays every action to the same world", () =>
       runOperation("journal", "sync"),
       readAll(),
       requestApproval("journal"),
-      settleApproval("approval-1"),
+      settleApproval(homeId("approval", 1)),
       Account.changeSignIn("alex", "a-new-password"),
       Account.recoverWithPassword(recoveryCodes(1)[0]!, "alex", "another-password"),
       Account.recoverWithPasskey(recoveryCodes(2)[0]!, "passkey-a", "public-key-a"),

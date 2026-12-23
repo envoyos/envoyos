@@ -8,6 +8,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import type { Activity } from "../world/activity.ts"
+import { created, homeId } from "../world/ids.ts"
 import type { World } from "../world/World.ts"
 
 const activity = (world: World, next: Partial<Activity>, name: string, id = "feed") =>
@@ -20,7 +21,7 @@ const activity = (world: World, next: Partial<Activity>, name: string, id = "fee
  * @since 0.0.1
  */
 export const notify = Store.defineAction("activity.notify", (world: World, app: string, title: string) => {
-  const id = "notice-p" + (world.activity.inbox.length + 1)
+  const id = homeId("notice", created + world.activity.inbox.length + 1)
 
   return activity(
     world,
@@ -49,7 +50,7 @@ export const readAll = Store.defineAction(
  * @since 0.0.1
  */
 export const requestApproval = Store.defineAction("activity.requestApproval", (world: World, app: string) => {
-  const id = "approval-p" + (world.activity.approvals.length + 1)
+  const id = homeId("approval", created + world.activity.approvals.length + 1)
 
   return activity(
     world,
@@ -93,10 +94,10 @@ export const runOperation = Store.defineAction("activity.runOperation", (world: 
   const operation = world.shell.operations.find((candidate) => candidate.app === app && candidate.name === name)
   if (!operation) return Result.fail(new Missing())
 
-  const id = "run-p" + (world.activity.runs.length + 1)
+  const id = homeId("run", created + world.activity.runs.length + 1)
   return activity(
     world,
-    { runs: [{ id, app, title: operation.title, updated: world.now, status: "Succeeded" }, ...world.activity.runs] },
+    { runs: [{ id, app, title: operation.title, updated: world.now, status: "completed" }, ...world.activity.runs] },
     "run.succeeded",
     id
   )

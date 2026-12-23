@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Cast } from "../cast.ts"
+import { homeId } from "./ids.ts"
 
 /**
  * One feed row, in the shape the dashboard serves. `updated` is Unix milliseconds.
@@ -33,8 +34,9 @@ export interface Activity {
 }
 
 const notices = ["Backup finished", "New sign-in from a laptop", "Storage almost full", "Account sync failed"]
-const jobs = ["Sync account", "Rebuild search", "Send digest", "Import photos"]
-const runStatuses = ["Succeeded", "Failed", "Running", "Succeeded"]
+// A run's title is its job, and its status the raw run state, as the server sends them.
+const jobs = ["account.sync", "search.rebuild", "digest.send", "photos.import"]
+const runStatuses = ["completed", "failed", "running", "completed"]
 
 // Rows are spread a few minutes apart so the feeds sort and paginate like a real history.
 const rows = (
@@ -64,17 +66,17 @@ export const makeActivity = (cast: Cast, now: number): Activity => {
 
   return {
     inbox: rows(cast.notifications, apps, now, (index) => ({
-      id: "notice-" + (index + 1),
+      id: homeId("notice", index + 1),
       title: notices[(index + 3) % notices.length]!,
       status: index < Math.ceil(cast.notifications / 2) ? "Unread" : "Read"
     })),
     runs: rows(cast.runs, apps, now, (index) => ({
-      id: "run-" + (8241 - index),
+      id: homeId("run", index + 1),
       title: jobs[index % jobs.length]!,
       status: runStatuses[(index + 1) % runStatuses.length]!
     })),
     approvals: rows(cast.approvals, apps, now, (index) => ({
-      id: "approval-" + (index + 1),
+      id: homeId("approval", index + 1),
       title: "Allow access to files",
       status: "Pending"
     }))

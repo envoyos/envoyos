@@ -9,6 +9,7 @@ import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import type { Row } from "../world/activity.ts"
+import { created, homeId } from "../world/ids.ts"
 import type { World } from "../world/World.ts"
 
 /**
@@ -31,11 +32,11 @@ export const sendIntent = Store.defineAction("intents.send", (
 
   const runs: ReadonlyArray<Row> = declared.operation
     ? [{
-      id: "run-p" + (world.activity.runs.length + 1),
+      id: homeId("run", created + world.activity.runs.length + 1),
       app,
       title: declared.title,
       updated: world.now,
-      status: "Succeeded"
+      status: "completed"
     }]
     : []
 
@@ -88,11 +89,11 @@ export const captureText = Store.defineAction("intents.capture", (
       activity: {
         ...world.activity,
         runs: [{
-          id: "run-p" + (world.activity.runs.length + 1),
+          id: homeId("run", created + world.activity.runs.length + 1),
           app,
           title: declared.title,
           updated: world.now,
-          status: "Succeeded"
+          status: "completed"
         }, ...world.activity.runs]
       }
     },

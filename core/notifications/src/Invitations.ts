@@ -21,6 +21,7 @@ import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { code } from "./Channels.ts"
+import { NotificationsConfig } from "./NotificationsConfig.ts"
 import { challenges, type transportOutcomes } from "./Schema.ts"
 import { deliver } from "./Transport.ts"
 
@@ -60,9 +61,10 @@ export const invite = Effect.fn("Notifications.invite")(function*(input: Record<
   })
 
   return Effect.gen(function*() {
+    const { name } = yield* NotificationsConfig
     const delivery = yield* deliver(
       { kind: "email", address: email },
-      { text: "Verify your email to request guest access to EnvoyOS.", link: origin + "/auth#invite=" + link },
+      { text: "Verify your email to request guest access to " + name + ".", link: origin + "/auth#invite=" + link },
       grant.id
     )
 
@@ -153,9 +155,12 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(in
         )
       ).pipe(Effect.tapError(() => db.update(challenges).set({ sent: null }).where(pending)))
 
+      const { name } = yield* NotificationsConfig
       const delivery = yield* deliver(
         { kind: "email", address: Redacted.value(address) },
-        { text: "Your EnvoyOS invitation code is " + proof + ". It expires in 10 minutes. Do not share this code." },
+        {
+          text: "Your " + name + " invitation code is " + proof + ". It expires in 10 minutes. Do not share this code."
+        },
         randomUUID()
       )
       const undelivered = delivery.outcome === "rejected" || delivery.outcome === "failed"

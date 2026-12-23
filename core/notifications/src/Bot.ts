@@ -26,28 +26,28 @@ export const NOT_LINKED = "Connect Telegram in Console under Notifications, then
  * Reply to a link code that expired or was already used.
  * @internal
  */
-export const CODE_REFUSED = "This link expired or was already used. Get a new link from workspace."
+export const CODE_REFUSED = "This link expired or was already used. Get a new link in Console."
 /**
  * Reply to a link attempt from a group or channel.
  * @internal
  */
-export const PRIVATE_ONLY = "Connect workspace in a private chat."
+export const PRIVATE_ONLY = "Connect your workspace in a private chat."
 /**
  * Reply after a chat is linked.
  * @internal
  */
-export const LINKED = "Connected to workspace. Send /home for your overview or /help for commands."
+export const LINKED = "Connected to your workspace. Send /home for your overview or /help for commands."
 /**
  * Reply after a chat is unlinked.
  * @internal
  */
-export const UNLINKED = "Disconnected from workspace."
+export const UNLINKED = "Disconnected from your workspace."
 /**
  * The command list the bot sends for `/help` and an empty `/start`.
  * @internal
  */
 export const HELP =
-  "**workspace**\n\n/home Unread and approval counts\n/inbox Latest unread notifications\n/approvals Unread approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
+  "**Commands**\n\n/home Unread and approval counts\n/inbox Latest unread notifications\n/approvals Unread approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
 
 /**
  * The platform bot's commands and its respond button.
@@ -55,19 +55,19 @@ export const HELP =
  */
 export const systemCommands = ChatInteraction.group(
   ChatInteraction.button("respond", { label: "Respond", value: Schema.String }),
-  ChatInteraction.command("start", { description: "Connect workspace" }),
+  ChatInteraction.command("start", { description: "Connect your workspace" }),
   ChatInteraction.command("home", { description: "Your overview" }),
   ChatInteraction.command("inbox", { description: "Unread notifications" }),
   ChatInteraction.command("approvals", { description: "Approval alerts" }),
   ChatInteraction.command("apps", { description: "Available apps" }),
   ChatInteraction.command("settings", { description: "Notification preferences" }),
   ChatInteraction.command("help", { description: "Show commands" }),
-  ChatInteraction.command("unlink", { description: "Disconnect workspace" })
+  ChatInteraction.command("unlink", { description: "Disconnect your workspace" })
 )
 
 const respond = (markdown: string) => ChatInteraction.respond({ markdown, visibility: "public" })
 
-const UNAVAILABLE = "workspace is unavailable right now. Try again in a moment."
+const UNAVAILABLE = "Your workspace is unavailable right now. Try again in a moment."
 
 // Command handlers cannot fail. A failure is logged with its cause and answered in the chat.
 const answered = <E, R>(reply: Effect.Effect<ReturnType<typeof respond>, E, R>) =>
@@ -200,7 +200,7 @@ const systemHandlers = Effect.gen(function*() {
     apps: (event) =>
       linked(event, () =>
         commands.pipe(
-          Effect.map((items) => ["**workspace**", ...items].join("\n").slice(0, 3900))
+          Effect.map((items) => ["**Apps**", ...items].join("\n").slice(0, 3900))
         )),
     help: (event) => linked(event, () => Effect.succeed(HELP)),
     unlink: (event) => linked(event, (owner) => Links.unlink(owner, event.thread.id).pipe(Effect.as(UNLINKED)))

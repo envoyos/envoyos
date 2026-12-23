@@ -3,12 +3,13 @@
 /**
  * What Home's service worker does with a push and with a click on the alert it shows.
  *
- * Core sends `{ text, link? }` as JSON. Any other body shows a generic alert. A link opens only on Home's own origin
- * or on the Console origin in the worker URL's `console` search parameter. Any other link opens Home's root, so a
- * forged or stale payload cannot send the owner to a foreign site.
+ * Core sends a `PushMessage` as JSON. Any other body shows a generic alert. A link opens only on Home's own origin or
+ * on the Console origin in the worker URL's `console` search parameter. Any other link opens Home's root, so a forged
+ * or stale payload cannot send the owner to a foreign site. Alerts share one tray entry, and each new one sounds again.
  * @stability unstable
  * @since 0.0.1
  */
+import { PushMessage } from "@envoyos/protocol/Notifications"
 import { Option, Schema } from "effect"
 
 /**
@@ -19,9 +20,7 @@ import { Option, Schema } from "effect"
  */
 export type AlertScope = Pick<ServiceWorkerGlobalScope, "addEventListener" | "location" | "registration" | "clients">
 
-const decodeMessage = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ text: Schema.NonEmptyString, link: Schema.optionalKey(Schema.String) }))
-)
+const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(PushMessage))
 
 const isLinked = Schema.is(Schema.Struct({ link: Schema.String }))
 
@@ -49,11 +48,16 @@ export function listen(worker: AlertScope) {
   worker.addEventListener("push", (event) => {
     const message = Option.getOrUndefined(decodeMessage(event.data?.text()))
 
-    event.waitUntil(worker.registration.showNotification("EnvoyOS", {
-      body: message?.text ?? "You have a new workspace notification. Open your inbox to read it.",
+    // `renotify` is missing from TypeScript's DOM types. Without it a replacement in the same tray entry is silent.
+    const options: NotificationOptions & { readonly renotify: boolean } = {
+      body: message?.text ?? "Open your inbox to read it.",
       tag: "workspace-inbox",
+      renotify: true,
+      requireInteraction: message?.urgency === "urgent",
       data: { link: target(message?.link) }
-    }))
+    }
+
+    event.waitUntil(worker.registration.showNotification(message?.title ?? "New notification", options))
   })
 
   worker.addEventListener("notificationclick", (event) => {

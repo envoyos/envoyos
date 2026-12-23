@@ -13,7 +13,7 @@ import { Effect, Fiber, Layer, Option } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { randomUUID } from "node:crypto"
+import { createECDH, randomBytes, randomUUID } from "node:crypto"
 
 import { PushSettings } from "../../src/config/PushSettings.ts"
 import { notifications, pushRegistration } from "../../src/modules/notifications/Http.ts"
@@ -130,6 +130,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) =
       assert.lengthOf(mail, 1)
       assert.include(mail[0], "\"To\":\"guest@example.com\"")
       assert.strictEqual(new URLSearchParams(calls[0]).get("To"), "+15555550102")
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+  it.effect("gives an urgent push a day to reach an offline device and wakes it, and others an hour", () =>
+    Effect.gen(function*() {
+      const { pushHeaders, services } = yield* receiver
+      const device = {
+        kind: "push",
+        device: "phone",
+        endpoint: "https://fcm.googleapis.com/fcm/send/device-1",
+        keys: {
+          p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+          auth: randomBytes(16).toString("base64url")
+        }
+      } as const
+
+      yield* deliver(device, { text: "notice", urgency: "urgent" }, "1").pipe(Effect.provide(services))
+      yield* deliver(device, { text: "notice", urgency: "normal" }, "2").pipe(Effect.provide(services))
+
+      assert.deepStrictEqual(pushHeaders, [{ ttl: "86400", urgency: "high" }, { ttl: "3600", urgency: "normal" }])
     }).pipe(Effect.provide(FetchHttpClient.layer)))
 
   it.effect("sends verification messages only after their records commit and frees the slot after a refusal", () =>

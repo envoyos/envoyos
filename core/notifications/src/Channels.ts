@@ -16,6 +16,7 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomInt, randomUUID } from "node:crypto"
 
+import { NotificationsConfig } from "./NotificationsConfig.ts"
 import { channels, telegramCodes, telegramLinks } from "./Schema.ts"
 import { currentBot } from "./TelegramLinks.ts"
 import { deliver } from "./Transport.ts"
@@ -124,8 +125,9 @@ export const register = Effect.fn("Notifications.register")(
     return Effect.gen(function*() {
       if (push) return { id, verification: "verified" as const }
 
+      const { name } = yield* NotificationsConfig
       const { outcome } = yield* deliver(target, {
-        text: "Verify this EnvoyOS destination with code " + challenge + ". Expires in 10 minutes."
+        text: "Verify this destination for " + name + " with code " + challenge + ". It expires in 10 minutes."
       }, credential)
 
       return { id, verification: outcome }

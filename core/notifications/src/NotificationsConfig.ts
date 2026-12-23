@@ -4,12 +4,24 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { Config, Context, Effect, Layer, Option, Redacted } from "effect"
 
 // A channel whose settings are missing or invalid stays unconfigured, so each send to it fails and logs instead of
-// stopping the process.
-const channel = <A, E, R>(settings: Effect.Effect<A, E, R>) =>
-  settings.pipe(Effect.option, Effect.map(Option.getOrUndefined))
+// stopping the process. A channel with only some of its settings is a mistake, so it warns once at startup.
+const channel = Effect.fnUntraced(
+  function*<A, R>(kind: string, settings: Effect.Effect<A, Config.ConfigError, R>, marker: string) {
+    const parsed = yield* Effect.option(settings)
+
+    if (Option.isSome(parsed)) return parsed.value
+
+    if (Option.isSome(yield* Config.option(Config.String(marker)))) {
+      yield* Effect.logWarning("Notification channel is not configured").pipe(Effect.annotateLogs({ kind }))
+    }
+
+    return undefined
+  }
+)
 
 const email = Effect.gen(function*() {
   const provider = yield* Config.Literals(["off", "resend", "postmark", "smtp", "ses"], "EMAIL_PROVIDER").pipe(
@@ -69,19 +81,25 @@ export const telegramBot = Config.option(Config.Redacted("TELEGRAM_BOT_TOKEN")).
 
 /**
  * Notification settings:
- * - `origin` is the API origin that links in messages point to, from `OS_DOMAIN` (or `DOMAIN`) and `HTTPS_PORT`.
+ * - `name` is the workspace name (`OS_NAME`) that messages carry.
+ * - `origin` is the API origin, and `home` and `console` the origins links in messages open, from the installation
+ *   branding (`OS_DOMAIN` or `DOMAIN`, `OS_HOME_SUBDOMAIN` and `HTTPS_PORT`).
  * - `email` is `EMAIL_PROVIDER` with its sender `EMAIL_FROM` and credentials. SES sends through its SMTP endpoint.
  * - `sms` is `SMS_PROVIDER` with its Twilio or SNS settings.
  * - `push` holds the `VAPID_*` keys that sign Web Push requests.
  *
- * A channel is undefined when its settings are missing or invalid, and every send to it fails.
+ * A channel is undefined when its settings are missing or invalid, and every send to it fails. A channel with some of
+ * its settings logs a warning when the layer builds.
  *
  * @stability unstable
  * @category services
  * @since 0.0.1
  */
 export class NotificationsConfig extends Context.Service<NotificationsConfig, {
+  readonly name: string
   readonly origin: string
+  readonly home: string
+  readonly console: string
   readonly email: Effect.Success<typeof email> | undefined
   readonly sms: Effect.Success<typeof sms> | undefined
   readonly push: {
@@ -93,17 +111,16 @@ export class NotificationsConfig extends Context.Service<NotificationsConfig, {
   static readonly layer = Layer.effect(
     NotificationsConfig,
     Effect.gen(function*() {
-      const domain = yield* Config.String("OS_DOMAIN").pipe(
-        Config.orElse(() => Config.String("DOMAIN")),
-        Config.withDefault("os.localhost")
-      )
-      const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
+      const branding = yield* installationConfig
 
       return {
-        origin: "https://api." + domain + (port === 443 ? "" : ":" + port),
-        email: yield* channel(email),
-        sms: yield* channel(sms),
-        push: yield* channel(push)
+        name: branding.name,
+        origin: branding.origins.api,
+        home: branding.origins.home,
+        console: branding.origins.console,
+        email: yield* channel("email", email, "EMAIL_FROM"),
+        sms: yield* channel("sms", sms, "SMS_PROVIDER"),
+        push: yield* channel("push", push, "VAPID_PUBLIC_KEY")
       }
     })
   )

@@ -144,6 +144,33 @@ export const PushDestination = Schema.Struct({
 })
 
 /**
+ * What Core sends a browser in one web push, version 1. The payload is encrypted to the device, so the push service
+ * never reads it. `title` names the alert when the push carries one alert, or the workspace when it summarizes several.
+ * `link` opens on click. `urgency` is the most urgent alert in the push. A service worker must ignore fields it does
+ * not know, so a later version can add them.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const PushMessage = Schema.Struct({
+  v: Schema.Literal(1),
+  title: text(160),
+  text: text(1024),
+  link: Schema.optionalKey(Schema.String),
+  urgency: Notification.fields.urgency
+})
+
+/**
+ * One decoded web push payload.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type PushMessage = typeof PushMessage.Type
+
+/**
  * Registration data stored only in the encrypted vault.
  *
  * @stability unstable

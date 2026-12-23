@@ -6,7 +6,7 @@
  */
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import { outside } from "@envoyos/database/Isolation"
-import type { Destination } from "@envoyos/protocol/Notifications"
+import type { Destination, Notification, PushMessage } from "@envoyos/protocol/Notifications"
 import { type Cause, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { generateRequestDetails } from "web-push"
@@ -24,7 +24,27 @@ import { sendMessage } from "./telegram/Delivery.ts"
  */
 export type Result = { outcome: typeof transportOutcomes[number]; status: number | null }
 
-type Message = { text: string; link?: string; buttons?: ReadonlyArray<{ label: string; token: string }> }
+/**
+ * What a channel sends. `title` and `urgency` reach only web push, whose payload is encrypted to the device. Email,
+ * SMS and Telegram carry the text and link alone, so alert details never reach those providers.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Message = {
+  readonly text: string
+  readonly link?: string
+  readonly title?: string
+  readonly urgency?: Notification["urgency"]
+  readonly buttons?: ReadonlyArray<{ label: string; token: string }>
+}
+
+// Urgent alerts wake a device in Doze and wait a day for one that is offline. Others wait an hour.
+const pushDelivery = (urgency: Message["urgency"]) =>
+  urgency === "urgent"
+    ? { TTL: 86400, urgency: "high" as const }
+    : { TTL: urgency === "high" ? 86400 : 3600, urgency: "normal" as const }
 
 // A provider SDK refused or failed the send. The cause stays in the log, never in an outcome.
 class SendError extends Schema.TaggedError<SendError>()("SendError", {
@@ -64,7 +84,7 @@ const prepare = Effect.fnUntraced(function*(target: typeof Destination.Type, mes
                   greetingTimeout: 4000,
                   socketTimeout: 5000,
                   auth: { user, pass: Redacted.value(pass) }
-                }).sendMail({ from, to: target.address, subject: "EnvoyOS", text }),
+                }).sendMail({ from, to: target.address, subject: config.name, text }),
               catch: (cause) => new SendError({ reason: "Email", cause })
             })
           ),
@@ -75,14 +95,14 @@ const prepare = Effect.fnUntraced(function*(target: typeof Destination.Type, mes
         const { token } = settings
         return HttpClientRequest.post("https://api.postmarkapp.com/email").pipe(
           HttpClientRequest.setHeader("X-Postmark-Server-Token", Redacted.value(token)),
-          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "EnvoyOS", TextBody: text })
+          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: config.name, TextBody: text })
         )
       }
       const { token } = settings
       return HttpClientRequest.post("https://api.resend.com/emails").pipe(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeader("idempotency-key", key),
-        HttpClientRequest.bodyJsonUnsafe({ from, to: [target.address], subject: "EnvoyOS", text })
+        HttpClientRequest.bodyJsonUnsafe({ from, to: [target.address], subject: config.name, text })
       )
     }
 
@@ -107,6 +127,7 @@ const prepare = Effect.fnUntraced(function*(target: typeof Destination.Type, mes
         "https://api.twilio.com/2010-04-01/Accounts/" + encodeURIComponent(account) + "/Messages.json"
       ).pipe(
         HttpClientRequest.basicAuth(account, token),
+        HttpClientRequest.setHeader("I-Twilio-Idempotency-Token", key),
         HttpClientRequest.bodyUrlParams({ From: from, To: target.phone, Body: text })
       )
     }
@@ -116,11 +137,18 @@ const prepare = Effect.fnUntraced(function*(target: typeof Destination.Type, mes
       const settings = config.push
       if (settings === undefined) return yield* unconfigured
       const { subject, publicKey, privateKey } = settings
+      const payload: PushMessage = {
+        v: 1,
+        title: message.title ?? config.name,
+        text: message.text,
+        urgency: message.urgency ?? "normal",
+        ...message.link !== undefined && { link: message.link }
+      }
 
       const details = yield* Effect.try({
         try: () =>
-          generateRequestDetails(target, JSON.stringify(message), {
-            TTL: 300,
+          generateRequestDetails(target, JSON.stringify(payload), {
+            ...pushDelivery(payload.urgency),
             contentEncoding: "aes128gcm",
             vapidDetails: { subject, publicKey, privateKey: Redacted.value(privateKey) }
           }),
@@ -140,7 +168,8 @@ const prepare = Effect.fnUntraced(function*(target: typeof Destination.Type, mes
 const logFailure = (cause: Cause.Cause<unknown>) => Effect.logWarning("Notification delivery failed", cause)
 
 /**
- * Requests never follow redirects. A timeout or server error may follow a committed remote send.
+ * Requests never follow redirects. A timeout or server error may follow a committed remote send. `key` is the
+ * idempotency key for providers that take one (Resend and Twilio), so it must stay the same when a send is retried.
  *
  * @stability unstable
  * @category operations

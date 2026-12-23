@@ -33,6 +33,7 @@ export const receiver = Effect.gen(function*() {
   const mail = new Array<string>()
   const telegram = new Array<string>()
   const push = new Array<string>()
+  const pushHeaders = new Array<{ readonly ttl: unknown; readonly urgency: unknown }>()
   const keys = createECDH("prime256v1")
   const publicKey = keys.generateKeys().toString("base64url")
   const token = randomBytes(12).toString("hex")
@@ -52,7 +53,7 @@ export const receiver = Effect.gen(function*() {
         response.end(JSON.stringify({ ok: true, result: { username: "test_bot", id: 123 } }))
         return
       }
-      if (request.url === "/api.telegram.org" && !body.includes("workspace notification")) {
+      if (request.url === "/api.telegram.org" && !body.includes("new notification")) {
         if (body.includes("inline_keyboard")) telegram.push(body)
         response.end(
           JSON.stringify({ ok: true, result: { message_id: 77, date: 1777102000, chat: { id: 617, type: "private" } } })
@@ -79,6 +80,7 @@ export const receiver = Effect.gen(function*() {
         response.statusCode = 502
       } else if (request.url === "/fcm.googleapis.com" && request.headers.authorization?.startsWith("vapid ")) {
         push.push(body)
+        pushHeaders.push({ ttl: request.headers.ttl, urgency: request.headers.urgency })
         response.statusCode = 410
       } else response.statusCode = 403
 
@@ -128,7 +130,7 @@ export const receiver = Effect.gen(function*() {
     Layer.succeed(FetchHttpClient.Fetch, forward)
   )
 
-  return { calls, forward, mail, telegram, push, services, token }
+  return { calls, forward, mail, telegram, push, pushHeaders, services, token }
 })
 
 /** @internal */

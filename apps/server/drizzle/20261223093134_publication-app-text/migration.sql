@@ -1,0 +1,1 @@
+ALTER TABLE "events"."publications" ALTER COLUMN "app" SET DATA TYPE text USING "app"::text;

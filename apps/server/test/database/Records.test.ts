@@ -33,7 +33,7 @@ import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
 import { subscriberTasks } from "../../src/roles/Scheduler.ts"
 import { domain } from "../fixtures/Applications.ts"
-import { closedColumnNames, openColumns, unindexedForeignKeys } from "../fixtures/Constraints.ts"
+import { closedColumnNames, installationUuids, openColumns, unindexedForeignKeys } from "../fixtures/Constraints.ts"
 import { runtimeGrants } from "../fixtures/Grants.ts"
 import { http } from "../setup/Http.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -203,6 +203,32 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       }).pipe(Effect.provide(runtime))
 
       assert.deepStrictEqual(unchecked.map((row) => row.name), Object.keys(openColumns).sort())
+    }))
+
+  it.effect("stores an app as text unless the column cascades from its installation", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      const uuids = yield* Effect.gen(function*() {
+        const sql = yield* PgClient.PgClient
+
+        return yield* sql<{ name: string }>`
+          SELECT n.nspname || '.' || c.relname || '.' || a.attname AS name
+          FROM pg_attribute a
+          JOIN pg_class c ON c.oid = a.attrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'uuid'::regtype
+            AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'metadata')
+            AND a.attname IN ('app', 'installation', 'caller', 'source', 'provider')
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'f'
+                AND k.confrelid = 'core.installations'::regclass AND a.attnum = ANY (k.conkey)
+            )
+          ORDER BY 1
+        `
+      }).pipe(Effect.provide(runtime))
+
+      assert.deepStrictEqual(uuids.map((row) => row.name), Object.keys(installationUuids).sort())
     }))
 
   it.effect("indexes the columns of every foreign key", () =>

@@ -218,8 +218,9 @@ export const enabledApps = events.table("enabled_apps", { id: text().primaryKey(
  * @since 0.0.1
  */
 export const publications = events.table("publications", {
-  // No foreign key: a publication cascades away with its event, so it never outlives the retention window.
-  app: uuid().notNull(),
+  // No foreign key: a publication cascades away with its event, so it never outlives the retention window. Text, like
+  // `outbox.app`, which names the same installation.
+  app: text().notNull().$type<InstallationId>(),
   key: uuid().notNull(),
   digest: text().notNull(),
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),

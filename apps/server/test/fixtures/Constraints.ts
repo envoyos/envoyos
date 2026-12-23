@@ -56,3 +56,12 @@ export const unindexedForeignKeys: Readonly<Record<string, string>> = {
   "notifications.challenges.destination": "cleared before its vault record is erased",
   "workflows.runs.grant": "invitations are revoked, never deleted"
 }
+
+/**
+ * App columns typed `uuid` without a foreign key to `core.installations`. An app column is `uuid` when it cascades
+ * from its installation and `text` otherwise, like `events.outbox.app`, so each exception needs a reason.
+ */
+export const installationUuids: Readonly<Record<string, string>> = {
+  "core.installation_history.installation": "history outlives the installation and joins it by primary key",
+  "workflows.schedule_changes.app": "a trigger records a deleted installation so reconciliation removes its schedules"
+}

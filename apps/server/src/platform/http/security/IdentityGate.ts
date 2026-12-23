@@ -8,12 +8,12 @@ import { IdentityGate } from "@envoyos/api/Security"
 import { Database } from "@envoyos/database/Database"
 import { audit, CurrentActor } from "@envoyos/identity/Contract"
 import { appCookie, familyCookie, resolve } from "@envoyos/identity/Sessions"
-import { Forbidden, RateLimited, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
+import { Forbidden, Unauthorized, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect, Layer } from "effect"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../../config/ServerConfig.ts"
-import { retryAfter } from "../../ratelimit/Sensitive.ts"
+import { rateLimited, retryAfter } from "../../ratelimit/Sensitive.ts"
 import { context } from "../Request.ts"
 
 type Request = HttpServerRequest.HttpServerRequest
@@ -82,13 +82,7 @@ export const identityGate = (config: ServerConfig) =>
               Effect.provideService(Database, db),
               Effect.catch(() => Effect.fail(new Unavailable()))
             )
-            if (retry) {
-              yield* HttpEffect.appendPreResponseHandler((_, response) =>
-                Effect.succeed(HttpServerResponse.setHeader(response, "retry-after", String(retry)))
-              )
-
-              return yield* new RateLimited({ retryAfter: Math.min(retry, 3600) })
-            }
+            if (retry) return yield* rateLimited(retry)
           }
 
           yield* HttpEffect.appendPreResponseHandler((_, response) =>

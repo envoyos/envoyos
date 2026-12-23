@@ -18,7 +18,7 @@ import { Array, Effect, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { context } from "../../platform/http/Request.ts"
-import { retryAfter } from "../../platform/ratelimit/Sensitive.ts"
+import { rateLimited, retryAfter } from "../../platform/ratelimit/Sensitive.ts"
 import { queue, readAgent } from "./Agent.ts"
 
 const issue = Effect.fnUntraced(function*(change: DomainStatus, host: string) {
@@ -138,7 +138,8 @@ export const domainAccess = Effect.fnUntraced(function*(payload: Record<string, 
   const proof = payload.proof
   const [home, , consoleHost] = hostsFor(change.address)
   if (consoleHost === undefined || (host !== home && host !== consoleHost)) return yield* new Forbidden()
-  if (yield* retryAfter("password")) return HttpServerResponse.empty({ status: 429 })
+  const retry = yield* retryAfter("password")
+  if (retry) return yield* rateLimited(retry)
 
   // Hash before the transaction so a slow KDF never holds a pooled connection.
   const password = host === home

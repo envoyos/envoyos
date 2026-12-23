@@ -6,8 +6,10 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
+import { RateLimited } from "@envoyos/sdk/Errors"
 import { sql } from "drizzle-orm"
 import { Context, Effect } from "effect"
+import { HttpEffect, HttpServerResponse } from "effect/http"
 
 import { limits } from "./Schema.ts"
 
@@ -53,6 +55,21 @@ export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: 
   if (!policy) return 0
 
   return yield* charge(policy.bucket, policy.limit, yield* RateClient, { aggregate: policy.aggregate })
+})
+
+/**
+ * Refuses a request that `retryAfter` held back, with the standard failure body and a `retry-after` header.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const rateLimited = Effect.fnUntraced(function*(retry: number) {
+  yield* HttpEffect.appendPreResponseHandler((_, response) =>
+    Effect.succeed(HttpServerResponse.setHeader(response, "retry-after", String(retry)))
+  )
+
+  return yield* new RateLimited({ retryAfter: Math.min(retry, 3600) })
 })
 
 /**

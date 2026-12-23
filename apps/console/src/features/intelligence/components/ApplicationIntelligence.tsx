@@ -17,7 +17,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
-import { costsAtom } from "../atoms/usage.ts"
+import { costsAtom, rangeStart, utcDayAtom } from "../atoms/usage.ts"
 import { thirtyDayUsage } from "../model/spend.ts"
 
 /**
@@ -31,8 +31,9 @@ export function ApplicationIntelligence({ app }: { app: string }) {
   const format = useFormat()
   const models = useAtomValue(profilesAtom)
   const refreshModels = useAtomRefresh(profilesAtom)
-  const usage = useAtomValue(costsAtom(30))
-  const refreshUsage = useAtomRefresh(costsAtom(30))
+  const from = rangeStart(30, useAtomValue(utcDayAtom))
+  const usage = useAtomValue(costsAtom(from))
+  const refreshUsage = useAtomRefresh(costsAtom(from))
 
   const assignments = AsyncResult.isSuccess(models)
     ? models.value.flatMap((profile) =>

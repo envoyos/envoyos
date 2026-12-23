@@ -24,6 +24,21 @@ export function rangeStart(days: number, now = Date.now()) {
 }
 
 /**
+ * The first millisecond of today in UTC. It changes at UTC midnight, so a range read from it moves with the day in a
+ * Console left open overnight.
+ * @stability unstable
+ * @category atoms
+ * @since 0.0.1
+ */
+export const utcDayAtom = Atom.readable((get) => {
+  const now = Date.now()
+  const handle = setTimeout(() => get.refreshSelf(), day - now % day)
+  get.addFinalizer(() => clearTimeout(handle))
+
+  return rangeStart(1, now)
+})
+
+/**
  * The date ranges the usage screen offers, in UTC days.
  * @stability unstable
  * @category models
@@ -48,14 +63,15 @@ export type UsageRange = typeof usageRanges[number]
 export const requestLimit = 500
 
 /**
- * Daily totals per app, role, provider, model and agent for the last `days` UTC days.
+ * Daily totals per app, role, provider, model and agent from `from`, the `rangeStart` of a range read with
+ * `utcDayAtom`.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const costsAtom = Atom.family((days: number) =>
+export const costsAtom = Atom.family((from: number) =>
   EnvoyosApiClient.query("intelligence", "costs", {
-    query: { from: rangeStart(days) },
+    query: { from },
     reactivityKeys: queryKeys.usage.list,
     timeToLive: "1 minute"
   })
@@ -73,15 +89,15 @@ export const requestsAtom = EnvoyosApiClient.query("intelligence", "requests", {
 })
 
 /**
- * Request count, failure rate, P95 latency and unresolved charges over the last `days` UTC days, computed by the
- * server over every request in the range.
+ * Request count, failure rate, P95 latency and unresolved charges from `from`, computed by the server over every
+ * request in the range. Read `from` as for `costsAtom`.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const usageSummaryAtom = Atom.family((days: number) =>
+export const usageSummaryAtom = Atom.family((from: number) =>
   EnvoyosApiClient.query("intelligence", "usageSummary", {
-    query: { from: rangeStart(days) },
+    query: { from },
     reactivityKeys: queryKeys.usage.list,
     timeToLive: "1 minute"
   })

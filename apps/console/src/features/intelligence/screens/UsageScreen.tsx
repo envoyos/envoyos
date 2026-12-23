@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { RequestRecord } from "@envoyos/protocol/AIBudgets"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -17,7 +18,15 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
-import { costsAtom, rangeStart, requestLimit, requestsAtom, type UsageRange, usageSummaryAtom } from "../atoms/usage.ts"
+import {
+  costsAtom,
+  rangeStart,
+  requestLimit,
+  requestsAtom,
+  type UsageRange,
+  usageSummaryAtom,
+  utcDayAtom
+} from "../atoms/usage.ts"
 import { ChargeReview } from "../components/ChargeReview.tsx"
 import { UsageBreakdown, type UsageShare } from "../components/UsageBreakdown.tsx"
 import { type CostLine, type Metric, UsageChart } from "../components/UsageChart.tsx"
@@ -67,9 +76,14 @@ function requestRow(request: typeof RequestRecord.Type) {
 
 function Performance({ days }: { days: UsageRange }) {
   const format = useFormat()
+  const today = useAtomValue(utcDayAtom)
 
   return (
-    <QueryState atom={usageSummaryAtom(days)} name="request summary" pending={<SkeletonBox height={60} />}>
+    <QueryState
+      atom={usageSummaryAtom(rangeStart(days, today))}
+      name="request summary"
+      pending={<SkeletonBox height={60} />}
+    >
       {(summary) => (
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-fg-muted [&_dd]:text-right [&_dd]:tabular-nums [&_dd]:text-fg">
           <dt>Requests</dt>
@@ -100,6 +114,7 @@ export function UsageScreen() {
   const slug = new Map(applications.map(({ id, slug }) => [id, slug]))
 
   const [days, setDays] = useState<UsageRange>(30)
+  const today = useAtomValue(utcDayAtom)
   const [group, setGroup] = useState("Application")
   const [recent, setRecent] = useState(false)
 
@@ -130,7 +145,7 @@ export function UsageScreen() {
 
   return (
     <div className="grid w-full min-w-0 gap-5 p-3 pb-16 @min-[720px]:p-[22px]">
-      <QueryState atom={costsAtom(days)} name="usage" pending={<UsageSkeleton />}>
+      <QueryState atom={costsAtom(rangeStart(days, today))} name="usage" pending={<UsageSkeleton />}>
         {(costs) => {
           const lines = costs.map((row) => ({ ...row, tokens: row.input + row.output }))
           const rows = lines.filter(matches(filters))

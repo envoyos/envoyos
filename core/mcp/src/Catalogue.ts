@@ -112,7 +112,8 @@ export const read = Effect.fn("Mcp.read")(function*(id: string) {
 })
 
 /**
- * A client can see status only for its own actions that `entries` still authorize.
+ * A client can see status only for its own actions that `entries` still authorize. `resume` says how an approved one
+ * continues: `receipt` through `workspace.resume`, `program` by repeating the identical program and key.
  *
  * @stability unstable
  * @category operations
@@ -126,7 +127,8 @@ export const approvals = Effect.fnUntraced(function*(entries: ReadonlyArray<Entr
     operation: executions.operation,
     state: executions.state,
     binding: executions.binding,
-    revision: executions.revision
+    revision: executions.revision,
+    source: executions.source
   }).from(executions).innerJoin(invocations, eq(invocations.trace, executions.trace))
     .where(
       and(
@@ -142,7 +144,7 @@ export const approvals = Effect.fnUntraced(function*(entries: ReadonlyArray<Entr
       entry.risk !== "read" && entry.binding === row.binding && entry.revision === row.revision &&
       entry.operation === row.operation
     )
-  )
+  ).map(({ source, ...row }) => ({ ...row, resume: source === "program" ? "program" as const : "receipt" as const }))
 })
 
 const name = Schema.NonEmptyString.check(Schema.isMaxLength(160))
@@ -194,7 +196,8 @@ const descriptions = {
   "workspace.describe": "Read input and output schemas for an operation and binding.",
   "workspace.execute": "Run a permitted operation. Resubmit the exact request after owner approval.",
   "workspace.resources": "List available report snapshots.",
-  "workspace.approvals": "Check the latest approval receipts. Only the owner can approve changes."
+  "workspace.approvals":
+    "Check the latest approval receipts. Only the owner can approve changes. Resume a receipt with workspace.resume, or a program by repeating it with its key."
 }
 
 const toolJson = Schema.decodeUnknownEffect(McpSchema.ToolJson)

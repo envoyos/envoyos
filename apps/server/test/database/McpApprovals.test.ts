@@ -62,6 +62,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP approvals", (it) => {
           if (!item) return yield* Effect.die("No program receipt")
           yield* decide(owner, item.id, { digest: item.digest, action: "approve" })
 
+          // The program's receipt says it resumes by repeating the program, not through workspace.resume.
+          const approvals = yield* client.callTool({ tool: yield* listedTool("workspace.approvals"), arguments: {} })
+          assert.deepInclude(approvals.structuredContent, {
+            receipts: [{
+              id: item.id,
+              operation: mutation,
+              state: "approved",
+              binding: first.id,
+              revision: first.revision,
+              resume: "program"
+            }]
+          })
+
           const resumed = yield* run
 
           assert.include(JSON.stringify(resumed), item.id)

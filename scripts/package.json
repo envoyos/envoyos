@@ -18,12 +18,12 @@
     "@envoyos/storage": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",
-    "oxc-parser": "0.162.0",
+    "oxc-parser": "0.164.0",
     "vite": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
     "@envoyos/testing": "workspace:*",
-    "@oxlint/plugins": "1.97.0"
+    "@oxlint/plugins": "1.99.0"
   }
 }

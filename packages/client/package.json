@@ -14,7 +14,7 @@
     "@envoyos/api": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/sdk": "workspace:*",
-    "@noble/hashes": "2.5.0",
+    "@noble/hashes": "2.5.1",
     "effect": "catalog:"
   },
   "devDependencies": {

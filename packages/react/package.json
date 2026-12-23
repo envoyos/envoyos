@@ -93,9 +93,9 @@
     "usehooks-ts": "3.1.1"
   },
   "devDependencies": {
-    "@effect/atom-react": "4.2.1",
+    "@effect/atom-react": "4.2.2",
     "@envoyos/testing": "workspace:*",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
     "fake-indexeddb": "6.2.9",

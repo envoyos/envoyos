@@ -11,12 +11,12 @@
     }
   },
   "dependencies": {
-    "@aws-sdk/client-kms": "3.1189.0",
+    "@aws-sdk/client-kms": "3.1195.0",
     "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/sdk": "workspace:*",
-    "@simplewebauthn/server": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

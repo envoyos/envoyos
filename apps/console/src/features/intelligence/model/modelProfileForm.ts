@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { EmbeddingDimension, Mode, Privacy, Profile, type Provider, supports } from "@envoyos/protocol/ai/Profiles"
-import { Schema, SchemaGetter } from "effect"
+import { Schema, SchemaGetter, Struct } from "effect"
 
 const wholeNumber = (label: string) =>
   Schema.String.check(
@@ -33,7 +33,8 @@ export const ModelProfileValues = Schema.Struct({
 
 /**
  * What the form cannot choose: the provider and connection the picker resolved, and the saved profile it edits.
- * `rated` says the provider publishes a verified rate for the model, which an enabled profile needs.
+ * `connection`, `integration` and `pricing` replace the saved profile's values: one left `undefined` is dropped, so a
+ * profile moved to another model or provider never keeps the old rate or route. `rated` says the provider publishes a verified rate for the model, which an enabled profile needs.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -106,7 +107,8 @@ export const modelProfileForm = (context: ModelProfileContext) =>
         const dimension = values.modes.includes("embedding") ? decodeDimension(values.dimension) : undefined
 
         return {
-          ...context.current,
+          ...context.current &&
+            Struct.omit(context.current, ["connection", "integration", "pricing", "dimension"]),
           name: values.name.trim(),
           model: values.model.trim(),
           provider: context.provider,

@@ -5,6 +5,7 @@ import { assert, it } from "@effect/vitest"
 import { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Redacted, Schema } from "effect"
 
+import { modelProfileForm } from "../../src/features/intelligence/model/modelProfileForm.ts"
 import { modelTestForm } from "../../src/features/intelligence/model/modelTestForm.ts"
 import { addProviderForm } from "../../src/features/intelligence/model/providerForm.ts"
 
@@ -52,4 +53,42 @@ it("a model test rejects an empty prompt and caps a paid test at the entered cei
   assert.strictEqual(request.maxCost, 500_000)
   assert.strictEqual(request.pinnedProfile, "tide-small")
   assert.strictEqual(request.cases[0]?.input.prompt, "Reply with OK.")
+})
+
+it("a profile moved to another model drops the old rate, route and vector size", () => {
+  const current = Schema.decodeUnknownSync(Profile)({
+    ...Schema.encodeSync(Profile)(model),
+    connection: "0190a000-0000-7000-8000-000000000001",
+    integration: "0190a000-0000-7000-8000-000000000002",
+    pricing: { input: 1, output: 5, revision: 1 },
+    dimension: 1024
+  })
+  const form = modelProfileForm({
+    current,
+    provider: "openai",
+    connection: "0190a000-0000-7000-8000-000000000003",
+    integration: undefined,
+    pricing: undefined,
+    rated: true
+  })
+
+  const saved = Schema.decodeSync(form)({
+    name: "tide-small",
+    model: "gpt-5.5-mini",
+    context: "200000",
+    maxTokens: "1024",
+    concurrency: "2",
+    modes: ["text"],
+    privacy: ["internal"],
+    streaming: true,
+    tools: false,
+    enabled: true,
+    dimension: ""
+  })
+
+  assert.strictEqual(saved.revision, 2)
+  assert.strictEqual(saved.connection, "0190a000-0000-7000-8000-000000000003")
+  assert.isUndefined(saved.integration)
+  assert.isUndefined(saved.pricing)
+  assert.isUndefined(saved.dimension)
 })

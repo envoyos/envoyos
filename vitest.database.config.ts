@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   ssr: { resolve: { conditions: ["workspace-source", "node", "development"] } },
+  // Vitest loads the global setup in its own environment, which ignores the ssr conditions and would need dist/.
+  environments: { __vitest__: { resolve: { conditions: ["workspace-source", "node", "development"] } } },
   test: {
     include: ["apps/server/test/database/*.test.ts", "packages/runtime/test/database/*.test.ts"],
     globalSetup: ["apps/server/test/setup/Clusters.ts"],

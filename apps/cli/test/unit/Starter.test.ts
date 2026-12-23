@@ -137,6 +137,42 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
       assert.notInclude(host.stderr, "at ")
     }))
 
+  it.effect("names the manifest key that app build refused", () =>
+    Effect.gen(function*() {
+      const { fs, path, cwd } = yield* fixture
+      const cli = yield* Cli
+      yield* fs.writeFileString(
+        path.join(cwd, "package.json"),
+        JSON.stringify({
+          name: "notes",
+          version: "1.0.0",
+          dependencies: { "@envoyos/sdk": "0.1.0" },
+          scripts: { build: "true", check: "true" }
+        })
+      )
+      yield* fs.writeFileString(path.join(cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n")
+      yield* fs.makeDirectory(path.join(cwd, "dist"))
+      yield* fs.writeFileString(
+        path.join(cwd, "dist/app.js"),
+        "export const application = " + JSON.stringify({
+          format: 1,
+          id: "notes",
+          profile: "static",
+          name: "Notes",
+          version: "1.0.0",
+          surfaces: ["web"],
+          capabilities: { required: [], optional: [] },
+          tools: []
+        }) + "\n"
+      )
+
+      const { output, exitCode } = yield* run("node", [cli.entry, "app", "build"], cwd)
+
+      assert.notStrictEqual(exitCode, 0)
+      assert.include(output, "dist/app.js does not export a valid application.")
+      assert.include(output, "[\"tools\"]")
+    }))
+
   it.effect(
     "generates every profile so that it type-checks, is formatted and passes its preview checks",
     () =>

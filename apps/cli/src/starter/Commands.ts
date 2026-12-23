@@ -6,7 +6,7 @@
 import { applicationCommands, staticFiles } from "@envoyos/host/Main"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Manifest } from "@envoyos/sdk/Manifest"
-import { Config, Console, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect"
+import { Config, Console, Effect, FileSystem, Option, Path, Predicate, Redacted, Schema } from "effect"
 import { Argument, Command, Flag, Prompt } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -129,15 +129,19 @@ const metadata = Schema.fromJsonString(Schema.Struct({
   scripts: Schema.Struct({ build: Schema.NonEmptyString, check: Schema.NonEmptyString })
 }))
 
+// The decode issue names the failing key, for example `at ["tools"]`, which the developer needs to fix it.
+const issue = (error: unknown) =>
+  Predicate.isTagged(error, "SchemaError") && "message" in error ? "\n" + String(error.message) : ""
+
 const build = Effect.fn("Starter.build")(function*(release: boolean) {
   const fs = yield* FileSystem.FileSystem
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const pkg = yield* fs.readFileString("package.json").pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(metadata)),
-    Effect.mapError(() =>
+    Effect.mapError((error) =>
       new CliPrecondition({
-        message: "This directory is not an EnvoyOS application.",
-        next: "Run this command in an application with build and check scripts."
+        message: "This directory is not an EnvoyOS application." + issue(error),
+        next: "Run this command in an application with build and check scripts in package.json."
       })
     )
   )
@@ -168,9 +172,9 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
     "import {application} from './dist/app.js'; console.log(JSON.stringify(application))"
   ], { stderr: "inherit" })).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest), { onExcessProperty: "error" })),
-    Effect.mapError(() =>
+    Effect.mapError((error) =>
       new CliPrecondition({
-        message: "dist/app.js does not export a valid application.",
+        message: "dist/app.js does not export a valid application." + issue(error),
         next: "Check the application declaration in app.ts."
       })
     )
@@ -183,11 +187,25 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
     })
   }
   if (manifest.profile === "static") yield* staticFiles("dist/web")
-  if (manifest.profile !== "static" && (!manifest.database || !pkg.dependencies["@envoyos/runtime"])) {
+  if (manifest.profile !== "static" && !manifest.database) {
     return yield* new CliPrecondition({
       message: "The application has no database reservations or issuer requirements.",
       next: "Declare them in app.ts."
     })
+  }
+  if (manifest.profile !== "static" && !pkg.dependencies["@envoyos/runtime"]) {
+    return yield* new CliPrecondition({
+      message: "A server application needs @envoyos/runtime.",
+      next: "Add @envoyos/runtime to dependencies in package.json."
+    })
+  }
+  // MCP tools moved from `mcp.tools` to operations provided to the `mcp` audience. A manifest decoded leniently
+  // drops the old key without a word, so say so when MCP content ships with no tools.
+  if (manifest.mcp && !manifest.provides?.some((operation) => operation.audiences.includes("mcp"))) {
+    yield* Console.error(
+      "Warning: the application declares MCP content but provides no operations to the mcp audience. " +
+        "MCP tools are now operations in provides with the mcp audience."
+    )
   }
   if (manifest.id !== pkg.name || manifest.version !== pkg.version) {
     return yield* new CliPrecondition({

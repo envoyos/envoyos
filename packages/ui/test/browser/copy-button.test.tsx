@@ -1,6 +1,6 @@
 import { afterEach, assert, describe, it, vi } from "@effect/vitest"
 import { act } from "react"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 
 import { CopyButton } from "../../src/copy-button.tsx"
 import { mount, unmountAll } from "./mount.ts"
@@ -56,5 +56,35 @@ describe("CopyButton", () => {
     await press((error) => errors.push(error))
 
     assert.deepStrictEqual(errors, [refusal])
+  })
+
+  it("restarts its reset on a repeat copy", async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- headless Chromium refuses clipboard writes without a grant.
+    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+    vi.useFakeTimers()
+    const button = await press()
+    await act(async () => vi.advanceTimersByTime(1000))
+
+    await act(async () => (button as HTMLButtonElement).click())
+    await act(async () => vi.advanceTimersByTime(1000))
+
+    assert.strictEqual(button.textContent, "Copied")
+  })
+
+  it("copies without the Clipboard API, as on an insecure origin", async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- the test page is a secure origin, so the API must be hidden.
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true })
+    try {
+      await act(async () => mount(document.createElement("div")).render(<CopyButton value="run_42" label="Copy ID" />))
+      const button = page.getByRole("button")
+
+      await userEvent.click(button)
+
+      assert.strictEqual(button.element().textContent, "Copied")
+    } finally {
+      // Deleting the own property uncovers the prototype's real clipboard again.
+      // oxlint-disable-next-line landmines/no-test-doubles -- restores the real API hidden above.
+      Reflect.deleteProperty(navigator, "clipboard")
+    }
   })
 })

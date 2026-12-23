@@ -12,6 +12,23 @@ import { useUiLabels } from "./labels.tsx"
 /** How long the copied or failed text shows before the button returns to its label, in milliseconds. */
 const RESET_AFTER = 1500
 
+// Outside a secure context (a LAN `http://` address, some webviews) `navigator.clipboard` is missing, and the
+// selection copy command is the only way left.
+function writeText(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value)
+
+  const field = document.createElement("textarea")
+  field.value = value
+  field.setAttribute("readonly", "")
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0"
+  document.body.append(field)
+  field.select()
+  const copied = document.execCommand("copy")
+  field.remove()
+
+  return copied ? Promise.resolve() : Promise.reject(new DOMException("Copy refused", "NotAllowedError"))
+}
+
 /**
  * Props for `CopyButton`. Every other `Button` prop passes through.
  * @stability unstable
@@ -54,21 +71,27 @@ export function CopyButton({
   ...props
 }: CopyButtonProps) {
   const labels = useUiLabels()
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
+  // Each press is its own attempt, so a repeat copy restarts the reset and is announced again.
+  const [outcome, setOutcome] = useState<{ readonly state: "idle" | "copied" | "failed"; readonly attempt: number }>(
+    { state: "idle", attempt: 0 }
+  )
+  const state = outcome.state
 
   useEffect(() => {
-    if (state === "idle") return
+    if (outcome.state === "idle") return
 
-    const timer = setTimeout(() => setState("idle"), RESET_AFTER)
+    const timer = setTimeout(() => setOutcome((current) => ({ ...current, state: "idle" })), RESET_AFTER)
 
     return () => clearTimeout(timer)
-  }, [state])
+  }, [outcome])
 
   const copy = () => {
-    navigator.clipboard.writeText(value).then(
-      () => setState("copied"),
+    const settle = (next: "copied" | "failed") =>
+      setOutcome((current) => ({ state: next, attempt: current.attempt + 1 }))
+    writeText(value).then(
+      () => settle("copied"),
       (error: unknown) => {
-        setState("failed")
+        settle("failed")
         onCopyError?.(error)
       }
     )
@@ -95,7 +118,8 @@ export function CopyButton({
       </Button>
       {/* An icon-only button has nowhere to show a failure, so the status region shows it beside the button. */}
       <span role="status" className={iconOnly && state === "failed" ? "text-xs text-fg-muted" : "sr-only"}>
-        {state === "idle" ? "" : text}
+        {/* A new node per attempt, so a live region announces a repeat of the same text. */}
+        {state === "idle" ? null : <span key={outcome.attempt}>{text}</span>}
       </span>
     </>
   )

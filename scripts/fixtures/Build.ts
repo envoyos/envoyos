@@ -108,8 +108,12 @@ const bundle = (root: string) =>
         envDir: false,
         publicDir: false,
         logLevel: "warn",
-        resolve: { conditions: ["workspace-source", "node", "import", "module", "default"] },
-        ssr: { noExternal: true, target: "node" },
+        ssr: {
+          noExternal: true,
+          target: "node",
+          // An SSR build ignores the top-level resolve options, and a fresh checkout has no dist/ to fall back on.
+          resolve: { conditions: ["workspace-source", "node", "import", "module", "default"] }
+        },
         build: {
           ssr: true,
           target: "node26",

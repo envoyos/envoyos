@@ -4,7 +4,7 @@ import { history } from "@envoyos/integrations/executions/History"
 import { review } from "@envoyos/integrations/Review"
 import * as Clients from "@envoyos/mcp/Clients"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Effect, Schema } from "effect"
+import { Effect, Predicate, Schema } from "effect"
 import { McpClient } from "effect/ai"
 import { randomUUID } from "node:crypto"
 
@@ -18,6 +18,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP approvals", (it) => {
         Effect.gen(function*() {
           const client = yield* McpClient.McpClient
           const tool = yield* listedTool(mutation)
+          const input = tool.inputSchema.properties?.input
+
+          // The direct tool advertises the operation's own input, so a client needs no describe call first.
+          assert.deepInclude(input, { type: "object", required: ["name"] })
+          assert.sameMembers(Object.keys(Predicate.isObject(input) ? input.properties ?? {} : {}), [
+            "name",
+            "description"
+          ])
 
           const { receipt } = yield* client.callTool({
             tool,

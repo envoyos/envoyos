@@ -197,13 +197,55 @@ const descriptions = {
   "workspace.approvals": "Check the latest approval receipts. Only the owner can approve changes."
 }
 
-const tool = (name: string, description: string, schema: Schema.Constraint, readOnlyHint: boolean) =>
-  new McpSchema.Tool({
-    name,
-    description,
-    annotations: McpSchema.ToolAnnotations.make({ readOnlyHint }),
-    inputSchema: Schema.decodeUnknownSync(McpSchema.ToolJson)(Schema.toJsonSchemaDocument(schema).schema)
-  })
+const toolJson = Schema.decodeUnknownEffect(McpSchema.ToolJson)
+
+// A JSON Schema document with its definitions under `$defs`, where its `#/$defs/` references point.
+const inputJson = (document: Schema.JsonObject): Schema.JsonObject => ({
+  ...Schema.is(Schema.JsonObject)(document.schema) ? document.schema : {},
+  ...Schema.is(Schema.JsonObject)(document.definitions) && Object.keys(document.definitions).length
+    ? { $defs: document.definitions }
+    : {}
+})
+
+// The helpers' schemas never change, so they are converted once when the module loads.
+const helperInputs = Object.fromEntries(
+  Object.entries(helpers).map((
+    [name, schema]
+  ) => [name, Schema.decodeUnknownSync(McpSchema.ToolJson)(Schema.toJsonSchemaDocument(schema).schema)])
+)
+
+const directInput = inputJson(
+  Schema.decodeUnknownSync(Schema.JsonObject)(
+    Schema.toJsonSchemaDocument(Schema.Struct({ binding: selected.binding, ...action.fields }))
+  )
+)
+
+// A direct tool advertises the operation's own input schema under `input`, so a client can call it without
+// `workspace.describe` first.
+const directTool = (entry: Entry) => {
+  const base = directInput
+  const operation = inputJson(entry.input)
+  const { $defs: operationDefinitions, ...input } = operation
+  const definitions = {
+    ...Schema.is(Schema.JsonObject)(base.$defs) ? base.$defs : {},
+    ...Schema.is(Schema.JsonObject)(operationDefinitions) ? operationDefinitions : {}
+  }
+
+  return Effect.map(
+    toolJson({
+      ...base,
+      properties: { ...Schema.is(Schema.JsonObject)(base.properties) ? base.properties : {}, input },
+      ...Object.keys(definitions).length ? { $defs: definitions } : {}
+    }),
+    (inputSchema) =>
+      new McpSchema.Tool({
+        name: entry.operation,
+        description: entry.description,
+        annotations: McpSchema.ToolAnnotations.make({ readOnlyHint: entry.risk === "read" }),
+        inputSchema
+      })
+  )
+}
 
 /**
  * Operation names can repeat across bindings. Direct calls must select a binding explicitly.
@@ -226,30 +268,28 @@ export const discover = Effect.gen(function*() {
       entries.some((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
     )
   )
-    .map(([name, schema]) =>
-      tool(
+    .map(([name]) =>
+      new McpSchema.Tool({
         name,
-        descriptions[name as keyof typeof descriptions] +
+        description: descriptions[name as keyof typeof descriptions] +
           (name === "workspace.connect" ? " Available requests: " + setups.join(", ") : ""),
-        schema,
-        !["workspace.propose", "workspace.program", "workspace.execute", "workspace.resume", "workspace.connect"]
-          .includes(name)
-      )
+        annotations: McpSchema.ToolAnnotations.make({
+          readOnlyHint: ![
+            "workspace.propose",
+            "workspace.program",
+            "workspace.execute",
+            "workspace.resume",
+            "workspace.connect"
+          ].includes(name)
+        }),
+        inputSchema: helperInputs[name]
+      })
     )
 
   tools.push(...installed)
   if (client.discovery === "dynamic") return tools
 
-  for (const entry of names.values()) {
-    tools.push(
-      tool(
-        entry.operation,
-        entry.description,
-        Schema.Struct({ binding: selected.binding, ...action.fields }),
-        entry.risk === "read"
-      )
-    )
-  }
+  tools.push(...yield* Effect.forEach(names.values(), directTool))
 
   yield* bounded(tools)
 

@@ -37,11 +37,20 @@ const available = (host: string, port: string) =>
 export const address = Effect.fn("Dev.address")(function*(port: string) {
   let bind = "127.0.0.1"
   if (process.platform === "linux") {
-    const gateway = yield* docker(["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"])
+    const interfaces = networkInterfaces()
+    const local = new Set(Object.values(interfaces).flat().map((ip) => ip?.address))
+    // Newer engines may list the IPv6 range first or leave the gateway empty, so read every range.
+    const gateways = yield* docker([
+      "network",
+      "inspect",
+      "bridge",
+      "--format",
+      "{{range .IPAM.Config}}{{.Gateway}} {{end}}"
+    ])
     // Desktop runs its engine in a VM. Native Linux has the Docker bridge on the host.
-    if (isIPv4(gateway) && Object.values(networkInterfaces()).flat().some((ip) => ip?.address === gateway)) {
-      bind = gateway
-    }
+    const gateway = gateways.split(/\s+/).find((ip) => isIPv4(ip) && local.has(ip)) ??
+      interfaces.docker0?.find((ip) => ip.family === "IPv4")?.address
+    if (gateway !== undefined) bind = gateway
   }
   yield* available(bind, port)
   return { bind, upstream: (bind === "127.0.0.1" ? "host.docker.internal" : bind) + ":" + port }

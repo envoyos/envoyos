@@ -9,7 +9,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Claim } from "@envoyos/protocol/Identity"
 import { Disable, InvitationTarget, Invite, ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
-import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { type GuestId, InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -106,8 +106,8 @@ export const claimInvitation = Effect.fn("Invitations.claimInvitation")(
 
     const [claim] = yield* tx.update(invitations).set({ guestId, digest: null })
       .where(redeemable(invitationDigest, now)).returning({ id: invitations.id })
-    // Another claim spent the invitation first.
-    if (!claim) return yield* new Conflict()
+    // Another claim spent the invitation first, which the guest sees as any other spent invitation.
+    if (!claim) return yield* new Missing()
 
     yield* audit("invitation.claim", claim.id)
     return claim

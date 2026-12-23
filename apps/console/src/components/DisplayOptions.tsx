@@ -18,7 +18,7 @@ import type { Facts } from "../lib/collection.ts"
  * @since 0.0.1
  */
 export const displaySettings = Schema.Struct({
-  layout: Schema.Literals(["Table", "Board", "Timeline"]),
+  layout: Schema.Literals(["table", "board", "timeline"]),
   order: Schema.String,
   descending: Schema.Boolean,
   group: Schema.String,
@@ -43,7 +43,7 @@ export type Settings = typeof displaySettings.Type
  * @since 0.0.1
  */
 export const tableDefaults: Settings = {
-  layout: "Table",
+  layout: "table",
   order: "",
   descending: false,
   group: "",
@@ -71,7 +71,7 @@ export function DisplayOptions(
   const groups = columns.filter((column) => column.groupable)
   const dates = columns.filter((column) => column.date)
   const ordering = [{ id: "name", label: "Name" }, ...columns]
-  const options = layout === "Timeline" ? dates : groups
+  const options = layout === "timeline" ? dates : groups
   const choicesOf = (fields: ReadonlyArray<{ id: string; label: string }>, empty?: string) => [
     ...(empty === undefined ? [] : [{ value: none, label: empty }]),
     ...fields.map(({ id, label }) => ({ value: id, label }))
@@ -93,15 +93,15 @@ export function DisplayOptions(
               ...settings,
               layout: name,
               rowGroup: "",
-              group: name === "Timeline" ? dates[0].id : name === "Board" ? groups[0].id : ""
+              group: name === "timeline" ? dates[0].id : name === "board" ? groups[0].id : ""
             })}
         />
         <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-fg-muted font-medium">
           {options.length > 0 && (
             <>
-              {layout === "Board" ? "Columns" : layout === "Timeline" ? "Date field" : "Grouping"}
+              {layout === "board" ? "Columns" : layout === "timeline" ? "Date field" : "Grouping"}
               <div className="flex items-center justify-end gap-1">
-                {layout === "Board" && (
+                {layout === "board" && (
                   <button
                     type="button"
                     aria-label="Reverse columns"
@@ -114,15 +114,15 @@ export function DisplayOptions(
                 )}
                 <ViewMenu
                   raised
-                  label={layout === "Timeline" ? "Date field" : "Grouping"}
+                  label={layout === "timeline" ? "Date field" : "Grouping"}
                   value={group || none}
-                  options={choicesOf(options, layout === "Table" ? "No grouping" : undefined)}
+                  options={choicesOf(options, layout === "table" ? "No grouping" : undefined)}
                   onValueChange={(value) => change({ ...settings, rowGroup: "", group: value === none ? "" : value })}
                 />
               </div>
             </>
           )}
-          {layout === "Board" && groups.length > 1 && (
+          {layout === "board" && groups.length > 1 && (
             <>
               Rows<ViewMenu
                 raised
@@ -130,7 +130,7 @@ export function DisplayOptions(
                 value={settings.rowGroup || none}
                 options={choicesOf(
                   groups.filter((column) =>
-                    column.id !== group && (layout !== "Board" || column.id !== settings.rowGroup)
+                    column.id !== group && (layout !== "board" || column.id !== settings.rowGroup)
                   ),
                   "No grouping"
                 )}
@@ -167,7 +167,7 @@ export function DisplayOptions(
       </div>
       <DisplayProperties>
         <div className="mb-2 font-medium">{layout} options</div>
-        {layout === "Board" && (
+        {layout === "board" && (
           <label className="flex justify-between items-center mb-4 text-fg-muted font-medium">
             Show empty columns<Switch
               size="sm"
@@ -179,7 +179,7 @@ export function DisplayOptions(
         <p className="mb-3 text-fg-muted font-medium">Display properties</p>
         <PropertyPicker
           options={columns.filter((column) =>
-            column.id !== group && (layout !== "Board" || column.id !== settings.rowGroup)
+            column.id !== group && (layout !== "board" || column.id !== settings.rowGroup)
           ).map((
             { id, label }
           ) => ({ value: id, label }))}

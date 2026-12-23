@@ -108,14 +108,14 @@ function PendingTimeline() {
  * @since 0.0.1
  */
 export function CollectionSkeleton(
-  { toolbar = true, rows = widths.length, lanes = [3, 2, 1], layout: initial = "Table" }: {
+  { toolbar = true, rows = widths.length, lanes = [3, 2, 1], layout: initial = "table" }: {
     toolbar?: boolean
     /** Table rows, at most six. */
     rows?: number
     /** Cards in each board column. */
     lanes?: ReadonlyArray<number>
     /** The page's default layout, before the operator saves one. */
-    layout?: "Table" | "Timeline"
+    layout?: "table" | "timeline"
   }
 ) {
   const { name } = useScreen()
@@ -134,9 +134,9 @@ export function CollectionSkeleton(
           <SkeletonBox width={28} height={28} radius="50%" />
         </div>
       )}
-      {layout === "Timeline"
+      {layout === "timeline"
         ? <PendingTimeline />
-        : layout === "Board"
+        : layout === "board"
         ? <PendingBoard lanes={lanes} />
         : <PendingTable grouped={!!savedDisplay?.group} count={rows} />}
     </div>

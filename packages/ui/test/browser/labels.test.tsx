@@ -88,7 +88,7 @@ describe("UiLabelsProvider", () => {
             {null}
           </FilterChip>
           <DisplayMenu changed={false} onReset={() => {}}>{null}</DisplayMenu>
-          <LayoutPicker value="Table" onValueChange={() => {}} />
+          <LayoutPicker value="table" onValueChange={() => {}} />
           <PropertyPicker options={[]} hidden={[]} onValueChange={() => {}} />
         </UiLabelsProvider>
       )

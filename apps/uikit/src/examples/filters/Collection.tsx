@@ -55,7 +55,7 @@ const renderStatus = ({ value, label }: MenuOption) => <Status kind={kindOf(valu
 
 // A timeline always runs by date; the other layouts follow the chosen ordering.
 const orderTasks = (tasks: ReadonlyArray<Task>, layout: ViewLayout, ordering: string) => {
-  if (layout === "Timeline") return tasks.toSorted((a, b) => a.day - b.day)
+  if (layout === "timeline") return tasks.toSorted((a, b) => a.day - b.day)
   if (ordering === "Name") return tasks.toSorted((a, b) => a.name.localeCompare(b.name))
 
   return tasks
@@ -74,7 +74,7 @@ export default function Collection() {
 
   const [hiddenProperties, setHiddenProperties] = useState<ReadonlyArray<string>>([])
 
-  const [layout, setLayout] = useState<ViewLayout>("Table")
+  const [layout, setLayout] = useState<ViewLayout>("table")
 
   const [ordering, setOrdering] = useState("Default")
 
@@ -86,7 +86,7 @@ export default function Collection() {
   const resetDisplay = () => {
     setHiddenProperties([])
     setOrdering("Default")
-    setLayout("Table")
+    setLayout("table")
   }
 
   const choices = {
@@ -128,12 +128,12 @@ export default function Collection() {
           </DropdownMenuSub>
         </AddFilterMenu>
         <DisplayMenu
-          changed={layout !== "Table" || hiddenProperties.length > 0 || ordering !== "Default"}
+          changed={layout !== "table" || hiddenProperties.length > 0 || ordering !== "Default"}
           onReset={resetDisplay}
         >
           <div className="space-y-5 px-4 pt-4 pb-3">
             <LayoutPicker value={layout} onValueChange={setLayout} />
-            {layout === "Timeline" ?
+            {layout === "timeline" ?
               null :
               (
                 <div className="flex items-center justify-between text-fg-muted">
@@ -166,16 +166,16 @@ export default function Collection() {
         ) :
         null}
 
-      <div className={layout === "Board" ? "grid gap-2 sm:grid-cols-2" : "divide-y divide-hairline"}>
+      <div className={layout === "board" ? "grid gap-2 sm:grid-cols-2" : "divide-y divide-hairline"}>
         {rows.map((task) => (
           <div
             key={task.name}
-            data-surface={layout === "Board" ? "card" : undefined}
-            className={layout === "Board" ?
+            data-surface={layout === "board" ? "card" : undefined}
+            className={layout === "board" ?
               "flex flex-wrap items-center gap-3 bg-panel p-3" :
               "flex flex-wrap items-center gap-3 px-2 py-2.5 hover:bg-hover"}
           >
-            {layout === "Timeline" ?
+            {layout === "timeline" ?
               (
                 <time
                   dateTime={`2026-12-${String(task.day).padStart(2, "0")}`}
@@ -185,7 +185,7 @@ export default function Collection() {
                 </time>
               ) :
               null}
-            <span className={layout === "Board" ? "basis-full font-medium" : "mr-auto"}>{task.name}</span>
+            <span className={layout === "board" ? "basis-full font-medium" : "mr-auto"}>{task.name}</span>
             {hiddenProperties.includes("team") ? null : <span className="text-xs text-fg-muted">{task.team}</span>}
             {hiddenProperties.includes("status") ? null : <Status kind={task.status}>{STATUSES[task.status]}</Status>}
           </div>

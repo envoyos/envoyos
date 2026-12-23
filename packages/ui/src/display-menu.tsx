@@ -12,19 +12,15 @@ import { cn } from "./lib/cn.ts"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 import { ViewIcon } from "./view-icon.tsx"
 
-const layouts = [
-  ["Table", "table"],
-  ["Board", "board"],
-  ["Timeline", "timeline"]
-] as const
+const layouts = ["table", "board", "timeline"] as const
 
 /**
- * A collection layout.
+ * A collection layout. The ids are lowercase and never shown: apps persist them, and labels come from `UiLabels`.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export type ViewLayout = typeof layouts[number][0]
+export type ViewLayout = typeof layouts[number]
 
 /**
  * Pick the table, board or timeline layout. Board and Timeline turn off when the collection has no field for them.
@@ -34,7 +30,7 @@ export type ViewLayout = typeof layouts[number][0]
  */
 export function LayoutPicker(
   { value, onValueChange, board = true, timeline = true }: {
-    readonly value: ViewLayout | "Default"
+    readonly value: ViewLayout
     readonly onValueChange: (layout: ViewLayout) => void
     readonly board?: boolean
     readonly timeline?: boolean
@@ -42,9 +38,9 @@ export function LayoutPicker(
 ) {
   const labels = useUiLabels()
   const names: Record<ViewLayout, string> = {
-    Table: labels.layoutTable ?? "Table",
-    Board: labels.layoutBoard ?? "Board",
-    Timeline: labels.layoutTimeline ?? "Timeline"
+    table: labels.layoutTable ?? "Table",
+    board: labels.layoutBoard ?? "Board",
+    timeline: labels.layoutTimeline ?? "Timeline"
   }
 
   return (
@@ -54,21 +50,21 @@ export function LayoutPicker(
       data-slot="layout-picker"
       aria-label={labels.layout ?? "Layout"}
     >
-      {layouts.map(([name, icon]) => (
+      {layouts.map((name) => (
         <button
           key={name}
           type="button"
           aria-pressed={value === name}
-          disabled={name === "Board" ? !board : name === "Timeline" && !timeline}
-          title={name === "Board" && !board
+          disabled={name === "board" ? !board : name === "timeline" && !timeline}
+          title={name === "board" && !board
             ? labels.noGroupingFields ?? "No grouping fields available"
-            : name === "Timeline" && !timeline
+            : name === "timeline" && !timeline
             ? labels.noDateFields ?? "No date fields available"
             : undefined}
           className="surface-control focus-ring disabled:opacity-45 inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 leading-[normal] text-fg-muted font-medium"
           onClick={() => onValueChange(name)}
         >
-          {icon === "table" ? <TableIcon size={14} /> : <ViewIcon name={icon} size={14} />}
+          {name === "table" ? <TableIcon size={14} /> : <ViewIcon name={name} size={14} />}
           {names[name]}
         </button>
       ))}

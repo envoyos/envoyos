@@ -67,8 +67,8 @@ export function RecordLayouts<Row extends DisplayRecord>(
 ) {
   const { href } = useScreen()
   const { layout, group, hidden } = settings
-  const board = layout === "Board"
-  const timeline = layout === "Timeline"
+  const board = layout === "board"
+  const timeline = layout === "timeline"
   const titleOf = listing.title ?? title
   const nameOf = listing.name ?? titleOf
   const dimension = columns.find((column) => column.id === group)
@@ -153,7 +153,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
               <span className="text-fg-muted tabular-nums">{items.length}</span>
             </h3>
           )}
-          {layout === "Table" ?
+          {layout === "table" ?
             (
               <Table layout="stack" className="text-left">
                 <TableHeader>

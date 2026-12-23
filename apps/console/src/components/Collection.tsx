@@ -89,12 +89,12 @@ export function Collection<Row extends DisplayRecord>(
     ? { ...tableDefaults, hidden: [...tableDefaults.hidden, ...listing.hidden] }
     : tableDefaults
   const defaults = listing.timeline && available.some((column) => column.id === listing.timeline && column.date)
-    ? { ...base, layout: "Timeline" as const, group: listing.timeline }
+    ? { ...base, layout: "timeline" as const, group: listing.timeline }
     : base
   const settings = savedDisplay ?? defaults
   const active = settings.group &&
       !available.some((column) =>
-        column.id === settings.group && (settings.layout === "Timeline" ? column.date : column.groupable)
+        column.id === settings.group && (settings.layout === "timeline" ? column.date : column.groupable)
       )
     ? defaults
     : settings
@@ -107,8 +107,8 @@ export function Collection<Row extends DisplayRecord>(
     saved: Option.getOrElse(decodeFilters(saved), () => empty),
     save: (value: Conditions) => setSaved(value.rules.length ? JSON.stringify(value) : "")
   }
-  const order = active.order || (active.layout === "Timeline" ? active.group : "")
-  const descending = active.order ? active.descending : active.layout === "Timeline"
+  const order = active.order || (active.layout === "timeline" ? active.group : "")
+  const descending = active.order ? active.descending : active.layout === "timeline"
   const records = useMemo(() => {
     const now = new Date()
     const needle = filter.toLowerCase()
@@ -143,7 +143,7 @@ export function Collection<Row extends DisplayRecord>(
       descending
     )
   }, [rows, range, conditions, filters, filter, order, descending, titleOf, nameOf, keywords])
-  const customTable = active.layout === "Table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
+  const customTable = active.layout === "table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
   const filtered = range || term || conditions.rules.length > 0
   const guidance = !filtered && !view.before ? listing.empty.guidance : undefined
   const Artwork = listing.empty.artwork

@@ -13,7 +13,7 @@ import { ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
  * @since 0.0.1
  */
 export function ActivitySkeleton() {
-  return <ListSkeleton layout="Timeline" />
+  return <ListSkeleton layout="timeline" />
 }
 
 /**

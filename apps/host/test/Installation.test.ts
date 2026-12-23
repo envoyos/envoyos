@@ -78,100 +78,105 @@ layer(Layer.merge(Cli.layer, NodeServices.layer), { concurrent: true })("Install
       assert.include(error.next, "envoyos deploy")
     }))
 
-  it.effect("keeps the configuration after a failed first deploy and points the owner at deploy", () =>
-    Effect.gen(function*() {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const root = yield* scratch("install-")
-      const cwd = path.join(root, "host")
-      const bin = path.resolve(root, "bin")
-      const { privateKey, publicKey, release: published } = signedRelease()
-      yield* fs.writeFileString(path.join(root, "publisher.pem"), publicKey)
-      yield* fs.makeDirectory(cwd)
-      yield* fs.makeDirectory(bin)
-      // Docker answers every call except starting the stack, which fails as it does when TCP 443 is taken.
-      yield* fs.writeFileString(
-        path.join(bin, "docker"),
-        "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/calls\"\n" +
-          "case \" $* \" in *\" up \"*) echo 'Bind for 0.0.0.0:443 failed: port is already allocated' >&2; exit 1 ;; esac\n",
-        { mode: 0o755 }
-      )
+  // The CLI starts cold in child processes while the other tests run beside it, so 5 s is too tight.
+  it.effect(
+    "keeps the configuration after a failed first deploy and points the owner at deploy",
+    () =>
+      Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const root = yield* scratch("install-")
+        const cwd = path.join(root, "host")
+        const bin = path.resolve(root, "bin")
+        const { privateKey, publicKey, release: published } = signedRelease()
+        yield* fs.writeFileString(path.join(root, "publisher.pem"), publicKey)
+        yield* fs.makeDirectory(cwd)
+        yield* fs.makeDirectory(bin)
+        // Docker answers every call except starting the stack, which fails as it does when TCP 443 is taken.
+        yield* fs.writeFileString(
+          path.join(bin, "docker"),
+          "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/calls\"\n" +
+            "case \" $* \" in *\" up \"*) echo 'Bind for 0.0.0.0:443 failed: port is already allocated' >&2; exit 1 ;; esac\n",
+          { mode: 0o755 }
+        )
 
-      yield* fs.makeDirectory(path.join(root, "installer/infrastructure/portable"), { recursive: true })
-      yield* fs.writeFileString(path.join(root, "installer/infrastructure/portable/compose.yaml"), "services: {}\n")
-      const archive = path.join(root, "installer.tgz")
-      assert.strictEqual(
-        yield* spawner.exitCode(ChildProcess.make("tar", ["-czf", archive, "-C", path.join(root, "installer"), "."])),
-        0
-      )
-      const installer = yield* fs.readFile(archive)
+        yield* fs.makeDirectory(path.join(root, "installer/infrastructure/portable"), { recursive: true })
+        yield* fs.writeFileString(path.join(root, "installer/infrastructure/portable/compose.yaml"), "services: {}\n")
+        const archive = path.join(root, "installer.tgz")
+        assert.strictEqual(
+          yield* spawner.exitCode(ChildProcess.make("tar", ["-czf", archive, "-C", path.join(root, "installer"), "."])),
+          0
+        )
+        const installer = yield* fs.readFile(archive)
 
-      let signed = ""
-      const feed = createServer((request, response) => {
-        if (request.url === "/installer.tgz") return response.writeHead(200).end(installer)
-        if (request.url === "/channels/stable.json") return response.writeHead(200).end(signed)
-        response.writeHead(404).end()
-      })
-      yield* Effect.acquireRelease(
-        Effect.promise<void>(() => new Promise((ready) => feed.listen(0, "127.0.0.1", ready))),
-        () => Effect.sync(() => feed.close())
-      )
-      const address = feed.address()
-      if (!address || typeof address === "string") return yield* Effect.die("Expected a local feed port")
-      const origin = "http://127.0.0.1:" + address.port
-      const release = {
-        ...published,
-        installer: { url: origin + "/installer.tgz", sha256: createHash("sha256").update(installer).digest("hex") }
-      }
-      signed = encodeRelease(release, privateKey)
+        let signed = ""
+        const feed = createServer((request, response) => {
+          if (request.url === "/installer.tgz") return response.writeHead(200).end(installer)
+          if (request.url === "/channels/stable.json") return response.writeHead(200).end(signed)
+          response.writeHead(404).end()
+        })
+        yield* Effect.acquireRelease(
+          Effect.promise<void>(() => new Promise((ready) => feed.listen(0, "127.0.0.1", ready))),
+          () => Effect.sync(() => feed.close())
+        )
+        const address = feed.address()
+        if (!address || typeof address === "string") return yield* Effect.die("Expected a local feed port")
+        const origin = "http://127.0.0.1:" + address.port
+        const release = {
+          ...published,
+          installer: { url: origin + "/installer.tgz", sha256: createHash("sha256").update(installer).digest("hex") }
+        }
+        signed = encodeRelease(release, privateKey)
 
-      const inherited = yield* Config.String("PATH")
-      const { entry } = yield* Cli
-      const cli = (...args: Array<string>) =>
-        Effect.scoped(Effect.gen(function*() {
-          const child = yield* spawner.spawn(ChildProcess.make(process.execPath, [entry, ...args], {
-            cwd,
-            stdin: "ignore",
-            env: { PATH: bin + ":" + inherited },
-            extendEnv: true
+        const inherited = yield* Config.String("PATH")
+        const { entry } = yield* Cli
+        const cli = (...args: Array<string>) =>
+          Effect.scoped(Effect.gen(function*() {
+            const child = yield* spawner.spawn(ChildProcess.make(process.execPath, [entry, ...args], {
+              cwd,
+              stdin: "ignore",
+              env: { PATH: bin + ":" + inherited },
+              extendEnv: true
+            }))
+            const [stderr, code] = yield* Effect.all([
+              child.stderr.pipe(Stream.decodeText(), Stream.mkString),
+              child.exitCode,
+              child.stdout.pipe(Stream.runDrain)
+            ], { concurrency: 3 })
+            return { stderr, code }
           }))
-          const [stderr, code] = yield* Effect.all([
-            child.stderr.pipe(Stream.decodeText(), Stream.mkString),
-            child.exitCode,
-            child.stdout.pipe(Stream.runDrain)
-          ], { concurrency: 3 })
-          return { stderr, code }
-        }))
-      const install = cli(
-        "install",
-        "--non-interactive",
-        "--key",
-        "../publisher.pem",
-        "--feed",
-        origin + "/channels",
-        "--domain",
-        "example.org"
-      )
+        const install = cli(
+          "install",
+          "--non-interactive",
+          "--key",
+          "../publisher.pem",
+          "--feed",
+          origin + "/channels",
+          "--domain",
+          "example.org"
+        )
 
-      const first = yield* install
-      assert.notStrictEqual(first.code, 0)
-      assert.include(yield* fs.readFileString(path.join(bin, "calls")), " up ")
-      assert.match(first.stderr.trim(), /run envoyos deploy\.$/)
-      assert.isTrue(yield* fs.exists(path.join(cwd, ".env")))
-      assert.isTrue(yield* fs.exists(path.join(cwd, "state/installation.json")))
-      assert.isFalse(yield* fs.exists(path.join(cwd, "state.json")))
+        const first = yield* install
+        assert.notStrictEqual(first.code, 0)
+        assert.include(yield* fs.readFileString(path.join(bin, "calls")), " up ")
+        assert.match(first.stderr.trim(), /run envoyos deploy\.$/)
+        assert.isTrue(yield* fs.exists(path.join(cwd, ".env")))
+        assert.isTrue(yield* fs.exists(path.join(cwd, "state/installation.json")))
+        assert.isFalse(yield* fs.exists(path.join(cwd, "state.json")))
 
-      const environment = yield* fs.readFileString(path.join(cwd, ".env"))
-      const second = yield* install
-      assert.notStrictEqual(second.code, 0)
-      assert.include(second.stderr, "initialized but not deployed")
-      assert.include(second.stderr, "envoyos deploy")
-      assert.strictEqual(yield* fs.readFileString(path.join(cwd, ".env")), environment)
+        const environment = yield* fs.readFileString(path.join(cwd, ".env"))
+        const second = yield* install
+        assert.notStrictEqual(second.code, 0)
+        assert.include(second.stderr, "initialized but not deployed")
+        assert.include(second.stderr, "envoyos deploy")
+        assert.strictEqual(yield* fs.readFileString(path.join(cwd, ".env")), environment)
 
-      // Port 443 is free again.
-      yield* fs.writeFileString(path.join(bin, "docker"), "#!/bin/sh\n", { mode: 0o755 })
-      assert.strictEqual((yield* cli("deploy")).code, 0)
-      assert.isTrue(yield* fs.exists(path.join(cwd, "state.json")))
-    }))
+        // Port 443 is free again.
+        yield* fs.writeFileString(path.join(bin, "docker"), "#!/bin/sh\n", { mode: 0o755 })
+        assert.strictEqual((yield* cli("deploy")).code, 0)
+        assert.isTrue(yield* fs.exists(path.join(cwd, "state.json")))
+      }),
+    30_000
+  )
 })

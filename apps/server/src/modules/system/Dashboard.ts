@@ -52,6 +52,7 @@ export const homeApps = Effect.fnUntraced(function*() {
 
     return {
       id: row.slug,
+      manifest: row.release.manifest.id,
       ...(desktop?.widgets?.some((widget) => widget.kind === "live" && (widget.provider || widget.actions?.length))
         ? { installation: row.id, revision: row.revision }
         : {}),

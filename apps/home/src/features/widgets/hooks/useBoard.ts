@@ -12,7 +12,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useWidgets } from "../../home/hooks/useWidgets.ts"
 import type { Widget } from "../../home/model/widgets.ts"
 import { removeMediaAtom } from "../atoms/media.ts"
-import { type Board, createTile, decodeBoard, sizes, type Tile } from "../model/board.ts"
+import { type Board, createTile, decodeBoard, emptyBoard, sizes, type Tile } from "../model/board.ts"
 import { nativeTemplates } from "../native/catalog.tsx"
 import { useWebWidgets } from "../web/WebWidgets.tsx"
 
@@ -28,7 +28,7 @@ export function useBoard(
   const removeMedia = useAtomSet(removeMediaAtom(scope), { mode: "promiseExit" })
   const [raw, write] = usePreference("home.widgets.board", "{}", "json")
   const stored = useMemo<Board>(
-    () => Option.getOrElse(decodeBoard(raw), () => ({ tiles: [], favorites: [], locked: false })),
+    () => Option.getOrElse(decodeBoard(raw), () => emptyBoard),
     [raw]
   )
   // A drag or a typed title changes the board many times a second. Show each change at once and save the board

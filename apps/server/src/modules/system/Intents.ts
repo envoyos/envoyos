@@ -266,6 +266,7 @@ export const homeHandlers = Effect.fn("Intents.handlers")(function*() {
     (row.release.manifest.handles ?? []).map((handler: Handler) => ({
       installation: row.id,
       ...app(row),
+      manifest: row.release.manifest.id,
       origin: row.origin,
       handler
     }))

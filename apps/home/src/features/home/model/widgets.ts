@@ -63,7 +63,7 @@ export function installationWidgets(summary: Dashboard | null, unread: number, r
     for (const widget of app.desktop?.widgets ?? []) {
       widgets.push({
         source: "app",
-        id: app.id + ":" + widget.id,
+        id: (app.manifest ?? app.id) + ":" + widget.id,
         name: app.name + " " + widget.name,
         installation: app.installation,
         revision: app.revision,

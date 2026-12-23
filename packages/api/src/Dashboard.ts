@@ -35,8 +35,10 @@ export const AccessChange = Schema.Union([
 ])
 
 const text = Schema.String
+// `manifest` is an installed app's manifest id, which Home keys saved widget choices by. Configured apps have none.
 const link = Schema.Struct({
   id: text,
+  manifest: Schema.optionalKey(text),
   name: text,
   host: text,
   icon: Schema.optionalKey(text),

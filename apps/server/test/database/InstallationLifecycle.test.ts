@@ -263,6 +263,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installation lifecycle", (it) 
 
       assert.deepStrictEqual(yield* transaction(homeApps()), [{
         id: "journal",
+        manifest: "journal",
         name: "journal",
         host: "journal.os.localhost",
         origin: "https://journal.os.localhost",

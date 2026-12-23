@@ -66,6 +66,8 @@ export const IntentDispatch = Schema.Struct({ installation: InstallationId, hand
 export const HomeHandler = Schema.Struct({
   installation: InstallationId,
   ...app,
+  // The app's manifest id, which Home saves choices under: it survives a reinstall under another slug.
+  manifest: Schema.String,
   origin: Schema.String,
   handler: Handler
 })

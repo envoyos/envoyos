@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 /** @internal */
 export const sizes = ["1x1", "2x1", "2x2", "4x2", "4x4"] as const
@@ -37,6 +37,8 @@ export type Tile = typeof tile.Type
 export type Size = Tile["size"]
 
 const board = Schema.Struct({
+  // The saved layout's format. A board saved before it existed reads as format 1.
+  format: Schema.Literal(1).pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
   locked: Schema.Boolean,
   favorites: Schema.Array(Schema.String),
   tiles: Schema.Array(tile).check(
@@ -49,6 +51,9 @@ const board = Schema.Struct({
 export const decodeBoard = Schema.decodeOption(Schema.fromJsonString(board))
 /** @internal */
 export type Board = typeof board.Type
+
+/** @internal */
+export const emptyBoard: Board = { format: 1, tiles: [], favorites: [], locked: false }
 
 /** @internal */
 export function createTile(template: string, size: Size, id: string = crypto.randomUUID()): Tile {

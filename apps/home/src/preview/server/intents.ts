@@ -91,6 +91,7 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
         (app.handles ?? []).map((handler) => ({
           installation: app.installation as InstallationId,
           app: app.id,
+          manifest: app.id,
           name: app.name,
           origin: "https://" + app.host,
           handler

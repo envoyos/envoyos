@@ -2,8 +2,9 @@
  * Tests how the widget board places and sizes widgets.
  */
 import { assert, it } from "@effect/vitest"
+import { Option } from "effect"
 
-import { arrange, createTile, intersects } from "../src/features/widgets/model/board.ts"
+import { arrange, createTile, decodeBoard, intersects } from "../src/features/widgets/model/board.ts"
 
 it("moves a widget that overlaps a placed one to free cells", () => {
   const first = { ...createTile("clock", "2x2", "first"), x: 0, y: 0, moved: 2 }
@@ -19,4 +20,12 @@ it("keeps a widget no wider than the board", () => {
   const wide = { ...createTile("feed", "4x2", "wide"), x: 0, y: 0 }
 
   assert.deepStrictEqual(arrange([[wide]], 2, true).get("wide"), { x: 0, y: 0, w: 2, h: 2 })
+})
+
+it("reads a board saved before its format field as format 1 and refuses an unknown format", () => {
+  const tiles = [createTile("native/clock", "2x2", "clock")]
+  const saved = decodeBoard(JSON.stringify({ locked: false, favorites: [], tiles }))
+
+  assert.deepStrictEqual(Option.getOrUndefined(saved), { format: 1, locked: false, favorites: [], tiles })
+  assert.isTrue(Option.isNone(decodeBoard(JSON.stringify({ format: 2, locked: false, favorites: [], tiles }))))
 })

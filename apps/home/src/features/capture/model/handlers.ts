@@ -16,12 +16,13 @@ type Listed = typeof HomeHandler.Type
 export const captureKey = "home.capture.handler"
 
 /**
- * The stable name of `handler` for the preference: an app keeps its slug across reinstalls, not its installation.
+ * The stable name of `handler` for the preference: the app's manifest id, which survives a reinstall under another
+ * installation or slug.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const handlerKey = (handler: Listed) => handler.app + "/" + handler.handler.id
+export const handlerKey = (handler: Listed) => handler.manifest + "/" + handler.handler.id
 
 /**
  * The handlers that take captured text.

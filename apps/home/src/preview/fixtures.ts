@@ -32,6 +32,8 @@ export type Session = "owner" | "ownerStale" | "guest" | "signedOut"
 export const home = (world: World) => ({
   apps: world.desktop.apps.map(({ desktop, host, id, installation, name }) => ({
     id,
+    // Preview apps install under their manifest id.
+    manifest: id,
     name,
     host,
     installation: installation as InstallationId,

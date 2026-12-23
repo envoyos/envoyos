@@ -98,7 +98,12 @@ const authorize = Effect.fnUntraced(
     const tx = yield* CurrentTransaction
     const { now, traceId } = yield* RequestContext
 
-    const client = yield* requireCredential(request.installation, secret)
+    // Signing a decision only reads the installation, so it takes no row lock. Every other request may write.
+    const client = yield* requireCredential(
+      request.installation,
+      secret,
+      request._tag === "Authorize" ? "none" : "share"
+    )
     if (
       client.id !== request.installation || client.slug !== request.application ||
       client.origin !== request.origin || request.issuer !== origins.api

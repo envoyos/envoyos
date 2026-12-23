@@ -3,6 +3,7 @@
  */
 import { assert, describe, layer } from "@effect/vitest"
 import { change } from "@envoyos/applications/Registry"
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { journalSession } from "../fixtures/InstalledSession.ts"
@@ -58,6 +59,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed sessions", (it) => {
       ])
       assert.isAtMost(session.ttl, 15000)
       assert.isAbove(session.ttl, 0)
+    })))
+
+  // A row lock is a write: it stamps the row's xmax with the locking transaction. Re-authorizing only reads.
+  it.effect("re-authorizes a token without locking the installation row", () =>
+    inRuntime(Effect.gen(function*() {
+      const { authorize, token, db, journal } = yield* journalSession
+      const locker = db.execute<{ xmax: string }>(
+        sql`select xmax::text from core.installations where id = ${journal.installation.id}`
+      ).pipe(Effect.map((result) => result.rows[0]?.xmax))
+
+      const before = yield* locker
+      assert.isDefined(before)
+      for (let index = 0; index < 3; index++) yield* authorize(token)
+
+      assert.strictEqual(yield* locker, before)
     })))
 
   it.effect("refuses to authorize the owner's token for another app", () =>

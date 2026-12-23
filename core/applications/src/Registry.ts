@@ -132,17 +132,29 @@ const authentic = (credential: string, token: string) =>
   token !== "" && timingSafeEqual(Buffer.from(credential), Buffer.from(sha256Base64Url(token)))
 
 /**
- * Reads an installation that serves backend calls, locked `FOR SHARE`. Fails with `Missing` when it is unknown, restoring, inactive, unhealthy, static or has no credential.
+ * How a credential check reads the installation row. `share` locks it `FOR SHARE`, so a release change waits for the
+ * transaction, which a path that writes state depending on the release needs. `none` reads it without a lock for a
+ * path that only reads: a row lock is a write that dirties the page and adds WAL on the hottest row.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Lock = "share" | "none"
+
+/**
+ * Reads an installation that serves backend calls, locked `FOR SHARE` unless `lock` is `none`. Fails with `Missing`
+ * when it is unknown, restoring, inactive, unhealthy, static or has no credential.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const active = Effect.fn("Registry.active")(function*(id: string) {
+export const active = Effect.fn("Registry.active")(function*(id: string, lock: Lock = "share") {
   const tx = yield* CurrentTransaction
 
   if (!Schema.is(InstallationId)(id)) return yield* new Missing()
 
-  const [row] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("share")
+  const query = tx.select().from(installations).where(eq(installations.id, id))
+  const [row] = yield* lock === "share" ? query.for("share") : query
   if (!row || !serving(row, row.release.manifest.profile)) return yield* new Missing()
 
   return { ...row, credential: row.credential }
@@ -171,14 +183,19 @@ export const activeHeader = Effect.fn("Registry.activeHeader")(function*(id: str
 })
 
 /**
- * Authenticates an installation by its bearer token. Fails with `Unauthorized` when the installation does not serve backend calls or the token does not match.
+ * Authenticates an installation by its bearer token, reading the row with `lock` as `active` does. Fails with
+ * `Unauthorized` when the installation does not serve backend calls or the token does not match.
  * @stability unstable
  * @category guards
  * @since 0.0.1
  */
-export const requireCredential = Effect.fn("Registry.authenticate")(function*(id: string, token: string) {
+export const requireCredential = Effect.fn("Registry.authenticate")(function*(
+  id: string,
+  token: string,
+  lock: Lock = "share"
+) {
   // A credential for an installation that is not active is no credential at all.
-  const row = yield* active(id).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
+  const row = yield* active(id, lock).pipe(Effect.catchTag("Missing", () => Effect.fail(new Unauthorized())))
   if (!authentic(row.credential, token)) return yield* new Unauthorized()
 
   return row

@@ -1,16 +1,16 @@
 /*
  * Skeletons draw over the real content, laid out with sample data: a bar struck through each line of text and a
  * block over each image, icon and control, so the space matches the content and nothing moves when it arrives.
- * Containers keep their surfaces and borders. Bars are `ink` at low alpha, so one value follows the `.dark` class.
+ * Containers keep their surfaces and borders. Bars use the pressed fill, which follows the `.dark` class.
  * They pulse instead of sweeping, because a light highlight band reads as a flash on dark surfaces.
  */
-[data-skeleton] {
-  --skeleton-bar: color-mix(in srgb, var(--color-ink) 11%, transparent);
-}
-
 [data-skeleton-loading] {
   pointer-events: none;
   user-select: none;
+}
+
+[data-skeleton-loading],
+[data-skeleton-box] {
   animation: skeleton-pulse 1.2s ease-in-out infinite;
 }
 
@@ -19,8 +19,7 @@
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
   text-shadow: none !important;
-  text-decoration: line-through var(--skeleton-bar) !important;
-  text-decoration-thickness: 0.72em !important;
+  text-decoration: line-through var(--color-pressed) 0.72em !important;
   text-decoration-skip-ink: none !important;
 }
 
@@ -34,7 +33,7 @@
 }
 
 [data-skeleton-loading] :is(audio, button, canvas, embed, iframe, img, input, object, picture, select, svg, textarea, video):not(svg *) {
-  background: var(--skeleton-bar) !important;
+  background: var(--color-pressed) !important;
   border-radius: 6px;
 }
 
@@ -50,8 +49,7 @@
 [data-skeleton-box] {
   display: block;
   max-width: 100%;
-  background: var(--skeleton-bar, color-mix(in srgb, var(--color-ink) 11%, transparent));
-  animation: skeleton-pulse 1.2s ease-in-out infinite;
+  background: var(--color-pressed);
 }
 
 @keyframes skeleton-pulse {

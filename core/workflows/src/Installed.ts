@@ -199,8 +199,8 @@ const guardFor = Effect.fnUntraced(function*(contract: Schema.JsonObject) {
 })
 
 /**
- * Fails with `Invalid` for a payload that breaks its contract or exceeds 256 KiB. The manifest was validated at
- * install, so a contract that does not compile is a defect.
+ * Returns the payload as JSON, or fails with `Invalid` when it breaks its contract or exceeds 256 KiB. The manifest
+ * was validated at install, so a contract that does not compile is a defect.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -209,6 +209,9 @@ export const validatePayload = Effect.fnUntraced(function*(contract: Schema.Json
   if (Buffer.byteLength(JSON.stringify(value) ?? "") > 262144 || !(yield* guardFor(contract))(value)) {
     return yield* invalid
   }
+
+  // The contract is a JSON Schema, so a value that matches it is JSON.
+  return value as Schema.Json
 })
 
 /**

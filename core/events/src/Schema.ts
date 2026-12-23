@@ -311,7 +311,7 @@ export const openAutomationStates = ["queued", "waiting", "running", "approval",
  * @category models
  * @since 0.0.1
  */
-export const executions = events.table("automations", {
+export const automations = events.table("automations", {
   id: generatedId(),
   rule: uuid().notNull().references(() => rules.id),
   event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" }),

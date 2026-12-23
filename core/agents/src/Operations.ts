@@ -257,9 +257,9 @@ export const call = Effect.fn("Operations.call")(
       if (!(yield* appCallStands(tx, row, row.checkpoint))) return yield* reject("Denied")
 
       if (row.status === "completed") {
-        yield* validatePayload(found.job.output, row.output)
+        const output = yield* validatePayload(found.job.output, row.output)
 
-        return { status: "completed" as const, run: row.id, output: row.output as Schema.Json }
+        return { status: "completed" as const, run: row.id, output }
       }
       if (row.status === "waiting_approval") return { status: "waiting_approval" as const, run: row.id }
       if (row.status === "cancelled" || row.status === "cancelling") {

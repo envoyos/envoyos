@@ -8,7 +8,7 @@ import { active } from "@envoyos/applications/Registry"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
-import { type automationStates, executions, outbox, publications, rules } from "@envoyos/events/Schema"
+import { automations, type automationStates, outbox, publications, rules } from "@envoyos/events/Schema"
 import { provideRequest } from "@envoyos/identity/Contract"
 import { IntegrationError } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/executions/Invoke"
@@ -28,29 +28,29 @@ import { storageOperation } from "../storage/Installed.ts"
 const claim = Effect.fnUntraced(function*(now: number) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const [item] = yield* tx.select({ run: executions, rule: rules, event: outbox, fields: publications.fields })
-      .from(executions).innerJoin(rules, eq(rules.id, executions.rule)).innerJoin(
+    const [item] = yield* tx.select({ run: automations, rule: rules, event: outbox, fields: publications.fields })
+      .from(automations).innerJoin(rules, eq(rules.id, automations.rule)).innerJoin(
         outbox,
-        eq(outbox.id, executions.event)
+        eq(outbox.id, automations.event)
       )
       .leftJoin(publications, eq(publications.event, outbox.id))
       .where(
         and(
           eq(rules.paused, false),
-          inArray(executions.state, ["queued", "waiting", "running", "approval"]),
-          lte(executions.due, now)
+          inArray(automations.state, ["queued", "waiting", "running", "approval"]),
+          lte(automations.due, now)
         )
       )
-      .orderBy(asc(executions.due), asc(executions.id)).limit(1).for("update", { of: executions, skipLocked: true })
+      .orderBy(asc(automations.due), asc(automations.id)).limit(1).for("update", { of: automations, skipLocked: true })
     if (!item) return null
     const { run, rule } = item
     const generation = run.generation + 1
     const stop = (state: typeof automationStates[number]) =>
-      tx.update(executions).set({
+      tx.update(automations).set({
         state,
         values: {},
         history: [...run.history, { step: run.step, at: now, outcome: state }]
-      }).where(eq(executions.id, run.id)).pipe(Effect.asVoid)
+      }).where(eq(automations.id, run.id)).pipe(Effect.asVoid)
     if (run.revision !== rule.revision) return yield* stop("superseded")
     // An approval bounds when the rest of the rule may start, not when it must finish.
     if (run.state === "approval" || run.approvedUntil !== null && run.approvedUntil <= now) {
@@ -75,17 +75,17 @@ const claim = Effect.fnUntraced(function*(now: number) {
 
       yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${rule.id},0))`)
       const used = yield* tx.$count(
-        executions,
+        automations,
         and(
-          eq(executions.rule, rule.id),
-          sql`${executions.started} >= ${Math.floor(now / 86400000) * 86400000}`
+          eq(automations.rule, rule.id),
+          sql`${automations.started} >= ${Math.floor(now / 86400000) * 86400000}`
         )
       )
       if (used >= rule.definition.daily) return yield* stop("limited")
       values = initial
     }
 
-    yield* tx.update(executions).set({
+    yield* tx.update(automations).set({
       generation,
       started: run.started ?? now,
       state: "running",
@@ -93,7 +93,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
       approvedUntil: null,
       due: now + 660000
     }).where(
-      eq(executions.id, run.id)
+      eq(automations.id, run.id)
     )
     return { ...item, run: { ...run, values, approvedUntil: null }, generation }
   }))
@@ -299,7 +299,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       outcome: state === "queued" ? "completed" : state,
       ...reference && { reference }
     }]
-  yield* db.update(executions).set({
+  yield* db.update(automations).set({
     state: done ? "completed" : state,
     step: next,
     cost,
@@ -309,7 +309,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     values: done ? {} : values,
     history
   })
-    .where(and(eq(executions.id, run.id), eq(executions.generation, generation)))
+    .where(and(eq(automations.id, run.id), eq(automations.generation, generation)))
 })
 
 const refusals = [Unauthorized, Forbidden, FreshSignInRequired, Missing, Conflict] as const
@@ -325,7 +325,7 @@ const transient = (error: unknown) =>
 const retries = 8
 
 /**
- * Claims up to four automation steps and advances each one, recording failures on their executions.
+ * Claims up to four automation steps and advances each one, recording failures on their automations.
  * @internal
  */
 export const tick = Effect.gen(function*() {
@@ -346,9 +346,9 @@ export const tick = Effect.gen(function*() {
   yield* Effect.forEach(items, (item) => {
     const { event, run, generation } = item
 
-    const fenced = and(eq(executions.id, run.id), eq(executions.generation, generation))
+    const fenced = and(eq(automations.id, run.id), eq(automations.generation, generation))
     const end = (outcome: "denied" | "failed") =>
-      db.update(executions).set({
+      db.update(automations).set({
         state: outcome,
         // A run that lost its authority, its rule or its pinned release forgets the values it carried.
         ...outcome === "denied" && { values: {} },
@@ -365,7 +365,7 @@ export const tick = Effect.gen(function*() {
         if (refusals.some((refusal) => error instanceof refusal)) return end("denied")
         if (!transient(error) || run.failures >= retries) return end("failed")
 
-        return db.update(executions).set({
+        return db.update(automations).set({
           state: "waiting",
           due: now + Math.min(60000, 3000 * 2 ** run.failures),
           attempts: run.attempts + 1,
@@ -383,9 +383,9 @@ export const tick = Effect.gen(function*() {
 
   if (!drained) return Scheduler.Outcome.Worked()
 
-  const [next] = yield* db.select({ due: min(executions.due) }).from(executions)
-    .innerJoin(rules, eq(rules.id, executions.rule))
-    .where(and(eq(rules.paused, false), sql`${executions.state} in ('queued', 'waiting', 'running', 'approval')`))
+  const [next] = yield* db.select({ due: min(automations.due) }).from(automations)
+    .innerJoin(rules, eq(rules.id, automations.rule))
+    .where(and(eq(rules.paused, false), sql`${automations.state} in ('queued', 'waiting', 'running', 'approval')`))
 
   return Scheduler.idleUntil(next.due)
 })

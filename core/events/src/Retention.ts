@@ -9,7 +9,7 @@ import type { Prune } from "@envoyos/database/Retention"
 import { and, eq, inArray, lt, notExists, notInArray, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { automationStates, deliveries, executions, openAutomationStates, outbox } from "./Schema.ts"
+import { automations, automationStates, deliveries, openAutomationStates, outbox } from "./Schema.ts"
 
 const settledDeliveryStates = ["completed", "failed", "quarantined"] as const
 
@@ -45,7 +45,7 @@ export const pruneEvents = Effect.fn("Retention.pruneEvents")(function*(before: 
               )
             )
           ),
-          notExists(tx.select({ one: sql`1` }).from(executions).where(eq(executions.event, outbox.id)))
+          notExists(tx.select({ one: sql`1` }).from(automations).where(eq(automations.event, outbox.id)))
         )
       ).orderBy(outbox.occurred).limit(limit).for("update", { skipLocked: true })
 
@@ -72,14 +72,14 @@ export const pruneAutomations = Effect.fn("Retention.pruneAutomations")(function
 
   return yield* db.transaction((tx) =>
     Effect.gen(function*() {
-      const rows = yield* tx.select({ id: executions.id }).from(executions).where(
-        and(inArray(executions.state, terminalAutomationStates), lt(executions.due, before))
-      ).orderBy(executions.due).limit(limit).for("update", { skipLocked: true })
+      const rows = yield* tx.select({ id: automations.id }).from(automations).where(
+        and(inArray(automations.state, terminalAutomationStates), lt(automations.due, before))
+      ).orderBy(automations.due).limit(limit).for("update", { skipLocked: true })
 
       if (!rows.length) return 0
 
-      const deleted = yield* tx.delete(executions).where(inArray(executions.id, rows.map((row) => row.id)))
-        .returning({ id: executions.id })
+      const deleted = yield* tx.delete(automations).where(inArray(automations.id, rows.map((row) => row.id)))
+        .returning({ id: automations.id })
       return deleted.length
     })
   )

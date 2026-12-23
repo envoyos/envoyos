@@ -6,7 +6,7 @@
 import * as Links from "@envoyos/applications/Links"
 import { appLinks, installations, intents } from "@envoyos/applications/Schema"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
-import { executions, type RulePin, rules } from "@envoyos/events/Schema"
+import { automations, type RulePin, rules } from "@envoyos/events/Schema"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, inArray, sql } from "drizzle-orm"
@@ -251,11 +251,11 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
     }
 
     case "AutomationProof": {
-      const [item] = yield* tx.select({ run: executions, rule: rules }).from(executions).innerJoin(
+      const [item] = yield* tx.select({ run: automations, rule: rules }).from(automations).innerJoin(
         rules,
-        eq(rules.id, executions.rule)
+        eq(rules.id, automations.rule)
       )
-        .where(eq(executions.id, proof.automation)).for("share")
+        .where(eq(automations.id, proof.automation)).for("share")
       if (!item) return false
 
       const { run, rule } = item

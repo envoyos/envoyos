@@ -9,7 +9,7 @@ import { databaseReason } from "@envoyos/database/DatabaseError"
 import { retentionRuns } from "@envoyos/database/schema/Retention"
 import { publish } from "@envoyos/events/Outbox"
 import { pruneEvents } from "@envoyos/events/Retention"
-import { audit, deliveries, executions, outbox, receipts, rules } from "@envoyos/events/Schema"
+import { audit, automations, deliveries, outbox, receipts, rules } from "@envoyos/events/Schema"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { pruneAudit } from "@envoyos/identity/Retention"
@@ -101,7 +101,7 @@ const automation = Effect.fnUntraced(function*(event: string, state: "running" |
     pins: {},
     created: now
   }).returning()
-  const [run] = yield* db.insert(executions).values({
+  const [run] = yield* db.insert(automations).values({
     rule: rule.id,
     event,
     revision: 1,
@@ -178,11 +178,11 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
         assert.isTrue(yield* exists(automated))
 
         // A finished run follows the runs window, and its event goes on the pass after it.
-        yield* db.update(executions).set({ state: "completed" }).where(eq(executions.id, run))
+        yield* db.update(automations).set({ state: "completed" }).where(eq(automations.id, run))
         yield* sweep(targets)
         yield* sweep(targets)
 
-        assert.isEmpty(yield* db.select().from(executions).where(eq(executions.id, run)))
+        assert.isEmpty(yield* db.select().from(automations).where(eq(automations.id, run)))
         assert.isFalse(yield* exists(automated))
         assert.isTrue(yield* exists(pending))
       }).pipe(Effect.provide(runtime))

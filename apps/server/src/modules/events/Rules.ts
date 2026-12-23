@@ -6,7 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { EventError } from "@envoyos/events/Events"
-import { executions, outbox, type RulePin, rules } from "@envoyos/events/Schema"
+import { automations, outbox, type RulePin, rules } from "@envoyos/events/Schema"
 import { list } from "@envoyos/integrations/Bindings"
 import { describe } from "@envoyos/integrations/Catalogue"
 import type { Change, Rule } from "@envoyos/protocol/Automation"
@@ -170,7 +170,7 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
 })
 
 /**
- * The owner's automation catalogue, rules and recent executions.
+ * The owner's automation catalogue, rules and recent automations.
  * @internal
  */
 export const overview = Effect.fn("Automation.overview")(function*(owner: OwnerId) {
@@ -179,22 +179,22 @@ export const overview = Effect.fn("Automation.overview")(function*(owner: OwnerI
     const apps = (yield* catalogue(tx, owner)).map(({ installation: _, digest: _digest, ...app }) => app)
     const definitions = yield* tx.select().from(rules).where(eq(rules.owner, owner)).orderBy(desc(rules.created))
     const recent = yield* tx.select({
-      id: executions.id,
-      rule: executions.rule,
-      event: executions.event,
-      state: executions.state,
-      step: executions.step,
-      created: executions.created,
-      cost: executions.cost,
-      history: executions.history,
-      due: executions.due,
+      id: automations.id,
+      rule: automations.rule,
+      event: automations.event,
+      state: automations.state,
+      step: automations.step,
+      created: automations.created,
+      cost: automations.cost,
+      history: automations.history,
+      due: automations.due,
       trace: outbox.trace,
-      revision: executions.revision
+      revision: automations.revision
     })
-      .from(executions).innerJoin(rules, eq(rules.id, executions.rule)).innerJoin(
+      .from(automations).innerJoin(rules, eq(rules.id, automations.rule)).innerJoin(
         outbox,
-        eq(outbox.id, executions.event)
-      ).where(eq(rules.owner, owner)).orderBy(desc(executions.created)).limit(100)
+        eq(outbox.id, automations.event)
+      ).where(eq(rules.owner, owner)).orderBy(desc(automations.created)).limit(100)
     return { apps, definitions, recent }
   }))
 })
@@ -259,20 +259,20 @@ export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, c
         and(eq(rules.owner, owner), eq(rules.id, command.id), eq(outbox.id, command.event), eq(rules.paused, false))
       )
       if (!match) return yield* new Missing()
-      const [started] = yield* tx.insert(executions).values({ ...match, event: command.event, created: now, due: now })
-        .onConflictDoNothing().returning({ id: executions.id })
+      const [started] = yield* tx.insert(automations).values({ ...match, event: command.event, created: now, due: now })
+        .onConflictDoNothing().returning({ id: automations.id })
       if (!started) return yield* new EventError({ reason: "Conflict" })
       return started
     }
 
-    const [item] = yield* tx.select({ run: executions, rule: rules }).from(executions).innerJoin(
+    const [item] = yield* tx.select({ run: automations, rule: rules }).from(automations).innerJoin(
       rules,
-      eq(executions.rule, rules.id)
+      eq(automations.rule, rules.id)
     ).where(
       and(
-        eq(executions.id, command.id),
+        eq(automations.id, command.id),
         eq(rules.owner, owner),
-        eq(executions.revision, rules.revision),
+        eq(automations.revision, rules.revision),
         eq(rules.paused, false)
       )
     ).for("no key update")
@@ -284,7 +284,7 @@ export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, c
         return yield* new EventError({ reason: "Conflict" })
       }
       const outcome = command.approve ? "approved" : "rejected"
-      yield* tx.update(executions).set({
+      yield* tx.update(automations).set({
         state: command.approve ? "queued" : "rejected",
         ...!command.approve && { values: {} },
         due: now,
@@ -293,16 +293,16 @@ export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, c
         // The approved rest of the rule must start before the approval window ends, and then runs to its end.
         approvedUntil: run.due,
         history: [...run.history, { step: run.step, at: now, outcome }]
-      }).where(eq(executions.id, run.id))
+      }).where(eq(automations.id, run.id))
     } else {
       if (run.state !== "failed" || run.history.length >= 64) return yield* new EventError({ reason: "Conflict" })
-      yield* tx.update(executions).set({
+      yield* tx.update(automations).set({
         state: "queued",
         due: now,
         attempts: 0,
         failures: 0,
         history: [...run.history, { step: run.step, at: now, outcome: "replayed" }]
-      }).where(eq(executions.id, run.id))
+      }).where(eq(automations.id, run.id))
     }
     return { id: run.id }
   }))

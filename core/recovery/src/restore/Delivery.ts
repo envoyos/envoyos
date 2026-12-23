@@ -8,7 +8,7 @@ import { controls, definitions, runs as agentRuns } from "@envoyos/agents/Schema
 import { active } from "@envoyos/agents/State"
 import { requests } from "@envoyos/ai/Schema"
 import type { Transaction } from "@envoyos/database/Database"
-import { deliveries as events, executions as automations, rules, subscribers } from "@envoyos/events/Schema"
+import { automations, deliveries as events, rules, subscribers } from "@envoyos/events/Schema"
 import { executions, syncs } from "@envoyos/integrations/Schema"
 import { deliveries as webhooks } from "@envoyos/integrations/webhooks/Schema"
 import { deliveries as notifications } from "@envoyos/notifications/Schema"

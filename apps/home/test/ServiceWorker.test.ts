@@ -9,6 +9,8 @@ import { type AlertScope, listen, renewSubscription } from "../src/features/noti
 const listeners = new Map<string, (event: unknown) => void>()
 const shown: Array<NotificationOptions & { readonly title: string; readonly renotify?: boolean }> = []
 const opened: Array<string> = []
+const focused: Array<string> = []
+let windows: Array<string> = []
 const posted: Array<{ readonly url: string; readonly body: unknown }> = []
 
 const scope = {
@@ -17,7 +19,10 @@ const scope = {
   registration: {
     showNotification: (title: string, options: NotificationOptions) => shown.push({ title, ...options })
   },
-  clients: { openWindow: (url: string) => opened.push(url) },
+  clients: {
+    openWindow: (url: string) => opened.push(url),
+    matchAll: () => Promise.resolve(windows.map((url) => ({ url, focus: () => focused.push(url) })))
+  },
   fetch: (url: URL, init: RequestInit) => {
     posted.push({ url: String(url), body: JSON.parse(String(init.body)) })
     return Promise.resolve(new Response(null))
@@ -36,48 +41,68 @@ const push = (body: string) => {
 const message = (fields: Record<string, unknown>) =>
   JSON.stringify({ v: 1, title: "Workspace", text: "You have a new notification.", urgency: "normal", ...fields })
 
-const click = (data: unknown) => {
-  opened.length = 0
-  listeners.get("notificationclick")?.({ notification: { data, close: () => undefined }, waitUntil: () => undefined })
+// Resolves to the URL a click opened in a new window, after the worker looked for one already open.
+const click = (data: unknown) =>
+  Effect.promise(() => {
+    opened.length = 0
+    let settled: unknown
 
-  return opened[0]
-}
+    listeners.get("notificationclick")?.({
+      notification: { data, close: () => undefined },
+      waitUntil: (work: unknown) => (settled = work)
+    })
+
+    return Promise.resolve(settled).then(() => opened[0])
+  })
 
 it("shows a generic alert for a body that is not a push message", () => {
   assert.deepStrictEqual(push("not json"), {
     title: "New notification",
     body: "Open your inbox to read it.",
-    tag: "workspace-inbox",
-    renotify: true,
     requireInteraction: false,
     data: { link: "https://example.com/" }
   })
 })
 
-it("shows the alert's title and sounds again when it replaces an earlier alert", () => {
+it("shows the alert's title in its own tray entry, so it never replaces an earlier alert", () => {
   const options = push(message({ title: "Approval requested", urgency: "urgent" }))
 
   assert.strictEqual(options?.title, "Approval requested")
   assert.strictEqual(options?.body, "You have a new notification.")
-  assert.isTrue(options?.renotify)
+  assert.isUndefined(options?.tag)
   assert.isTrue(options?.requireInteraction)
 })
 
-it("keeps a link to Home or the configured Console and opens it on click", () => {
-  const options = push(message({ link: "https://console.example.com/inbox" }))
+it.effect("keeps a link to Home or the configured Console and opens it on click", () =>
+  Effect.gen(function*() {
+    const options = push(message({ link: "https://console.example.com/inbox" }))
 
-  assert.strictEqual(click(options?.data), "https://console.example.com/inbox")
-  assert.strictEqual(click({ link: "https://example.com/?panel=settings" }), "https://example.com/?panel=settings")
-})
+    assert.strictEqual(yield* click(options?.data), "https://console.example.com/inbox")
+    assert.strictEqual(
+      yield* click({ link: "https://example.com/?panel=settings" }),
+      "https://example.com/?panel=settings"
+    )
+  }))
 
-it("opens Home's root for a link on a foreign origin", () => {
-  assert.deepStrictEqual(push(message({ link: "https://evil.example/inbox" }))?.data, {
-    link: "https://example.com/"
-  })
-  assert.strictEqual(click({ link: "https://evil.example/inbox" }), "https://example.com/")
-  assert.strictEqual(click({ link: "javascript:alert(1)" }), "https://example.com/")
-  assert.strictEqual(click(undefined), "https://example.com/")
-})
+it.effect("focuses a window already open at the link instead of opening another", () =>
+  Effect.gen(function*() {
+    windows = ["https://example.com/", "https://console.example.com/inbox"]
+
+    assert.isUndefined(yield* click({ link: "https://console.example.com/inbox" }))
+    assert.deepStrictEqual(focused, ["https://console.example.com/inbox"])
+
+    windows = []
+  }))
+
+it.effect("opens Home's root for a link on a foreign origin", () =>
+  Effect.gen(function*() {
+    assert.deepStrictEqual(push(message({ link: "https://evil.example/inbox" }))?.data, {
+      link: "https://example.com/"
+    })
+    assert.strictEqual(yield* click({ link: "https://evil.example/inbox" }), "https://example.com/")
+    assert.strictEqual(yield* click({ link: "javascript:alert(1)" }), "https://example.com/")
+    assert.strictEqual(yield* click(undefined), "https://example.com/")
+  }))
 
 it.effect("moves the device's channel to the subscription the browser replaced the old one with", () =>
   Effect.gen(function*() {

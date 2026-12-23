@@ -6,7 +6,8 @@
  *
  * Core sends a `PushMessage` as JSON. Any other body shows a generic alert. A link opens only on Home's own origin or
  * on the Console origin in the worker URL's `console` search parameter. Any other link opens Home's root, so a forged
- * or stale payload cannot send the owner to a foreign site. Alerts share one tray entry, and each new one sounds again.
+ * or stale payload cannot send the owner to a foreign site. Each alert gets its own tray entry, so a second approval
+ * never hides the first. A click focuses a window already open at the link before it opens a new one.
  *
  * When the push service replaces the subscription, the worker moves the device's channel in Core to the new one. The
  * old subscription proves the request, so it needs no session. The worker URL's `device` search parameter names the
@@ -100,11 +101,8 @@ export function listen(worker: AlertScope) {
   worker.addEventListener("push", (event) => {
     const message = Option.getOrUndefined(decodeMessage(event.data?.text()))
 
-    // `renotify` is missing from TypeScript's DOM types. Without it a replacement in the same tray entry is silent.
-    const options: NotificationOptions & { readonly renotify: boolean } = {
+    const options: NotificationOptions = {
       body: message?.text ?? "Open your inbox to read it.",
-      tag: "workspace-inbox",
-      renotify: true,
       requireInteraction: message?.urgency === "urgent",
       data: { link: target(message?.link) }
     }
@@ -116,8 +114,15 @@ export function listen(worker: AlertScope) {
     event.notification.close()
 
     const data: unknown = event.notification.data
-
     // Checked again: a notification shown by an earlier worker version may carry any data.
-    event.waitUntil(worker.clients.openWindow(target(isLinked(data) ? data.link : undefined)))
+    const link = target(isLinked(data) ? data.link : undefined)
+
+    event.waitUntil(
+      worker.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+        const open = windows.find((client) => client.url === link)
+
+        return open ? open.focus() : worker.clients.openWindow(link)
+      })
+    )
   })
 }

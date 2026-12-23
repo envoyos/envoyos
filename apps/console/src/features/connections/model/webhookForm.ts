@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { CommaList } from "@envoyos/protocol/CommaList"
-import { SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
-import { Option, Schema, SchemaGetter } from "effect"
+import { RedactedSigningKey, SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
+import { Option, Redacted, Schema, SchemaGetter } from "effect"
 
 const readKey = Schema.decodeUnknownOption(SigningKey)
 
@@ -72,7 +72,7 @@ export const WebhookForm = Schema.Struct({
       const common = {
         label: values.label.trim(),
         events: Schema.decodeSync(CommaList)(values.events),
-        key: values.key.trim()
+        key: Redacted.make(values.key.trim())
       }
 
       return values.direction === "incoming"
@@ -85,7 +85,7 @@ export const WebhookForm = Schema.Struct({
       scope: registration.direction === "incoming" ? registration.connection : registration.app,
       destination: registration.direction === "outgoing" ? registration.destination : "",
       events: registration.events.join(", "),
-      key: registration.key
+      key: Redacted.value(registration.key)
     }))
   })
 )
@@ -97,8 +97,8 @@ export const WebhookForm = Schema.Struct({
  * @since 0.0.1
  */
 export const SigningKeyForm = Schema.Struct({ key }).pipe(
-  Schema.decodeTo(Schema.Struct({ key: SigningKey }), {
-    decode: SchemaGetter.transform(({ key }) => ({ key: key.trim() })),
-    encode: SchemaGetter.passthrough()
+  Schema.decodeTo(Schema.Struct({ key: RedactedSigningKey }), {
+    decode: SchemaGetter.transform(({ key }) => ({ key: Redacted.make(key.trim()) })),
+    encode: SchemaGetter.transform(({ key }) => ({ key: Redacted.value(key) }))
   })
 )

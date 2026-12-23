@@ -23,6 +23,15 @@ const events = Schema.Array(eventName).check(Schema.isMinLength(1), Schema.isMax
 export const SigningKey = Schema.String.check(Schema.isPattern(/^whsec_[A-Za-z0-9+/]{43}=$/))
 
 /**
+ * A signing key on the wire. It stays `Redacted` once decoded, so a logged or traced request never shows it.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RedactedSigningKey = Schema.Redacted(SigningKey)
+
+/**
  * Receiver registrations bind one account. Destinations subscribe to one app's named events.
  *
  * @stability unstable
@@ -34,14 +43,14 @@ export const WebhookRegistration = Schema.Union([
     direction: Schema.Literal("incoming"),
     label,
     events,
-    key: SigningKey,
+    key: RedactedSigningKey,
     connection: Uuid
   }),
   Schema.Struct({
     direction: Schema.Literal("outgoing"),
     label,
     events,
-    key: SigningKey,
+    key: RedactedSigningKey,
     app: eventName,
     destination: Schema.NonEmptyString.check(Schema.isMaxLength(2048))
   })

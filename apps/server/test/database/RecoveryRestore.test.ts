@@ -168,7 +168,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
             destination,
             app: "alpha",
             events: ["settings.updated"],
-            key: "whsec_" + randomBytes(32).toString("base64"),
+            key: Redacted.make("whsec_" + randomBytes(32).toString("base64")),
             label: "Receipt"
           }).pipe(asRequest(call(tx)))
         ).pipe(Effect.provide(approved))

@@ -6,7 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import type { WebhookRegistration } from "@envoyos/protocol/Webhooks"
-import { Effect } from "effect"
+import { Effect, type Redacted } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
@@ -94,7 +94,7 @@ export const configureWebhook = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const rotateWebhookKey = Atom.family((id: string) =>
-  EnvoyosApiClient.runtime.fn<{ readonly key: string }>()(
+  EnvoyosApiClient.runtime.fn<{ readonly key: Redacted.Redacted<string> }>()(
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 

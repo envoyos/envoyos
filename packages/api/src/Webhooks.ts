@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RelayEvent, ReplayAction, SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
+import { RedactedSigningKey, RelayEvent, ReplayAction, WebhookRegistration } from "@envoyos/protocol/Webhooks"
 import { FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -88,7 +88,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
   HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
     error: fresh,
     params,
-    payload: Schema.Struct({ key: SigningKey }),
+    payload: Schema.Struct({ key: RedactedSigningKey }),
     success: receipt
   }).annotate(OpenApi.Summary, "Rotate a webhook endpoint's signing key"),
   HttpApiEndpoint.get("history", "/system/webhooks/:id/deliveries", { error, params, success: history }).annotate(

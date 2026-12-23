@@ -80,7 +80,7 @@ export const create = Effect.fn("Webhooks.create")(function*(request: typeof Web
     return { app: request.app, destination: request.destination }
   })
 
-  const credential = yield* (yield* Credentials).store("webhooks", id, Redacted.make(request.key))
+  const credential = yield* (yield* Credentials).store("webhooks", id, request.key)
 
   yield* tx.insert(endpoints).values({
     ...route,
@@ -106,7 +106,7 @@ export const create = Effect.fn("Webhooks.create")(function*(request: typeof Web
  * @since 0.0.1
  */
 export const change = Effect.fn("Webhooks.change")(
-  function*(id: string, request: { key: string } | { enabled: boolean; version: number }) {
+  function*(id: string, request: { key: Redacted.Redacted<string> } | { enabled: boolean; version: number }) {
     const { now } = yield* RequestContext
 
     const actor = yield* CurrentActor
@@ -122,9 +122,9 @@ export const change = Effect.fn("Webhooks.change")(
     if (!endpoint) return yield* new WebhookError({ reason: "Missing" })
 
     if ("key" in request) {
-      if (!Schema.is(SigningKey)(request.key)) return yield* new WebhookError({ reason: "Invalid" })
+      if (!Schema.is(SigningKey)(Redacted.value(request.key))) return yield* new WebhookError({ reason: "Invalid" })
 
-      const credential = yield* (yield* Credentials).store("webhooks", id, Redacted.make(request.key))
+      const credential = yield* (yield* Credentials).store("webhooks", id, request.key)
 
       yield* tx.update(vault).set({ suspended: true }).where(eq(vault.id, endpoint.credential))
       yield* tx.update(endpoints).set({ version: endpoint.version + 1, credential }).where(eq(endpoints.id, id))

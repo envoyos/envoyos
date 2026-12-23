@@ -120,7 +120,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
               connection: account.id,
               label: "Calendar",
               events: ["calendar.changed"],
-              key: secret
+              key: Redacted.make(secret)
             }).pipe(asRequest(call(tx)))
 
             return { endpoint: endpoint.id, secret, connection: account.id }
@@ -213,7 +213,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
               connection: connection.id,
               label: "Metrics",
               events: ["calendar.changed"],
-              key: secret
+              key: Redacted.make(secret)
             }).pipe(asRequest(context))
           })
         )
@@ -252,7 +252,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
           destination: target,
           app: "alpha",
           events: ["settings.updated"],
-          key: first,
+          key: Redacted.make(first),
           label: "View"
         } as const
 
@@ -300,7 +300,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         })
 
         yield* deliver(receiver, ["alpha"])
-        yield* db.transaction((tx) => Endpoints.change(endpoint.id, { key: second }).pipe(asRequest(call(tx))))
+        yield* db.transaction((tx) =>
+          Endpoints.change(endpoint.id, { key: Redacted.make(second) }).pipe(asRequest(call(tx)))
+        )
 
         const reviewed = yield* Effect.flip(
           db.transaction((tx) =>
@@ -383,7 +385,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
             destination: target,
             app: "alpha",
             events: ["settings.updated"],
-            key: key(),
+            key: Redacted.make(key()),
             label: "Retries"
           }).pipe(asRequest(call(tx)))
         )

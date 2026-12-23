@@ -68,18 +68,28 @@ const requests = Atom.family(({ installation, revision, widget, settings }: Sour
   })).pipe(Atom.setIdleTTL(0))
 )
 
+// When each source was last read. A watch starts again whenever the tile scrolls back into view, the tab returns or
+// edit mode ends, so the read time outlives it: each start reads only once the source's interval has passed.
+const lastReads = new Map<string, number>()
+
 const watches = Atom.family((source: Source) =>
   Atom.make((get) => {
     const query = requests(source)
-    let lastRead = 0
+    const id = source.installation + "/" + source.widget + "/" + JSON.stringify(source.settings)
     let revoked = false
     let queued: ReturnType<typeof setTimeout> | undefined
+    let lastRead = lastReads.get(id) ?? 0
 
     const refresh = () => {
       if (revoked || document.hidden || get.registry.get(query).waiting) return
 
       lastRead = Date.now()
+      lastReads.set(id, lastRead)
       get.registry.set(query, null)
+    }
+    // A tile with nothing to show reads at once.
+    const refreshWhenDue = () => {
+      if (Date.now() - lastRead >= source.interval || AsyncResult.isInitial(get.registry.get(query))) refresh()
     }
 
     // Coalesce bursts without dropping a change that arrived during a read.
@@ -104,14 +114,14 @@ const watches = Atom.family((source: Source) =>
     })
 
     const timer = setInterval(refresh, source.interval)
-    document.addEventListener("visibilitychange", refresh)
+    document.addEventListener("visibilitychange", refreshWhenDue)
     get.addFinalizer(() => {
       clearTimeout(queued)
       clearInterval(timer)
-      document.removeEventListener("visibilitychange", refresh)
+      document.removeEventListener("visibilitychange", refreshWhenDue)
     })
 
-    refresh()
+    refreshWhenDue()
 
     return false
   }).pipe(Atom.setIdleTTL(0))

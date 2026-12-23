@@ -18,6 +18,7 @@ import { homeAtom } from "../../src/atoms/home.ts"
 import { logoutAtom, passkeyAtom, passwordAtom } from "../../src/features/account/atoms/identity.ts"
 import { pushDeviceAtom } from "../../src/features/notifications/atoms/device.ts"
 import { devicePushAtom, disablePushAtom, enablePushAtom } from "../../src/features/notifications/atoms/push.ts"
+import { design } from "../../src/features/widgets/atoms/design.ts"
 import * as Account from "../../src/preview/actions/account.ts"
 import { notify, readAll, requestApproval, runOperation, settleApproval } from "../../src/preview/actions/activity.ts"
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
@@ -125,6 +126,21 @@ it.effect("records a live widget action and serves the new values", () =>
 
     assert.deepStrictEqual((yield* read())?.values.done, true)
     assert.strictEqual((yield* Store.read<World>()).desktop.goals.Travel, true)
+  }).pipe(
+    Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))
+
+it.effect("designs a widget through the real builder atom", () =>
+  Effect.gen(function*() {
+    const { fetch } = yield* Transport.Transport
+    const registry = AtomRegistry.make()
+    registry.set(apiConnectionAtom, { _tag: "Preview", fetch })
+
+    registry.set(design, { payload: { key: "00000000-0000-4000-8000-000000000998", question: "Water the garden" } })
+    const result = yield* AtomRegistry.getResult(registry, design, { suspendOnWaiting: true })
+
+    assert.strictEqual(result.title, "Water the garden")
+    assert.isAbove(result.blocks.length, 0)
   }).pipe(
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
   ))

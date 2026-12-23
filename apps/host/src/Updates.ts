@@ -7,7 +7,14 @@ import type { Release } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { type Agent, Review } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
-import { type Candidate, type UpdatePolicy, type UpdateRequest, Updates } from "@envoyos/protocol/Updates"
+import {
+  type Candidate,
+  updateAttempts,
+  type UpdateHold,
+  type UpdatePolicy,
+  type UpdateRequest,
+  Updates
+} from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { canonical } from "@envoyos/sdk/Canonical"
 import { Clock, Effect, FileSystem, Schema } from "effect"
@@ -17,7 +24,15 @@ import { readSigned } from "./AppRelease.ts"
 import { tidePublisher } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
 import { compatible, inWindow, latest, permits } from "./Feed.ts"
-import { HostBusy, HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
+import {
+  HostBusy,
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  isHostError,
+  RecoveryRefused,
+  ReviewChanged
+} from "./HostError.ts"
 import { invalidateKit } from "./Kit.ts"
 import { perform } from "./ManagedApps.ts"
 import { readRestore } from "./RestoreState.ts"
@@ -26,6 +41,7 @@ import { write, writeText } from "./StateFile.ts"
 type State = typeof Agent.Type
 type Policy = typeof UpdatePolicy.Type
 type Item = typeof Candidate.Type
+type Hold = typeof UpdateHold.Type
 
 /**
  * The grants an update adds and removes.
@@ -51,7 +67,7 @@ const withoutPresentation = (manifest: Release["manifest"]) =>
   )
 
 /**
- * Why an automatic update waits for the owner, or `""` when it may apply on its own. It names the first specific
+ * Why an automatic update waits for the owner, or `null` when it may apply on its own. It names the first specific
  * change it finds. Any other manifest change, including a field this host does not know, holds the update as well,
  * since only a release that changes nothing but the app's version and presentation applies unreviewed.
  * @internal
@@ -62,30 +78,32 @@ export function holdReason(input: {
   readonly grants: ReadonlyArray<string>
   readonly installed: Release
   readonly release: Release
-}) {
+}): Hold | null {
   const { mode, ready, grants, installed, release } = input
   const { added, removed } = permissionChanges(grants, release.manifest.capabilities)
   const changed = (field: "database" | "outbound" | "settings" | "uses") =>
     canonical((release.manifest[field] ?? null) as Schema.Json) !==
     canonical((installed.manifest[field] ?? null) as Schema.Json)
 
-  if (mode === "pinned") return "Pinned to the installed version"
-  if (!ready) return "Start the app first"
-  if (!compatible(release)) return "Update EnvoyOS to a compatible version first"
+  if (mode === "pinned") return { code: "Pinned", message: "Pinned to the installed version." }
+  if (!ready) return { code: "Unhealthy", message: "Start the app first." }
+  if (!compatible(release)) return { code: "Platform", message: "Update EnvoyOS to a compatible version first." }
   if (release.schema.min > installed.schema.max || release.schema.max < installed.schema.min) {
-    return "Incompatible database schema"
+    return { code: "SchemaIncompatible", message: "The database schema is incompatible." }
   }
   if (release.schema.min !== installed.schema.min || release.schema.max !== installed.schema.max) {
-    return "Review database schema changes"
+    return { code: "SchemaChanged", message: "Review database schema changes." }
   }
-  if (changed("database")) return "Review database connection limits"
-  if (changed("outbound")) return "Review network access"
-  if (added.length || removed.length) return "Review permission changes"
-  if (changed("settings")) return "Review settings"
-  if (changed("uses")) return "Review app links"
-  if (withoutPresentation(release.manifest) !== withoutPresentation(installed.manifest)) return "Review app changes"
+  if (changed("database")) return { code: "Database", message: "Review database connection limits." }
+  if (changed("outbound")) return { code: "Network", message: "Review network access." }
+  if (added.length || removed.length) return { code: "Permissions", message: "Review permission changes." }
+  if (changed("settings")) return { code: "Settings", message: "Review settings." }
+  if (changed("uses")) return { code: "Links", message: "Review app links." }
+  if (withoutPresentation(release.manifest) !== withoutPresentation(installed.manifest)) {
+    return { code: "Changes", message: "Review app changes." }
+  }
 
-  return ""
+  return null
 }
 
 /**
@@ -99,6 +117,7 @@ export const linkHold = (plan: Pick<typeof Review.Type, "uses" | "warnings">) =>
     : ""
 
 const empty: typeof Updates.Type = {
+  format: 1,
   at: 0,
   policy: { mode: "manual", frequency: 6, hour: 3, zone: "UTC", overrides: [] },
   platform: platformVersion,
@@ -106,18 +125,25 @@ const empty: typeof Updates.Type = {
   scheduled: false,
   items: [],
   errors: [],
-  paused: []
+  failures: []
 }
 const lock = Schema.Struct({ grants: Schema.Array(Schema.String), revision: Schema.Int, status: Schema.String })
 const resolve = (policy: Policy, slug: string) => policy.overrides.find((entry) => entry.slug === slug)
 const file = "updates.json"
 const journal = "updating.json"
 const batch = Schema.Struct({
+  format: Schema.Literal(1),
   approval: Updates.fields.approval,
   items: Updates.fields.items,
   plan: Schema.NullOr(Review)
 })
 const cache = (item: Pick<Item, "digest">) => "updates/" + item.digest + ".json"
+
+// Automatic updates stop retrying a release after its last allowed attempt. An owner approval still applies it.
+const exhausted = (updates: typeof Updates.Type, item: Pick<Item, "digest">) =>
+  updates.failures.some((failure) => failure.digest === item.digest && failure.attempts >= updateAttempts)
+
+const describe = (failure: unknown) => isHostError(failure) ? failure.message : "The update stopped unexpectedly."
 
 const unreadable = (name: string) =>
   new HostStateInvalid({ message: "Cannot read " + name + " in the installation directory.", file: name })
@@ -185,7 +211,7 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
       const row = yield* doctor(host, slug)
       if (row.revision !== revision) return yield* new ReviewChanged({ message: "App changed" })
       const { added, removed, retained } = permissionChanges(row.grants, release.manifest.capabilities)
-      const reason = holdReason({
+      const blocked = holdReason({
         mode,
         ready: app.healthy && (app.running || !!app.sleeping),
         grants: row.grants,
@@ -205,17 +231,21 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
         grants: retained,
         required: added,
         removed,
-        reason,
-        automatic: !reason && permits(mode, current, release.version),
+        blocked,
+        automatic: !blocked && permits(mode, current, release.version),
         minimum: release.platform?.minimum ?? "",
         maximum: release.platform?.maximum ?? ""
       })
     }).pipe(Effect.result)
-    if (result._tag === "Failure") errors.push("Couldn’t verify the release feed for " + slug)
+    if (result._tag === "Failure") {
+      yield* Effect.logWarning("Application update check failed", { slug, failure: result.failure })
+      errors.push("Couldn’t check updates for " + slug + ". " + describe(result.failure))
+    }
   }
   const at = yield* Clock.currentTimeMillis
   const approval = sha256Hex(JSON.stringify({ items, at, policy, platformVersion }))
   yield* write(file, {
+    format: 1,
     policy,
     items,
     errors,
@@ -223,7 +253,7 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
     approval,
     scheduled: false,
     platform: platformVersion,
-    paused: previous.paused.slice(-128)
+    failures: previous.failures.slice(-128)
   })
 })
 
@@ -234,7 +264,7 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
   const row = yield* doctor(host, slug)
   if (
     !app?.healthy || !(app.running || app.sleeping) || app.version !== item.current || row.status !== "active" ||
-    revision !== row.revision || item.reason
+    revision !== row.revision || item.blocked
   ) {
     return yield* new ReviewChanged({ message: "Installation changed. Check updates again." })
   }
@@ -271,7 +301,7 @@ const applyBatch = Effect.fnUntraced(
     const { approval } = updates
     const pending = yield* present(journal)
     const selected = updates.items.filter((item) =>
-      !item.reason && (!automatic || item.automatic && !updates.paused.includes(item.digest))
+      !item.blocked && (!automatic || item.automatic && !exhausted(updates, item))
     )
     if (!pending && !selected.length) {
       return yield* new HostPrecondition({
@@ -284,7 +314,7 @@ const applyBatch = Effect.fnUntraced(
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(batch))),
         Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the update journal.", file: journal }))
       )
-      : { approval, items: selected, plan: null }
+      : { format: 1 as const, approval, items: selected, plan: null }
     if (work.approval !== approval) {
       return yield* new HostPrecondition({
         message: "An interrupted update is pending.",
@@ -293,6 +323,7 @@ const applyBatch = Effect.fnUntraced(
     }
     yield* invalidateKit
     yield* write(journal, work)
+    let failures = updates.failures
     while (work.items.length) {
       const item = work.items[0]
       const step = yield* Effect.gen(function*() {
@@ -311,23 +342,33 @@ const applyBatch = Effect.fnUntraced(
       }).pipe(Effect.result)
       if (step._tag === "Failure") {
         yield* Effect.logError("Application update step failed", { slug: item.slug, failure: step.failure })
+
+        const message = describe(step.failure)
+        const attempts = (failures.find((failure) => failure.digest === item.digest)?.attempts ?? 0) + 1
+        const next = attempts >= updateAttempts
+          ? "Paused after " + attempts + " attempts. Check the app, then apply the update yourself."
+          : "Automatic updates try again at the next window."
         yield* write(file, {
           ...updates,
           scheduled: false,
           items: work.items,
-          paused: [...new Set([...updates.paused, item.digest])],
-          errors: ["Update paused for " + item.slug + ". Check app health before trying again."]
+          failures: [
+            ...failures.filter((failure) => failure.digest !== item.digest),
+            { digest: item.digest, attempts, at: yield* Clock.currentTimeMillis, message }
+          ].slice(-128),
+          errors: ["Update of " + item.slug + " failed. " + message + " " + next]
         })
         yield* removeJournal
         return yield* new HostPrecondition({
-          message: "Update stopped at " + item.slug + ".",
-          next: "Check health before retrying."
+          message: "Update stopped at " + item.slug + ". " + message,
+          next: "Check the app's health and logs in Console before retrying."
         })
       }
-      work = { approval, items: work.items.slice(1), plan: null }
+      failures = failures.filter((failure) => failure.digest !== item.digest)
+      work = { format: 1, approval, items: work.items.slice(1), plan: null }
       yield* write(journal, work)
     }
-    yield* write(file, { ...updates, at: 0, items: [], scheduled: false, errors: [] })
+    yield* write(file, { ...updates, at: 0, items: [], scheduled: false, errors: [], failures })
     yield* removeJournal
   }
 )
@@ -351,14 +392,14 @@ export const update = Effect.fnUntraced(
           new Set(policy.overrides.map((item) => item.slug)).size !== policy.overrides.length ||
           !(yield* Effect.isSuccess(Effect.try(() => inWindow(policy, 0))))
         ) return yield* new HostUsage({ message: "Check the timezone and application overrides." })
-        return yield* write(file, { ...empty, policy, paused: updates.paused })
+        return yield* write(file, { ...empty, policy, failures: updates.failures })
       }
       case "scan":
         return yield* scan(host, state, updates)
       case "updates":
         if (
           request.approval !== updates.approval || updates.platform !== platformVersion ||
-          !updates.items.some((item) => !item.reason)
+          !updates.items.some((item) => !item.blocked)
         ) return yield* new ReviewChanged({ message: "Review the latest update plan." })
         if (request.scheduled) return yield* write(file, { ...updates, scheduled: true })
         return yield* applyBatch(host, state, updates, false)
@@ -391,7 +432,7 @@ export const maintenance = Effect.fnUntraced(function*(host: OperatorHost, state
   })
   if (
     due &&
-    (updates.scheduled || updates.items.some((item) => item.automatic && !updates.paused.includes(item.digest)))
+    (updates.scheduled || updates.items.some((item) => item.automatic && !exhausted(updates, item)))
   ) {
     yield* applyBatch(host, state, updates, !updates.scheduled)
     return true

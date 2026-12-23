@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Agent, Request } from "@envoyos/protocol/Agent"
-import type { UpdatePolicy } from "@envoyos/protocol/Updates"
+import { updateAttempts, type UpdatePolicy } from "@envoyos/protocol/Updates"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -172,7 +172,7 @@ export function AppUpdates({ host, send, disabled }: Props) {
   if (!updates) return <p>Waiting for the first host inventory.</p>
 
   const { policy, scheduled, items, approval } = updates
-  const eligible = items.filter((item) => !item.reason)
+  const eligible = items.filter((item) => !item.blocked)
   const count = eligible.length
   const held = eligible.some((item) => restoring(host, item.id))
 
@@ -220,14 +220,17 @@ export function AppUpdates({ host, send, disabled }: Props) {
       {updates.errors.map((message) => <p role="alert" key={message}>{message}</p>)}
       {items.map((item) => {
         const app = host.managed.find((row) => row.id === item.id)
+        const failure = updates.failures.find((row) => row.digest === item.digest)
 
         return (
           <div className="grid gap-1 border-t pt-3" key={item.id}>
             <strong>{humanize(item.slug)} {item.current} → {item.version}</strong>
             <span>
               <span className="block text-xs text-fg-muted wrap-anywhere">{item.source}</span>
-              {item.reason || (updates.paused.includes(item.digest)
-                ? "Paused after failure"
+              {item.blocked?.message ?? (failure
+                ? failure.attempts >= updateAttempts
+                  ? "Paused after " + failure.attempts + " failed attempts. " + failure.message
+                  : "Failed at the last attempt. " + failure.message + " Retrying at the next window."
                 : item.automatic
                 ? "Automatic"
                 : "Ready for approval")}

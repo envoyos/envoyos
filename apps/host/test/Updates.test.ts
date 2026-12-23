@@ -14,6 +14,7 @@ import process from "node:process"
 import type { OperatorHost } from "../src/AppOperator.ts"
 import { signRelease } from "../src/AppRelease.ts"
 import { authenticate, compatible, inWindow, permits } from "../src/Feed.ts"
+import { HostStateInvalid } from "../src/HostError.ts"
 import { keepTicking } from "../src/Ticks.ts"
 import { holdReason, linkHold, maintenance, permissionChanges } from "../src/Updates.ts"
 
@@ -118,15 +119,15 @@ it.effect("applies on its own only an update that changes the app's version and 
     const reason = (next: typeof installed) =>
       holdReason({ mode: "stable", ready: true, grants: ["apps.call", "jobs.run"], installed, release: next })
 
-    assert.strictEqual(reason(yield* release({ version: "1.0.1", name: "Planner 2", description: "New" })), "")
+    assert.isNull(reason(yield* release({ version: "1.0.1", name: "Planner 2", description: "New" })))
     assert.strictEqual(
       reason(
         yield* release({
           version: "1.0.1",
           uses: [{ app: "notes", purpose: "Save", required: true, operations: [{ name: "create", version: 1 }] }]
         })
-      ),
-      "Review app links"
+      )?.code,
+      "Links"
     )
     assert.strictEqual(
       reason(
@@ -142,8 +143,8 @@ it.effect("applies on its own only an update that changes the app's version and 
             audiences: ["apps"]
           }]
         })
-      ),
-      "Review app changes"
+      )?.code,
+      "Changes"
     )
   }))
 
@@ -182,6 +183,7 @@ const marsPolicy = Effect.gen(function*() {
   yield* fs.writeFileString(
     "updates.json",
     JSON.stringify({
+      format: 1,
       at: 0,
       policy: { mode: "manual", frequency: 6, hour: 3, zone: "Mars/Olympus", overrides: [] },
       platform: platformVersion,
@@ -189,7 +191,7 @@ const marsPolicy = Effect.gen(function*() {
       scheduled: true,
       items: [],
       errors: [],
-      paused: []
+      failures: []
     })
   )
 })
@@ -219,4 +221,92 @@ it.effect("fails a maintenance tick with HostStateInvalid for an unknown time zo
     yield* TestClock.adjust("3 minutes")
     assert.isAtLeast(ticks, 3)
     yield* Fiber.interrupt(loop)
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp])))
+
+// An installation directory whose update queue holds one automatic release, due now under the test clock.
+const queued = (changes: Record<string, unknown>) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const cwd = process.cwd()
+    yield* fs.makeDirectory("research/scratchpad", { recursive: true })
+    const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "updates-" })
+    yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
+    yield* fs.writeFileString(
+      "updates.json",
+      JSON.stringify({
+        format: 1,
+        at: 0,
+        policy: { mode: "stable", frequency: 24, hour: 0, zone: "UTC", overrides: [] },
+        platform: platformVersion,
+        approval: "0".repeat(64),
+        scheduled: false,
+        items: [{
+          slug: "journal",
+          id: "00000000-0000-4000-8000-000000000001",
+          revision: 1,
+          current: "1.0.0",
+          version: "1.0.1",
+          source: "example/journal",
+          digest: "d".repeat(64),
+          notes: "",
+          grants: [],
+          required: [],
+          removed: [],
+          blocked: null,
+          automatic: true,
+          minimum: "",
+          maximum: ""
+        }],
+        errors: [],
+        failures: [],
+        ...changes
+      })
+    )
+  })
+
+it.effect("refuses an update queue written in another format", () =>
+  Effect.gen(function*() {
+    yield* queued({ format: 2 })
+
+    yield* maintenance(unusedHost, unusedState).pipe(
+      expectFailure({ _tag: "HostStateInvalid", message: "Cannot read the application update plan." })
+    )
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp])))
+
+it.effect("records why an automatic update failed and retries it until its last attempt", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    let requests = 0
+    const host = {
+      project: "envoyos",
+      request: () =>
+        Effect.suspend(() => {
+          requests++
+          return Effect.fail(new HostStateInvalid({ message: "Core is restarting." }))
+        })
+    } as unknown as OperatorHost
+    const saved = fs.readFileString("updates.json").pipe(
+      Effect.map((text) =>
+        JSON.parse(text) as {
+          readonly errors: ReadonlyArray<string>
+          readonly failures: ReadonlyArray<{ readonly attempts: number; readonly message: string }>
+        }
+      )
+    )
+    yield* queued({ failures: [{ digest: "d".repeat(64), attempts: 1, at: 0, message: "Earlier." }] })
+
+    yield* maintenance(host, unusedState).pipe(expectFailure({ _tag: "HostPrecondition" }))
+
+    const failed = yield* saved
+    assert.strictEqual(requests, 1)
+    assert.deepInclude(failed.failures[0], { attempts: 2, message: "Core is restarting." })
+    assert.include(failed.errors[0], "Core is restarting.")
+
+    yield* maintenance(host, unusedState).pipe(expectFailure({ _tag: "HostPrecondition" }))
+    assert.strictEqual((yield* saved).failures[0].attempts, 3)
+    assert.include((yield* saved).errors[0], "Paused after 3 attempts")
+
+    // The last attempt was used, so the window passes without another try.
+    assert.isUndefined(yield* maintenance(host, unusedState))
+    assert.strictEqual(requests, 2)
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp])))

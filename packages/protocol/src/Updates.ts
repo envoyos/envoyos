@@ -43,7 +43,32 @@ export const UpdateRequest = Schema.Union([
 ])
 
 /**
- * One application release the host can install, identified by its approval digest.
+ * Why an automatic update waits for the owner. `code` is stable for Console and tests; `message` is the sentence the
+ * owner reads.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const UpdateHold = Schema.Struct({
+  code: Schema.Literals([
+    "Pinned",
+    "Unhealthy",
+    "Platform",
+    "SchemaIncompatible",
+    "SchemaChanged",
+    "Database",
+    "Network",
+    "Permissions",
+    "Settings",
+    "Links",
+    "Changes"
+  ]),
+  message: Schema.String
+})
+
+/**
+ * One application release the host can install, identified by its approval digest. `blocked` is `null` when the
+ * release may install without a review.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -60,19 +85,43 @@ export const Candidate = Schema.Struct({
   grants: Schema.Array(Schema.String),
   required: Schema.Array(Schema.String),
   removed: Schema.Array(Schema.String),
-  reason: Schema.String,
+  blocked: Schema.NullOr(UpdateHold),
   automatic: Schema.Boolean,
   minimum: Schema.String,
   maximum: Schema.String
 })
 
 /**
- * The updater state the host reports: its policy, the last scan and the pending candidates.
+ * A release whose update failed. Automatic updates try it again at the next window and stop after
+ * {@link updateAttempts} attempts; an owner-approved update clears it.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const UpdateFailure = Schema.Struct({
+  digest,
+  attempts: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  at: Schema.Int,
+  message: Schema.String
+})
+
+/**
+ * How many automatic attempts a failing release gets before it waits for the owner.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const updateAttempts = 3
+
+/**
+ * The updater state the host reports and keeps in `updates.json`: its policy, the last scan, the pending candidates
+ * and the releases whose update failed. `format` versions the file; another value is refused.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Updates = Schema.Struct({
+  format: Schema.Literal(1),
   policy: UpdatePolicy,
   at: Schema.Int,
   platform: Schema.String,
@@ -80,5 +129,5 @@ export const Updates = Schema.Struct({
   scheduled: Schema.Boolean,
   items: Schema.Array(Candidate),
   errors: Schema.Array(Schema.String),
-  paused: Schema.Array(Schema.String)
+  failures: Schema.Array(UpdateFailure)
 })

@@ -221,7 +221,7 @@ export const candidateOf = (app: typeof Managed.Type): typeof Candidate.Type => 
     grants: [],
     required: [],
     removed: [],
-    reason: "A newer release is available.",
+    blocked: null,
     automatic: true,
     minimum: app.version,
     maximum: version
@@ -244,6 +244,7 @@ export const updatesOf = (
   const items = managed.filter((app) => pending.includes(app.slug)).map(candidateOf)
 
   return {
+    format: 1,
     policy: previous?.policy ?? { mode: "patch", zone: "UTC", hour: 3, frequency: 24, overrides: [] },
     at,
     platform: platformVersion,
@@ -251,7 +252,7 @@ export const updatesOf = (
     scheduled: previous?.scheduled ?? false,
     items,
     errors: previous?.errors ?? [],
-    paused: previous?.paused ?? []
+    failures: previous?.failures ?? []
   }
 }
 

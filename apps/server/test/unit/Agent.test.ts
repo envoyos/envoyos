@@ -10,7 +10,7 @@ import { type Actor, CurrentActor } from "@envoyos/identity/Contract"
 import { Ticket } from "@envoyos/protocol/Agent"
 import { GuestId, InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, Effect, FileSystem, Layer, Option, Schema } from "effect"
+import { Clock, Effect, FileSystem, Layer, Option, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -123,7 +123,7 @@ it.effect("reports the host offline after 90 seconds without a status write, by 
     assert.strictEqual(fresh?.offline, false)
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
 
-it.effect("reports a recovery kit as claimed after its one download", () =>
+it.effect("reports a recovery kit as claimed after its one complete download", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
@@ -149,13 +149,27 @@ it.effect("reports a recovery kit as claimed after its one download", () =>
       Effect.provide(agent(root))
     )
 
-    const before = yield* claimed
-    yield* downloadKit(id).pipe(
+    const download = downloadKit(id).pipe(
       Effect.provideService(CurrentActor, { kind: "owner", id: owner, fresh: true }),
-      Effect.provide(agent(root))
+      Effect.provide(agent(root)),
+      Effect.flatMap(({ body }) =>
+        body._tag === "Stream" ? Effect.succeed(Stream.orDie(body.stream)) : Effect.die("Not a stream")
+      )
     )
+
+    const before = yield* claimed
+    // A connection that drops mid-transfer leaves the kit for another try.
+    yield* download.pipe(
+      Effect.flatMap(Stream.runForEach(() => Effect.fail("dropped" as const))),
+      expectFailure("dropped")
+    )
+    const dropped = yield* claimed
+    const bytes = yield* download.pipe(Effect.flatMap(Stream.runCollect))
     const after = yield* claimed
 
     assert.deepStrictEqual(before, [false])
+    assert.deepStrictEqual(dropped, [false])
+    assert.strictEqual(Buffer.concat(bytes).toString(), "sealed kit")
     assert.deepStrictEqual(after, [true])
+    yield* download.pipe(expectFailure({ _tag: "Conflict" }))
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpPlatform.layer])))

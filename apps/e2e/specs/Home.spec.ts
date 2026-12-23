@@ -274,7 +274,7 @@ previewTest("Home restores desktop preferences and launches registered actions",
 
   // Exercise the animation clock even on browser runners without WebGPU.
   await settings.getByRole("button", { name: "Kamakura crossing" }).click()
-  const crossing = page.locator("[data-scene=\"Kamakura crossing\"] canvas[data-ready]")
+  const crossing = page.locator("[data-scene='garden'] canvas[data-ready]")
   const snapshot = () => crossing.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/webp", 0.3))
 
   await page.emulateMedia({ reducedMotion: "reduce" })

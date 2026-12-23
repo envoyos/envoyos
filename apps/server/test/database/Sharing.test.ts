@@ -27,6 +27,7 @@ import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { documentOperation, resolveDocument } from "../../src/modules/identity/Documents.ts"
 import { domain } from "../fixtures/Applications.ts"
+import { recordingFetch } from "../fixtures/Fetch.ts"
 import { installedContext, noVault, proofKeyFor } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -320,12 +321,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
         let tamper = false
         let gate: { readonly reached: () => void; readonly held: Promise<void> } | undefined
-        const send: typeof fetch = (url, init) => {
-          const outgoing = new Request(url, init)
-          assert.strictEqual(outgoing.url, app.origin + "/envoyos/document")
-          assert.strictEqual(outgoing.redirect, "error")
-          assert.isFalse(outgoing.headers.has("cookie"))
-          assert.isFalse(outgoing.headers.has("authorization"))
+        const { fetch: send, requests } = recordingFetch((outgoing) => {
           outgoing.headers.set("host", new URL(app.origin).host)
           if (tamper) outgoing.headers.set("x-envoyos-proof", "x".repeat(43))
           if (!gate) return api.handler(outgoing)
@@ -334,6 +330,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
           gate = undefined
           reached()
           return held.then(() => api.handler(outgoing))
+        })
+        // Resolving a document ends in `Missing` on any failure, so the outbound rules are checked on the records.
+        const sentSafely = () => {
+          assert.isNotEmpty(requests)
+          for (const outgoing of requests.splice(0)) {
+            assert.strictEqual(outgoing.url, app.origin + "/envoyos/document")
+            assert.strictEqual(outgoing.redirect, "error")
+            assert.isFalse(outgoing.headers.has("cookie"))
+            assert.isFalse(outgoing.headers.has("authorization"))
+          }
         }
         // Publishing returns the step that runs after the installed request commits.
         const manage = (payload: Schema.Json) =>
@@ -384,6 +390,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         tamper = true
         yield* publish({ expiresAt }).pipe(expectFailure({ _tag: "Missing" }))
         tamper = false
+        sentSafely()
         yield* publish({ expiresAt }, view("Wrong").revision).pipe(expectFailure({ _tag: "Conflict" }))
         yield* publish({ expiresAt, actions: ["comment"] }).pipe(expectFailure({ _tag: "Invalid" }))
         const pinned = yield* publish({ expiresAt })
@@ -474,6 +481,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const [expired] = yield* db.select().from(shares).where(eq(shares.id, pinned.id))
         assert.isNull(expired.snapshot)
         assert.isEmpty(yield* db.select().from(shareUploads).where(eq(shareUploads.shareId, live.id)))
+        sentSafely()
       }).pipe(Effect.provide(Layer.merge(runtime, noVault)), Effect.scoped, TestClock.withLive)
     }))
 })

@@ -13,6 +13,8 @@ import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "eff
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { recordingFetch } from "../fixtures/Fetch.ts"
+
 const token = randomUUID()
 
 const account = randomUUID().replaceAll("-", "")
@@ -193,11 +195,15 @@ layer(receiver)("Model adapters", (it) => {
   it.effect("probes the authenticated model inventory without forwarding redirects or returning provider metadata", () =>
     Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-      const forward: typeof fetch = (url, init) => {
-        const original = new URL(String(url))
-        assert.strictEqual(init?.redirect, "manual")
-        return fetch(origin + "/" + original.hostname + original.pathname, init)
-      }
+      const { fetch: forward, requests } = recordingFetch((request) => {
+        const original = new URL(request.url)
+        // The inventory probes are bodiless GETs.
+        return fetch(origin + "/" + original.hostname + original.pathname, {
+          method: request.method,
+          headers: request.headers,
+          redirect: request.redirect
+        })
+      })
       const names = yield* discover("anthropic", Redacted.make(token)).pipe(
         Effect.provideService(FetchHttpClient.Fetch, forward)
       )
@@ -208,6 +214,8 @@ layer(receiver)("Model adapters", (it) => {
         discover("openrouter", Redacted.make(token)).pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
       )
       assert.strictEqual(denied.reason, "Unavailable")
+      assert.isNotEmpty(requests)
+      assert.deepStrictEqual(requests.filter((request) => request.redirect !== "manual"), [])
     }).pipe(Effect.provide([FetchHttpClient.layer, AIConfig.layer])))
 
   it.effect("uses provider-specific paths and credentials, including private inference without an API key", () =>

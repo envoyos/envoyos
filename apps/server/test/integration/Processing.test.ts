@@ -13,24 +13,27 @@ import { publicAsset } from "../../src/modules/processing/Delivery.ts"
 import { preview, scan } from "../../src/modules/processing/Files.ts"
 import { geocode } from "../../src/modules/processing/Geocoding.ts"
 import { local } from "../../src/modules/processing/Transport.ts"
+import { recordingFetch } from "../fixtures/Fetch.ts"
 
 const settings = (values: Record<string, string>) =>
   ProcessingSettings.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values))))
 
 it.effect("requires positive scanner clearance and never follows a redirect with file bytes", () =>
   Effect.gen(function*() {
-    const check = (body: unknown) =>
-      scan(Buffer.from("sample")).pipe(
-        Effect.provideService(FetchHttpClient.Fetch, (url, init) => {
-          assert.strictEqual(String(url), "https://worker.example/scan")
-          assert.strictEqual(init?.redirect, "error")
-          return Promise.resolve(Response.json(body))
-        })
-      )
+    let body: unknown
+    const { fetch, requests } = recordingFetch(() => Response.json(body))
+    const check = (answer: unknown) => {
+      body = answer
+      return scan(Buffer.from("sample")).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
+    }
 
     yield* check({ clean: true })
     assert.strictEqual((yield* Effect.flip(check({ clean: false }))).reason, "Infected")
     assert.strictEqual((yield* Effect.flip(check({ status: "ok" }))).reason, "Unavailable")
+    assert.deepStrictEqual(
+      requests.map((request) => [request.url, request.redirect]),
+      Array.from({ length: 3 }, () => ["https://worker.example/scan", "error"])
+    )
   }).pipe(Effect.provide([
     NodeServices.layer,
     FetchHttpClient.layer,

@@ -2,9 +2,18 @@ import { assert, it } from "@effect/vitest"
 import { Command } from "@envoyos/sdk/Jobs"
 import { ConfigProvider, Effect } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 
+import { migration } from "../src/Outbox.ts"
 import { sender } from "../src/Worker.ts"
+
+// Apps record this migration's digest, so a changed text makes every existing app database diverge.
+it("keeps the outbox migration text frozen", () => {
+  assert.strictEqual(
+    createHash("sha256").update(migration).digest("hex"),
+    "a0e0213d3d7b654df156fe9e44ddea61c3938eb7c679fea5988579150c3fe9ca"
+  )
+})
 
 it.effect("binds delivery to one installation and distinguishes retryable failures from rejected intents", () =>
   Effect.gen(function*() {

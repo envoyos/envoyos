@@ -10,6 +10,10 @@ import { SqlClient } from "effect/sql"
 
 /**
  * Append once to the application's migration history. No Core connection is required.
+ *
+ * Frozen: apps concatenate this text into their first migration, and their databases record its digest. Any edit,
+ * even to whitespace, makes every existing app database `Divergent`. Ship a later outbox change as a new exported step
+ * that apps append to their history.
  * @stability unstable
  * @category migrations
  * @since 0.0.1

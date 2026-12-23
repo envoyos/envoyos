@@ -46,7 +46,7 @@ export function TraceFilters({ view, traces, update }: {
           all="All traces"
           value={Object.keys(modes).filter((key) => view.mode.includes(key))}
           options={Object.entries(modes).map(([value, label]) => ({ value, label }))}
-          onValueChange={(values) => update("mode", values.join(","))}
+          onValueChange={(values) => update("mode", Object.keys(modes).filter((key) => values.includes(key)).join(","))}
         />
       )}
     </>

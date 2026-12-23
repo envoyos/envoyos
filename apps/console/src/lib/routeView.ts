@@ -65,7 +65,6 @@ export function parseRoute(current: string, page: Page) {
   const id = record
     ? Option.getOrElse(decodeRecord(record), () => record)
     : params.get("id") || ""
-  const mode = params.get("mode")
   const apps = [...new Set(params.get("app")?.split(","))]
   const trace = params.get("trace")
   const level = params.get("level") ?? (trace || record || id ? undefined : installation?.defaults?.logLevel)
@@ -88,8 +87,20 @@ export function parseRoute(current: string, page: Page) {
         )
       ? { app: apps.join(",") }
       : {}),
-    mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"
+    mode: traceMode(params.get("mode"))
   }
 
   return { url, params, page, name: definition.label, view }
+}
+
+/**
+ * The trace mode of a `mode` parameter, read as a set so `failures,slow` and `slow,failures` mean the same.
+ * @internal
+ */
+export function traceMode(value: string | null): View["mode"] {
+  const parts = new Set(value?.split(","))
+  const slow = parts.delete("slow")
+  const failures = parts.delete("failures")
+  if (parts.size > 0) return "all"
+  return slow && failures ? "slow,failures" : slow ? "slow" : failures ? "failures" : "all"
 }

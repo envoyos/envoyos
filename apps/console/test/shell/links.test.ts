@@ -2,7 +2,7 @@
 import { assert, describe, it } from "@effect/vitest"
 
 import { linksFor } from "../../src/features/shell/model/links.ts"
-import type { View } from "../../src/lib/routeView.ts"
+import { traceMode, type View } from "../../src/lib/routeView.ts"
 
 const view = (fields: Partial<View> & Pick<View, "page">): View => ({
   since: "1h",
@@ -44,5 +44,15 @@ describe("linksFor", () => {
   it("keeps the unread folder when paging the inbox", () => {
     const href = linksFor(view({ page: "inbox", inbox: "unread", before: "c1" }), new URLSearchParams(), "demo")
     assert.strictEqual(href("inbox"), "/inbox?since=1h&preview=demo&before=c1&folder=unread")
+  })
+})
+
+describe("traceMode", () => {
+  it("reads the trace mode as a set, in any order", () => {
+    assert.strictEqual(traceMode("failures,slow"), "slow,failures")
+    assert.strictEqual(traceMode("slow,failures"), "slow,failures")
+    assert.strictEqual(traceMode("failures"), "failures")
+    assert.strictEqual(traceMode("slow,other"), "all")
+    assert.strictEqual(traceMode(null), "all")
   })
 })

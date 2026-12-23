@@ -11,6 +11,7 @@ import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
 import { rulesFor, save } from "@envoyos/notifications/Preferences"
+import { TelegramConfig } from "@envoyos/notifications/telegram/TelegramConfig"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
@@ -66,6 +67,21 @@ export const notifications = (apps: ReadonlyArray<string>) => {
         return yield* save(tx, id, payload)
       })),
       channels: () => owner(Channels.list),
+      // A channel kind without server settings accepts registrations, but every send to it fails.
+      configured: () =>
+        owner(() =>
+          Effect.gen(function*() {
+            const { email, sms, push } = yield* NotificationsConfig
+            const { token } = yield* TelegramConfig
+
+            return {
+              email: email !== undefined && email.provider !== "off",
+              sms: sms !== undefined,
+              push: push !== undefined,
+              telegram: token !== undefined
+            }
+          })
+        ),
       telegramCheck: () =>
         owner((id) =>
           Effect.gen(function*() {

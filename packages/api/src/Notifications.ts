@@ -115,6 +115,15 @@ export const notifications = HttpApiGroup.make("notifications").add(
     OpenApi.Summary,
     "List delivery channels"
   ),
+  HttpApiEndpoint.get("configured", "/system/notifications/configured", {
+    error,
+    success: Schema.Struct({
+      email: Schema.Boolean,
+      sms: Schema.Boolean,
+      push: Schema.Boolean,
+      telegram: Schema.Boolean
+    })
+  }).annotate(OpenApi.Summary, "List the channel kinds this server can send"),
   HttpApiEndpoint.post("telegramCheck", "/system/notifications/telegram/check", {
     error,
     success: Schema.Struct({

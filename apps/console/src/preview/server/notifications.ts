@@ -38,6 +38,8 @@ export const notificationsFixtures = {
     // Domain A: platform, settings and overview
     preferences: (world) => world.settings.preferences,
     channels: (world) => world.settings.channels,
+    // The preview simulates every channel kind, so each reads as set up.
+    configured: () => ({ email: true, sms: true, push: true, telegram: true }),
     telegramCheck: (world) => ({ state: world.settings.telegram, checkedAt: world.now }),
 
     // Domain B: execution, activity, access and data
@@ -71,6 +73,7 @@ export const notificationsGroup = HttpApiBuilder.group(EnvoyosApi, "notification
       return payload
     }),
     channels: () => Effect.map(world, notificationsFixtures.notifications.channels),
+    configured: () => Effect.map(world, notificationsFixtures.notifications.configured),
     telegramCheck: () => Effect.map(world, notificationsFixtures.notifications.telegramCheck),
     telegramInvite: Effect.fnUntraced(function*() {
       const { now, settings } = yield* world

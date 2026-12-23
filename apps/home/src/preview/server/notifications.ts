@@ -42,6 +42,7 @@ const channels = HttpApiBuilder.group(HomeApi, "notifications", (handlers) =>
     readAll: () => unsimulated("notifications", "readAll"),
     preferences: () => unsimulated("notifications", "preferences"),
     save: () => unsimulated("notifications", "save"),
+    configured: () => unsimulated("notifications", "configured"),
     telegramCheck: () => unsimulated("notifications", "telegramCheck"),
     telegramInvite: () => unsimulated("notifications", "telegramInvite"),
     register: () => unsimulated("notifications", "register"),

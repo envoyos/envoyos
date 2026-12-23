@@ -94,7 +94,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) =
           )
         )
         const listed = yield* client.execute(HttpClientRequest.get("/system/notifications/channels", { headers }))
+        const configured = yield* client.execute(HttpClientRequest.get("/system/notifications/configured", { headers }))
 
+        // The receiver sets up Resend email, Telegram and web push, and no SMS provider.
+        assert.deepStrictEqual(yield* configured.json, { email: true, sms: false, push: true, telegram: true })
         // The receiver's VAPID public key: an uncompressed P-256 point in base64url.
         assert.match(JSON.stringify(yield* key.json), /^\{"publicKey":"[A-Za-z0-9_-]{87}"\}$/)
         assert.containsSubset(yield* registered.json, { verification: "verified" })

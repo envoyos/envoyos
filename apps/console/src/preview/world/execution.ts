@@ -102,6 +102,8 @@ export interface ExecutionSlice {
   readonly subscribers: ReadonlyArray<Subscriber>
   readonly decisions: ReadonlyArray<Served<"events", "audit">[number]>
   readonly automations: Served<"events", "rules">
+  /** The retry each `run:key` pair made, so a repeated key returns the same run. */
+  readonly retries: Readonly<Record<string, string>>
 }
 
 const second = 1_000
@@ -642,6 +644,7 @@ export const execution = (cast: Cast, now: number): ExecutionSlice => {
       retries: 5
     })),
     decisions: [],
-    automations: automationInventory(cast, now)
+    automations: automationInventory(cast, now),
+    retries: {}
   }
 }

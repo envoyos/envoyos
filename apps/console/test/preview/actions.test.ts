@@ -97,7 +97,7 @@ const entries: ReadonlyArray<Store.Entry> = [
   Execution.approveRun(previewId("approval", 0), digest(run(3))),
   Execution.setRunStatus(run(2), "failed"),
   Execution.advanceRun(run(0)),
-  Execution.retryRun(run(1)),
+  Execution.retryRun(run(1), "replay-1"),
   Execution.cancelRun(run(5)),
   Execution.resolveJournal(run(4), 1, "retry"),
   Execution.setRunStatus(run(6), "waiting_signal"),

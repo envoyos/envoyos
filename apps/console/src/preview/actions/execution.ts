@@ -7,7 +7,7 @@
  */
 import * as Store from "@envoyos/preview/Store"
 import type { Change as RuleChange, ChangeResult } from "@envoyos/protocol/Automation"
-import { Conflict, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
@@ -128,16 +128,19 @@ export const advanceRun = Store.defineAction(
 )
 
 /**
- * Retry a run that stopped: a new run of the same job, whose parent is the old one. Console opens the new run.
+ * Retry a run that failed, was cancelled or timed out: a new run of the same job, whose parent is the old one. A
+ * journaled run reconciles instead. The same `key` returns the retry it already made, as production's replay key
+ * does, so a double click makes one run. Console opens the new run.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
 export const retryRun = Store.defineAction(
   "execution.retry",
-  (world: World, id: string) =>
+  (world: World, id: string, key: string) =>
     Result.flatMap(find(world.execution.runs, (run) => run.id === id), (run) => {
-      if (!finished(run.status) || run.status === "completed") return Result.fail(new Conflict({}))
+      if (run.journaled || !finished(run.status) || run.status === "completed") return Result.fail(new Conflict({}))
+      if (world.execution.retries[id + ":" + key]) return Store.change(world)
 
       const retry = makeRun({
         id: nextRunId(world),
@@ -151,14 +154,18 @@ export const retryRun = Store.defineAction(
       })
 
       return Store.change(
-        withExecution(world, { runs: [retry, ...world.execution.runs] }),
+        withExecution(world, {
+          runs: [retry, ...world.execution.runs],
+          retries: { ...world.execution.retries, [id + ":" + key]: retry.id }
+        }),
         { resource: "run", id: retry.id, name: "workflow.run.created" }
       )
     })
 )
 
 /**
- * Cancel a run that has not finished.
+ * Cancel a run. A finished or cancelling run comes back unchanged, a running one asks its worker to stop and shows
+ * `cancelling`, and a reconciling one must be resolved first, so it fails `Conflict`. Any other run is cancelled.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -167,9 +174,12 @@ export const cancelRun = Store.defineAction(
   "execution.cancel",
   (world: World, id: string) =>
     Result.flatMap(find(world.execution.runs, (run) => run.id === id), (run) => {
-      if (finished(run.status)) return Result.fail(new Conflict({}))
+      if (finished(run.status) || run.status === "cancelling") return Store.change(world)
+      if (run.status === "reconciling") return Result.fail(new Conflict({}))
 
-      const next = settle(run, "cancelled", world.now)
+      const next = run.status === "running"
+        ? { ...run, status: "cancelling" as const, updated: world.now, sequence: run.sequence + 1 }
+        : settle(run, "cancelled", world.now)
 
       return Store.change(setRun(world, next), runEvent(next))
     })
@@ -199,7 +209,9 @@ export const resolveJournal = Store.defineAction(
 )
 
 /**
- * Send a waiting run its signal. `continue` and `confirmed` resume it; `absent` fails it.
+ * Send a run its signal for the generation the owner saw. `continue` resumes a run waiting for a signal. `confirmed`
+ * and `absent` settle a reconciling run's uncertain outcome: `confirmed` completes it, and `absent` sends it again
+ * with the next generation, cancels it when the owner had asked to, or times it out past its deadline.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -208,37 +220,53 @@ export const signalRun = Store.defineAction(
   "execution.signal",
   (world: World, id: string, generation: number, kind: "continue" | "confirmed" | "absent") =>
     Result.flatMap(find(world.execution.runs, (run) => run.id === id), (run) => {
-      if (run.status !== "waiting_signal" || run.generation !== generation) return Result.fail(new Conflict({}))
+      const waiting = kind === "continue" ? "waiting_signal" : "reconciling"
+      if (run.status !== waiting || run.generation !== generation) return Result.fail(new Conflict({}))
 
-      const next = settle(run, kind === "absent" ? "failed" : "running", world.now, "The awaited record was absent.")
+      const next: Run = kind === "confirmed"
+        ? { ...settle(run, "completed", world.now), output: { confirmed: true } }
+        : kind === "absent" && run.failure === "CancelRequested"
+        ? settle(run, "cancelled", world.now)
+        : kind === "absent" && world.now >= run.deadline
+        ? settle(run, "timed_out", world.now)
+        : { ...settle(run, "queued", world.now), generation: run.generation + 1 }
 
       return Store.change(setRun(world, next), runEvent(next))
     })
 )
 
-type Outcome = Result.Result<Store.Change<World>, Conflict | Missing>
+type Outcome = Result.Result<Store.Change<World>, Conflict | Forbidden | Missing>
 
+// As production: a digest other than the reviewed one is `Forbidden`, the same decision again succeeds unchanged, and
+// a settled, expired or no longer waiting approval is a `Conflict`.
 const decide = (world: World, id: string, digest: string, decision: "approved" | "rejected"): Outcome =>
-  Result.flatMap(find(world.execution.approvals, (approval) => approval.id === id), (approval): Outcome => {
-    if (approval.digest !== digest || approval.decision !== null || approval.expires <= world.now) {
-      return Result.fail(new Conflict({}))
-    }
+  Result.flatMap(
+    find(world.execution.approvals, (approval) => approval.id === id),
+    (approval): Outcome =>
+      Result.flatMap(find(world.execution.runs, (run) => run.id === approval.run), (run): Outcome => {
+        if (approval.digest !== digest) return Result.fail(new Forbidden({}))
+        if (approval.decision === decision) return Store.change(world)
+        if (approval.decision !== null || run.status !== "waiting_approval" || approval.expires <= world.now) {
+          return Result.fail(new Conflict({}))
+        }
 
-    return Result.flatMap(find(world.execution.runs, (run) => run.id === approval.run), (run) => {
-      const next = settle(run, decision === "approved" ? "queued" : "cancelled", world.now)
+        const next = decision === "approved"
+          ? { ...settle(run, "queued", world.now), generation: run.generation + 1 }
+          : { ...settle(run, "cancelled", world.now), failure: "Rejected" }
 
-      return Store.change(
-        withExecution(setRun(world, next), {
-          approvals: replace(world.execution.approvals, (each) => each.id === id, () => ({ ...approval, decision }))
-        }),
-        { resource: "approval", id, name: "workflow.approval.resolved" },
-        runEvent(next)
-      )
-    })
-  })
+        return Store.change(
+          withExecution(setRun(world, next), {
+            approvals: replace(world.execution.approvals, (each) => each.id === id, () => ({ ...approval, decision }))
+          }),
+          { resource: "approval", id, name: "workflow.approval.resolved" },
+          runEvent(next)
+        )
+      })
+  )
 
 /**
- * Approve a waiting run with the digest the owner reviewed. A stale digest or a settled approval fails `Conflict`.
+ * Approve a waiting run with the digest the owner reviewed. Another digest fails `Forbidden`, and a settled, expired
+ * or no longer waiting approval fails `Conflict`.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -619,11 +647,16 @@ type Inventory = ExecutionSlice["automations"]
 
 const activeStates = new Set(["approval", "running", "queued", "waiting"])
 
+// Production's checks, one for one: a save or pause names the revision it read and fails `Conflict` otherwise, a
+// start needs an unpaused rule and a matching event of its source, and a decision or replay needs the run's rule
+// unpaused at the run's revision.
 const rehearse = (
-  inventory: Inventory,
-  change: typeof RuleChange.Type,
-  now: number
+  world: World,
+  change: typeof RuleChange.Type
 ): Result.Result<{ readonly inventory: Inventory; readonly result: typeof ChangeResult.Type }, Conflict | Missing> => {
+  const inventory = world.execution.automations
+  const now = world.now
+
   switch (change._tag) {
     case "preview":
       return Result.succeed({
@@ -636,8 +669,7 @@ const rehearse = (
       })
     case "save": {
       const current = inventory.definitions.find((rule) => rule.id === change.id)
-      if (change.id !== undefined && current === undefined) return Result.fail(new Missing({}))
-      if (current !== undefined && current.revision !== change.revision) return Result.fail(new Conflict({}))
+      if (change.id !== undefined && current?.revision !== change.revision) return Result.fail(new Conflict({}))
 
       const id = change.id ?? previewId("rule", inventory.definitions.length + 1)
 
@@ -645,7 +677,12 @@ const rehearse = (
         inventory: {
           ...inventory,
           definitions: [
-            { id, definition: change.definition, revision: (current?.revision ?? 0) + 1, paused: false },
+            {
+              id,
+              definition: change.definition,
+              revision: (current?.revision ?? 0) + 1,
+              paused: current?.paused ?? false
+            },
             ...inventory.definitions.filter((rule) => rule.id !== id)
           ],
           recent: inventory.recent.map((run) =>
@@ -657,22 +694,29 @@ const rehearse = (
     }
     case "pause": {
       const current = inventory.definitions.find((rule) => rule.id === change.id)
-      if (current === undefined) return Result.fail(new Missing({}))
-      if (current.revision !== change.revision) return Result.fail(new Conflict({}))
+      if (current?.revision !== change.revision) return Result.fail(new Conflict({}))
 
       return Result.succeed({
         inventory: {
           ...inventory,
           definitions: inventory.definitions.map((rule) =>
-            rule.id === change.id ? { ...rule, paused: change.paused, revision: rule.revision + 1 } : rule
+            rule.id === change.id ? { ...rule, paused: change.paused } : rule
           )
         },
         result: { id: change.id }
       })
     }
     case "start": {
-      const rule = inventory.definitions.find((each) => each.id === change.id)
-      if (rule === undefined) return Result.fail(new Missing({}))
+      const rule = inventory.definitions.find((each) => each.id === change.id && !each.paused)
+      const source = world.cast.platform.apps.find((app) => app.slug === rule?.definition.source)
+      const event = world.execution.events.find((each) =>
+        each.id === change.event && each.app === source?.id && each.name === rule?.definition.topic &&
+        each.version === rule?.definition.version
+      )
+      if (rule === undefined || event === undefined) return Result.fail(new Missing({}))
+      if (inventory.recent.some((run) => run.rule === rule.id && run.event === event.id)) {
+        return Result.fail(new Conflict({}))
+      }
 
       const id = previewId("automationRun", inventory.recent.length)
 
@@ -698,17 +742,33 @@ const rehearse = (
     }
     case "decide":
     case "replay": {
-      if (!inventory.recent.some((run) => run.id === change.id)) return Result.fail(new Missing({}))
+      const run = inventory.recent.find((each) => each.id === change.id)
+      const rule = inventory.definitions.find((each) => each.id === run?.rule)
+      if (run === undefined || rule === undefined || rule.paused || rule.revision !== run.revision) {
+        return Result.fail(new Missing({}))
+      }
 
-      const state = change._tag === "decide" && !change.approve ? "rejected" : "queued"
+      if (change._tag === "decide") {
+        const step = rule.definition.steps[run.step]
+        if (run.state !== "approval" || run.due <= now || step?._tag !== "approval" || change.step !== run.step) {
+          return Result.fail(new Conflict({}))
+        }
+      } else if (run.state !== "failed" || run.history.length >= 64) {
+        return Result.fail(new Conflict({}))
+      }
+
+      const outcome = change._tag === "replay" ? "replayed" : change.approve ? "approved" : "rejected"
+      const next = change._tag === "replay"
+        ? { ...run, state: "queued", due: now }
+        : { ...run, state: change.approve ? "queued" : "rejected", due: now, step: run.step + 1 }
 
       return Result.succeed({
         inventory: {
           ...inventory,
-          recent: inventory.recent.map((run) =>
-            run.id === change.id
-              ? { ...run, state, history: [...run.history, { step: run.step, at: now, outcome: state }] }
-              : run
+          recent: inventory.recent.map((each) =>
+            each.id === change.id
+              ? { ...next, history: [...run.history, { step: run.step, at: now, outcome }] }
+              : each
           )
         },
         result: { id: change.id }
@@ -725,7 +785,7 @@ const rehearse = (
  * @since 0.0.1
  */
 export const ruleResult = (world: World, change: typeof RuleChange.Type) =>
-  Result.map(rehearse(world.execution.automations, change, world.now), ({ result }) => result)
+  Result.map(rehearse(world, change), ({ result }) => result)
 
 /**
  * Save, preview, pause, start, decide or replay an automation rule. A dry run changes nothing.
@@ -737,7 +797,7 @@ export const changeRule = Store.defineAction(
   "execution.changeRule",
   (world: World, change: typeof RuleChange.Type) =>
     Result.flatMap(
-      rehearse(world.execution.automations, change, world.now),
+      rehearse(world, change),
       ({ inventory }) => Store.change(withExecution(world, { automations: inventory }))
     )
 )

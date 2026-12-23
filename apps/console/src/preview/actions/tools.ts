@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import { Conflict, Invalid, Missing, Reauthorize } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Missing, Reauthorize } from "@envoyos/sdk/Errors"
 import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
@@ -76,8 +76,10 @@ const setReceipt = (world: World, id: string, change: (receipt: Execution) => Ex
   )
 
 /**
- * Decide a pending request: approve or reject it, or settle an unknown outcome as `confirmed` or `absent`. A digest
- * the owner did not review, or a request no longer waiting, fails `Conflict`.
+ * Decide a request as production does. `approve` and `reject` apply to a pending request within 15 minutes of its
+ * start; `confirmed` and `absent` settle an unknown outcome. `confirmed` completes it, and `absent` approves it again,
+ * so the write is sent once more from its sealed request. An unknown request or a digest the owner did not review fails
+ * `Forbidden`, and any other state `Conflict`.
  * @stability unstable
  * @category actions
  * @since 0.0.1
@@ -89,19 +91,21 @@ export const decideTool = Store.defineAction(
     id: string,
     digest: string,
     action: "approve" | "reject" | "confirmed" | "absent"
-  ): Outcome<Missing | Conflict> => {
+  ): Outcome<Forbidden | Conflict> => {
     const receipt = world.connections.executions.find((item) => item.id === id)
-    if (!receipt) return Result.fail(new Missing({}))
-    if (receipt.digest !== digest || (receipt.state !== "pending" && receipt.state !== "unknown")) {
-      return Result.fail(new Conflict({}))
-    }
-    const state = { approve: "approved", reject: "rejected", confirmed: "completed", absent: "failed" }[action]
+    if (!receipt || receipt.digest !== digest) return Result.fail(new Forbidden({}))
+
+    const reconcile = action === "confirmed" || action === "absent"
+    if (receipt.state !== (reconcile ? "unknown" : "pending")) return Result.fail(new Conflict({}))
+    if (!reconcile && receipt.started + 15 * 60_000 <= world.now) return Result.fail(new Conflict({}))
+
+    const state = action === "confirmed" ? "completed" : action === "reject" ? "rejected" : "approved"
 
     return setReceipt(world, id, (item) => ({
       ...item,
       state,
-      reason: action === "reject" ? "Rejected by the owner" : action === "absent" ? "Not delivered" : null,
-      approvedBy: action === "approve" ? world.cast.owner.id as Execution["approvedBy"] : item.approvedBy,
+      reason: action === "reject" ? "Rejected by the owner" : null,
+      approvedBy: world.cast.owner.id as Execution["approvedBy"],
       updated: world.now
     }), "integration." + state)
   }

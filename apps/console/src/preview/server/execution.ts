@@ -111,11 +111,11 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
     cancel: Effect.fnUntraced(function*({ params }) {
       return yield* runOf(params.id, yield* Store.act(cancelRun, params.id))
     }),
-    // The retry is a new run, newest first, so Console opens it.
-    retry: Effect.fnUntraced(function*({ params }) {
-      const next = yield* Store.act(retryRun, params.id)
+    // Console opens the retry the key names, new or made by an earlier attempt with the same key.
+    retry: Effect.fnUntraced(function*({ params, payload }) {
+      const next = yield* Store.act(retryRun, params.id, payload.key)
 
-      return next.execution.runs[0]
+      return yield* runOf(yield* written(next.execution.retries[params.id + ":" + payload.key]), next)
     }),
     signal: Effect.fnUntraced(function*({ params, payload }) {
       return yield* runOf(params.id, yield* Store.act(signalRun, params.id, payload.generation, payload.kind))

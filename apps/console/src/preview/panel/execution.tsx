@@ -69,7 +69,7 @@ function Runs({ world }: { readonly world: World }) {
           <ButtonRow>
             <Act entry={setRunStatus(run.id, status)}>Apply state</Act>
             <Act entry={advanceRun(run.id)}>Advance</Act>
-            <Act entry={retryRun(run.id)}>Retry</Act>
+            <Act entry={retryRun(run.id, "panel-" + world.execution.runs.length)}>Retry</Act>
             <Act entry={resolveJournal(run.id, run.generation, "retry")}>Replay from the journal</Act>
             <Act entry={cancelRun(run.id)} tone="danger">Cancel</Act>
           </ButtonRow>

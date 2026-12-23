@@ -5,12 +5,12 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { access } from "@envoyos/identity/access/index"
-import { guests } from "@envoyos/identity/access/Schema"
+import { devices, guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events, families } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
-import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq, like, sql } from "drizzle-orm"
+import { DeviceId, GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { and, eq, inArray, like, sql } from "drizzle-orm"
 import { Deferred, Effect, Fiber, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -224,6 +224,31 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
 
         assert.lengthOf(delays.filter((seconds) => seconds === 0), 5)
         assert.lengthOf(buckets, 1)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("lets the client collect a pairing approved at the deadline and prunes one never collected", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const run = command(db)
+        const reader = { kind: "agent", label: "late", app: "alpha", actions: ["read"] }
+        const late = yield* run(undefined, "pair", reader).pipe(Effect.flatMap(paired))
+        const ghost = yield* run(undefined, "pair", reader).pipe(Effect.flatMap(paired))
+
+        yield* run(owner, "approve", late, 599_000)
+        yield* run(owner, "approve", ghost, 599_000)
+
+        assert.containsSubset(yield* run(undefined, "poll", late, 601_000), { status: "approved" })
+
+        yield* run(undefined, "pair", reader, 900_000)
+        const left = yield* db.select({ id: devices.id }).from(devices).where(
+          inArray(devices.id, [DeviceId.make(late.id), DeviceId.make(ghost.id)])
+        )
+
+        assert.deepStrictEqual(left.map(({ id }) => id), [late.id])
       }).pipe(Effect.provide(runtime))
     }))
 

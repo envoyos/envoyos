@@ -106,7 +106,8 @@ export const pair = Effect.fnUntraced(function*(input: unknown) {
   const poll = opaqueToken()
   const pairUntil = now + 600_000
 
-  yield* tx.delete(devices).where(and(isNull(devices.owner), lt(devices.pairUntil, now)))
+  // A pairing whose window closed before the client collected a token never becomes a client, approved or not.
+  yield* tx.delete(devices).where(and(isNull(devices.expires), lt(devices.pairUntil, now)))
   yield* tx.insert(devices).values({
     id,
     label: input.label,
@@ -123,6 +124,8 @@ export const pair = Effect.fnUntraced(function*(input: unknown) {
 
   return { id, code, poll, pairUntil }
 })
+
+const collectionGrace = 120_000
 
 /**
  * Returns `pending` until the owner approves, then issues the client's 30-day token once. Polls faster than every
@@ -194,7 +197,8 @@ export const listDevices = Effect.fnUntraced(function*() {
 
 /**
  * Shows a pending pairing to the fresh owner and, with `approve`, binds it to them so the client's next poll
- * receives a token. An installed app's request carries the app's name and the labels of the scopes it asks for.
+ * receives a token within the pairing window or two minutes after approval, whichever ends later. An installed app's
+ * request carries the app's name and the labels of the scopes it asks for.
  * Fails with `Missing` for an unknown, expired or foreign code, and for an app that no longer offers those scopes.
  *
  * @stability unstable
@@ -222,7 +226,12 @@ export const reviewPairing = Effect.fnUntraced(function*(input: unknown, approve
   if (!request || !admitted(request, context)) return yield* new Missing()
 
   if (approve) {
-    yield* tx.update(devices).set({ owner: actor.id, codeDigest: null }).where(eq(devices.id, request.id))
+    // The client polls every 5 seconds at most, so an approval near the deadline leaves it time to collect.
+    yield* tx.update(devices).set({
+      owner: actor.id,
+      codeDigest: null,
+      pairUntil: Math.max(request.pairUntil, now + collectionGrace)
+    }).where(eq(devices.id, request.id))
     yield* audit("device.approve", request.id)
   }
 

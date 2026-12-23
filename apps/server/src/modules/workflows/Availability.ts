@@ -134,8 +134,9 @@ export const workerDispatch = (options?: {
         // Keep a quarter of the 128 worker requests available for lease and service traffic.
         if (closing || pending >= 96 || group.workers.size >= 4 || (availability && group.workers.has(worker))) return
 
-        // The single-assignment protocol can have several independent slots for one process.
-        const signal = yield* Deferred.make<void>()
+        // Register the group and its slot before anything can yield, so a concurrent first poll of the same app joins
+        // this group instead of replacing it. The single-assignment protocol can have several slots for one process.
+        const signal = Deferred.makeUnsafe<void>()
         const entry: Entry = {
           group,
           key: availability ? worker : crypto.randomUUID(),

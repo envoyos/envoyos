@@ -7,6 +7,7 @@
 import { Exit, Option, Tracer } from "effect"
 
 import { attributes, failureCode, fields, references } from "../Attributes.ts"
+import { background } from "../Background.ts"
 
 const domains: ReadonlySet<string> = new Set([
   "AI",
@@ -134,46 +135,6 @@ const domains: ReadonlySet<string> = new Set([
   "WindowClaims",
   "Workflows",
   "Workspace"
-])
-
-const background: ReadonlySet<string> = new Set([
-  "Workflows.expire",
-  "Workflows.recoverInstalled",
-  "Workflows.recover",
-  "Workflows.sweep",
-  "Workflows.schedules",
-  "Workflows.deliver",
-  "Agents.expire",
-  "Agents.dispatch",
-  "Agents.join",
-  "Agents.claim",
-  "Events.search",
-  "Events.searchRebuild",
-  "Events.live",
-  "Events.webhooks",
-  "Events.inbox",
-  "Events.apps",
-  "Automations.tick",
-  "ToolFlows.tick",
-  "Storage.move",
-  "Search.publish",
-  "Search.embed",
-  "Search.retire",
-  "Schedules.tick",
-  "Workers.recover",
-  "Notifications.poll",
-  "Events.reserve",
-  "Integrations.sync",
-  "Integrations.health",
-  "Integrations.recover",
-  "Notifications.tick",
-  "Webhooks.poll",
-  "Retention.run",
-  "Memory.expire",
-  "Events.observeApplications",
-  "Telemetry.collect",
-  "Recovery.health",
-  "Recovery.reports"
 ])
 
 const visible = (name: string) =>

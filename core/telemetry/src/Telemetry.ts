@@ -9,6 +9,7 @@ import { Console, Effect, Layer, Logger, Metric, Predicate, References, Tracer }
 import { FetchHttpClient } from "effect/http"
 
 import { attributes, failureCode, fields } from "./Attributes.ts"
+import { polls } from "./Background.ts"
 import { delivery } from "./export/Delivery.ts"
 import { createHistory, LocalHistory } from "./Local.ts"
 import { TelemetryConfig } from "./TelemetryConfig.ts"
@@ -19,41 +20,6 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   Predicate.isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value))
 
 const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
-
-const polls = [
-  "Workflows.expire",
-  "Workflows.recoverInstalled",
-  "Workflows.recover",
-  "Workflows.sweep",
-  "Workflows.schedules",
-  "Workflows.deliver",
-  "Agents.expire",
-  "Agents.dispatch",
-  "Agents.join",
-  "Agents.claim",
-  "Events.search",
-  "Events.searchRebuild",
-  "Events.live",
-  "Events.webhooks",
-  "Events.inbox",
-  "Events.apps",
-  "Automations.tick",
-  "ToolFlows.tick",
-  "Storage.move",
-  "Search.publish",
-  "Search.embed",
-  "Search.retire",
-  "Integrations.sync",
-  "Webhooks.poll",
-  "Notifications.poll",
-  "Retention.run",
-  "Memory.expire",
-  "Integrations.recover",
-  "Integrations.health",
-  "Telemetry.collect",
-  "Recovery.health",
-  "Recovery.reports"
-] as const
 
 /**
  * Scheduler task names. They name each task's span and its `<name> failed` log, which may leave the server.
@@ -97,8 +63,56 @@ const messages: ReadonlyMap<string, string> = new Map([
   ["Telegram: polling for updates", "Telegram.poll"],
   ["Telegram polling unavailable", "Telegram.poll"],
   ["Telegram confirmation failed", "Telegram.confirm"],
-  ["Telegram reply failed", "Telegram.reply"]
+  ["Telegram reply failed", "Telegram.reply"],
+  ["Telegram command failed", "Telegram.command"],
+  ["Telegram message failed", "Telegram.message"],
+  ["Telegram response failed", "Telegram.respond"],
+  ["Notification channel is not configured", "Notifications.configure"],
+  ["Telemetry panel unavailable", "Telemetry.panel"],
+  ["Setting override is unreadable", "Settings.read"],
+  ["AI availability check failed", "AI.availability"],
+  ["AI usage settlement failed", "AI.settle"],
+  ["Model price catalog read fell back", "AI.catalog"],
+  ["Brand asset failed", "Branding.asset"],
+  ["Overview source unavailable", "Overview.read"],
+  ["Reference resolution fell back", "References.resolve"],
+  ["Shared document resolution fell back", "Documents.resolve"],
+  ["Restore file check fell back", "Restore.check"],
+  ["Restore file review fell back", "Restore.review"],
+  ["Could not record the cancelled invocation", "Mcp.cancel"],
+  ["MCP admission failed", "Mcp.admit"],
+  ["MCP authorization failed", "Mcp.authorize"],
+  ["MCP content preparation failed", "Mcp.content"],
+  ["MCP session bookkeeping failed", "Mcp.session"],
+  ["MCP token exchange failed", "Mcp.token"],
+  ["Could not release the credential refresh lease", "Integrations.refresh"],
+  ["Sync page failed", "Integrations.sync"],
+  ["Could not release the search delivery lease", "Search.deliver"],
+  ["External search query failed", "Search.query"],
+  ["External search sync failed", "Search.sync"],
+  ["Search command failed", "Search.command"],
+  ["Search embedding unavailable, using lexical search", "Search.embed"],
+  ["Skipped an invalid search record", "Search.record"],
+  ["Skipped an event delivery", "Events.deliver"],
+  ["Native reservation release failed", "Storage.reserve"],
+  ["Storage quota counter drifted", "Storage.quota"],
+  ["Could not write the application wake marker", "Applications.wake"],
+  ["Parked worker claim failed", "Workers.claim"],
+  ["Tool flow step will retry", "ToolFlows.step"],
+  ["admission-unavailable", "admission-unavailable"],
+  ["catalog-read-failure", "catalog-read-failure"],
+  ["deny-audit-failure", "deny-audit-failure"]
 ])
+
+/**
+ * Whether `message` is a registered log message. The logger exports any other message as `runtime`, which drops
+ * its meaning in Console and the collector.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const isLogMessage = (message: string) => messages.has(message)
 
 /**
  * Record route templates and status classes without caller identifiers.

@@ -157,6 +157,7 @@ export declare const Command: Schema.Struct<{
         readonly id: Schema.brand<Schema.String, "RunId">;
         readonly generation: Schema.Int;
         readonly retry: Schema.Boolean;
+        readonly message: Schema.optionalKey<Schema.String>;
     }>]>;
 }>;
 ```
@@ -229,6 +230,12 @@ export declare const Declarations: Schema.$Array<Schema.Struct<{
     readonly optionalCapabilities: Schema.optionalKey<Schema.$Array<Schema.String>>;
     readonly capabilities: Schema.optionalKey<Schema.$Array<Schema.String>>;
 }>>;
+```
+
+## const FailureMessage (unstable)
+
+```ts
+export declare const FailureMessage: Schema.String;
 ```
 
 ## const JobReason (unstable)

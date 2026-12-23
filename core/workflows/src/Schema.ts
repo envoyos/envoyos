@@ -158,7 +158,9 @@ export const runs = workflowSchema.table("runs", {
   sequence: integer().notNull().default(0),
   checkpoint: jsonb(),
   output: jsonb(),
-  failure: text()
+  failure: text(),
+  // The reason an installed job gave for failing on purpose, at most 1 KiB, shown to the caller.
+  failureMessage: text("failure_message")
 }, (r) => [
   unique().on(r.app, r.principal, r.job, r.key),
   index("runs_ready").on(r.status, r.due),

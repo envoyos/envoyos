@@ -33,6 +33,29 @@ export class WorkerError extends Schema.TaggedError<WorkerError>()("WorkerError"
   reason: Schema.Literals(["Configuration", "Denied", "LeaseLost", "Rejected", "Unavailable"])
 }) {}
 
+/**
+ * Fails the run at once, without a retry, and shows `message` to whoever called the job: an MCP client receives it as
+ * a tool error. Core keeps the first 1 KiB of UTF-8. Never put secrets or data the caller may not see in it.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class JobFailed extends Schema.TaggedError<JobFailed>()("JobFailed", { message: Schema.String }) {}
+
+// The first 1 KiB of UTF-8, cut at a code point. Core refuses a longer message.
+const failureMessage = (message: string) => {
+  let bytes = 0
+  let end = 0
+
+  for (const character of message) {
+    bytes += Buffer.byteLength(character)
+    if (bytes > 1024) break
+    end += character.length
+  }
+
+  return message.slice(0, end)
+}
+
 // A conflict means another generation holds the lease. Only a limit or an outage is worth sending again.
 const workerReason = (failure: IssuerFailure): WorkerError["reason"] => {
   switch (failure._tag) {
@@ -346,6 +369,13 @@ export const run = Effect.fn("Worker.run")(function*<E, R>(
 
       const denied = error instanceof AccessDenied || error instanceof StepFailure && error.reason !== "retryable" ||
         (error instanceof WorkerError || error instanceof ServiceError) && error.reason === "Denied"
+
+      if (error instanceof JobFailed) {
+        const message = failureMessage(error.message)
+
+        yield* settle({ _tag: "Fail", id, generation, retry: false, ...message && { message } })
+        return
+      }
 
       yield* settle({ _tag: "Fail", id, generation, retry: !denied })
       return

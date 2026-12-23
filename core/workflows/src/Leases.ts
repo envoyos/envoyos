@@ -309,7 +309,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     yield* validatePayload(definition.output, operation.output)
     yield* finish(tx, row, now, "completed", 0, operation.output)
   } else {
-    yield* finish(tx, row, now, "WorkerFailed", operation.retry ? definition.attempts : 0)
+    yield* finish(tx, row, now, "WorkerFailed", operation.retry ? definition.attempts : 0, undefined, operation.message)
   }
 
   return true

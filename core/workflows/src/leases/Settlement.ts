@@ -14,12 +14,20 @@ import { transition } from "../Transitions.ts"
 
 /**
  * Settles the current attempt. An output completes the run. Otherwise it retries with backoff while attempts and the
- * deadline allow, and fails or times out after that. An external or deduplicated step that already started pauses
+ * deadline allow, and fails or times out after that. A failed run keeps the job's `message` for its caller. An external or deduplicated step that already started pauses
  * the run as uncertain instead.
  * @internal
  */
 export const finish = Effect.fnUntraced(
-  function*(tx: Transaction, row: Run, now: number, reason: string, attemptLimit: number, output?: Schema.Json) {
+  function*(
+    tx: Transaction,
+    row: Run,
+    now: number,
+    reason: string,
+    attemptLimit: number,
+    output?: Schema.Json,
+    message?: string
+  ) {
     const pending = yield* unfinished(tx, row)
     if (pending && output !== undefined) return yield* conflict
     if (pending?.state === "started" && pending.mode === "external") {
@@ -55,10 +63,10 @@ export const finish = Effect.fnUntraced(
     yield* transition(tx, row, "worker", reason, {
       status,
       ...(status === "completed"
-        ? { output, progress: 100, failure: null }
+        ? { output, progress: 100, failure: null, failureMessage: null }
         : status === "cancelled"
-        ? { failure: null }
-        : { failure: reason, failures }),
+        ? { failure: null, failureMessage: null }
+        : { failure: reason, failureMessage: status === "failed" ? message ?? null : null, failures }),
       ...(status === "retrying" && { generation: row.generation + 1, due: retryAt })
     })
   }

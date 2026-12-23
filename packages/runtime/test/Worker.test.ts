@@ -7,7 +7,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { InstalledSession } from "../src/Installed.ts"
-import { run, service, WorkerError } from "../src/Worker.ts"
+import { JobFailed, run, service, WorkerError } from "../src/Worker.ts"
 
 it.effect("interrupts a lost lease and continues its trace on a new generation", () =>
   Effect.gen(function*() {
@@ -556,4 +556,90 @@ it.effect("backs off and claims again after a malformed claim reply", () =>
 
     assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
     assert.deepStrictEqual(operations, ["Claim", "Claim", "Claim"])
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("fails a run without a retry and sends the first 1 KiB of the job's reason", () =>
+  Effect.gen(function*() {
+    const id = RunId.make(randomUUID())
+    const installation = randomUUID()
+    const failures: Array<typeof Command.Type["operation"]> = []
+    let claims = 0
+    const job = make({
+      name: "note.find",
+      version: 1,
+      timeout: 60000,
+      attempts: 3,
+      concurrency: 1,
+      input: Schema.String,
+      output: Schema.String
+    })
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/installed/worker",
+        Effect.gen(function*() {
+          const { operation } = yield* HttpServerRequest.schemaBodyJson(Command)
+
+          if (operation._tag === "Fail") failures.push(operation)
+          if (operation._tag !== "Claim") return HttpServerResponse.jsonUnsafe(true)
+          if (claims++ > 0) return HttpServerResponse.empty({ status: 403 })
+
+          return HttpServerResponse.jsonUnsafe({
+            generation: 1,
+            assignments: [{
+              id,
+              owner: randomUUID(),
+              installation,
+              installationRevision: 1,
+              restoreGeneration: 1,
+              inputDigest: "input",
+              operationKey: "key",
+              traceId: null,
+              parentSpanId: null,
+              job: job.name,
+              version: 1,
+              generation: 1,
+              input: "Plan",
+              deadline: 600000
+            }]
+          })
+        }).pipe(Effect.orDie)
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    // Two bytes per character, so 600 of them exceed the limit and the cut keeps 512 whole characters.
+    const reason = "é".repeat(600)
+    const worker = yield* run(
+      {
+        id: "notes",
+        version: "1.0.0",
+        format: 1,
+        profile: "background",
+        name: "Notes",
+        description: "Test",
+        jobs: [job],
+        capabilities: { required: ["jobs.run"], optional: [] }
+      },
+      { [job.name]: () => Effect.fail(new JobFailed({ message: reason })) },
+      1
+    ).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: randomUUID(),
+        ENVOYOS_ISSUER: "https://api.example.org"
+      }))),
+      Effect.flip,
+      Effect.forkChild
+    )
+
+    while (worker.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("1 second")
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+    }
+
+    assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
+    assert.deepStrictEqual(failures, [{ _tag: "Fail", id, generation: 1, retry: false, message: "é".repeat(512) }])
   }).pipe(Effect.provide(FetchHttpClient.layer)))

@@ -360,6 +360,18 @@ export const JournalReply = Schema.Union([
 ])
 
 /**
+ * The reason a job gives when it fails on purpose: at most 1 KiB of UTF-8, shown to whoever called the job, such as an
+ * MCP client, so it must never carry secrets or personal data the caller may not see.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const FailureMessage = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.makeFilter((message) => new TextEncoder().encode(message).byteLength <= 1024)
+)
+
+/**
  * Every request is authenticated using the installed backend credential. `protocol` is the installed protocol
  * version, `Installation.protocol`. The host answers `Installation.Unsupported` for any other version.
  * @stability unstable
@@ -385,7 +397,7 @@ export const Command = Schema.Struct({
       payload: Schema.Json
     }),
     Schema.TaggedStruct("Complete", { ...lease, output: Schema.Json }),
-    Schema.TaggedStruct("Fail", { ...lease, retry: Schema.Boolean })
+    Schema.TaggedStruct("Fail", { ...lease, retry: Schema.Boolean, message: Schema.optionalKey(FailureMessage) })
   ])
 })
 

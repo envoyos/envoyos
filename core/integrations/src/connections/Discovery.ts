@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { credential, owned } from "../Access.ts"
@@ -43,24 +44,26 @@ export const discoverTargets = Effect.fn("Accounts.discover")(
       if (!row) return yield* reject("Missing")
       if (row.state !== "active" || row.revision !== access.account.revision) return yield* reject("Conflict")
 
-      for (const item of items) {
-        const metadata = {
-          label: item.label,
-          revision: row.revision,
-          appAuthorized: item.appAuthorized
-        }
+      if (items.length === 0) return
 
-        yield* tx.insert(targets).values({
-          connection: id,
-          kind: item.kind,
-          target: item.id,
-          ...metadata
+      // One upsert cannot touch a row twice, so a page that repeats a target keeps its last copy.
+      const unique = new Map(items.map((item) => [`${item.kind}\u0000${item.id}`, item]))
+      yield* tx.insert(targets).values(Array.from(unique.values(), (item) => ({
+        connection: id,
+        kind: item.kind,
+        target: item.id,
+        label: item.label,
+        revision: row.revision,
+        appAuthorized: item.appAuthorized
+      })))
+        .onConflictDoUpdate({
+          target: [targets.connection, targets.kind, targets.target],
+          set: {
+            label: sql`excluded.label`,
+            revision: sql`excluded.revision`,
+            appAuthorized: sql`excluded.app_authorized`
+          }
         })
-          .onConflictDoUpdate({
-            target: [targets.connection, targets.kind, targets.target],
-            set: metadata
-          })
-      }
     }))
 
     return {

@@ -10,7 +10,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors, Uuid } from "./Contract.ts"
-import { OwnerSession } from "./Security.ts"
+import { HomeOrigin, OwnerSession } from "./Security.ts"
 
 const text = Schema.String.check(Schema.isMaxLength(512))
 
@@ -108,10 +108,10 @@ export const operations = HttpApiGroup.make("operations").add(
   HttpApiEndpoint.get("list", "/system/operations", {
     error: operationErrors,
     success: Schema.Array(HomeOperation)
-  }).annotate(OpenApi.Summary, "List the operations Home can run"),
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "List the operations Home can run"),
   HttpApiEndpoint.post("run", "/system/operations/run", {
     payload: OperationRequest,
     error: operationErrors,
     success: OperationRun
-  }).annotate(OpenApi.Summary, "Run an operation an app provides to Home")
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Run an operation an app provides to Home")
 ).middleware(OwnerSession)

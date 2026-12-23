@@ -23,16 +23,17 @@ import { origins } from "./Origin.ts"
 import { RequestId } from "./RequestId.ts"
 
 /**
- * Applies process-wide request limits and safe response headers before routing.
+ * Applies process-wide request limits and safe response headers before routing. `homeCalls` holds the routes Home
+ * may call on the API host, from `homeRoutes`.
  *
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const ingress = (config: ServerConfig) =>
+export const ingress = (config: ServerConfig, homeCalls: ReadonlyArray<RegExp>) =>
   HttpRouter.middleware(
     Effect.gen(function*() {
-      const allowed = origins(config)
+      const allowed = origins(config, homeCalls)
       const home = new URL(config.branding.origins.home).host
       const summary = yield* httpLog
       const { maxConcurrency, bodyBudget } = yield* HttpSettings

@@ -4,6 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { HomeOrigin } from "@envoyos/api/Security"
+import { Context } from "effect"
+import { HttpApi, type HttpApiGroup } from "effect/http-api"
+
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 
 /**
@@ -19,14 +23,46 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 export type CorsMode = "credentialed" | "public" | "denied"
 
 /**
- * The proxy preserves the browser Host. Forwarded headers never select a tenant.
- * Builds a CORS classifier from the configured hosts and app proxy settings.
+ * The routes Home calls on the API host from its origin: each endpoint of `api` marked `HomeOrigin`, as a pattern
+ * where every `:param` matches one path segment.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export function origins(config: ServerConfig) {
+export function homeRoutes(api: HttpApi.HttpApi<string, HttpApiGroup.Constraint>): ReadonlyArray<RegExp> {
+  const routes: Array<RegExp> = []
+
+  HttpApi.reflect(api, {
+    onGroup: () => {},
+    onEndpoint: ({ endpoint, mergedAnnotations }) => {
+      if (!Context.get(mergedAnnotations, HomeOrigin)) return
+
+      const literal = endpoint.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+      routes.push(new RegExp("^" + literal.replace(/:[^/]+/g, "[^/]+") + "$"))
+    }
+  })
+
+  return routes
+}
+
+// Home reads these outside the HTTP API contract, or only one value of an endpoint's parameter.
+const homeLiterals: ReadonlySet<string> = new Set([
+  "/system/bootstrap/home",
+  "/system/session",
+  "/system/settings/ui.home"
+])
+
+/**
+ * The proxy preserves the browser Host. Forwarded headers never select a tenant.
+ * Builds a CORS classifier from the configured hosts, the app proxy settings and the routes Home calls.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export function origins(config: ServerConfig, homeCalls: ReadonlyArray<RegExp>) {
   const addresses = config.branding.origins
   const home = new URL(addresses.home).host
   const api = new URL(addresses.api).host
@@ -102,24 +138,8 @@ export function origins(config: ServerConfig) {
 
       if (origin !== addresses.home) return false
       if (path === "/system/live") return url === "/system/live?resource=widget"
-      // The intent page reads and dispatches one intent by id.
-      if (/^\/system\/intents\/[0-9a-f-]{36}(?:\/dispatch)?$/.test(path)) return true
 
-      return [
-        "/system/bootstrap/home",
-        "/system/home",
-        "/system/home/widget",
-        "/system/home/handlers",
-        "/system/ai/widget",
-        "/system/session",
-        "/system/settings/ui.home",
-        "/system/intents/capture",
-        "/system/operations",
-        "/system/operations/run",
-        "/system/search",
-        "/system/activity",
-        "/system/references/resolve"
-      ].includes(path)
+      return homeLiterals.has(path) || homeCalls.some((route) => route.test(path))
     }
 
     return host === api && endpoint !== undefined && origin === "https://" + endpoint.host

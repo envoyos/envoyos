@@ -29,6 +29,18 @@ import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 export const Surface = Context.Reference<string>("@envoyos/api/Security/Surface", { defaultValue: () => "system" })
 
 /**
+ * Marks an endpoint, or every endpoint of a group, on the API host that Home calls from its own origin. The server
+ * builds Home's CORS allowlist from these marks, so an endpoint Home starts calling must carry one. Set it with
+ * `endpoint.annotate(HomeOrigin, true)` or `group.annotate(HomeOrigin, true)`. Console may call every `/system` route
+ * and needs no mark.
+ *
+ * @stability unstable
+ * @category annotations
+ * @since 0.0.1
+ */
+export const HomeOrigin = Context.Reference<boolean>("@envoyos/api/Security/HomeOrigin", { defaultValue: () => false })
+
+/**
  * The signed-in actor that `OwnerSession` or `MemberSession` resolved, with the CSRF proof of its session. The
  * session was read in its own transaction before the handler ran.
  *

@@ -87,7 +87,13 @@ it.effect("limits Home access to its configured origin and selected system route
       "/system/home/handlers",
       "/system/operations/run",
       "/system/search",
-      "/system/activity"
+      "/system/activity",
+      "/system/notifications/push-key",
+      "/system/notifications/push",
+      "/system/notifications/channels",
+      "/system/notifications/test",
+      "/system/notifications/channels/0b9f2a63-3c1d-4f6e-9a57-2d8e4b1c7f30/disable",
+      "/system/telemetry/browser"
     ]
   ) {
     assert.strictEqual((yield* preflight(path, origin)).status, 204)
@@ -302,7 +308,7 @@ it.effect("serves a local storage download with nosniff", () =>
         ConfigProvider.fromUnknown({ DATABASE_URL: "postgres://unused@localhost:1/unused" })
       ))
     )
-    const live = HttpRouter.serve(Layer.merge(localTransfers, ingress(config)), {
+    const live = HttpRouter.serve(Layer.merge(localTransfers, ingress(config, [])), {
       disableListenLog: true,
       disableLogger: true
     }).pipe(

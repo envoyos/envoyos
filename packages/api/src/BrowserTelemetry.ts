@@ -9,7 +9,7 @@ import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors } from "./Contract.ts"
-import { MemberSession, Public, Surface } from "./Security.ts"
+import { HomeOrigin, MemberSession, Public, Surface } from "./Security.ts"
 
 /**
  * Browser observations use the same session and CSRF proof as other app writes. A batch from another release fails
@@ -26,7 +26,7 @@ export const browserGroup = <const App extends string>(app: App) =>
       success: Schema.Struct({ accepted: Schema.Int }),
       error: operationErrors
     }).annotate(OpenApi.Summary, "Report a batch of browser performance and error observations")
-  ).middleware(MemberSession).annotate(Surface, app).annotate(
+  ).middleware(MemberSession).annotate(Surface, app).annotate(HomeOrigin, app === "system").annotate(
     OpenApi.Description,
     "Send the __Host-" + app + " session cookie, and x-csrf on POST."
   )

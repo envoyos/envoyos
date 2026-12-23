@@ -9,7 +9,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors } from "./Contract.ts"
-import { MemberSession, OwnerSession, Public, Surface } from "./Security.ts"
+import { HomeOrigin, MemberSession, OwnerSession, Public, Surface } from "./Security.ts"
 
 const error = operationErrors
 const params = { key: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._-]{1,128}$/)) }
@@ -99,6 +99,9 @@ export const systemSettings = HttpApiGroup.make("workspace:system").add(read, wr
  * @since 0.0.1
  */
 export const workspaceSearch = HttpApiGroup.make("workspaceSearch").add(find).middleware(OwnerSession).annotate(
+  HomeOrigin,
+  true
+).annotate(
   OpenApi.Description,
   "Send the __Host-system session cookie, and the CSRF proof as x-csrf."
 )

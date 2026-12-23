@@ -18,7 +18,8 @@ import { identityRoutes } from "./modules/identity/http.ts"
 import { endpoint } from "./modules/mcp/Http.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { ingress } from "./platform/http/Ingress.ts"
-import { apiRoutes } from "./roles/Api.ts"
+import { homeRoutes } from "./platform/http/Origin.ts"
+import { apiContract, apiRoutes } from "./roles/Api.ts"
 
 const healthy = HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { "cache-control": "no-store" } })
 
@@ -46,7 +47,7 @@ export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>, 
         )
       )
     ),
-    ingress(config)
+    ingress(config, homeRoutes(apiContract(config)))
   )
 
 /**

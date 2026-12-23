@@ -11,7 +11,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { cursorPage, operationErrors } from "./Contract.ts"
-import { OwnerSession } from "./Security.ts"
+import { HomeOrigin, OwnerSession } from "./Security.ts"
 
 /**
  * One event an app published. `name` is the raw event name, as `<app>.<topic>`, and `topic` is the app's own part of
@@ -53,7 +53,7 @@ export const activity = HttpApiGroup.make("activity").add(
     query: { cursor: Schema.optionalKey(Uuid) },
     error: operationErrors,
     success: cursorPage(ActivityEvent)
-  }).annotate(
+  }).annotate(HomeOrigin, true).annotate(
     OpenApi.Summary,
     "List what installed apps published, newest first, up to 100 per page. Pass `next` as `cursor` for the following page"
   )

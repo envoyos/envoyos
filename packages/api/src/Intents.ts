@@ -11,7 +11,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors, Uuid } from "./Contract.ts"
-import { OwnerSession } from "./Security.ts"
+import { HomeOrigin, OwnerSession } from "./Security.ts"
 
 const app = { app: Schema.String, name: Schema.String, icon: Schema.optionalKey(Schema.String) }
 
@@ -98,20 +98,26 @@ export const intents = HttpApiGroup.make("intents").add(
     params: { id: Uuid },
     error: operationErrors,
     success: IntentView
-  }).annotate(OpenApi.Summary, "Show an item another app wants to open or send, and the apps that can take it"),
+  }).annotate(HomeOrigin, true).annotate(
+    OpenApi.Summary,
+    "Show an item another app wants to open or send, and the apps that can take it"
+  ),
   HttpApiEndpoint.post("dispatch", "/system/intents/:id/dispatch", {
     params: { id: Uuid },
     payload: IntentDispatch,
     error: operationErrors,
     success: Dispatched
-  }).annotate(OpenApi.Summary, "Open or send the item with the app the owner picked"),
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Open or send the item with the app the owner picked"),
   HttpApiEndpoint.get("handlers", "/system/home/handlers", {
     error: operationErrors,
     success: Schema.Array(HomeHandler)
-  }).annotate(OpenApi.Summary, "List the intent handlers of the active web apps"),
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "List the intent handlers of the active web apps"),
   HttpApiEndpoint.post("capture", "/system/intents/capture", {
     payload: Capture,
     error: operationErrors,
     success: Dispatched
-  }).annotate(OpenApi.Summary, "Send text the owner captured in Home to an app's capture handler")
+  }).annotate(HomeOrigin, true).annotate(
+    OpenApi.Summary,
+    "Send text the owner captured in Home to an app's capture handler"
+  )
 ).middleware(OwnerSession)

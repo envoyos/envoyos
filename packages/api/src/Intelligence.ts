@@ -21,7 +21,7 @@ import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
 import { operationErrors } from "./Contract.ts"
-import { OwnerSession, Surface } from "./Security.ts"
+import { HomeOrigin, OwnerSession, Surface } from "./Security.ts"
 
 const error = [...operationErrors, FreshSignInRequired, Reauthorize, Budget, Malformed]
 
@@ -61,7 +61,7 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.post("designWidget", "/system/ai/widget", { payload: DesignRequest, success: DesignResult, error })
-    .annotate(OpenApi.Summary, "Design a home widget from a description"),
+    .annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Design a home widget from a description"),
   HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: FilterRequest, success: FilterResult, error })
     .annotate(OpenApi.Summary, "Suggest list filters for a question"),
   HttpApiEndpoint.get("localModels", "/system/ai/local-models", {

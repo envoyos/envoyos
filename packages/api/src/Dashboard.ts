@@ -20,7 +20,7 @@ import {
   AccessShare
 } from "./Access.ts"
 import { operationErrors, Uuid } from "./Contract.ts"
-import { FreshSignIn, OwnerSession } from "./Security.ts"
+import { FreshSignIn, HomeOrigin, OwnerSession } from "./Security.ts"
 
 /**
  * An owner change to a share or guest access, checked against the current revision where it narrows access.
@@ -119,7 +119,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     payload: Schema.Struct({ installation: InstallationId, revision: Schema.Int, key: Uuid, input: WidgetInput }),
     success: Schema.NullOr(Snapshot),
     error: operationErrors
-  }).annotate(OpenApi.Summary, "Render a Home widget snapshot"),
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Render a Home widget snapshot"),
   HttpApiEndpoint.get("home", "/system/home", {
     error: operationErrors,
     success: Schema.Struct({
@@ -131,7 +131,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
         Schema.Struct({ id: text, name: text, heartbeat: Schema.NullOr(Schema.Int), draining: Schema.Boolean })
       )
     })
-  }).annotate(OpenApi.Summary, "Read the owner's Home summary"),
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Read the owner's Home summary"),
   HttpApiEndpoint.get("runOrigin", "/system/runs/:id/origin", {
     params: { id: RunId },
     success: Schema.Array(Schema.Struct({ id: RunId, trace: Schema.NullOr(text) })),

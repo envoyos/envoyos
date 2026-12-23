@@ -18,7 +18,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
-import { FreshSignIn, OwnerSession, Public, Surface } from "./Security.ts"
+import { FreshSignIn, HomeOrigin, OwnerSession, Public, Surface } from "./Security.ts"
 
 const params = { id: Uuid }
 
@@ -100,10 +100,11 @@ export const notifications = HttpApiGroup.make("notifications").add(
     OpenApi.Summary,
     "Mark all notifications read"
   ),
-  HttpApiEndpoint.post("test", "/system/notifications/test", { error, success: id }).annotate(
-    OpenApi.Summary,
-    "Send a test notification"
-  ),
+  HttpApiEndpoint.post("test", "/system/notifications/test", { error, success: id }).annotate(HomeOrigin, true)
+    .annotate(
+      OpenApi.Summary,
+      "Send a test notification"
+    ),
   HttpApiEndpoint.get("preferences", "/system/notifications/preferences", { error, success: Schema.Array(Preference) })
     .annotate(OpenApi.Summary, "List notification preferences"),
   HttpApiEndpoint.post("save", "/system/notifications/preferences", {
@@ -112,6 +113,9 @@ export const notifications = HttpApiGroup.make("notifications").add(
     success: Preference
   }).annotate(OpenApi.Summary, "Save a notification preference"),
   HttpApiEndpoint.get("channels", "/system/notifications/channels", { error, success: Schema.Array(channel) }).annotate(
+    HomeOrigin,
+    true
+  ).annotate(
     OpenApi.Summary,
     "List delivery channels"
   ),
@@ -150,7 +154,7 @@ export const notifications = HttpApiGroup.make("notifications").add(
     params,
     error: destinationErrors,
     success: id
-  }).annotate(OpenApi.Summary, "Disable a delivery channel"),
+  }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Disable a delivery channel"),
   HttpApiEndpoint.get("inspect", "/system/notifications/:id", { params, error, success: detail }).annotate(
     OpenApi.Summary,
     "Read one notification"
@@ -189,7 +193,7 @@ export const pushGroup = <const App extends string>(app: App) =>
     })
       .middleware(Public)
       .annotate(OpenApi.Summary, "Move this device's push channel to its new subscription")
-  ).annotate(Surface, app).annotate(
+  ).annotate(Surface, app).annotate(HomeOrigin, app === "system").annotate(
     OpenApi.Description,
     "Send the __Host-" + app + " session cookie, and x-csrf on POST. Renewal needs neither."
   )

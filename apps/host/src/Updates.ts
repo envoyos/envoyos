@@ -9,7 +9,7 @@ import { type Agent, Review } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { type Candidate, type UpdatePolicy, type UpdateRequest, Updates } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { canonical } from "@envoyos/sdk/Operations"
+import { canonical } from "@envoyos/sdk/Canonical"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
 import type { OperatorHost } from "./AppOperator.ts"

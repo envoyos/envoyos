@@ -5,7 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Manifest } from "@envoyos/sdk/Manifest"
-import { canonical } from "@envoyos/sdk/Operations"
+import { canonical } from "@envoyos/sdk/Canonical"
 import { Effect, Schema } from "effect"
 import { createPublicKey, verify as verifySignature } from "node:crypto"
 

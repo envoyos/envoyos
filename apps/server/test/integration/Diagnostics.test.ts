@@ -116,6 +116,9 @@ it.effect("reads only projected Axiom fields for a trace", () =>
       )
       assert.include(queries[1], "where app ==")
       assert.notInclude(queries[1], "error == true")
+      // A search lists one row per trace, its earliest matching span, as the local history does. A trace lists all.
+      assert.include(queries[1], "| summarize arg_min(_time, *) by trace | order by _time desc")
+      assert.notInclude(queries[0], "summarize")
 
       const summary = yield* requests("overview", ["tide"], at - 60000, at).pipe(
         Effect.provideService(FetchHttpClient.Fetch, forward),

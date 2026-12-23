@@ -49,7 +49,8 @@ function traceSearches({ since, app, mode }: typeof TraceFilter.Type) {
   )
 }
 
-// Merge searches newest first and keep one root per trace, keyed by its span.
+// Merge searches newest first and keep one row per trace, keyed by its span. A provider lists one row per trace, but
+// two searches can each list the same trace.
 function mergeTraces(responses: ReadonlyArray<typeof Records.Type>): Signals {
   const seen = new Set<string>()
   const items = responses.flatMap(({ rows, source }) => rows.map((row) => ({ ...row, source })))
@@ -57,7 +58,7 @@ function mergeTraces(responses: ReadonlyArray<typeof Records.Type>): Signals {
   if (responses.length > 1) items.sort((a, b) => b.at - a.at)
 
   const rows = items.filter(({ trace }) => {
-    if (!trace || responses.length === 1) return true
+    if (!trace) return true
     if (seen.has(trace)) return false
 
     seen.add(trace)

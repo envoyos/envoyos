@@ -156,7 +156,8 @@ export const Records = Schema.Struct({
 })
 
 /**
- * Fixed trace searches prevent arbitrary backend queries.
+ * Fixed trace searches prevent arbitrary backend queries. A search lists one row per trace: its earliest span that
+ * matches, which for `all` is the trace's root.
  *
  * @stability unstable
  * @category schemas

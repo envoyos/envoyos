@@ -84,6 +84,8 @@ const projection = (selection: Selection) => {
       ...evidence
     ].join(", "),
     ...(selection.kind === "search" && selection.app ? [`where app == "${selection.app}"`] : []),
+    // A search lists traces, not spans: each trace's earliest matching span, as the local history keeps it.
+    ...(selection.kind === "search" ? ["summarize arg_min(_time, *) by trace"] : []),
     selection.kind === "trace" ? "order by _time asc" : "order by _time desc",
     "take " + (limit(selection) + 1)
   ]

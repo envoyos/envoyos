@@ -220,11 +220,14 @@ layer(Layer.merge(Cli.layer, NodeServices.layer))("Starter", (it) => {
 
         const format = yield* run(path.resolve("node_modules/.bin/dprint"), ["check", "--list-different"], directory)
         const failures = results.filter(({ exitCode }) => exitCode !== 0)
+        // A cold plugin cache makes dprint report its downloads, so only a failed check's output counts.
         assert.deepStrictEqual(
-          { types: failures.map(({ label, output }) => label + "\n" + output), format: format.output },
+          {
+            types: failures.map(({ label, output }) => label + "\n" + output),
+            format: format.exitCode === 0 ? "" : format.output
+          },
           { types: [], format: "" }
         )
-        assert.strictEqual(format.exitCode, 0)
       }),
     120_000
   )

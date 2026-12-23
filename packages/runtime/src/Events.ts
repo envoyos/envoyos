@@ -40,3 +40,26 @@ export const read = Effect.fn("Events.read")(function*(query: typeof EventQuery.
 
   return yield* Schema.decodeUnknownEffect(EventPage)(value)
 })
+
+/**
+ * Reads every waiting page of the owner's events from other apps, from `after` to the end, and passes each page to
+ * `handle` in order. A paused or missed subscription drops pushes, so a subscriber calls this on resume. Store each
+ * page's `next` with what `handle` writes, in one transaction, and pass it as `after` next time, so a crash replays
+ * at most one page. Returns the last `next`, or `after` when no event is waiting. Fails as `read` does.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const catchUp = Effect.fn("Events.catchUp")(function*<E, R>(
+  query: Omit<typeof EventQuery.Type, "after">,
+  after: string | undefined,
+  handle: (page: typeof EventPage.Type) => Effect.Effect<void, E, R>
+) {
+  let cursor = after
+  while (true) {
+    const page = yield* read(cursor === undefined ? query : { ...query, after: cursor })
+    if (page.items.length) yield* handle(page)
+    cursor = page.next ?? cursor
+    if (!page.more || page.next === null) return cursor
+  }
+})

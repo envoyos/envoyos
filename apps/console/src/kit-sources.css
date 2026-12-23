@@ -170,10 +170,13 @@
 @source "../../../packages/ui/src/lib/data-chart.ts";
 @source "../../../packages/ui/src/lib/field-anchor.tsx";
 @source "../../../packages/ui/src/lib/floating-arrow.tsx";
+@source "../../../packages/ui/src/lib/lazy-motion.tsx";
 @source "../../../packages/ui/src/lib/media-query.ts";
+@source "../../../packages/ui/src/lib/motion-features.ts";
 @source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
 @source "../../../packages/ui/src/lib/select-styles.ts";
+@source "../../../packages/ui/src/lib/shortcut.ts";
 @source "../../../packages/ui/src/lib/sidebar-state.ts";
 @source "../../../packages/ui/src/logo.tsx";
 @source "../../../packages/ui/src/morph.tsx";

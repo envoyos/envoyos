@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useHotkey } from "@tanstack/react-hotkeys"
 import { type RefObject, useEffect, useState } from "react"
+
+import { useShortcut } from "../lib/shortcut.ts"
 
 /** Controls that handle Escape themselves. */
 const ESCAPE_OWNERS = "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=dialog]"
@@ -70,13 +71,13 @@ export function useTableShortcuts({
 }) {
   const active = useShortcutOwner(root)
 
-  useHotkey("/", () => search.current?.focus(), { enabled: active && searchable, conflictBehavior: "allow" })
-  useHotkey("J", () => move(1), { enabled: active, conflictBehavior: "allow" })
-  useHotkey("K", () => move(-1), { enabled: active, conflictBehavior: "allow" })
-  useHotkey("X", toggleFocused, { enabled: active, conflictBehavior: "allow" })
+  useShortcut("/", () => search.current?.focus(), { enabled: active && searchable })
+  useShortcut("J", () => move(1), { enabled: active })
+  useShortcut("K", () => move(-1), { enabled: active })
+  useShortcut("X", toggleFocused, { enabled: active })
   // Escape is live while the table is only hovered, so decide from where it was pressed: the search
   // clears itself, the table clears the selection, and a field or popup elsewhere keeps both.
-  useHotkey(
+  useShortcut(
     "Escape",
     (event) => {
       const target = event.target
@@ -93,6 +94,6 @@ export function useTableShortcuts({
 
       clearSelection()
     },
-    { enabled: active, ignoreInputs: false, ignoreDefaultPrevented: true, conflictBehavior: "allow" }
+    { enabled: active, ignoreInputs: false, ignoreDefaultPrevented: true }
   )
 }

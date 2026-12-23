@@ -11,7 +11,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { installation, origins } from "@envoyos/react/Branding"
 import { launchMark, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
-import { useHotkey } from "@tanstack/react-hotkeys"
+import { useShortcut } from "@envoyos/ui/lib/shortcut"
 import { Cause, Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
@@ -189,9 +189,9 @@ export function Home({ preview }: { readonly preview: boolean }) {
     if (!personal.widgets) personal.toggleWidgets()
   })
   const brand = owner?.name ?? installation?.name ?? "Workspace"
-  useHotkey("Mod+Shift+U", () => show("gallery"))
-  useHotkey("Mod+,", () => show("settings"))
-  useHotkey("Mod+K", () => setPalette(true), { enabled: scope !== "local" })
+  useShortcut("Mod+Shift+U", () => show("gallery"))
+  useShortcut("Mod+,", () => show("settings"))
+  useShortcut("Mod+K", () => setPalette(true), { enabled: scope !== "local" })
   const front = visible.at(-1)?.id
   const windows = panels.windows.map((w) => ({
     ...w,

@@ -553,6 +553,11 @@
       "types": "./dist/lib/motion.d.ts",
       "default": "./dist/lib/motion.js"
     },
+    "./lib/shortcut": {
+      "workspace-source": "./src/lib/shortcut.ts",
+      "types": "./dist/lib/shortcut.d.ts",
+      "default": "./dist/lib/shortcut.js"
+    },
     "./lib/data-chart": {
       "workspace-source": "./src/lib/data-chart.ts",
       "types": "./dist/lib/data-chart.d.ts",
@@ -585,7 +590,6 @@
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",
     "@tanstack/charts": "1.5.0",
-    "@tanstack/react-hotkeys": "0.35.0",
     "@tanstack/react-pacer": "0.24.1",
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.32",

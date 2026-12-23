@@ -20,7 +20,7 @@ export const meta: PageMeta = {
   group: "Navigation",
   order: 1,
   lead: "App navigation that collapses to an icon rail.",
-  uses: ["@ui-sdk/react/collapsible", "@ui-sdk/react/drawer", "@tanstack/react-hotkeys", "motion"]
+  uses: ["@ui-sdk/react/collapsible", "@ui-sdk/react/drawer", "motion"]
 }
 
 const PROPS = [

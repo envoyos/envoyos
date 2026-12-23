@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useHotkey } from "@tanstack/react-hotkeys"
 import { type ComponentProps, type CSSProperties, useCallback, useId, useMemo, useState } from "react"
 
 import { cn } from "./lib/cn.ts"
+import { useShortcut } from "./lib/shortcut.ts"
 import { readStored, SidebarContext, type SidebarContextValue, useMobile, writeStored } from "./lib/sidebar-state.ts"
 
 /**
@@ -79,7 +79,7 @@ export function SidebarProvider({
 
   // Registering nothing (rather than a disabled binding) lets several providers share a page. Fields and
   // rich-text editors keep Mod+B, where it means bold.
-  useHotkey(shortcut ? "Mod+B" : undefined, toggle, { ignoreInputs: true })
+  useShortcut(shortcut ? "Mod+B" : undefined, toggle, { ignoreInputs: true })
 
   const value = useMemo<SidebarContextValue>(
     () => ({

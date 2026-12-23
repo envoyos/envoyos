@@ -27,8 +27,7 @@ export const meta: PageMeta = {
   uses: [
     "@tanstack/react-table",
     "@tanstack/react-virtual",
-    "@tanstack/react-pacer",
-    "@tanstack/react-hotkeys"
+    "@tanstack/react-pacer"
   ]
 }
 

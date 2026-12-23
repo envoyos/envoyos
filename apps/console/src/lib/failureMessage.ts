@@ -109,6 +109,50 @@ export function failureMessage(result: AsyncResult.AsyncResult<unknown, unknown>
 }
 
 /**
+ * The sentence for a write that failed without a typed error, such as a lost connection or a response Console could
+ * not read.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const connectionFailure = "Couldn’t reach the server. Check your connection and try again."
+
+/**
+ * Copy that replaces the generic sentence for some failure tags, and `fallback` for a failure with no typed error.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type FailureCopy = Partial<Record<FailureTag, string>> & { readonly fallback?: string }
+
+/**
+ * The message a write shows after it settles as a failure, or `undefined` while it runs, after an interruption and
+ * on success. A typed failure reads the caller's copy for its tag, then the generic sentence. Every other failure,
+ * such as a dropped connection or a response that fails to decode, reads `fallback`, then `connectionFailure`, so
+ * the owner always learns that the write did not land.
+ *
+ * ```ts
+ * import { writeFailure } from "./lib/failureMessage.ts"
+ *
+ * const message = writeFailure(result, { Conflict: "A connection with this name already exists." })
+ * ```
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function writeFailure(
+  result: AsyncResult.AsyncResult<unknown, unknown>,
+  copy: FailureCopy = {}
+): string | undefined {
+  if (result._tag !== "Failure" || result.waiting || Cause.hasInterruptsOnly(result.cause)) return undefined
+
+  const tag = failureTag(result)
+  if (tag === undefined) return copy.fallback ?? connectionFailure
+
+  return copy[tag] ?? failureMessages[tag]
+}
+
+/**
  * The provider's own explanation carried by a typed failure, such as an unknown model ID. The server removes
  * credentials and request content before it sends one, so it can be shown as is.
  * @stability unstable

@@ -21,7 +21,6 @@ import { RowMenu } from "../../../components/RowMenu.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { agentRunsAtom, operationsAtom, pauseAgents } from "../atoms/agents.ts"
 import { grantKey, grantName } from "../model/agentAccess.ts"
@@ -65,9 +64,9 @@ export function AgentControl({ app, paused }: { app?: string; paused: boolean })
       >
         {paused ? "Resume" : "Pause"} {app ? "app agents" : "all agents"}
       </Button>
-      {pause.failure && !confirming && (
+      {pause.message() && !confirming && (
         <span role="alert" className="text-xs text-danger">
-          {failureMessage(pause.result) ?? "Couldn’t update agent access. Try again."}
+          {pause.message()}
         </span>
       )}
       {confirming && (
@@ -76,9 +75,7 @@ export function AgentControl({ app, paused }: { app?: string; paused: boolean })
           action="Pause agents"
           danger
           pending={pause.pending}
-          failure={AsyncResult.isFailure(pause.result) && !pause.pending
-            ? failureMessage(pause.result) ?? "Couldn’t pause agents. Try again."
-            : undefined}
+          failure={pause.message()}
           onCancel={() => setConfirming(false)}
           onConfirm={() => void submit()}
         >

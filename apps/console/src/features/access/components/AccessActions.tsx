@@ -20,7 +20,6 @@ import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { changeAccess } from "../atoms/access.ts"
@@ -60,9 +59,7 @@ function AccessConfirm({ id, action, request, disabled, close, children }: {
       danger={action.danger}
       pending={write.pending}
       disabled={disabled ?? false}
-      failure={write.failure === undefined
-        ? undefined
-        : failureMessage(write.result) ?? "Couldn’t complete this action. Check the current state before retrying."}
+      failure={write.message()}
       onConfirm={() => request(send)}
       onCancel={close}
     >

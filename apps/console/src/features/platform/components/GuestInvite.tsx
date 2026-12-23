@@ -28,7 +28,6 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { GuestActions } from "../../access/components/GuestActions.tsx"
 import { inviteGuest } from "../atoms/installations.ts"
@@ -145,12 +144,7 @@ export function GuestInvite({ app, access }: { app: App; access: NonNullable<App
                             Guests can’t spend AI credits, use connected accounts or send external messages. The link
                             expires in 24 hours. You’ll need to approve the guest before they can enter.
                           </p>
-                          {write.failure && (
-                            <p role="alert" className="text-danger">
-                              {failureMessage(write.result) ??
-                                "Couldn’t create the invitation. Refresh the app permissions and verify your owner session."}
-                            </p>
-                          )}
+                          {write.message() && <p role="alert" className="text-danger">{write.message()}</p>}
                         </>
                       ) :
                       (

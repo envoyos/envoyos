@@ -312,8 +312,7 @@ function FlowCard({ flow }: { flow: Flow }) {
             action="Delete request"
             danger
             pending={control.pending}
-            failure={control.failure &&
-              (failureMessage(control.result) ?? "Couldn’t delete this request. Try again.")}
+            failure={control.message()}
             onConfirm={() => run("delete")}
             onCancel={() => confirm(false)}
           >

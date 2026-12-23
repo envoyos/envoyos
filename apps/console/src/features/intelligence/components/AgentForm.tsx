@@ -20,7 +20,6 @@ import { useEffect, useMemo } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { saveAgent } from "../atoms/agents.ts"
@@ -336,11 +335,9 @@ export function AgentForm({ app, template, current, initial, models, bindings, c
         {initial?.automaticTask && (
           <p className="wrap-anywhere text-xs text-warning-fg">Automatic task: {initial.automaticTask}</p>
         )}
-        {save.failure && (
+        {save.message() && (
           <p role="alert" className="text-xs text-danger">
-            {failureTag(save.result) === "Conflict"
-              ? "The policy changed. Reopen it to review the latest revision."
-              : failureMessage(save.result) ?? "Couldn’t save. Check your sign-in and app permissions."}
+            {save.message({ Conflict: "The policy changed. Reopen it to review the latest revision." })}
           </p>
         )}
       </DialogBody>

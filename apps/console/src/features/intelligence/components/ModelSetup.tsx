@@ -33,7 +33,6 @@ import { useEffect, useMemo, useState } from "react"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { catalogAtom, localModelsAtom } from "../atoms/catalog.ts"
 import { saveProfile } from "../atoms/profiles.ts"
@@ -450,12 +449,7 @@ function ModelDialog({ current, close }: { current: Profile | undefined; close: 
                 </Field>
               )}
             </form.Field>
-            {save.failure && (
-              <p role="alert">
-                {failureMessage(save.result) ??
-                  "Couldn’t save. Check for conflicting profile names, revisions or an expired owner session."}
-              </p>
-            )}
+            {save.message() && <p role="alert">{save.message()}</p>}
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
             <DialogClose size="md">Cancel</DialogClose>

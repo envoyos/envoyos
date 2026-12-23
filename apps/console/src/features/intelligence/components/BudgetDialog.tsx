@@ -33,7 +33,7 @@ import { useMemo } from "react"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 import { serviceApp } from "../../platform/model/serviceApp.ts"
@@ -308,9 +308,9 @@ export function BudgetDialog({ initial, close }: { initial?: typeof Budget.Type 
                 )}
               </form.Field>
             ))}
-            {save.failure && (
+            {save.message() && (
               <p role="alert" className="text-danger">
-                {failureMessage(save.result) ?? "Couldn’t save the budget. Check your connection and try again."}
+                {save.message()}
                 {failureTag(save.result) === "Conflict" && (
                   <Button
                     type="button"

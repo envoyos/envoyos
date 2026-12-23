@@ -15,7 +15,6 @@ import { useState } from "react"
 import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { disconnectAccount, oauthConsent, testAccount } from "../atoms/accounts.ts"
 import { type Account, accountHealth } from "../model/account.ts"
@@ -51,7 +50,7 @@ function Simple<E>({ account, action, write: atom, close }: {
       action={label}
       danger={danger}
       pending={write.pending}
-      failure={write.failure && (failureMessage(write.result) ?? "Couldn’t update this account. Try again.")}
+      failure={write.message()}
       onCancel={close}
       onConfirm={() =>
         void write.submit().then((exit) => {
@@ -94,7 +93,7 @@ function Reconnect({ account, close }: { account: Account; close: () => void }) 
       action={accountActions.reconnect.label}
       danger={false}
       pending={consent.pending}
-      failure={consent.failure && (failureMessage(consent.result) ?? "Couldn’t start Google sign-in. Try again.")}
+      failure={consent.message()}
       onCancel={close}
       onConfirm={() => void form.handleSubmit()}
     >

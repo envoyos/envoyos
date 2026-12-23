@@ -16,7 +16,6 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { appLinksAtom, changeAppLink, retryDelivery } from "../atoms/links.ts"
 
 type Link = typeof AppLink.Type
@@ -129,7 +128,7 @@ function Row({ installation, link, side }: { installation: InstallationId; link:
       {!live && link.revokedAt !== null && (
         <p className="text-xs text-fg-muted">Revoked {format.when(link.revokedAt, Date.now())}</p>
       )}
-      {write.failure && <p role="alert" className="text-xs text-danger-fg">{failureMessage(write.result)}</p>}
+      {write.message() && <p role="alert" className="text-xs text-danger-fg">{write.message()}</p>}
     </li>
   )
 }
@@ -154,7 +153,7 @@ function FailedDelivery({ run, at }: { run: RunId; at: number }) {
       >
         Retry
       </Button>
-      {write.failure && <p role="alert" className="basis-full text-danger-fg">{failureMessage(write.result)}</p>}
+      {write.message() && <p role="alert" className="basis-full text-danger-fg">{write.message()}</p>}
     </li>
   )
 }
@@ -220,7 +219,7 @@ function Subscription({ installation, link }: { installation: InstallationId; li
           {failed.map((item) => <FailedDelivery key={item.run} run={item.run} at={item.at} />)}
         </ul>
       )}
-      {write.failure && <p role="alert" className="text-xs text-danger-fg">{failureMessage(write.result)}</p>}
+      {write.message() && <p role="alert" className="text-xs text-danger-fg">{write.message()}</p>}
     </li>
   )
 }

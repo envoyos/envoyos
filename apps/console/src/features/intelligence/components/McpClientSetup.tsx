@@ -83,7 +83,7 @@ export function McpClientSetup({ request }: { request: string }) {
 
           return (
             <>
-              {(!client.fresh || consent.failure) && (
+              {(!client.fresh || consent.message()) && (
                 <p role="alert" className="px-4 pt-4 text-danger">
                   {client.fresh ? "Couldn’t complete the request. " : "Verify your identity to allow access. "}
                   <a href={login} className="underline">Sign in again</a>

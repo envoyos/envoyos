@@ -27,7 +27,7 @@ import { type ReactNode, useState } from "react"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureDetail, failureMessage } from "../../../lib/failureMessage.ts"
+import { failureDetail } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 import { addConnection, testConnection, updateConnection } from "../atoms/providers.ts"
@@ -226,9 +226,9 @@ function AddProviderDialog({ close }: { close: () => void }) {
             {(field) => <KeyField label="API key" field={field} />}
           </form.Field>
           <KeyNotice />
-          {add.failure && (
+          {add.message() && (
             <p role="alert">
-              {failureMessage(add.result) ?? "Couldn’t save. Check the connection name and refresh your owner session."}
+              {add.message({ Conflict: "A connection with this name already exists. Choose another name." })}
             </p>
           )}
         </DialogBody>
@@ -277,11 +277,7 @@ function RotateDialog({ connection, close }: { connection: Connection; close: ()
           </form.Field>
           <KeyNotice />
           <p>Linked profiles will use the new key on their next request.</p>
-          {update.failure && (
-            <p role="alert">
-              {failureMessage(update.result) ?? "Couldn’t save. Refresh your owner session and try again."}
-            </p>
-          )}
+          {update.message() && <p role="alert">{update.message()}</p>}
         </DialogBody>
         <DialogFooter>
           <DialogClose size="md">Cancel</DialogClose>
@@ -311,11 +307,7 @@ function ToggleDialog({ connection, enabled, close }: { connection: Connection; 
             ? "Linked profiles will be able to use this connection again."
             : "Linked profiles will stop accepting new requests."}
         </p>
-        {update.failure && (
-          <p role="alert">
-            {failureMessage(update.result) ?? "Couldn’t save. Refresh your owner session and try again."}
-          </p>
-        )}
+        {update.message() && <p role="alert">{update.message()}</p>}
       </DialogBody>
       <DialogFooter>
         <DialogClose size="md">Cancel</DialogClose>
@@ -363,10 +355,10 @@ function TestDialog({ connection, close }: { connection: Connection; close: () =
             </>
           ) :
           <p>Request the model inventory without sending a prompt.</p>}
-        {test.failure !== undefined || test.result._tag === "Failure"
+        {test.message() !== undefined
           ? (
             <p role="alert" className="mt-3">
-              {failureMessage(test.result) ?? "Couldn’t list models. Check the key and model permissions."}
+              {test.message({ fallback: "Couldn’t list models. Check the key and model permissions." })}
               {detail && (
                 <span className="mt-1 block break-words text-xs text-fg-muted">Provider response: {detail}</span>
               )}

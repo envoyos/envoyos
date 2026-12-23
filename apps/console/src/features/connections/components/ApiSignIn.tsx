@@ -48,7 +48,7 @@ export function useApiSignIn(setup = false) {
 
   return {
     waiting: write.pending,
-    failed: invalid || write.failure !== undefined,
+    failed: invalid || write.message() !== undefined,
     signIn: (input: unknown, reviewed?: string) => {
       const signIn = decodeSignIn(input)
 
@@ -216,7 +216,7 @@ export function ApiSignIn({ source, routes, back, setup }: {
                   {input("revocation", "Revocation URL (optional)", {})}
                 </>
               )}
-              {(invalid || discover.failure !== undefined) && (
+              {(invalid || discover.message() !== undefined) && (
                 <p role="alert" className="text-danger">
                   Couldn’t verify these settings. Check the issuer or enter the provider’s HTTPS endpoints.
                 </p>

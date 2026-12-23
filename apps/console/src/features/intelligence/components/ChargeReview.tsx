@@ -28,7 +28,6 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { providerLabel } from "../../../lib/providers.ts"
 import { settleCharge } from "../atoms/usage.ts"
@@ -189,11 +188,7 @@ function ChargeDialog({ request, close }: { request: Request; close: () => void 
                 </Field>
               )}
             </form.Field>
-            {settle.failure && (
-              <p role="alert" className="text-danger">
-                {failureMessage(settle.result) ?? "Couldn’t confirm this charge. Refresh the request and try again."}
-              </p>
-            )}
+            {settle.message() && <p role="alert" className="text-danger">{settle.message()}</p>}
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline py-4">
             <DialogClose disabled={settle.pending}>Cancel</DialogClose>

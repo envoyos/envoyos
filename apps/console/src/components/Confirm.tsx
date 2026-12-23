@@ -21,7 +21,7 @@ import { type ReactNode, useState } from "react"
  *       action={runActions.retry.label}
  *       danger={runActions.retry.danger}
  *       pending={retry.pending}
- *       failure={retry.failure && failureMessage(retry.result)}
+ *       failure={retry.message()}
  *       onCancel={close}
  *       onConfirm={() => retry.submit({ generation: run.generation }).then((exit) => Exit.isSuccess(exit) && close())}
  *     >

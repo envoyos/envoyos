@@ -4,7 +4,14 @@ import { Conflict, FreshSignInRequired, Invalid } from "@envoyos/sdk/Errors"
 import { Cause } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
-import { failureDetail, failureMessage, failureTag } from "../src/lib/failureMessage.ts"
+import {
+  connectionFailure,
+  failureDetail,
+  failureMessage,
+  failureMessages,
+  failureTag,
+  writeFailure
+} from "../src/lib/failureMessage.ts"
 
 it("names typed API failures and leaves defects and foreign errors to the caller", () => {
   const cases = [
@@ -30,4 +37,20 @@ it("reads the provider detail a typed failure carries", () => {
 
   assert.strictEqual(failureDetail(AsyncResult.failure(Cause.fail(new Invalid({ detail })))), detail)
   assert.strictEqual(failureDetail(AsyncResult.failure(Cause.fail(new Conflict({})))), undefined)
+})
+
+it("tells the owner a write failed even when the connection dropped", () => {
+  const conflict = AsyncResult.failure(Cause.fail(new Conflict({})))
+  const named = "A connection with this name already exists."
+
+  assert.strictEqual(writeFailure(AsyncResult.failure(Cause.die(new Error("socket closed")))), connectionFailure)
+  assert.strictEqual(
+    writeFailure(AsyncResult.failure(Cause.die(new Error("socket closed"))), { fallback: "Couldn’t save." }),
+    "Couldn’t save."
+  )
+  assert.strictEqual(writeFailure(conflict), failureMessages.Conflict)
+  assert.strictEqual(writeFailure(conflict, { Conflict: named }), named)
+  assert.strictEqual(writeFailure(AsyncResult.failure(Cause.fail(new Conflict({})), { waiting: true })), undefined)
+  assert.strictEqual(writeFailure(AsyncResult.failure(Cause.interrupt())), undefined)
+  assert.strictEqual(writeFailure(AsyncResult.success(1)), undefined)
 })

@@ -12,7 +12,6 @@ import { Confirm } from "../../../components/Confirm.tsx"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { closeSession, revokeClient } from "../atoms/mcp.ts"
 
 type Client = typeof clientSchema.Type
@@ -29,7 +28,7 @@ function RevokeClient({ client, close }: { client: Client; close: () => void }) 
       action="Revoke client"
       danger
       pending={revoke.pending}
-      failure={revoke.failure ? failureMessage(revoke.result) ?? "Couldn’t revoke the client. Try again." : undefined}
+      failure={revoke.message()}
       onCancel={close}
       onConfirm={() =>
         void revoke.submit().then((exit) => {
@@ -75,7 +74,7 @@ function CloseSession({ session, close }: { session: Session; close: () => void 
       action="Close session"
       danger
       pending={end.pending}
-      failure={end.failure ? failureMessage(end.result) ?? "Couldn’t close the session. Try again." : undefined}
+      failure={end.message()}
       onCancel={close}
       onConfirm={() =>
         void end.submit().then((exit) => {

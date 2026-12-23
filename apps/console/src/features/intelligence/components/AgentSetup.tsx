@@ -26,7 +26,6 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { agentBindingsAtom, agentSetupAtom, revokeAgent } from "../atoms/agents.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
@@ -185,9 +184,9 @@ export function RevokeAgent({ agent, close }: { agent: Agent; close: () => void 
           <DialogTitle>Revoke {agent.name}?</DialogTitle>
           <DialogDescription>The app will lose access to this agent. Run history stays available.</DialogDescription>
         </DialogHeader>
-        {revoke.failure && (
+        {revoke.message() && (
           <DialogBody role="alert">
-            {failureMessage(revoke.result) ?? "Couldn’t revoke this revision. Refresh and try again."}
+            {revoke.message()}
           </DialogBody>
         )}
         <DialogFooter>

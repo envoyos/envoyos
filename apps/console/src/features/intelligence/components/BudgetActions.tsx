@@ -12,7 +12,6 @@ import { Confirm } from "../../../components/Confirm.tsx"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { removeBudget } from "../atoms/budgets.ts"
 import { BudgetDialog } from "./BudgetDialog.tsx"
 
@@ -28,7 +27,7 @@ function RemoveBudget({ budget, close }: { budget: Budget; close: () => void }) 
       action="Remove budget"
       danger
       pending={remove.pending}
-      failure={remove.failure ? failureMessage(remove.result) ?? "Couldn’t remove the budget. Try again." : undefined}
+      failure={remove.message()}
       onCancel={close}
       onConfirm={() =>
         void remove.submit().then((exit) => {

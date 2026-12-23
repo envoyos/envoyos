@@ -31,7 +31,6 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { setCapability, setQuota, setSchedule, workloadAtom } from "../atoms/workloads.ts"
@@ -65,7 +64,6 @@ const placeholder: Workload = {
 function AccessControls({ app, workload }: { app: string; workload: Workload }) {
   const { notify } = useScreen()
   const write = useWrite(setCapability(app))
-  const [pending, setPending] = useState("")
 
   const items = permissions.filter(([key]) => workload.capabilities.includes(key))
   if (!items.length) return <p className="text-fg-muted">This app has no access settings.</p>
@@ -82,7 +80,6 @@ function AccessControls({ app, workload }: { app: string; workload: Workload }) 
               disabled={write.pending}
               checked={!workload.blocked.includes(key)}
               onCheckedChange={(checked) => {
-                setPending(label)
                 void write.submit({ capability: key, blocked: !checked }).then((exit) => {
                   if (exit._tag === "Success") {
                     notify("Application access updated")
@@ -93,11 +90,7 @@ function AccessControls({ app, workload }: { app: string; workload: Workload }) 
           </label>
         ))}
       </div>
-      {write.failure && (
-        <p role="alert" className="text-danger text-xs">
-          {failureMessage(write.result) ?? "Couldn’t update " + pending + ". Sign in again and retry."}
-        </p>
-      )}
+      {write.message() && <p role="alert" className="text-danger text-xs">{write.message()}</p>}
     </section>
   )
 }
@@ -174,12 +167,7 @@ function QuotaDialog({ app, name, usage, close }: {
               }}
             </form.Field>
             <p className="text-xs text-fg-muted">Minimum {format.bytes(minimum)}</p>
-            {write.failure && (
-              <p role="alert" className="text-xs text-danger">
-                {failureMessage(write.result) ??
-                  "Couldn’t update the limit. Refresh usage and verify your owner session."}
-              </p>
-            )}
+            {write.message() && <p role="alert" className="text-xs text-danger">{write.message()}</p>}
           </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button type="button" disabled={write.pending} variant="ghost" />}>
@@ -275,13 +263,7 @@ function Schedules({ app, workload, trace }: { app: string; workload: Workload; 
           </li>
         ))}
       </ul>
-      {change.failure && (
-        <p role="alert" className="px-4 pb-3 text-xs text-danger">
-          {failureMessage(change.result) ??
-            "Couldn’t update " + humanize(jobs.find((job) => job.id === saving)?.name ?? "the schedule") +
-              ". Refresh and try again."}
-        </p>
-      )}
+      {change.message() && <p role="alert" className="px-4 pb-3 text-xs text-danger">{change.message()}</p>}
     </ApplicationPanel>
   )
 }

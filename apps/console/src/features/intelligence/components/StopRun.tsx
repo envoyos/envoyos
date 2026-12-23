@@ -13,7 +13,6 @@ import { Confirm } from "../../../components/Confirm.tsx"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { stopAgentRun } from "../atoms/agents.ts"
 
 type Run = typeof AgentRun.Type
@@ -38,7 +37,7 @@ function StopConfirm({ run, close }: { run: Run; close: () => void }) {
       action="Cancel run"
       danger
       pending={stop.pending}
-      failure={stop.failure ? failureMessage(stop.result) ?? "Couldn’t cancel the run. Try again." : undefined}
+      failure={stop.message()}
       onCancel={close}
       onConfirm={() =>
         void stop.submit().then((exit) => {

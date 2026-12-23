@@ -11,7 +11,6 @@ import { useState } from "react"
 import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { drainMachine } from "../atoms/machines.ts"
 import type { Machine } from "../model/machine.ts"
 import { machineActions } from "../model/machineActions.ts"
@@ -54,7 +53,7 @@ function Drain({ machine, id }: { machine: Machine; id: DeviceId }) {
           action={action.label}
           danger={action.danger}
           pending={write.pending}
-          failure={write.failure && (failureMessage(write.result) ?? "Couldn’t change this machine. Try again.")}
+          failure={write.message()}
           onCancel={() => {
             write.reset()
             setOpen(false)

@@ -18,7 +18,6 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { providerLabel } from "../../../lib/providers.ts"
@@ -191,9 +190,7 @@ export function Assignment(
         />
         {name && <p className="mt-1 truncate text-xs text-fg-muted @min-[850px]:hidden">{primary?.model}</p>}
         {!options.length && <p className="mt-1 text-xs text-fg-muted">No compatible profiles enabled</p>}
-        {assign.failure && (
-          <p role="alert">{failureMessage(assign.result) ?? "Couldn’t save access. Refresh and try again."}</p>
-        )}
+        {assign.message() && <p role="alert" className="text-danger">{assign.message()}</p>}
       </div>
       <div className="col-start-2 row-start-1 flex max-w-36 flex-wrap items-center justify-end gap-2 @min-[680px]:col-start-3">
         {editing && (

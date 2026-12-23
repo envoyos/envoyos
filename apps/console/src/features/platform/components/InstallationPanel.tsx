@@ -26,7 +26,6 @@ import { useState } from "react"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { changeInstallation, simulateAccess } from "../atoms/installations.ts"
 import { GuestInvite } from "./GuestInvite.tsx"
@@ -97,11 +96,7 @@ function TestAccess({ app, operation, close }: { app: App; operation: string; cl
                 <p className="wrap-anywhere">{decision.reason}</p>
               </div>
             )}
-            {check.failure && (
-              <p role="alert" className="text-danger">
-                {failureMessage(check.result) ?? "Couldn’t check access. Verify the resource and try again."}
-              </p>
-            )}
+            {check.message() && <p role="alert" className="text-danger">{check.message()}</p>}
           </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button variant="ghost" type="button" />}>Close</DialogClose>
@@ -204,12 +199,7 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
             <p className="text-xs text-fg-muted wrap-anywhere">
               {app.origin} <span className="block">Revision {change.revision}</span>
             </p>
-            {write.failure && (
-              <p role="alert" className="text-danger">
-                {failureMessage(write.result) ??
-                  "Couldn’t save changes. Refresh the app and verify your owner session before retrying."}
-              </p>
-            )}
+            {write.message() && <p role="alert" className="text-danger">{write.message()}</p>}
           </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button variant="ghost" disabled={write.pending} type="button" />}>

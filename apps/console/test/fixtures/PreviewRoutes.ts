@@ -22,6 +22,7 @@ import { pageEntries, pages } from "../../src/preview/panel/pages.ts"
 import type { World } from "../../src/preview/world/World.ts"
 
 const now = Date.UTC(2026, 11, 22, 9)
+const unknownId = "00000000-0000-4000-8000-000000000000"
 const quiet = 30
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
@@ -140,21 +141,28 @@ export const checkNotFound = () => {
     ))
 }
 
+// The page links to the first page of devices, inside the shell.
+const latestDevices = (element: HTMLElement) => {
+  const links = [...element.querySelectorAll("main a")].map((link) => link.textContent)
+  if (!links.includes("Go to the latest devices")) throw new Error("No first page link in " + JSON.stringify(links))
+}
+
 /**
- * A list page whose `before` cursor the server no longer knows offers the first page instead of a failure.
+ * A list page whose `before` cursor the server no longer knows, and a device that is not on the page, offer the first
+ * page instead of a failure or an empty inspector.
  */
-export const checkStaleCursor = () =>
+export const checkStaleCursor = () => {
   it.effect("household: a devices page with an unknown cursor links to the first page", () =>
     check(
       "household",
-      () => [{
-        title: "Stale cursor",
-        pages: [{ label: "Devices", path: "/devices?before=00000000-0000-4000-8000-000000000000" }]
-      }],
-      () => (element) => {
-        const links = [...element.querySelectorAll("main a")].map((link) => link.textContent)
-        if (!links.includes("Go to the latest devices")) {
-          throw new Error("No first page link in " + JSON.stringify(links))
-        }
-      }
+      () => [{ title: "Stale cursor", pages: [{ label: "Devices", path: "/devices?before=" + unknownId }] }],
+      () => latestDevices
     ))
+
+  it.effect("household: a device that is not on the page links to the first page", () =>
+    check(
+      "household",
+      () => [{ title: "Unlisted device", pages: [{ label: "Device", path: "/devices/" + unknownId }] }],
+      () => latestDevices
+    ))
+}

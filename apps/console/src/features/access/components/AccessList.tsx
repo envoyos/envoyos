@@ -16,7 +16,7 @@ import { groupCounts } from "../model/accessGroups.ts"
  * @internal
  */
 export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
-  { listing, record, rows, next, selected, inspector, group, children, toolbar, label }: {
+  { listing, record, rows, next, selected, inspector, group, children, toolbar, header, label }: {
     listing: Listing<Row>
     record?: RecordView<Row> | undefined
     rows: ReadonlyArray<Row>
@@ -27,6 +27,7 @@ export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
     label: string
     children: (row: Row) => ReactNode
     toolbar: ReactNode
+    header?: ReactNode
   }
 ) {
   const [selection, select] = useState("")
@@ -41,6 +42,7 @@ export function AccessList<Row extends DisplayRecord & { readonly id: string }>(
         selected={selected}
         inspector={inspector}
         toolbar={toolbar}
+        header={header}
         render={(matches) => {
           const groups = group ? groupCounts(matches, group) : []
           const active = groups.length > 2 && groups.some(([name]) => name === selection) ? selection : ""

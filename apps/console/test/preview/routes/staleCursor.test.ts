@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Preview route check for a list page opened with a cursor the server no longer knows. */
+/** Preview route checks for a list page opened with an unknown cursor or a record that is not on the page. */
 import { checkStaleCursor } from "../../fixtures/PreviewRoutes.ts"
 
 checkStaleCursor()

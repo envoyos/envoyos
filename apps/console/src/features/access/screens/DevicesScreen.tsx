@@ -47,6 +47,12 @@ export function DevicesScreen() {
             row.kind === "app"
               ? "Clients of " + (identities.get(row.app)?.name ?? appName(row.app))
               : humanize(row.kind)}
+          header={deviceId && !page.items.some(({ id }) => id === deviceId) && (
+            <p role="status" className="px-3 py-2 text-xs text-fg-muted @min-[720px]:px-[22px]">
+              This device is not on this page. It may be on an older page, or it may have been removed.{" "}
+              <a className="underline" href={href("devices", "", "")}>Go to the latest devices</a>
+            </p>
+          )}
           toolbar={
             <a className="focus-ring inline-flex items-center gap-1 hover:text-ink" href={href("machines")}>
               Machines <ArrowUpRightIcon size={14} />

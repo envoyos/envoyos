@@ -10,6 +10,7 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { NotFound } from "../../../components/NotFound.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
@@ -92,10 +93,19 @@ function Details({ account }: { account: Account }) {
  */
 export function AccountScreen() {
   const { connectionId } = useParams({ from: "/_app/accounts/$connectionId" })
-  const accounts = Option.getOrElse(AsyncResult.value(useAtomValue(accountsAtom)), () => [])
-  const account = accounts.find(({ id }) => id === connectionId)
+  const { href, view, name } = useScreen()
+  const result = useAtomValue(accountsAtom)
+  const account = Option.getOrElse(AsyncResult.value(result), () => []).find(({ id }) => id === connectionId)
 
-  if (!account) return null
+  if (!account) {
+    return AsyncResult.isSuccess(result) && (
+      <NotFound
+        title="We couldn’t find this connected account"
+        description="It may have been removed."
+        back={{ href: href(view.page), label: "Back to " + name.toLowerCase() }}
+      />
+    )
+  }
 
   return <Details key={account.id} account={account} />
 }

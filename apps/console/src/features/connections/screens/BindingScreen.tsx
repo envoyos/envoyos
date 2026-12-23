@@ -10,6 +10,7 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { NotFound } from "../../../components/NotFound.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bindingsAtom } from "../atoms/bindings.ts"
 import { BindingDialog } from "../components/BindingDialog.tsx"
@@ -52,10 +53,19 @@ function Details({ binding }: { binding: Binding }) {
  */
 export function BindingScreen() {
   const { bindingId } = useParams({ from: "/_app/bindings/$bindingId" })
-  const bindings = Option.getOrElse(AsyncResult.value(useAtomValue(bindingsAtom)), () => [])
-  const binding = bindings.find(({ id }) => id === bindingId)
+  const { href, view, name } = useScreen()
+  const result = useAtomValue(bindingsAtom)
+  const binding = Option.getOrElse(AsyncResult.value(result), () => []).find(({ id }) => id === bindingId)
 
-  if (!binding) return null
+  if (!binding) {
+    return AsyncResult.isSuccess(result) && (
+      <NotFound
+        title="We couldn’t find this app access grant"
+        description="It may have been removed."
+        back={{ href: href(view.page), label: "Back to " + name.toLowerCase() }}
+      />
+    )
+  }
 
   return <Details key={binding.id} binding={binding} />
 }

@@ -12,6 +12,7 @@ import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { NotFound } from "../../../components/NotFound.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
@@ -181,10 +182,19 @@ function Details({ webhook }: { webhook: Webhook }) {
  */
 export function WebhookScreen() {
   const { webhookId } = useParams({ from: "/_app/webhooks/$webhookId" })
-  const webhooks = Option.getOrElse(AsyncResult.value(useAtomValue(webhooksAtom)), () => [])
-  const webhook = webhooks.find(({ id }) => id === webhookId)
+  const { href, view, name } = useScreen()
+  const result = useAtomValue(webhooksAtom)
+  const webhook = Option.getOrElse(AsyncResult.value(result), () => []).find(({ id }) => id === webhookId)
 
-  if (!webhook) return null
+  if (!webhook) {
+    return AsyncResult.isSuccess(result) && (
+      <NotFound
+        title="We couldn’t find this webhook"
+        description="It may have been removed."
+        back={{ href: href(view.page), label: "Back to " + name.toLowerCase() }}
+      />
+    )
+  }
 
   return <Details key={webhook.id} webhook={webhook} />
 }

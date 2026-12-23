@@ -134,8 +134,8 @@ export const admit = Effect.fnUntraced(function*(
 })
 
 /**
- * Copies a blob to a new key of `app` in the same location and checks the copy's size and SHA-256. A server-side
- * copy reports no digest, so its size is checked instead. A failed check removes the copy and fails `Integrity`.
+ * Copies a blob to a new key of `app` in location `to` and checks the copy's size and SHA-256. A server-side copy
+ * reports no digest, so its size is checked instead. A failed check removes the copy and fails `Integrity`.
  *
  * @stability unstable
  * @category mutations
@@ -143,16 +143,17 @@ export const admit = Effect.fnUntraced(function*(
  */
 export const duplicate = Effect.fnUntraced(function*(
   app: string,
-  source: { readonly location: string; readonly key: string; readonly bytes: number; readonly sha256: string }
+  source: { readonly location: string; readonly key: string; readonly bytes: number; readonly sha256: string },
+  to: string
 ) {
   const provider = yield* StorageProvider
-  const { location, bytes, sha256 } = source
+  const { bytes, sha256 } = source
   const key = app + "/objects/" + randomUUID()
 
-  const copied = yield* provider.copy(location, source.key, location, key, bytes)
-  const size = copied?.size ?? (yield* provider.head(location, key)).size
+  const copied = yield* provider.copy(source.location, source.key, to, key, bytes)
+  const size = copied?.size ?? (yield* provider.head(to, key)).size
   if (size !== bytes || (copied && copied.sha256 !== sha256)) {
-    yield* provider.remove(location, key)
+    yield* provider.remove(to, key)
     return yield* new UploadError({ reason: "Integrity" })
   }
 

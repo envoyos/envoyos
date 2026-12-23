@@ -11,10 +11,11 @@ import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { InstallationId, type ObjectId, type OwnerId } from "@envoyos/sdk/Identifiers"
 import type { Adoption } from "@envoyos/sdk/Storage"
-import type { Access } from "@envoyos/storage/Contract"
+import { type Access, UploadError } from "@envoyos/storage/Contract"
 import { admit, duplicate, issue, open, settle, spend } from "@envoyos/storage/Handoffs"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { writeLocation } from "@envoyos/storage/uploads/Reservation"
 import { Clock, Effect } from "effect"
 
 /**
@@ -81,13 +82,14 @@ export const adopt = Effect.fnUntraced(function*(
 
   const scope = { app, owner, collectionId: collection }
   yield* admit(tx, scope, source)
+  const location = yield* writeLocation(tx)
 
   return Effect.gen(function*() {
     const db = yield* Database
     const provider = yield* StorageProvider
-    const { location } = source
 
-    const key = yield* duplicate(app, source)
+    // The copy goes where new files go, so it never lands on a location a placement move is draining.
+    const key = yield* duplicate(app, source, location)
     const { object, unused } = yield* db.transaction((transaction) =>
       Effect.gen(function*() {
         const settled = yield* Clock.currentTimeMillis
@@ -95,6 +97,7 @@ export const adopt = Effect.fnUntraced(function*(
         // The token is spent only in the transaction that records the copy, so a failure before it leaves the token
         // usable. Of two concurrent adoptions, the second waits on this lock and fails `Forbidden`.
         yield* open(transaction, from, { recipient: app, owner, now: settled })
+        if ((yield* writeLocation(transaction)) !== location) return yield* new UploadError({ reason: "Conflict" })
         const retention = yield* admit(transaction, scope, source)
         yield* access.check(transaction, "use", 0)
         if (!(yield* sender(installation, handoff))) return yield* new Forbidden()

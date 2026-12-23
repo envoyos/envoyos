@@ -6,7 +6,7 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
@@ -26,6 +26,27 @@ import { lockQuota, usage } from "./Quota.ts"
 import { type Upload as UploadRow, uploads } from "./Schema.ts"
 
 const partSize = 5 * 1024 ** 2
+
+/**
+ * Where a new file is written: the destination of a placement move toward the local disk, or the primary bucket.
+ * Locks the placement row `FOR SHARE`, so a move cannot finish while the transaction records a file elsewhere. Fails
+ * `ProviderError` `Unavailable` when that location is not configured.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const writeLocation = Effect.fnUntraced(function*(tx: Transaction) {
+  const provider = yield* StorageProvider
+
+  const [target] = provider.local
+    ? yield* tx.select().from(placement).where(eq(placement.id, "files")).for("share")
+    : []
+  const location = target?.destination ?? provider.primary
+  if (!provider.locations.includes(location)) return yield* new ProviderError({ reason: "Unavailable" })
+
+  return location
+})
 
 /**
  * File metadata, expected checksum and request key for a resumable upload.
@@ -109,11 +130,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
     }
 
     const id = randomUUID()
-    const [target] = provider.local
-      ? yield* tx.select().from(placement).where(eq(placement.id, "files")).for("share")
-      : []
-    const location = target?.destination ?? provider.primary
-    if (!provider.locations.includes(location)) return yield* new ProviderError({ reason: "Unavailable" })
+    const location = yield* writeLocation(tx)
     const row: UploadRow = {
       id,
       app,

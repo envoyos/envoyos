@@ -32,7 +32,7 @@ export const listPopup = [
  */
 export const listItem = [
   "relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-5 font-[450] tracking-normal outline-none select-none pointer-coarse:min-h-11",
-  "data-selected:bg-hover data-highlighted:bg-hover",
+  "data-highlighted:bg-hover",
   "data-disabled:opacity-40 [&_svg]:shrink-0"
 ].join(" ")
 

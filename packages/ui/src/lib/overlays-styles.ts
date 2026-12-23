@@ -54,7 +54,7 @@ export const sheetPresentation =
  * @since 0.0.1
  */
 export const menuItem =
-  "relative flex min-h-8 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-5 font-[450] tracking-normal text-fg outline-none select-none transition-[background-color,color] duration-150 data-highlighted:duration-0 data-checked:bg-hover data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0"
+  "relative flex min-h-8 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-5 font-[450] tracking-normal text-fg outline-none select-none transition-[background-color,color] duration-150 data-highlighted:duration-0 data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0"
 
 /**
  * Small heading over a group of items.

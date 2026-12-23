@@ -240,6 +240,8 @@ export function DropdownMenuSearch({ value, onChange, placeholder, shortcut }: {
         onKeyDown={(event) => {
           if (event.key === "Escape" || event.key === "Tab") return
           event.stopPropagation()
+          // The Enter that commits an IME composition is not a choice.
+          if (event.nativeEvent.isComposing) return
           if (["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) {
             event.preventDefault()
             const items = event.currentTarget.closest("[role=\"menu\"]")?.querySelectorAll<HTMLElement>(

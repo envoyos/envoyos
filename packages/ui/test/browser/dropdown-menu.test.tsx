@@ -2,7 +2,14 @@ import { afterEach, assert, describe, it } from "@effect/vitest"
 import { act } from "react"
 import { page, userEvent } from "vitest/browser"
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../src/dropdown-menu.tsx"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSearch,
+  DropdownMenuTrigger
+} from "../../src/dropdown-menu.tsx"
 import { mount, unmountAll } from "./mount.ts"
 
 // React flushes renders inside `act` only when told it runs under a test
@@ -54,5 +61,54 @@ describe("DropdownMenuTrigger", () => {
 
     assert.strictEqual(trigger.dataset.open, "")
     assert.isAtLeast(contrast(style.color, style.backgroundColor), 4.5)
+  })
+})
+
+describe("DropdownMenuCheckboxItem", () => {
+  it("keeps the keyboard highlight distinct from a checked row", async () => {
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <DropdownMenu presentation="popover">
+          <DropdownMenuTrigger>Sort</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuCheckboxItem checked>Newest</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={false}>Oldest</DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    )
+    await act(async () => (page.getByRole("button", { name: "Sort" }).element() as HTMLElement).focus())
+    await userEvent.keyboard("{Enter}")
+    const oldest = page.getByRole("menuitemcheckbox", { name: "Oldest" }).element() as HTMLElement
+    await act(async () => oldest.focus())
+    const newest = page.getByRole("menuitemcheckbox", { name: "Newest" }).element() as HTMLElement
+    for (const animation of document.getAnimations()) animation.finish()
+
+    assert.strictEqual(oldest.dataset.highlighted, "")
+    assert.notStrictEqual(getComputedStyle(newest).backgroundColor, getComputedStyle(oldest).backgroundColor)
+  })
+})
+
+describe("DropdownMenuSearch", () => {
+  it("ignores the Enter that commits an IME composition", async () => {
+    const picked: Array<string> = []
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <DropdownMenu presentation="popover" defaultOpen>
+          <DropdownMenuTrigger>Filter</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuSearch value="" onChange={() => {}} placeholder="Search filters" />
+            <DropdownMenuItem onClick={() => picked.push("Status")}>Status</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    )
+    const search = page.getByRole("textbox", { name: "Search filters" }).element() as HTMLInputElement
+
+    await act(async () => {
+      search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true }))
+    })
+
+    assert.deepStrictEqual(picked, [])
   })
 })

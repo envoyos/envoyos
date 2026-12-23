@@ -3,11 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as ProofKey from "@envoyos/applications/ProofKey"
 import { digestManifest, Release } from "@envoyos/applications/Release"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { databaseName, provision } from "@envoyos/host/AppDatabase"
 import { docker, psql } from "@envoyos/host/Docker"
-import { Effect, FileSystem, Redacted, Schema } from "effect"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Schema } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHmac } from "node:crypto"
 
@@ -244,10 +247,23 @@ export const prepare = Effect.fn("Dev.prepare")(function*(project: string, app: 
 export const register = Effect.fn("Dev.register")(function*(
   project: string,
   apps: ReadonlyArray<LocalApp>,
+  vaultKey: Redacted.Redacted<string>,
   linkAll = false
 ) {
   const { links, grants } = localLinks(apps)
-  const statements = apps.map(({ id, slug, origin, release, credential }) => {
+  // Core opens an installation's proof key to sign each decision, so an app registered without one cannot sign in.
+  // It is sealed under the same development key the server runs with.
+  const vault = Credentials.optionalLayer.pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+      FIXTURES: "true",
+      DEV_VAULT_KEY: Redacted.value(vaultKey)
+    }))),
+    Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer])
+  )
+  const proofKeys = yield* Effect.forEach(apps, (app) => ProofKey.seal(app.id, ProofKey.derive(app.credential))).pipe(
+    Effect.provide(vault)
+  )
+  const statements = apps.map(({ id, slug, origin, release, credential }, index) => {
     const descriptor = JSON.stringify(release)
     const payload = Buffer.from(descriptor).toString("base64")
     const granted = linkAll
@@ -260,14 +276,15 @@ export const register = Effect.fn("Dev.register")(function*(
     const next =
       `CASE WHEN current.release->'manifest' = excluded.release->'manifest' THEN ${kept} ELSE excluded.grants END`
     return `INSERT INTO core.installations AS current
-(id, slug, origin, publisher, digest, release, credential, revision, status, grants, healthy)
+(id, slug, origin, publisher, digest, release, credential, proof_key, revision, status, grants, healthy)
 SELECT '${id}', '${slug}', '${origin}', 'local', '${sha256Hex(descriptor)}', r, '${
   sha256Base64Url(Redacted.value(credential))
-}',
+}', '${proofKeys[index]}',
   1, 'active', ${granted}, true
 FROM (SELECT convert_from(decode('${payload}', 'base64'), 'UTF8')::jsonb r) descriptor
 ON CONFLICT (id) DO UPDATE SET release = excluded.release, digest = excluded.digest,
-  credential = excluded.credential, origin = excluded.origin, healthy = true, grants = ${next},
+  credential = excluded.credential, proof_key = excluded.proof_key, origin = excluded.origin, healthy = true,
+  grants = ${next},
   revision = current.revision + (current.release->'manifest' <> excluded.release->'manifest' OR current.origin <> excluded.origin
     OR current.grants <> ${next})::int;`
   })

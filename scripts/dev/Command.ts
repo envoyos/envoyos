@@ -103,7 +103,7 @@ const compose = Effect.fn("Dev.compose")(function*(
 
   if (apps.length) {
     yield* Effect.forEach(apps, (app) => prepare(project, app), { discard: true })
-    yield* register(project, apps, linkAll)
+    yield* register(project, apps, settings.DEV_VAULT_KEY, linkAll)
     yield* run(["--profile", "installed", "up", "--no-deps", "--wait", ...apps.map((app) => "app-" + app.slug)]).pipe(
       Effect.tapError(() => checkStartup(project, apps))
     )

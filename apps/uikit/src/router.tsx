@@ -11,20 +11,22 @@ import { Home } from "./shell/home.tsx"
 import { PageError, PageNotFound } from "./shell/page-error.tsx"
 import { Shell } from "./shell/shell.tsx"
 
-const rootRoute = createRootRoute({ component: Shell, notFoundComponent: PageNotFound })
+// The root boundary catches what the page route's cannot: the shell, and an example rendered with `?preview`.
+const rootRoute = createRootRoute({ component: Shell, errorComponent: PageError, notFoundComponent: PageNotFound })
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home })
 
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "$section/$slug",
+  // Waiting for the chunk lets hover preloading fetch it, and keeps the previous page on screen until it arrives.
   loader: ({ params }) => {
     const page = findPage(params.section, params.slug)
     if (!page) {
       throw notFound()
     }
 
-    return { page }
+    return page.load().then(() => ({ page }))
   },
   // One page that throws while rendering shows an error in place of that page; the sidebar keeps working.
   errorComponent: PageError,

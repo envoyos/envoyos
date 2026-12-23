@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import AsSheet, { source as asSheetSource } from "../../examples/dialog/AsSheet.tsx?example"
 import AsyncClose, { source as asyncCloseSource } from "../../examples/dialog/AsyncClose.tsx?example"
 import Basic, { source as basicSource } from "../../examples/dialog/Basic.tsx?example"
@@ -78,7 +79,8 @@ export default function DialogPage() {
           <Form />
         </Preview>
         <Note>
-          To validate fields, such as an email address, follow the <a href="/components/form">Form</a> page.
+          To validate fields, such as an email address, follow the{" "}
+          <TextLink section="components" slug="form">Form</TextLink> page.
         </Note>
       </Section>
 

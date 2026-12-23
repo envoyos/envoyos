@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import LongContent, { source as longContentSource } from "../../examples/sheet/LongContent.tsx?example"
 import Sides, { source as sidesSource } from "../../examples/sheet/Sides.tsx?example"
 import Widths, { source as widthsSource } from "../../examples/sheet/Widths.tsx?example"
@@ -60,7 +61,8 @@ export default function SheetPage() {
           <Sides />
         </Preview>
         <Note>
-          To validate fields, such as an email address, follow the <a href="/components/form">Form</a> page.
+          To validate fields, such as an email address, follow the{" "}
+          <TextLink section="components" slug="form">Form</TextLink> page.
         </Note>
       </Section>
 

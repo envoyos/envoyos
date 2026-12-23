@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import Anatomy, { source as anatomySource } from "../../examples/field/Anatomy.tsx?example"
 import FieldSetGroup, { source as fieldSetGroupSource } from "../../examples/field/FieldSetGroup.tsx?example"
 import States, { source as statesSource } from "../../examples/field/States.tsx?example"
@@ -69,7 +70,7 @@ export default function FieldPage() {
         </Preview>
         <Note>
           For a whole form, hold the values in TanStack Form and validate them with Effect Schema, as the{" "}
-          <a href="/components/form">Form</a> page shows.
+          <TextLink section="components" slug="form">Form</TextLink> page shows.
         </Note>
       </Section>
 

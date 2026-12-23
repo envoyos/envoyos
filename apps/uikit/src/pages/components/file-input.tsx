@@ -4,11 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-/**
- * The File input catalog page.
- * @stability unstable
- * @since 0.0.1
- */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import Basic, { source as basicSource } from "../../examples/file-input/Basic.tsx?example"
 import PictureLabel, { source as pictureLabelSource } from "../../examples/file-input/PictureLabel.tsx?example"
@@ -19,12 +14,6 @@ import type { PageMeta } from "../../registry.ts"
  * Where the File input page sits in the catalog.
  * @stability unstable
  * @category catalog
- * @since 0.0.1
- */
-/**
- * The page's catalog entry: its title, sidebar group, order and lead.
- * @stability unstable
- * @category models
  * @since 0.0.1
  */
 export const meta: PageMeta = {
@@ -59,12 +48,6 @@ const PROPS = [
  * The File input page: examples, props and accessibility notes.
  * @stability unstable
  * @category catalog
- * @since 0.0.1
- */
-/**
- * Renders the File input page.
- * @stability unstable
- * @category components
  * @since 0.0.1
  */
 export default function FileInputPage() {

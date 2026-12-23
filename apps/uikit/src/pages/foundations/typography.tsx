@@ -82,7 +82,7 @@ const SCALE = [
     name: "Mono",
     spec: "JetBrains Mono 400, 13/20",
     className: "font-mono text-[13px] leading-5",
-    sample: "0×d8dA…6045"
+    sample: "0xd8dA…6045"
   }
 ] as const
 

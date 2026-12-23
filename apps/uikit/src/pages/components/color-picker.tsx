@@ -4,11 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-/**
- * The Color picker catalog page.
- * @stability unstable
- * @since 0.0.1
- */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import CustomSwatches, { source as customSwatchesSource } from "../../examples/color-picker/CustomSwatches.tsx?example"
 import Disabled, { source as disabledSource } from "../../examples/color-picker/Disabled.tsx?example"
@@ -19,12 +14,6 @@ import type { PageMeta } from "../../registry.ts"
  * Where the Color picker page sits in the catalog.
  * @stability unstable
  * @category catalog
- * @since 0.0.1
- */
-/**
- * The page's catalog entry: its title, sidebar group, order and lead.
- * @stability unstable
- * @category models
  * @since 0.0.1
  */
 export const meta: PageMeta = {
@@ -70,12 +59,6 @@ const PROPS = [
  * The Color picker page: examples, props and accessibility notes.
  * @stability unstable
  * @category catalog
- * @since 0.0.1
- */
-/**
- * Renders the Color picker page.
- * @stability unstable
- * @category components
  * @since 0.0.1
  */
 export default function ColorPickerPage() {

@@ -6,7 +6,6 @@
 import { HapticsProvider } from "@envoyos/ui/haptics"
 import { ArrowUpRightIcon, ChevronRight, MenuIcon } from "@envoyos/ui/icons"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@envoyos/ui/sidebar"
-import { Toaster } from "@envoyos/ui/toast"
 import { Link, Outlet, useMatch, useRouterState } from "@tanstack/react-router"
 import { MotionConfig } from "motion/react"
 import { lazy, Suspense, useEffect } from "react"
@@ -14,6 +13,8 @@ import { lazy, Suspense, useEffect } from "react"
 import { KitSidebar } from "./sidebar.tsx"
 
 const Preview = lazy(() => import("../preview/Preview.tsx"))
+// No toast shows before a page has loaded, so the toaster stays out of the landing chunk.
+const Toaster = lazy(() => import("@envoyos/ui/toast").then((module) => ({ default: module.Toaster })))
 
 /**
  * Lays out the sidebar and the current page, and sets the document title. A `preview` search parameter renders
@@ -27,10 +28,12 @@ export function Shell() {
   // The page route's loader resolved the page; the shell reads it instead of parsing the path again.
   const page = useMatch({ from: "/$section/$slug", shouldThrow: false })?.loaderData?.page
   const preview = new URLSearchParams(location.searchStr).get("preview")
+  const missing = useRouterState({ select: (state) => state.statusCode === 404 })
+  const title = page?.meta.title ?? (missing ? "Not found" : undefined)
 
   useEffect(() => {
-    document.title = page?.meta.title ?? "UI kit"
-  }, [page])
+    document.title = title ? title + ", UI kit" : "UI kit"
+  }, [title])
 
   if (preview !== null && page) {
     return (
@@ -60,7 +63,7 @@ export function Shell() {
                   <ChevronRight size={13} className="hidden text-icon-muted md:block" />
                 </>
               )}
-              <span className="truncate text-ink">{page?.meta.title ?? "Overview"}</span>
+              <span className="truncate text-ink">{title ?? "Overview"}</span>
               {page && (
                 <a
                   className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-xs text-fg-muted hover:bg-hover focus-ring"
@@ -72,7 +75,9 @@ export function Shell() {
             </header>
             <Outlet />
           </SidebarInset>
-          <Toaster />
+          <Suspense>
+            <Toaster />
+          </Suspense>
         </SidebarProvider>
       </HapticsProvider>
     </MotionConfig>

@@ -85,13 +85,13 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
       </header>
 
       <div className="flex min-w-0 flex-col gap-9">
-        <Suspense fallback={<p role="status">Loading example…</p>}>
+        <Suspense fallback={<p role="status" className="min-h-[60vh]">Loading example…</p>}>
           <Component />
         </Suspense>
       </div>
 
       <nav
-        aria-label="Pager"
+        aria-label="Previous and next pages"
         className="mt-12 grid grid-cols-2 gap-3 border-t border-hairline pt-8"
       >
         {previous ?

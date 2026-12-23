@@ -3,11 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-/**
- * Preview and download the workspace mark.
- * @stability unstable
- * @since 0.0.1
- */
 import { Download } from "@envoyos/ui/icons"
 import { BrandMark, Lockup } from "@envoyos/ui/logo"
 import { useRef } from "react"

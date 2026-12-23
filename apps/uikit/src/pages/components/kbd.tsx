@@ -6,6 +6,7 @@
 import { Kbd } from "@envoyos/ui/kbd"
 
 import { Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import Combinations, { source as combinationsSource } from "../../examples/kbd/Combinations.tsx?example"
 import InButton, { source as inButtonSource } from "../../examples/kbd/InButton.tsx?example"
 import LiveKeys, { source as liveKeysSource } from "../../examples/kbd/LiveKeys.tsx?example"
@@ -56,7 +57,8 @@ export default function KbdPage() {
         </Preview>
         <Note tone="do">
           Write a key the same way on every platform. For a shortcut with a modifier, give the control{" "}
-          <a href="/components/tooltip">Tooltip</a> shortcut="mod+k", which formats the keys for the reader's platform.
+          <TextLink section="components" slug="tooltip">Tooltip</TextLink>{" "}
+          shortcut="mod+k", which formats the keys for the reader's platform.
         </Note>
       </Section>
 

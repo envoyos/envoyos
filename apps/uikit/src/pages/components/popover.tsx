@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import Basic, { source as basicSource } from "../../examples/popover/Basic.tsx?example"
 import InlineEditing, { source as inlineEditingSource } from "../../examples/popover/InlineEditing.tsx?example"
 import OpenOnHover, { source as openOnHoverSource } from "../../examples/popover/OpenOnHover.tsx?example"
@@ -95,7 +96,8 @@ export default function PopoverPage() {
           <InlineEditing />
         </Preview>
         <Note>
-          For a form with validation and error messages, follow the <a href="/components/form">Form</a> page.
+          For a form with validation and error messages, follow the{" "}
+          <TextLink section="components" slug="form">Form</TextLink> page.
         </Note>
       </Section>
 

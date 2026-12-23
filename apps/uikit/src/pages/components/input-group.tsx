@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import IconClear, { source as iconClearSource } from "../../examples/input-group/IconClear.tsx?example"
 import InviteButton, { source as inviteButtonSource } from "../../examples/input-group/InviteButton.tsx?example"
 import PrefixSizes, { source as prefixSizesSource } from "../../examples/input-group/PrefixSizes.tsx?example"
@@ -78,7 +79,7 @@ export default function InputGroupPage() {
         </Preview>
         <Note>
           To check that an address is a valid email, validate the form with Effect Schema, as the{" "}
-          <a href="/components/form">Form</a> page shows.
+          <TextLink section="components" slug="form">Form</TextLink> page shows.
         </Note>
         <Preview code={shareLinkSource}>
           <ShareLink />

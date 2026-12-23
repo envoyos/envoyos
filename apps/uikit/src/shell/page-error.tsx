@@ -18,13 +18,14 @@ function Notice(
   }
 ) {
   return (
-    <main className="grid flex-1 place-items-center px-4 py-16">
+    // A div, not main: the notice renders inside the shell's own main.
+    <div className="grid flex-1 place-items-center px-4 py-16">
       <div className="flex flex-col items-center gap-2 text-center">
         <h2 className="text-[15px] leading-5 font-medium text-fg text-balance">{title}</h2>
         <p className="max-w-[340px] text-[13px] leading-[18px] text-fg-muted text-pretty">{description}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>
       </div>
-    </main>
+    </div>
   )
 }
 

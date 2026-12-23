@@ -46,6 +46,8 @@ export interface DocPage {
   readonly slug: string
   readonly meta: PageMeta
   readonly Component: ComponentType
+  /** Fetches the page's chunk, the one `Component` renders, so a route can wait for it before it shows. */
+  readonly load: () => Promise<unknown>
 }
 
 const modules = import.meta.glob<PageModule>("./pages/*/*.tsx")
@@ -112,7 +114,8 @@ export const PAGES: ReadonlyArray<DocPage> = Object.entries(modules)
       section: sectionOf(section, path),
       slug: file,
       meta: metaOf(path),
-      Component: lazy(module)
+      Component: lazy(module),
+      load: module
     }
   })
   .toSorted(

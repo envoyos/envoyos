@@ -215,7 +215,8 @@ export function KitSidebar() {
       </div>
 
       <SidebarContent>
-        <nav aria-label="Pages" className="flex flex-col gap-1">
+        {/* The Sidebar is already the "Pages" navigation landmark. */}
+        <div className="flex flex-col gap-1">
           {sections.map((section) => (
             <SidebarGroup key={section.id}>
               <SidebarGroupLabel>
@@ -248,11 +249,11 @@ export function KitSidebar() {
           {sections.length === 0 ?
             (
               <p className="px-3 py-8 text-center text-sm text-fg-subtle text-balance">
-                No pages match “{query.trim()}”
+                No pages match “{query.trim()}”. Try a shorter name.
               </p>
             ) :
             null}
-        </nav>
+        </div>
       </SidebarContent>
 
       <SidebarFooter>

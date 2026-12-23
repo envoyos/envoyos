@@ -56,7 +56,8 @@ export interface UiLabels {
     readonly waiting: string;
     readonly inProgress: string;
     readonly failed: string;
-    readonly members: string;
+    readonly members: (count: number) => string;
+    readonly moreCount: (count: number) => string;
     readonly total: string;
     readonly samples: (count: number, min: number, max: number) => string;
     readonly chooseDate: string;

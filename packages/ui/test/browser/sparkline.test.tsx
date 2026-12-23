@@ -25,4 +25,13 @@ describe("Sparkline", () => {
     const host = await render([4, 6])
     assert.isNotNull(host.querySelector("path"))
   })
+
+  it("names itself with rounded bounds when it has no label", async () => {
+    const host = await render([0.1 + 0.2, 1_234_567.891])
+
+    assert.strictEqual(
+      host.querySelector("svg")!.getAttribute("aria-label"),
+      "Last 2 samples, minimum 0.3, maximum 1.2M"
+    )
+  })
 })

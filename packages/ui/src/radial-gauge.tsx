@@ -135,14 +135,22 @@ export function RadialGauge({
 
   return (
     <div className={cn("relative shrink-0", className)} style={box}>
-      <meter className="sr-only" value={value} min={0} max={max} aria-label={label} />
+      <meter
+        className="sr-only"
+        value={value}
+        min={0}
+        max={max || 1}
+        aria-label={label}
+        aria-valuetext={caption ? format(value) + " " + caption : format(value)}
+      />
       <KitMotion>
         <svg width={size} height={size} aria-hidden="true">
           <m.path d={track} fill="var(--color-field-2)" />
           <m.path d={fill} fill={CHART_COLORS[color]} />
         </svg>
       </KitMotion>
-      <div className="absolute inset-0 grid place-content-center pt-1 text-center" style={hole}>
+      {/* The meter already speaks the figure and caption. */}
+      <div aria-hidden="true" className="absolute inset-0 grid place-content-center pt-1 text-center" style={hole}>
         <span className="font-display text-[30px] leading-9 font-semibold tracking-[-0.03em] text-ink tabular">
           <TextMorph ease={SNAPPY}>{format(value)}</TextMorph>
         </span>

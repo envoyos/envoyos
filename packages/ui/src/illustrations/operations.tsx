@@ -5,13 +5,18 @@
  */
 import { Illustration, type IllustrationProps } from "../illustration.tsx"
 
-const face = <circle cx="48" cy="48" r="36" />
-const pane = (
-  <>
-    <rect x="8" y="13" width="80" height="69" rx="8" />
-    <path d="M8 28h80M17 21h1m6 0h1m6 0h1" />
-  </>
-)
+function Face() {
+  return <circle cx="48" cy="48" r="36" />
+}
+
+function Pane() {
+  return (
+    <>
+      <rect x="8" y="13" width="80" height="69" rx="8" />
+      <path d="M8 28h80M17 21h1m6 0h1m6 0h1" />
+    </>
+  )
+}
 
 /**
  * Monitoring, drawn on the `Illustration` frame.
@@ -22,7 +27,7 @@ const pane = (
 export function IllustrationMonitoring(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {pane}
+      <Pane />
       <path d="M15 55h13l7-11 7 24 9-33 7 26 6-10 6 4h11" />
       <path d="M17 39h63M17 70h63" strokeDasharray="2 4" opacity=".5" />
     </Illustration>
@@ -38,7 +43,7 @@ export function IllustrationMonitoring(props: IllustrationProps) {
 export function IllustrationMetrics(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {face}
+      <Face />
       <circle cx="48" cy="48" r="29" strokeDasharray="1 6.6" />
       <path d="M49 52 68 25 44 46a4 4 0 1 0 5 6ZM33 64h30M40 70h16" />
       <path d="M19 48a29 29 0 0 1 29-29" strokeWidth="3" />
@@ -102,7 +107,7 @@ export function IllustrationIncidents(props: IllustrationProps) {
 export function IllustrationUptime(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {face}
+      <Face />
       <circle cx="48" cy="48" r="42" strokeDasharray="1 5" />
       <path d="M30 48l12 12 24-25" strokeWidth="3" />
       <path d="M48 18a30 30 0 0 1 30 30M48 78a30 30 0 0 1-30-30" />
@@ -154,7 +159,7 @@ export function IllustrationEvents(props: IllustrationProps) {
 export function IllustrationSchedules(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {face}
+      <Face />
       <path d="M48 24v24l17 10M48 17v2M17 48h2M48 79v-2M79 48h-2" />
       <path d="M12 27A42 42 0 0 1 83 24M82 12l1 12-12-1M84 69A42 42 0 0 1 13 72M14 84l-1-12 12 1" />
     </Illustration>

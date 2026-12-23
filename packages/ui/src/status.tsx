@@ -103,7 +103,10 @@ const known: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "near_limit"
       ]
     ],
-    ["failed", ["failed", "timed_out", "denied", "rejected", "revoked", "expired", "offline", "disconnected"]],
+    ["failed", ["failed", "timed_out", "denied", "rejected", "revoked", "expired", "disconnected"]],
+    // The same grey dot as `<Status kind="offline">`: something that is off is not a failure.
+    ["offline", ["offline"]],
+    ["canceled", ["canceled", "cancelled"]],
     ["paused", ["paused", "suspended", "disabled", "stopped"]],
     ["progress", ["in_progress"]],
     ["planned", ["planned"]],

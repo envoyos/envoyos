@@ -12,6 +12,9 @@ describe("statusKindOf", () => {
       ["completed", "success"],
       ["reconciling", "warning"],
       ["in-progress", "progress"],
+      ["canceled", "canceled"],
+      ["Cancelled", "canceled"],
+      ["offline", "offline"],
       ["highway", "neutral"],
       ["unavailable", "neutral"]
     ] as const

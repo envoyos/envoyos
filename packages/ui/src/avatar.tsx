@@ -5,8 +5,9 @@
  */
 import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar"
 import { cva, type VariantProps } from "class-variance-authority"
-import { Children, type ComponentProps, type ReactNode, useMemo } from "react"
+import { Children, type ComponentProps, createContext, type ReactNode, use, useMemo } from "react"
 
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { initialsOf } from "./lib/initials.ts"
 import { colorFor, inkOn } from "./lib/ink.ts"
@@ -58,6 +59,9 @@ export type AvatarProps =
     readonly children?: ReactNode
   }
 
+// An `AvatarGroup`'s size, which its avatars take unless they set their own.
+const GroupSizeContext = createContext<AvatarProps["size"]>(undefined)
+
 /**
  * Shows the image once it loads; until then, or if it fails, the initial on a colour picked from the name. Either
  * one is an image named after the person, unless `decorative`.
@@ -76,6 +80,7 @@ export function Avatar({
   children,
   ...props
 }: AvatarProps) {
+  const groupSize = use(GroupSizeContext)
   const fill = color ?? colorFor(name)
   const surface = useMemo(() => ({ backgroundColor: fill, color: inkOn(fill) }), [fill])
 
@@ -83,7 +88,7 @@ export function Avatar({
     <AvatarRoot
       {...props}
       {...(decorative ? { "aria-hidden": true } : {})}
-      className={cn(avatarVariants({ size, shape }), className)}
+      className={cn(avatarVariants({ size: size ?? groupSize, shape }), className)}
     >
       {src ?
         (
@@ -116,6 +121,7 @@ export function Avatar({
 export type AvatarGroupProps = ComponentProps<"div"> & {
   /** How many to show before collapsing the rest into a `+N` chip. */
   readonly max?: number
+  /** Sizes every avatar that sets no size of its own, and the `+N` chip. */
   readonly size?: VariantProps<typeof avatarVariants>["size"]
 }
 
@@ -136,25 +142,30 @@ export function AvatarGroup({
   const items = Children.toArray(children)
   const shown = items.slice(0, max)
   const rest = items.length - shown.length
+  const labels = useUiLabels()
 
   return (
-    <div
-      {...props}
-      className={cn(
-        "flex items-center -space-x-2 *:ring-[2.5px] *:ring-(--surface,var(--color-bg))",
-        className
-      )}
-    >
-      {shown}
-      {rest > 0 ?
-        (
-          <span
-            className={cn(avatarVariants({ size }), "bg-field-2 font-semibold text-fg tabular")}
-          >
-            +{rest}
-          </span>
-        ) :
-        null}
-    </div>
+    <GroupSizeContext value={size}>
+      <div
+        {...props}
+        className={cn(
+          "flex items-center -space-x-2 *:ring-[2.5px] *:ring-(--surface,var(--color-bg))",
+          className
+        )}
+      >
+        {shown}
+        {rest > 0 ?
+          (
+            <span
+              role="img"
+              aria-label={labels.moreCount?.(rest) ?? rest + " more"}
+              className={cn(avatarVariants({ size }), "bg-field-2 font-semibold text-fg tabular")}
+            >
+              +{rest}
+            </span>
+          ) :
+          null}
+      </div>
+    </GroupSizeContext>
   )
 }

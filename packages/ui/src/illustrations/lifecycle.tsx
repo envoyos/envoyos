@@ -5,12 +5,14 @@
  */
 import { Illustration, type IllustrationProps } from "../illustration.tsx"
 
-const target = (
-  <>
-    <circle cx="48" cy="48" r="32" />
-    <circle cx="48" cy="48" r="39" strokeDasharray="1 5" />
-  </>
-)
+function Target() {
+  return (
+    <>
+      <circle cx="48" cy="48" r="32" />
+      <circle cx="48" cy="48" r="39" strokeDasharray="1 5" />
+    </>
+  )
+}
 const rays = "M48 5v9M48 82v9M5 48h9M82 48h9M17 17l7 7M72 72l7 7M17 79l7-7M72 24l7-7"
 
 /**
@@ -153,7 +155,7 @@ export function IllustrationOffline(props: IllustrationProps) {
 export function IllustrationPaused(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {target}
+      <Target />
       <rect x="35" y="33" width="8" height="30" rx="2" />
       <rect x="53" y="33" width="8" height="30" rx="2" />
     </Illustration>
@@ -169,7 +171,7 @@ export function IllustrationPaused(props: IllustrationProps) {
 export function IllustrationFailed(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {target}
+      <Target />
       <path d="M35 35l26 26M35 61l26-26" strokeWidth="3" />
     </Illustration>
   )

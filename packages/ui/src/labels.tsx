@@ -114,8 +114,10 @@ export interface UiLabels {
   readonly inProgress: string
   /** "Failed", for a failed progress step. */
   readonly failed: string
-  /** "members", beside a name card's count. */
-  readonly members: string
+  /** "member" or "members", beside a name card's count, chosen by the count. */
+  readonly members: (count: number) => string
+  /** "<count> more", naming an avatar group's overflow chip. */
+  readonly moreCount: (count: number) => string
   /** "Total", in the donut chart's centre. */
   readonly total: string
   /** "Last <count> samples, minimum <min>, maximum <max>", naming a sparkline that has no label. */

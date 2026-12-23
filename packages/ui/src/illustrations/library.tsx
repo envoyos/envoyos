@@ -5,12 +5,14 @@
  */
 import { Illustration, type IllustrationProps } from "../illustration.tsx"
 
-const windowFrame = (
-  <>
-    <rect x="9" y="13" width="78" height="70" rx="7" />
-    <path d="M9 28h78M17 21h1m6 0h1m6 0h1" />
-  </>
-)
+function WindowFrame() {
+  return (
+    <>
+      <rect x="9" y="13" width="78" height="70" rx="7" />
+      <path d="M9 28h78M17 21h1m6 0h1m6 0h1" />
+    </>
+  )
+}
 const folder = "M9 23q0-5 5-5h24l9 10h35q5 0 5 5v41q0 5-5 5H14q-5 0-5-5ZM9 38h78"
 
 /**
@@ -152,7 +154,7 @@ export function IllustrationNotes(props: IllustrationProps) {
 export function IllustrationSheets(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {windowFrame}
+      <WindowFrame />
       <path d="M9 41h78M9 55h78M9 69h78M25 28v55M46 28v55M67 28v55" />
       <rect x="25" y="41" width="42" height="28" strokeWidth="2" fill="currentColor" fillOpacity=".12" />
       <path d="M65 67h4v4h-4Z" fill="currentColor" />
@@ -183,7 +185,7 @@ export function IllustrationSlides(props: IllustrationProps) {
 export function IllustrationSites(props: IllustrationProps) {
   return (
     <Illustration {...props}>
-      {windowFrame}
+      <WindowFrame />
       <path d="M17 36h62v19H17ZM17 62h18v13H17ZM40 62h16v13H40ZM61 62h18v13H61Z" />
       <path d="M38 45h20" strokeWidth="3" />
     </Illustration>

@@ -8,6 +8,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { m, useReducedMotion } from "motion/react"
 import { type ComponentProps, type ReactNode, useMemo } from "react"
 
+import { useFormat } from "./format-provider.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { inkOn } from "./lib/ink.ts"
@@ -159,7 +160,7 @@ const SHINE_TO = { x: "120%" } as const
 const SHINE = { duration: 0.25, delay: 0.05, ease: ease.snappy } as const
 
 /**
- * Props for `NameCard`. `countLabel` defaults to the `members` UI label.
+ * Props for `NameCard`. `countLabel` defaults to the `members` UI label, which agrees with the count.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -194,6 +195,7 @@ export function NameCard({
   className
 }: NameCardProps) {
   const labels = useUiLabels()
+  const format = useFormat()
   const reduced = useReducedMotion()
   const animate = reveal && !reduced
   const surface = useMemo(() => (color ? { backgroundColor: color, color: inkOn(color) } : {}), [color])
@@ -234,9 +236,9 @@ export function NameCard({
               null :
               (
                 <span className="shrink-0 text-right text-sm leading-none font-semibold tabular tracking-[-0.02em]">
-                  {count}
+                  {format.number(count)}
                   <span className="mt-1 block text-xs font-medium tracking-normal opacity-80">
-                    {countLabel ?? labels.members ?? "members"}
+                    {countLabel ?? labels.members?.(count) ?? (count === 1 ? "member" : "members")}
                   </span>
                 </span>
               )}

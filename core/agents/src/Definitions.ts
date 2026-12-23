@@ -134,8 +134,7 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
       id: previous?.id ?? AgentId.make(randomUUID()),
       revision: (previous?.revision ?? 0) + 1,
       created: now,
-      next,
-      eventAfter: policy.event ? now : null
+      next
     }).returning()
 
     yield* asPrincipal(audit("agent.save", row.id))

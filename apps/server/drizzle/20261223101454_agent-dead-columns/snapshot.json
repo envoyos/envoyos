@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ca401d2b-6a86-4de9-ba3a-8d5a4d0d81bf",
+  "prevIds": [
+    "1e52129f-20ad-43f5-8145-555c44d1b425"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "agents",
+        "definitions",
+        "event_after"
+      ],
+      "writes": [
+        "s|col|agents.definitions.event_after",
+        "n|col|agents.definitions.event_after",
+        "e|col|agents.definitions.event_after"
+      ],
+      "reads": [
+        "n|tbl|agents.definitions",
+        "n|sch|agents"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "agents",
+        "definitions",
+        "last_event"
+      ],
+      "writes": [
+        "s|col|agents.definitions.last_event",
+        "n|col|agents.definitions.last_event",
+        "e|col|agents.definitions.last_event"
+      ],
+      "reads": [
+        "n|tbl|agents.definitions",
+        "n|sch|agents"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agents\",\"definitions\",\"event_after\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"agents\",\"definitions\",\"last_event\"]"
+    }
+  ]
+}

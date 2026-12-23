@@ -77,10 +77,7 @@ export const definitions = agents.table("definitions", {
   active: boolean().notNull(),
   policy: jsonb().$type<typeof Definition.Type>().notNull(),
   created: epochMillis().notNull(),
-  next: epochMillis(),
-  eventAfter: epochMillis("event_after"),
-  // No foreign key: a cursor into the outbox, which retention prunes independently.
-  lastEvent: uuid("last_event")
+  next: epochMillis()
 }, (table) => [
   primaryKey({ columns: [table.id, table.revision] }),
   index("agent_owner").on(table.owner, table.app, table.active),

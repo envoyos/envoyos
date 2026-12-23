@@ -1,5 +1,6 @@
 /**
  * Authority for installed workspaces. A claim alone never creates a grant.
+ *
  * @stability unstable
  * @since 0.0.1
  */
@@ -23,6 +24,7 @@ type App = InstalledApp
 /**
  * Checks that a role may hold `actions` on an app: only distinct actions the release and grants allow, with at
  * least one read, and only reads for a reader.
+ *
  * @internal
  */
 export const permits = (app: App, role: string, actions: ReadonlyArray<string>) => {
@@ -48,6 +50,7 @@ const disconnect = Effect.fnUntraced(function*(guest: string, app: string) {
 /**
  * Issues the workspace grant of a confirmed invitation to its guest. Fails `Conflict` when the app's access rules
  * changed or the guest already holds an active grant.
+ *
  * @internal
  */
 export const activate = Effect.fnUntraced(function*(row: typeof invitations.$inferSelect, input: unknown) {
@@ -88,6 +91,7 @@ export const activate = Effect.fnUntraced(function*(row: typeof invitations.$inf
 
 /**
  * Removes actions from a confirmed invitation and its workspace grant at the expected revision.
+ *
  * @internal
  */
 export const narrow = Effect.fnUntraced(function*(owner: OwnerId, input: unknown) {
@@ -122,6 +126,7 @@ export const narrow = Effect.fnUntraced(function*(owner: OwnerId, input: unknown
 
 /**
  * Revokes workspace grants: one grant by id, every grant of a guest along with its sessions, or all grants.
+ *
  * @internal
  */
 export const revokeWorkspaces = Effect.fnUntraced(function*(scope?: { guest: GuestId } | { id: string }) {

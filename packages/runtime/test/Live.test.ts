@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { AccessDenied } from "@envoyos/sdk/Access"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Effect, Fiber, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -19,10 +19,11 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
     const cache = Cache.make<string>({ id: "notes" })
     let revoked = false
     let checks = 0
-    const session = (id: string): typeof InstalledSession.Service => ({
+    const guests = { a: PrincipalId.make(randomUUID()), b: PrincipalId.make(randomUUID()) }
+    const session = (id: keyof typeof guests): typeof InstalledSession.Service => ({
       installation,
       name: "Notes",
-      actor: { id, kind: "guest", fresh: false },
+      actor: { id: guests[id], kind: "guest", fresh: false },
       revision: 1,
       csrf: "proof",
       invoke: () => Effect.die("unexpected provider call"),
@@ -31,7 +32,7 @@ it.effect("isolates matching IDs, recovers a missing cursor and closes on revoca
         return { decision: revoked && id === "a" ? "deny" as const : "allow" as const, reason: "test", source: "test" }
       })
     })
-    const read = (actor: string, kind: string, value: string, app = "notes") =>
+    const read = (actor: keyof typeof guests, kind: string, value: string, app = "notes") =>
       cache.read(
         { resource: { ...resource, app, kind }, operation, variant: "title" },
         Effect.void,

@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest"
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { client, type Contract } from "@envoyos/sdk/Contracts"
 import { Conflict, Missing } from "@envoyos/sdk/Errors"
-import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, PrincipalId, RunId } from "@envoyos/sdk/Identifiers"
 import { Command, make as job } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { provider } from "@envoyos/testing/Fixtures"
@@ -27,7 +27,7 @@ const session = (
 ) =>
   InstalledSession.of({
     installation: InstallationId.make(randomUUID()),
-    actor: { id: randomUUID(), kind: "owner", fresh: false },
+    actor: { id: PrincipalId.make(randomUUID()), kind: "owner", fresh: false },
     csrf: "",
     revision: 1,
     name: "Tide",

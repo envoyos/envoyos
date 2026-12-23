@@ -6,14 +6,15 @@ import { Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { bootstrap } from "../src/Bootstrap.ts"
-import { InstallationId } from "../src/Identifiers.ts"
-import { bootstrapSchema } from "../src/Session.ts"
+import { InstallationId, PrincipalId } from "../src/Identifiers.ts"
+import type { BrowserSession } from "../src/Installation.ts"
+import { Actor, bootstrapSchema } from "../src/Session.ts"
 
 const url = "https://api.example.org/system/bootstrap/home"
 const schema = bootstrapSchema(Schema.Struct({ entries: Schema.Int }))
 const body = {
   version: 1,
-  actor: { id: "owner-1", kind: "owner", fresh: false },
+  actor: { id: "6ba7b810-9dad-41d1-80b4-00c04fd430c8", kind: "owner", fresh: false },
   csrf: "proof",
   installation: "0b6f7c1e-8a52-4c1e-9a7d-3c2f1b0e4d5a",
   grants: ["home"],
@@ -52,7 +53,7 @@ describe("Bootstrap.bootstrap", () => {
       const schema = bootstrapSchema(Schema.Struct({ note: Schema.String }))
       const session = {
         version: 1,
-        actor: { kind: "guest", id: "visitor", fresh: false },
+        actor: { kind: "guest", id: PrincipalId.make("0b6f2c1d-3e4a-4b5c-8d9e-1f2a3b4c5d6e"), fresh: false },
         csrf: "proof",
         grants: ["notes.read"],
         installation: InstallationId.make("6f0d3c1a-2b4e-4c5d-8e9f-0a1b2c3d4e5f"),
@@ -73,4 +74,22 @@ describe("Bootstrap.bootstrap", () => {
       )
       assert.strictEqual((yield* Effect.flip(open({ ...session, version: 2 })))._tag, "StaleRelease")
     }))
+})
+
+describe("Session.Actor", () => {
+  it("names the actor by PrincipalId and the guest grant by its own id", () => {
+    const actor = Schema.decodeUnknownSync(Actor)({
+      id: "0b6f2c1d-3e4a-4b5c-8d9e-1f2a3b4c5d6e",
+      kind: "guest",
+      fresh: false
+    })
+    const principal: PrincipalId = actor.id
+    const grant = (session: typeof BrowserSession.Type): InstallationId | undefined =>
+      // @ts-expect-error A guest grant is not an installation.
+      session.grant?.id
+
+    assert.strictEqual(principal, actor.id)
+    assert.isFalse(Schema.is(Actor)({ id: "visitor", kind: "guest", fresh: false }))
+    assert.isDefined(grant)
+  })
 })

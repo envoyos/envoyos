@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { Application, discover } from "@envoyos/sdk/Application"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { ConfigProvider, Effect, Fiber, Layer, Metric, Schema, Stream } from "effect"
@@ -142,7 +142,7 @@ const journal = Effect.gen(function*() {
         _tag: undefined,
         installation: mode === "swapped" ? InstallationId.make(randomUUID()) : installation,
         token: createHash("sha256").update(mode === "foreign" ? "other" : input.token).digest("base64url"),
-        actor: { id: "alice", kind: mode === "guest" ? "guest" : "owner", fresh: true },
+        actor: { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", kind: mode === "guest" ? "guest" : "owner", fresh: true },
         name: "My journal",
         csrf: "proof",
         revision: 1,
@@ -418,7 +418,9 @@ it.effect("reads a response lost after sending as the retryable IssuerUnavailabl
     const { auth, issuer, writes, session } = yield* journal
 
     issuer.mode = "lost"
-    const uncertain = yield* Effect.flip(auth.background(randomUUID()).invoke("intelligence.use", "summary", {}))
+    const uncertain = yield* Effect.flip(
+      auth.background(PrincipalId.make(randomUUID())).invoke("intelligence.use", "summary", {})
+    )
     assert.equal(uncertain._tag, "IssuerUnavailable")
     assert.deepEqual(writes, [session])
   }))
@@ -428,7 +430,7 @@ it.effect("asks the issuer for preferences under the notifications grant, which 
     const { auth, issuer, writes, session } = yield* journal
 
     issuer.mode = "lost"
-    yield* auth.background(randomUUID()).invoke("notifications.preferences", "*", null).pipe(
+    yield* auth.background(PrincipalId.make(randomUUID())).invoke("notifications.preferences", "*", null).pipe(
       expectFailure({ _tag: "IssuerUnavailable" })
     )
     assert.deepEqual(writes, [session])
@@ -445,7 +447,8 @@ it.effect.each(
 
     issuer.mode = mode
     assert.equal(
-      (yield* Effect.flip(auth.background(randomUUID()).invoke("intelligence.use", "summary", {})))._tag,
+      (yield* Effect.flip(auth.background(PrincipalId.make(randomUUID())).invoke("intelligence.use", "summary", {})))
+        ._tag,
       failure
     )
   }))
@@ -492,7 +495,7 @@ it.effect("drops cached decisions on a pushed revocation and ends streams whose 
         const body = JSON.stringify({
           ...binding,
           token: createHash("sha256").update(input.token).digest("base64url"),
-          actor: { id: "guest", kind: "guest", fresh: false },
+          actor: { id: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", kind: "guest", fresh: false },
           grant: { ...grant, tester: false, expires: Date.UTC(2100, 0, 1) },
           csrf: "proof",
           revision: 1,
@@ -595,7 +598,7 @@ it.effect("reports observed timings from a background buffer without waiting for
         const body = JSON.stringify({
           ...binding,
           token: createHash("sha256").update(input.token).digest("base64url"),
-          actor: { id: "owner", kind: "owner", fresh: false },
+          actor: { id: "6ba7b810-9dad-41d1-80b4-00c04fd430c8", kind: "owner", fresh: false },
           csrf: "proof",
           revision: 1,
           name: "Journal",

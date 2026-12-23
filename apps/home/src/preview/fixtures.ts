@@ -10,7 +10,7 @@ import type { operations } from "@envoyos/api/Operations"
 import type { DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Overview"
 import { previewOrigin } from "@envoyos/client/Connection"
 import type * as Testing from "@envoyos/preview/Testing"
-import type { InstallationId } from "@envoyos/sdk/Identifiers"
+import { type InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 
 import { ownerId } from "./cast.ts"
 import type { World } from "./world/World.ts"
@@ -74,8 +74,8 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
   return {
     version: 1,
     actor: guest
-      ? { id: guest.id, kind: "guest", fresh: true }
-      : { id: world.account.owner?.id ?? ownerId, kind: "owner", fresh: session === "owner" },
+      ? { id: PrincipalId.make(guest.id), kind: "guest", fresh: true }
+      : { id: PrincipalId.make(world.account.owner?.id ?? ownerId), kind: "owner", fresh: session === "owner" },
     csrf: "preview",
     grants: ["home"],
     revision: "preview",

@@ -3,7 +3,7 @@
  * Streaming reads: checking the digest of a whole file and trimming a range the provider ignored.
  */
 import { assert, describe, it } from "@effect/vitest"
-import { InstallationId, ObjectId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, type Schema, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -26,7 +26,7 @@ const transport = (transfer: { readonly state: string; readonly received: Readon
   const session: typeof InstalledSession.Service = {
     installation: InstallationId.make(randomUUID()),
     name: "Notes",
-    actor: { id: "owner", kind: "owner", fresh: false },
+    actor: { id: PrincipalId.make(randomUUID()), kind: "owner", fresh: false },
     revision: 1,
     csrf: "proof",
     invoke: (operation, _resource, payload) =>
@@ -128,7 +128,7 @@ const downloads = (file: Buffer, served: Buffer = file) => {
   const session: typeof InstalledSession.Service = {
     installation: InstallationId.make(randomUUID()),
     name: "Drive",
-    actor: { id: "owner", kind: "owner", fresh: false },
+    actor: { id: PrincipalId.make(randomUUID()), kind: "owner", fresh: false },
     revision: 1,
     csrf: "proof",
     invoke: () =>
@@ -165,6 +165,13 @@ const downloads = (file: Buffer, served: Buffer = file) => {
 }
 
 describe("Storage.readStream", () => {
+  it("takes a file's ObjectId, not a plain string", () => {
+    // @ts-expect-error A transfer id or any other string is not a file id.
+    const unbranded = readStream("files", randomUUID())
+
+    assert.isDefined(unbranded)
+  })
+
   const file = Buffer.from(Array.from({ length: 5 * 1024 ** 2 }, (_, index) => index % 251))
 
   it.effect("streams a 5 MiB file whose bytes match its digest", () =>

@@ -3,6 +3,7 @@
  */
 import { assert, it, vi } from "@effect/vitest"
 import { Invalid } from "@envoyos/sdk/Errors"
+import { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Deferred, Effect, Fiber, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { AtomRegistry } from "effect/reactivity"
@@ -90,11 +91,12 @@ it.effect("successful commands refresh the current grant immediately and failure
   }))
 
 it("exposes capabilities only inside the matching actor's active grant", () => {
+  const writer = PrincipalId.make("5d1c0b9a-8e7f-4a6b-9c5d-4e3f2a1b0c9d")
   const grant = {
     app: "journal",
-    principal: "writer",
+    principal: writer,
     grantRevision: "2",
-    session: { actor: { id: "writer", kind: "guest", fresh: true }, csrf: "proof" },
+    session: { actor: { id: writer, kind: "guest", fresh: true }, csrf: "proof" },
     capabilities: { "ai.generate": { _tag: "QuotaExceeded" } }
   } as const
   assert.throws(() => createRuntime({ ...grant, principal: "owner" }), Error)
@@ -105,7 +107,7 @@ it("exposes capabilities only inside the matching actor's active grant", () => {
   }
 
   const page = createElement(runtime.Boundary, { denied: "expired", children: createElement(Feature) })
-  assert.strictEqual(renderToStaticMarkup(page), "writer/QuotaExceeded/NotConfigured")
+  assert.strictEqual(renderToStaticMarkup(page), writer + "/QuotaExceeded/NotConfigured")
   runtime.revoke()
   assert.strictEqual(renderToStaticMarkup(page), "expired")
 })
@@ -128,7 +130,7 @@ it.effect("a closed stream reconnects after a gateway outage and stops when the 
     try {
       const stream = yield* subscribe({
         app: "journal",
-        principal: "alice",
+        principal: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
         baseUrl: "https://api.example.org/journal",
         onStatus: (value) => statuses.push(value)
       }).pipe(
@@ -137,7 +139,12 @@ it.effect("a closed stream reconnects after a gateway outage and stops when the 
         Effect.provideService(FetchHttpClient.Fetch, async () => {
           checks++
           if (checks === 1) return new Response("Bad gateway", { status: 502 })
-          if (checks === 2) return Response.json({ actor: { id: "alice", kind: "owner", fresh: true }, csrf: "proof" })
+          if (checks === 2) {
+            return Response.json({
+              actor: { id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", kind: "owner", fresh: true },
+              csrf: "proof"
+            })
+          }
           return Response.json({ _tag: "Unauthorized" }, { status: 401 })
         }),
         Effect.forkChild

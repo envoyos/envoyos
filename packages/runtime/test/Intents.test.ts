@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { AccessDenied } from "@envoyos/sdk/Access"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, type Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -17,7 +17,7 @@ interface Sent {
 const session = (answer: Effect.Effect<Schema.Json, AccessDenied>, sent: Array<Sent> = []) =>
   InstalledSession.of({
     installation: InstallationId.make(randomUUID()),
-    actor: { id: randomUUID(), kind: "owner", fresh: false },
+    actor: { id: PrincipalId.make(randomUUID()), kind: "owner", fresh: false },
     csrf: "",
     revision: 1,
     name: "Journal",

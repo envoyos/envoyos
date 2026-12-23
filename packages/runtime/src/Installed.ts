@@ -6,6 +6,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Discovery, requiredCapability } from "@envoyos/sdk/Capability"
+import type { PrincipalId } from "@envoyos/sdk/Identifiers"
 import { type BrowserSession, type Decision, Exchange, protocol, Reply } from "@envoyos/sdk/Installation"
 import type { Manifest } from "@envoyos/sdk/Manifest"
 import type { Measured } from "@envoyos/sdk/Telemetry"
@@ -217,7 +218,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
   }
 
   // The issuer requires an explicit background grant and verifies the owner and release on every call.
-  const background = (id: string) => InstalledSession.of({
+  const background = (id: PrincipalId) => InstalledSession.of({
     installation,
     name: manifest.name,
     revision: 0,

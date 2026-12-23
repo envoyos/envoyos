@@ -6,7 +6,7 @@
  */
 import { Schema } from "effect"
 
-import { InstallationId } from "./Identifiers.ts"
+import { InstallationId, PrincipalId } from "./Identifiers.ts"
 
 /**
  * The signed-in owner or guest. `fresh` is true while the owner's last verification is recent enough for sensitive
@@ -16,7 +16,7 @@ import { InstallationId } from "./Identifiers.ts"
  * @since 0.0.1
  */
 export const Actor = Schema.Struct({
-  id: Schema.NonEmptyString,
+  id: PrincipalId,
   kind: Schema.Literals(["owner", "guest"]),
   fresh: Schema.Boolean
 })

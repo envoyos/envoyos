@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { Connections } from "@envoyos/sdk/Connections"
-import { InstallationId } from "@envoyos/sdk/Identifiers"
+import { InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Intelligence } from "@envoyos/sdk/Intelligence"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, type Schema, Stream } from "effect"
@@ -14,7 +14,7 @@ const constraint = { id: randomUUID(), kind: "spend", period: "day", resetsAt: 1
 const session = (frames: ReadonlyArray<Schema.Json>, value: Schema.Json = null) =>
   InstalledSession.of({
     installation: InstallationId.make(randomUUID()),
-    actor: { id: randomUUID(), kind: "owner", fresh: false },
+    actor: { id: PrincipalId.make(randomUUID()), kind: "owner", fresh: false },
     csrf: "",
     revision: 1,
     name: "Journal",

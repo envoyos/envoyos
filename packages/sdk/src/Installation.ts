@@ -93,7 +93,7 @@ export const BrowserSession = Schema.Struct({
   installation: binding.installation,
   ...Session.fields,
   grant: Schema.optionalKey(Schema.Struct({
-    id: binding.installation,
+    id: Uuid,
     workspace: Schema.NonEmptyString.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,47}$/)),
     actions: Schema.Array(capability),
     tester: Schema.Boolean,

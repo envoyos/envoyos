@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import {
   Capacity,
   type Collection,
@@ -126,7 +127,7 @@ export class AttachmentTooLarge extends Schema.TaggedError<AttachmentTooLarge>()
  * @category operations
  * @since 0.0.1
  */
-export const read = Effect.fn("Storage.read")(function*(resource: string, id: string) {
+export const read = Effect.fn("Storage.read")(function*(resource: string, id: ObjectId) {
   const session = yield* InstalledSession
   const result = yield* invoke(session, "storage.objects.read", resource, { id }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ body: Schema.String, sha256: Schema.String })))
@@ -142,7 +143,7 @@ export const read = Effect.fn("Storage.read")(function*(resource: string, id: st
  * @category operations
  * @since 0.0.1
  */
-export const remove = Effect.fn("Storage.remove")(function*(resource: string, id: string) {
+export const remove = Effect.fn("Storage.remove")(function*(resource: string, id: ObjectId) {
   const session = yield* InstalledSession
   yield* invoke(session, "storage.objects.delete", resource, { id })
 })
@@ -177,7 +178,7 @@ export const capacity = Effect.fn("Storage.capacity")(function*(resource: string
  * @category operations
  * @since 0.0.1
  */
-export const readPart = Effect.fn("Storage.readPart")(function*(resource: string, id: string, offset: number) {
+export const readPart = Effect.fn("Storage.readPart")(function*(resource: string, id: ObjectId, offset: number) {
   const session = yield* InstalledSession
   const result = yield* invoke(session, "storage.objects.read", resource, { id, offset }).pipe(
     Effect.flatMap(
@@ -204,7 +205,7 @@ export const abort = Effect.fn("Storage.abort")(function*(resource: string, id: 
  * @category operations
  * @since 0.0.1
  */
-export const download = Effect.fn("Storage.download")(function*(resource: string, id: string) {
+export const download = Effect.fn("Storage.download")(function*(resource: string, id: ObjectId) {
   const value = yield* invoke(yield* InstalledSession, "storage.objects.read", resource, { id, download: true })
   return yield* Schema.decodeUnknownEffect(SignedDownload)(value)
 })
@@ -230,7 +231,7 @@ export const list = Effect.fn("Storage.list")(
  * @category operations
  * @since 0.0.1
  */
-export const preview = Effect.fn("Storage.preview")(function*(resource: string, id: string) {
+export const preview = Effect.fn("Storage.preview")(function*(resource: string, id: ObjectId) {
   const value = yield* invoke(yield* InstalledSession, "storage.objects.read", resource, { id, preview: true })
   return yield* Schema.decodeUnknownEffect(Schema.OptionFromNullOr(SignedDownload))(value)
 })
@@ -243,7 +244,7 @@ export const preview = Effect.fn("Storage.preview")(function*(resource: string, 
  * @category operations
  * @since 0.0.1
  */
-export const handoff = Effect.fn("Storage.handoff")(function*(resource: string, id: string, to: string) {
+export const handoff = Effect.fn("Storage.handoff")(function*(resource: string, id: ObjectId, to: string) {
   const value = yield* invoke(yield* InstalledSession, "storage.objects.handoff", resource, { id, to })
   return yield* Schema.decodeUnknownEffect(HandoffToken)(value)
 })
@@ -281,7 +282,7 @@ export const adopt = Effect.fn("Storage.adopt")(function*(
  */
 export const readStream = (
   resource: string,
-  id: string,
+  id: ObjectId,
   range?: { readonly start: number; readonly end?: number | undefined }
 ) =>
   Stream.unwrap(Effect.gen(function*() {

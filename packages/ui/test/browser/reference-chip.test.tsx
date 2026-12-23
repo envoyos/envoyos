@@ -35,4 +35,34 @@ describe("ReferenceChip", () => {
     assert.notInclude(text, "Secret")
     assert.isNull(page.getByRole("link").query())
   })
+
+  it("falls back to Untitled for a record without a title", async () => {
+    await render(<ReferenceChip state="ok" app="Notes" href="https://notes.example.org/n/3" />)
+
+    assert.isNotNull(page.getByRole("link", { name: "Notes: Untitled", exact: true }).query())
+  })
+
+  it("shows a stale title to sighted readers too", async () => {
+    await render(<ReferenceChip state="ok" title="Trip plan" app="Notes" stale />)
+
+    const chip = document.querySelector("[data-slot=reference-chip]")!
+    assert.isNotNull(chip.querySelector("svg[data-stale]"))
+    assert.include(chip.textContent ?? "", "(may be out of date)")
+  })
+
+  it("keeps the state glyph beside an app icon", async () => {
+    await render(<ReferenceChip state="denied" app="Notes" icon="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />)
+
+    const chip = document.querySelector("[data-slot=reference-chip]")!
+    assert.isNotNull(chip.querySelector("img"))
+    assert.isNotNull(chip.querySelector("svg"))
+  })
+
+  it("makes the whole chip the link", async () => {
+    await render(<ReferenceChip state="ok" title="Trip plan" app="Notes" href="https://notes.example.org/n/1" />)
+
+    const chip = document.querySelector("[data-slot=reference-chip]")!.getBoundingClientRect()
+    const link = page.getByRole("link").element().getBoundingClientRect()
+    assert.deepStrictEqual([link.width, link.height], [chip.width, chip.height])
+  })
 })

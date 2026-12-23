@@ -42,4 +42,38 @@ describe("ReferencePicker", () => {
     assert.deepStrictEqual(queries.slice(0, 2), ["f", "fl"])
     assert.deepStrictEqual(chosen.map((option) => option.key), ["envoyos://tasks/task/2"])
   })
+
+  it("shows a failed search with a retry, not an empty result", async () => {
+    let retries = 0
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <ReferencePicker
+          options={[]}
+          query="fl"
+          onQueryChange={() => {}}
+          onSelect={() => {}}
+          error="Search is unavailable."
+          onRetry={() => retries++}
+        />
+      )
+    )
+    await userEvent.click(page.getByRole("combobox", { name: "Link a record" }))
+
+    assert.isNull(page.getByText("No records match").query())
+    // Shown in the popup and said once in the status region.
+    assert.strictEqual(page.getByText("Search is unavailable.").elements().length, 2)
+    assert.strictEqual(page.getByRole("status").element().textContent, "Search is unavailable.")
+    await userEvent.click(page.getByRole("button", { name: "Retry" }))
+    assert.strictEqual(retries, 1)
+  })
+
+  it("announces the search state politely", async () => {
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <ReferencePicker options={options} query="t" onQueryChange={() => {}} onSelect={() => {}} />
+      )
+    )
+
+    assert.strictEqual(page.getByRole("status").element().textContent, "2 results")
+  })
 })

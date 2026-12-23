@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Button } from "./button.tsx"
 import {
   Combobox,
   ComboboxContent,
@@ -30,7 +31,8 @@ export interface ReferenceOption {
 
 /**
  * Props for `ReferencePicker`. `query` and `onQueryChange` hold the typed text; run the search on change and pass
- * its results as `options`, already filtered. `loading` shows a spinner in place of the empty message.
+ * its results as `options`, already filtered. `loading` shows a spinner in place of the empty message. `error` says
+ * why the search failed in place of the empty message, and `onRetry` adds a button that runs it again.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -41,6 +43,8 @@ export interface ReferencePickerProps<A extends ReferenceOption> {
   readonly onQueryChange: (query: string) => void
   readonly onSelect: (option: A) => void
   readonly loading?: boolean | undefined
+  readonly error?: string | undefined
+  readonly onRetry?: (() => void) | undefined
   readonly label?: string | undefined
   readonly placeholder?: string | undefined
   readonly empty?: string | undefined
@@ -60,6 +64,8 @@ export function ReferencePicker<A extends ReferenceOption>({
   onQueryChange,
   onSelect,
   loading = false,
+  error,
+  onRetry,
   label = "Link a record",
   placeholder = "Search records",
   empty = "No records match",
@@ -69,7 +75,7 @@ export function ReferencePicker<A extends ReferenceOption>({
     <Combobox<A>
       filter={false}
       query={query}
-      onQueryChange={(next) => onQueryChange(next)}
+      onQueryChange={onQueryChange}
       value={null}
       itemToValue={(option) => option.key}
       itemToLabel={(option) => option.title}
@@ -95,8 +101,21 @@ export function ReferencePicker<A extends ReferenceOption>({
             </ComboboxItem>
           ))}
         </ComboboxList>
-        {loading ? null : <ComboboxEmpty>{empty}</ComboboxEmpty>}
+        {loading || error !== undefined ? null : <ComboboxEmpty>{empty}</ComboboxEmpty>}
+        {error !== undefined && !loading ?
+          (
+            <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-fg-muted">
+              <span>{error}</span>
+              {onRetry ? <Button size="sm" variant="secondary" onClick={onRetry}>Retry</Button> : null}
+            </div>
+          ) :
+          null}
       </ComboboxContent>
+      <span role="status" className="sr-only">
+        {loading
+          ? "Searching"
+          : error ?? (query === "" ? "" : options.length === 1 ? "1 result" : `${options.length} results`)}
+      </span>
     </Combobox>
   )
 }

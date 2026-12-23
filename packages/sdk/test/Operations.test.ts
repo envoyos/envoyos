@@ -146,7 +146,7 @@ describe("uses", () => {
       () => Application.make({ ...tide, capabilities: { required: [], optional: [] } }),
       /Declare the capability apps.call/
     )
-    assert.throws(() => Application.make({ ...tide, uses: [files] }), /Missing capability storage.objects.write/)
+    assert.throws(() => Application.make({ ...tide, uses: [files] }), /Declare the capability storage.objects.write/)
   })
 
   it("rejects an app that uses itself", () => {

@@ -709,9 +709,9 @@
             "maxLength": 128
           },
           "resolve": {
-            "type": "boolean",
+            "type": "number",
             "enum": [
-              true
+              1
             ]
           },
           "icon": {
@@ -964,7 +964,7 @@
         ],
         "additionalProperties": true
       },
-      "maxItems": 64
+      "maxItems": 128
     },
     "events": {
       "type": "array",
@@ -1182,6 +1182,12 @@
             "maxItems": 32
           },
           "references": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "files": {
             "type": "boolean",
             "enum": [
               true
@@ -1648,6 +1654,7 @@
   "required": [
     "format",
     "id",
+    "profile",
     "name",
     "description",
     "version",

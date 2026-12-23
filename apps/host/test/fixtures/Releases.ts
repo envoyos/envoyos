@@ -12,6 +12,8 @@ export const signedRelease = () => {
   })
   const digest = "a".repeat(64)
   const release: Release = {
+    format: 1,
+    issued: 1_797_000_000_000,
     version: "1.0.0",
     revision: "a".repeat(40),
     channel: "stable",

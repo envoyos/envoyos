@@ -3,7 +3,7 @@
  */
 import { assert, it } from "@effect/vitest"
 import { Option } from "effect"
-import { generateKeyPairSync } from "node:crypto"
+import { createPrivateKey, generateKeyPairSync, sign } from "node:crypto"
 
 import { channelOf, compareVersions, decodeRelease, encodeRelease } from "../src/Manifest.ts"
 import { signedRelease } from "./fixtures/Releases.ts"
@@ -37,6 +37,22 @@ it("accepts an authenticated release and rejects image substitution or a differe
   assert.throws(() =>
     encodeRelease({ ...release, images: { ...release.images, caddy: "example/caddy@sha256:" + digest } }, privateKey)
   )
+  assert.throws(() => encodeRelease({ ...release, expires: release.issued }, privateKey))
+})
+
+it("refuses a release descriptor of another format before reading its fields", () => {
+  const { privateKey, publicKey, release } = signedRelease()
+  const key = createPrivateKey(privateKey)
+  const signed = (payload: object) => {
+    const bytes = Buffer.from(JSON.stringify(payload))
+
+    return JSON.stringify({ payload: bytes.toString("base64"), signature: sign(null, bytes, key).toString("base64") })
+  }
+  const { format: _, ...unversioned } = release
+
+  assert.throws(() => decodeRelease(signed({ format: 2, version: "9.0.0" }), publicKey), /Unsupported release format/)
+  assert.throws(() => decodeRelease(signed(unversioned), publicKey), /Unsupported release format/)
+  assert.deepStrictEqual(decodeRelease(signed(release), publicKey), release)
 })
 
 it("orders update candidates numerically across beta and final versions", () => {

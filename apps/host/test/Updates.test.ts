@@ -224,45 +224,44 @@ it.effect("fails a maintenance tick with HostStateInvalid for an unknown time zo
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp])))
 
 // An installation directory whose update queue holds one automatic release, due now under the test clock.
-const queued = (changes: Record<string, unknown>) =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const cwd = process.cwd()
-    yield* fs.makeDirectory("research/scratchpad", { recursive: true })
-    const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "updates-" })
-    yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
-    yield* fs.writeFileString(
-      "updates.json",
-      JSON.stringify({
-        format: 1,
-        at: 0,
-        policy: { mode: "stable", frequency: 24, hour: 0, zone: "UTC", overrides: [] },
-        platform: platformVersion,
-        approval: "0".repeat(64),
-        scheduled: false,
-        items: [{
-          slug: "journal",
-          id: "00000000-0000-4000-8000-000000000001",
-          revision: 1,
-          current: "1.0.0",
-          version: "1.0.1",
-          source: "example/journal",
-          digest: "d".repeat(64),
-          notes: "",
-          grants: [],
-          required: [],
-          removed: [],
-          blocked: null,
-          automatic: true,
-          minimum: "",
-          maximum: ""
-        }],
-        errors: [],
-        failures: [],
-        ...changes
-      })
-    )
-  })
+const queued = Effect.fnUntraced(function*(changes: Record<string, unknown>) {
+  const fs = yield* FileSystem.FileSystem
+  const cwd = process.cwd()
+  yield* fs.makeDirectory("research/scratchpad", { recursive: true })
+  const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "updates-" })
+  yield* Effect.acquireRelease(Effect.sync(() => process.chdir(root)), () => Effect.sync(() => process.chdir(cwd)))
+  yield* fs.writeFileString(
+    "updates.json",
+    JSON.stringify({
+      format: 1,
+      at: 0,
+      policy: { mode: "stable", frequency: 24, hour: 0, zone: "UTC", overrides: [] },
+      platform: platformVersion,
+      approval: "0".repeat(64),
+      scheduled: false,
+      items: [{
+        slug: "journal",
+        id: "00000000-0000-4000-8000-000000000001",
+        revision: 1,
+        current: "1.0.0",
+        version: "1.0.1",
+        source: "example/journal",
+        digest: "d".repeat(64),
+        notes: "",
+        grants: [],
+        required: [],
+        removed: [],
+        blocked: null,
+        automatic: true,
+        minimum: "",
+        maximum: ""
+      }],
+      errors: [],
+      failures: [],
+      ...changes
+    })
+  )
+})
 
 it.effect("refuses an update queue written in another format", () =>
   Effect.gen(function*() {

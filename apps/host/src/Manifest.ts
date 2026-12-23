@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { canonical } from "@envoyos/sdk/Canonical"
 import { Option, Schema } from "effect"
 import { createPrivateKey, createPublicKey, type KeyObject, sign, verify } from "node:crypto"
 
@@ -42,7 +43,7 @@ export function channelOf(version: string): Option.Option<Channel> {
 
 const image = Schema.String.check(
   Schema.isPattern(
-    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery|maintenance|agent|collector)@sha256:[a-f0-9]{64}$/
+    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|maintenance|agent|collector)@sha256:[a-f0-9]{64}$/
   )
 )
 // Third-party images come from infrastructure/images.Dockerfile. The release binds each role to its repository.
@@ -60,7 +61,14 @@ const url = Schema.String.check(Schema.makeFilter((value) => {
     (parsed.protocol === "http:" && ["127.0.0.1", "localhost"].includes(parsed.hostname))
 }))
 
+const time = Schema.Int.check(Schema.isGreaterThan(0))
+
+// `format` is read before anything else, so a descriptor of a newer format fails as unsupported, not as malformed.
+// `issued` and the optional `expires` are Unix milliseconds; `expires` is recorded but not yet enforced.
 const manifest = Schema.Struct({
+  format: Schema.Literal(1),
+  issued: time,
+  expires: Schema.optionalKey(time),
   version: Version,
   revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
   channel,
@@ -86,11 +94,15 @@ const manifest = Schema.Struct({
   Schema.makeFilter(({ migrations }) =>
     migrations.length > 0 &&
     migrations.every((entry, index) => index === 0 || migrations[index - 1].split("_")[0] < entry.split("_")[0])
-  )
+  ),
+  Schema.makeFilter(({ issued, expires }) => expires === undefined || expires > issued)
 )
 
 const envelope = Schema.Struct({ payload: Schema.NonEmptyString, signature: Schema.NonEmptyString })
 const readEnvelope = Schema.decodeSync(Schema.fromJsonString(envelope))
+const readFormat = Schema.decodeSync(
+  Schema.fromJsonString(Schema.Struct({ format: Schema.optionalKey(Schema.Unknown) }))
+)
 const readPayload = Schema.decodeSync(Schema.fromJsonString(manifest))
 const readVersion = Schema.decodeSync(Version)
 
@@ -120,7 +132,8 @@ export function compareVersions(left: string, right: string): number {
 }
 
 /**
- * Sign the exact bytes offered to the verifier. Reject unsupported manifests before publication.
+ * Sign the canonical JSON of the release, the exact bytes offered to the verifier. Reject unsupported manifests
+ * before publication.
  * @stability unstable
  * @category encoding
  * @since 0.0.1
@@ -129,24 +142,28 @@ export function encodeRelease(release: Release, privateKey: string | KeyObject):
   const key = typeof privateKey === "string" ? createPrivateKey(privateKey) : privateKey
   if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 signing key")
 
-  const bytes = Buffer.from(JSON.stringify(Schema.decodeSync(manifest)(release)))
+  const bytes = Buffer.from(canonical(Schema.decodeSync(manifest)(release) as Schema.Json))
 
   return JSON.stringify({ payload: bytes.toString("base64"), signature: sign(null, bytes, key).toString("base64") })
 }
 
 /**
- * Verify against the separately provisioned Ed25519 public key before parsing any release fields.
+ * Verify against the separately provisioned Ed25519 public key before parsing any release fields. Throws
+ * `Unsupported release format` for a descriptor whose `format` this host does not read.
  * @stability unstable
  * @category decoding
  * @since 0.0.1
  */
 export function decodeRelease(raw: string, publicKey: string): Release {
-  return readPayload(verifiedPayload(raw, publicKey))
+  const payload = verifiedPayload(raw, publicKey)
+  if (readFormat(payload).format !== 1) throw new Error("Unsupported release format")
+
+  return readPayload(payload)
 }
 
 /**
  * Verify a historical release proof for its version, channel and migrations. It needs no current installer or image
- * layout.
+ * layout, and no `format`, so releases signed before the descriptor was versioned still prove their history.
  * @internal
  */
 export function releaseHistory(raw: string, publicKey: string) {

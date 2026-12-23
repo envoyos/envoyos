@@ -24,7 +24,7 @@ server.listen(0,"127.0.0.1",()=>{
   const images=Object.fromEntries(["server","web","agent","collector"].map(role=>[role,"localhost/"+role+"@sha256:"+hash]))
   images.maintenance=process.env.MAINTENANCE_IMAGE
   for(const [role,repository] of [["caddy","caddy"],["cloudflared","cloudflare/cloudflared"],["valkey","valkey/valkey"]])images[role]=repository+"@sha256:"+hash
-  const release={version:"1.0.0",channel:"stable",revision:hash.slice(0,40),migrations:["20261216000000_test:"+hash],images,
+  const release={format:1,issued:Date.now(),version:"1.0.0",channel:"stable",revision:hash.slice(0,40),migrations:["20261216000000_test:"+hash],images,
     installer:{url:"http://127.0.0.1:"+server.address().port+"/archive",sha256:hash}}
   const signed=encodeRelease(release,privateKey.export({type:"pkcs8",format:"pem"}).toString())
   writeFileSync(root+"key.pem",publicKey.export({type:"spki",format:"pem"}))

@@ -6,7 +6,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { channelOf, encodeRelease, type Release } from "@envoyos/host/Manifest"
-import { Config, Effect, FileSystem, Path, Schema } from "effect"
+import { Clock, Config, Effect, FileSystem, Path, Schema } from "effect"
 
 import { readPins } from "./Images.ts"
 import { fillImages, ReleaseRejected, releaseSigner } from "./Publisher.ts"
@@ -37,6 +37,8 @@ Effect.gen(function*() {
       )
     )
   const release: Release = {
+    format: 1,
+    issued: yield* Clock.currentTimeMillis,
     version,
     channel,
     revision,

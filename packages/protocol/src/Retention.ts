@@ -53,7 +53,8 @@ const days = (category: RetentionCategory) => Schema.Int.check(Schema.isBetween(
 /**
  * Days to keep each category. `usage` keeps at least 62 days so a monthly budget window always has its full history.
  * `audit` keeps at least 365 days, a floor the database enforces too, and `null` keeps audit records forever. `files` is
- * how long a deleted file stays recoverable before its bucket space is freed.
+ * how long a deleted file stays recoverable before its bucket space is freed. `runs` keeps at least as many days as
+ * `activity`.
  *
  * @stability unstable
  * @category schemas
@@ -65,7 +66,12 @@ export const RetentionPolicy = Schema.Struct({
   usage: days("usage"),
   audit: Schema.NullOr(days("audit")),
   files: days("files")
-})
+}).check(
+  // A tool flow records each event it ran as a run. A run pruned before its event would let the flow run it again.
+  Schema.makeFilter(({ activity, runs }) =>
+    runs >= activity || "Keep runs at least as long as activity, or tool flows can repeat old events."
+  )
+)
 
 /**
  * Days to keep each category, as a type.

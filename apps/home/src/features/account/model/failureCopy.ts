@@ -13,7 +13,7 @@ const messages: Readonly<Record<string, string>> = {
   CeremonyCancelled: "Passkey verification was cancelled. Try again when you’re ready.",
   PasskeyRequired: "Passkey verification didn’t finish. If no prompt appeared, open this page in Chrome or Safari.",
   WrongCode: "That code doesn’t match. Check the latest email and try again.",
-  FreshSignInRequired: "Verify your identity again before saving new sign-in details."
+  FreshSignInRequired: "Verify it’s you again, then try once more."
 }
 
 /**

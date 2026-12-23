@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Exit } from "effect"
+import { type Cause, Exit } from "effect"
 import { createContext, use, useCallback, useRef, useState } from "react"
 
 import { failureCopy } from "../model/failureCopy.ts"
@@ -36,8 +36,8 @@ export interface AccountHost {
 
 /**
  * Run one write and report it. While it runs, `busy` is true, the status reads "Verifying…" and another `run` is
- * ignored. A failure shows its tag's copy or `fallback`. `start` calls a write atom in `promiseExit` mode. `initial` is
- * the status before any ceremony runs.
+ * ignored. A failure shows its tag's copy or `fallback`, then calls `onFailure` with its cause. `start` calls a write
+ * atom in `promiseExit` mode. `initial` is the status before any ceremony runs.
  *
  * @stability unstable
  * @category hooks
@@ -49,7 +49,12 @@ export function useCeremony(initial: Status = { text: "" }) {
   const running = useRef(false)
 
   const run = useCallback(
-    <A, E>(start: () => Promise<Exit.Exit<A, E>>, fallback: string, onSuccess: (value: A) => void) => {
+    <A, E>(
+      start: () => Promise<Exit.Exit<A, E>>,
+      fallback: string,
+      onSuccess: (value: A) => void,
+      onFailure?: (cause: Cause.Cause<E>) => void
+    ) => {
       if (running.current) return
 
       running.current = true
@@ -60,8 +65,10 @@ export function useCeremony(initial: Status = { text: "" }) {
         running.current = false
         setBusy(false)
 
-        if (Exit.isSuccess(exit)) onSuccess(exit.value)
-        else setStatus({ text: failureCopy(exit.cause, fallback), error: true })
+        if (Exit.isSuccess(exit)) return onSuccess(exit.value)
+
+        setStatus({ text: failureCopy(exit.cause, fallback), error: true })
+        onFailure?.(exit.cause)
       })
     },
     []

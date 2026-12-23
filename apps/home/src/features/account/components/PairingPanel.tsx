@@ -9,7 +9,7 @@ import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Fingerprint } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
+import { Cause, Option, Predicate, Schema } from "effect"
 import { lazy, Suspense, useRef, useState } from "react"
 
 import { approveAtom, inspectAtom, passkeyAtom } from "../atoms/identity.ts"
@@ -44,6 +44,9 @@ export function PairingPanel({ onVerified, onReview }: {
   const inspect = useAtomSet(inspectAtom, { mode: "promiseExit" })
   const approve = useAtomSet(approveAtom, { mode: "promiseExit" })
   const [review, setReview] = useState<Review>()
+  // The verification can lapse while the owner reads the review. Verifying again returns to the same review.
+  const [reverify, setReverify] = useState(false)
+  const approveButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const form = useForm({
     defaultValues: { code: "" },
@@ -66,11 +69,16 @@ export function PairingPanel({ onVerified, onReview }: {
 
   function verified() {
     onVerified()
-    input.current?.focus()
+
+    if (!reverify) return input.current?.focus()
+
+    setReverify(false)
+    approveButton.current?.focus()
   }
 
   function cancel() {
     setReview(undefined)
+    setReverify(false)
     form.reset({ code: "" })
     setStatus({ text: "" })
     input.current?.focus()
@@ -97,7 +105,7 @@ export function PairingPanel({ onVerified, onReview }: {
         </form.Field>
         {!review && <Button type="submit" variant="primary" id="inspect" disabled={busy}>Review request</Button>}
       </form>
-      {!review && (
+      {(!review || reverify) && (
         <>
           <PasswordForm
             action="verify-pairing"
@@ -129,9 +137,10 @@ export function PairingPanel({ onVerified, onReview }: {
             <PairingReview code={review.code} environment={location.host} request={review.request} />
           </Suspense>
           <Button
+            ref={approveButton}
             variant="primary"
             id="approve"
-            disabled={busy}
+            disabled={busy || reverify}
             onClick={() =>
               run(
                 () => approve(review.code),
@@ -140,6 +149,15 @@ export function PairingPanel({ onVerified, onReview }: {
                   setReview(undefined)
                   form.reset({ code: "" })
                   setStatus({ text: "Device approved." })
+                },
+                (cause) => {
+                  if (
+                    Cause.findErrorOption(cause).pipe(
+                      Option.exists((error) => Predicate.isTagged(error, "FreshSignInRequired"))
+                    )
+                  ) {
+                    setReverify(true)
+                  }
                 }
               )}
           >

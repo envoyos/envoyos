@@ -10,7 +10,8 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const cell = (value: unknown) => {
   if (value === null || value === undefined) return ""
-  if (Predicate.isObject(value)) return JSON.stringify(value)
+  // Predicate.isObject leaves out arrays, and nested lists must print as JSON too.
+  if (typeof value === "object") return JSON.stringify(value)
 
   return String(value)
 }

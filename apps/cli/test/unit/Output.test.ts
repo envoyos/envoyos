@@ -19,5 +19,9 @@ it("prints records as an aligned table and one record as lines unless JSON is re
     render({ status: "ready", host: "example.org" }, { json: false }),
     "status: ready\nhost: example.org"
   )
+  assert.strictEqual(
+    render({ active: "demo", entries: [{ name: "demo" }] }, { json: false }),
+    "active: demo\nentries: [{\"name\":\"demo\"}]"
+  )
   assert.strictEqual(render(rows, { json: true }), JSON.stringify(rows))
 })

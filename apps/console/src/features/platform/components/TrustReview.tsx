@@ -26,7 +26,20 @@ function stateOf(use: Use) {
   if (!use.available) return "Waits until you install " + use.providerName
   if (use.approval === "always") return "Asks you each time"
 
+  if (use.mode === "paused") return "Paused"
+
   return use.mode === "ask" ? "Asks you each time" : "Allowed"
+}
+
+/**
+ * What a link may do, in words: whether it changes data and whether the provider asks the owner on every call.
+ * @internal
+ */
+export function linkTerms(link: { readonly risk?: "read" | "write"; readonly approval?: "always" }) {
+  return [
+    link.risk === "write" ? "Changes data" : link.risk === "read" ? "Reads data" : undefined,
+    link.approval === "always" ? "Asks you each time" : undefined
+  ].filter((term) => term !== undefined).join(". ")
 }
 
 function UsesOtherApps({ plan }: { plan: typeof Review.Type }) {
@@ -38,10 +51,20 @@ function UsesOtherApps({ plan }: { plan: typeof Review.Type }) {
       <strong>Uses other apps</strong>
       {providers.map((provider) => {
         const uses = plan.uses.filter((use) => use.provider === provider)
+        const publisher = uses.find((use) => use.publisher)?.publisher
+        const previous = uses.find((use) => use.previousPublisher)?.previousPublisher
 
         return (
           <div key={provider} className="grid gap-1">
             <span className="font-medium">{uses[0]?.providerName}</span>
+            <span className="font-mono text-xs text-fg-muted">
+              {publisher ? "Publisher " + publisher : "Publisher unknown until it is installed"}
+            </span>
+            {previous && (
+              <span role="note" className="text-xs text-warning-fg">
+                The publisher changed from {previous}. These connections wait until you confirm them.
+              </span>
+            )}
             {[...new Set(uses.map((use) => use.purpose))].map((purpose) => (
               <span key={purpose} className="text-xs text-fg-muted">{purpose}</span>
             ))}
@@ -50,8 +73,8 @@ function UsesOtherApps({ plan }: { plan: typeof Review.Type }) {
                 <li key={use.kind + use.name + use.version} className="flex flex-wrap justify-between gap-x-3">
                   <span>
                     {linkLabel(use)}
-                    {use.risk === "write" && " (changes data)"}
                     {!use.required && " (optional)"}
+                    {linkTerms(use) && <span className="block text-xs text-fg-muted">{linkTerms(use)}</span>}
                   </span>
                   <span className="text-fg-muted">{stateOf(use)}</span>
                 </li>
@@ -76,6 +99,8 @@ function Requests({ plan }: { plan: typeof Review.Type }) {
             <span>
               {request.callerName} wants to use {plan.name}: {linkLabel(request).toLowerCase()}
               <span className="block text-xs text-fg-muted">{request.purpose}</span>
+              {linkTerms(request) && <span className="block text-xs text-fg-muted">{linkTerms(request)}</span>}
+              <span className="block font-mono text-xs text-fg-muted">Publisher {request.callerPublisher}</span>
             </span>
             <span className="text-fg-muted">
               {!request.confirmable

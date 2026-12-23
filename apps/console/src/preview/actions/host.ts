@@ -73,6 +73,12 @@ const reviewOf = (
   if (!entry || (installed && !candidate)) return
 
   const version = candidate?.version ?? "1.0.0"
+  // As Core's `Uses.carry`: an update that names no links keeps the links and modes the owner holds now.
+  const held = world.platform.links.flatMap((link) =>
+    link.caller.slug === slug && link.status !== "revoked"
+      ? [{ provider: link.provider.slug, kind: link.kind, name: link.name, version: link.version, mode: link.mode }]
+      : []
+  )
 
   return {
     // A new app gets the id `install` gives it.
@@ -105,7 +111,7 @@ const reviewOf = (
     name: label || entry.name,
     expires: world.now + hour,
     update: !!installed,
-    uses: reviewedUses(slug, world.platform.installed, request.links ?? []),
+    uses: reviewedUses(slug, world.platform.installed, request.links ?? (installed ? held : [])),
     requests: requests.map((link) => ({
       id: link.id,
       caller: link.caller.slug,
@@ -117,7 +123,8 @@ const reviewOf = (
       purpose: link.purpose,
       confirmable: true,
       ...link.title && { title: link.title },
-      ...link.risk && { risk: link.risk }
+      ...link.risk && { risk: link.risk },
+      ...link.approval && { approval: link.approval }
     })),
     confirm: (request.confirm ?? []).filter((id) => requests.some((link) => link.id === id)),
     warnings: []

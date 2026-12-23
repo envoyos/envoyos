@@ -36,7 +36,7 @@ import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
 import { HostRequestPolling } from "./HostRequestPolling.tsx"
-import { TrustReview } from "./TrustReview.tsx"
+import { linkTerms, TrustReview } from "./TrustReview.tsx"
 
 type App = typeof Managed.Type
 type Plan = typeof Review.Type
@@ -210,6 +210,31 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
   )
 }
 
+// The same choices the app's Connections tab offers: an operation may ask each time, and a subscription may pause.
+function LinkModeChoice({ use, plan, mode, choose }: {
+  use: Plan["uses"][number]
+  plan: Plan
+  mode: Plan["uses"][number]["mode"]
+  choose: (mode: Plan["uses"][number]["mode"]) => void
+}) {
+  if (use.kind === "operation" && use.approval !== "always") {
+    return (
+      <label className="flex items-center gap-2">
+        <Checkbox checked={mode === "ask"} onCheckedChange={(ask) => choose(ask ? "ask" : "allow")} />
+        <span>Ask each time before {plan.name} runs {use.providerName}: {linkLabel(use).toLowerCase()}</span>
+      </label>
+    )
+  }
+  if (use.kind !== "events") return null
+
+  return (
+    <label className="flex items-center gap-2">
+      <Checkbox checked={mode === "paused"} onCheckedChange={(paused) => choose(paused ? "paused" : "allow")} />
+      <span>Pause {linkLabel(use).toLowerCase()} from {use.providerName}</span>
+    </label>
+  )
+}
+
 function Approval(
   { plan, send, configured, disabled }: {
     plan: Plan
@@ -222,15 +247,24 @@ function Approval(
   const optionalUses = plan.uses.filter((use) => !use.required)
   const useKey = (use: Plan["uses"][number]) => use.provider + " " + use.kind + " " + use.name + " " + use.version
   const [uses, setUses] = useState(optionalUses.filter((use) => use.selected).map(useKey))
+  const [modes, setModes] = useState<Readonly<Record<string, Plan["uses"][number]["mode"]>>>(() =>
+    Object.fromEntries(plan.uses.map((use) => [useKey(use), use.mode]))
+  )
   const confirmable = plan.requests.filter((request) => request.confirmable)
   const [confirm, setConfirm] = useState<ReadonlyArray<string>>(plan.confirm)
 
   const changed = plan.optional.some((key) => grants.includes(key) !== plan.grants.includes(key)) ||
     optionalUses.some((use) => uses.includes(useKey(use)) !== use.selected) ||
+    plan.uses.some((use) => modes[useKey(use)] !== use.mode) ||
     confirmable.some((request) => confirm.includes(request.id) !== plan.confirm.includes(request.id))
-  const links = plan.uses.filter((use) => use.required ? use.selected : uses.includes(useKey(use))).map((
-    { provider, kind, name, version, mode }
-  ) => ({ provider, kind, name, version, mode }))
+  const chosen = plan.uses.filter((use) => use.required ? use.selected : uses.includes(useKey(use)))
+  const links = chosen.map((use) => ({
+    provider: use.provider,
+    kind: use.kind,
+    name: use.name,
+    version: use.version,
+    mode: modes[useKey(use)] ?? use.mode
+  }))
   const decline = (
     <Button
       type="button"
@@ -273,8 +307,20 @@ function Approval(
             onCheckedChange={(checked) =>
               setUses(checked ? [...uses, useKey(use)] : uses.filter((item) => item !== useKey(use)))}
           />
-          <span>Let {plan.name} use {use.providerName}: {linkLabel(use).toLowerCase()} (optional)</span>
+          <span>
+            Let {plan.name} use {use.providerName}: {linkLabel(use).toLowerCase()} (optional)
+            {linkTerms(use) && <span className="block text-xs text-fg-muted">{linkTerms(use)}</span>}
+          </span>
         </label>
+      ))}
+      {chosen.map((use) => (
+        <LinkModeChoice
+          key={"mode " + useKey(use)}
+          use={use}
+          plan={plan}
+          mode={modes[useKey(use)] ?? use.mode}
+          choose={(mode) => setModes({ ...modes, [useKey(use)]: mode })}
+        />
       ))}
       {confirmable.map((request) => (
         <label className="flex items-center gap-2" key={request.id}>
@@ -283,7 +329,10 @@ function Approval(
             onCheckedChange={(checked) =>
               setConfirm(checked ? [...confirm, request.id] : confirm.filter((item) => item !== request.id))}
           />
-          <span>Let {request.callerName} use {plan.name}: {linkLabel(request).toLowerCase()}</span>
+          <span>
+            Let {request.callerName} use {plan.name}: {linkLabel(request).toLowerCase()}
+            {linkTerms(request) && <span className="block text-xs text-fg-muted">{linkTerms(request)}</span>}
+          </span>
         </label>
       ))}
       {changed ?

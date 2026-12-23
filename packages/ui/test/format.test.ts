@@ -22,6 +22,18 @@ afterAll(() => {
   vi.useRealTimers()
 })
 
+describe("invalid input", () => {
+  it("shows a placeholder for an instant outside the Date range", () => {
+    assert.deepStrictEqual([format.time(1e20), format.dayKey(1e20)], ["—", "—"])
+  })
+
+  it("falls back to the device locale and zone for bad settings", () => {
+    const fallback = makeFormat({ locale: "en_US", timeZone: "Mars/Olympus", hourCycle: "h23" })
+
+    assert.strictEqual(fallback.time(at), makeFormat({ hourCycle: "h23" }).time(at))
+  })
+})
+
 describe("time and clock", () => {
   it("follows the hour cycle, not the locale's default clock", () => {
     assert.deepStrictEqual(
@@ -186,9 +198,10 @@ describe("numbers", () => {
         format.money(5_000),
         format.money(0),
         format.money(1_234_567, { exact: true }),
-        format.money(1_200_000, { exact: true })
+        format.money(1_200_000, { exact: true }),
+        format.money(-1)
       ],
-      ["$1.20", "Under $0.01", "$0.00", "$1.234567", "$1.20"]
+      ["$1.20", "Under $0.01", "$0.00", "$1.234567", "$1.20", "Under -$0.01"]
     )
   })
 

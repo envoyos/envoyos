@@ -131,7 +131,23 @@ const relativeUnits = [
   ["year", 365.25 * dayMilliseconds, Infinity]
 ] as const
 
-const millisecondsOf = (at: Instant) => typeof at === "number" ? at : at.getTime()
+// The Date range is ±8.64e15 ms. A finite instant outside it would make Intl throw, so it counts as invalid.
+const millisecondsOf = (at: Instant) => {
+  const milliseconds = typeof at === "number" ? at : at.getTime()
+
+  return Math.abs(milliseconds) > 8.64e15 ? Number.NaN : milliseconds
+}
+
+// A malformed locale or an unknown zone from a setting would throw on the first format, inside render, so it falls
+// back to the device's own.
+const accepted = (make: () => unknown): boolean => {
+  try {
+    make()
+    return true
+  } catch {
+    return false
+  }
+}
 
 const twoDigits = (value: number) => String(value).padStart(2, "0")
 
@@ -145,7 +161,14 @@ const wrapMinutes = (minutes: number) => (Math.floor(minutes) % 1440 + 1440) % 1
  * @since 0.0.1
  */
 export function makeFormat(settings: FormatSettings): Format {
-  const { locale, timeZone, hourCycle } = settings
+  const { hourCycle } = settings
+  const locale = settings.locale !== undefined && accepted(() => new Intl.DateTimeFormat(settings.locale)) ?
+    settings.locale :
+    undefined
+  const timeZone = settings.timeZone !== undefined &&
+      accepted(() => new Intl.DateTimeFormat("en-US", { timeZone: settings.timeZone })) ?
+    settings.timeZone :
+    undefined
   // Locales such as en-GB print "0:00" for a numeric hour on a 24-hour clock, and "02:05 PM" for a two-digit one.
   const hour = hourCycle === "h23" ? "2-digit" : "numeric"
   const built = new Map<string, unknown>()
@@ -337,7 +360,9 @@ export function makeFormat(settings: FormatSettings): Format {
       currency: "USD",
       ...(exact ? { minimumFractionDigits: 2, maximumFractionDigits: 6 } : {})
     })
-    if (!exact && microdollars > 0 && microdollars < microdollarsPerDollar / 100) return "Under " + dollars.format(0.01)
+    if (!exact && microdollars !== 0 && Math.abs(microdollars) < microdollarsPerDollar / 100) {
+      return "Under " + dollars.format(Math.sign(microdollars) * 0.01)
+    }
 
     return dollars.format(microdollars / microdollarsPerDollar)
   }

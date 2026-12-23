@@ -10,9 +10,10 @@ import { devices, guests, invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import type { Scope } from "@envoyos/sdk/Devices"
-import { Forbidden } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
-import { and, desc, eq, gt, inArray, type SQL, sql, type SQLWrapper, type Table } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, type SQL, sql, type SQLWrapper } from "drizzle-orm"
+import type { PgTable } from "drizzle-orm/pg-core"
 import { Effect } from "effect"
 
 import { credentialFields } from "../identity/CredentialInventory.ts"
@@ -46,17 +47,22 @@ const ownerScope = Effect.gen(function*() {
 })
 
 // Order by time then id, newest first, and start after the `before` row. Read one extra row to learn whether a
-// next page exists.
-function page(table: Table & { id: SQLWrapper }, time: SQLWrapper, before: string | undefined, scope?: SQL) {
-  const cursor = before
-    ? sql`(${time}, ${table.id}) < (
-      select ${time}, ${table.id} from ${table}
-      where ${and(scope, eq(table.id, before))}
-    )`
-    : undefined
+// next page exists. A cursor that names no row in scope is refused rather than read as an empty page.
+const page = Effect.fnUntraced(
+  function*(table: PgTable & { id: SQLWrapper }, time: SQLWrapper, before: string | undefined, scope?: SQL) {
+    const order = [desc(time), desc(table.id)]
+    const limit = accessPageSize + 1
+    if (!before) return { where: scope, order, limit }
 
-  return { where: and(scope, cursor), order: [desc(time), desc(table.id)], limit: accessPageSize + 1 }
-}
+    const tx = yield* CurrentTransaction
+    const named = and(scope, eq(table.id, before))
+    const [known] = yield* tx.select({ found: sql<number>`1` }).from(table).where(named)
+    if (!known) return yield* new Invalid({ field: "before" })
+
+    const cursor = sql`(${time}, ${table.id}) < (select ${time}, ${table.id} from ${table} where ${named})`
+    return { where: and(scope, cursor), order, limit }
+  }
+)
 
 function toPage<Row extends { readonly id: string }>(rows: ReadonlyArray<Row>) {
   const items = rows.slice(0, accessPageSize)
@@ -73,7 +79,7 @@ function toPage<Row extends { readonly id: string }>(rows: ReadonlyArray<Row>) {
  */
 export const accessSessions = Effect.fn("Access.sessions")(function*(before: string | undefined) {
   const { tx, owner, now } = yield* ownerScope
-  const { where, order, limit } = page(
+  const { where, order, limit } = yield* page(
     families,
     families.verified,
     before,
@@ -99,7 +105,7 @@ export const accessSessions = Effect.fn("Access.sessions")(function*(before: str
  */
 export const accessDevices = Effect.fn("Access.devices")(function*(before: string | undefined) {
   const { tx, owner } = yield* ownerScope
-  const { where, order, limit } = page(devices, devices.pairUntil, before, eq(devices.owner, owner))
+  const { where, order, limit } = yield* page(devices, devices.pairUntil, before, eq(devices.owner, owner))
 
   const rows = yield* tx.select({
     id: devices.id,
@@ -132,7 +138,7 @@ export const accessDevices = Effect.fn("Access.devices")(function*(before: strin
  */
 export const accessGuests = Effect.fn("Access.guests")(function*(before: string | undefined) {
   const { tx, owner, apps } = yield* ownerScope
-  const { where, order, limit } = page(
+  const { where, order, limit } = yield* page(
     invitations,
     sql`coalesce(${invitations.createdAt}, 0)`,
     before,
@@ -171,7 +177,12 @@ export const accessGuests = Effect.fn("Access.guests")(function*(before: string 
  */
 export const accessCredentials = Effect.fn("Access.credentials")(function*(before: string | undefined) {
   const { tx, owner } = yield* ownerScope
-  const { where, order, limit } = page(vault, sql`coalesce(${vault.createdAt}, 0)`, before, eq(vault.owner, owner))
+  const { where, order, limit } = yield* page(
+    vault,
+    sql`coalesce(${vault.createdAt}, 0)`,
+    before,
+    eq(vault.owner, owner)
+  )
 
   return toPage(yield* tx.select(credentialFields).from(vault).where(where).orderBy(...order).limit(limit))
 })
@@ -185,7 +196,7 @@ export const accessCredentials = Effect.fn("Access.credentials")(function*(befor
  */
 export const accessShares = Effect.fn("Access.shares")(function*(before: string | undefined) {
   const { tx, now, apps } = yield* ownerScope
-  const { where, order, limit } = page(shares, sql`coalesce(${shares.createdAt}, 0)`, before)
+  const { where, order, limit } = yield* page(shares, sql`coalesce(${shares.createdAt}, 0)`, before)
 
   const grants = yield* tx.select({
     id: shares.id,
@@ -237,7 +248,7 @@ export const accessShares = Effect.fn("Access.shares")(function*(before: string 
  */
 export const accessAudit = Effect.fn("Access.audit")(function*(before: string | undefined) {
   const { tx } = yield* ownerScope
-  const { where, order, limit } = page(events, events.at, before)
+  const { where, order, limit } = yield* page(events, events.at, before)
 
   const records = yield* tx.select({
     id: events.id,

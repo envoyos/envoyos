@@ -5,6 +5,7 @@ import type { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { DeviceId, OwnerId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
+import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -22,7 +23,7 @@ import { Postgres } from "../setup/Postgres.ts"
 
 type AccessList = (before: string | undefined) => Effect.Effect<
   { readonly items: ReadonlyArray<{ readonly id: string }>; readonly next: string | null },
-  unknown,
+  { readonly _tag: string },
   CurrentActor | CurrentTransaction | RequestContext
 >
 
@@ -134,7 +135,7 @@ const seeded = Effect.fnUntraced(function*<A, E, R>(use: (seeded: Seeded) => Eff
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
   it.effect.each(lists)(
-    "pages %s newest first through the next cursor without dropping tied timestamps",
+    "pages %s newest first through the next cursor without dropping tied timestamps and refuses an unknown cursor",
     ([, list]) =>
       seeded(({ call, expected }) =>
         Effect.gen(function*() {
@@ -145,6 +146,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
           assert.deepStrictEqual([first.items.length, second.items.length, last.items.length], [50, 50, 1])
           assert.deepStrictEqual([first.next, second.next, last.next], [expected[49], expected[99], null])
           assert.deepStrictEqual([...first.items, ...second.items, ...last.items].map((item) => item.id), expected)
+          const unknown = yield* list(randomUUID()).pipe(asRequest(call), expectFailure({ _tag: "Invalid" }))
+          assert.include(unknown, { field: "before" })
         })
       )
   )

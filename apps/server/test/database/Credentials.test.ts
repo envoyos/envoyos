@@ -137,6 +137,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         const stale = yield* resume("agent", 1)
         const unchanged = yield* suspended("agent")
         const none = yield* resume("sync", 1)
+        const stalled = yield* resumeService("agent", 2).pipe(
+          transactAs({ ...actor, fresh: false }),
+          Effect.flip,
+          Effect.map((error) => error._tag)
+        )
         const resumed = yield* resumeService("agent", 2).pipe(transactAs(actor))
         const audited = yield* db.select({ target: events.target }).from(events).where(
           and(eq(events.actor, owner), eq(events.action, "credential.resume-service"))
@@ -146,6 +151,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         assert.strictEqual(stale, "Conflict")
         assert.strictEqual(unchanged, 2)
         assert.strictEqual(none, "Missing")
+        assert.strictEqual(stalled, "FreshSignInRequired")
         assert.deepStrictEqual(resumed, { service: "agent", resumed: 2 })
         assert.deepStrictEqual(
           [yield* suspended("agent"), yield* suspended("memory"), yield* suspended("integrations")],

@@ -6,7 +6,7 @@
  */
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { ResumableService } from "@envoyos/protocol/Recovery"
-import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { and, count, eq, inArray } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -49,8 +49,9 @@ export const suspendedServices = Effect.fnUntraced(function*() {
 
 /**
  * Resume every suspended record of `service` for the owner, after the owner reviewed `reviewed` of them. The rows are
- * locked first, so a concurrent suspension waits. Fails `Missing` when none is suspended and `Conflict` when the
- * count differs from the review, changing nothing in either case. Records one audit event for the service.
+ * locked first, so a concurrent suspension waits. Fails `FreshSignInRequired` for an owner who is not fresh, `Missing`
+ * when none is suspended and `Conflict` when the count differs from the review, changing nothing in each case. Records
+ * one audit event for the service.
  *
  * @stability unstable
  * @category mutations
@@ -58,6 +59,7 @@ export const suspendedServices = Effect.fnUntraced(function*() {
  */
 export const resumeService = Effect.fnUntraced(function*(service: typeof ResumableService.Type, reviewed: number) {
   const id = yield* owner
+  if (!(yield* CurrentActor)?.fresh) return yield* new FreshSignInRequired()
   const tx = yield* CurrentTransaction
   const where = and(eq(vault.owner, id), eq(vault.service, service), eq(vault.suspended, true))
 

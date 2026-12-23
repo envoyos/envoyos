@@ -33,11 +33,10 @@ export const signedOut: typeof homeAtom = Atom.make(AsyncResult.fail(new Unautho
 
 type Dashboard = Atom.Type<typeof homeAtom>
 
-const samples = Atom.make(Effect.promise(() => import("../preview/home.ts")))
+const samples = Atom.make(Effect.promise(() => import("../features/widgets/model/sample.ts")))
 
 /**
- * The Home summary gallery samples show: the one the preview serves its owner. It loads on first use, so the signed-in
- * desktop never downloads it.
+ * The Home summary gallery samples show. It loads on first use, so the signed-in desktop never downloads it.
  * @stability unstable
  * @category queries
  * @since 0.0.1

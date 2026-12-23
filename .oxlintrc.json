@@ -141,6 +141,40 @@
       }
     },
     {
+      // A production screen that imports the preview world ships its made-up data. The gate, the mount point and the
+      // entry the gate imports on demand are the only way in.
+      "files": [
+        "apps/{console,home,share}/src/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "allowTypeImports": true,
+            "patterns": [
+              {
+                "group": [
+                  "**/preview/**",
+                  "!**/preview/scenarios.ts",
+                  "!**/preview/mount.tsx",
+                  "!**/preview/root.tsx"
+                ],
+                "message": "Production code may import only preview/scenarios.ts, mount.tsx and root.tsx. Move shared code out of preview/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/{console,home,share}/src/preview/**"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
       "files": [
         "apps/{console,home,share,uikit}/src/**",
         "packages/{ui,react,react-host}/src/**",

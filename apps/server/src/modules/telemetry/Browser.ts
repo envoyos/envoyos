@@ -42,16 +42,24 @@ const replayBudget = 1000
 /**
  * Record a batch of observations from `app`. A `requests` histogram is replayed bucket by bucket at the bucket's mean,
  * which keeps bucket counts and the total duration exact up to the batch's replay budget of 1,000 samples. `route`
- * labels come from `served`.
+ * labels come from `served`. Events the page reports it `dropped` count under `platform_browser_dropped_total`.
  *
  * @internal
  */
 export const record = Effect.fnUntraced(function*(
   app: string,
   events: ReadonlyArray<typeof Observation.Type>,
-  served: (route: string) => string
+  served: (route: string) => string,
+  dropped = 0
 ) {
   let budget = replayBudget
+
+  if (dropped) {
+    yield* Metric.update(
+      Metric.withAttributes(Metric.counter("platform_browser_dropped_total", { incremental: true }), { app }),
+      dropped
+    )
+  }
 
   for (const event of events) {
     if (event._tag !== "requests") {
@@ -157,7 +165,7 @@ export const browserTelemetry = (app: string, revision: string, served: (route: 
 
           remaining -= payload.events.length
 
-          yield* record(app, payload.events, served)
+          yield* record(app, payload.events, served, payload.dropped)
 
           return { accepted: payload.events.length }
         })
@@ -186,7 +194,7 @@ export const shareTelemetry = (served: (route: string) => string) => {
         report: Effect.fnUntraced(function*({ payload }) {
           if (payload.revision !== platformVersion) return yield* new Conflict()
 
-          yield* record("share", payload.events, served)
+          yield* record("share", payload.events, served, payload.dropped)
 
           return { accepted: payload.events.length }
         })

@@ -5,13 +5,18 @@
  */
 import { useAtomMount } from "@effect/atom-react"
 import { httpRuntime } from "@envoyos/react/Runtime"
-import { Effect } from "effect"
+import * as CaughtErrors from "@envoyos/telemetry-browser/CaughtErrors"
+import { Data, Effect } from "effect"
 import { useMemo } from "react"
+
+// The telemetry chunk did not load, for example a stale chunk after a deploy. The page then reports nothing.
+class TelemetryUnavailable extends Data.TaggedError("TelemetryUnavailable")<{ readonly cause: unknown }> {}
 
 /**
  * Report page performance, errors and the API request histograms to `origin + prefix + "/telemetry/browser"`. The
  * prefix defaults to the system endpoint. Share recipients have no session: they pass no `csrf` and an empty prefix.
- * The telemetry code loads with a dynamic import, so it stays off the landing. Render it only in live mode: preview
+ * Errors an error boundary caught are reported when the root passes `CaughtErrors.onCaughtError`. The telemetry code loads
+ * with a dynamic import, so it stays off the landing. A failed import fails the telemetry atom and reports nothing. Render it only in live mode: preview
  * never reports. A new session proof or release restarts it, and unmounting stops it.
  * @stability unstable
  * @category components
@@ -28,14 +33,16 @@ export function BrowserTelemetry(
   const telemetry = useMemo(
     () =>
       httpRuntime.atom(Effect.gen(function*() {
-        const [{ install }, { page }] = yield* Effect.promise(() =>
-          Promise.all([
-            import("@envoyos/telemetry-browser/BrowserTelemetry"),
-            import("@envoyos/telemetry-browser/Requests")
-          ])
-        )
+        const [{ install }, { page }] = yield* Effect.tryPromise({
+          try: () =>
+            Promise.all([
+              import("@envoyos/telemetry-browser/BrowserTelemetry"),
+              import("@envoyos/telemetry-browser/Requests")
+            ]),
+          catch: (cause) => new TelemetryUnavailable({ cause })
+        })
 
-        yield* install(new URL(origin + prefix), revision, Effect.succeed({ csrf }), page)
+        yield* install(new URL(origin + prefix), revision, Effect.succeed({ csrf }), page, CaughtErrors.page)
         return yield* Effect.never
       })),
     [csrf, origin, prefix, revision]

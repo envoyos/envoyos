@@ -7,6 +7,7 @@ import "./styles.css"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { previewState } from "@envoyos/react-host/Preview"
+import { onCaughtError } from "@envoyos/telemetry-browser/CaughtErrors"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
 import { createRoot } from "react-dom/client"
 
@@ -47,5 +48,5 @@ if (state) {
 
   history.replaceState(null, "", "/")
   window.addEventListener("hashchange", () => location.reload())
-  createRoot(container).render(<LiveShare fragment={fragment} />)
+  createRoot(container, { onCaughtError }).render(<LiveShare fragment={fragment} />)
 }

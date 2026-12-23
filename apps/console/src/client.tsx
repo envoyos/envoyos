@@ -9,6 +9,7 @@ import { Launch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { previewState } from "@envoyos/react-host/Preview"
 import { origins } from "@envoyos/react/Branding"
+import { onCaughtError } from "@envoyos/telemetry-browser/CaughtErrors"
 import { initializeTheme } from "@envoyos/ui/theme-preference"
 import { Effect } from "effect"
 import { lazy, type ReactNode, Suspense, useEffect } from "react"
@@ -23,7 +24,7 @@ initializeTheme("account")
 const container = document.getElementById("root")
 if (!container) throw new Error("index.html has no #root element")
 
-const root = createRoot(container)
+const root = createRoot(container, { onCaughtError })
 const setupLink = /^\/applications\/[a-z0-9-]+$/.test(location.pathname) &&
   /^#setup=[a-f0-9-]{36}$/.test(location.hash)
 // The gate only returns one of the keys it was given.

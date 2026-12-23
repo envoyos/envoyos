@@ -5,6 +5,7 @@
  */
 import { makeClient } from "@envoyos/fixture-contract/Client"
 import { install } from "@envoyos/telemetry-browser/BrowserTelemetry"
+import * as CaughtErrors from "@envoyos/telemetry-browser/CaughtErrors"
 import * as Requests from "@envoyos/telemetry-browser/Requests"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -45,7 +46,7 @@ export const connect = Effect.fn("Fixture.connect")(
   ) {
     const initial = yield* makeClient(base)
     const requests = Requests.make()
-    const telemetry = yield* install(base, import.meta.env.REVISION, initial.session(), requests)
+    const telemetry = yield* install(base, import.meta.env.REVISION, initial.session(), requests, CaughtErrors.make())
     const client = yield* makeClient(base).pipe(
       Effect.provideService(HttpClient.HttpClient, Requests.observe(requests)(yield* HttpClient.HttpClient))
     )

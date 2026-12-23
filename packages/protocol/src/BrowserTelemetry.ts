@@ -127,7 +127,8 @@ export const Observation = Schema.Union([
 export const BrowserRevision = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/))
 
 /**
- * One bounded batch belongs to a single authenticated app and release.
+ * One bounded batch belongs to a single authenticated app and release. `dropped` counts the events the page lost
+ * since its last accepted batch: a full queue, a failed send or a refused batch.
  *
  * @stability unstable
  * @category schemas
@@ -135,5 +136,6 @@ export const BrowserRevision = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9
  */
 export const Batch = Schema.Struct({
   revision: BrowserRevision,
-  events: Schema.Array(Observation).check(Schema.isBetweenLength(1, 16))
+  events: Schema.Array(Observation).check(Schema.isBetweenLength(1, 16)),
+  dropped: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 })))
 })

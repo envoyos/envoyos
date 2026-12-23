@@ -10,27 +10,22 @@ import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { AsyncResult } from "effect/reactivity"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { recoveryReports } from "../../data/model/backupReports.ts"
 import { applicationsAtom } from "../../platform/atoms/applications.ts"
 import { pageInfo } from "../../shell/model/sidebar.ts"
 import { overviewSummaryAtom } from "../atoms/overview.ts"
+import { lastBackup } from "../model/lastBackup.ts"
 
 function backup(summary: Readonly<Record<string, number>> | null, format: Format) {
-  if (!summary) return "Unavailable"
+  const last = summary ? lastBackup(summary) : undefined
+  if (!last) return "Unavailable"
 
-  const snapshots = recoveryReports(summary).flatMap((report) =>
-    report.checks.filter((check) => check.kind === "snapshot")
-  )
-
-  if (!snapshots.length) return "Unavailable"
-
-  const latest = Math.max(...snapshots.map((check) => check.passed ? check.at : check.last))
-  if (!(latest > 0)) return "None yet"
+  const failed = last.failed ? ". The latest attempt failed" : ""
+  if (!(last.at > 0)) return last.failed ? "Failed" : "None yet"
 
   const now = Date.now()
-  if (now - latest < 60_000) return "Just now"
+  if (now - last.at < 60_000) return "Just now" + failed
 
-  return format.ago(Math.min(latest, now), now)
+  return format.ago(Math.min(last.at, now), now) + failed
 }
 
 type Page = "applications" | "usage" | "backups"

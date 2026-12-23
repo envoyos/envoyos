@@ -4,13 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import {
-  abortUpload,
-  forgetUpload,
-  pendingUpload,
-  upload as sendFile,
-  type UploadOptions
-} from "@envoyos/client/Uploads"
+import type { UploadOptions } from "@envoyos/client/Uploads"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -18,6 +12,9 @@ import { uploadFailure } from "../model/presentation.ts"
 import { idleUpload, type Progress, Upload } from "../model/shareState.ts"
 import { redeemAtom } from "./redeem.ts"
 import { shareRuntime } from "./shareRuntime.ts"
+
+// The upload path, with its file hashing, loads on first use, so a recipient who only reads never downloads it.
+const uploads = Effect.tryPromise(() => import("@envoyos/client/Uploads"))
 
 /**
  * The state of the drop link's upload.
@@ -57,6 +54,21 @@ export const sendFileAtom = shareRuntime.fn<File>()(Effect.fnUntraced(function*(
 
   report(progress)
 
+  const loaded = yield* Effect.option(uploads)
+  if (loaded._tag === "None") {
+    get.set(
+      uploadAtom,
+      Upload.Idle({
+        notice: "Couldn’t start the upload. Check your connection and try again.",
+        discard: false,
+        resume,
+        cleared: false
+      })
+    )
+    return
+  }
+
+  const { pendingUpload, upload: sendFile } = loaded.value
   const target = yield* options(get, ({ phase, transferred }) => {
     if (phase !== "complete") report({ phase, transferred, total: progress.total })
   })
@@ -86,6 +98,7 @@ export const sendFileAtom = shareRuntime.fn<File>()(Effect.fnUntraced(function*(
  * @since 0.0.1
  */
 export const discardUploadAtom = shareRuntime.fn<void>()(Effect.fnUntraced(function*(_, get) {
+  const { abortUpload, forgetUpload, pendingUpload } = yield* uploads
   const target = yield* options(get)
   const id = yield* pendingUpload(target)
   const notice = yield* abortUpload(target).pipe(

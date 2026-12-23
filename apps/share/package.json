@@ -17,7 +17,6 @@
     "@envoyos/sdk": "workspace:*",
     "@envoyos/telemetry-browser": "workspace:*",
     "@envoyos/ui": "workspace:*",
-    "@tanstack/react-form": "catalog:",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",

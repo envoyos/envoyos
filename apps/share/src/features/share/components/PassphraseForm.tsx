@@ -8,18 +8,19 @@ import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { ArrowRightIcon, ArrowUpRight, Link2, LockIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
+import { useState } from "react"
 
 import { PassphraseForm as PassphraseValues } from "../model/passphraseForm.ts"
 import { Envelope } from "./Envelope.tsx"
 
-const message = (meta: { readonly isTouched: boolean; readonly errors: ReadonlyArray<unknown> }) => {
-  const [first] = meta.errors
+const standard = Schema.toStandardSchemaV1(PassphraseValues)["~standard"]
 
-  return meta.isTouched && typeof first === "object" && first !== null && "message" in first
-    ? String(first.message)
-    : undefined
+// The schema's first message for `passphrase`, or undefined when it passes. The schema has no async checks.
+const problem = (passphrase: string) => {
+  const result = standard.validate({ passphrase })
+
+  return result instanceof Promise || !result.issues ? undefined : result.issues[0]?.message
 }
 
 /**
@@ -32,18 +33,18 @@ export function PassphraseForm({ onOpen, signIn, onSignIn }: {
   onSignIn?: (() => void) | undefined
 }) {
   const brand = identity?.apps.share
-  const form = useForm({
-    defaultValues: { passphrase: "" },
-    validators: { onChange: Schema.toStandardSchemaV1(PassphraseValues) },
-    onSubmit: ({ value }) => onOpen(Schema.decodeSync(PassphraseValues)(value).passphrase)
-  })
+  const [passphrase, setPassphrase] = useState("")
+  const [touched, setTouched] = useState(false)
+  const error = touched ? problem(passphrase) : undefined
 
   return (
     <form
       id="redeem"
       onSubmit={(event) => {
         event.preventDefault()
-        void form.handleSubmit()
+        setTouched(true)
+
+        if (!problem(passphrase)) onOpen(Schema.decodeSync(PassphraseValues)({ passphrase }).passphrase)
       }}
     >
       <div className="grid gap-5 p-6 sm:p-8">
@@ -56,37 +57,29 @@ export function PassphraseForm({ onOpen, signIn, onSignIn }: {
             {brand?.description ?? "If the owner sent you a passphrase, enter it below."}
           </p>
         </div>
-        <form.Field name="passphrase">
-          {(field) => {
-            const error = message(field.state.meta)
-
-            return (
-              <Field invalid={!!error} className="gap-2">
-                <FieldLabel htmlFor="passphrase" className="text-fg">
-                  Passphrase <span className="font-normal text-fg-muted">If required</span>
-                </FieldLabel>
-                <div className="relative">
-                  <LockIcon
-                    size={16}
-                    className="pointer-events-none absolute start-3 top-1/2 z-10 -translate-y-1/2 text-fg-muted"
-                  />
-                  <Input
-                    id="passphrase"
-                    placeholder="Enter passphrase"
-                    type="password"
-                    autoComplete="off"
-                    maxLength={256}
-                    className="h-10 bg-bg ps-9"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.currentTarget.value)}
-                  />
-                </div>
-                {error && <FieldError role="alert">{error}</FieldError>}
-              </Field>
-            )
-          }}
-        </form.Field>
+        <Field invalid={!!error} className="gap-2">
+          <FieldLabel htmlFor="passphrase" className="text-fg">
+            Passphrase <span className="font-normal text-fg-muted">If required</span>
+          </FieldLabel>
+          <div className="relative">
+            <LockIcon
+              size={16}
+              className="pointer-events-none absolute start-3 top-1/2 z-10 -translate-y-1/2 text-fg-muted"
+            />
+            <Input
+              id="passphrase"
+              placeholder="Enter passphrase"
+              type="password"
+              autoComplete="off"
+              maxLength={256}
+              className="h-10 bg-bg ps-9"
+              value={passphrase}
+              onBlur={() => setTouched(true)}
+              onChange={(event) => setPassphrase(event.currentTarget.value)}
+            />
+          </div>
+          {error && <FieldError role="alert">{error}</FieldError>}
+        </Field>
         <Button type="submit" shape="rounded" size="xl" block>
           Open shared item<ArrowRightIcon className="rtl:rotate-180" />
         </Button>

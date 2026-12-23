@@ -9,7 +9,8 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { capacity } from "@envoyos/limits/Policy"
 import { Effect, Option, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
-import { isIP, SocketAddress } from "node:net"
+import { createHash } from "node:crypto"
+import { BlockList, isIP, SocketAddress } from "node:net"
 
 import { type rateLimitBuckets, RateLimitSettings } from "../../config/RateLimitSettings.ts"
 import { charge } from "./Sensitive.ts"
@@ -41,10 +42,10 @@ function bucket(method: string, path: string) {
   if (path.startsWith("/oauth/")) return "oauth"
   if (path === "/mcp") return "mcp"
   if (path.startsWith("/installed/")) return "installed"
+  // Only the ceremonies anyone may start count here. The owner's pairing review would otherwise share their
+  // aggregate, so an anonymous flood could lock the owner out of approving a device.
   return path.startsWith("/worker/") ? "worker" : method === "POST" &&
-      ["/identity/begin", "/identity/finish", "/identity/password", "/identity/inspect", "/identity/approve"].includes(
-        path
-      )
+      ["/identity/begin", "/identity/finish", "/identity/password"].includes(path)
     ? "security"
     : path === "/docs"
     ? "docs"
@@ -60,23 +61,83 @@ const forwardedClient = (header: string | undefined, hops: number) => {
   return entries.at(Math.max(0, entries.length - hops))?.trim()
 }
 
+// Cloudflare reaches the origin either through a tunnel on the private network or from its published edge ranges
+// (https://www.cloudflare.com/ips/). Any other peer could set `cf-connecting-ip` to a fresh value on every request.
+const cloudflarePeers = new BlockList()
+for (
+  const [address, prefix] of [
+    ["10.0.0.0", 8],
+    ["172.16.0.0", 12],
+    ["192.168.0.0", 16],
+    ["127.0.0.0", 8],
+    ["173.245.48.0", 20],
+    ["103.21.244.0", 22],
+    ["103.22.200.0", 22],
+    ["103.31.4.0", 22],
+    ["141.101.64.0", 18],
+    ["108.162.192.0", 18],
+    ["190.93.240.0", 20],
+    ["188.114.96.0", 20],
+    ["197.234.240.0", 22],
+    ["198.41.128.0", 17],
+    ["162.158.0.0", 15],
+    ["104.16.0.0", 13],
+    ["104.24.0.0", 14],
+    ["172.64.0.0", 13],
+    ["131.0.72.0", 22]
+  ] as const
+) cloudflarePeers.addSubnet(address, prefix, "ipv4")
+for (
+  const [address, prefix] of [
+    ["::1", 128],
+    ["fc00::", 7],
+    ["2400:cb00::", 32],
+    ["2606:4700::", 32],
+    ["2803:f800::", 32],
+    ["2405:b500::", 32],
+    ["2405:8100::", 32],
+    ["2a06:98c0::", 29],
+    ["2c0f:f248::", 32]
+  ] as const
+) cloudflarePeers.addSubnet(address, prefix, "ipv6")
+
+// IPv4-mapped IPv6 addresses count as their IPv4 address. A host usually holds a whole IPv6 /64, so the client is
+// the /64 and rotating the interface identifier never yields a fresh budget.
+const normalize = (address: string) => {
+  if (isIP(address) !== 6) return address
+
+  const expanded = new SocketAddress({ family: "ipv6", address }).address.replace(/^::ffff:(?=\d+\.)/, "")
+  if (isIP(expanded) === 4) return expanded
+
+  const [head, tail = ""] = expanded.split("::")
+  const left = head ? head.split(":") : []
+  const right = tail ? tail.split(":") : []
+  const groups = expanded.includes("::")
+    ? [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right]
+    : left
+
+  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":") + "::/64"
+}
+
 /**
- * Returns a hash of the client address, read from the configured proxy header or the peer address.
+ * Returns a hash of the client, read from the configured proxy header or the peer address. An IPv6 client is its /64.
+ * In `cloudflare` mode the header counts only from a private or Cloudflare peer.
  * @internal
  */
 export const clientKey = RateLimitSettings.useSync(
   ({ client: source, trustedHops }) => (request: HttpServerRequest.HttpServerRequest) => {
-    const peer = Option.getOrElse(request.peerAddress, () => "unknown")
+    // A dual-stack listener reports an IPv4 peer in its IPv4-mapped form.
+    const peer = Option.getOrElse(request.peerAddress, () => "unknown").replace(/^::ffff:(?=\d+\.)/i, "")
+    const family = isIP(peer)
+    const fromCloudflare = family !== 0 && cloudflarePeers.check(peer, family === 6 ? "ipv6" : "ipv4")
     const value = source === "cloudflare" ?
-      request.headers["cf-connecting-ip"]
+      fromCloudflare ? request.headers["cf-connecting-ip"] : undefined
       : source === "forwarded" ?
       forwardedClient(request.headers["x-forwarded-for"], trustedHops)
       : peer
     const address = value && isIP(value) ? value : peer
-    const normalized = isIP(address) === 6
-      ? new SocketAddress({ family: "ipv6", address }).address.replace(/^::ffff:(?=\d+\.)/, "")
-      : address
-    return sha256Hex(normalized)
+
+    return sha256Hex(normalize(address))
   }
 )
 
@@ -116,6 +177,18 @@ export function admission(limits = defaults, options?: { readonly clients?: bool
     return 0
   }
 }
+
+const countScript = `local limit = tonumber(ARGV[1])
+for i = 1,2 do
+  local n = redis.call('incr', KEYS[i])
+  if n == 1 then redis.call('pexpire', KEYS[i], 60000) end
+  if n > limit then return redis.call('pttl', KEYS[i]) end
+  limit = limit * 10
+end
+return 0`
+
+// Valkey names a cached script by the SHA-1 of its source.
+const countScriptDigest = createHash("sha1").update(countScript).digest("hex")
 
 /**
  * The shared admission store could not count a request. Ingress answers 503 with `retry-after: 1`.
@@ -161,20 +234,19 @@ export const admissionLayer = Effect.fnUntraced(function*(localDevelopment: bool
 
     // A server can start before Valkey accepts connections, so Postgres counts until the first connection opens.
     // Once Valkey has connected, a failed count fails closed.
-    return yield* remote.send(
-      "EVAL",
-      `local limit = tonumber(ARGV[1])
-      for i = 1,2 do
-        local n = redis.call('incr', KEYS[i])
-        if n == 1 then redis.call('pexpire', KEYS[i], 60000) end
-        if n > limit then return redis.call('pttl', KEYS[i]) end
-        limit = limit * 10
-      end
-      return 0`,
+    const keys = [
       "2",
       "workspace:" + environment + ":" + key + ":" + client,
       "workspace:" + environment + ":" + key,
       String(limits[name])
+    ]
+
+    // Send the script's digest on the hot path. Valkey answers NOSCRIPT once after a restart, and EVAL loads it again.
+    return yield* remote.send("EVALSHA", countScriptDigest, ...keys).pipe(
+      Effect.catchIf(
+        (error) => error._tag === "RedisError" && String(error.cause).includes("NOSCRIPT"),
+        () => remote.send("EVAL", countScript, ...keys)
+      )
     ).pipe(
       Effect.map((result) => Math.ceil(Number(result) / 1000)),
       Effect.catchTag("CacheUnavailable", () => durable)

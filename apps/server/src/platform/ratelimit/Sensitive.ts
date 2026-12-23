@@ -17,24 +17,34 @@ import { limits } from "./Schema.ts"
  */
 export const RateClient = Context.Reference<string>("RateClient", { defaultValue: () => "unknown" })
 
-const buckets: ReadonlyMap<string, string> = new Map([
-  ["begin", "login"],
-  ["password", "login"],
-  ["finish", "login"],
-  ["codes", "login"],
-  ["pair", "pairing"],
-  ["poll", "poll"],
-  ["inspect", "pairing"],
-  ["approve", "pairing"],
-  ["rotate", "pairing"],
-  ["claim", "invitation"],
-  ["invite", "invitation"],
-  ["email-invite", "invitation"],
-  ["verify-invite", "invitation"],
-  ["confirm", "invitation"],
-  ["share-redeem", "redemption"],
-  ["share-create", "publication"]
-])
+// Operations anyone may call also count toward an aggregate of ten times the client limit, which bounds a
+// distributed guess. Operations that need a session count per client only. Anonymous callers reach them too, before
+// the session check, so a shared aggregate would let a flood lock the owner out of approving a device or confirming
+// an invitation.
+const anonymous = (bucket: string) => ({ bucket, limit: 30, aggregate: true })
+const signedIn = (bucket: string, limit = 30) => ({ bucket, limit, aggregate: false })
+
+const buckets: ReadonlyMap<string, { readonly bucket: string; readonly limit: number; readonly aggregate: boolean }> =
+  new Map([
+    ["begin", anonymous("login")],
+    ["password", anonymous("login")],
+    ["finish", anonymous("login")],
+    ["codes", signedIn("login")],
+    ["pair", anonymous("pairing")],
+    ["poll", anonymous("poll")],
+    ["inspect", signedIn("pairing")],
+    ["approve", signedIn("pairing")],
+    ["rotate", signedIn("pairing")],
+    ["verify-invite", anonymous("invitation")],
+    ["claim", signedIn("invitation")],
+    ["invite", signedIn("invitation")],
+    ["email-invite", signedIn("invitation")],
+    ["confirm", signedIn("invitation")],
+    ["share-redeem", anonymous("redemption")],
+    ["share-create", signedIn("publication")],
+    // A recipient reads a shared collection item by item, so share access allows more than a guess would need.
+    ["share-access", signedIn("share-access", 120)]
+  ])
 
 // Commit the attempt separately so a rejected command cannot roll back its counter.
 /**
@@ -45,10 +55,10 @@ const buckets: ReadonlyMap<string, string> = new Map([
  * @since 0.0.1
  */
 export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: string) {
-  const bucket = buckets.get(operation)
-  if (!bucket) return 0
+  const policy = buckets.get(operation)
+  if (!policy) return 0
 
-  return yield* charge(bucket, 30, yield* RateClient)
+  return yield* charge(policy.bucket, policy.limit, yield* RateClient, { aggregate: policy.aggregate })
 })
 
 /**

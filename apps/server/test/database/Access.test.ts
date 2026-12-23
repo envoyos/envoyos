@@ -149,6 +149,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       assert.strictEqual(yield* retryAfter("poll").pipe(Effect.provide(runtime)), 0)
     }))
 
+  it.effect(
+    "keeps the owner's session actions out of the aggregate that anonymous attempts fill",
+    () =>
+      Effect.gen(function*() {
+        const { runtime } = yield* Postgres
+        const attempt = (operation: string, client: string) =>
+          retryAfter(operation).pipe(Effect.provideService(RateClient, client), Effect.provide(runtime))
+
+        const anonymous = yield* Effect.forEach(
+          Array.from({ length: 1000 }, (_, i) => i),
+          (i) => attempt(i % 2 ? "pair" : "begin", "anonymous-" + i),
+          { concurrency: 16 }
+        )
+
+        assert.isTrue(anonymous.some((seconds) => seconds > 0))
+        assert.strictEqual(yield* attempt("approve", "owner"), 0)
+        assert.strictEqual(yield* attempt("codes", "owner"), 0)
+        assert.isAbove(yield* attempt("pair", "late"), 0)
+      }),
+    { timeout: 60_000 }
+  )
+
   it.effect("writes only the client row for each postgres HTTP admission", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

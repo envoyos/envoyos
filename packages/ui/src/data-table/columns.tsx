@@ -31,13 +31,14 @@ import {
   sortFn_text,
   tableFeatures
 } from "@tanstack/react-table"
-import { motion } from "motion/react"
+import { m } from "motion/react"
 import { createContext, type ReactNode, use, useCallback } from "react"
 
 import { Checkbox } from "../checkbox.tsx"
 import { ArrowUpIcon } from "../icons.tsx"
 import { useUiLabels } from "../labels.tsx"
 import { cn } from "../lib/cn.ts"
+import { KitMotion } from "../lib/lazy-motion.tsx"
 import { spring } from "../lib/motion.ts"
 
 /**
@@ -250,15 +251,17 @@ export function SortableHeader<TData extends RowData>({
       className="group/sort -mx-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 transition-colors hover:bg-hover hover:text-ink focus-ring"
     >
       {children}
-      <motion.span
-        aria-hidden="true"
-        initial={false}
-        animate={sorted === "asc" ? ARROW_UP : sorted === "desc" ? ARROW_DOWN : ARROW_IDLE}
-        transition={spring.snappy}
-        className="grid size-4 place-items-center group-hover/sort:opacity-60!"
-      >
-        <ArrowUpIcon className="size-3.5" strokeWidth={2.25} />
-      </motion.span>
+      <KitMotion>
+        <m.span
+          aria-hidden="true"
+          initial={false}
+          animate={sorted === "asc" ? ARROW_UP : sorted === "desc" ? ARROW_DOWN : ARROW_IDLE}
+          transition={spring.snappy}
+          className="grid size-4 place-items-center group-hover/sort:opacity-60!"
+        >
+          <ArrowUpIcon className="size-3.5" strokeWidth={2.25} />
+        </m.span>
+      </KitMotion>
     </button>
   )
 }

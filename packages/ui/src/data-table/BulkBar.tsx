@@ -5,13 +5,14 @@
  * @since 0.0.1
  */
 import type { RowData } from "@tanstack/react-table"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, m } from "motion/react"
 import { type ReactNode, type RefObject, useEffect, useRef } from "react"
 import { TextMorph } from "torph/react"
 
 import { XIcon } from "../icons.tsx"
 import { useUiLabels } from "../labels.tsx"
 import { cn } from "../lib/cn.ts"
+import { KitMotion } from "../lib/lazy-motion.tsx"
 import { cssBezier, ease } from "../lib/motion.ts"
 import type { DataTableRow } from "./columns.tsx"
 
@@ -56,31 +57,33 @@ export function BulkBar<TData extends RowData>({
   }, [count, table])
 
   return (
-    <AnimatePresence>
-      {count > 0 ?
-        (
-          <motion.div
-            key="bulk"
-            ref={bar}
-            {...BAR}
-            className="absolute inset-x-0 bottom-4 z-20 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-overlay p-1.5 pl-4 text-white shadow-menu"
-          >
-            <span className="pr-2 text-sm font-medium tabular whitespace-nowrap">
-              <TextMorph ease={SNAPPY}>{labels.selectedCount?.(count) ?? count + " selected"}</TextMorph>
-            </span>
-            {actions?.(selected)}
-            <button
-              type="button"
-              onClick={onClear}
-              aria-label={labels.clearSelection ?? "Clear selection"}
-              className="grid size-8 place-items-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-ring @max-[640px]/grid:size-9"
+    <KitMotion>
+      <AnimatePresence>
+        {count > 0 ?
+          (
+            <m.div
+              key="bulk"
+              ref={bar}
+              {...BAR}
+              className="absolute inset-x-0 bottom-4 z-20 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 rounded-full bg-overlay p-1.5 pl-4 text-white shadow-menu"
             >
-              <XIcon aria-hidden="true" className="size-4" />
-            </button>
-          </motion.div>
-        ) :
-        null}
-    </AnimatePresence>
+              <span className="pr-2 text-sm font-medium tabular whitespace-nowrap">
+                <TextMorph ease={SNAPPY}>{labels.selectedCount?.(count) ?? count + " selected"}</TextMorph>
+              </span>
+              {actions?.(selected)}
+              <button
+                type="button"
+                onClick={onClear}
+                aria-label={labels.clearSelection ?? "Clear selection"}
+                className="grid size-8 place-items-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-ring @max-[640px]/grid:size-9"
+              >
+                <XIcon aria-hidden="true" className="size-4" />
+              </button>
+            </m.div>
+          ) :
+          null}
+      </AnimatePresence>
+    </KitMotion>
   )
 }
 

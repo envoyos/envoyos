@@ -5,12 +5,13 @@
  */
 import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { cva, type VariantProps } from "class-variance-authority"
-import { motion, useReducedMotion } from "motion/react"
+import { m, useReducedMotion } from "motion/react"
 import { type ComponentProps, type ReactNode, useMemo } from "react"
 
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import { inkOn } from "./lib/ink.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { ease } from "./lib/motion.ts"
 
 /**
@@ -199,47 +200,49 @@ export function NameCard({
 
   return (
     <div className={cn("perspective-[1000px]", className)}>
-      <motion.div
-        initial={animate ? REVEAL_FROM : false}
-        animate={REVEAL_TO}
-        transition={REVEAL}
-        className={cn(
-          "relative flex h-32 w-full flex-col justify-between overflow-hidden rounded-[10px] p-4 shadow-card",
-          !color && "bg-panel text-fg"
-        )}
-        style={surface}
-      >
-        {animate ?
-          (
-            <motion.span
-              aria-hidden="true"
-              initial={SHINE_FROM}
-              animate={SHINE_TO}
-              transition={SHINE}
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,transparent_30%,rgb(255_255_255/0.12)_50%,transparent_70%)]"
-            />
-          ) :
-          null}
-        <div className="flex items-center justify-between">
-          {mark ?? <DefaultMark />}
-          {status}
-        </div>
-        <div className="flex items-end justify-between gap-3">
-          <span className="truncate font-display text-base leading-none font-semibold tracking-[-0.025em]">
-            {name}
-          </span>
-          {count === undefined ?
-            null :
+      <KitMotion>
+        <m.div
+          initial={animate ? REVEAL_FROM : false}
+          animate={REVEAL_TO}
+          transition={REVEAL}
+          className={cn(
+            "relative flex h-32 w-full flex-col justify-between overflow-hidden rounded-[10px] p-4 shadow-card",
+            !color && "bg-panel text-fg"
+          )}
+          style={surface}
+        >
+          {animate ?
             (
-              <span className="shrink-0 text-right text-sm leading-none font-semibold tabular tracking-[-0.02em]">
-                {count}
-                <span className="mt-1 block text-xs font-medium tracking-normal opacity-80">
-                  {countLabel ?? labels.members ?? "members"}
+              <m.span
+                aria-hidden="true"
+                initial={SHINE_FROM}
+                animate={SHINE_TO}
+                transition={SHINE}
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,transparent_30%,rgb(255_255_255/0.12)_50%,transparent_70%)]"
+              />
+            ) :
+            null}
+          <div className="flex items-center justify-between">
+            {mark ?? <DefaultMark />}
+            {status}
+          </div>
+          <div className="flex items-end justify-between gap-3">
+            <span className="truncate font-display text-base leading-none font-semibold tracking-[-0.025em]">
+              {name}
+            </span>
+            {count === undefined ?
+              null :
+              (
+                <span className="shrink-0 text-right text-sm leading-none font-semibold tabular tracking-[-0.02em]">
+                  {count}
+                  <span className="mt-1 block text-xs font-medium tracking-normal opacity-80">
+                    {countLabel ?? labels.members ?? "members"}
+                  </span>
                 </span>
-              </span>
-            )}
-        </div>
-      </motion.div>
+              )}
+          </div>
+        </m.div>
+      </KitMotion>
     </div>
   )
 }

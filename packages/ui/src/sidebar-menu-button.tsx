@@ -6,11 +6,12 @@
  */
 import { CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive"
-import { motion, useReducedMotion } from "motion/react"
+import { m, useReducedMotion } from "motion/react"
 import { type ComponentProps, createContext, type MouseEvent, type ReactNode, use, useCallback, useMemo } from "react"
 
 import { CaretRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { INSTANT, spring } from "./lib/motion.ts"
 import { useSidebar } from "./lib/sidebar-state.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx"
@@ -67,14 +68,16 @@ export function ActivePill({ pillId }: { readonly pillId: string }) {
   const reduced = useReducedMotion()
 
   return (
-    <motion.span
-      aria-hidden="true"
-      layoutId={pillId}
-      // Collapsing the rail or a group moves the button; only a change of active item should animate.
-      layoutDependency={pillId}
-      transition={reduced ? INSTANT : spring.layout}
-      className="absolute inset-0 -z-10 rounded-[inherit] bg-selected"
-    />
+    <KitMotion>
+      <m.span
+        aria-hidden="true"
+        layoutId={pillId}
+        // Collapsing the rail or a group moves the button; only a change of active item should animate.
+        layoutDependency={pillId}
+        transition={reduced ? INSTANT : spring.layout}
+        className="absolute inset-0 -z-10 rounded-[inherit] bg-selected"
+      />
+    </KitMotion>
   )
 }
 

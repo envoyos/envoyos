@@ -11,11 +11,12 @@ import {
   ProgressValue
 } from "@ui-sdk/react/progress"
 import { cva, type VariantProps } from "class-variance-authority"
-import { AnimatePresence, motion, MotionConfig } from "motion/react"
+import { AnimatePresence, m, MotionConfig } from "motion/react"
 import type { ComponentProps, ReactNode } from "react"
 
 import { type UiLabels, useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { ease } from "./lib/motion.ts"
 import { Spinner } from "./spinner.tsx"
 
@@ -130,44 +131,46 @@ function StepIcon({ status }: { readonly status: StepStatus }) {
     <span className="relative grid size-[22px] shrink-0 place-items-center">
       {/* Under reduced motion the icons cross-fade without the pop. */}
       <MotionConfig reducedMotion="user">
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
-            key={status}
-            initial={POP_IN}
-            animate={POP}
-            exit={POP_OUT}
-            transition={POP_SPRING}
-            className="absolute inset-0 grid place-items-center"
-          >
-            {status === "pending" ?
-              <span className="size-[22px] rounded-full shadow-[inset_0_0_0_2px_var(--color-field-2)]" /> :
-              null}
-            {status === "active" ? <Spinner size={22} className="text-accent" /> : null}
-            {status === "done" ?
-              (
-                <span className="grid size-[22px] place-items-center rounded-full bg-valid-solid text-white">
-                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                    <path
-                      d="M2.5 6.2 5 8.6l4.6-5.1"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-              ) :
-              null}
-            {status === "error" ?
-              (
-                <span className="grid size-[22px] place-items-center rounded-full bg-danger-solid text-[13px] leading-none font-bold text-white">
-                  !
-                </span>
-              ) :
-              null}
-          </motion.span>
-        </AnimatePresence>
+        <KitMotion>
+          <AnimatePresence initial={false} mode="popLayout">
+            <m.span
+              key={status}
+              initial={POP_IN}
+              animate={POP}
+              exit={POP_OUT}
+              transition={POP_SPRING}
+              className="absolute inset-0 grid place-items-center"
+            >
+              {status === "pending" ?
+                <span className="size-[22px] rounded-full shadow-[inset_0_0_0_2px_var(--color-field-2)]" /> :
+                null}
+              {status === "active" ? <Spinner size={22} className="text-accent" /> : null}
+              {status === "done" ?
+                (
+                  <span className="grid size-[22px] place-items-center rounded-full bg-valid-solid text-white">
+                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                      <path
+                        d="M2.5 6.2 5 8.6l4.6-5.1"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        fill="none"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                ) :
+                null}
+              {status === "error" ?
+                (
+                  <span className="grid size-[22px] place-items-center rounded-full bg-danger-solid text-[13px] leading-none font-bold text-white">
+                    !
+                  </span>
+                ) :
+                null}
+            </m.span>
+          </AnimatePresence>
+        </KitMotion>
       </MotionConfig>
     </span>
   )

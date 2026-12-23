@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react"
+import { animate, m, useMotionValue, useReducedMotion, useTransform } from "motion/react"
 import { useEffect, useMemo } from "react"
 import { TextMorph } from "torph/react"
 
@@ -11,6 +11,7 @@ import { CHART_COLORS, type ChartColor } from "./chart.tsx"
 import { useFormat } from "./format-provider.tsx"
 import { cn } from "./lib/cn.ts"
 import { RING_CORNER, RING_GAP } from "./lib/data-chart.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { cssBezier, ease, INSTANT } from "./lib/motion.ts"
 
 const SNAPPY = cssBezier(ease.snappy)
@@ -135,10 +136,12 @@ export function RadialGauge({
   return (
     <div className={cn("relative shrink-0", className)} style={box}>
       <meter className="sr-only" value={value} min={0} max={max} aria-label={label} />
-      <svg width={size} height={size} aria-hidden="true">
-        <motion.path d={track} fill="var(--color-field-2)" />
-        <motion.path d={fill} fill={CHART_COLORS[color]} />
-      </svg>
+      <KitMotion>
+        <svg width={size} height={size} aria-hidden="true">
+          <m.path d={track} fill="var(--color-field-2)" />
+          <m.path d={fill} fill={CHART_COLORS[color]} />
+        </svg>
+      </KitMotion>
       <div className="absolute inset-0 grid place-content-center pt-1 text-center" style={hole}>
         <span className="font-display text-[30px] leading-9 font-semibold tracking-[-0.03em] text-ink tabular">
           <TextMorph ease={SNAPPY}>{format(value)}</TextMorph>

@@ -3,10 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react"
+import { AnimatePresence, m, useReducedMotion, type Variants } from "motion/react"
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "./lib/cn.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { INSTANT, transition } from "./lib/motion.ts"
 
 /**
@@ -44,14 +45,16 @@ export function MorphHeight({
   const target = useMemo(() => ({ height }), [height])
 
   return (
-    <motion.div
-      className={cn("relative overflow-hidden", className)}
-      initial={false}
-      animate={target}
-      transition={reduced ? INSTANT : transition.morph}
-    >
-      <div ref={inner}>{children}</div>
-    </motion.div>
+    <KitMotion>
+      <m.div
+        className={cn("relative overflow-hidden", className)}
+        initial={false}
+        animate={target}
+        transition={reduced ? INSTANT : transition.morph}
+      >
+        <div ref={inner}>{children}</div>
+      </m.div>
+    </KitMotion>
   )
 }
 
@@ -87,18 +90,20 @@ export function MorphSwap({
   const reduced = useReducedMotion()
 
   return (
-    <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-      <motion.div
-        key={id}
-        custom={direction}
-        variants={reduced ? still : swap}
-        initial="enter"
-        animate="center"
-        exit="exit"
-        className={cn("relative", className)}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <KitMotion>
+      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+        <m.div
+          key={id}
+          custom={direction}
+          variants={reduced ? still : swap}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          className={cn("relative", className)}
+        >
+          {children}
+        </m.div>
+      </AnimatePresence>
+    </KitMotion>
   )
 }

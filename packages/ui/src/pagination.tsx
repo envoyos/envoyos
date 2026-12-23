@@ -12,13 +12,14 @@ import {
   PaginationNext,
   PaginationPrevious
 } from "@ui-sdk/react/pagination"
-import { LayoutGroup, motion, MotionConfig } from "motion/react"
+import { LayoutGroup, m, MotionConfig } from "motion/react"
 import { type ComponentProps, useCallback, useId } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { spring } from "./lib/motion.ts"
 
 type RootProps = ComponentProps<typeof PaginationRoot>
@@ -47,12 +48,14 @@ function renderLinkContent(state: { readonly page: number; readonly current: boo
     <>
       {state.current ?
         (
-          <motion.span
-            layoutId="pagination-current"
-            aria-hidden="true"
-            transition={spring.snappy}
-            className="absolute inset-0 -z-10 rounded-[inherit] bg-ink"
-          />
+          <KitMotion>
+            <m.span
+              layoutId="pagination-current"
+              aria-hidden="true"
+              transition={spring.snappy}
+              className="absolute inset-0 -z-10 rounded-[inherit] bg-ink"
+            />
+          </KitMotion>
         ) :
         null}
       {state.page}

@@ -3,13 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { motion } from "motion/react"
+import { m } from "motion/react"
 import { type ComponentProps, type FocusEvent, type ReactNode, useCallback } from "react"
 import { flushSync } from "react-dom"
 
 import { SearchIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
+import { KitMotion } from "./lib/lazy-motion.tsx"
 import { useSidebar } from "./lib/sidebar-state.ts"
 
 /**
@@ -75,17 +76,19 @@ export function SidebarContent({
   ...props
 }: Omit<ComponentProps<"div">, "onDrag" | "onDragStart" | "onDragEnd" | "onAnimationStart" | "style">) {
   return (
-    <motion.div
-      {...props}
-      layoutScroll
-      data-slot="sidebar-content"
-      className={cn(
-        "flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-6",
-        className
-      )}
-    >
-      {children}
-    </motion.div>
+    <KitMotion>
+      <m.div
+        {...props}
+        layoutScroll
+        data-slot="sidebar-content"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-6",
+          className
+        )}
+      >
+        {children}
+      </m.div>
+    </KitMotion>
   )
 }
 

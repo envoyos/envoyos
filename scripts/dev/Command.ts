@@ -186,7 +186,8 @@ export const dev = Command.make(
   },
   ({ valkey, app, seed, linkAll }) =>
     buildFixtures.pipe(
-      Effect.andThen(app.length ? buildKit : buildSystem),
+      // Preview specs open the local edge, and a budget breach is the build's to report, not a reason to stop dev.
+      Effect.andThen(app.length ? buildKit : buildSystem({ preview: true, enforce: false })),
       Effect.andThen(compose({ action: "up", valkey, paths: app, seed, linkAll }))
     )
 ).pipe(

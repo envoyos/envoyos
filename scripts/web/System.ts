@@ -99,11 +99,13 @@ const documents = (rows: ReadonlyArray<Landing>) => {
 
 // Builds one app and measures its landings. Returns the printed rows and the failures, so apps can build at once and
 // still report in a fixed order.
-const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string) {
+const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string, preview: boolean) {
   const appLandings: ReadonlyArray<Landing> = landings[name]
   const rows: Array<string> = []
   const failures: Array<string> = []
   const result = yield* Effect.tryPromise(() => build({
+    // `previewBundle` emits the preview in any mode but `production`.
+    mode: preview ? "preview" : "production",
     define: name === "home" ? { __WALLPAPER_RELEASE_KEY__: JSON.stringify(releaseKey) } : {},
     plugins: name === "uikit" ? [] : [assetDelivery({ landings: documents(appLandings) })],
     root: "apps/" + name,
@@ -137,6 +139,9 @@ const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string) {
     if (landing.files && cost.files.length > landing.files) {
       failures.push(label + " loads " + cost.files.length + " files, limit " + landing.files)
     }
+    if (cost.missing.length) {
+      failures.push(label + " names modules no chunk holds: " + cost.missing.join(", "))
+    }
     if (cost.late.length) {
       failures.push(label + " loads chunks in a second wave: " + cost.late.join(", "))
     }
@@ -146,14 +151,28 @@ const buildApp = Effect.fnUntraced(function*(name: WebApp, releaseKey: string) {
 })
 
 /**
+ * How `buildSystem` builds.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface BuildOptions {
+  /** Ship each app's preview bundle. Only loopback hosts can open it, so release images leave it out. */
+  readonly preview: boolean
+  /** Fail on a broken check. Without it the rows and failures print and the build succeeds. */
+  readonly enforce: boolean
+}
+
+/**
  * Build each app, then check every landing's compressed bytes, files and request waves before staging local sites.
  * Every landing is measured and printed before the build fails, so one report shows every row. The apps build at once.
- * `WEB_APPS` (for example `console,home`) builds only those apps, for a faster loop while changing one of them.
+ * `WEB_APPS` (for example `console,home`) builds only those apps, for a faster loop while changing one of them. A run
+ * that does not enforce its checks prints each failure and succeeds, so a budget breach never blocks local development.
  * @stability unstable
  * @category building
  * @since 0.0.1
  */
-export const buildSystem = Effect.gen(function*() {
+export const buildSystem = Effect.fnUntraced(function*(options: BuildOptions) {
   const releaseKey = yield* Config.String("RELEASE_PUBLIC_KEY").pipe(Config.withDefault(""))
   const chosen = yield* Config.String("WEB_APPS").pipe(Config.withDefault(""))
   const apps = Object.keys(landings)
@@ -166,13 +185,17 @@ export const buildSystem = Effect.gen(function*() {
     })
   }
 
-  const reports = yield* Effect.forEach(names.filter(isWebApp), (name) => buildApp(name, releaseKey), {
+  const reports = yield* Effect.forEach(names.filter(isWebApp), (name) => buildApp(name, releaseKey, options.preview), {
     concurrency: "unbounded"
   })
 
   for (const { rows } of reports) for (const row of rows) yield* Console.log(row)
 
   const failures = reports.flatMap(({ failures }) => failures)
+  if (failures.length && !options.enforce) {
+    yield* Console.warn("The web build failed its checks, which `pnpm build` enforces:\n" + failures.join("\n"))
+    return
+  }
   if (failures.length) {
     return yield* new WebBuildFailed({ message: "The web build failed its checks:\n" + failures.join("\n"), failures })
   }

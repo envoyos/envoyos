@@ -63,3 +63,13 @@ it("leaves lazy chunks out of the compressed bytes", () => {
   assert.strictEqual(bytes, withoutThree.bytes)
   assert.isAbove(bytes, landingCost(files, { ...landing, modules: [] }, "/app").bytes)
 })
+
+it("names a landing module that no chunk holds", () => {
+  const files = output("<head></head>")
+
+  assert.deepStrictEqual(landingCost(files, landing, "/app").missing, [])
+  assert.deepStrictEqual(
+    landingCost(files, { ...landing, modules: ["src/routes/__root.tsx", "src/routes/home.tsx"] }, "/app").missing,
+    ["src/routes/home.tsx"]
+  )
+})

@@ -46,6 +46,8 @@ export interface LandingCost {
   readonly files: ReadonlyArray<string>
   /** Counted files the document neither loads nor links with a preload. Each one is a second request wave. */
   readonly late: ReadonlyArray<string>
+  /** Landing modules no chunk holds, such as a renamed route file. The landing would pass without their code. */
+  readonly missing: ReadonlyArray<string>
 }
 
 /**
@@ -59,7 +61,11 @@ export const landingCost = (
   landing: Landing,
   root: string
 ): LandingCost => {
-  const graph = landingGraph(output, landing.modules.map((module) => root + "/" + module))
+  const modules = landing.modules.map((module) => root + "/" + module)
+  const graph = landingGraph(output, modules)
+  const built = new Set(
+    output.flatMap((file) => file.type === "chunk" ? file.moduleIds.map((id) => id.split("?")[0]) : [])
+  )
   const document = output.find((file) => file.fileName === landing.document)
   const html = document?.type === "asset" ? String(document.source) : ""
   const linked = new Set(
@@ -72,5 +78,10 @@ export const landingCost = (
     .filter((file) => file === document || counted.has(file.fileName))
     .reduce((sum, file) => sum + gzipSync(file.type === "chunk" ? file.code : file.source).length, 0)
 
-  return { bytes, files: graph.files, late: graph.preload.filter((file) => !linked.has(file)) }
+  return {
+    bytes,
+    files: graph.files,
+    late: graph.preload.filter((file) => !linked.has(file)),
+    missing: landing.modules.filter((_, index) => !built.has(modules[index]))
+  }
 }

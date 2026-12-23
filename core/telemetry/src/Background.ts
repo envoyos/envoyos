@@ -41,6 +41,7 @@ export const polls = [
   "Notifications.poll",
   "Retention.run",
   "Memory.expire",
+  "AI.prices",
   "Integrations.recover",
   "Integrations.health",
   "Telemetry.collect",

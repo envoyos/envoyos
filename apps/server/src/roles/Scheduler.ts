@@ -28,6 +28,7 @@ import { Singleton } from "effect/cluster"
 
 import type { ExecutionSettings } from "../config/ExecutionSettings.ts"
 import type { ServerConfig } from "../config/ServerConfig.ts"
+import { refreshPrices } from "../modules/ai/Prices.ts"
 import { tick as automations } from "../modules/events/Automations.ts"
 import { consumers } from "../modules/events/Dispatch.ts"
 import { LiveUpdates } from "../modules/live/LiveUpdates.ts"
@@ -80,6 +81,7 @@ const published = ({ submitted }: { readonly submitted: number }) => submitted >
  * | `Search.embed` | `search.embed` | earliest due embedding queue row | |
  * | `Search.retire` | | 24 hours after the activation that retired a model | |
  * | `Retention.run` | | | 1 hour |
+ * | `AI.prices` | | | 24 hours, and at start |
  * | `Memory.expire`, `Integrations.recover`, `Integrations.health` | | | 10 minutes |
  * | `Telemetry.collect`, `Recovery.health`, `Recovery.reports` | | | 60 seconds, when configured |
  *
@@ -149,6 +151,7 @@ export const scheduler = (config: ServerConfig, settings: ExecutionSettings) =>
       task("Notifications.poll", Notifications.dispatch(settings.notificationConcurrency), ["notifications"]),
       cadence("Retention.run", retention, "1 hour"),
       cadence("Memory.expire", purge, "10 minutes"),
+      cadence("AI.prices", refreshPrices, "24 hours"),
       cadence("Integrations.recover", sweep, "10 minutes"),
       cadence("Integrations.health", probe(apps, settings.integrationConcurrency), "10 minutes"),
       ...settings.tasks.telemetry ? [cadence("Telemetry.collect", collect(apps), "60 seconds")] : [],

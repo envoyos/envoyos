@@ -307,7 +307,8 @@ export const retry = Effect.fn("Runs.retry")(function*(id: RunId, key: string) {
   }))
 })
 
-const executing: Array<typeof JobStatus.Type> = ["running", "dispatching", "reconciling"]
+// A reconciling run waits for the owner or its deadline, not for a worker, so it never keeps an installation awake.
+const executing: Array<typeof JobStatus.Type> = ["running", "dispatching"]
 const waiting: Array<typeof JobStatus.Type> = ["queued", "retrying", "waiting_capacity"]
 
 /**

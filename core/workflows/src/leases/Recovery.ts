@@ -9,27 +9,40 @@ import { Database } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import * as Strikes from "@envoyos/database/Strikes"
 import type { RunId } from "@envoyos/sdk/Identifiers"
-import { and, eq, isNotNull, isNull, lte, min, ne, or, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lte, min, ne, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
+import { recoveryHold } from "../Approvals.ts"
 import { attempts, nonTerminal, runs } from "../Schema.ts"
-import { quarantine } from "../Transitions.ts"
+import { quarantine, transition } from "../Transitions.ts"
 import { finish } from "./Settlement.ts"
 
-// Reconciling runs wait for the owner, so recovery leaves them alone.
+// Reconciling runs wait for the owner, so recovery leaves them alone until their deadline.
 const recoverable = nonTerminal.filter((status) => status !== "reconciling")
+
+// An uncertain effect waits for the owner's journal decision, and a restore hold for the restore. A run that recovery
+// set aside has no other way out, so it is abandoned at its deadline instead of holding app capacity forever.
+const abandonable = and(
+  eq(runs.status, "reconciling"),
+  or(isNull(runs.failure), notInArray(runs.failure, ["EffectUncertain", recoveryHold]))
+)
 
 const revokedOrExpired = (now: number) =>
   and(
     isNotNull(runs.installationRevision),
-    inLiterals(runs.status, recoverable),
     or(
-      isNull(installations.id),
-      ne(runs.installationRevision, installations.revision),
-      ne(runs.restoreGeneration, installations.restoreGeneration),
-      lte(attempts.lease, now),
-      lte(runs.deadline, now),
-      eq(runs.status, "cancelling")
+      and(
+        inLiterals(runs.status, recoverable),
+        or(
+          isNull(installations.id),
+          ne(runs.installationRevision, installations.revision),
+          ne(runs.restoreGeneration, installations.restoreGeneration),
+          lte(attempts.lease, now),
+          lte(runs.deadline, now),
+          eq(runs.status, "cancelling")
+        )
+      ),
+      and(abandonable, lte(runs.deadline, now))
     )
   )
 
@@ -52,6 +65,11 @@ const recoverRun = Effect.fnUntraced(function*(id: RunId, now: number) {
       if (!found) return
 
       const { row, revision, restoreGeneration, release } = found
+      if (row.status === "reconciling") {
+        yield* transition(tx, row, "scheduler", "abandoned at deadline", { status: "failed", failure: "Abandoned" })
+        return
+      }
+
       const job = release?.manifest.jobs?.find((item) => item.name === row.job && item.version === row.version)
       const revoked = revision !== row.installationRevision || restoreGeneration !== row.restoreGeneration
 
@@ -92,14 +110,15 @@ const recoverBatch = Effect.fn("Workers.recover")(function*(strikes: Strikes.Str
       attempts,
       and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation), isNull(attempts.finished))
     )
-    .where(and(isNotNull(runs.installationRevision), inLiterals(runs.status, recoverable)))
+    .where(and(isNotNull(runs.installationRevision), or(inLiterals(runs.status, recoverable), abandonable)))
 
   return Scheduler.idleUntil(open.lease, open.deadline)
 })
 
 /**
  * Recovers expired leases, closes revoked generations and releases abandoned capacity of installed-app runs. Each run
- * recovers in its own transaction. A run that fails 3 passes in a row moves to `reconciling`.
+ * recovers in its own transaction. A run that fails 3 passes in a row moves to `reconciling`, and fails as `Abandoned`
+ * once its deadline passes.
  *
  * @stability unstable
  * @category operations

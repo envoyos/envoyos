@@ -7,7 +7,9 @@ import { Batch } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { inspect, submit } from "@envoyos/workflows/Installed"
 import { recoverInstalled } from "@envoyos/workflows/leases/Recovery"
+import { pendingWork } from "@envoyos/workflows/Runs"
 import { runs } from "@envoyos/workflows/Schema"
+import { quarantine } from "@envoyos/workflows/Transitions"
 import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Deferred, Effect, Fiber, Schema } from "effect"
@@ -489,5 +491,22 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed jobs", (it) => {
       )
       yield* recoverInstalled()
       yield* inspect(app, account, pending.id).pipe(expectFailure({ _tag: "JobError", reason: "Denied" }))
+    })))
+
+  it.effect("abandons a run that recovery set aside once its deadline passes, without keeping the app busy", () =>
+    inRuntime(Effect.gen(function*() {
+      const { db, app, account, claim } = yield* notes
+      const row = yield* submit(app, account, documentRequest())
+      assert.containsSubset(yield* claim, { id: row.id })
+
+      yield* quarantine(row.id)
+
+      assert.containsSubset(yield* inspect(app, account, row.id), { status: "reconciling" })
+      assert.isFalse((yield* db.transaction(pendingWork)).get(app)?.busy ?? false)
+
+      yield* TestClock.adjust(createDocument.timeout + 1000)
+      yield* recoverInstalled()
+
+      assert.containsSubset(yield* inspect(app, account, row.id), { status: "failed", failure: "Abandoned" })
     })))
 })

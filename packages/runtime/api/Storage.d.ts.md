@@ -73,7 +73,7 @@ export declare const configure: (resource: string, policy: {
 ## const download (unstable)
 
 ```ts
-export declare const download: (resource: string, id: string) => Effect.Effect<{
+export declare const download: (resource: string, id: string & import("effect/Brand").Brand<"ObjectId">) => Effect.Effect<{
     readonly url: string;
     readonly bytes: number;
     readonly sha256: string;
@@ -83,7 +83,7 @@ export declare const download: (resource: string, id: string) => Effect.Effect<{
 ## const handoff (unstable)
 
 ```ts
-export declare const handoff: (resource: string, id: string, to: string) => Effect.Effect<{
+export declare const handoff: (resource: string, id: string & import("effect/Brand").Brand<"ObjectId">, to: string) => Effect.Effect<{
     readonly token: string;
     readonly expiresAt: number;
 }, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
@@ -117,7 +117,7 @@ export declare const list: (resource: string, query?: Partial<{
 ## const preview (unstable)
 
 ```ts
-export declare const preview: (resource: string, id: string) => Effect.Effect<import("effect/Option").Option<{
+export declare const preview: (resource: string, id: string & import("effect/Brand").Brand<"ObjectId">) => Effect.Effect<import("effect/Option").Option<{
     readonly url: string;
     readonly bytes: number;
     readonly sha256: string;
@@ -140,13 +140,13 @@ export declare const publish: (resource: string, id: string, consent?: any) => E
 ## const read (unstable)
 
 ```ts
-export declare const read: (resource: string, id: string) => Effect.Effect<Buffer<ArrayBuffer>, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+export declare const read: (resource: string, id: string & import("effect/Brand").Brand<"ObjectId">) => Effect.Effect<Buffer<ArrayBuffer>, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
 
 ## const readPart (unstable)
 
 ```ts
-export declare const readPart: (resource: string, id: string, offset: number) => Effect.Effect<{
+export declare const readPart: (resource: string, id: string & import("effect/Brand").Brand<"ObjectId">, offset: number) => Effect.Effect<{
     body: Buffer<ArrayBuffer>;
     sha256: string;
     bytes: number;
@@ -156,7 +156,7 @@ export declare const readPart: (resource: string, id: string, offset: number) =>
 ## const readStream (unstable)
 
 ```ts
-export declare const readStream: (resource: string, id: string, range?: {
+export declare const readStream: (resource: string, id: ObjectId, range?: {
     readonly start: number;
     readonly end?: number | undefined;
 }) => Stream.Stream<Uint8Array<ArrayBufferLike>, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | Schema.SchemaError | StorageFailure | import("./ServiceResponse.ts").Refusal, HttpClient.HttpClient | InstalledSession>;
@@ -165,7 +165,7 @@ export declare const readStream: (resource: string, id: string, range?: {
 ## const remove (unstable)
 
 ```ts
-export declare const remove: (resource: string, id: string) => Effect.Effect<void, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
+export declare const remove: (resource: string, id: string & import("effect/Brand").Brand<"ObjectId">) => Effect.Effect<void, import("@envoyos/sdk/Access").AccessDenied | IssuerUnavailable | StorageFailure | import("./ServiceResponse.ts").Refusal, InstalledSession>;
 ```
 
 ## const reserve (unstable)

@@ -100,7 +100,7 @@ export declare const Link: Schema.Struct<{
 ```ts
 export declare const Projection: Schema.Struct<{
     readonly kind: Schema.String;
-    readonly id: Schema.String;
+    readonly id: Schema.NonEmptyString;
     readonly revision: Schema.Int;
     readonly title: Schema.String;
     readonly text: Schema.String;

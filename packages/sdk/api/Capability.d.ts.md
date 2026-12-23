@@ -35,8 +35,32 @@ declare const Discovery_base: Context.ServiceClass<Discovery, "@envoyos/sdk/Disc
 }>;
 ```
 
+## const JobOperation (unstable)
+
+```ts
+export declare const JobOperation: Schema.Literals<readonly ["jobs.run", "apps.call", "notifications.send", "notifications.preferences", "events.publish", "events.read", "telegram.commands", "intelligence.use", "search.index", "search.query", "links.read", "references.resolve", "storage.objects.read", "storage.objects.list", "storage.objects.handoff", "storage.objects.adopt", "storage.objects.write", "storage.objects.reserve", "storage.objects.publish", "storage.objects.delete"]>;
+```
+
+## type JobOperation (unstable)
+
+```ts
+export type JobOperation = typeof JobOperation.Type;
+```
+
 ## const capability (unstable)
 
 ```ts
 export declare const capability: Schema.String;
+```
+
+## const jobOperations (unstable)
+
+```ts
+export declare const jobOperations: readonly ["jobs.run", "apps.call", "notifications.send", "notifications.preferences", "events.publish", "events.read", "telegram.commands", "intelligence.use", "search.index", "search.query", "links.read", "references.resolve", "storage.objects.read", "storage.objects.list", "storage.objects.handoff", "storage.objects.adopt", "storage.objects.write", "storage.objects.reserve", "storage.objects.publish", "storage.objects.delete"];
+```
+
+## const requiredCapability (unstable)
+
+```ts
+export declare const requiredCapability: (operation: string) => string;
 ```

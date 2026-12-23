@@ -91,6 +91,14 @@ export declare const Failure: Schema.Struct<{
 }>;
 ```
 
+## type Frame (unstable)
+
+```ts
+export type Frame = Exclude<typeof Chunk.Type, {
+    readonly type: "failed";
+}>;
+```
+
 ## const Generation (unstable)
 
 ```ts
@@ -148,7 +156,7 @@ declare const Intelligence_base: Context.ServiceClass<Intelligence, "@envoyos/sd
     readonly estimate: (input: Request) => Result<typeof Estimate.Type>;
     readonly usage: (role: string, days: number) => Result<typeof Usage.Type>;
     readonly generate: (input: Request, schema?: Schema.JsonObject) => Result<typeof Generation.Type>;
-    readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError<typeof IntelligenceReason.Type>>;
+    readonly stream: (input: Request) => Stream.Stream<Frame, ServiceError<typeof IntelligenceReason.Type>>;
     readonly embed: (input: Request) => Result<ReadonlyArray<number>>;
     readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>;
 }>;
@@ -368,7 +376,7 @@ export declare const generateObject: <S extends Schema.Decoder<unknown>>(input: 
     readonly estimate: (input: Request) => Result<typeof Estimate.Type>;
     readonly usage: (role: string, days: number) => Result<typeof Usage.Type>;
     readonly generate: (input: Request, schema?: Schema.JsonObject) => Result<typeof Generation.Type>;
-    readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError<typeof IntelligenceReason.Type>>;
+    readonly stream: (input: Request) => Stream.Stream<Frame, ServiceError<typeof IntelligenceReason.Type>>;
     readonly embed: (input: Request) => Result<ReadonlyArray<number>>;
     readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>;
 }, never, Intelligence> | Effect.Effect<S["Type"], ServiceError<"Malformed">, S["DecodingServices"]> | Effect.Effect<Schema.Json, ServiceError<"Budget" | "Conflict" | "Denied" | "Interrupted" | "Invalid" | "Limited" | "Malformed" | "NotConfigured" | "Unavailable" | "Unknown" | "Unpriced">, never>] extends [Effect.Effect<infer _A, infer E, infer _R>] ? E : never, [Effect.Effect<{
@@ -376,7 +384,7 @@ export declare const generateObject: <S extends Schema.Decoder<unknown>>(input: 
     readonly estimate: (input: Request) => Result<typeof Estimate.Type>;
     readonly usage: (role: string, days: number) => Result<typeof Usage.Type>;
     readonly generate: (input: Request, schema?: Schema.JsonObject) => Result<typeof Generation.Type>;
-    readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError<typeof IntelligenceReason.Type>>;
+    readonly stream: (input: Request) => Stream.Stream<Frame, ServiceError<typeof IntelligenceReason.Type>>;
     readonly embed: (input: Request) => Result<ReadonlyArray<number>>;
     readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>;
 }, never, Intelligence> | Effect.Effect<S["Type"], ServiceError<"Malformed">, S["DecodingServices"]> | Effect.Effect<Schema.Json, ServiceError<"Budget" | "Conflict" | "Denied" | "Interrupted" | "Invalid" | "Limited" | "Malformed" | "NotConfigured" | "Unavailable" | "Unknown" | "Unpriced">, never>] extends [Effect.Effect<infer _A_1, infer _E, infer R>] ? R : never>;

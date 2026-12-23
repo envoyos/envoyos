@@ -24,14 +24,14 @@ export declare class InstalledSession extends InstalledSession_base {
 ```ts
 declare const InstalledSession_base: Context.ServiceClass<InstalledSession, "@envoyos/runtime/InstalledSession", {
     readonly actor: {
-        readonly id: string;
+        readonly id: string & import("effect/Brand").Brand<"PrincipalId">;
         readonly kind: "guest" | "owner";
         readonly fresh: boolean;
     };
     readonly csrf: string;
     readonly installation: string & import("effect/Brand").Brand<"InstallationId">;
     readonly grant?: {
-        readonly id: string & import("effect/Brand").Brand<"InstallationId">;
+        readonly id: string;
         readonly workspace: string;
         readonly actions: readonly string[];
         readonly tester: boolean;
@@ -62,13 +62,32 @@ export { IssuerUnavailable }
 export type { Refusal }
 ```
 
+## type Signal (unstable)
+
+```ts
+export type Signal = {
+    readonly _tag: "Reset";
+} | {
+    readonly _tag: "Revoked";
+} | {
+    readonly _tag: "DeviceRevoked";
+    readonly device: DeviceId;
+};
+```
+
+## export failureStatus (unstable)
+
+```ts
+export { failureStatus }
+```
+
 ## const installed (unstable)
 
 ```ts
 export declare const installed: (manifest: {
     readonly format: 1;
     readonly id: string;
-    readonly profile?: "background" | "data" | "static";
+    readonly profile: "background" | "data" | "static";
     readonly outbound?: readonly string[];
     readonly name: string;
     readonly description: string;
@@ -178,7 +197,7 @@ export declare const installed: (manifest: {
     readonly resources?: readonly {
         readonly name: string;
         readonly label: string;
-        readonly resolve?: true;
+        readonly resolve?: 1;
         readonly icon?: string;
     }[];
     readonly connections?: readonly {
@@ -356,12 +375,12 @@ export declare const installed: (manifest: {
     } | undefined) => Layer.Layer<HttpRouter.Request<"Requires", Discovery> | HttpRouter.Request<"Requires", InstalledSession>, never, never>>[1]>) => Layer.Layer<HttpRouter.Request<"Requires", Discovery> | HttpRouter.Request<"Requires", InstalledSession>, never, never>;
     owner: Effect.Effect<{
         actor: {
-            readonly id: string;
+            readonly id: string & import("effect/Brand").Brand<"PrincipalId">;
             readonly kind: "guest" | "owner";
             readonly fresh: boolean;
         };
         grant?: {
-            readonly id: string & import("effect/Brand").Brand<"InstallationId">;
+            readonly id: string;
             readonly workspace: string;
             readonly actions: readonly string[];
             readonly tester: boolean;
@@ -391,16 +410,16 @@ export declare const installed: (manifest: {
         invoke: (operation: string, resource: string, payload: Schema.Json) => Effect.Effect<Schema.Json, AccessDenied | IssuerUnavailable | Refusal, never>;
         stream: (resource: string, payload: Schema.Json) => Stream.Stream<Schema.Json, AccessDenied | IssuerUnavailable | Refusal, never>;
     }, AccessDenied | IssuerUnavailable | Refusal, HttpServerRequest.HttpServerRequest>;
-    background: (id: string) => {
+    background: (id: PrincipalId) => {
         readonly actor: {
-            readonly id: string;
+            readonly id: string & import("effect/Brand").Brand<"PrincipalId">;
             readonly kind: "guest" | "owner";
             readonly fresh: boolean;
         };
         readonly csrf: string;
         readonly installation: string & import("effect/Brand").Brand<"InstallationId">;
         readonly grant?: {
-            readonly id: string & import("effect/Brand").Brand<"InstallationId">;
+            readonly id: string;
             readonly workspace: string;
             readonly actions: readonly string[];
             readonly tester: boolean;
@@ -417,5 +436,6 @@ export declare const installed: (manifest: {
         readonly revocations?: Effect.Effect<PubSub.Subscription<number>, never, Scope.Scope>;
         readonly report?: (measurement: typeof Measured.Type) => Effect.Effect<void>;
     };
+    signals: Effect.Effect<PubSub.Subscription<Signal>, never, Scope.Scope>;
 }, import("effect/Config").ConfigError, import("effect/http/HttpClient").HttpClient | Scope.Scope>;
 ```

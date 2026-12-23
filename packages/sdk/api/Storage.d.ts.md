@@ -183,9 +183,3 @@ export declare const Upload: Schema.Struct<{
     readonly temporary: Schema.optionalKey<Schema.Boolean>;
 }>;
 ```
-
-## const capabilityOf (unstable)
-
-```ts
-export declare const capabilityOf: (operation: string) => string;
-```

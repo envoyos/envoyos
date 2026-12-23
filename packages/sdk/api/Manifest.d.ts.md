@@ -29,16 +29,16 @@ export declare const DatabaseProfile: Schema.Struct<{
 
 ```ts
 export declare const Manifest: Schema.Struct<{
-    readonly format: Schema.Literal<1>;
-    readonly id: Schema.String;
-    readonly profile: Schema.optionalKey<Schema.Literals<readonly ["static", "data", "background"]>>;
-    readonly outbound: Schema.optionalKey<Schema.$Array<Schema.String>>;
-    readonly name: Schema.NonEmptyString;
-    readonly description: Schema.NonEmptyString;
-    readonly version: Schema.String;
-    readonly icon: Schema.optionalKey<Schema.String>;
-    readonly surfaces: Schema.optionalKey<Schema.$Array<Schema.Literals<readonly ["web", "worker", "api"]>>>;
-    readonly desktop: Schema.optionalKey<Schema.Struct<{
+    format: Schema.Literal<1>;
+    id: Schema.String;
+    profile: Schema.Literals<readonly ["static", "data", "background"]>;
+    outbound: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    name: Schema.NonEmptyString;
+    description: Schema.NonEmptyString;
+    version: Schema.String;
+    icon: Schema.optionalKey<Schema.String>;
+    surfaces: Schema.optionalKey<Schema.$Array<Schema.Literals<readonly ["web", "worker", "api"]>>>;
+    desktop: Schema.optionalKey<Schema.Struct<{
         readonly shortcuts: Schema.optionalKey<Schema.$Array<Schema.Struct<{
             readonly id: Schema.String;
             readonly name: Schema.NonEmptyString;
@@ -123,13 +123,13 @@ export declare const Manifest: Schema.Struct<{
             }>>;
         }>]>>>;
     }>>;
-    readonly dashboard: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    dashboard: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.NonEmptyString;
         readonly display: Schema.Literals<readonly ["counter", "chart"]>;
         readonly metric: Schema.Literals<readonly ["traces", "failures", "p50", "p95", "logs", "warnings", "errors"]>;
         readonly operation: Schema.optionalKey<Schema.NonEmptyString>;
     }>>>;
-    readonly settings: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    settings: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly key: Schema.String;
         readonly label: Schema.NonEmptyString;
         readonly kind: Schema.Literals<readonly ["text", "secret", "url", "boolean", "number", "select", "extension-origin", "duration"]>;
@@ -138,13 +138,13 @@ export declare const Manifest: Schema.Struct<{
         readonly generated: Schema.optionalKey<Schema.Literal<true>>;
         readonly choices: Schema.optionalKey<Schema.$Array<Schema.NonEmptyString>>;
     }>>>;
-    readonly resources: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    resources: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
         readonly label: Schema.NonEmptyString;
-        readonly resolve: Schema.optionalKey<Schema.Literal<true>>;
+        readonly resolve: Schema.optionalKey<Schema.Literal<1>>;
         readonly icon: Schema.optionalKey<Schema.String>;
     }>>>;
-    readonly connections: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    connections: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly slot: Schema.String;
         readonly provider: Schema.NonEmptyString;
         readonly kind: Schema.NonEmptyString;
@@ -155,7 +155,7 @@ export declare const Manifest: Schema.Struct<{
         readonly operations: Schema.$Array<Schema.NonEmptyString>;
         readonly optionalOperations: Schema.optionalKey<Schema.$Array<Schema.NonEmptyString>>;
     }>>>;
-    readonly jobs: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    jobs: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
         readonly version: Schema.Int;
         readonly input: Schema.$Record<Schema.String, Schema.Codec<Schema.Json, Schema.Json, never, never>>;
@@ -185,13 +185,13 @@ export declare const Manifest: Schema.Struct<{
         readonly optionalCapabilities: Schema.optionalKey<Schema.$Array<Schema.String>>;
         readonly capabilities: Schema.optionalKey<Schema.$Array<Schema.String>>;
     }>>>;
-    readonly events: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    events: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
         readonly version: Schema.Int;
         readonly resource: Schema.String;
         readonly fields: Schema.$Array<Schema.String>;
     }>>>;
-    readonly provides: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    provides: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
         readonly version: Schema.Int;
         readonly job: Schema.String;
@@ -209,7 +209,7 @@ export declare const Manifest: Schema.Struct<{
             }>>;
         }>>;
     }>>>;
-    readonly uses: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    uses: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly app: Schema.String;
         readonly purpose: Schema.NonEmptyString;
         readonly required: Schema.Boolean;
@@ -226,7 +226,7 @@ export declare const Manifest: Schema.Struct<{
         readonly references: Schema.optionalKey<Schema.Literal<true>>;
         readonly files: Schema.optionalKey<Schema.Literal<true>>;
     }>>>;
-    readonly handles: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    handles: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
         readonly action: Schema.Literals<readonly ["open", "edit", "share", "capture"]>;
         readonly title: Schema.NonEmptyString;
@@ -241,20 +241,20 @@ export declare const Manifest: Schema.Struct<{
             readonly version: Schema.Int;
         }>>;
     }>>>;
-    readonly devices: Schema.optionalKey<Schema.Struct<{
+    devices: Schema.optionalKey<Schema.Struct<{
         readonly scopes: Schema.$Array<Schema.Struct<{
             readonly name: Schema.String;
             readonly label: Schema.NonEmptyString;
             readonly risk: Schema.Literals<readonly ["read", "write"]>;
         }>>;
     }>>;
-    readonly agents: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    agents: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
         readonly description: Schema.NonEmptyString;
         readonly instructions: Schema.NonEmptyString;
         readonly operations: Schema.optionalKey<Schema.$Array<Schema.String>>;
     }>>>;
-    readonly mcp: Schema.optionalKey<Schema.Struct<{
+    mcp: Schema.optionalKey<Schema.Struct<{
         readonly resources: Schema.optionalKey<Schema.$Array<Schema.Struct<{
             readonly name: Schema.String;
             readonly description: Schema.NonEmptyString;
@@ -277,30 +277,30 @@ export declare const Manifest: Schema.Struct<{
             }>>>;
         }>>>;
     }>>;
-    readonly notifications: Schema.optionalKey<Schema.$Array<Schema.String>>;
-    readonly telegram: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    notifications: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    telegram: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly command: Schema.String;
         readonly job: Schema.String;
     }>>>;
-    readonly intelligence: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+    intelligence: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly role: Schema.String;
         readonly title: Schema.NonEmptyString;
         readonly modes: Schema.$Array<Schema.Literals<readonly ["text", "structured", "embedding", "vision"]>>;
         readonly streaming: Schema.Boolean;
         readonly tools: Schema.Boolean;
     }>>>;
-    readonly capabilities: Schema.Struct<{
+    capabilities: Schema.Struct<{
         readonly required: Schema.$Array<Schema.String>;
         readonly optional: Schema.$Array<Schema.String>;
     }>;
-    readonly database: Schema.optionalKey<Schema.Struct<{
+    database: Schema.optionalKey<Schema.Struct<{
         readonly minimum: Schema.Int;
         readonly recommended: Schema.Int;
         readonly listeners: Schema.Int;
         readonly workflows: Schema.Int;
         readonly requiresIssuer: Schema.Boolean;
     }>>;
-    readonly access: Schema.optionalKey<Schema.Struct<{
+    access: Schema.optionalKey<Schema.Struct<{
         readonly actions: Schema.$Array<Schema.String>;
         readonly tester: Schema.Boolean;
     }>>;
@@ -331,4 +331,316 @@ export declare const Setting: Schema.Struct<{
     readonly generated: Schema.optionalKey<Schema.Literal<true>>;
     readonly choices: Schema.optionalKey<Schema.$Array<Schema.NonEmptyString>>;
 }>;
+```
+
+## class UnsupportedFormat (unstable)
+
+```ts
+export declare class UnsupportedFormat extends UnsupportedFormat_base {
+}
+```
+
+## local const UnsupportedFormat_base (unstable)
+
+```ts
+declare const UnsupportedFormat_base: Schema.Class<UnsupportedFormat, Schema.TaggedStruct<"UnsupportedFormat", {
+    readonly supported: Schema.NonEmptyArray<Schema.Int>;
+}>, import("effect/Cause").YieldableError>;
+```
+
+## const decode (unstable)
+
+```ts
+export declare const decode: (input: unknown) => Effect.Effect<Manifest, Schema.SchemaError | UnsupportedFormat>;
+```
+
+## const format (unstable)
+
+```ts
+export declare const format: 1;
+```
+
+## const manifestDigest (unstable)
+
+```ts
+export declare const manifestDigest: (manifest: {
+    readonly format: 1;
+    readonly id: string;
+    readonly profile: "background" | "data" | "static";
+    readonly outbound?: readonly string[];
+    readonly name: string;
+    readonly description: string;
+    readonly version: string;
+    readonly icon?: string;
+    readonly surfaces?: readonly ("api" | "web" | "worker")[];
+    readonly desktop?: {
+        readonly shortcuts?: readonly {
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+        }[];
+        readonly commands?: readonly {
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+        }[];
+        readonly widgets?: readonly ({
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+            readonly kind: "list";
+            readonly rows: readonly {
+                readonly label: string;
+                readonly value: string;
+            }[];
+        } | {
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+            readonly kind: "shortcuts";
+            readonly links: readonly {
+                readonly id: string;
+                readonly name: string;
+                readonly path: string;
+            }[];
+        } | {
+            readonly kind: "live";
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+            readonly sizes?: readonly ("1x1" | "2x1" | "2x2" | "4x2" | "4x4")[];
+            readonly settings?: readonly {
+                readonly id: string;
+                readonly label: string;
+                readonly options: readonly string[];
+            }[];
+            readonly layout: readonly {
+                readonly id: string;
+                readonly kind: "artwork" | "avatar" | "button" | "carousel" | "chart" | "checkbox" | "gauge" | "grid" | "heatmap" | "icon" | "image" | "input" | "markdown" | "overlay" | "playback" | "progress" | "ring" | "row" | "slider" | "spacer" | "stack" | "text" | "toggle";
+                readonly parent?: string;
+                readonly text?: string;
+                readonly caption?: string;
+                readonly value?: number;
+                readonly points?: readonly number[];
+                readonly action?: string;
+                readonly path?: string;
+                readonly show?: readonly ("1x1" | "2x1" | "2x2" | "4x2" | "4x4")[];
+                readonly src?: string;
+                readonly images?: readonly string[];
+            }[];
+            readonly provider?: string;
+            readonly actions?: readonly {
+                readonly id: string;
+                readonly label: string;
+                readonly operation: string;
+            }[];
+            readonly refreshSeconds?: number;
+        } | {
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+            readonly kind?: "text";
+            readonly text: string;
+        } | {
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+            readonly value: string;
+            readonly caption?: string;
+            readonly kind: "metric";
+        } | {
+            readonly id: string;
+            readonly name: string;
+            readonly path: string;
+            readonly value: string;
+            readonly caption?: string;
+            readonly kind: "trend";
+            readonly points: readonly number[];
+        })[];
+    };
+    readonly dashboard?: readonly {
+        readonly name: string;
+        readonly display: "chart" | "counter";
+        readonly metric: "errors" | "failures" | "logs" | "p50" | "p95" | "traces" | "warnings";
+        readonly operation?: string;
+    }[];
+    readonly settings?: readonly {
+        readonly key: string;
+        readonly label: string;
+        readonly kind: "boolean" | "duration" | "extension-origin" | "number" | "secret" | "select" | "text" | "url";
+        readonly required: boolean;
+        readonly extensionId?: string;
+        readonly generated?: true;
+        readonly choices?: readonly string[];
+    }[];
+    readonly resources?: readonly {
+        readonly name: string;
+        readonly label: string;
+        readonly resolve?: 1;
+        readonly icon?: string;
+    }[];
+    readonly connections?: readonly {
+        readonly slot: string;
+        readonly provider: string;
+        readonly kind: string;
+        readonly purpose: string;
+        readonly required: boolean;
+        readonly multiple: boolean;
+        readonly scope: "app" | "user";
+        readonly operations: readonly string[];
+        readonly optionalOperations?: readonly string[];
+    }[];
+    readonly jobs?: readonly {
+        readonly name: string;
+        readonly version: number;
+        readonly input: {
+            readonly [x: string]: Schema.Json;
+        };
+        readonly output: {
+            readonly [x: string]: Schema.Json;
+        };
+        readonly timeout: number;
+        readonly attempts: number;
+        readonly concurrency: number;
+        readonly intervalMinutes?: number;
+        readonly retrySafe?: boolean;
+        readonly outbox?: boolean;
+        readonly recurring?: {
+            readonly rule: {
+                readonly kind: "cron";
+                readonly expression: string;
+                readonly timezone: string;
+            } | {
+                readonly kind: "interval";
+                readonly everyMs: number;
+            } | {
+                readonly kind: "once";
+                readonly at: number;
+            };
+            readonly misfire?: "catch_up_all" | "catch_up_once" | "skip";
+            readonly catchUpLimit?: number;
+            readonly expiresAfterMs?: number;
+        };
+        readonly optionalCapabilities?: readonly string[];
+        readonly capabilities?: readonly string[];
+    }[];
+    readonly events?: readonly {
+        readonly name: string;
+        readonly version: number;
+        readonly resource: string;
+        readonly fields: readonly string[];
+    }[];
+    readonly provides?: readonly {
+        readonly name: string;
+        readonly version: number;
+        readonly job: string;
+        readonly title: string;
+        readonly description: string;
+        readonly risk: "read" | "write";
+        readonly approval?: "always";
+        readonly audiences: readonly ("agents" | "apps" | "automations" | "home" | "mcp")[];
+        readonly resource?: string;
+        readonly deprecated?: {
+            readonly message: string;
+            readonly replacement?: {
+                readonly name: string;
+                readonly version: number;
+            };
+        };
+    }[];
+    readonly uses?: readonly {
+        readonly app: string;
+        readonly purpose: string;
+        readonly required: boolean;
+        readonly operations?: readonly {
+            readonly name: string;
+            readonly version: number;
+        }[];
+        readonly events?: readonly {
+            readonly topic: string;
+            readonly version: number;
+            readonly job: string;
+        }[];
+        readonly search?: readonly string[];
+        readonly references?: true;
+    }[];
+    readonly handles?: readonly {
+        readonly id: string;
+        readonly action: "capture" | "edit" | "open" | "share";
+        readonly title: string;
+        readonly accepts: {
+            readonly kinds?: readonly `${string}/${string}`[];
+            readonly mediaTypes?: readonly string[];
+            readonly text?: true;
+        };
+        readonly path?: string;
+        readonly operation?: {
+            readonly name: string;
+            readonly version: number;
+        };
+    }[];
+    readonly devices?: {
+        readonly scopes: readonly {
+            readonly name: string;
+            readonly label: string;
+            readonly risk: "read" | "write";
+        }[];
+    };
+    readonly agents?: readonly {
+        readonly name: string;
+        readonly description: string;
+        readonly instructions: string;
+        readonly operations?: readonly string[];
+    }[];
+    readonly mcp?: {
+        readonly resources?: readonly {
+            readonly name: string;
+            readonly description: string;
+            readonly text: string;
+            readonly mimeType: "text/markdown" | "text/plain";
+        }[];
+        readonly prompts?: readonly {
+            readonly name: string;
+            readonly description: string;
+            readonly template: string;
+            readonly arguments: readonly string[];
+        }[];
+        readonly skills?: readonly {
+            readonly name: string;
+            readonly description: string;
+            readonly instructions: string;
+            readonly files?: readonly {
+                readonly path: string;
+                readonly text: string;
+            }[];
+        }[];
+    };
+    readonly notifications?: readonly string[];
+    readonly telegram?: readonly {
+        readonly command: string;
+        readonly job: string;
+    }[];
+    readonly intelligence?: readonly {
+        readonly role: string;
+        readonly title: string;
+        readonly modes: readonly ("embedding" | "structured" | "text" | "vision")[];
+        readonly streaming: boolean;
+        readonly tools: boolean;
+    }[];
+    readonly capabilities: {
+        readonly required: readonly string[];
+        readonly optional: readonly string[];
+    };
+    readonly database?: {
+        readonly minimum: number;
+        readonly recommended: number;
+        readonly listeners: number;
+        readonly workflows: number;
+        readonly requiresIssuer: boolean;
+    };
+    readonly access?: {
+        readonly actions: readonly string[];
+        readonly tester: boolean;
+    };
+}) => Effect.Effect<string, Schema.SchemaError, Digest.Digest>;
 ```

@@ -200,5 +200,5 @@ export declare const operationName: Schema.String;
 ## const reserved (unstable)
 
 ```ts
-export declare const reserved: string[];
+export declare const reserved: ReadonlyArray<string>;
 ```

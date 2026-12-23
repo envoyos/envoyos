@@ -237,12 +237,6 @@ export declare const Uses: Schema.$Array<Schema.Struct<{
 export declare const callTarget: (provider: string, operation: typeof OperationVersion.Type) => string;
 ```
 
-## const canonical (unstable)
-
-```ts
-export declare const canonical: (value: Schema.Json) => string;
-```
-
 ## const contractDigest (unstable)
 
 ```ts
@@ -279,7 +273,36 @@ export declare const contractDigest: (job: Pick<{
     };
     readonly optionalCapabilities?: readonly string[];
     readonly capabilities?: readonly string[];
-}, "input" | "output">, risk: "read" | "write") => Effect.Effect<string, never, Digest.Digest>;
+}, "input" | "output">, operation: Pick<{
+    readonly name: string;
+    readonly version: number;
+    readonly job: string;
+    readonly title: string;
+    readonly description: string;
+    readonly risk: "read" | "write";
+    readonly approval?: "always";
+    readonly audiences: readonly ("agents" | "apps" | "automations" | "home" | "mcp")[];
+    readonly resource?: string;
+    readonly deprecated?: {
+        readonly message: string;
+        readonly replacement?: {
+            readonly name: string;
+            readonly version: number;
+        };
+    };
+}, "approval" | "risk">) => Effect.Effect<string, never, Digest.Digest>;
+```
+
+## const contractTag (unstable)
+
+```ts
+export declare const contractTag = "envoyos:contract:1:";
+```
+
+## const contractText (unstable)
+
+```ts
+export declare const contractText: (job: Pick<Job, "input" | "output">, operation: Pick<Provided, "risk" | "approval">) => string;
 ```
 
 ## const current (unstable)
@@ -351,18 +374,21 @@ export declare function make(config: Omit<Provided, "job"> & {
 };
 ```
 
-## const violation (unstable)
+## const parseCallTarget (unstable)
 
 ```ts
-export declare const violation: (manifest: {
-    readonly id: string;
-    readonly profile?: string | undefined;
-    readonly capabilities: ReadonlyArray<string>;
-    readonly jobs?: ReadonlyArray<Job> | undefined;
-    readonly resources?: ReadonlyArray<{
-        readonly name: string;
-    }> | undefined;
-    readonly provides?: ReadonlyArray<Provided> | undefined;
-    readonly uses?: ReadonlyArray<Use> | undefined;
-}) => string | undefined;
+export declare const parseCallTarget: (target: typeof CallTarget.Type) => {
+    provider: string;
+    name: string;
+    version: number;
+};
+```
+
+## const versioned (unstable)
+
+```ts
+export declare const versioned: (item: {
+    readonly name: string;
+    readonly version: number;
+}) => string;
 ```

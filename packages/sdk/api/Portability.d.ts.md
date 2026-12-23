@@ -130,3 +130,38 @@ export declare const Report: Schema.Struct<{
     readonly conflicts: Schema.$Array<Schema.String>;
 }>;
 ```
+
+## const archiveDigest (unstable)
+
+```ts
+export declare const archiveDigest: (manifest: {
+    readonly format: 1;
+    readonly application: string;
+    readonly records: readonly {
+        readonly origin: {
+            readonly app: string;
+            readonly kind: string;
+            readonly id: string;
+            readonly revision: number;
+        };
+        readonly content: Schema.Json;
+        readonly attachments: readonly string[];
+        readonly links: readonly {
+            readonly relation: string;
+            readonly target: {
+                readonly app: string;
+                readonly kind: string;
+                readonly id: string;
+                readonly revision: number;
+            };
+        }[];
+    }[];
+    readonly objects: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly mediaType: string;
+        readonly sha256: string;
+        readonly base64: string;
+    }[];
+}) => Effect.Effect<string, Schema.SchemaError, Digest.Digest>;
+```

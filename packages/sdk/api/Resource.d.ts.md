@@ -19,6 +19,12 @@ export declare const Pin: Schema.Struct<{
 export type Pin = typeof Pin.Type;
 ```
 
+## const RecordId (unstable)
+
+```ts
+export declare const RecordId: Schema.NonEmptyString;
+```
+
 ## const Reference (unstable)
 
 ```ts
@@ -39,12 +45,6 @@ export type Reference = typeof Reference.Type;
 
 ```ts
 export declare const format: (reference: Reference) => string;
-```
-
-## const localId (unstable)
-
-```ts
-export declare const localId: Schema.NonEmptyString;
 ```
 
 ## const parse (unstable)

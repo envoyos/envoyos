@@ -98,7 +98,7 @@ export declare function useGrant(): (Grant & {
 ```ts
 export declare function useSession(): {
     readonly actor: {
-        readonly id: string;
+        readonly id: string & import("effect/Brand").Brand<"PrincipalId">;
         readonly kind: "guest" | "owner";
         readonly fresh: boolean;
     };

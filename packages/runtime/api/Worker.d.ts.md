@@ -77,7 +77,7 @@ export { dispatchOutbox } from "./OutboxDelivery.ts"
 export declare const run: <E, R>(manifest: {
     readonly format: 1;
     readonly id: string;
-    readonly profile?: "background" | "data" | "static";
+    readonly profile: "background" | "data" | "static";
     readonly outbound?: readonly string[];
     readonly name: string;
     readonly description: string;
@@ -187,7 +187,7 @@ export declare const run: <E, R>(manifest: {
     readonly resources?: readonly {
         readonly name: string;
         readonly label: string;
-        readonly resolve?: true;
+        readonly resolve?: 1;
         readonly icon?: string;
     }[];
     readonly connections?: readonly {

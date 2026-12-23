@@ -13,7 +13,7 @@ export declare const credentials: (client: HttpClient.HttpClient) => HttpClient.
 ```ts
 export declare const session: (baseUrl: string | URL) => Effect.Effect<{
     readonly actor: {
-        readonly id: string;
+        readonly id: string & import("effect/Brand").Brand<"PrincipalId">;
         readonly kind: "guest" | "owner";
         readonly fresh: boolean;
     };
@@ -26,7 +26,7 @@ export declare const session: (baseUrl: string | URL) => Effect.Effect<{
 ```ts
 export declare const sessionEndpoint: HttpApiEndpoint.HttpApiEndpoint<"session", "GET", "/session", never, never, never, never, import("effect/Schema").toCodecJson<import("effect/Schema").Struct<{
     readonly actor: import("effect/Schema").Struct<{
-        readonly id: import("effect/Schema").NonEmptyString;
+        readonly id: import("effect/Schema").brand<import("effect/Schema").String, "PrincipalId">;
         readonly kind: import("effect/Schema").Literals<readonly ["owner", "guest"]>;
         readonly fresh: import("effect/Schema").Boolean;
     }>;
@@ -39,7 +39,7 @@ export declare const sessionEndpoint: HttpApiEndpoint.HttpApiEndpoint<"session",
 ```ts
 export declare const sessionGroup: <const Id extends string>(id: Id) => HttpApiGroup.HttpApiGroup<Id, HttpApiEndpoint.HttpApiEndpoint<"session", "GET", "/session", never, never, never, never, import("effect/Schema").toCodecJson<import("effect/Schema").Struct<{
     readonly actor: import("effect/Schema").Struct<{
-        readonly id: import("effect/Schema").NonEmptyString;
+        readonly id: import("effect/Schema").brand<import("effect/Schema").String, "PrincipalId">;
         readonly kind: import("effect/Schema").Literals<readonly ["owner", "guest"]>;
         readonly fresh: import("effect/Schema").Boolean;
     }>;

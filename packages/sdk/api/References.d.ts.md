@@ -207,3 +207,18 @@ export declare const references: HttpApiGroup.HttpApiGroup<"references", HttpApi
     }>>;
 }>>, Schema.toCodecJson<typeof Invalid | typeof Unauthorized | typeof Forbidden | typeof PayloadTooLarge | typeof RateLimited | typeof Unavailable>, never, never>, false>;
 ```
+
+## const resolveProtocol (unstable)
+
+```ts
+export declare const resolveProtocol: 1;
+```
+
+## const resolveTags (unstable)
+
+```ts
+export declare const resolveTags: {
+    readonly query: "envoyos:resolve:1:";
+    readonly reply: "envoyos:resolved:1:";
+};
+```

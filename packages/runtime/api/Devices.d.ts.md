@@ -21,7 +21,7 @@ declare const Devices_base: Context.ServiceClass<Devices, "@envoyos/runtime/Devi
 ## const layer (unstable)
 
 ```ts
-export declare const layer: (manifest: Pick<Manifest, "id" | "capabilities">) => Layer.Layer<Devices, import("effect/Config").ConfigError, import("effect/http/HttpClient").HttpClient>;
+export declare const layer: (manifest: Pick<Manifest, "id" | "capabilities">, signals: Effect.Effect<PubSub.Subscription<Signal>, never, Scope.Scope>) => Layer.Layer<Devices, import("effect/Config").ConfigError, import("effect/http/HttpClient").HttpClient>;
 ```
 
 ## const make (unstable)
@@ -30,7 +30,7 @@ export declare const layer: (manifest: Pick<Manifest, "id" | "capabilities">) =>
 export declare const make: (manifest: Pick<{
     readonly format: 1;
     readonly id: string;
-    readonly profile?: "background" | "data" | "static";
+    readonly profile: "background" | "data" | "static";
     readonly outbound?: readonly string[];
     readonly name: string;
     readonly description: string;
@@ -140,7 +140,7 @@ export declare const make: (manifest: Pick<{
     readonly resources?: readonly {
         readonly name: string;
         readonly label: string;
-        readonly resolve?: true;
+        readonly resolve?: 1;
         readonly icon?: string;
     }[];
     readonly connections?: readonly {
@@ -307,7 +307,7 @@ export declare const make: (manifest: Pick<{
         readonly actions: readonly string[];
         readonly tester: boolean;
     };
-}, "capabilities" | "id">) => Effect.Effect<{
+}, "capabilities" | "id">, signals: Effect.Effect<PubSub.Subscription<Signal>, never, Scope.Scope>) => Effect.Effect<{
     readonly verify: (token: string) => Effect.Effect<typeof Verified.Type, AccessDenied | IssuerUnavailable>;
     readonly revoked: Effect.Effect<PubSub.Subscription<DeviceId>, never, Scope.Scope>;
 }, import("effect/Config").ConfigError, import("effect/http/HttpClient").HttpClient | Scope.Scope>;

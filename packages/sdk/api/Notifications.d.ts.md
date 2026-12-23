@@ -96,9 +96,3 @@ export declare const Receipt: Schema.Struct<{
     readonly recordedAt: Schema.Int;
 }>;
 ```
-
-## const capabilityOf (unstable)
-
-```ts
-export declare const capabilityOf: (operation: string) => string;
-```

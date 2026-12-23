@@ -102,3 +102,12 @@ export declare const Link: Schema.Struct<{
     readonly token: Schema.NonEmptyString;
 }>;
 ```
+
+## const documentTags (unstable)
+
+```ts
+export declare const documentTags: {
+    readonly query: "envoyos:document:1:";
+    readonly view: "envoyos:view:1:";
+};
+```

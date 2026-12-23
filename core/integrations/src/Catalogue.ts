@@ -100,12 +100,13 @@ export const describe = Effect.fnUntraced(
       const output: Schema.JsonObject = { schema: {} }
       return { name, input, output }
     }
-    const schema = Schema.decodeUnknownSync(Schema.JsonObject)
+    const schema = (document: unknown) =>
+      Schema.decodeUnknownEffect(Schema.JsonObject)(document).pipe(Effect.mapError(() => reject("Invalid")))
 
     return {
       name,
-      input: schema(Schema.toJsonSchemaDocument(operation.input)),
-      output: schema(Schema.toJsonSchemaDocument(operation.output))
+      input: yield* schema(Schema.toJsonSchemaDocument(operation.input)),
+      output: yield* schema(Schema.toJsonSchemaDocument(operation.output))
     }
   }
 )

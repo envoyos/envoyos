@@ -88,7 +88,7 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
 
           const invitation = yield* invite({ ...request, app: row.slug, redeemHours: 24 }).pipe(
             Effect.updateService(RequestContext, (request) => ({ ...request, installed: [row] }))
-          ).pipe(Effect.catchTag("Unauthorized", () => new Conflict()))
+          )
           yield* record(row, "invite", row.revision, "Guest invitation created")
 
           return invitation

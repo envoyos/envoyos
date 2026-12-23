@@ -192,6 +192,7 @@ test("5a. a link revoked mid-call refuses the call", async () => {
   await create(held, true)
   await expect(beta.getByRole("status")).toHaveText("Creating the note in Linked Alpha…")
   await revoke.click()
+  await alpha.getByRole("dialog", { name: "Revoke this connection?" }).getByRole("button", { name: "Revoke" }).click()
   await expect(uses().getByRole("listitem").filter({ hasText: "Create a note (v1)" })).toContainText("Revoked")
 
   // Linked Beta waits 15 seconds for Core's answer, and Linked Alpha holds the run for 10 of them.

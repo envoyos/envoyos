@@ -8,7 +8,6 @@ import { useOwner } from "@envoyos/react-host/Owner"
 import { createFileRoute } from "@tanstack/react-router"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 
-import { ClockFormat } from "../../features/home/components/ClockFormat.tsx"
 import { LastWallpaper } from "../../features/home/components/Wallpaper.tsx"
 import { lastPoster } from "../../features/home/model/gallery.ts"
 import { Home } from "../../features/home/screens/HomeScreen.tsx"
@@ -31,17 +30,13 @@ function Desktop({ onShown }: { onShown: () => void }) {
   const launch = useLaunch()
   useEffect(() => onShown(), [onShown])
 
-  return (
-    <ClockFormat>
-      {launch?.session.actor.kind === "guest" ?
-        (
-          <Suspense fallback={null}>
-            <GuestHome launch={launch} />
-          </Suspense>
-        ) :
-        <Home preview={false} />}
-    </ClockFormat>
-  )
+  return launch?.session.actor.kind === "guest" ?
+    (
+      <Suspense fallback={null}>
+        <GuestHome launch={launch} />
+      </Suspense>
+    ) :
+    <Home preview={false} />
 }
 
 // The desktop waits for the bootstrap read, then preferences. Painting the last wallpaper first replaces the

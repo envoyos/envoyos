@@ -20,11 +20,11 @@ import { AsyncResult, Atom } from "effect/reactivity"
 import { use, useEffect, useState } from "react"
 
 import { homeAtom } from "../atoms/home.ts"
+import { ClockFormat } from "../components/ClockFormat.tsx"
 import type { AccountHost } from "../features/account/hooks/useCeremony.ts"
 import type { OwnerProfile } from "../features/account/model/accountMode.ts"
 import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 import { ActivityScreen } from "../features/activity/screens/ActivityScreen.tsx"
-import { ClockFormat } from "../features/home/components/ClockFormat.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { IntentScreen } from "../features/intents/screens/IntentScreen.tsx"
@@ -206,7 +206,9 @@ export function IntentPreview({ scenario, id }: { readonly scenario: Scenario; r
     <>
       <tab.runtime.Boundary>
         <Preferences surface="home" preview theme={bindTheme}>
-          <IntentScreen id={id} />
+          <ClockFormat>
+            <IntentScreen id={id} />
+          </ClockFormat>
         </Preferences>
       </tab.runtime.Boundary>
       <Panel preview={tab.panel} sections={sections} />
@@ -228,7 +230,9 @@ export function ActivityPreview({ scenario }: { readonly scenario: Scenario }) {
     <>
       <tab.runtime.Boundary>
         <Preferences surface="home" preview theme={bindTheme}>
-          <ActivityScreen desktop="/" />
+          <ClockFormat>
+            <ActivityScreen desktop="/" />
+          </ClockFormat>
         </Preferences>
       </tab.runtime.Boundary>
       <Panel preview={tab.panel} sections={sections} />

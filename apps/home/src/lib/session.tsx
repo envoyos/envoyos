@@ -12,6 +12,7 @@ import { origins } from "@envoyos/react/Branding"
 import { bindTheme } from "@envoyos/ui/theme"
 import { type ReactNode, useEffect, useState } from "react"
 
+import { ClockFormat } from "../components/ClockFormat.tsx"
 import { homeRuntime } from "./atomRegistry.ts"
 
 function Scope({ session, children }: { readonly session?: SystemBootstrap; readonly children: ReactNode }) {
@@ -20,7 +21,9 @@ function Scope({ session, children }: { readonly session?: SystemBootstrap; read
 
   return (
     <runtime.Boundary>
-      <Preferences surface="home" preview={false} theme={bindTheme}>{children}</Preferences>
+      <Preferences surface="home" preview={false} theme={bindTheme}>
+        <ClockFormat>{children}</ClockFormat>
+      </Preferences>
     </runtime.Boundary>
   )
 }

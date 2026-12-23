@@ -1,5 +1,6 @@
 /**
- * Formats every time below it on the owner's chosen clock, so a change in Personalization applies at once.
+ * Formats every time below it on the owner's chosen clock, so a change in Personalization applies at once. Every
+ * signed-in page and the signed-out desktop render in it, through `Session`.
  * @stability unstable
  * @since 0.0.1
  */

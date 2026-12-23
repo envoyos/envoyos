@@ -56,7 +56,9 @@ export function SearchField({ className, leading, trailing, ...props }: Componen
     <InputGroup className={cn("gap-1", className)}>
       <InputIcon className="ps-0 [&_svg]:size-4">{leading ?? <SearchIcon />}</InputIcon>
       <InputGroupInput {...props} type="search" className="[&::-webkit-search-cancel-button]:hidden" />
-      {props.value ? <InputClear aria-label={labels.clearSearch ?? "Clear search"} className="size-5" /> : trailing}
+      {/* The clear button shows only while the field is filled, controlled or not. */}
+      <InputClear aria-label={labels.clearSearch ?? "Clear search"} className="size-5" />
+      {trailing}
     </InputGroup>
   )
 }

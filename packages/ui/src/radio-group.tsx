@@ -59,7 +59,7 @@ export function Radio({ className, ...props }: RadioProps) {
     <RadioPrimitive
       {...props}
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-icon bg-bg dark:bg-transparent hover:not-data-checked:border-accent-solid",
+        "relative grid size-4 shrink-0 place-items-center rounded-full before:absolute before:inset-[-4px] border-[1.5px] border-icon bg-bg dark:bg-transparent hover:not-data-checked:border-accent-solid",
         "transition-[background-color,border-color,box-shadow,scale] duration-200 ease-snappy focus-ring",
         "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:duration-75",
         "data-checked:border-accent-solid data-checked:bg-accent-solid aria-invalid:border-danger",

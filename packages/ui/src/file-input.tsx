@@ -19,7 +19,7 @@ export function FileInput({ className, ...props }: Omit<ComponentProps<"input">,
       {...props}
       type="file"
       className={cn(
-        "focus-ring file:mr-2 file:rounded-full file:bg-field file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-fg disabled:opacity-45",
+        "focus-ring file:me-2 file:rounded-full file:bg-field file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-fg disabled:opacity-45",
         className
       )}
     />

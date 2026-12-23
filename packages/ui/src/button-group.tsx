@@ -47,7 +47,7 @@ export function ButtonGroup({
         // end button's corners or picks up the group's joins itself.
         attached &&
           orientation === "horizontal" &&
-          "*:focus-visible:z-10 [&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])))]:rounded-l-none [&>:not([data-presentation]):not(:nth-last-child(1_of_:not([data-presentation])))]:rounded-r-none [&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])),:focus-visible)]:[box-shadow:inset_1px_0_0_var(--group-seam),var(--tw-shadow,0_0_#0000)]",
+          "*:focus-visible:z-10 [&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])))]:rounded-s-none [&>:not([data-presentation]):not(:nth-last-child(1_of_:not([data-presentation])))]:rounded-e-none [&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])),:focus-visible)]:[box-shadow:inset_1px_0_0_var(--group-seam),var(--tw-shadow,0_0_#0000)] rtl:[&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])),:focus-visible)]:[box-shadow:inset_-1px_0_0_var(--group-seam),var(--tw-shadow,0_0_#0000)]",
         attached &&
           orientation === "vertical" &&
           "*:focus-visible:z-10 [&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])))]:rounded-t-none [&>:not([data-presentation]):not(:nth-last-child(1_of_:not([data-presentation])))]:rounded-b-none [&>:not([data-presentation]):not(:nth-child(1_of_:not([data-presentation])),:focus-visible)]:[box-shadow:inset_0_1px_0_var(--group-seam),var(--tw-shadow,0_0_#0000)]",

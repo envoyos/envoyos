@@ -13,7 +13,7 @@ import {
   CarouselPrevious as CarouselPreviousPrimitive,
   CarouselViewport as CarouselViewportPrimitive
 } from "@ui-sdk/react/carousel"
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps } from "react"
 
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { useUiLabels } from "./labels.tsx"
@@ -116,7 +116,7 @@ export function CarouselPrevious({
 
   return (
     <CarouselPreviousPrimitive aria-label={labels.previous ?? "Previous"} {...props} className={cn(ARROW, className)}>
-      <ChevronLeftIcon aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      <ChevronLeftIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" strokeWidth={2.2} />
     </CarouselPreviousPrimitive>
   )
 }
@@ -136,7 +136,7 @@ export function CarouselNext({
 
   return (
     <CarouselNextPrimitive aria-label={labels.next ?? "Next"} {...props} className={cn(ARROW, className)}>
-      <ChevronRightIcon aria-hidden="true" className="size-4" strokeWidth={2.2} />
+      <ChevronRightIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" strokeWidth={2.2} />
     </CarouselNextPrimitive>
   )
 }
@@ -147,10 +147,8 @@ export function CarouselNext({
  * @category components
  * @since 0.0.1
  */
-export function CarouselControls(
-  { className, children }: { readonly className?: string; readonly children?: ReactNode }
-) {
-  return <div className={cn("flex items-center justify-between gap-3", className)}>{children}</div>
+export function CarouselControls({ className, ...props }: ComponentProps<"div">) {
+  return <div {...props} className={cn("flex items-center justify-between gap-3", className)} />
 }
 
 /**

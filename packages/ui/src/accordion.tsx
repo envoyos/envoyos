@@ -108,7 +108,7 @@ export function AccordionTrigger({ className, children, icon, ...props }: Accord
       <AccordionTriggerPrimitive
         {...props}
         className={cn(
-          "group/trigger flex w-full items-center justify-between gap-4 rounded-sm text-left font-semibold tracking-[-0.014em] text-fg outline-none focus-ring data-disabled:pointer-events-none data-disabled:opacity-45",
+          "group/trigger flex w-full items-center justify-between gap-4 rounded-sm text-start font-semibold tracking-[-0.014em] text-fg outline-none focus-ring data-disabled:pointer-events-none data-disabled:opacity-45",
           // The header element between item and trigger has no radius to inherit, so the card's is named here.
           "group-data-[variant=cards]/accordion:rounded-xl group-data-[variant=cards]/accordion:px-6 group-data-[variant=cards]/accordion:py-5 group-data-[variant=cards]/accordion:text-[17px]",
           "group-data-[variant=grouped]/accordion:rounded-none",

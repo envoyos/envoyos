@@ -8,7 +8,7 @@ import { Option, Schema } from "effect"
 
 import { applicationId, displayName, ObjectId, OperationVersion, RunId, Uuid } from "./Identifiers.ts"
 import { parse, resourceName } from "./Resource.ts"
-import { HandoffToken, StoredFile } from "./Storage.ts"
+import { StoredFile } from "./Storage.ts"
 import { destination } from "./Widgets.ts"
 
 const mediaType = Schema.String.check(
@@ -145,8 +145,9 @@ export type Described = typeof Described.Type
 
 /**
  * The input of a share or capture handler's operation: the intent, the source app's manifest id, or `home` for text
- * the owner captured in Home, and the parts of the subject the handler accepts. A file arrives as a handoff token for this app; adopt it with
- * `storage.objects.adopt` within ten minutes.
+ * the owner captured in Home, and the parts of the subject the handler accepts. `file` describes a file handed to
+ * this app alone. Adopt it with `storage.objects.adopt` and `{ intent }` before the run's deadline. The input holds
+ * no token, so a run's stored input never carries a credential.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -157,7 +158,7 @@ export const Delivery = Schema.Struct({
   source: Schema.Union([applicationId, Schema.Literal("home")]),
   reference: Schema.optionalKey(ReferenceUri),
   text: Schema.optionalKey(text),
-  file: Schema.optionalKey(Schema.Struct({ ...HandoffToken.fields, ...facts }))
+  file: Schema.optionalKey(Schema.Struct(facts))
 })
 
 /**

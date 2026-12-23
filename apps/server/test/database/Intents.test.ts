@@ -6,6 +6,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { intents } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import type { Actor } from "@envoyos/identity/Contract"
 import { GuestId, type InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { Dispatched, Intent } from "@envoyos/sdk/Intents"
@@ -151,8 +152,8 @@ const apps = Effect.gen(function*() {
 
     return (yield* beta.invoke("objects.publish", { id, consent: false }).pipe(Effect.flatMap(identified))).id
   })
-  const adopt = Effect.fnUntraced(function*(token: string) {
-    const value = yield* at(actor, storageOperation(alpha.installation, "storage.objects.adopt", "entry", { token }))
+  const adopt = Effect.fnUntraced(function*(from: { token: string } | { intent: string }, by = alpha.installation) {
+    const value = yield* at(actor, storageOperation(by, "storage.objects.adopt", "entry", from))
 
     return yield* Schema.decodeUnknownEffect(StoredFile)(Effect.isEffect(value) ? yield* value : value)
   })
@@ -166,7 +167,10 @@ const apps = Effect.gen(function*() {
       Effect.map((items) => items.filter((item) => item.installation === alpha.installation.id))
     )
 
-  return { db: beta.db, beta, alpha, actor, create, share, view, send, file, adopt, capture, handlers }
+  const block = (installation: InstallationId) =>
+    beta.db.insert(blockedCapabilities).values({ app: installation, capability: "apps" })
+
+  return { db: beta.db, beta, alpha, actor, create, share, view, send, file, adopt, capture, handlers, block }
 })
 
 const guest = { kind: "guest", id: GuestId.make(randomUUID()), fresh: true } as const
@@ -240,16 +244,32 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
 
     it.effect("hand an accepted file to the chosen app alone, without a link between the apps", () =>
       inStorage(Effect.gen(function*() {
-        const { db, alpha, create, send, file, adopt } = yield* apps
+        const { db, alpha, beta, create, send, file, adopt } = yield* apps
         const intent = yield* create({ action: "share", subject: { file: yield* file("image/png") } })
 
         yield* send(intent.id, "photo")
-        const [run] = yield* db.select().from(runs).where(eq(runs.app, alpha.installation.id))
-        const { file: sent } = yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ file: Schema.Struct({ token: Schema.String }) })
-        )(run?.input)
+        yield* adopt({ intent: intent.id }, beta.installation).pipe(expectFailure({ _tag: "Forbidden" }))
 
-        assert.containsSubset(yield* adopt(sent.token), { mediaType: "image/png", bytes: 3 })
+        assert.containsSubset(yield* adopt({ intent: intent.id }), { mediaType: "image/png", bytes: 3 })
+        yield* adopt({ intent: intent.id }).pipe(expectFailure({ _tag: "Forbidden" }))
+        const [run] = yield* db.select().from(runs).where(eq(runs.app, alpha.installation.id))
+        assert.deepStrictEqual(run?.input, {
+          intent: intent.id,
+          action: "share",
+          source: beta.installation.slug,
+          file: { name: "file", mediaType: "image/png", bytes: 3 }
+        })
+      })))
+
+    it.effect("expire an accepted file with the run that receives it", () =>
+      inStorage(Effect.gen(function*() {
+        const { create, send, file, adopt } = yield* apps
+        const intent = yield* create({ action: "share", subject: { file: yield* file("image/png") } })
+        yield* send(intent.id, "photo")
+
+        yield* TestClock.adjust("60 seconds")
+
+        yield* adopt({ intent: intent.id }).pipe(expectFailure({ _tag: "Forbidden" }))
       })))
   })
 
@@ -303,6 +323,22 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
         yield* handlers(guest).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* capture("inbox", randomUUID(), guest).pipe(expectFailure({ _tag: "Forbidden" }))
         assert.lengthOf(yield* db.select().from(runs).where(eq(runs.app, alpha.installation.id)), 0)
+      })))
+
+    it.effect("honor the apps kill switch on the source and on the handler", () =>
+      inStorage(Effect.gen(function*() {
+        const { alpha, beta, share, view, send, capture, handlers, block } = yield* apps
+        const intent = yield* share()
+
+        yield* block(alpha.installation.id)
+
+        assert.deepStrictEqual((yield* view(intent.id)).handlers, [])
+        assert.deepStrictEqual(yield* handlers(), [])
+        yield* send(intent.id, "note").pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* capture("inbox").pipe(expectFailure({ _tag: "Forbidden" }))
+
+        yield* block(beta.installation.id)
+        yield* share().pipe(expectFailure({ _tag: "Forbidden" }))
       })))
 
     it.effect("names the source from Core, whatever the app puts in its request", () =>

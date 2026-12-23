@@ -277,5 +277,7 @@ export const handoffs = storage.table("handoffs", {
 }, (row) => [
   // Serves `storage.handoffs`, the retention target that deletes expired tokens.
   index("handoff_expiry").on(row.expiresAt),
-  index("handoff_object").on(row.objectId)
+  index("handoff_object").on(row.objectId),
+  // An intent is sent once, with at most one file, and its recipient adopts that file by the intent.
+  uniqueIndex("handoff_intent").on(row.intent)
 ])

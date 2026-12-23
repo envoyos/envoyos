@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "handoff_intent" ON "storage"."handoffs" ("intent");

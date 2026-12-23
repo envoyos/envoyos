@@ -250,15 +250,21 @@ export const handoff = Effect.fn("Storage.handoff")(function*(resource: string, 
 
 /**
  * Adopt a file another app handed to this one into a collection, as the first version of a new file under `name` or
- * the sender's name. The copy counts against this app's quota, and the sender cannot read it. Fails `AccessDenied` for a
- * token that is used, expired or meant for another app, and `StorageFailure` `QuotaExceeded` when the file does not
- * fit. A refused adoption leaves the token usable.
+ * the sender's name. Pass the handoff token, or `{ intent }` for the file of a Home intent `Delivery`. The copy counts
+ * against this app's quota, and the sender cannot read it. Fails `AccessDenied` for a handoff that is used, expired
+ * or meant for another app, and `StorageFailure` `QuotaExceeded` when the file does not fit. A failed adoption leaves
+ * the handoff usable.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const adopt = Effect.fn("Storage.adopt")(function*(resource: string, token: string, name?: string) {
-  const payload = name === undefined ? { token } : { token, name }
+export const adopt = Effect.fn("Storage.adopt")(function*(
+  resource: string,
+  from: string | { readonly intent: string },
+  name?: string
+) {
+  const handoff = typeof from === "string" ? { token: from } : { intent: from.intent }
+  const payload = name === undefined ? handoff : { ...handoff, name }
   const value = yield* invoke(yield* InstalledSession, "storage.objects.adopt", resource, payload)
   return yield* Schema.decodeUnknownEffect(StoredFile)(value)
 })

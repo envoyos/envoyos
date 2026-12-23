@@ -127,12 +127,16 @@ export const HandoffToken = Schema.Struct({
 })
 
 /**
- * The recipient's request to adopt a handed-off file into one of its collections, optionally under a new name.
+ * The recipient's request to adopt a handed-off file into one of its collections, optionally under a new name. The
+ * file is named by the handoff token, or, for a file the owner sent with a Home intent, by that intent's id.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const Adoption = Schema.Struct({ token: HandoffToken.fields.token, name: Schema.optionalKey(file.name) })
+export const Adoption = Schema.Union([
+  Schema.Struct({ token: HandoffToken.fields.token, name: Schema.optionalKey(file.name) }),
+  Schema.Struct({ intent: Uuid, name: Schema.optionalKey(file.name) })
+])
 
 /**
  * The capability that authorizes an installed storage operation. Listing is a read, so `storage.objects.list` needs

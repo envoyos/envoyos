@@ -9,7 +9,9 @@
 import { type Capture, intents as intentGroup } from "@envoyos/api/Intents"
 import { active, type Installation, listActive, visible } from "@envoyos/applications/Registry"
 import { installations, intents, type StoredSubject } from "@envoyos/applications/Schema"
+import { blocked } from "@envoyos/database/Capabilities"
 import { CurrentTransaction } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Conflict, Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { type InstallationId, type RunId, Uuid } from "@envoyos/sdk/Identifiers"
@@ -48,6 +50,18 @@ const app = (row: Installation) => ({
   ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {})
 })
 
+// The installations the owner's `apps` kill switch leaves free to take part in intents.
+const unblocked = Effect.fnUntraced(function*(rows: ReadonlyArray<Installation>) {
+  const tx = yield* CurrentTransaction
+  const ids = new Set(
+    (yield* tx.select({ app: blockedCapabilities.app }).from(blockedCapabilities).where(
+      eq(blockedCapabilities.capability, "apps")
+    )).map((row) => row.app)
+  )
+
+  return rows.filter((row) => !ids.has(row.id))
+})
+
 // The handler of `target` that takes this intent, and the parts of the subject it accepts.
 const handlerOf = (target: Installation, action: string, subject: Described, id?: string) => {
   const handler = target.release.manifest.handles?.find((item) =>
@@ -60,8 +74,9 @@ const handlerOf = (target: Installation, action: string, subject: Described, id?
 /**
  * The installed operation `intents.create`, for an owner request of `client` on the resource `intent`. Stores the
  * intent and returns the Home page for it, `home + "/intent/" + id`. An attached file must be one of the app's own
- * live files, and the app needs `storage.objects.share` to attach it. Fails `Forbidden` for any actor but the owner,
- * `Invalid` for a malformed payload and `Missing` for a file the app does not hold.
+ * live files, and the app needs `storage.objects.share` to attach it. Fails `Forbidden` for any actor but the owner
+ * or while the owner's `apps` kill switch blocks the app, `Invalid` for a malformed payload and `Missing` for a file
+ * the app does not hold.
  * @internal
  */
 export const createIntent = Effect.fn("Intents.create")(
@@ -74,6 +89,7 @@ export const createIntent = Effect.fn("Intents.create")(
       Effect.mapError(() => new Invalid())
     )
     if (resource !== "intent") return yield* new Invalid({ field: "resource" })
+    if (yield* blocked(tx, "apps", [client.id])) return yield* new Forbidden()
 
     const { file: fileId, ...rest } = request.subject
     let subject: StoredSubject = rest
@@ -118,16 +134,19 @@ const stored = Effect.fnUntraced(function*(id: string, lock: boolean) {
 /**
  * The owner's view of intent `id`. The source app's name comes from the installation that made the intent, never
  * from the page URL. While the intent is open, lists every other running app with a handler for its action that
- * accepts part of its subject. Fails `Forbidden` for a guest and `Missing` for an unknown intent.
+ * accepts part of its subject. An app the `apps` kill switch blocks, as source or handler, takes part in no intent.
+ * Fails `Forbidden` for a guest and `Missing` for an unknown intent.
  * @internal
  */
 export const intentView = Effect.fn("Intents.read")(function*(id: string) {
+  const tx = yield* CurrentTransaction
   const { now } = yield* RequestContext
   const { intent, source } = yield* stored(id, false)
 
   const subject = described(intent.subject)
   const state = intent.state === "dispatched" ? "dispatched" : intent.expiresAt <= now ? "expired" : "open"
-  const candidates = state === "open" ? yield* listActive() : []
+  const sendable = state === "open" && !(source && (yield* blocked(tx, "apps", [source.id])))
+  const candidates = sendable ? yield* unblocked(yield* listActive()) : []
   const handlers = candidates.flatMap((target) => {
     if (target.id === intent.source) return []
 
@@ -152,8 +171,8 @@ export const intentView = Effect.fn("Intents.read")(function*(id: string) {
 /**
  * Sends intent `id` to the handler the owner picked. An open or edit handler gets the page `origin + path` with the
  * reference as `?ref=`. A share or capture handler's operation, provided to Home, runs once with the accepted parts of
- * the subject; an accepted file arrives as a handoff token bound to that app. Fails `Forbidden` for a guest or a
- * handler that accepts none of the subject, `Missing` for an unknown intent, app or handler, and `Conflict` once the
+ * the subject; an accepted file is handed to that app alone, which adopts it by the intent before the run's deadline. Fails `Forbidden` for a guest or a
+ * handler that accepts none of the subject or while the `apps` kill switch blocks either app, `Missing` for an unknown intent, app or handler, and `Conflict` once the
  * intent was sent or expired.
  * @internal
  */
@@ -172,6 +191,7 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
 
     const { handler, parts } = found
     if (parts.length === 0) return yield* new Forbidden()
+    if (yield* blocked(tx, "apps", source ? [source.id, target.id] : [target.id])) return yield* new Forbidden()
 
     const settle = (run: RunId | null) =>
       tx.update(intents).set({ state: "dispatched", handler: target.id, handlerId: handler.id, run }).where(
@@ -198,25 +218,13 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
       return yield* new Missing()
     }
 
-    const handoff = file && source
-      ? yield* issue(tx, {
-        app: source.id,
-        owner: actor.id,
-        objectId: file.id,
-        recipient: target.id,
-        now,
-        intent: intent.id
-      })
-      : undefined
     const input = {
       intent: intent.id,
       action: intent.action,
       source: source?.slug ?? "home",
       ...(parts.includes("reference") ? { reference: subject.reference } : {}),
       ...(parts.includes("text") ? { text: subject.text } : {}),
-      ...(file && handoff
-        ? { file: { ...handoff, name: file.name, mediaType: file.mediaType, bytes: file.bytes } }
-        : {})
+      ...(file ? { file: { name: file.name, mediaType: file.mediaType, bytes: file.bytes } } : {})
     }
 
     const run = yield* submitIn(
@@ -227,6 +235,18 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
       undefined,
       IntentProof.make({ intent: intent.id })
     )
+    // The handler adopts the file by the intent until its run's deadline, so the run's input holds no token.
+    if (file && source) {
+      yield* issue(tx, {
+        app: source.id,
+        owner: actor.id,
+        objectId: file.id,
+        recipient: target.id,
+        now,
+        intent: intent.id,
+        expiresAt: run.deadline
+      })
+    }
     yield* settle(run.id)
 
     return Dispatched.make({ _tag: "Sent", run: run.id, app: visible(target).name })
@@ -234,12 +254,13 @@ export const dispatchIntent = Effect.fn("Intents.dispatch")(
 )
 
 /**
- * Every handler of the active web apps, for "Open with" and quick capture in Home. Fails `Forbidden` for a guest.
+ * Every handler of the active web apps the `apps` kill switch does not block, for "Open with" and quick capture in
+ * Home. Fails `Forbidden` for a guest.
  * @internal
  */
 export const homeHandlers = Effect.fn("Intents.handlers")(function*() {
   yield* owner
-  const rows = yield* listActive()
+  const rows = yield* unblocked(yield* listActive())
 
   return rows.filter((row) => row.release.manifest.surfaces?.includes("web")).flatMap((row) =>
     (row.release.manifest.handles ?? []).map((handler: Handler) => ({

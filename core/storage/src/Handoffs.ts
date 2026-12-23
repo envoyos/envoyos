@@ -34,9 +34,10 @@ import { blobs, handoffs, objects } from "./uploads/Schema.ts"
 export const handoffTtl = 10 * 60_000
 
 /**
- * Stores a token that lets `recipient` adopt `objectId` once before it expires, and returns the token. Only its
- * digest is kept, so the token is shown once. `intent` names the Home intent the owner sent the file with, which
- * stands in for a link between the two apps.
+ * Stores a token that lets `recipient` adopt `objectId` once before it expires, ten minutes from `now` unless
+ * `expiresAt` says otherwise, and returns the token. Only its digest is kept, so the token is shown once. `intent`
+ * names the Home intent the owner sent the file with, which stands in for a link between the two apps. The recipient
+ * adopts an intent's file by the intent, so its token is never shown and no durable row has to hold it.
  *
  * @stability unstable
  * @category mutations
@@ -51,10 +52,11 @@ export const issue = Effect.fnUntraced(function*(
     readonly recipient: string
     readonly now: number
     readonly intent?: string
+    readonly expiresAt?: number
   }
 ) {
   const token = opaqueToken()
-  const expiresAt = handoff.now + handoffTtl
+  const expiresAt = handoff.expiresAt ?? handoff.now + handoffTtl
 
   yield* tx.insert(handoffs).values({
     digest: sha256Base64Url(token),
@@ -71,8 +73,9 @@ export const issue = Effect.fnUntraced(function*(
 })
 
 /**
- * Locks the unused, unexpired token that names `recipient` and `owner`. Every other case, including an unknown
- * token, fails the same `Forbidden`, so a holder learns nothing about a token it may not use.
+ * Locks the unused, unexpired handoff that names `recipient` and `owner`, found by its token or by the intent that
+ * sent it. Every other case, including an unknown token, fails the same `Forbidden`, so a holder learns nothing about
+ * a token it may not use.
  *
  * @stability unstable
  * @category getters
@@ -80,10 +83,12 @@ export const issue = Effect.fnUntraced(function*(
  */
 export const open = Effect.fnUntraced(function*(
   tx: Transaction,
-  token: string,
+  from: { readonly token: string } | { readonly intent: string },
   scope: { readonly recipient: string; readonly owner: OwnerId; readonly now: number }
 ) {
-  const [row] = yield* tx.select().from(handoffs).where(eq(handoffs.digest, sha256Base64Url(token))).for("update")
+  const [row] = yield* tx.select().from(handoffs).where(
+    "token" in from ? eq(handoffs.digest, sha256Base64Url(from.token)) : eq(handoffs.intent, from.intent)
+  ).for("update")
   if (
     !row || row.recipient !== scope.recipient || row.owner !== scope.owner || row.usedAt !== null ||
     row.expiresAt <= scope.now

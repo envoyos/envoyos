@@ -52,7 +52,7 @@ const sender = Effect.fnUntraced(
 )
 
 /**
- * Spends a token addressed to `installation` and returns the provider work that copies the file into `collection`.
+ * Spends a handoff addressed to `installation`, named by its token or by the Home intent that sent it, and returns the provider work that copies the file into `collection`.
  * The token, the link and the recipient's quota are checked first. The copy goes to a new key of the recipient, and
  * a second transaction checks the token, the installation, the link and the quota again, then spends the token and
  * records the object, so any failed adoption leaves the token usable. A file sent through a Home intent needs no link,
@@ -71,11 +71,12 @@ export const adopt = Effect.fnUntraced(function*(
   const { owner } = access
   const app = installation.id
 
-  const handoff = yield* open(tx, input.token, { recipient: app, owner, now })
-  const from = yield* sender(installation, handoff)
-  if (!from || (yield* blocked(tx, "storage", [from.id]))) return yield* new Forbidden()
+  const from = "token" in input ? { token: input.token } : { intent: input.intent }
+  const handoff = yield* open(tx, from, { recipient: app, owner, now })
+  const origin = yield* sender(installation, handoff)
+  if (!origin || (yield* blocked(tx, "storage", [origin.id]))) return yield* new Forbidden()
 
-  const source = yield* lookup(tx, { app: from.id, owner }, handoff.objectId, now)
+  const source = yield* lookup(tx, { app: origin.id, owner }, handoff.objectId, now)
   if (!source) return yield* new Missing()
 
   const scope = { app, owner, collectionId: collection }
@@ -93,7 +94,7 @@ export const adopt = Effect.fnUntraced(function*(
 
         // The token is spent only in the transaction that records the copy, so a failure before it leaves the token
         // usable. Of two concurrent adoptions, the second waits on this lock and fails `Forbidden`.
-        yield* open(transaction, input.token, { recipient: app, owner, now: settled })
+        yield* open(transaction, from, { recipient: app, owner, now: settled })
         const retention = yield* admit(transaction, scope, source)
         yield* access.check(transaction, "use", 0)
         if (!(yield* sender(installation, handoff))) return yield* new Forbidden()

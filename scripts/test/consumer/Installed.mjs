@@ -1,7 +1,7 @@
 import { installed } from "@envoyos/runtime/Installed"
 import { pack, plan } from "@envoyos/runtime/Portability"
 import { discover } from "@envoyos/sdk/Application"
-import { decisionDomain } from "@envoyos/sdk/Installation"
+import { decisionDomain, proofKeyDomain } from "@envoyos/sdk/Installation"
 import { fixtures } from "@envoyos/testing/Fixtures"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter } from "effect/http"
@@ -38,7 +38,7 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const urlForRecipient = "https://share.example.test/#" + shareId + ".example"
   let published
   const binding = { installation, origin, issuer, application: application.id }
-  const decisionKey = createHash("sha256").update(credential).digest("base64url")
+  const decisionKey = createHmac("sha256", credential).update(proofKeyDomain).digest("base64url")
   const declared = [...application.capabilities.required, ...application.capabilities.optional]
   const fetch = async (url, init) => {
     const req = new Request(url, init)

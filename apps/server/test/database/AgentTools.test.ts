@@ -4,9 +4,12 @@
  * of the provider run.
  */
 import { assert, layer } from "@effect/vitest"
+import { save } from "@envoyos/agents/Definitions"
 import * as Operations from "@envoyos/agents/Operations"
+import { worker as agentWorker } from "@envoyos/agents/Runner"
 import * as AgentRuns from "@envoyos/agents/Runs"
-import { controls, definitions, runs as agentRuns } from "@envoyos/agents/Schema"
+import { controls, definitions, runs as agentRuns, steps } from "@envoyos/agents/Schema"
+import { configure } from "@envoyos/ai/Models"
 import { revoke } from "@envoyos/applications/Links"
 import { appLinks } from "@envoyos/applications/Schema"
 import { contract } from "@envoyos/applications/Uses"
@@ -18,13 +21,16 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { decide, list } from "@envoyos/workflows/Approvals"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Clock, Deferred, Effect, Fiber, Schema } from "effect"
+import { Clock, Deferred, Effect, Fiber, Layer, Schema } from "effect"
 import { TestClock } from "effect/testing"
+import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 
+import { agentPass } from "../fixtures/AgentStages.ts"
 import { eventually } from "../fixtures/Eventually.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { installedWorker } from "../fixtures/InstalledWorker.ts"
+import { receiver } from "../fixtures/Model.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -91,7 +97,18 @@ const seedApps = Effect.fnUntraced(function*(always = false) {
     slug: "planner",
     grants: plannerGrants,
     features: ["postgres"],
-    manifest: { id: "planner", profile: "background", capabilities: { required: plannerGrants, optional: [] } }
+    manifest: {
+      id: "planner",
+      profile: "background",
+      capabilities: { required: plannerGrants, optional: [] },
+      intelligence: [{
+        role: "assistant",
+        title: "Assist",
+        modes: ["text", "structured"],
+        streaming: true,
+        tools: false
+      }]
+    }
   })
   const notes = yield* seedNotes(planner.owner, always)
   const worker = yield* installedWorker(notes.installation, notes.token)
@@ -301,6 +318,95 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Agent tools from provided oper
       })
       assert.lengthOf(yield* runsOfNotes, 1)
     })))
+  // The whole loop: the model asks for the tool, the owner approves the held call, the provider completes it and the
+  // agent resumes with the result. A second run is cancelled while it waits, which cancels its held call.
+  it.effect("resume an agent with the output of a call the owner approved, and cancel a waiting call with its run", () =>
+    Effect.gen(function*() {
+      // The pass reads the live clock for its model calls, so the run's deadline must count from live time too.
+      yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
+      const { services } = yield* receiver
+      yield* inRuntime(
+        Effect.gen(function*() {
+          const { planner, worker, principal, link, grant, runsOfNotes } = yield* seedApps()
+          const owner = { ...principal, fresh: true }
+          const app = planner.installation.id
+          yield* link("create")
+
+          yield* configure(owner, {
+            name: "local",
+            model: "tool-agent",
+            provider: "ollama",
+            enabled: true,
+            apps: [],
+            aliases: [],
+            roles: [{ app, role: "assistant" }],
+            modes: ["text", "structured"],
+            privacy: ["private"],
+            context: 4096,
+            maxTokens: 256,
+            streaming: true,
+            pricing: { revision: 1, input: 1000000, output: 1000000 }
+          })
+          const agent = yield* save(owner, {
+            app,
+            definition: { ...policy, profile: "assistant", grants: [grant("create")] }
+          })
+          const pass = TestClock.withLive(agentPass([])).pipe(
+            Effect.provide(
+              agentWorker([]).pipe(Layer.provideMerge(WorkflowEngine.layerMemory), Layer.provideMerge(services))
+            )
+          )
+          const submit = Effect.gen(function*() {
+            const { id } = yield* AgentRuns.submit(owner, app, agent.id, {
+              task: "File the agenda",
+              key: randomUUID(),
+              revision: agent.revision
+            })
+            for (
+              let index = 0;
+              index < 4 && (yield* AgentRuns.inspect(owner, id)).status !== "waiting_approval";
+              index++
+            ) {
+              yield* pass
+            }
+
+            const view = yield* AgentRuns.inspect(owner, id)
+            assert.strictEqual(view.status, "waiting_approval", view.reason ?? "")
+            if (!view.call) return yield* Effect.die("The run holds no provider call")
+
+            return { id, call: view.call }
+          })
+          const approved = yield* submit
+          const [pending] = yield* list(principal.owner)
+          if (pending?.run !== approved.call) return yield* Effect.die("No approval was requested for the call")
+          yield* decide(pending.id, principal.owner, pending.digest, "approve")
+
+          const lease = yield* worker.claim
+          const { generation } = yield* Schema.decodeUnknownEffect(Schema.Struct({ generation: Schema.Int }))(lease)
+          yield* worker.poll({ _tag: "Complete", id: approved.call, generation, output: { id: "n1" } })
+          for (
+            let index = 0;
+            index < 4 && (yield* AgentRuns.inspect(owner, approved.id)).status !== "completed";
+            index++
+          ) {
+            yield* pass
+          }
+
+          assert.containsSubset(yield* AgentRuns.inspect(owner, approved.id), { status: "completed", answer: "Filed" })
+          const recorded = yield* planner.db.select().from(steps).where(eq(steps.run, approved.id))
+          assert.isTrue(recorded.some((step) => step.kind === "tool" && step.reference === approved.call))
+
+          const cancelled = yield* submit
+          yield* AgentRuns.cancel(owner, cancelled.id)
+
+          const held = (yield* runsOfNotes).find((row) => row.id === cancelled.call)
+          assert.strictEqual(held?.status, "cancelled")
+          assert.lengthOf(yield* list(principal.owner), 0)
+          assert.isNull(yield* worker.claim)
+        }).pipe(Effect.provide(services))
+      )
+    }))
+
   it.effect("hold an agent's read of an operation that always asks, though the link allows it", () =>
     inRuntime(Effect.gen(function*() {
       const { worker, principal, link, invoke, runsOfNotes } = yield* seedApps(true)

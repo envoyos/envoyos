@@ -47,7 +47,8 @@ export const fixtureVector = (text: string, size: number) => {
 
 /**
  * A loopback provider. Model names choose failures: `missing` answers 404 with an OpenAI error body, `busy` answers
- * 429, `down` answers 503, `steady` streams four chunks 150 ms apart, `embed-short` returns one
+ * 429, `down` answers 503, `steady` streams four chunks 150 ms apart, `tool-agent` calls its first tool with
+ * `{ title: "Agenda" }` until a prompt carries a tool result and then answers "Filed", `embed-short` returns one
  * vector fewer than its inputs and `embed-long` returns vectors one element longer than requested. `embeddings` lists
  * the inputs and requested size of every embedding call.
  *
@@ -72,7 +73,8 @@ export const receiver = Effect.gen(function*() {
         return
       }
 
-      const { model, stream, response_format, input, dimensions } = JSON.parse(Buffer.concat(chunks).toString())
+      const body = Buffer.concat(chunks).toString()
+      const { model, stream, response_format, input, dimensions } = JSON.parse(body)
       calls.push(model)
 
       if (model === "missing") {
@@ -176,7 +178,13 @@ export const receiver = Effect.gen(function*() {
 
       const content = response_format
         ? JSON.stringify(
-          model === "test-agent" ? { action: "answer", answer: "Ready", tool: -1, arguments: "{}" } : model === "widget"
+          model === "test-agent" ?
+            { action: "answer", answer: "Ready", tool: -1, arguments: "{}" } :
+            model === "tool-agent"
+            ? body.includes("reference")
+              ? { action: "answer", answer: "Filed", tool: -1, arguments: "{}" }
+              : { action: "tool", answer: "", tool: 0, arguments: JSON.stringify({ title: "Agenda" }) } :
+            model === "widget"
             ? { title: "Today", blocks: [{ kind: "inbox", label: "Unread", value: 0 }] } :
             model === "filter"
             ? { any: false, rules: [{ field: "status", exclude: false, values: ["failed"] }] }

@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Redacted, Schema } from "effect"
-import { randomBytes } from "node:crypto"
 
 import { WebhookRegistration } from "../src/Webhooks.ts"
 
@@ -8,7 +7,7 @@ const decode = Schema.decodeUnknownSync(Schema.toCodecJson(WebhookRegistration))
 
 describe("WebhookRegistration", () => {
   it("keeps a decoded signing key out of strings, JSON and logs", () => {
-    const key = "whsec_" + randomBytes(32).toString("base64")
+    const key = "whsec_" + "k".repeat(43) + "="
     const registration = decode({
       direction: "outgoing",
       label: "Receipts",

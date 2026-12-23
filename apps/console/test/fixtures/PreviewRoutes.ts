@@ -139,3 +139,22 @@ export const checkNotFound = () => {
       (page) => insideShell(page.path.startsWith("/runs/") ? "Back to runs" : "Go to the overview")
     ))
 }
+
+/**
+ * A list page whose `before` cursor the server no longer knows offers the first page instead of a failure.
+ */
+export const checkStaleCursor = () =>
+  it.effect("household: a devices page with an unknown cursor links to the first page", () =>
+    check(
+      "household",
+      () => [{
+        title: "Stale cursor",
+        pages: [{ label: "Devices", path: "/devices?before=00000000-0000-4000-8000-000000000000" }]
+      }],
+      () => (element) => {
+        const links = [...element.querySelectorAll("main a")].map((link) => link.textContent)
+        if (!links.includes("Go to the latest devices")) {
+          throw new Error("No first page link in " + JSON.stringify(links))
+        }
+      }
+    ))

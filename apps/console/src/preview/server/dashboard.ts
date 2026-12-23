@@ -11,7 +11,7 @@ import type { overview } from "@envoyos/api/Overview"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { Missing } from "@envoyos/sdk/Errors"
+import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -28,6 +28,12 @@ const byId = (record: { readonly id: string }) => record.id
 
 const accessPage = <A extends { readonly id: string }>(items: ReadonlyArray<A>, before?: string) =>
   cursorPage(items, before, accessPageSize, byId)
+
+// As the server does, a cursor that names no row fails `Invalid` rather than restarting the list.
+const accessRead = <A extends { readonly id: string }>(items: ReadonlyArray<A>, before: string | undefined) =>
+  before !== undefined && !items.some((item) => item.id === before)
+    ? Effect.fail(new Invalid({ field: "before" }))
+    : Effect.succeed(accessPage(items, before))
 
 // Upload activity pages on `<time>.<id>`: a transfer's creation or a job's last attempt.
 const uploadCursor = (upload: World["data"]["uploads"][number]) =>
@@ -120,22 +126,22 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
       return { id: params.id }
     }),
     accessSessions: Effect.fnUntraced(function*({ query }) {
-      return accessPage((yield* world).access.sessions, query.before)
+      return yield* accessRead((yield* world).access.sessions, query.before)
     }),
     accessDevices: Effect.fnUntraced(function*({ query }) {
-      return accessPage((yield* world).access.devices, query.before)
+      return yield* accessRead((yield* world).access.devices, query.before)
     }),
     accessGuests: Effect.fnUntraced(function*({ query }) {
-      return accessPage((yield* world).access.guests, query.before)
+      return yield* accessRead((yield* world).access.guests, query.before)
     }),
     accessCredentials: Effect.fnUntraced(function*({ query }) {
-      return accessPage((yield* world).access.credentials, query.before)
+      return yield* accessRead((yield* world).access.credentials, query.before)
     }),
     accessShares: Effect.fnUntraced(function*({ query }) {
-      return accessPage((yield* world).access.shares, query.before)
+      return yield* accessRead((yield* world).access.shares, query.before)
     }),
     accessAudit: Effect.fnUntraced(function*({ query }) {
-      return accessPage((yield* world).access.audit, query.before)
+      return yield* accessRead((yield* world).access.audit, query.before)
     })
   }))
 

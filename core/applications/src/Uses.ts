@@ -168,6 +168,34 @@ export const select = Effect.fnUntraced(function*(
 })
 
 /**
+ * The links an update keeps when the owner makes no new choice: each declared link the caller holds and has not
+ * revoked, with the mode the owner set, and each link of a required use the caller never held. A link the owner
+ * revoked stays revoked and an optional link stays as the owner left it. A paused subscription plans as `allow`, and
+ * `Links.grant` keeps the pause.
+ * @internal
+ */
+export const carry = Effect.fnUntraced(function*(
+  installation: InstallationId,
+  manifest: Manifest,
+  grants: ReadonlyArray<string>
+) {
+  const tx = yield* CurrentTransaction
+
+  const rows = yield* tx.select().from(appLinks).where(eq(appLinks.caller, installation))
+  const held = new Map(rows.map((row) => [key(row), row]))
+
+  const chosen = declared(manifest).flatMap(({ link }): ReadonlyArray<Link> => {
+    const row = held.get(key(link))
+    if (!row || row.state === "revoked" || !grants.includes(capabilities[link.kind])) return []
+
+    return [{ ...link, mode: row.mode === "paused" ? "allow" : row.mode }]
+  })
+  const links = yield* select(manifest, grants, chosen)
+
+  return links.filter((link) => held.get(key(link))?.state !== "revoked")
+})
+
+/**
  * The installations, in any state, that hold each manifest id.
  * @internal
  */
@@ -182,7 +210,8 @@ export const providers = Effect.fnUntraced(function*(slugs: ReadonlyArray<string
 
 /**
  * What a plan shows about links and what it refuses. For the app as a caller, `uses` lists each declared use with
- * whether the plan selects it and whether its provider offers it now. For the app as a provider, `requests` lists the
+ * whether the plan selects it, whether its provider offers it now, the provider's publisher, and `previousPublisher`
+ * when the caller's grant pins another one, so applying leaves that grant pending for the owner. For the app as a provider, `requests` lists the
  * pending links from installed callers, and `warnings` names each granted link the release stops serving. Fails with
  * `Invalid` when `confirm` names a request this release cannot confirm, and with `Conflict` when the release changes
  * the contract of an operation version a caller holds a grant for.
@@ -200,9 +229,13 @@ export const review = Effect.fnUntraced(function*(input: {
 
   const selected = new Map(links.map((link) => [key(link), link]))
   const found = yield* providers((manifest.uses ?? []).map((use) => use.app))
+  const held = yield* tx.select().from(appLinks).where(eq(appLinks.caller, installation))
+  const pinned = new Map(held.filter((row) => row.state === "granted").map((row) => [key(row), row.publisher]))
+
   const uses: Array<typeof ReviewedUse.Type> = declared(manifest).map(({ link, use }) => {
     const provider = found.get(link.provider)
     const operation = installed(provider) ? provided(provider.release.manifest, link) : undefined
+    const previous = pinned.get(key(link))
 
     return {
       ...link,
@@ -212,6 +245,8 @@ export const review = Effect.fnUntraced(function*(input: {
       required: use.required,
       selected: selected.has(key(link)),
       available: installed(provider) && offers(provider.release.manifest, link),
+      ...installed(provider) && { publisher: provider.publisher },
+      ...previous && installed(provider) && previous !== provider.publisher && { previousPublisher: previous },
       ...operation && {
         title: operation.title,
         risk: operation.risk,
@@ -241,9 +276,14 @@ export const review = Effect.fnUntraced(function*(input: {
       kind: link.kind,
       name: link.name,
       version: link.version,
+      callerPublisher: caller.publisher,
       purpose: caller.release.manifest.uses?.find((use) => use.app === manifest.id)?.purpose ?? "",
       confirmable: offers(manifest, link),
-      ...operation && { title: operation.title, risk: operation.risk }
+      ...operation && {
+        title: operation.title,
+        risk: operation.risk,
+        ...operation.approval && { approval: operation.approval }
+      }
     }
   })
 

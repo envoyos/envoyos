@@ -8,6 +8,7 @@
  */
 import { blocked } from "@envoyos/database/Capabilities"
 import { CurrentTransaction } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import type { Link } from "@envoyos/protocol/Agent"
 import { Forbidden, FreshSignInRequired, Invalid } from "@envoyos/sdk/Errors"
@@ -18,7 +19,17 @@ import { Effect, Schema } from "effect"
 
 import { Conflict, type Installation, record } from "./Registry.ts"
 import { appLinks, installations } from "./Schema.ts"
-import { contract, displayName, installed, key, offers, provided, providers, type Target } from "./Uses.ts"
+import {
+  capabilities,
+  contract,
+  displayName,
+  installed,
+  key,
+  offers,
+  provided,
+  providers,
+  type Target
+} from "./Uses.ts"
 
 /**
  * A link row as stored.
@@ -29,13 +40,14 @@ import { contract, displayName, installed, key, offers, provided, providers, typ
 export type AppLink = typeof appLinks.$inferSelect
 
 /**
- * Where a link stands for its caller now. `unavailable` is a granted link whose provider is not running, comes from
- * another publisher, or no longer offers the same contract.
+ * Where a link stands for its caller now. `blocked` is a granted link the runtime refuses because the `apps` kill
+ * switch blocks either app or the caller no longer holds the link's capability. `unavailable` is a granted link whose
+ * provider is not running, comes from another publisher, or no longer offers the same contract.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type Status = "granted" | "pending" | "revoked" | "unavailable"
+export type Status = "granted" | "pending" | "revoked" | "blocked" | "unavailable"
 
 const describe = (link: Target) =>
   link.provider + " " + link.kind + " " + link.name + (link.version ? " v" + link.version : "")
@@ -73,9 +85,11 @@ const matches = (row: AppLink, provider: Installation | undefined) =>
 
 /**
  * Applies an activated plan's links. For the activated app as a caller, its links become exactly `links`: a link the
- * plan drops is revoked, a new or pending link is granted when its provider is installed and offers it, and pending
- * otherwise. For the app as a provider, each pending request in `confirmations` is granted. Every grant pins the
- * provider's publisher and contract, bumps the row's revision and writes a `link.grant` history row to the caller.
+ * plan drops is revoked, a new, pending or revoked link is granted when its provider is installed and offers it, and
+ * pending otherwise. A granted link that no longer matches its provider, such as one now from another publisher, goes
+ * back to pending rather than re-pinning, so the owner confirms it. For the app as a provider, each pending request in
+ * `confirmations` is granted. Every grant pins the provider's publisher and contract, bumps the row's revision and
+ * writes a `link.grant` history row to the caller. Revoking a granted link writes `link.revoke`.
  * @internal
  */
 export const grant = Effect.fn("Links.grant")(function*(
@@ -95,7 +109,7 @@ export const grant = Effect.fn("Links.grant")(function*(
     if (wanted.has(key(row)) || row.state === "revoked") continue
 
     yield* change(row, { state: "revoked", revokedAt: now })
-    yield* record(next, "link.revoke", next.revision, describe(row))
+    if (row.state === "granted") yield* record(next, "link.revoke", next.revision, describe(row))
   }
 
   for (const link of links) {
@@ -114,14 +128,14 @@ export const grant = Effect.fn("Links.grant")(function*(
       continue
     }
 
-    const patch = available
+    const patch = available && row?.state !== "granted"
       ? { ...(yield* pin(provider, link)), mode }
       : { state: "pending" as const, publisher: null, contract: null, mode, revokedAt: null }
 
     if (row) yield* change(row, patch)
     else yield* tx.insert(appLinks).values({ caller: next.id, ...link, ...patch })
 
-    if (available) yield* record(next, "link.grant", next.revision, describe(link))
+    if (patch.state === "granted") yield* record(next, "link.grant", next.revision, describe(link))
   }
 
   if (!confirmations.length) return
@@ -182,13 +196,28 @@ export interface View {
 }
 
 const views = Effect.fnUntraced(function*(rows: ReadonlyArray<{ link: AppLink; caller: Installation }>) {
+  const tx = yield* CurrentTransaction
+
   const found = yield* providers([...new Set(rows.map(({ link }) => link.provider))])
+  const apps = [...new Set([...rows.map(({ caller }) => caller.id), ...[...found.values()].map((row) => row.id)])]
+  const stopped = new Set(
+    apps.length
+      ? (yield* tx.select({ app: blockedCapabilities.app }).from(blockedCapabilities).where(and(
+        eq(blockedCapabilities.capability, "apps"),
+        inArray(blockedCapabilities.app, apps)
+      ))).map((row) => row.app)
+      : []
+  )
 
   return rows.map(({ link, caller }): View => {
     const provider = found.get(link.provider)
     const operation = installed(provider) ? provided(provider.release.manifest, link) : undefined
+    const refused = stopped.has(caller.id) || (provider !== undefined && stopped.has(provider.id)) ||
+      !caller.grants.includes(capabilities[link.kind])
     const status: Status = link.state !== "granted"
       ? link.state
+      : refused
+      ? "blocked"
       : matches(link, provider) && provider && running(provider)
       ? "granted"
       : "unavailable"

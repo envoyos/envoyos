@@ -60,7 +60,9 @@ export class Link extends Schema.Opaque<Link>()(Schema.Struct({
 /**
  * One use the release declares, as the review shows it. `selected` uses are part of the plan. `available` means the
  * provider is installed and offers it, so applying grants it at once. Otherwise it waits as a pending request until
- * the owner confirms it in the provider's review.
+ * the owner confirms it in the provider's review. `publisher` is the installed provider's publisher fingerprint.
+ * `previousPublisher` is set when the caller's grant pins another publisher: applying leaves that grant pending until
+ * the owner confirms it.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -72,6 +74,8 @@ export class ReviewedUse extends Schema.Opaque<ReviewedUse>()(Schema.Struct({
   required: Schema.Boolean,
   selected: Schema.Boolean,
   available: Schema.Boolean,
+  publisher: Schema.optionalKey(digest),
+  previousPublisher: Schema.optionalKey(digest),
   title: Schema.optionalKey(Schema.String),
   risk: Schema.optionalKey(risk),
   approval: Schema.optionalKey(Schema.Literal("always"))
@@ -79,7 +83,8 @@ export class ReviewedUse extends Schema.Opaque<ReviewedUse>()(Schema.Struct({
 
 /**
  * A pending link from an installed caller to the application under review. `confirmable` means this release offers
- * it, so the owner may confirm it here.
+ * it, so the owner may confirm it here. `callerPublisher` is the caller's publisher fingerprint, and `approval` says
+ * the operation asks the owner on every call.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -88,13 +93,15 @@ export class LinkRequest extends Schema.Opaque<LinkRequest>()(Schema.Struct({
   id,
   caller: applicationId,
   callerName: Schema.String,
+  callerPublisher: digest,
   kind: LinkKind,
   name: Link.fields.name,
   version: Link.fields.version,
   purpose,
   confirmable: Schema.Boolean,
   title: Schema.optionalKey(Schema.String),
-  risk: Schema.optionalKey(risk)
+  risk: Schema.optionalKey(risk),
+  approval: Schema.optionalKey(Schema.Literal("always"))
 })) {}
 
 /**

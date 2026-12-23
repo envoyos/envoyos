@@ -5,6 +5,7 @@
 import { assert, describe, layer } from "@effect/vitest"
 import { confirm, current, forCaller, revoke, setMode } from "@envoyos/applications/Links"
 import { history } from "@envoyos/applications/Schema"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { CurrentActor } from "@envoyos/identity/Contract"
 import { make } from "@envoyos/sdk/Jobs"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -62,29 +63,42 @@ const notes = (
   }, ["jobs.run"])
 
 // Planner needs Notes' `create` v1 and may search Calendar's events.
-const planner = signer()({
-  format: 1,
-  id: "planner",
-  profile: "data",
-  name: "Planner",
-  description: "Planner",
-  version: "1.0.0",
-  surfaces: ["web", "api"],
-  uses: [
-    { app: "notes", purpose: "Save meeting notes", required: true, operations: [{ name: "create", version: 1 }] },
-    { app: "calendar", purpose: "Find meetings", required: false, search: ["event"] }
-  ],
-  capabilities: { required: ["apps.call"], optional: ["search.query"] },
-  database
-}, ["apps.call"])
+const plannerRelease = (sign: ReturnType<typeof signer>, version: string, grants = ["apps.call"]) =>
+  sign({
+    format: 1,
+    id: "planner",
+    profile: "data",
+    name: "Planner",
+    description: "Planner",
+    version,
+    surfaces: ["web", "api"],
+    uses: [
+      { app: "notes", purpose: "Save meeting notes", required: true, operations: [{ name: "create", version: 1 }] },
+      { app: "calendar", purpose: "Find meetings", required: false, search: ["event"] }
+    ],
+    capabilities: { required: ["apps.call"], optional: ["search.query"] },
+    database
+  }, grants)
+
+const planner = plannerRelease(signer(), "1.0.0")
 
 const createLink = { provider: "notes", kind: "operation", name: "create", version: 1 } as const
+const searchLink = { provider: "calendar", kind: "search", name: "event", version: 0 } as const
 
 const reviewed = Schema.decodeUnknownEffect(Schema.Struct({
   hash: Schema.String,
+  uses: Schema.Array(Schema.Struct({
+    name: Schema.String,
+    mode: Schema.String,
+    selected: Schema.Boolean,
+    publisher: Schema.optionalKey(Schema.String),
+    previousPublisher: Schema.optionalKey(Schema.String)
+  })),
   requests: Schema.Array(Schema.Struct({ id: Schema.String, confirmable: Schema.Boolean })),
   warnings: Schema.Array(Schema.String)
 }))
+
+const installed = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("App links", (it) => {
   describe("review", () => {
@@ -192,6 +206,86 @@ layer(Postgres.layer, { timeout: "90 seconds" })("App links", (it) => {
       })))
   })
 
+  describe("caller updates", () => {
+    // Planner holds a granted `create` and a pending optional Calendar search, then is updated with no link choices.
+    const linked = Effect.gen(function*() {
+      const context = yield* deployment
+      const sign = signer()
+      const grants = ["apps.call", "search.query"]
+      yield* context.install(notes(signer(), "1.0.0"))
+      const caller = yield* context.install({
+        ...plannerRelease(sign, "1.0.0", grants),
+        links: [{ ...createLink, mode: "allow" }, { ...searchLink, mode: "allow" }]
+      })
+      const update = (version: string) => plannerRelease(sign, version, grants)
+      const links = Effect.map(
+        context.transaction(forCaller(caller.id)),
+        (rows) => rows.map(({ name, mode, status }) => ({ name, mode, status }))
+      )
+
+      return { ...context, caller, update, links }
+    })
+
+    it.effect("keep the owner's ask mode and optional links", () =>
+      inRuntime(Effect.gen(function*() {
+        const { transaction, install, caller, update, links } = yield* linked
+        const create = (yield* transaction(forCaller(caller.id))).find((row) => row.name === "create")
+        if (!create) return yield* Effect.die("Planner holds no create link")
+        yield* transaction(setMode(caller.id, create.id, "ask", create.revision))
+
+        yield* install(update("1.0.1"))
+        assert.deepStrictEqual(yield* links, [
+          { name: "event", mode: "allow", status: "pending" },
+          { name: "create", mode: "ask", status: "granted" }
+        ])
+      })))
+
+    it.effect("keep a required link the owner revoked, and record no revoke for a dropped pending link", () =>
+      inRuntime(Effect.gen(function*() {
+        const { transaction, install, db, caller, update, links } = yield* linked
+        const create = (yield* transaction(forCaller(caller.id))).find((row) => row.name === "create")
+        if (!create) return yield* Effect.die("Planner holds no create link")
+        yield* transaction(revoke(caller.id, create.id, create.revision))
+
+        yield* install(update("1.0.1"))
+        assert.deepStrictEqual((yield* links).find((row) => row.name === "create"), {
+          name: "create",
+          mode: "allow",
+          status: "revoked"
+        })
+
+        yield* install({ ...update("1.0.2"), links: [] })
+        const audit = yield* db.select({ reason: history.reason }).from(history).where(
+          and(eq(history.installation, caller.id), eq(history.action, "link.revoke"))
+        )
+        assert.deepStrictEqual(audit, [{ reason: "notes operation create v1" }])
+      })))
+
+    it.effect("leave a grant pending for the owner when its provider now comes from another publisher", () =>
+      inRuntime(Effect.gen(function*() {
+        const { run, install, transaction, caller, update, links } = yield* linked
+        const original = yield* run({ action: "doctor", slug: "notes" }).pipe(Effect.flatMap(installed))
+        yield* run({ action: "disable", slug: "notes", revision: 1 })
+        yield* run({ action: "remove", slug: "notes", revision: 2 })
+        yield* run({ action: "purge", slug: "notes", id: original.id, revision: 3 })
+        yield* install(notes(signer(), "1.0.0"))
+
+        const { uses } = yield* run({ action: "plan", ...update("1.0.1") }).pipe(Effect.flatMap(reviewed))
+        const create = uses.find((use) => use.name === "create")
+        assert.isDefined(create?.publisher)
+        assert.isDefined(create?.previousPublisher)
+        assert.notStrictEqual(create?.publisher, create?.previousPublisher)
+
+        yield* install(update("1.0.1"))
+        assert.deepStrictEqual((yield* links).find((row) => row.name === "create"), {
+          name: "create",
+          mode: "allow",
+          status: "pending"
+        })
+        assert.isUndefined(yield* transaction(current(caller.id, createLink)))
+      })))
+  })
+
   describe("owner changes", () => {
     const linked = Effect.gen(function*() {
       const context = yield* deployment
@@ -218,6 +312,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("App links", (it) => {
         assert.deepStrictEqual(audit, [{ reason: "notes operation create v1" }])
 
         yield* transaction(revoke(caller.id, link.id, link.revision)).pipe(expectFailure({ _tag: "Conflict" }))
+      })))
+
+    it.effect("show a link the apps kill switch refuses as blocked", () =>
+      inRuntime(Effect.gen(function*() {
+        const { db, transaction, run, caller } = yield* linked
+        const provider = yield* run({ action: "doctor", slug: "notes" }).pipe(Effect.flatMap(installed))
+        yield* db.insert(blockedCapabilities).values({ app: provider.id, capability: "apps" })
+
+        assert.strictEqual((yield* transaction(forCaller(caller.id)))[0]?.status, "blocked")
       })))
 
     it.effect("end with the caller's uninstall and outlast the provider's", () =>

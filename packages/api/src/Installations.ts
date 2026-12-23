@@ -162,8 +162,9 @@ export const LinkDeliveries = Schema.Struct({
 })
 
 /**
- * One grant between two installed apps, from either side. `status` is `unavailable` for a granted link whose provider
- * is not running, comes from another publisher or changed the operation's contract. `title`, `risk` and `approval`
+ * One grant between two installed apps, from either side. `status` is `blocked` for a granted link the runtime
+ * refuses because the `apps` kill switch blocks either app or the caller lost the link's capability, and `unavailable`
+ * for a granted link whose provider is not running, comes from another publisher or changed the operation's contract. `title`, `risk` and `approval`
  * describe an operation the provider offers now. `deliveries` comes with each event subscription the app holds.
  * Times are Unix milliseconds.
  * @stability unstable
@@ -178,7 +179,7 @@ export class AppLink extends Schema.Opaque<AppLink>()(Schema.Struct({
   name: Schema.String,
   version: revision,
   mode: LinkMode,
-  status: Schema.Literals(["granted", "pending", "revoked", "unavailable"]),
+  status: Schema.Literals(["granted", "pending", "revoked", "blocked", "unavailable"]),
   revision,
   purpose: Schema.String,
   grantedAt: Schema.NullOr(Schema.Int),

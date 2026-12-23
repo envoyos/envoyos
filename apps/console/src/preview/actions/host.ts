@@ -110,6 +110,7 @@ const reviewOf = (
       id: link.id,
       caller: link.caller.slug,
       callerName: link.caller.name,
+      callerPublisher: publisherDigest,
       kind: link.kind,
       name: link.name,
       version: link.version,

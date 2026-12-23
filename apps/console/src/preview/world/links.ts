@@ -9,7 +9,7 @@ import type { Link, ReviewedUse } from "@envoyos/protocol/Agent"
 
 import { previewId } from "../ids.ts"
 import type { Run } from "./execution.ts"
-import { catalogApps } from "./host.ts"
+import { catalogApps, publisherDigest } from "./host.ts"
 
 type Row = typeof AppLink.Type
 
@@ -137,6 +137,7 @@ export const reviewedUses = (
     providerName: providerName(use.provider, installed),
     selected: use.required || picked.has(key(use)),
     available: installed.some((app) => app.slug === use.provider && app.status === "active"),
+    ...installed.some((app) => app.slug === use.provider) && { publisher: publisherDigest },
     mode: picked.get(key(use))?.mode ?? "allow"
   }))
 }

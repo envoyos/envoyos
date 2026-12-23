@@ -25,6 +25,7 @@ const statuses: Record<Link["status"], readonly [label: string, kind: StatusKind
   granted: ["Allowed", "success"],
   pending: ["Pending", "waiting"],
   revoked: ["Revoked", "canceled"],
+  blocked: ["Blocked", "failed"],
   unavailable: ["Unavailable", "neutral"]
 }
 
@@ -77,6 +78,11 @@ function Row({ installation, link, side }: { installation: InstallationId; link:
           {link.provider.installed
             ? link.provider.name + " is not running, or its publisher or contract changed."
             : link.provider.name + " is not installed."}
+        </p>
+      )}
+      {link.status === "blocked" && (
+        <p className="text-xs text-fg-muted">
+          Apps are turned off for one of these apps, or {link.caller.name} no longer has this permission.
         </p>
       )}
       {link.status === "pending" && !link.provider.installed && (

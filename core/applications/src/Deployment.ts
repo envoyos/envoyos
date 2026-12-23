@@ -18,7 +18,7 @@ import { forget, grant } from "./Links.ts"
 import { change, Conflict, type Installation, record, validGrants, visible } from "./Registry.ts"
 import { fingerprint, reservedNames, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
-import { review, select } from "./Uses.ts"
+import { carry, review, select } from "./Uses.ts"
 
 const id = InstallationId
 const secret = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_.-]{32,256}$/))
@@ -114,7 +114,10 @@ const propose = Effect.fn("Deployment.plan")(
       if (taken) return yield* new Conflict()
     }
 
-    const links = yield* select(release.manifest, grants, input.links ?? [])
+    // An update with no link choices keeps the owner's decisions rather than resetting them to the manifest defaults.
+    const links = input.links === undefined && previous
+      ? yield* carry(previous.id, release.manifest, grants)
+      : yield* select(release.manifest, grants, input.links ?? [])
     const confirm = [...input.confirm ?? []].sort()
     const reviewed = yield* review({ installation, manifest: release.manifest, publisher, links, confirm })
 

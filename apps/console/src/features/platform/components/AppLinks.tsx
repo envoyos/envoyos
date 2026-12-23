@@ -82,7 +82,8 @@ function Row({ installation, link, side }: { installation: InstallationId; link:
       )}
       {link.status === "blocked" && (
         <p className="text-xs text-fg-muted">
-          Apps are turned off for one of these apps, or {link.caller.name} no longer has this permission.
+          Calls between apps are turned off for {link.caller.name} or {link.provider.name}, or {link.caller.name}{" "}
+          lost the permission this needs. Check Application access and Permissions in each app’s Settings tab.
         </p>
       )}
       {link.status === "pending" && !link.provider.installed && (

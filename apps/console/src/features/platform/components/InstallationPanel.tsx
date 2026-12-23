@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Change, type Installed, Simulation } from "@envoyos/api/Installations"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -28,6 +29,9 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { changeInstallation, simulateAccess } from "../atoms/installations.ts"
+import { appLinksAtom } from "../atoms/links.ts"
+import { stoppedLinks } from "../model/links.ts"
+import { linkLabel } from "./AppLinks.tsx"
 import { GuestInvite } from "./GuestInvite.tsx"
 
 const decodeSimulation = Schema.decodeOption(Simulation)
@@ -190,6 +194,7 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
                   <span>{change.grants.includes(item) ? "Allow" : "Revoke"}</span>
                 </div>
               ))}
+            {change.action === "grants" && <StoppedLinks app={app} grants={change.grants} />}
             {change.action === "enable" && (
               <p className="wrap-anywhere">
                 <span className="block font-medium">Permissions</span>
@@ -217,6 +222,22 @@ function ChangeReview({ app, change, close }: { app: App; change: Edit; close: (
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// Removing a grant such as `apps.call` stops every allowed link that needs it, which the grant list alone hides.
+function StoppedLinks({ app, grants }: { app: App; grants: ReadonlyArray<string> }) {
+  const links = useAtomValue(appLinksAtom(app.id))
+  const stopped = AsyncResult.isSuccess(links) ? stoppedLinks(links.value.uses, grants) : []
+  if (!stopped.length) return null
+
+  return (
+    <div role="note" className="grid gap-1 rounded-md border border-warning-fg/25 bg-warning-fg/5 p-3 text-xs">
+      <p className="font-medium">These connections stop working</p>
+      <ul className="grid gap-0.5">
+        {stopped.map((link) => <li key={link.id}>{linkLabel(link)} from {link.provider.name}</li>)}
+      </ul>
+    </div>
   )
 }
 

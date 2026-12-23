@@ -7,6 +7,7 @@
 import type { AppLink, Installed } from "@envoyos/api/Installations"
 import type { Link, ReviewedUse } from "@envoyos/protocol/Agent"
 
+import { linkGrants } from "../../features/platform/model/links.ts"
 import { previewId } from "../ids.ts"
 import type { Run } from "./execution.ts"
 import { catalogApps, publisherDigest } from "./host.ts"
@@ -140,15 +141,6 @@ export const reviewedUses = (
     ...installed.some((app) => app.slug === use.provider) && { publisher: publisherDigest },
     mode: picked.get(key(use))?.mode ?? "allow"
   }))
-}
-
-// The grant a caller needs for each kind of link, as Core's `Uses.capabilities` names it.
-const linkGrants: Record<Row["kind"], string> = {
-  operation: "apps.call",
-  events: "events.subscribe",
-  search: "search.query",
-  references: "references.resolve",
-  files: "storage.objects.write"
 }
 
 /**

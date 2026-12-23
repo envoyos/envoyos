@@ -1,27 +1,44 @@
-# Read cache
+# @envoyos/cache
 
-The server reuses recent settings and search results to reduce database work. Each process keeps up to 512 settings entries for one minute and 128 search entries for 15 seconds.
+Private. A per-process read cache for the server, with an optional Valkey or Redis second level. Settings, search and reference resolution use it to avoid repeated database work. Server only.
 
-## Cache a settings read
+## Modules
 
-Pass a key, the result schema and the load effect to the cache. For example, a timezone lookup could use this key when `audience` identifies the owner and device and `revision` covers the applicable settings.
+- [ReadCache.ts](src/ReadCache.ts): the `ReadCache` service and `ReadCache.layer`. `read(key, schema, load)` returns a cached value or runs `load` once for all concurrent callers of the same key. `stats` reports hits, misses, waits and errors.
+- [CacheConfig.ts](src/CacheConfig.ts): `cacheConfig` reads the provider and namespace. `connectValkey` reads the Valkey settings and loads the client. Import the client only through `connectValkey`, so a memory-only process never loads Node Redis.
+- [Valkey.ts](src/Valkey.ts): the remote connection. It connects in the background and retries from 1 second up to every 30 seconds. Until it connects, commands fail with `CacheUnavailable`. Each command times out after 150 ms. A failed remote read falls through to `load`, and a failed remote write is skipped.
 
-```ts
-const key = { operation: "settings", app: "alpha", audience, revision, args: ["timezone"] } as const
+## Operations
+
+Each operation has its own bounded local cache:
+
+| Operation             | Entries | Lifetime |
+| --------------------- | ------- | -------- |
+| `settings`            | 512     | 60 s     |
+| `search`              | 128     | 15 s     |
+| `references`          | 256     | 15 s     |
+| `search.query-vector` | 256     | 10 min   |
+
+## Keys
+
+A key is `{ operation, app, audience, revision, args }`. `args` holds strings, numbers, booleans and `null`.
+
+Nothing clears an entry before it expires. Put every dependency of the result in `audience` or `revision`, and change the revision when the effective value changes. Check the caller's access before the read, not inside the cached value.
+
+A remote hit is decoded with the caller's schema. A value that fails to encode with the schema is returned but never stored.
+
+## Configuration
+
+- `CACHE_PROVIDER`: `memory` (default), `valkey` or `redis`.
+- `CACHE_ENV`: the key namespace, `development` by default.
+- `VALKEY_HOST` (default `127.0.0.1`), `VALKEY_PORT` (default `6379`), and `VALKEY_PASSWORD` or `VALKEY_PASSWORD_FILE`. The file wins when both are set.
+
+Metrics: `platform_cache_requests_total`, `platform_cache_hit_percent` and `platform_cache_remote_connected`.
+
+## Test
+
+```sh
+pnpm vitest run apps/server/test/unit/Cache.test.ts
 ```
 
-`args` is a list of strings, numbers, booleans and `null`. Resolve the caller's access first.
-
-Nothing clears an entry before it expires. Put every dependency of the result in `audience` or `revision`, and change the revision when the effective value changes. A write then misses in every process.
-
-## Where to make changes
-
-[ReadCache.ts](src/ReadCache.ts) caches settings and search reads. Concurrent requests for one key share the load. The key includes the application, audience, revision, and request arguments. Each process keeps the decoded value. Valkey keeps the JSON encoding, and a remote hit is checked against the caller's schema.
-
-When a read depends on a permission or preference, include that dependency in its audience or revision. [Valkey.ts](src/Valkey.ts) owns the optional remote connection. It retries a failed connection in the background, from 1 second up to every 30 seconds. Until it connects, commands fail with `CacheUnavailable` and reads fall back to the database. The `platform_cache_remote_connected` gauge reads 1 once the connection is open. [CacheConfig.ts](src/CacheConfig.ts) reads the provider and loads `Valkey.ts` through `connectValkey` only when a remote provider is configured. Import the client from there, never `Valkey.ts` directly, so a memory-only process never loads Node Redis.
-
-## Check the result
-
-Repeat a read before it expires. The second request should hit the cache. Run two concurrent reads for a fresh key and check that only one load runs. Change the revision and verify that the loader runs again.
-
-See the [behavior checks](../../apps/server/test/unit/Cache.test.ts).
+`@envoyos/settings`, `@envoyos/search` and the server's reference resolver read through `ReadCache`. The server's rate limiter and live transport reuse `connectValkey` for their own commands and publish and subscribe.

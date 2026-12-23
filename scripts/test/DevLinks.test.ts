@@ -39,7 +39,7 @@ const provider = {
   profile: "background",
   surfaces: ["web", "api", "worker"],
   capabilities: { required: ["jobs.run", "events.publish"], optional: [] },
-  resources: [{ name: "note", label: "Note", resolve: true }],
+  resources: [{ name: "note", label: "Note", resolve: 1 }],
   events: [{ name: "note.updated", version: 1, resource: "note", fields: ["title"] }],
   jobs: [create.job],
   provides: [create.provided]

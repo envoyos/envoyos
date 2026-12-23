@@ -40,11 +40,13 @@ type Mode =
 
 const journalApp = Application.make({
   id: "journal",
+  profile: "data",
   name: "Journal",
   description: "Private journal",
   version: "1.0.0",
-  surfaces: ["web"],
-  capabilities: { required: [], optional: ["ai.generate", "intelligence.use", "notifications.send", "telemetry.emit"] }
+  surfaces: ["web", "api"],
+  capabilities: { required: [], optional: ["ai.generate", "intelligence.use", "notifications.send", "telemetry.emit"] },
+  database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
 })
 
 const origin = "https://journal.example.org"
@@ -452,6 +454,7 @@ it.effect("drops cached decisions on a pushed revocation and ends streams whose 
   Effect.gen(function*() {
     const app = Application.make({
       id: "journal",
+      profile: "data",
       name: "Journal",
       description: "Private journal",
       version: "1.0.0",
@@ -566,11 +569,13 @@ it.effect("reports observed timings from a background buffer without waiting for
   Effect.gen(function*() {
     const app = Application.make({
       id: "journal",
+      profile: "data",
       name: "Journal",
       description: "Private journal",
       version: "1.0.0",
-      surfaces: ["web"],
-      capabilities: { required: [], optional: ["telemetry.emit"] }
+      surfaces: ["web", "api"],
+      capabilities: { required: [], optional: ["telemetry.emit"] },
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
     })
     const origin = "https://journal.example.org"
     const issuer = "https://api.example.org"

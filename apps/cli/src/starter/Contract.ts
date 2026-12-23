@@ -115,7 +115,7 @@ export const generate = Effect.fn("Contract.generate")(function*(manifest: Manif
       }
     }
 
-    entries.push({ operation, prefix, digest: yield* contractDigest(job, operation.risk) })
+    entries.push({ operation, prefix, digest: yield* contractDigest(job, operation) })
   }
 
   const { declarations, imports } = module.finalize()

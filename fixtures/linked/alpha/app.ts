@@ -24,7 +24,7 @@ export const application = Application.make({
   surfaces: ["web", "api", "worker"],
   capabilities: { required: ["jobs.run", "events.publish", "search.index", "links.read"], optional: [] },
   database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
-  resources: [{ name: "note", label: "Note", resolve: true }],
+  resources: [{ name: "note", label: "Note", resolve: 1 }],
   events: [{ name: "note.updated", version: 1, resource: "note", fields: ["title"] }],
   jobs: [createNote.job, getNote.job, captureNote.job],
   provides: [createNote.provided, getNote.provided, captureNote.provided],

@@ -33,10 +33,12 @@ layer(NodeServices.layer)("AppSettings", (it) => {
       const manifest = {
         format: 1,
         id: "tide",
+        profile: "data",
         name: "Tide",
         description: "Settings fixture",
         version: "1.0.0-test",
         surfaces: ["web", "api"],
+        database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
         capabilities: { required: [], optional: [] },
         settings
       } as const

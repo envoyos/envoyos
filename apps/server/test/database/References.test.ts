@@ -37,7 +37,7 @@ const app = (id: string, uses?: ReadonlyArray<unknown>) =>
     description: id,
     version: "1.0.0",
     surfaces: ["web", "api"],
-    resources: [{ name: id === "notes" ? "note" : "plan", label: "Record", resolve: true }],
+    resources: [{ name: id === "notes" ? "note" : "plan", label: "Record", resolve: 1 }],
     ...(uses ? { uses } : {}),
     capabilities: { required: ["records.read", ...uses ? ["references.resolve"] : []], optional: [] },
     database,

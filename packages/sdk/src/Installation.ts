@@ -106,7 +106,7 @@ export const BrowserSession = Schema.Struct({
 })
 
 /**
- * Domain separation for decision proofs. Document proofs use `envoyos:document:1:`.
+ * Domain separation for decision proofs. Document proofs use `documentTags` from `@envoyos/sdk/Sharing`.
  * @stability unstable
  * @category constants
  * @since 0.0.1

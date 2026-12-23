@@ -9,7 +9,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import type { Link, LinkRequest, ReviewedUse } from "@envoyos/protocol/Agent"
 import { Invalid } from "@envoyos/sdk/Errors"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
-import { canonical, type Provided, type Use } from "@envoyos/sdk/Operations"
+import { contractText, type Provided, type Use } from "@envoyos/sdk/Operations"
 import { and, asc, eq, inArray, ne } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -133,7 +133,7 @@ export const contract = (manifest: Manifest, link: Target): string | null => {
   if (!operation || !job) return null
 
   // The same bytes `contractDigest` hashes, without its Digest service, since Core hashes synchronously.
-  return sha256Hex(canonical([job.input, job.output, operation.risk]))
+  return sha256Hex(contractText(job, operation))
 }
 
 /**

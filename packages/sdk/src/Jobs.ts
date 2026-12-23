@@ -92,19 +92,105 @@ export const Declaration = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const Declarations = Schema.Array(Declaration).check(Schema.isMaxLength(64))
+export const Declarations = Schema.Array(Declaration).check(Schema.isMaxLength(128))
 
+// Where a JSON Schema keyword keeps subschemas: its value, each entry of a map or each item of a list. Every other
+// keyword's value is data, such as `enum`, `const` or `required`, and a property named like a keyword is never one.
+const nesting = (keyword: string): "schema" | "map" | "list" | undefined => {
+  switch (keyword) {
+    case "items":
+    case "additionalProperties":
+    case "not":
+    case "if":
+    case "then":
+    case "else":
+    case "contains":
+    case "propertyNames":
+    case "unevaluatedItems":
+    case "unevaluatedProperties":
+      return "schema"
+    case "properties":
+    case "patternProperties":
+    case "$defs":
+    case "dependentSchemas":
+      return "map"
+    case "allOf":
+    case "anyOf":
+    case "oneOf":
+    case "prefixItems":
+      return "list"
+    default:
+      return undefined
+  }
+}
+
+const isObject = (value: Schema.Json): value is Schema.JsonObject =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+
+const omitKeywords = (schema: Schema.Json, keywords: ReadonlyArray<string>): Schema.Json => {
+  if (!isObject(schema)) return schema
+
+  const omit = (item: Schema.Json) => omitKeywords(item, keywords)
+
+  return Object.fromEntries(
+    Object.entries(schema).filter(([key]) => !keywords.includes(key)).map(([key, value]) => {
+      switch (nesting(key)) {
+        case "schema":
+          return [key, omit(value)]
+        case "list":
+          return [key, Array.isArray(value) ? value.map(omit) : value]
+        case "map":
+          return [
+            key,
+            isObject(value)
+              ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, omit(item)]))
+              : value
+          ]
+        default:
+          return [key, value]
+      }
+    })
+  )
+}
+
+// The JSON Schema 2020-12 meta-data vocabulary and `$comment`. They describe a contract and never decide what it
+// accepts.
+const annotations: ReadonlyArray<string> = [
+  "title",
+  "description",
+  "default",
+  "deprecated",
+  "readOnly",
+  "writeOnly",
+  "examples",
+  "$comment"
+]
+
+/**
+ * A job contract without its annotations: titles, descriptions, defaults, examples and the other JSON Schema
+ * meta-data keywords. Two contracts that accept the same values but are documented differently are equal here.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const withoutAnnotations = (schema: Schema.JsonObject): Schema.JsonObject =>
+  omitKeywords(schema, annotations) as Schema.JsonObject
+
+// Core checks a job's input and output, and never runs a publisher's regular expression, so a contract carries no
+// `pattern`. Every other check stays.
 const document = (schema: Schema.Top) => {
   const { schema: root, definitions } = Schema.toJsonSchemaDocument(schema)
 
-  return Schema.decodeUnknownSync(Schema.JsonObject)({
+  return Schema.decodeUnknownSync(Schema.JsonObject)(omitKeywords({
     ...root,
     ...(Object.keys(definitions).length ? { $defs: definitions } : {})
-  })
+  } as Schema.Json, ["pattern"]))
 }
 
 /**
- * Convert Effect schemas to draft 2020-12 contracts before signing a release.
+ * Convert Effect schemas to draft 2020-12 contracts before signing a release. The contracts keep every check but
+ * `pattern`: Core never evaluates an application's regular expressions, so a branded ID such as `Uuid` keeps its type,
+ * `format` and length bounds in the job contract, and the job's own Effect schema checks the rest.
  * @stability unstable
  * @category constructors
  * @since 0.0.1

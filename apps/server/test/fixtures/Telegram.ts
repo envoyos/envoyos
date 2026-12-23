@@ -35,6 +35,7 @@ export function botApp(slug: string): Installation {
       manifest: {
         format: 1,
         id: slug,
+        profile: "background",
         name: slug,
         description: "Bot test",
         version: "1.0.0",

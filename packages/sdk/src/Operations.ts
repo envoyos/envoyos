@@ -9,10 +9,11 @@
 import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { Digest } from "effect/crypto"
 
+import { canonical } from "./Canonical.ts"
 import { capability } from "./Capability.ts"
 import { Publication } from "./Events.ts"
-import { applicationId, displayName, operationName, OperationVersion, RunId } from "./Identifiers.ts"
-import { type Declaration, make as job } from "./Jobs.ts"
+import { applicationId, displayName, operationName, OperationVersion, RunId, Uuid } from "./Identifiers.ts"
+import { type Declaration, make as job, withoutAnnotations } from "./Jobs.ts"
 import { resourceName } from "./Resource.ts"
 
 type Job = typeof Declaration.Type
@@ -20,7 +21,12 @@ type Job = typeof Declaration.Type
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
 
 const distinct = <A>(key: (item: A) => string, message: string) =>
-  Schema.makeFilter((items: ReadonlyArray<A>) => new Set(items.map(key)).size === items.length || message)
+  Schema.makeFilter((items: ReadonlyArray<A>) => {
+    const keys = items.map(key)
+    const index = keys.findIndex((item, at) => keys.indexOf(item) !== at)
+
+    return index < 0 || { path: [index], issue: message + ": " + keys[index] }
+  })
 
 const versioned = (item: { readonly name: string; readonly version: number }) => item.name + "@" + item.version
 
@@ -149,8 +155,7 @@ export const Uses = Schema.Array(Use).check(
  * @since 0.0.1
  */
 export const EventDelivery = Schema.Struct({
-  // Core checks a job contract without patterns, and `Uuid` is one, so the job's own schema checks only the length.
-  event: Schema.String.check(Schema.isMinLength(36), Schema.isMaxLength(36)),
+  event: Uuid,
   app: applicationId,
   topic: Publication.fields.name,
   version,
@@ -299,37 +304,48 @@ export const AppCallReply = Schema.Struct({
  */
 export type AppCallReply = typeof AppCallReply.Type
 
-const sorted = (value: Schema.Json): Schema.Json => {
-  if (Array.isArray(value)) return value.map(sorted)
-  if (value === null || typeof value !== "object") return value
-
-  const entries = Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
-
-  return Object.fromEntries(entries.map(([key, item]) => [key, sorted(item)]))
-}
+/**
+ * The tag the contract digest hashes first. A change to what the digest covers changes the tag, never the meaning of
+ * this one.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const contractTag = "envoyos:contract:1:"
 
 /**
- * Canonical JSON: object keys sorted recursively by UTF-16 code unit, no whitespace and arrays kept in order.
+ * The text `contractDigest` hashes: `contractTag`, then the canonical JSON of
+ * `[input, output, risk, approval]`. The job schemas lose their annotations first, so a title, description or
+ * example edit keeps the contract, and `approval` is `null` unless the operation asks the owner every time.
  * @stability unstable
  * @category encoding
  * @since 0.0.1
  */
-export const canonical = (value: Schema.Json): string => JSON.stringify(sorted(value))
+export const contractText = (
+  job: Pick<Job, "input" | "output">,
+  operation: Pick<Provided, "risk" | "approval">
+): string =>
+  contractTag + canonical([
+    withoutAnnotations(job.input),
+    withoutAnnotations(job.output),
+    operation.risk,
+    operation.approval ?? null
+  ])
 
 /**
- * The lowercase hex SHA-256 of the canonical JSON of `[job.input, job.output, risk]`. Core refuses a provider update
- * that changes this digest for a `(name, version)` it already published.
+ * The lowercase hex SHA-256 of `contractText`. A grant pins this digest, and Core refuses a provider update that
+ * changes it for a `(name, version)` it already published.
  * @stability unstable
  * @category encoding
  * @since 0.0.1
  */
 export const contractDigest = Effect.fnUntraced(function*(
   job: Pick<Job, "input" | "output">,
-  risk: Provided["risk"]
+  operation: Pick<Provided, "risk" | "approval">
 ) {
   const digest = yield* Digest.Digest
 
-  return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(canonical([job.input, job.output, risk])))
+  return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(contractText(job, operation)))
 })
 
 const delivery = (app: string, topic: string, version: number) => ({
@@ -342,12 +358,18 @@ const delivery = (app: string, topic: string, version: number) => ({
   occurred: 0
 })
 
-const accepts = (schema: Schema.JsonObject, value: unknown) =>
+/**
+ * Whether a job contract accepts `value`. Core checks job inputs the same way.
+ * @internal
+ */
+export const accepts = (schema: Schema.JsonObject, value: unknown) =>
   Schema.is(SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(schema)))(value)
 
+const at = (path: ReadonlyArray<PropertyKey>, issue: string): Schema.FilterIssue => ({ path, issue })
+
 /**
- * The first rule `provides` and `uses` break in a manifest, or `undefined`. `capabilities` lists every required and
- * optional capability.
+ * The first rule `provides` and `uses` break in a manifest, at its path, or `undefined`. `capabilities` lists every
+ * required and optional capability.
  * @internal
  */
 export const violation = (manifest: {
@@ -358,59 +380,73 @@ export const violation = (manifest: {
   readonly resources?: ReadonlyArray<{ readonly name: string }> | undefined
   readonly provides?: ReadonlyArray<Provided> | undefined
   readonly uses?: ReadonlyArray<Use> | undefined
-}): string | undefined => {
+}): Schema.FilterIssue | undefined => {
   const { id, profile, capabilities, jobs, resources, provides, uses } = manifest
-  const missing = (grant: string) => capabilities.includes(grant) ? undefined : "Missing capability " + grant
+  const missing = (path: ReadonlyArray<PropertyKey>, grant: string) =>
+    capabilities.includes(grant) ? undefined : at(path, "Declare the capability " + grant)
 
   if (provides?.length) {
-    if (profile !== "background") return "Choose the background profile to provide operations"
+    if (profile !== "background") return at(["provides"], "Choose the background profile to provide operations")
 
-    const denied = missing("jobs.run")
+    const denied = missing(["provides"], "jobs.run")
     if (denied) return denied
   }
 
-  for (const operation of provides ?? []) {
+  for (const [index, operation] of (provides ?? []).entries()) {
+    const path = ["provides", index]
+    const label = operation.name + "@" + operation.version
     const definition = jobs?.find((item) => item.name === operation.job)
 
     if (!definition || definition.intervalMinutes || definition.recurring) {
-      return "Provide " + operation.name + " through an on-demand job"
+      return at([...path, "job"], "Provide " + label + " through an on-demand job")
     }
     if (definition.input.type !== "object" || definition.output.type !== "object") {
-      return "Provided operations require object input and output"
+      return at([...path, "job"], "Provide " + label + " through a job with object input and output")
     }
-    if (operation.audiences.includes("mcp") && missing("mcp.tools")) return missing("mcp.tools")
+    // Agents reach a provider through the caller's operation links, which only an `apps` offer creates.
+    if (operation.audiences.includes("agents") && !operation.audiences.includes("apps")) {
+      return at(
+        [...path, "audiences"],
+        "Offer " + operation.name + " to apps too, since agents call it through app links"
+      )
+    }
+
+    const tools = operation.audiences.includes("mcp") ? missing([...path, "audiences"], "mcp.tools") : undefined
+    if (tools) return tools
     if (operation.resource && !resources?.some((item) => item.name === operation.resource)) {
-      return "Unknown resource " + operation.resource
+      return at([...path, "resource"], "Declare the resource " + operation.resource)
     }
 
     const replacement = operation.deprecated?.replacement
     if (replacement && !provides?.some((item) => versioned(item) === versioned(replacement))) {
-      return "Unknown replacement " + versioned(replacement)
+      return at([...path, "deprecated", "replacement"], "Provide the replacement " + versioned(replacement))
     }
   }
 
-  for (const use of uses ?? []) {
-    if (use.app === id) return "An app cannot use itself"
+  for (const [index, use] of (uses ?? []).entries()) {
+    const path = ["uses", index]
+    if (use.app === id) return at([...path, "app"], "An app cannot use itself")
 
     for (
-      const [grant, section] of [
-        ["apps.call", use.operations],
-        ["events.subscribe", use.events],
-        ["search.query", use.search],
-        ["references.resolve", use.references],
-        ["storage.objects.write", use.files]
+      const [grant, key, section] of [
+        ["apps.call", "operations", use.operations],
+        ["events.subscribe", "events", use.events],
+        ["search.query", "search", use.search],
+        ["references.resolve", "references", use.references],
+        ["storage.objects.write", "files", use.files]
       ] as const
     ) {
-      if (section && missing(grant)) return missing(grant)
+      const denied = section ? missing([...path, key], grant) : undefined
+      if (denied) return denied
     }
 
-    for (const event of use.events ?? []) {
-      const definition = jobs?.find((item) => item.name === event.job)
+    for (const [event, subscription] of (use.events ?? []).entries()) {
+      const definition = jobs?.find((item) => item.name === subscription.job)
 
       if (
         !definition || definition.input.type !== "object" ||
-        !accepts(definition.input, delivery(use.app, event.topic, event.version))
-      ) return "Event job " + event.job + " must accept an event delivery"
+        !accepts(definition.input, delivery(use.app, subscription.topic, subscription.version))
+      ) return at([...path, "events", event, "job"], "Event job " + subscription.job + " must accept an event delivery")
     }
   }
 

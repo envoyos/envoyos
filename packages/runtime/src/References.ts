@@ -11,6 +11,7 @@ import {
   Resolutions,
   ResolveQuery,
   ResolveRequest,
+  resolveTags,
   type Viewer
 } from "@envoyos/sdk/References"
 import type { Reference } from "@envoyos/sdk/Resource"
@@ -55,7 +56,7 @@ export const resolver = <E, R>(
       "POST",
       "/envoyos/resolve",
       Effect.gen(function*() {
-        const raw = yield* read("envoyos:resolve:1:", queryBytes)
+        const raw = yield* read(resolveTags.query, queryBytes)
         if (Option.isNone(raw)) return missing
 
         const decoded = yield* query(raw.value).pipe(Effect.option)
@@ -73,7 +74,7 @@ export const resolver = <E, R>(
           (reference, answer) => answer ? { ...reference, found: true, ...answer } : { ...reference, found: false }
         )
 
-        return reply("envoyos:resolved:1:", JSON.stringify({ nonce, items }))
+        return reply(resolveTags.reply, JSON.stringify({ nonce, items }))
       }).pipe(
         // A failing resolver is an outage, not a set of missing records.
         Effect.tapCause((cause) =>

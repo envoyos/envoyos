@@ -42,10 +42,13 @@ it.effect("requires an unexpired grant for the exact authenticated operation", (
 it.effect("revocation stops a previously constructed operation and capability discovery", () => Effect.gen(function*() {
   const app = Application.make({
     id: "journal",
+    profile: "data",
     name: "Journal",
     version: "1.0.0",
     description: "Personal notebook",
-    capabilities: { required: ["entries.write"], optional: ["ai.generate"] }
+    surfaces: ["api"],
+    capabilities: { required: ["entries.write"], optional: ["ai.generate"] },
+    database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
   })
   const principal = { installation: "demo", actor: "owner", app: app.id }
   const grant = grantUntil(

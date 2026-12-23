@@ -38,6 +38,7 @@ it.effect("binds delivery to one installation and distinguishes retryable failur
         id: "notes",
         version: "1.0.0",
         format: 1,
+        profile: "background",
         name: "Notes",
         description: "Test",
         capabilities: { required: ["jobs.run"], optional: [] }

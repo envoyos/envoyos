@@ -29,8 +29,9 @@ it.effect("binds application authority and the image to the publisher before ins
     } as const
     const image = "ghcr.io/author/journal@sha256:" + "f".repeat(64)
     const { profile: _profile, ...missing } = manifest
-    yield* signRelease({ ...missing, surfaces: ["web"] }, image, 1, 2, key).pipe(
-      expectFailure({ _tag: "HostUsage", message: "Invalid application manifest, image digest or schema range." })
+    // A manifest without a profile cannot type-check, but a host still refuses one it reads from disk.
+    yield* signRelease({ ...missing, surfaces: ["web"] } as unknown as typeof manifest, image, 1, 2, key).pipe(
+      expectFailure({ _tag: "HostUsage", message: "Invalid application manifest." })
     )
 
     const { signed, publisher } = yield* signRelease(manifest, image, 1, 2, key)

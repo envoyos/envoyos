@@ -13,6 +13,7 @@
     "directory": "packages/sdk"
   },
   "license": "Apache-2.0",
+  "sideEffects": false,
   "type": "module",
   "exports": {
     "./Access": {
@@ -30,6 +31,11 @@
       "types": "./dist/Desktop.d.ts",
       "default": "./dist/Desktop.js"
     },
+    "./Mcp": {
+      "workspace-source": "./src/Mcp.ts",
+      "types": "./dist/Mcp.d.ts",
+      "default": "./dist/Mcp.js"
+    },
     "./Manifest": {
       "workspace-source": "./src/Manifest.ts",
       "types": "./dist/Manifest.d.ts",
@@ -39,6 +45,11 @@
       "workspace-source": "./src/Branding.ts",
       "types": "./dist/Branding.d.ts",
       "default": "./dist/Branding.js"
+    },
+    "./Canonical": {
+      "workspace-source": "./src/Canonical.ts",
+      "types": "./dist/Canonical.d.ts",
+      "default": "./dist/Canonical.js"
     },
     "./Capability": {
       "workspace-source": "./src/Capability.ts",

@@ -76,6 +76,7 @@ export const seedInstallation = Effect.fnUntraced(function*(seed: Seed = {}) {
     release: {
       manifest: {
         format: 1,
+        profile: "data",
         name,
         version: "1.0.0",
         description: "Test",

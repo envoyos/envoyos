@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { DocumentQuery, DocumentView } from "@envoyos/sdk/Sharing"
+import { DocumentQuery, documentTags, DocumentView } from "@envoyos/sdk/Sharing"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 
@@ -29,7 +29,7 @@ export const documentResolver = <E, R>(
       "POST",
       "/envoyos/document",
       Effect.gen(function*() {
-        const raw = yield* read("envoyos:document:1:", 4096)
+        const raw = yield* read(documentTags.query, 4096)
         if (Option.isNone(raw)) return missing
 
         const query = yield* decode(raw.value).pipe(Effect.option)
@@ -43,7 +43,7 @@ export const documentResolver = <E, R>(
         if (!found) return missing
         const view = yield* Schema.decodeUnknownEffect(DocumentView, { onExcessProperty: "error" })(found)
 
-        return reply("envoyos:view:1:", JSON.stringify({ nonce, view }))
+        return reply(documentTags.view, JSON.stringify({ nonce, view }))
       }).pipe(
         // A failing resolver is an outage, not a missing document.
         Effect.tapCause((cause) =>

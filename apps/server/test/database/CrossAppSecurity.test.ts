@@ -5,7 +5,6 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, layer } from "@effect/vitest"
-import * as Operations from "@envoyos/agents/Operations"
 import { execute } from "@envoyos/applications/Deployment"
 import { confirm, current, forCaller, revoke, setMode } from "@envoyos/applications/Links"
 import { active, type Installation } from "@envoyos/applications/Registry"
@@ -82,7 +81,7 @@ const crossApp = Effect.gen(function*() {
   const notes = yield* seedApp("notes", undefined, {
     grants: ["events.publish", "search.index", ...storage],
     manifest: {
-      resources: [{ name: "entry", label: "Entry", resolve: true }],
+      resources: [{ name: "entry", label: "Entry", resolve: 1 }],
       events: [{ name: topic, version: 1, resource: "entry", fields: ["title"] }]
     }
   }).pipe(Effect.flatMap(withWorker))
@@ -615,17 +614,15 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
       })))
   })
 
-  // Today a link needs the `apps` audience, so an operation offered only to agents stays pending and no agent can be
-  // granted it. This records that behaviour for the audit.
+  // Agents reach a provider through the caller's operation links, which only an `apps` offer creates.
   describe("an operation offered only to agents", () => {
-    it.effect("never grants an operation the provider offers only to agents", () =>
+    it.effect("refuses to plan a release that offers an operation only to agents", () =>
       inRuntime(Effect.gen(function*() {
-        const { install, transaction } = yield* deployment
-        yield* install(notesRelease(signer(), ["agents"]))
-        const caller = yield* install(plannerRelease)
+        const { plan } = yield* deployment
 
-        assert.deepStrictEqual((yield* transaction(forCaller(caller.id))).map((row) => row.status), ["pending"])
-        assert.deepStrictEqual(yield* transaction(Operations.offered(caller.id)), [])
+        yield* plan(notesRelease(signer(), ["agents"])).pipe(
+          expectFailure({ _tag: "ReleaseError", reason: "Incompatible" })
+        )
       })))
   })
 

@@ -98,6 +98,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
             features: ["postgres"],
             manifest: {
               id: "family",
+              profile: "data",
               name: "Family",
               description: "Family",
               version: "1.0.0",

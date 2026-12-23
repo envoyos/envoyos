@@ -56,9 +56,9 @@ const operations = [
     name: "export_all",
     version: 1,
     title: "Export notes",
-    description: "Export every note for the owner's agents.",
+    description: "Export every note from Home.",
     risk: "read",
-    audiences: ["agents"],
+    audiences: ["home"],
     input: Schema.Struct({ since: Schema.optionalKey(Schema.Int) }),
     output: Schema.Struct({ count: Schema.Int }),
     job: job("note.export")

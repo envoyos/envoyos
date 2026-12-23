@@ -44,6 +44,7 @@ const installNotes = Effect.fnUntraced(function*(scenario: Scenario) {
       features: ["postgres"],
       manifest: {
         id: "notes",
+        profile: "background",
         name: "Notes",
         description: "Notes",
         version: "1.0.0",

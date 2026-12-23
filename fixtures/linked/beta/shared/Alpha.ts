@@ -5,21 +5,18 @@
  * @since 0.0.1
  */
 import type { Contract } from "@envoyos/sdk/Contracts"
-import { canonical, type Provided } from "@envoyos/sdk/Operations"
+import { contractText, type Provided } from "@envoyos/sdk/Operations"
 import type { Schema } from "effect"
 import { createHash } from "node:crypto"
 
 import { alpha, CreateInput, createNote, GetInput, getNote, Note } from "../../alpha/shared/Notes.ts"
 
-// The digest Core pins on a grant: SHA-256 of the canonical job schemas and the risk.
+// The digest Core pins on a grant: SHA-256 of the contract text.
 const digest = (
-  declared: { readonly job: { readonly input: Schema.Json; readonly output: Schema.Json } } & {
+  declared: { readonly job: { readonly input: Schema.JsonObject; readonly output: Schema.JsonObject } } & {
     readonly provided: Provided
   }
-) =>
-  createHash("sha256").update(canonical([declared.job.input, declared.job.output, declared.provided.risk])).digest(
-    "hex"
-  )
+) => createHash("sha256").update(contractText(declared.job, declared.provided)).digest("hex")
 
 /**
  * Linked Alpha's operations, as `client` binds them.

@@ -90,7 +90,17 @@ export const DocumentDescriptor = Schema.Struct({
 })
 
 /**
- * Short-lived server request. The receiver authenticates the exact serialized bytes before querying the app.
+ * The HMAC domain tags of shared documents: Core signs the `DocumentQuery` body after `query`, and the app signs its
+ * view after `view`. Any change to either body bumps both tags.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const documentTags = { query: "envoyos:document:1:", view: "envoyos:view:1:" } as const
+
+/**
+ * Short-lived server request. The receiver authenticates the exact serialized bytes, signed after
+ * `documentTags.query`, before querying the app.
  * @stability unstable
  * @category schemas
  * @since 0.0.1

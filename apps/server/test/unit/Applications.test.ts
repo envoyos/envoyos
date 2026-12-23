@@ -29,9 +29,12 @@ it("requires agent capabilities without letting a template grant a binding", () 
   const manifest = {
     format: 1,
     id: "mail",
+    profile: "data",
     name: "Mail",
     description: "Mail",
     version: "1.0.0",
+    surfaces: ["api"],
+    database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
     capabilities: { required: ["agents.run", "intelligence.use"], optional: ["connections.execute"] },
     agents: [agent]
   }
@@ -49,9 +52,12 @@ it("validates signed MCP declarations independently from storage collections", (
   const manifest = {
     format: 1,
     id: "mail",
+    profile: "data",
     name: "Mail",
     description: "Mail",
     version: "1.0.0",
+    surfaces: ["api"],
+    database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
     capabilities: { required: ["mcp.prompts", "mcp.skills"], optional: [] },
     mcp: { prompts: [prompt] }
   }

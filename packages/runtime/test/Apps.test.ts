@@ -214,6 +214,7 @@ it.effect("refuses `apps.call` from a worker job that does not declare it, witho
       id: "tide",
       version: "1.0.0",
       format: 1,
+      profile: "background",
       name: "Tide",
       description: "Test",
       jobs: [linked, plain],

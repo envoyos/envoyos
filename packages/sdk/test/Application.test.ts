@@ -46,7 +46,7 @@ describe("sleeps", () => {
   })
 
   it("keeps an app that resolves references running", () => {
-    assert.isFalse(sleeps(Application.make({ ...worker, resources: [{ name: "note", label: "Note", resolve: true }] })))
+    assert.isFalse(sleeps(Application.make({ ...worker, resources: [{ name: "note", label: "Note", resolve: 1 }] })))
   })
 })
 
@@ -83,8 +83,9 @@ describe("Application.make", () => {
       name: "Journal",
       description: "Notebook",
       version: "1.0.0",
+      profile: "static",
       capabilities: { required: [], optional: [] }
-    }
+    } as const
     const app = { ...base, surfaces: ["web"] } as const
     const shortcut = { id: "entries", name: "Entries", path: "/entries?sort=new#recent" }
 
@@ -161,7 +162,13 @@ describe("Application.make", () => {
   })
 
   it("rejects ambiguous permissions and unknown configuration in an app declaration", () => {
-    const base = { id: "journal", name: "Journal", description: "Notebook", version: "1.0.0" }
+    const base = {
+      id: "journal",
+      profile: "static",
+      name: "Journal",
+      description: "Notebook",
+      version: "1.0.0"
+    } as const
     assert.throws(() =>
       Application.make({ ...base, capabilities: { required: ["ai.generate"], optional: ["ai.generate"] } })
     )

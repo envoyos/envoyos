@@ -6,7 +6,8 @@ import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { Digest } from "effect/crypto"
 
 import { Application } from "../src/Application.ts"
-import { contractDigest, current, make } from "../src/Operations.ts"
+import { Uuid } from "../src/Identifiers.ts"
+import { contractDigest, contractText, current, make } from "../src/Operations.ts"
 import { Snapshot, WidgetInput } from "../src/Widgets.ts"
 
 const create = make({
@@ -56,7 +57,7 @@ describe("provides", () => {
   it("rejects the mcp audience without mcp.tools", () => {
     assert.throws(
       () => Application.make({ ...notes, capabilities: { required: ["jobs.run"], optional: [] } }),
-      /Missing capability mcp.tools/
+      /Declare the capability mcp.tools/
     )
   })
 
@@ -135,7 +136,7 @@ describe("uses", () => {
     Application.make({ ...tide, capabilities: { required: ["storage.objects.write"], optional: [] }, uses: [files] })
     assert.throws(
       () => Application.make({ ...tide, capabilities: { required: [], optional: [] } }),
-      /Missing capability apps.call/
+      /Declare the capability apps.call/
     )
     assert.throws(() => Application.make({ ...tide, uses: [files] }), /Missing capability storage.objects.write/)
   })
@@ -156,6 +157,19 @@ describe("make", () => {
 
     assert.strictEqual(create.provided.job, create.job.name)
   })
+
+  it("takes schemas with patterns, such as branded ids, and leaves the patterns out of the contract", () => {
+    const get = make({
+      ...create.provided,
+      name: "get",
+      input: Schema.Struct({ id: Uuid }),
+      output: Schema.Struct({ id: Uuid }),
+      job: { name: "note.get", version: 1, timeout: 10000, attempts: 1, concurrency: 1 }
+    })
+
+    assert.notInclude(JSON.stringify(get.job.input), "pattern")
+    assert.include(JSON.stringify(get.job.input), "\"format\":\"uuid\"")
+  })
 })
 
 describe("current", () => {
@@ -173,19 +187,67 @@ describe("current", () => {
 })
 
 describe("contractDigest", () => {
-  it.effect("hashes the canonical JSON of input, output and risk whatever the key order", () =>
+  const input = { type: "object", properties: { b: { type: "string" }, a: { type: "number" } } }
+  const output = { type: "object" }
+  const write = { risk: "write" } as const
+  const digest = (job: { readonly input: Schema.JsonObject; readonly output: Schema.JsonObject }, operation: {
+    readonly risk: "read" | "write"
+    readonly approval?: "always"
+  }) => contractDigest(job, operation).pipe(Effect.provide(Digest.layerWebCrypto))
+
+  it.effect("hashes the version tag and the canonical JSON of the contract whatever the key order", () =>
     Effect.gen(function*() {
-      const input = { type: "object", properties: { b: { type: "string" }, a: { type: "number" } } }
       const reordered = { properties: { a: { type: "number" }, b: { type: "string" } }, type: "object" }
-      const output = { type: "object" }
-      const canonical = "[{\"properties\":{\"a\":{\"type\":\"number\"},\"b\":{\"type\":\"string\"}},"
-        + "\"type\":\"object\"},{\"type\":\"object\"},\"write\"]"
+      const text = "envoyos:contract:1:[{\"properties\":{\"a\":{\"type\":\"number\"},\"b\":{\"type\":\"string\"}},"
+        + "\"type\":\"object\"},{\"type\":\"object\"},\"write\",null]"
       // Web Crypto keeps this browser-safe test independent of the Digest service under test.
-      const bytes = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)))
+      const bytes = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))
       const expected = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("")
 
-      assert.strictEqual(yield* contractDigest({ input, output }, "write"), expected)
-      assert.strictEqual(yield* contractDigest({ input: reordered, output }, "write"), expected)
-      assert.notStrictEqual(yield* contractDigest({ input, output }, "read"), expected)
-    }).pipe(Effect.provide(Digest.layerWebCrypto)))
+      assert.strictEqual(contractText({ input, output }, write), text)
+      assert.strictEqual(yield* digest({ input, output }, write), expected)
+      assert.strictEqual(yield* digest({ input: reordered, output }, write), expected)
+      assert.notStrictEqual(yield* digest({ input, output }, { risk: "read" }), expected)
+    }))
+
+  it.effect("ignores titles, descriptions and other annotations, but not a property named title", () =>
+    Effect.gen(function*() {
+      const annotated = (description: string) =>
+        make({
+          ...create.provided,
+          title: description,
+          description,
+          input: Schema.Struct({ title: Schema.String.annotate({ description, examples: [description] }) }).annotate({
+            title: description
+          }),
+          output: Schema.Struct({ id: Schema.String }).annotate({ description }),
+          job: { name: "note.create", version: 1, timeout: 10000, attempts: 1, concurrency: 1 }
+        })
+      const before = annotated("Create a note")
+      const after = annotated("Create a new note")
+      const retyped = { ...before.job.input, properties: { title: { type: "number" } } }
+
+      assert.strictEqual(yield* digest(after.job, after.provided), yield* digest(before.job, before.provided))
+      assert.notStrictEqual(
+        yield* digest({ ...before.job, input: retyped }, before.provided),
+        yield* digest(before.job, before.provided)
+      )
+    }))
+
+  it.effect("changes when the operation starts or stops asking the owner", () =>
+    Effect.gen(function*() {
+      assert.notStrictEqual(
+        yield* digest({ input, output }, { risk: "write", approval: "always" }),
+        yield* digest({ input, output }, write)
+      )
+    }))
+
+  it.effect("keeps a published contract's digest", () =>
+    Effect.gen(function*() {
+      // A change to this value turns every granted link to `create@1` unavailable. Bump the contract tag instead.
+      assert.strictEqual(
+        yield* digest(create.job, create.provided),
+        "9a2d95b0a314370e64328dcc042b649b0caf7b298d991254d2ca26c697498179"
+      )
+    }))
 })

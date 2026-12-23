@@ -81,6 +81,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
             features: ["postgres"],
             manifest: {
               id: "notes",
+              profile: "background",
               name: "Notes",
               description: "Notes",
               version: "1.0.0",

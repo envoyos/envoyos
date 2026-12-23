@@ -159,7 +159,7 @@ export const contract = {
         name: "create",
         version: 1,
         risk: "write",
-        digest: "82d022ea7301e7473e26f63beab41f253ffa035cda8c7ffb76882d6cfde1b276",
+        digest: "b22c210ad01d2d0d27f6ef3197f2510f7426f2a01e52246f7a1a652febd9047c",
         deprecated: { message: "Use create v2, which takes tags.", replacement: { name: "create", version: 2 } },
         input: CreateV1Input,
         output: CreateV1Output
@@ -172,7 +172,7 @@ export const contract = {
         version: 2,
         risk: "write",
         approval: "always",
-        digest: "0bb1dd6049e21cf529262bbd5d4f9df08c6950d7050a0cc4432abefc7b4b097c",
+        digest: "bec56b84ad6f8059b7c430668b316af7f41669018c368c62a1e7882002ca8f19",
         input: CreateV2Input,
         output: CreateV2Output
       }
@@ -185,7 +185,7 @@ export const contract = {
         name: "get",
         version: 1,
         risk: "read",
-        digest: "f8456ed59713776635346f74f8fd4aa71e68c2a9efa7247cae9ecb223a86fed1",
+        digest: "8f921785f6c03a1994daebcc1c1a6d2070418519adb5ea05bda9d04f1277063f",
         input: GetV1Input,
         output: GetV1Output
       }

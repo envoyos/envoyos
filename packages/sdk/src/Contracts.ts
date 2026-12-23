@@ -8,9 +8,10 @@
  */
 import { Effect, Ref, Result, Schema } from "effect"
 
+import { canonical } from "./Canonical.ts"
 import { RunId } from "./Identifiers.ts"
 import { ServiceError } from "./Intelligence.ts"
-import { type AppCallReply, canonical } from "./Operations.ts"
+import type { AppCallReply } from "./Operations.ts"
 
 /**
  * One generated operation version. `digest` is `contractDigest` of the provider's job schemas and risk. A deprecated

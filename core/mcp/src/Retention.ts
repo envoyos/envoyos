@@ -6,11 +6,12 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
-import { eq, inArray, lt } from "drizzle-orm"
+import { eq, inArray, lt, or } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 
+import { idleLifetime } from "./OAuth.ts"
 import { clients, invocations, programs, refreshTokens, requests, sessions } from "./Schema.ts"
 
 /**
@@ -55,11 +56,12 @@ const pruneSessions = Effect.fnUntraced(function*(tx: Transaction, before: numbe
 })
 
 // A spent token must outlive its use while the grant lives: replaying it revokes the grant. Once the grant has expired,
-// the exchange refuses every token before it looks at `spent`, so the grant's expiry is the clock.
+// the exchange refuses every token before it looks at `spent`, so the grant's expiry is the clock. A token spent more
+// than one idle lifetime ago goes too: a rolling grant would otherwise keep one row per rotation for as long as it lives.
 const pruneRefreshTokens = Effect.fnUntraced(function*(tx: Transaction, before: number, limit: number) {
   const dead = yield* tx.select({ digest: refreshTokens.digest }).from(refreshTokens)
     .innerJoin(clients, eq(clients.id, refreshTokens.client))
-    .where(lt(clients.expires, before))
+    .where(or(lt(clients.expires, before), lt(refreshTokens.spentAt, before - idleLifetime)))
     .limit(limit)
     .for("update", { of: refreshTokens, skipLocked: true })
 
@@ -83,8 +85,8 @@ const prunePrograms = Effect.fnUntraced(function*(tx: Transaction, before: numbe
 })
 
 /**
- * Deletes authorization requests, sessions and programs that expired before `before`, and the refresh tokens of grants
- * that expired before it. Tokens of a live grant stay, spent or not.
+ * Deletes authorization requests, sessions and programs that expired before `before`, the refresh tokens of grants
+ * that expired before it, and tokens spent more than one idle lifetime before it. Other tokens of a live grant stay.
  *
  * @stability unstable
  * @category operations

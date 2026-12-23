@@ -206,6 +206,7 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
       )
       yield* tx.update(refreshTokens).set({
         spent: true,
+        spentAt: now,
         ...refresh && {
           replay: seal(secret, { access_token: access, refresh_token: refresh }),
           replayExpires: now + replayGrace

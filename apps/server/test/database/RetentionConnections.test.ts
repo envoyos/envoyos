@@ -14,6 +14,7 @@ import {
   endpoints,
   receipts as webhookReceipts
 } from "@envoyos/integrations/webhooks/Schema"
+import { idleLifetime } from "@envoyos/mcp/OAuth"
 import { pruneExpired as pruneMcp, pruneInvocations } from "@envoyos/mcp/Retention"
 import { clients, invocations, programs, refreshTokens, requests, sessions } from "@envoyos/mcp/Schema"
 import * as Channels from "@envoyos/notifications/Channels"
@@ -482,11 +483,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
         const session = (expires: number) => ({ digest: randomUUID(), client: current.id, started: 0, expires })
         const [, openSession] = yield* db.insert(sessions).values([session(expiry - 1), session(expiry + 1)])
           .returning()
-        const [deadToken, spentToken] = [randomUUID(), randomUUID()]
+        const [deadToken, spentToken, staleToken] = [randomUUID(), randomUUID(), randomUUID()]
 
+        // A token spent more than one idle lifetime ago goes even while its grant lives.
         yield* db.insert(refreshTokens).values([
           { digest: deadToken, client: ended.id },
-          { digest: spentToken, client: current.id, spent: true }
+          { digest: spentToken, client: current.id, spent: true, spentAt: expiry - 1 },
+          { digest: staleToken, client: current.id, spent: true, spentAt: expiry - idleLifetime - 1 }
         ])
 
         const [oldProgram, liveProgram] = [randomUUID(), randomUUID()]
@@ -496,7 +499,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
           { key: liveProgram, digest: "d", expires: expiry + 1 }
         ])
 
-        assert.strictEqual(yield* pruneMcp(expiry, 500), 4)
+        assert.strictEqual(yield* pruneMcp(expiry, 500), 5)
         assert.deepStrictEqual(
           (yield* db.select().from(requests).where(eq(requests.clientId, "envoyos-desktop"))).map((row) => row.digest),
           [pendingRequest.digest]
@@ -505,7 +508,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
           openSession.id
         ])
         assert.deepStrictEqual(
-          (yield* db.select().from(refreshTokens).where(inArray(refreshTokens.digest, [deadToken, spentToken]))).map((
+          (yield* db.select().from(refreshTokens).where(
+            inArray(refreshTokens.digest, [deadToken, spentToken, staleToken])
+          )).map((
             row
           ) => row.digest),
           [spentToken]

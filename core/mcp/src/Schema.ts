@@ -147,6 +147,8 @@ export const refreshTokens = mcp.table("refresh_tokens", {
   digest: text().primaryKey(),
   client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
   spent: boolean().notNull().default(false),
+  // When the token was rotated. Retention drops a spent token once it is older than the grant's idle lifetime.
+  spentAt: epochMillis("spent_at"),
   replay: text(),
   replayExpires: epochMillis("replay_expires")
 }, (t) => [index("mcp_refresh_client").on(t.client)])

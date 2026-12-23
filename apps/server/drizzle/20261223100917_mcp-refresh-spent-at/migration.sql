@@ -1,0 +1,1 @@
+ALTER TABLE "mcp"."refresh_tokens" ADD COLUMN "spent_at" bigint;

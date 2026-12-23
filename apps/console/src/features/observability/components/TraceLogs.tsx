@@ -11,10 +11,11 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
-import { Status } from "../../../components/Status.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { logsAtom } from "../atoms/logs.ts"
+import { outcomeKind } from "../model/outcome.ts"
 import type { Signal } from "../model/signal.ts"
 
 /**
@@ -85,7 +86,7 @@ export function TraceLogs({ current }: { current: Signal }) {
                 className="rounded-md p-2 wrap-anywhere hover:bg-hover motion-safe:transition-colors"
               >
                 <span className="mb-1 flex flex-wrap items-center justify-between gap-2 text-fg-muted">
-                  <Status row={{ status: row.outcome }} />
+                  <StatusValue name={row.outcome} kind={outcomeKind(row.outcome)} />
                   <span className="tabular-nums">{display("at", row.at, format)}</span>
                 </span>
                 {row.operation}

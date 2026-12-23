@@ -8,11 +8,11 @@ import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
-import { Status } from "../../../components/Status.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
-import { outcome } from "../model/outcome.ts"
+import { outcome, outcomeKind } from "../model/outcome.ts"
 import type { Signal } from "../model/signal.ts"
 
 function operationName(route: string) {
@@ -86,7 +86,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
                 )}
               </TableCell>
               <TableCell>
-                <Status row={{ status: row.outcome || "Unknown" }} />
+                <StatusValue name={row.outcome || "Unknown"} kind={outcomeKind(row.outcome)} />
               </TableCell>
               <TableCell>
                 <span className="relative flex items-center gap-2 truncate text-fg-muted w-fit max-w-full">

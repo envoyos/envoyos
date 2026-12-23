@@ -9,10 +9,11 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { SearchField } from "@envoyos/ui/search-field"
 import { useState } from "react"
 
-import { Status } from "../../../components/Status.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { title } from "../../../lib/displayRecord.ts"
 import { display, fields } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { outcomeKind } from "../model/outcome.ts"
 import type { Signal } from "../model/signal.ts"
 import { spanTiming } from "../model/spanTiming.ts"
 import { TraceLogs } from "./TraceLogs.tsx"
@@ -66,7 +67,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
         <div>
           <h3 className="font-mono text-[13px] font-medium wrap-anywhere">{title(current)}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-fg-muted wrap-anywhere">
-            <Status row={current} />
+            <StatusValue name={current.outcome} kind={outcomeKind(current.outcome)} />
             {typeof current.app === "string" && <AppLabel app={current.app} />}
             {typeof current.service === "string" && current.service !== "all" && (
               <span title={current.service}>{humanize(current.service)}</span>

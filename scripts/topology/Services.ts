@@ -609,7 +609,8 @@ const collector: LongService = {
 const valkey: LongService = {
   name: "valkey",
   lifetime: "long",
-  profile: "upstream",
+  // The command replaces the image entrypoint that would drop root, so the service names the image's valkey user.
+  profile: "contained",
   image: { pinned: "valkey" },
   limits: { memory: "${OS_VALKEY_MEMORY_MB:-128}m", pids: 64 },
   stopGrace: "10s",
@@ -619,6 +620,7 @@ const valkey: LongService = {
     retries: 3
   },
   compose: () => ({
+    user: "999:1000",
     command: [
       "sh",
       "-ec",

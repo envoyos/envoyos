@@ -22,7 +22,7 @@ import * as Catalogue from "./Catalogue.ts"
 import { listTools } from "./Clients.ts"
 import { contentRegistry } from "./Content.ts"
 import * as Installed from "./Installed.ts"
-import { auditInvocation, unavailable } from "./Invocation.ts"
+import { auditInvocation, toolFailure, unavailable } from "./Invocation.ts"
 import { runProgram } from "./Program.ts"
 
 const validate = { onExcessProperty: "error" } as const
@@ -252,7 +252,7 @@ export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.u
         call: (name, payload) =>
           invoke(name, payload, registry).pipe(
             Effect.provide(services),
-            Effect.mapError(unavailable)
+            Effect.catch(toolFailure)
           )
       })
     })),

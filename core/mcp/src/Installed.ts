@@ -5,7 +5,6 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { Conflict } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { current } from "@envoyos/sdk/Operations"
 import * as Await from "@envoyos/workflows/Await"
@@ -16,6 +15,7 @@ import { McpSchema } from "effect/ai"
 import { randomUUID } from "node:crypto"
 
 import { Current, currentScopes, recheck } from "./Access.ts"
+import { ToolFailed } from "./Invocation.ts"
 import { clients } from "./Schema.ts"
 
 /**
@@ -181,7 +181,8 @@ export const discover = Effect.gen(function*() {
 
 /**
  * Submits the tool's job and waits for its outcome with `Await.settled`. The caller rechecks the client first. The
- * client is rechecked every 30 seconds while the run is going and once more before the output is released.
+ * client is rechecked every 30 seconds while the run is going and once more before the output is released. A run that
+ * ends without output fails `ToolFailed`, with the job's own reason when it gave one.
  *
  * @internal
  */
@@ -212,9 +213,19 @@ export const invoke = Effect.fn("Mcp.installed")(
       const row = yield* Await.settled(listener, owner, run.id, recheck(client))
 
       if (row.status !== "completed") {
-        settle(row.status === "cancelling" ? "cancelled" : row.status)
+        const status = row.status === "cancelling" ? "cancelled" : row.status
 
-        return yield* new Conflict()
+        settle(status)
+
+        return yield* new ToolFailed({
+          message: status === "failed" && row.failureMessage
+            ? row.failureMessage
+            : status === "timed_out"
+            ? "The tool run timed out."
+            : status === "cancelled"
+            ? "The tool run was cancelled."
+            : "The tool failed."
+        })
       }
 
       settle("returned")

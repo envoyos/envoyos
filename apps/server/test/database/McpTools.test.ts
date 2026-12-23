@@ -195,8 +195,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
             arguments: { binding: scenario.other.id, key: randomUUID(), input: {} }
           })
 
+          // Grant refusals stay generic, so a client cannot probe for operations or bindings.
           assert.strictEqual(forbidden.isError, true)
           assert.strictEqual(crossAccount.isError, true)
+          assert.deepStrictEqual(forbidden.content, crossAccount.content)
+          assert.deepStrictEqual(forbidden.content, [{ type: "text", text: "Operation unavailable" }])
           assert.lengthOf((yield* Clients.history(scenario.owner.owner)).filter((row) => row.state === "denied"), 2)
           assert.deepEqual(scenario.reports, ["11"])
         }))
@@ -220,6 +223,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP tools", (it) => {
           })
 
           assert.strictEqual(limited.isError, true)
+          assert.deepStrictEqual(limited.content, [{ type: "text", text: "Rate limited. Retry after 86400 seconds." }])
           assert.deepEqual(
             (yield* Clients.history(scenario.owner.owner)).filter((row) => row.operation === operation).map((row) =>
               row.state

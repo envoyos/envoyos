@@ -15,7 +15,7 @@ import { and, eq, gt, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Redacted } from "effect"
 
 import { credential } from "../Access.ts"
-import { authority, type IntegrationError, type Principal, reject } from "../Authority.ts"
+import { authority, IntegrationError, type Principal, reject } from "../Authority.ts"
 import { resolve } from "../Bindings.ts"
 import { classify, connectionPatch } from "../Failures.ts"
 import { dailyRemaining, permittedInput, project } from "../Policy.ts"
@@ -32,7 +32,12 @@ const actions = (owner: OwnerId, app: string, key: string) =>
 
 const admit = Effect.fnUntraced(
   function*(tx: Transaction, account: typeof connections.$inferSelect, app: string, operation: string, now: number) {
-    if ((account.cooldown ?? 0) > now) return yield* reject("Limited")
+    if ((account.cooldown ?? 0) > now) {
+      return yield* new IntegrationError({
+        reason: "Limited",
+        retryAfter: Math.min(86400, Math.ceil(((account.cooldown ?? 0) - now) / 1000))
+      })
+    }
 
     const recent = yield* tx.select({
       connection: executions.connection,

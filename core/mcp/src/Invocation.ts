@@ -6,7 +6,7 @@
  */
 import type { Database } from "@envoyos/database/Database"
 import { eq } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Predicate, Schema } from "effect"
 import { McpSchema } from "effect/ai"
 
 import type { Current } from "./Access.ts"
@@ -21,6 +21,91 @@ import { invocations } from "./Schema.ts"
  */
 export function unavailable() {
   return new McpSchema.InvalidParams({ message: "Operation unavailable" })
+}
+
+/**
+ * An installed tool's run ended without output. `message` is the job's own sanitized reason, or a fixed one for a
+ * timeout, a cancellation or a failure without a reason.
+ *
+ * @category errors
+ * @stability unstable
+ * @since 0.0.1
+ */
+export class ToolFailed extends Schema.TaggedError<ToolFailed>()("ToolFailed", { message: Schema.String }) {}
+
+const reasonOf = (error: object) => "reason" in error ? String(error.reason) : undefined
+
+const retryAfterOf = (error: object) =>
+  "retryAfter" in error && typeof error.retryAfter === "number" ? error.retryAfter : 60
+
+// Fixed text for failures a model can act on. Grant and lookup refusals stay generic, so probing reveals nothing.
+const actionable = (error: unknown): { readonly tag: string; readonly text: string } | undefined => {
+  if (!Predicate.hasProperty(error, "_tag")) return
+  if (error instanceof ToolFailed) return { tag: "ToolFailed", text: error.message }
+
+  const reason = reasonOf(error)
+  const provider = error._tag === "IntegrationError" || error._tag === "ProviderError"
+
+  switch (error._tag) {
+    case "Invalid":
+      return {
+        tag: "Invalid",
+        text: "field" in error && typeof error.field === "string"
+          ? "Invalid input: " + error.field + "."
+          : "Invalid input."
+      }
+    case "SchemaError":
+      return { tag: "Invalid", text: "Invalid input." }
+    case "TimeoutError":
+      return { tag: "TimedOut", text: "The tool run timed out." }
+    case "PayloadTooLarge":
+      return { tag: "PayloadTooLarge", text: "Result exceeds 256 KiB. Request a smaller page." }
+    case "Reauthorize":
+      return { tag: "Reauthorize", text: "The owner must reconnect this account." }
+    case "Conflict":
+      return reason === "KeyReused"
+        ? { tag: "Conflict", text: "This key was used for a different request. Retry with a new key." }
+        : undefined
+  }
+
+  if (!provider) return
+
+  switch (reason) {
+    case "Limited":
+      return { tag: "Limited", text: "Rate limited. Retry after " + retryAfterOf(error) + " seconds." }
+    case "Reauthorize":
+    case "UnsupportedScope":
+      return { tag: "Reauthorize", text: "The owner must reconnect this account." }
+    case "Invalid":
+      return { tag: "Invalid", text: "Invalid input." }
+    case "Conflict":
+      return { tag: "Conflict", text: "The request conflicts with another one. Retry with a new key." }
+    case "Temporary":
+    case "Unavailable":
+      return { tag: "Unavailable", text: "The provider is unavailable. Try again later." }
+  }
+}
+
+/**
+ * Turns a tool call failure into a tool error result with fixed text the model can act on: a job's sanitized reason,
+ * a rate limit with its delay, a reconnect request, an invalid field name or an oversized result. Anything else, such
+ * as a grant refusal or an infrastructure failure, stays the opaque {@link unavailable} error.
+ *
+ * @category errors
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const toolFailure = (error: unknown): Effect.Effect<McpSchema.CallToolResult, McpSchema.InvalidParams> => {
+  const failure = actionable(error)
+  if (!failure) return Effect.fail(unavailable())
+
+  return Effect.succeed(
+    new McpSchema.CallToolResult({
+      isError: true,
+      content: [McpSchema.TextContent.make({ text: failure.text })],
+      _meta: { [McpSchema.TOOL_ERROR_META_KEY]: { kind: "failure", tag: failure.tag } }
+    })
+  )
 }
 
 const refusals: ReadonlySet<string> = new Set(["Denied", "Missing", "Invalid", "IdentityChanged", "UnsupportedScope"])

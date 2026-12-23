@@ -20,7 +20,7 @@ import type { Format } from "@envoyos/ui/format"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
-import { Option, Schema } from "effect"
+import { Exit, Option, Schema } from "effect"
 import { useMemo, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -102,14 +102,16 @@ function ModelTestDialog({ app, role, model, mode, close }: {
   const test = useWrite(testModel)
 
   const remote = model.provider !== "ollama"
-  const schema = useMemo(() => modelTestForm({ app, role, model, mode }), [app, role, model, mode])
+  const [key, renew] = useState(() => crypto.randomUUID())
+  const schema = useMemo(() => modelTestForm({ app, role, model, mode, key }), [app, role, model, mode, key])
   const form = useForm({
     defaultValues: { prompt: examplePrompts[mode], amount: "", consent: false },
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
     onSubmit: ({ value, formApi }) =>
-      test.submit(Schema.decodeSync(schema)(value)).then(() => {
-        // Each paid test needs its own authorization.
+      test.submit(Schema.decodeSync(schema)(value)).then((exit) => {
+        // Each paid test needs its own authorization, and only a test that completed gets a new key.
         formApi.setFieldValue("consent", false)
+        if (Exit.isSuccess(exit)) renew(crypto.randomUUID())
       })
   })
   const outcome = test.result._tag === "Success" ? test.result.value.report[0] : undefined

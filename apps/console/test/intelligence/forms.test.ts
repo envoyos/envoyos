@@ -43,7 +43,7 @@ const model = Schema.decodeUnknownSync(Profile)({
 })
 
 it("a model test rejects an empty prompt and caps a paid test at the entered ceiling", () => {
-  const form = modelTestForm({ app: "tide", role: "drafting", model, mode: "text" })
+  const form = modelTestForm({ app: "tide", role: "drafting", model, mode: "text", key: "retry-key" })
 
   assert.deepStrictEqual(issues(form, { prompt: "  ", amount: "0.50", consent: true }), [
     ["prompt", "Enter a prompt to send."]
@@ -53,6 +53,10 @@ it("a model test rejects an empty prompt and caps a paid test at the entered cei
   assert.strictEqual(request.maxCost, 500_000)
   assert.strictEqual(request.pinnedProfile, "tide-small")
   assert.strictEqual(request.cases[0]?.input.prompt, "Reply with OK.")
+  assert.strictEqual(
+    Schema.decodeSync(form)({ prompt: "Again", amount: "0.50", consent: true }).cases[0]?.input.key,
+    "retry-key"
+  )
 })
 
 it("a profile moved to another model drops the old rate, route and vector size", () => {

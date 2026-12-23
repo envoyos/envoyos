@@ -55,6 +55,8 @@ export interface ModelTestContext {
   readonly role: string
   readonly model: typeof Profile.Type
   readonly mode: TestMode
+  /** The idempotency key of this attempt. Keep it across retries, so a retry after a lost response is not charged twice. */
+  readonly key: string
 }
 
 /**
@@ -65,14 +67,16 @@ export interface ModelTestContext {
  * import { modelTestForm } from "./features/intelligence/model/modelTestForm.ts"
  *
  * declare const model: Parameters<typeof modelTestForm>[0]["model"]
- * const decode = Schema.decodeUnknownOption(modelTestForm({ app: "tide", role: "drafting", model, mode: "text" }))
+ * const decode = Schema.decodeUnknownOption(
+ *   modelTestForm({ app: "tide", role: "drafting", model, mode: "text", key: crypto.randomUUID() })
+ * )
  * Option.isNone(decode({ prompt: " ", amount: "0.50", consent: true })) // true: the prompt is empty
  * ```
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const modelTestForm = ({ app, role, model, mode }: ModelTestContext) => {
+export const modelTestForm = ({ app, role, model, mode, key }: ModelTestContext) => {
   const remote = model.provider !== "ollama"
 
   return ModelTestValues.check(
@@ -94,7 +98,7 @@ export const modelTestForm = ({ app, role, model, mode }: ModelTestContext) => {
         cases: [{
           name: "Console role test",
           input: {
-            key: crypto.randomUUID(),
+            key,
             profile: role,
             mode,
             prompt: prompt.trim(),

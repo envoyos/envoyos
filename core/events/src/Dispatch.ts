@@ -113,13 +113,15 @@ export const reserve = Effect.fn("Events.reserve")(function*(subscriber: string)
 })
 
 /**
- * An adapter reports uncertainty when the provider may have committed a write.
+ * An adapter reports uncertainty when the provider may have committed a write. `deferred` means the subscriber cannot
+ * take the event yet, such as an app at capacity or with its worker stopped. It retries like `retry`, backing off to
+ * about a minute, but never uses up the delivery's retries, so a slow subscriber never fails the delivery.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type Result = "completed" | "unknown" | "retry" | "quarantined"
+export type Result = "completed" | "unknown" | "retry" | "deferred" | "quarantined"
 
 /**
  * Rejects stale completions and stores only a safe, actionable failure code.
@@ -132,16 +134,20 @@ export const acknowledge = Effect.fn("Events.acknowledge")(function*(claim: Clai
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const failures = claim.failures + Number(result === "retry")
-  const state = result === "retry" && failures > claim.retries ? "failed" : result
+  const state = result === "deferred" ? "retry" : result === "retry" && failures > claim.retries ? "failed" : result
   const error = result === "completed"
     ? null
     : result === "unknown"
     ? "VerifyProviderOutcome"
     : result === "quarantined"
     ? "CheckContractVersion"
+    : result === "deferred"
+    ? "SubscriberBusy"
     : "SubscriberFailed"
+  // Each claim bumps the generation, so a deferred delivery backs off with every attempt as a failing one does.
+  const exponent = result === "deferred" ? claim.generation : failures
   const due = state === "retry"
-    ? now + Math.floor((1 + (yield* Random.next)) * Math.min(60000, 500 * 2 ** failures))
+    ? now + Math.floor((1 + (yield* Random.next)) * Math.min(60000, 500 * 2 ** exponent))
     : now
   const acknowledged = yield* db.transaction((tx) => Effect.gen(function*() {
     const changed = yield* tx.update(deliveries).set({ state, failures, error, due }).where(active(claim, now))
@@ -232,7 +238,15 @@ export const deliver = Effect.fnUntraced(function*(subscriber: string, consume: 
         )
         : "quarantined"
       yield* Effect.annotateCurrentSpan({ subscriber, outcome: result })
-      return yield* acknowledge(claim, result)
+
+      // A failed acknowledgement leaves the claim to expire and retry. It must not end the other claims of the pass.
+      return yield* acknowledge(claim, result).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.failCause(cause)
+            : Effect.logWarning("Event acknowledgement failed", cause).pipe(Effect.as(false))
+        )
+      )
     }).pipe(
       attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation, {
         eventId: claim.event.id

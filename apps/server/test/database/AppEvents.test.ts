@@ -4,9 +4,9 @@
  */
 import { assert, layer } from "@effect/vitest"
 import { revoke, setMode } from "@envoyos/applications/Links"
-import { appLinks } from "@envoyos/applications/Schema"
+import { appLinks, installations } from "@envoyos/applications/Schema"
 import { acknowledge, type Claim, reserve } from "@envoyos/events/Dispatch"
-import { outbox } from "@envoyos/events/Schema"
+import { deliveries, outbox } from "@envoyos/events/Schema"
 import { make } from "@envoyos/sdk/Jobs"
 import { EventDelivery, EventPage } from "@envoyos/sdk/Operations"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -117,13 +117,20 @@ const publish = (apps: Apps, title = "Agenda") =>
     { key: randomUUID(), id: randomUUID(), version: 1, revision: 1, name: topic, fields: { title } }
   )
 
-// Claims the `apps` delivery of `event`, after any retry backoff.
+// Claims the `apps` delivery of `event`, after any retry backoff. Deliveries earlier cases left behind are
+// acknowledged, so they never take the capacity this event needs.
 const claimOf = Effect.fnUntraced(function*(event: string) {
   yield* TestClock.adjust("2 minutes")
-  const claim = (yield* reserve("apps")).find((item) => item.event.id === event)
-  if (!claim) return yield* Effect.die("The event has no due delivery")
 
-  return claim
+  for (let pass = 0; pass < 20; pass++) {
+    const claims = yield* reserve("apps")
+    const claim = claims.find((item) => item.event.id === event)
+    yield* Effect.forEach(claims.filter((item) => item !== claim), (item) => acknowledge(item, "completed"))
+    if (claim) return claim
+    if (!claims.length) break
+  }
+
+  return yield* Effect.die("The event has no due delivery")
 })
 
 const consume = (claim: Claim) => deliverToApps(claim, "apps:" + claim.event.id)
@@ -281,8 +288,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
       const event = yield* publish(apps)
 
       const first = yield* claimOf(event)
-      assert.strictEqual(yield* consume(first), "retry")
-      assert.isTrue(yield* acknowledge(first, "retry"))
+      assert.strictEqual(yield* consume(first), "deferred")
+      assert.isTrue(yield* acknowledge(first, "deferred"))
       assert.lengthOf(yield* runsOf(free), 1)
       assert.lengthOf(yield* runsOf(full), 1)
 
@@ -312,5 +319,65 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
       }
 
       assert.deepStrictEqual(seen, [...events].sort())
+    })))
+  it.effect("defer a delivery while a subscriber's worker drains, and deliver it once the worker resumes", () =>
+    inRuntime(Effect.gen(function*() {
+      const apps = yield* seedApps(1)
+      const [planner] = apps.subscribers as [Subscriber]
+      yield* grant(apps, planner)
+      const state = (value: "active" | "draining") =>
+        planner.db.insert(policies).values({
+          app: planner.installation.id,
+          state: value,
+          concurrency: 3,
+          capacity: 10,
+          startMinute: 0,
+          endMinute: 1440,
+          timezone: "UTC",
+          revision: 1
+        }).onConflictDoUpdate({ target: policies.app, set: { state: value } })
+
+      yield* state("draining")
+      const event = yield* publish(apps)
+
+      // The busy app never uses up the delivery's retries, however long it drains.
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const claim = yield* claimOf(event)
+        assert.strictEqual(yield* consume(claim), "deferred")
+        assert.isTrue(yield* acknowledge(claim, "deferred"))
+      }
+      const [delivery] = yield* planner.db.select().from(deliveries).where(eq(deliveries.event, event))
+      assert.containsSubset(delivery, { state: "retry", failures: 0 })
+      assert.lengthOf(yield* runsOf(planner), 0)
+
+      yield* state("active")
+      yield* TestClock.adjust("2 minutes")
+      assert.strictEqual(yield* consume(yield* claimOf(event)), "completed")
+      assert.lengthOf(yield* runsOf(planner), 1)
+    })))
+
+  it.effect("deliver again under the subscriber's new release when it updated between attempts", () =>
+    inRuntime(Effect.gen(function*() {
+      const apps = yield* seedApps(1)
+      const [planner] = apps.subscribers as [Subscriber]
+      yield* grant(apps, planner)
+      const event = yield* publish(apps)
+
+      assert.strictEqual(yield* consume(yield* claimOf(event)), "completed")
+      const [stale] = yield* runsOf(planner)
+      yield* planner.db.update(installations).set({ revision: planner.installation.revision + 1 }).where(
+        eq(installations.id, planner.installation.id)
+      )
+
+      assert.strictEqual(yield* consume(yield* claimOf(event)), "completed")
+      const delivered = yield* runsOf(planner)
+      assert.sameMembers(delivered.map((run) => [run.id === stale!.id, run.status].join()), [
+        "true,cancelled",
+        "false,waiting_capacity"
+      ])
+      assert.strictEqual(
+        delivered.find((run) => run.id !== stale!.id)?.installationRevision,
+        planner.installation.revision + 1
+      )
     })))
 })

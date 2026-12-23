@@ -10,7 +10,7 @@ import type { Claim, Consumer, Result } from "@envoyos/events/Dispatch"
 import { publications } from "@envoyos/events/Schema"
 import type { OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import type { EventDelivery } from "@envoyos/sdk/Operations"
-import { EventProof, submitIn } from "@envoyos/workflows/Installed"
+import { cancelRuns, EventProof, installedKey, submitIn } from "@envoyos/workflows/Installed"
 import { runs } from "@envoyos/workflows/Schema"
 import { and, desc, eq, inArray, lte, notExists, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
@@ -43,7 +43,9 @@ const published = Effect.fnUntraced(function*(claim: Claim) {
 })
 
 // Submits the subscriber's job for one link, after checking the grant again under a share lock. The key names the
-// event and the link, so a retried delivery joins the job it already submitted.
+// event and the link, so a retried delivery joins the job it already submitted. A job submitted under an earlier
+// release of the subscriber or an earlier revision of the link never runs again, so the delivery cancels it and
+// submits the job under the current ones, unless the earlier job already completed or is running.
 const submit = Effect.fnUntraced(function*(delivery: EventDelivery, owner: OwnerId, provider: string, link: Link) {
   const tx = yield* CurrentTransaction
 
@@ -60,21 +62,43 @@ const submit = Effect.fnUntraced(function*(delivery: EventDelivery, owner: Owner
   const job = subscription && caller.release.manifest.jobs?.find((item) => item.name === subscription.job)
   if (!job || !caller.grants.includes("events.subscribe")) return
 
-  yield* submitIn(
-    tx,
-    caller.id,
-    owner,
-    { job: job.name, version: job.version, key: "event:" + delivery.event + ":" + link.id, input: delivery },
-    undefined,
-    EventProof.make({ link: link.id, linkRevision: found.link.revision, event: delivery.event })
+  const key = "event:" + delivery.event + ":" + link.id
+  const proof = EventProof.make({ link: link.id, linkRevision: found.link.revision, event: delivery.event })
+  const request = (key: string) => ({ job: job.name, version: job.version, key, input: delivery })
+
+  yield* submitIn(tx, caller.id, owner, request(key), undefined, proof).pipe(
+    Effect.catchTag("JobError", (error) =>
+      Effect.gen(function*() {
+        if (error.reason !== "Conflict") return yield* error
+
+        const [prior] = yield* tx.select().from(runs).where(and(
+          eq(runs.app, caller.id),
+          eq(runs.principal, owner),
+          eq(runs.job, job.name),
+          eq(runs.key, installedKey(key))
+        ))
+        if (!prior) return yield* error
+        if (["completed", "running", "cancelling", "reconciling"].includes(prior.status)) return
+
+        yield* cancelRuns(tx, [prior.id], "events")
+        yield* submitIn(
+          tx,
+          caller.id,
+          owner,
+          request(key + ":" + caller.revision + ":" + caller.restoreGeneration + ":" + found.link.revision),
+          undefined,
+          proof
+        )
+      }))
   )
 })
 
 /**
  * The `apps` consumer. Submits one job in each subscribing app whose link the owner granted before the event
  * occurred and has not paused, each in its own transaction, so one busy app never holds back another. A subscriber
- * at capacity makes the delivery retry. The other refusals are final for that link: a grant that no longer stands, a
- * job the release dropped, an input the job rejects, or a key a delivery under an earlier link revision already used.
+ * at capacity, or whose worker is stopped or draining, defers the delivery, which retries without using up its
+ * retries. The other refusals are final for that link: a grant that no longer stands, a job the release dropped or an
+ * input the job rejects.
  * @internal
  */
 export const deliverToApps: Consumer = Effect.fnUntraced(function*(claim) {
@@ -110,7 +134,7 @@ export const deliverToApps: Consumer = Effect.fnUntraced(function*(claim) {
     )
   }
 
-  return busy ? "retry" : "completed"
+  return busy ? "deferred" : "completed"
 })
 
 /**

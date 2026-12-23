@@ -330,7 +330,8 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     return prior
   }
 
-  if (limits.state === "stopped" || limits.state === "draining") return yield* new JobError({ reason: "Denied" })
+  // A stopped or draining worker takes new work again once the owner resumes it, so the caller may retry.
+  if (limits.state === "stopped" || limits.state === "draining") return yield* new JobError({ reason: "Busy" })
 
   const [pending] = yield* tx.select({ total: count() }).from(runs)
     .where(and(eq(runs.app, app), inLiterals(runs.status, nonTerminal)))

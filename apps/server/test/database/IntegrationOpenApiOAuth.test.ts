@@ -1,4 +1,6 @@
 import { assert, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { credential } from "@envoyos/integrations/Access"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import { disconnect as disconnectConnection } from "@envoyos/integrations/connections/Disconnect"
@@ -10,7 +12,9 @@ import { probe } from "@envoyos/integrations/Health"
 import { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorization"
 import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
+import { connections } from "@envoyos/integrations/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -193,6 +197,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Imported OAuth APIs", (it) => 
       Effect.gen(function*() {
         const { owner, refreshes } = receiver
         const { account } = yield* booksAccount(receiver)
+        const [{ expires }] = yield* (yield* Database).select({ expires: connections.expires }).from(connections)
+          .where(eq(connections.id, account.id))
+
+        // The probe sleeps until the minute before the token expires instead of polling on a fixed cadence.
+        assert.deepStrictEqual(yield* probe(owner.apps, 8), Scheduler.Outcome.Idle({ next: expires! - 60000 }))
 
         yield* TestClock.adjust("3541 seconds")
         yield* probe(owner.apps, 8)

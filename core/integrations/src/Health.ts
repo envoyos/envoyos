@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import * as Scheduler from "@envoyos/database/Scheduler"
 import { publish } from "@envoyos/events/Outbox"
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -74,9 +75,18 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
   }))
 })
 
+// A provider account is checked every 15 minutes. An imported OAuth credential is refreshed in the minute before it
+// expires, at most once per 15 seconds.
+const recheckMs = 900000
+const refreshWindowMs = 60000
+const refreshSpacingMs = 15000
+
 /**
- * Reserve periodic checks and expiring imported credentials across scheduler instances. A connection whose `checked`
- * was cleared, as a 401 does, is checked first.
+ * The `Integrations.health` scheduler task. Reserves due checks across scheduler instances: provider accounts not
+ * checked for 15 minutes, and imported OAuth credentials within a minute of expiry. A connection whose `checked` was
+ * cleared, as a 401 does, is checked first, on the next pass.
+ *
+ * Returns `Worked` when it claimed a full batch, otherwise `Idle` until the next connection falls due.
  *
  * @stability unstable
  * @category operations
@@ -85,19 +95,20 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
 export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<string>, concurrency = 2) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
+  const batch = concurrency * 2
 
   const accounts = yield* db.transaction((tx) => Effect.gen(function*() {
     const rows = yield* tx.select({ id: connections.id, owner: connections.owner }).from(connections).where(and(
       eq(connections.state, "active"),
       or(
-        and(isNull(connections.routes), or(isNull(connections.checked), lt(connections.checked, now - 900000))),
+        and(isNull(connections.routes), or(isNull(connections.checked), lt(connections.checked, now - recheckMs))),
         and(
           isNotNull(connections.oauthClient),
-          lt(connections.expires, now + 60000),
-          or(isNull(connections.checked), lt(connections.checked, now - 15000))
+          lt(connections.expires, now + refreshWindowMs),
+          or(isNull(connections.checked), lt(connections.checked, now - refreshSpacingMs))
         )
       )
-    )).orderBy(sql`${connections.checked} asc nulls first`).limit(concurrency * 2).for("update", { skipLocked: true })
+    )).orderBy(sql`${connections.checked} asc nulls first`).limit(batch).for("update", { skipLocked: true })
 
     for (const row of rows) yield* tx.update(connections).set({ checked: now }).where(eq(connections.id, row.id))
 
@@ -114,4 +125,16 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
     concurrency,
     discard: true
   })
+
+  if (accounts.length === batch) return Scheduler.Outcome.Worked()
+
+  const [next] = yield* db.select({
+    periodic: sql<number | null>`min(coalesce(${connections.checked} + ${recheckMs}, 0))
+      filter (where ${connections.routes} is null)`.mapWith(Number),
+    expiring: sql<number | null>`min(greatest(${connections.expires} - ${refreshWindowMs},
+      coalesce(${connections.checked}, 0) + ${refreshSpacingMs}))
+      filter (where ${connections.oauthClient} is not null and ${connections.expires} is not null)`.mapWith(Number)
+  }).from(connections).where(eq(connections.state, "active"))
+
+  return Scheduler.idleUntil(next?.periodic, next?.expiring)
 })

@@ -80,9 +80,10 @@ const published = ({ submitted }: { readonly submitted: number }) => submitted >
  * | `Storage.move`, `Search.publish` | `storage.move`, `search.publish` | none | |
  * | `Search.embed` | `search.embed` | earliest due embedding queue row | |
  * | `Search.retire` | | 24 hours after the activation that retired a model | |
+ * | `Integrations.health` | | next account recheck or imported token refresh | |
  * | `Retention.run` | | | 1 hour |
  * | `AI.prices` | | | 24 hours, and at start |
- * | `Memory.expire`, `Integrations.recover`, `Integrations.health` | | | 10 minutes |
+ * | `Memory.expire`, `Integrations.recover` | | | 10 minutes |
  * | `Telemetry.collect`, `Recovery.health`, `Recovery.reports` | | | 60 seconds, when configured |
  *
  * @stability unstable
@@ -147,13 +148,13 @@ export const scheduler = (config: ServerConfig, settings: ExecutionSettings) =>
       task("Search.embed", embedPass, ["search.embed"]),
       task("Search.retire", retire, []),
       task("Integrations.sync", Sync.tick(apps, settings.integrationConcurrency), ["sync"]),
+      task("Integrations.health", probe(apps, settings.integrationConcurrency), []),
       task("Webhooks.poll", Outgoing.tick(apps, settings.webhookConcurrency), ["webhooks"]),
       task("Notifications.poll", Notifications.dispatch(settings.notificationConcurrency), ["notifications"]),
       cadence("Retention.run", retention, "1 hour"),
       cadence("Memory.expire", purge, "10 minutes"),
       cadence("AI.prices", refreshPrices, "24 hours"),
       cadence("Integrations.recover", sweep, "10 minutes"),
-      cadence("Integrations.health", probe(apps, settings.integrationConcurrency), "10 minutes"),
       ...settings.tasks.telemetry ? [cadence("Telemetry.collect", collect(apps), "60 seconds")] : [],
       ...settings.tasks.recoveryReports ? [cadence("Recovery.reports", alertRecovery, "60 seconds")] : []
     ]

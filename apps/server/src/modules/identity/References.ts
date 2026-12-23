@@ -293,6 +293,9 @@ export const installedReferences = Effect.fn("Installed.references")(function*(
 /**
  * Resolves references for the owner in Home and Console, across every installed app that resolves them. Fails
  * `Forbidden` for anyone but the owner. Returns the step that asks the providers, to run after the transaction.
+ *
+ * A reference names the manifest id, not the publisher, and this path pins none. That holds because deployment keeps
+ * the id with its publisher until the owner purges the app; only links pin a publisher.
  * @internal
  */
 export const ownerReferences = Effect.fn("References.owner")(function*(references: ReadonlyArray<Reference>) {

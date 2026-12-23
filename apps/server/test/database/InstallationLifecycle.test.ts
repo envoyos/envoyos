@@ -101,6 +101,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installation lifecycle", (it) 
         assert.strictEqual(yield* abandon(context), id)
         yield* run({ action: "purge", id, slug: "utility", revision: 3 })
       })))
+
+    // References name only the manifest id, so stored ones would resolve against whoever holds it next.
+    it.effect("refuse another publisher's release under a removed app's id until it is purged", () =>
+      inRuntime(Effect.gen(function*() {
+        const { run, plan, id } = yield* activated
+        const impostor = publisher("utility")("1.0.0", true)
+        yield* run({ action: "disable", slug: "utility", revision: 1 })
+        yield* run({ action: "remove", slug: "utility", revision: 2 })
+
+        yield* plan(impostor).pipe(expectFailure({ _tag: "Conflict" }))
+        yield* run({ action: "purge", id, slug: "utility", revision: 3 })
+        assert.notStrictEqual((yield* plan(impostor)).id, id)
+      })))
   })
 
   describe("planning", () => {

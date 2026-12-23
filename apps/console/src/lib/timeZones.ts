@@ -31,7 +31,7 @@ export function isTimeZone(zone: string) {
 
   // The constructor throws a RangeError for a zone the browser does not know.
   try {
-    return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone !== ""
+    return Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone !== ""
   } catch {
     return false
   }

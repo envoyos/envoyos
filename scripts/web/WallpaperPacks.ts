@@ -84,7 +84,7 @@ export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(
 
     const bytes = yield* Effect.fromResult(
       encodePackage({
-        schemaVersion: 1,
+        format: 1,
         id: "envoyos." + id,
         name: id,
         author: "EnvoyOS",
@@ -99,7 +99,7 @@ export const buildWallpapers = Effect.fn("Build.wallpapers")(function*(
     offers.push({ id, quality, version, bytes: bytes.length, sha256 })
   }
 
-  const catalog = yield* Schema.decodeUnknownEffect(WallpaperCatalog)({ schemaVersion: 1, offers })
+  const catalog = yield* Schema.decodeUnknownEffect(WallpaperCatalog)({ format: 1, offers })
   if (options.record) yield* fs.writeFileString(pinned, JSON.stringify(catalog, null, 2) + "\n")
 
   const expected = yield* decodeCatalog(yield* fs.readFileString(pinned))

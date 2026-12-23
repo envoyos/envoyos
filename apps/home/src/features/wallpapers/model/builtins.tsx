@@ -56,7 +56,7 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
       manifest: {
         id,
         name: scene.name,
-        schemaVersion: 1,
+        format: 1,
         author: scene.id === "still" ? "EnvoyOS" : "You",
         version: "1.0.0",
         type: "image",
@@ -76,7 +76,7 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
   )
   const tracks = soundtrack(scene.id)
   const manifest = {
-    schemaVersion: 1,
+    format: 1,
     id: "envoyos." + scene.id,
     name: scene.name,
     version: scene.version ?? "1.0.0",

@@ -26,7 +26,7 @@ export const widgetBytes = 4 * 1024 * 1024
 export const widgetEntries = 64
 
 const metadata = Schema.Struct({
-  schemaVersion: Manifest.fields.schemaVersion,
+  format: Manifest.fields.format,
   name: Manifest.fields.name,
   author: Manifest.fields.author,
   version: Manifest.fields.version,
@@ -64,7 +64,7 @@ export function checkWidget(files: Record<string, Uint8Array>, title: string) {
 
     const info = Option.getOrUndefined(description)
     const manifest = yield* validateManifest({
-      schemaVersion: 1,
+      format: 1,
       name: title.trim().slice(0, 96) || "Web widget",
       author: "Unknown",
       version: "1",

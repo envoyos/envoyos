@@ -170,7 +170,7 @@ export const install = Effect.fnUntraced(function*(file: File) {
   const entry = "original." + extension(file.name)
   const posterPath = preview.type === "image/png" ? "preview.png" : "preview.webp"
   const manifest: Manifest = {
-    schemaVersion: 1,
+    format: 1,
     id,
     name,
     author: "You",

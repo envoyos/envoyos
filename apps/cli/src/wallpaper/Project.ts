@@ -104,7 +104,7 @@ export const create = Effect.fnUntraced(function*(directory: string) {
   }
 
   const manifest = {
-    schemaVersion: 1,
+    format: 1,
     id,
     name: id.replaceAll("-", " "),
     author: "You",

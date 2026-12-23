@@ -72,7 +72,7 @@ const control = Schema.Union([
  * @since 0.0.1
  */
 export const Manifest = Schema.Struct({
-  schemaVersion: Schema.Literal(1),
+  format: Schema.Literal(1),
   id: key,
   name: label,
   author: label,

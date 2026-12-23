@@ -1,33 +1,33 @@
 {
-  "schemaVersion": 1,
+  "format": 1,
   "offers": [
     {
       "id": "garden",
       "quality": "standard",
       "version": "1.0.0",
-      "bytes": 9693120,
-      "sha256": "df73e741ad9cab20675ec6a2eec2444c9c2500311d80abad677bfc952183c26e"
+      "bytes": 9693113,
+      "sha256": "4435725f2d5cd8c15e0167b931a7196395a5e61f96b5cc23d296979d9b33c1e1"
     },
     {
       "id": "orbit",
       "quality": "standard",
       "version": "1.0.0",
-      "bytes": 6425361,
-      "sha256": "5fa9a0f024fc78cb7ba6d1294869ea2a24ce51f44f73d8dcc63f3dc35646bcfe"
+      "bytes": 6425354,
+      "sha256": "6f06503e07c2a87b80c206bae1b096983dfb40ebe0b19586adf83fa6ca762357"
     },
     {
       "id": "orbit",
       "quality": "ultra",
       "version": "1.0.0",
-      "bytes": 19184105,
-      "sha256": "8cec2f81b06c9c879ef1e27e663c24b32d6bb2365defab4d6b6688c8519d4afd"
+      "bytes": 19184098,
+      "sha256": "91f7ff1b4d941fe75f5482f2478ae90176f4ab88704379637bf1ea4eca3a98c3"
     },
     {
       "id": "horizon",
       "quality": "standard",
       "version": "1.0.0",
-      "bytes": 3361635,
-      "sha256": "a150eebad045dcd68ba3843daa05bef9b50cfbaf839a5e9662b31be792a30b01"
+      "bytes": 3361628,
+      "sha256": "f6ed22a39ca127d9134cc4d96c9e2b536ecf6087232595b9a109d93d020d87e3"
     }
   ]
 }

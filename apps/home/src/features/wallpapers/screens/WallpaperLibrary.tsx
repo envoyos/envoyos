@@ -153,7 +153,7 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                 files,
                 scene,
                 manifest: {
-                  schemaVersion: 1,
+                  format: 1,
                   id,
                   name,
                   author: "You",

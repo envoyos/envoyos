@@ -32,7 +32,7 @@ export const maxEntries = 256
  * @since 0.0.1
  */
 export const WallpaperCatalog = Schema.Struct({
-  schemaVersion: Schema.Literal(1),
+  format: Schema.Literal(1),
   offers: Schema.Array(Schema.Struct({
     id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,47}$/)),
     quality: Schema.Literals(["standard", "ultra"]),
@@ -71,7 +71,7 @@ export function checkWallpaper(files: Record<string, Uint8Array>, name: string) 
     const value = metadata ?
       yield* decodeMetadata(strFromU8(metadata)).pipe(Result.mapError(() => new PackageError({ reason: "Manifest" }))) :
       {
-        schemaVersion: 1,
+        format: 1,
         name: name.slice(0, 96) || "Web wallpaper",
         author: "Unknown",
         version: "1.0.0",

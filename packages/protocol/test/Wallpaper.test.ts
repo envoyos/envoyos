@@ -1,9 +1,9 @@
 import { assert, it } from "@effect/vitest"
 import { unpackAsync, unpackWidgetAsync } from "@envoyos/protocol/AsyncArchive"
-import type { PackageError } from "@envoyos/protocol/Wallpaper"
+import { Manifest, type PackageError } from "@envoyos/protocol/Wallpaper"
 import { encodePackage, pack, unpack } from "@envoyos/protocol/WallpaperArchive"
 import { unpackWidget, widgetBytes } from "@envoyos/protocol/WidgetArchive"
-import { Effect, Result } from "effect"
+import { Effect, Option, Result, Schema } from "effect"
 
 const encode = (text: string) => new TextEncoder().encode(text)
 
@@ -74,7 +74,7 @@ it("checks desktop widget packages before accepting scripts or custom settings",
     Result.getOrThrow(pack({
       ...files,
       "widget.json": encode(JSON.stringify({
-        schemaVersion: 1,
+        format: 1,
         name: "Daylight",
         author: "Studio",
         version: "1",
@@ -120,3 +120,11 @@ it.effect("reads archives asynchronously with the same files and limits as the s
     rejects(Result.fail(error), "Entries", "64")
     rejects(unpackWidget(crowded, "Demo"), "Entries", "64")
   }))
+
+it("reads the package version from `format`, the field every EnvoyOS document uses", () => {
+  const manifest = { name: "Evening", author: "Studio", version: "1", type: "web", entry: "index.html" }
+  const decode = Schema.decodeUnknownOption(Manifest)
+
+  assert.isTrue(Option.isSome(decode({ format: 1, id: "evening", ...manifest })))
+  assert.isTrue(Option.isNone(decode({ schemaVersion: 1, id: "evening", ...manifest })))
+})

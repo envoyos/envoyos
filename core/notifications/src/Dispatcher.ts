@@ -13,7 +13,7 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { provideRequest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { Destination, type Notification } from "@envoyos/protocol/Notifications"
+import { Destination, Notification } from "@envoyos/protocol/Notifications"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -29,6 +29,8 @@ import { activeChannel } from "./TelegramLinks.ts"
 import { deliver, type Result } from "./Transport.ts"
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Destination))
+
+const decodeContent = Schema.decodeUnknownOption(Notification)
 
 // A re-registered channel gets a new target, so a send prepared for the old one must not reach the new one.
 const sameTarget = (channel: typeof channels.$inferSelect) =>
@@ -77,8 +79,19 @@ const claim = Effect.fnUntraced(function*(id: string) {
     let buttons: Array<{ label: string; token: string }> = []
     let answer: string | undefined
 
-    for (const { delivery, source } of candidates) {
-      const { content } = source
+    for (const { delivery, source: stored } of candidates) {
+      const decoded = decodeContent(stored.content)
+
+      // A stored alert that no longer decodes cannot be routed. Only its own delivery fails.
+      if (decoded._tag === "None") {
+        yield* tx.update(deliveries).set({ state: "failed", reason: "Unreadable notification", updated: now })
+          .where(eq(deliveries.id, delivery.id))
+
+        continue
+      }
+
+      const content = decoded.value
+      const source = { ...stored, content }
       const rule = choose(rules, content)
       const installation = installationOf(source)
       const installed = installation !== undefined

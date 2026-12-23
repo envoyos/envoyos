@@ -4,9 +4,11 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import * as Channels from "@envoyos/notifications/Channels"
 import { tick } from "@envoyos/notifications/Dispatcher"
 import * as Inbox from "@envoyos/notifications/Inbox"
-import { save } from "@envoyos/notifications/Preferences"
+import { rulesFor, save } from "@envoyos/notifications/Preferences"
+import { deliveries, inbox, occurrences, preferences } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
+import { eq, sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
@@ -240,6 +242,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification inbox", (it) => {
         ])
         assert.strictEqual((yield* Inbox.unread(owner, "test")).count, 1)
         assert.strictEqual((yield* Inbox.unread(owner, "mute")).count, 1)
+      })))
+
+  it.effect("fails typed on a stored rule or alert that no longer decodes, and fails only that alert's send", () =>
+    withReceiver(now, ({ mail }) =>
+      Effect.gen(function*() {
+        const context = yield* owned
+        const { db, owner } = context
+
+        yield* verifiedEmail(context, mail)
+        yield* db.transaction((tx) => save(tx, owner, immediately(["email"])))
+        const sent = yield* db.transaction((tx) => Inbox.send(tx, owner, { ...privateMessage, dedupe: "stored" }))
+
+        yield* db.update(occurrences).set({ content: sql`'{"app":"alpha"}'::jsonb` })
+          .where(eq(occurrences.id, sent.occurrence))
+        yield* db.update(inbox).set({ content: sql`'{"app":"alpha"}'::jsonb` }).where(eq(inbox.id, sent.id))
+        yield* tick
+
+        const [delivery] = yield* db.select().from(deliveries).where(eq(deliveries.occurrence, sent.occurrence))
+        const listed = yield* Effect.flip(Inbox.list(owner))
+
+        yield* db.update(preferences).set({ rule: sql`'{"channels":"email"}'::jsonb` }).where(
+          eq(preferences.owner, owner)
+        )
+        const rules = yield* Effect.flip(db.transaction((tx) => rulesFor(tx, owner)))
+
+        assert.strictEqual(delivery.state, "failed")
+        assert.lengthOf(mail, 1)
+        assert.strictEqual(listed._tag, "SchemaError")
+        assert.strictEqual(rules._tag, "SchemaError")
       })))
 
   it.effect("marks one item read, then the remaining one", () =>

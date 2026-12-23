@@ -10,12 +10,10 @@ import { RequestContext } from "@envoyos/identity/Contract"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { NotificationsConfig } from "@envoyos/notifications/NotificationsConfig"
-import { save } from "@envoyos/notifications/Preferences"
-import { preferences } from "@envoyos/notifications/Schema"
+import { rulesFor, save } from "@envoyos/notifications/Preferences"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { Conflict, Forbidden, Unavailable } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -55,13 +53,12 @@ export const notifications = (apps: ReadonlyArray<string>) => {
       })),
       test: () => owner(Inbox.test),
       preferences: () =>
-        write((id) =>
+        owner((id) =>
           Effect.gen(function*() {
-            const tx = yield* CurrentTransaction
-            return yield* tx.select({ app: preferences.app, category: preferences.category, rule: preferences.rule })
-              .from(
-                preferences
-              ).where(eq(preferences.owner, id))
+            const db = yield* Database
+            const rows = yield* db.transaction((tx) => rulesFor(tx, id))
+
+            return rows.map(({ app, category, rule }) => ({ app, category, rule }))
           })
         ),
       save: ({ payload }) => write((id) => Effect.gen(function*() {

@@ -5,10 +5,10 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import type { ChannelKind, Notification, Preference, Rule } from "@envoyos/protocol/Notifications"
+import { type ChannelKind, type Notification, type Preference, Rule } from "@envoyos/protocol/Notifications"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
-import { DateTime, Effect } from "effect"
+import { DateTime, Effect, Schema } from "effect"
 
 import { preferences } from "./Schema.ts"
 
@@ -38,15 +38,21 @@ export const save = Effect.fn("Notifications.savePreferences")(
   }
 )
 
+const decodeRule = Schema.decodeUnknownEffect(Rule)
+
 /**
- * Loads every rule the owner saved. One row per customized app and category, so the set stays small.
+ * Loads every rule the owner saved. One row per customized app and category, so the set stays small. Each rule is
+ * decoded, so a field a later release adds gets its schema default, and a row that no longer decodes fails
+ * `SchemaError` instead of routing on a partial rule.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const rulesFor = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
-  return yield* tx.select().from(preferences).where(eq(preferences.owner, owner))
+  const rows = yield* tx.select().from(preferences).where(eq(preferences.owner, owner))
+
+  return yield* Effect.forEach(rows, (row) => Effect.map(decodeRule(row.rule), (rule) => ({ ...row, rule })))
 })
 
 /**

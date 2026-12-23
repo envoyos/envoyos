@@ -235,6 +235,13 @@ export const page = Effect.fn("Notifications.page")(function*(owner: OwnerId, qu
   return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
 })
 
+const decodeContent = Schema.decodeUnknownEffect(Notification)
+
+// Stored content is decoded on every read, so a field a later release adds gets its schema default and a row that no
+// longer decodes fails `SchemaError`.
+const decoded = <Row extends { readonly content: unknown }>(rows: ReadonlyArray<Row>) =>
+  Effect.forEach(rows, (row) => Effect.map(decodeContent(row.content), (content) => ({ ...row, content })))
+
 const read = Effect.fnUntraced(
   function*(owner: OwnerId, query: InboxQuery, limit: number) {
     const db = yield* Database
@@ -244,7 +251,7 @@ const read = Effect.fnUntraced(
 
     if (!cursor && query.before) return yield* new Missing()
 
-    return yield* db.select({
+    const rows = yield* db.select({
       id: inbox.id,
       content: inbox.content,
       updated: inbox.updated,
@@ -261,6 +268,8 @@ const read = Effect.fnUntraced(
           : undefined
       )
     ).orderBy(desc(inbox.updated), desc(inbox.id)).limit(limit)
+
+    return yield* decoded(rows)
   }
 )
 
@@ -274,9 +283,11 @@ const read = Effect.fnUntraced(
 export const inspect = Effect.fn("Notifications.inspect")(function*(owner: OwnerId, id: string) {
   const db = yield* Database
 
-  const [item] = yield* db.select().from(inbox).where(and(eq(inbox.owner, owner), eq(inbox.id, id)))
+  const [stored] = yield* db.select().from(inbox).where(and(eq(inbox.owner, owner), eq(inbox.id, id)))
 
-  if (!item) return yield* new Missing()
+  if (!stored) return yield* new Missing()
+
+  const [item] = yield* decoded([stored])
 
   const actions = {
     approval: { label: "Review approval", path: "/system/approvals/" },
@@ -292,7 +303,7 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: Owner
     }
     : null
 
-  const history = yield* db.select({
+  const rows = yield* db.select({
     id: occurrences.id,
     at: occurrences.at,
     content: occurrences.content,
@@ -318,6 +329,7 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: Owner
     sql`${deliveries.state} = 'muted'`,
     deliveries.id
   ).limit(100)
+  const history = yield* decoded(rows)
 
   return { id, action, history }
 })

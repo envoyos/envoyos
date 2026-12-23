@@ -6,11 +6,13 @@ cd /var/lib/postgresql
 case "$1" in
   export)
     export PGHOST=/var/run/postgresql PGUSER=postgres
-    work=$(mktemp -d)
+    # /tmp is a small tmpfs. The staging volume holds the dump, its copy in the tar and the age stream.
+    work=$(mktemp -d -p /var/lib/postgresql)
     trap 'rm -rf "$work"' EXIT
     cd "$work"
     mkdir recovery
     name=$(node /maintenance/archive.mjs capture "$2")
+    printf '%s' "$name" | grep -Eqx 'app_[a-f0-9]{32}' || { echo "Unexpected application database name." >&2; exit 1; }
     size=$(psql -XwAt -d postgres -c "SELECT pg_database_size('$name')/1024")
     free=$(df -Pk . | awk 'END {print $4}')
     test "$free" -ge "$((size*3+65536))" || { echo "Insufficient export space." >&2; exit 1; }

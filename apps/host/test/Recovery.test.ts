@@ -4,7 +4,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Effect, FileSystem, Layer, Path } from "effect"
+import { Console, Effect, FileSystem, Layer, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
@@ -12,9 +12,9 @@ import process from "node:process"
 
 import { signRelease } from "../src/AppRelease.ts"
 import { DockerFailed } from "../src/HostError.ts"
-import type { State } from "../src/Installation.ts"
+import type { Host, State } from "../src/Installation.ts"
 import { verifyRecoveredApp } from "../src/RecoveredApp.ts"
-import { snapshot } from "../src/Recovery.ts"
+import { listBackups, snapshot } from "../src/Recovery.ts"
 import type { Runtime } from "../src/Runtime.ts"
 
 const now = 1_800_000_000_000
@@ -104,6 +104,31 @@ const fakeDocker = (script: string) =>
       )
     })
   ).pipe(Layer.provideMerge(NodeServices.layer))
+
+it.effect("lists each complete backup as the identifier restore accepts, newest first", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const lines: Array<string> = []
+    const host = {
+      read: (file: string) => Effect.map(fs.readFileString(file), (text) => JSON.parse(text) as State),
+      verify: (signed: string) => Effect.succeed({ version: signed === "signed" ? "1.2.0" : "unknown" })
+    } as unknown as Host
+
+    yield* installation
+    yield* snapshot(database(false), state)
+    yield* TestClock.adjust(60_000)
+    yield* snapshot(database(false), state)
+    yield* fs.makeDirectory("backups/." + String(now) + "-0123abcd.partial")
+
+    yield* listBackups(host).pipe(
+      Effect.provideService(Console.Console, { ...console, log: (...args) => lines.push(args.join(" ")) })
+    )
+    const ids = (yield* fs.readDirectory("backups")).filter((name) => !name.startsWith(".")).sort().reverse()
+    assert.deepStrictEqual(lines.map((line) => line.split("\t").slice(0, 3)), [
+      [ids[0], new Date(now + 60_000).toISOString(), "1.2.0"],
+      [ids[1], new Date(now).toISOString(), "1.2.0"]
+    ])
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))
 
 it.effect("checks the release of every active app, not only the first", () =>
   Effect.gen(function*() {

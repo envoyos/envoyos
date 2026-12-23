@@ -159,6 +159,32 @@ export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) 
   return point.current
 })
 
+/**
+ * Print each complete local backup, newest first, with its time, release version and archive size. These are the
+ * identifiers `envoyos restore` accepts.
+ * @internal
+ */
+export const listBackups = Effect.fnUntraced(function*(host: Host) {
+  const fs = yield* FileSystem.FileSystem
+  const names = yield* fs.readDirectory("backups").pipe(Effect.mapError(() => unreadable("backups")))
+  const ids = names.filter((name) => /^\d{13}-[a-f0-9]{8}$/.test(name)).sort().reverse()
+  if (!ids.length) return yield* Console.log("No local backups. Create one with envoyos backup.")
+
+  for (const id of ids) {
+    const folder = "backups/" + id
+    const files = yield* fs.readDirectory(folder).pipe(Effect.mapError(() => unreadable(folder)))
+    if (files.sort().join("/") !== "checksum/cluster.tar/state.json") continue
+    const point = yield* host.read(folder + "/state.json")
+    const { version } = yield* host.verify(point.current.signed)
+    const size = Number(
+      (yield* fs.stat(folder + "/cluster.tar").pipe(Effect.mapError(() => unreadable(folder + "/cluster.tar")))).size
+    )
+    yield* Console.log(
+      [id, new Date(Number(id.slice(0, 13))).toISOString(), version, (size / 1024 ** 2).toFixed(1) + " MiB"].join("\t")
+    )
+  }
+})
+
 /** Recover only on a blank host using the volume name from the matching encrypted kit. @internal */
 export const recoverArchive = Effect.fnUntraced(function*(stack: Runtime, volume: string, id: string, remote = false) {
   if (!/^[a-f0-9]{64}$/.test(id)) {

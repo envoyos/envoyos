@@ -26,7 +26,7 @@ import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
 import { type Action, operate } from "./Lifecycle.ts"
 import { recoverKit } from "./RecoverKit.ts"
-import { recoverOwner } from "./Recovery.ts"
+import { listBackups, recoverOwner } from "./Recovery.ts"
 import { listPoints } from "./Replacement.ts"
 import { recoverBrowser } from "./ReplacementBrowser.ts"
 import { runtime } from "./Runtime.ts"
@@ -83,7 +83,7 @@ const execute = (action: Action) => exclusive(Effect.gen(function*() {
 }))
 
 const simple = (
-  action: "deploy" | "doctor" | "backup" | "rollback" | "stop" | "start" | "restart" | "bootstrap" | "kit",
+  action: "deploy" | "doctor" | "rollback" | "stop" | "start" | "restart" | "bootstrap" | "kit",
   description: string
 ) => Command.make(action, {}, () => execute({ action })).pipe(Command.withDescription(description))
 
@@ -280,7 +280,14 @@ export const hostCommands = [
   simple("restart", "Restart the installation and wait for service health"),
   simple("bootstrap", "Issue an owner enrollment secret"),
   update.pipe(Command.withDescription("Check, plan or apply an OS update")),
-  simple("backup", "Create a cold PostgreSQL backup"),
+  Command.make("backup", {}, () => execute({ action: "backup" })).pipe(
+    Command.withSubcommands([
+      Command.make("list", {}, () => Effect.flatMap(installation, listBackups)).pipe(
+        Command.withDescription("Show each local backup that envoyos restore accepts")
+      )
+    ]),
+    Command.withDescription("Create a cold PostgreSQL backup, or list the local ones")
+  ),
   restore.pipe(Command.withDescription("Restore a backup into a new database volume")),
   simple("rollback", "Return to the previous schema-compatible release"),
   volumes.pipe(Command.withDescription("List or remove retired Core database volumes")),

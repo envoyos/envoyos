@@ -28,11 +28,11 @@ export async function publicationJourney(page: Page, visitor: Page, share: strin
   }
   const unlisted = await publish(false)
   await rebuild()
-  expect(await query()).toEqual({ count: 0, items: [] })
+  expect(await query()).toEqual({ items: [] })
   const listed = await publish(true)
   await rebuild()
-  expect(await query()).toMatchObject({ count: 1, items: [{ link: "/#" + listed, title: "resume.bin" }] })
+  expect(await query()).toMatchObject({ items: [{ link: "/#" + listed, title: "resume.bin" }] })
   await revoke(listed)
-  expect(await query()).toEqual({ count: 0, items: [] })
+  expect(await query()).toEqual({ items: [] })
   await revoke(unlisted)
 }

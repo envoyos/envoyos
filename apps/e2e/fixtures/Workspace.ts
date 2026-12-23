@@ -93,7 +93,6 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const query = (tab: Page, query: string) =>
     tab.request.post(api + "/search", { headers: tab === guest ? restricted : headers, data: { query } })
   await expect.poll(async () => (await query(guest, "automobile")).json()).toMatchObject({
-    count: 1,
     items: [{ title: "private automobile", link: "/alpha/demo" }]
   })
 
@@ -112,19 +111,18 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   expect(await rebuildIndex(request, session.csrf)).toMatchObject({ phase: "complete", failed: 0 })
   const global = await request.post(system + "/search", { headers: admin, data: { query: "shared" } })
   expect(await global.json()).toMatchObject({ items: [{ app: "alpha", title: "Shared only on request" }] })
-  expect((await (await query(guest, "shared")).json()).count).toBe(0)
-  expect((await (await query(page, "automobile")).json()).count).toBe(0)
-  expect((await (await query(guest, "vehicle")).json()).count).toBe(0)
+  expect((await (await query(guest, "shared")).json()).items).toEqual([])
+  expect((await (await query(page, "automobile")).json()).items).toEqual([])
+  expect((await (await query(guest, "vehicle")).json()).items).toEqual([])
 
   const semantic = api + "/settings/search.semantic"
   expect((await request.post(semantic, { headers, data: { scope: "application", revision: 0, value: true } })).status())
     .toBe(200)
   // Without an active embedding model, semantic search stays lexical and finds no synonym.
-  expect((await (await query(guest, "vehicle")).json()).count).toBe(0)
+  expect((await (await query(guest, "vehicle")).json()).items).toEqual([])
   if (environment.aiFixtures) {
     await searchModelJourney(request, admin)
     await expect.poll(async () => (await query(guest, "vehicle")).json()).toMatchObject({
-      count: 1,
       items: [{ title: "private automobile", link: "/alpha/demo" }]
     })
   }

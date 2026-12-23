@@ -288,11 +288,8 @@ export const serve = Effect.fn("Installed.service")(function*(
     }
     return json(yield* Gateway.generate(principal, app, query, source))
   }).pipe(Effect.catch((error) => {
-    const failure = error instanceof IntegrationError || error instanceof AIError || error instanceof ServiceError
-      ? error.reason :
-      error._tag === "SchemaError"
-      ? "Invalid"
-      : "Unavailable"
+    const domain = error instanceof IntegrationError || error instanceof AIError || error instanceof ServiceError
+    const failure = domain ? error.reason : error._tag === "SchemaError" ? "Invalid" : "Unavailable"
     const charge = error instanceof AIError ? Gateway.chargeStatus(error) : undefined
     const details = {
       ...(error instanceof AIError && error.receipt && { receipt: error.receipt }),
@@ -300,12 +297,17 @@ export const serve = Effect.fn("Installed.service")(function*(
       ...(error instanceof AIError && error.detail && { detail: error.detail })
     }
 
+    // The app sees only "Unavailable", so the cause reaches the operator through the log.
+    const report = !domain && failure === "Unavailable"
+      ? Effect.logError("installed-service-failure", error).pipe(Effect.annotateLogs({ operation }))
+      : Effect.void
+
     if (streaming) {
       const chunk: typeof Chunk.Type = { type: "failed", reason: failure, charge: charge ?? "uncharged", ...details }
-      return Effect.succeed(frames(Stream.succeed(chunk)))
+      return Effect.as(report, frames(Stream.succeed(chunk)))
     }
 
     const value: typeof Failure.Type = { failure, ...(charge && { charge }), ...details }
-    return Effect.succeed(json(value))
+    return Effect.as(report, json(value))
   }))
 })

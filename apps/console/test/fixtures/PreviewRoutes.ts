@@ -1,8 +1,9 @@
 /**
- * Render Console pages over the preview transport and fail on a defect or an unsimulated read. Each route test file
- * checks one navigation section, or one part of a large one, so the files run in parallel and stay short.
+ * Render Console pages over the preview transport and fail on a defect, an unsimulated read, or a page that settles
+ * broken: a load failure, a skeleton still loading, or an error React reports. Each route test file checks one
+ * navigation section, or one part of a large one, so the files run in parallel and stay short.
  */
-import { it } from "@effect/vitest"
+import { it, vi } from "@effect/vitest"
 import * as Live from "@envoyos/preview/Live"
 import type * as Pages from "@envoyos/preview/Pages"
 import * as Store from "@envoyos/preview/Store"
@@ -27,13 +28,32 @@ const quiet = 30
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
 
+// A skeleton or busy region in the page.
+const loadingMark = "main [role=status][aria-label^=\"Loading\"], main [aria-busy=\"true\"]"
+
+// A page settles within this, or `rendered` reports what it still loads.
+const settleBy = 5_000
+
+// A settled page that shows a load failure, including the route's error component, or a skeleton that never resolved,
+// is broken even when every read succeeded: a fixture the client cannot decode renders exactly that.
+const rendered = (element: HTMLElement) => {
+  const failure = [...element.querySelectorAll("[role=alert]")]
+    .map((alert) => (alert.querySelector("h2") ?? alert).textContent?.trim() ?? "")
+    .find((text) => text.startsWith("Couldn’t load") || text.startsWith("You’re offline"))
+  if (failure !== undefined) throw new Error("The page shows a load failure: " + failure.slice(0, 160))
+
+  const loading = element.querySelector(loadingMark)
+  if (loading) throw new Error("The page is still loading: " + (loading.getAttribute("aria-label") ?? "busy"))
+}
+
 // Render the real Console at the page's path over the preview transport, and wait until no request has been in flight
-// for a while. The transport records every defect and `unsimulated` hit the page's reads caused. `inspect` reads the
-// settled page before it unmounts.
+// and no skeleton has shown for a while. The transport records every defect and `unsimulated` hit the page's reads caused. React reports a
+// render error it caught through `console.error`, so any call fails the page. `inspect` reads the settled page before
+// it unmounts.
 const visit = Effect.fnUntraced(function*(
   page: Pages.Page,
   scenario: Scenario,
-  inspect: (element: HTMLElement) => void = () => {}
+  inspect: (element: HTMLElement) => void = rendered
 ) {
   const transport = yield* Transport.Transport
   const { cast } = yield* Store.read<World>()
@@ -50,6 +70,9 @@ const visit = Effect.fnUntraced(function*(
   document.body.append(element)
   const root = createRoot(element)
 
+  const errors = vi.spyOn(console, "error")
+  const reported: Array<string> = []
+
   yield* Effect.promise(async () => {
     await act(async () => {
       root.render(createElement(Console, {
@@ -62,9 +85,12 @@ const visit = Effect.fnUntraced(function*(
       }))
     })
 
+    // A lazy screen chunk loads with no request in flight, so a page still showing a skeleton has not settled yet.
+    const deadline = performance.now() + settleBy
     for (let idle = 0; idle < 3;) {
       await act(() => new Promise((resolve) => setTimeout(resolve, quiet)))
-      idle = inFlight === 0 ? idle + 1 : 0
+      const loading = !!element.querySelector(loadingMark) && performance.now() < deadline
+      idle = inFlight === 0 && !loading ? idle + 1 : 0
     }
 
     try {
@@ -74,7 +100,14 @@ const visit = Effect.fnUntraced(function*(
       operator.runtime.revoke()
       element.remove()
     }
-  })
+  }).pipe(Effect.ensuring(Effect.sync(() => {
+    for (const values of errors.mock.calls) {
+      reported.push(values.map((value) => value instanceof Error ? value.message : String(value)).join(" "))
+    }
+    errors.mockRestore()
+  })))
+
+  if (reported.length) return yield* Effect.die(new Error("React reported an error: " + reported[0]!.slice(0, 240)))
 })
 
 const check = (

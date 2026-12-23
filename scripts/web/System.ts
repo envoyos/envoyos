@@ -103,15 +103,9 @@ const layoutRules: Partial<Record<WebApp, ReadonlyArray<LayoutRule>>> = {
       name: "page atoms",
       leaks: /^src\/features\/(?!home\/|shell\/)[^/]+\/atoms\//,
       known: [
-        "src/features/access/atoms/",
         "src/features/activity/atoms/",
-        "src/features/connections/atoms/",
-        "src/features/data/atoms/",
-        "src/features/execution/atoms/",
         "src/features/intelligence/atoms/",
-        "src/features/observability/atoms/",
-        "src/features/platform/atoms/",
-        "src/features/settings/atoms/"
+        "src/features/platform/atoms/"
       ]
     }
   ],

@@ -37,6 +37,7 @@ export function Spinner({ size = 16, label, className, ...props }: SpinnerProps)
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      data-slot="spinner"
       className={cn(
         "shrink-0 animate-spin motion-reduce:animate-[spin_2.4s_linear_infinite]",
         className

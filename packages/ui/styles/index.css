@@ -245,12 +245,17 @@
   }
 }
 
+/*
+ * Kit parts gate their own movement with motion-reduce variants and keep opacity fades, so transitions stay.
+ * The animation stop still covers app animations, but skips the spinner, whose slow spin shows that work continues.
+ */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  :not([data-slot=spinner]), :not([data-slot=spinner])::before, :not([data-slot=spinner])::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
   }
 }
 

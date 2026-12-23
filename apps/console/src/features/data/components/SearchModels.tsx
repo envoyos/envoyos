@@ -1,5 +1,6 @@
 /**
- * Search embedding models: the assigned model's build, its failed documents and the switch to it.
+ * Search embedding models: semantic search state, the assigned model's build, its failed documents and the switch to
+ * it.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,14 +10,16 @@ import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import type { Format } from "@envoyos/ui/format"
 import { useFormat } from "@envoyos/ui/format-provider"
+import { LayersIcon } from "@envoyos/ui/icons"
 import { NativeSelect } from "@envoyos/ui/native-select"
 import { useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { failureTag } from "../../../lib/failureMessage.ts"
+import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
 import type { SearchModelSource } from "../atoms/searchModels.ts"
+import { Reading, ReadingPanel } from "./ReadingPanel.tsx"
 
 type Model = typeof SearchModel.Type
 
@@ -121,15 +124,29 @@ export function AddModel({ source, building }: { source: SearchModelSource; buil
   )
 }
 
-function Failures({ model }: { model: Model }) {
+function Failures({ model, source }: { model: Model; source: SearchModelSource }) {
   const format = useFormat()
+  const { operator } = useScreen()
+  const { result, submit } = useMutation({ atom: source.retry(model.key), registry: operator.runtime.registry })
+
   if (!model.failed) return null
 
   return (
     <div className="col-span-full grid gap-1.5">
-      <h4 className="text-xs font-medium text-danger">
-        {model.failed === 1 ? "1 document failed" : format.number(model.failed) + " documents failed"}
-      </h4>
+      <div className="flex flex-wrap items-center gap-3">
+        <h4 className="mr-auto text-xs font-medium text-danger">
+          {model.failed === 1 ? "1 document failed" : format.number(model.failed) + " documents failed"}
+        </h4>
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={result.waiting}
+          disabled={result.waiting}
+          onClick={() => submit()}
+        >
+          Retry failed documents
+        </Button>
+      </div>
       <ul className="grid gap-1 text-xs">
         {model.failures.map((item) => (
           <li
@@ -141,6 +158,11 @@ function Failures({ model }: { model: Model }) {
           </li>
         ))}
       </ul>
+      {result._tag === "Failure" && !result.waiting && (
+        <p role="alert" className="text-xs text-danger">
+          {failureMessage(result) ?? "Couldn’t retry the failed documents. Check your connection and try again."}
+        </p>
+      )}
     </div>
   )
 }
@@ -154,7 +176,7 @@ function activateFailure(tag: string | undefined) {
 function ModelRow({ model, source }: { model: Model; source: SearchModelSource }) {
   const format = useFormat()
   const { operator } = useScreen()
-  const { result, submit } = useMutation({ atom: source.activate, registry: operator.runtime.registry })
+  const { result, submit } = useMutation({ atom: source.activate(model.key), registry: operator.runtime.registry })
   const ready = model.state === "building" && model.pending === 0
 
   return (
@@ -179,14 +201,14 @@ function ModelRow({ model, source }: { model: Model; source: SearchModelSource }
         </span>
       </div>
       {ready && (
-        <Button size="sm" loading={result.waiting} disabled={result.waiting} onClick={() => submit(model.key)}>
+        <Button size="sm" loading={result.waiting} disabled={result.waiting} onClick={() => submit()}>
           Switch to new model
         </Button>
       )}
       {result._tag === "Failure" && !result.waiting && (
         <p role="alert" className="col-span-full text-danger">{activateFailure(failureTag(result))}</p>
       )}
-      <Failures model={model} />
+      <Failures model={model} source={source} />
     </div>
   )
 }
@@ -204,5 +226,45 @@ export function ModelList({ models, source }: { models: ReadonlyArray<Model>; so
         {models.map((model) => <ModelRow key={model.key} model={model} source={source} />)}
       </div>
     </section>
+  )
+}
+
+function Semantic({ models }: { models: ReadonlyArray<Model> }) {
+  const format = useFormat()
+  const active = models.find((model) => model.state === "active")
+  const building = models.find((model) => model.state === "building")
+  const shown = building ?? active
+
+  return (
+    <ReadingPanel
+      heading="Semantic search"
+      icon={<LayersIcon size={16} className="text-icon" />}
+      {...shown && { rate: shown.documents ? shown.covered / shown.documents : null }}
+    >
+      <Reading label="State" value={<StatusValue name={active ? "Active" : building ? "Building" : "Off"} />} />
+      {active && <Reading label="Active model" value={active.model} />}
+      {active && <Reading label="Vector size" value={format.number(active.dimension)} />}
+      {building && <Reading label="Building" value={building.model} />}
+      {shown && <Reading label="Coverage" value={coverage(shown, format)} />}
+      {!shown && (
+        <p className="py-2.5 text-xs text-fg-muted">
+          Search matches words only. Assign an embedding profile to Search embeddings in AI access, then use it here.
+        </p>
+      )}
+    </ReadingPanel>
+  )
+}
+
+/**
+ * The semantic search state, the form that adds a model and every model.
+ * @internal
+ */
+export function SearchModelsLayout({ models, source }: { models: ReadonlyArray<Model>; source: SearchModelSource }) {
+  return (
+    <>
+      <Semantic models={models} />
+      <AddModel source={source} building={models.some((model) => model.state === "building")} />
+      <ModelList models={models} source={source} />
+    </>
   )
 }

@@ -3,18 +3,20 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { CacheStatistics, SearchStatus } from "@envoyos/api/Workspace"
+import type { CacheStatistics, SearchModel, SearchStatus } from "@envoyos/api/Workspace"
 import { defaultRetention } from "@envoyos/protocol/Retention"
 import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
+import { searchModels } from "../atoms/searchModels.ts"
 import type { Upload } from "../model/uploadActivity.ts"
 import { BackupReports } from "./BackupReports.tsx"
 import { CacheReadings } from "./CacheReadings.tsx"
 import { DatabaseReadings } from "./DatabaseReadings.tsx"
 import { RetentionForm } from "./RetentionForm.tsx"
 import { SearchDocuments } from "./SearchDocuments.tsx"
+import { SearchModelsLayout } from "./SearchModels.tsx"
 import { StorageAllocations } from "./StorageAllocations.tsx"
 import { UploadActivityList } from "./UploadActivityList.tsx"
 
@@ -123,6 +125,23 @@ const uploads: ReadonlyArray<Upload> = [
   }))
 ]
 
+const models: ReadonlyArray<typeof SearchModel.Type> = [{
+  key: "provider/model/768",
+  state: "active",
+  profile: "profile",
+  provider: "ollama",
+  model: "Embedding model",
+  dimension: 768,
+  privacy: "confidential",
+  created: 1700000000000,
+  activated: 1700000000000,
+  documents: 1000,
+  covered: 1000,
+  pending: 0,
+  failed: 0,
+  failures: []
+}]
+
 function Sample({ name, children }: { name: string; children: ReactNode }) {
   return <Skeleton loading label={"Loading " + name}>{children}</Skeleton>
 }
@@ -188,12 +207,27 @@ export function SearchDocumentsSkeleton() {
 }
 
 /**
+ * The embedding models while they load. The sample is inert, so its actions cannot be used.
+ * @internal
+ */
+export function SearchModelsSkeleton() {
+  return (
+    <Sample name="embedding models">
+      <div className="grid gap-5">
+        <SearchModelsLayout models={models} source={searchModels} />
+      </div>
+    </Sample>
+  )
+}
+
+/**
  * The search page while it loads.
  * @internal
  */
 export function SearchSkeleton() {
   return (
     <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
+      <SearchModelsSkeleton />
       <SearchDocumentsSkeleton />
     </div>
   )

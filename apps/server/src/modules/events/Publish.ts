@@ -7,7 +7,7 @@ import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { submissionTrace } from "@envoyos/database/TraceContext"
+import { publish } from "@envoyos/events/Outbox"
 import { publications } from "@envoyos/events/Schema"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Publication } from "@envoyos/sdk/Events"
@@ -64,13 +64,16 @@ export const publishInstalled = Effect.fn("Installed.publish")(
 
       // Every event goes to the `apps` consumer, which checks the links when it delivers. A link granted in a
       // transaction that has not committed yet is invisible here, and its subscriber must still get the event.
-      const origin = yield* submissionTrace
-      yield* tx.execute(sql`select set_config('workspace.originating_span',${origin ?? ""},true)`)
-      const { rows: [{ id }] } = yield* tx.execute<{ id: string }>(
-        sql`select events.publish(${app},${
-          client.slug + "." + input.name
-        },${contract.resource},${input.id},${input.revision}::bigint,${principal.trace},null,null,${input.version},'["apps"]'::jsonb) as id`
-      )
+      const id = yield* publish(tx, {
+        app,
+        name: client.slug + "." + input.name,
+        resource: contract.resource,
+        id: input.id,
+        revision: input.revision,
+        version: input.version,
+        trace: principal.trace,
+        subscribers: ["apps"]
+      })
       yield* tx.insert(publications).values({
         app,
         key: input.key,
@@ -83,8 +86,13 @@ export const publishInstalled = Effect.fn("Installed.publish")(
 
       // Send an installation-only hint to Home. Never send the app's record ID or fields.
       if (current.release.manifest.desktop?.widgets?.some((widget) => widget.kind === "live" && widget.provider)) {
-        yield* tx.execute(sql`select events.publish('system','widget.updated','widget',${app},null,
-          ${principal.trace},null,null,1,'["live"]'::jsonb)`)
+        yield* publish(tx, {
+          app: "system",
+          name: "widget.updated",
+          id: app,
+          trace: principal.trace,
+          subscribers: ["live"]
+        })
       }
 
       return id

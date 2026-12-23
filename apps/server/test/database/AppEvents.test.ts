@@ -14,7 +14,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { retry } from "@envoyos/workflows/Runs"
 import { policies, runs } from "@envoyos/workflows/Schema"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -183,6 +183,39 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
         fields: { title: "Agenda" }
       })
       assert.containsSubset(yield* planner.claim, { id: delivered[0]?.id })
+    })))
+
+  it.effect("routes a publication to the apps consumer, and a live widget's hint to Home without the record", () =>
+    inRuntime(Effect.gen(function*() {
+      const journal = yield* seedInstallation({
+        slug: "journal",
+        grants: ["events.publish"],
+        manifest: {
+          events: [{ name: topic, version: 1, resource: "entry", fields: ["title"] }],
+          desktop: {
+            widgets: [{ id: "today", name: "Today", path: "/today", kind: "live", provider: "today", layout: [] }]
+          }
+        }
+      })
+      const event = yield* publishInstalled(
+        { owner: journal.actor.id, apps: [journal.installation.id], trace: randomUUID(), fresh: false },
+        journal.installation,
+        topic,
+        { key: randomUUID(), id: "e1", revision: 4, version: 1, name: topic, fields: { title: "Agenda" } }
+      )
+      const routed = (id: string) =>
+        journal.db.select({ subscriber: deliveries.subscriber }).from(deliveries).where(eq(deliveries.event, id))
+
+      const [published] = yield* journal.db.select().from(outbox).where(eq(outbox.id, event))
+      assert.containsSubset(published, { name: "journal-" + journal.installation.id.slice(0, 8) + "." + topic })
+      assert.containsSubset(published, { resource: "entry", resourceId: "e1", revision: 4 })
+      assert.deepStrictEqual(yield* routed(event), [{ subscriber: "apps" }])
+
+      const [hint] = yield* journal.db.select().from(outbox).where(
+        and(eq(outbox.app, "system"), eq(outbox.name, "widget.updated"), eq(outbox.resourceId, journal.installation.id))
+      )
+      assert.strictEqual(hint?.resource, "widget")
+      assert.deepStrictEqual(yield* routed(hint!.id), [{ subscriber: "live" }])
     })))
 
   it.effect("neither deliver nor return an event published before the grant", () =>

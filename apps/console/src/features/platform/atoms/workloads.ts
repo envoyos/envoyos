@@ -100,8 +100,11 @@ export const setCapability = Atom.family((app: string) =>
     Effect.fnUntraced(function*(change) {
       const client = yield* EnvoyosApiClient
 
+      // The apps switch blocks links on both sides, so every app's link list may change.
+      const platform = change.capability === "apps" ? queryKeys.platform.invalidate : queryKeys.platform.changed(app)
+
       return yield* client.workspaceMaintenance.capability({ payload: { app, ...change } }).pipe(
-        endpointWrite([...queryKeys.platform.changed(app), ...queryKeys.storage.changed(app)])
+        endpointWrite([...platform, ...queryKeys.storage.changed(app)])
       )
     })
   ).pipe(Atom.setIdleTTL(0))

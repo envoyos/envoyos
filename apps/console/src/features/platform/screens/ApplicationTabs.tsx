@@ -269,8 +269,8 @@ export function ApplicationConnectionsTab() {
 }
 
 /**
- * The installation settings and runtime controls of an installed app, or the capability switches of a registered
- * one.
+ * The capability switches of every app, the owner's emergency stop, and for an installed app its installation
+ * settings and runtime controls.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -285,6 +285,7 @@ export function ApplicationSettingsTab() {
   return (
     <>
       <InstallationPanel key={id} app={app.installation} />
+      <ApplicationAccess key={"access-" + id} app={app} />
       <ApplicationHost key={"host-" + id} installationId={id} />
     </>
   )

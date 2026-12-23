@@ -142,20 +142,42 @@ export const reviewedUses = (
   }))
 }
 
+// The grant a caller needs for each kind of link, as Core's `Uses.capabilities` names it.
+const linkGrants: Record<Row["kind"], string> = {
+  operation: "apps.call",
+  events: "events.subscribe",
+  search: "search.query",
+  references: "references.resolve",
+  files: "storage.objects.write"
+}
+
 /**
- * A link as its app page lists it now: a granted link to a provider that is not running is unavailable.
+ * A link as its app page lists it now, as Core's `Links.views` derives it. A granted link is blocked when the apps
+ * kill switch is on for either app or the caller lost the grant its kind needs, and unavailable when the provider
+ * is not running.
  * @stability unstable
  * @category getters
  * @since 0.0.1
  */
-export const shownLink = (link: Row, installed: ReadonlyArray<typeof Installed.Type>): Row => {
-  const provider = installed.find((app) => app.slug === link.provider.slug)
+export const shownLink = (
+  link: Row,
+  platform: {
+    readonly installed: ReadonlyArray<typeof Installed.Type>
+    readonly workloads: ReadonlyArray<{ readonly app: string; readonly blocked: ReadonlyArray<string> }>
+  }
+): Row => {
+  const provider = platform.installed.find((app) => app.slug === link.provider.slug)
+  const caller = platform.installed.find((app) => app.id === link.caller.id)
   const running = provider?.status === "active" && provider.healthy
+  const stopped = (app: string | undefined) =>
+    platform.workloads.some((workload) => workload.app === app && workload.blocked.includes("apps"))
+  const refused = stopped(link.caller.id) || stopped(provider?.id) ||
+    !(caller?.grants.includes(linkGrants[link.kind]) ?? false)
 
   return {
     ...link,
     provider: { ...link.provider, installed: !!provider, ...provider && { name: provider.name } },
-    status: link.status === "granted" && !running ? "unavailable" : link.status
+    status: link.status !== "granted" ? link.status : refused ? "blocked" : running ? "granted" : "unavailable"
   }
 }
 

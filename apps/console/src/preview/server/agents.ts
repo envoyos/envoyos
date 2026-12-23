@@ -36,7 +36,7 @@ export const agentsFixtures = {
       world.cast.platform.apps.filter((app) => app.status === "active").map((app) => {
         const slots = world.cast.connections.bindings.filter((binding) => binding.app === app.slug)
         const operations = world.platform.links.flatMap((row) => {
-          const link = shownLink(row, world.platform.installed)
+          const link = shownLink(row, world.platform)
           if (link.caller.slug !== app.slug || link.kind !== "operation" || link.status !== "granted") return []
           if (!link.title || !link.risk) return []
 

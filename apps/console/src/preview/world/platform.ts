@@ -102,6 +102,7 @@ const day = 24 * hour
 export const releases = { next: "0.2.0", previous: "0.1.0-beta.1" } as const
 
 const tideGrants = [
+  "apps.call",
   "storage.objects.read",
   "storage.objects.write",
   "search.documents.write",
@@ -159,7 +160,14 @@ export const installedOf = (
     ? tideGrants
     : app.slug === "journal"
     // Journal asks for an inbox account, so it may list and call connected accounts.
-    ? ["storage.objects.read", "search.documents.write", "connections.list", "connections.execute"]
+    ? [
+      "storage.objects.read",
+      "search.documents.write",
+      "connections.list",
+      "connections.execute",
+      "apps.call",
+      "events.subscribe"
+    ]
     : ["storage.objects.read", "search.documents.write"]
 
   return {

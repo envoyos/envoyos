@@ -135,7 +135,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       const app = platform.installed.find((item) => item.id === params.id)
       if (!app) return yield* new Missing({})
 
-      const shown = platform.links.map((link) => shownLink(link, platform.installed))
+      const shown = platform.links.map((link) => shownLink(link, platform))
 
       return {
         uses: shown.filter((link) => link.caller.id === app.id).map((link) => withDeliveries(link, execution.runs)),
@@ -148,7 +148,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       const next = yield* Store.act(changeAppLink, params.id, params.link, payload)
       const link = next.platform.links.find((row) => row.id === params.link)
 
-      return yield* written(link && shownLink(link, next.platform.installed))
+      return yield* written(link && shownLink(link, next.platform))
     }),
     simulate: Effect.fnUntraced(function*({ params, payload }) {
       const app = (yield* world).platform.installed.find((item) => item.id === params.id)

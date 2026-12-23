@@ -13,7 +13,7 @@ previewTest.describe.configure({ mode: "parallel" })
 
 policyTest("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
   await page.goto(origins.kit + "/components/button")
-  await expect(page).toHaveTitle("Button")
+  await expect(page).toHaveTitle("Button, UI kit")
   await page.getByLabel("Dark", { exact: true }).click()
   await page.reload()
 

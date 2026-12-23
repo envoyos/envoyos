@@ -18,6 +18,7 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { buttonVariants } from "./button.tsx"
 import { XIcon } from "./icons.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { FloatingArrow } from "./lib/floating-arrow.tsx"
 import { floatingSurface, iconCloseButton, POPUP_OFFSET, sheetPresentation } from "./lib/overlays-styles.ts"
@@ -122,6 +123,7 @@ export function PopoverContent({
   showClose = false,
   ...props
 }: PopoverContentProps) {
+  const labels = useUiLabels()
   return (
     <PopoverContentPrimitive
       {...props}
@@ -140,8 +142,8 @@ export function PopoverContent({
       {showClose ?
         (
           <PopoverClosePrimitive
-            aria-label="Close"
-            className={cn(iconCloseButton, "top-2 right-2 size-7")}
+            aria-label={labels.close ?? "Close"}
+            className={cn(iconCloseButton, "top-2 end-2 size-7")}
           >
             <XIcon aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
           </PopoverClosePrimitive>

@@ -285,7 +285,12 @@ export function FilterChip(
     <div className="inline-flex h-6 text-xs max-w-full divide-x-[0.5px] divide-border-strong overflow-hidden rounded-md border-[0.5px] border-border-strong bg-field font-normal">
       <span className="flex shrink-0 items-center px-1.5">{label}</span>
       <DropdownMenu>
-        <DropdownMenuTrigger bare className={cn(segment, "shrink-0 text-fg-muted")}>
+        <DropdownMenuTrigger
+          bare
+          aria-label={labels.filterMode?.(label, excluded ? negative : positive) ??
+            `${label} ${excluded ? negative : positive}`}
+          className={cn(segment, "shrink-0 text-fg-muted")}
+        >
           {excluded ? negative : positive}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-40">

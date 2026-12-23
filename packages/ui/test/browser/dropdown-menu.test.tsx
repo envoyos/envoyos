@@ -71,8 +71,8 @@ describe("DropdownMenuCheckboxItem", () => {
         <DropdownMenu presentation="popover">
           <DropdownMenuTrigger>Sort</DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuCheckboxItem checked>Newest</DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem checked={false}>Oldest</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem value="newest" checked>Newest</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem value="oldest" checked={false}>Oldest</DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )

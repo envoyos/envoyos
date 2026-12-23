@@ -13,10 +13,10 @@ import {
   AlertDialogTrigger as AlertDialogTriggerPrimitive
 } from "@ui-sdk/react/alert-dialog"
 import type { VariantProps } from "class-variance-authority"
-import { type ComponentProps, type ReactNode, useCallback } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { buttonVariants } from "./button.tsx"
-import { useHaptics } from "./haptics.tsx"
+import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { backdrop, dialogSurface } from "./lib/overlays-styles.ts"
 
@@ -120,15 +120,17 @@ export function AlertDialogHeader({
   className,
   icon,
   tone = "danger",
-  children
-}: {
-  readonly className?: string
+  children,
+  ...props
+}: ComponentProps<"div"> & {
   readonly icon?: ReactNode
   readonly tone?: keyof typeof MEDIA_TONE
-  readonly children?: ReactNode
 }) {
   return (
-    <div className={cn("relative flex shrink-0 flex-col gap-1.5 px-5 pt-5 text-start has-[>span]:ps-12", className)}>
+    <div
+      {...props}
+      className={cn("relative flex shrink-0 flex-col gap-1.5 px-5 pt-5 text-start has-[>span]:ps-12", className)}
+    >
       {icon ?
         (
           <span
@@ -246,10 +248,10 @@ export function AlertDialogAction({
   shape,
   block = false,
   value = "confirm",
+  onPointerDown,
   ...props
 }: AlertDialogCloseProps) {
-  const haptic = useHaptics()
-  const press = useCallback(() => haptic("nudge"), [haptic])
+  const press = useHapticHandler("nudge", onPointerDown)
 
   return (
     <AlertDialogClosePrimitive

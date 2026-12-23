@@ -189,7 +189,7 @@ export function DropdownMenuSubTrigger({
       {children}
       <svg
         aria-hidden="true"
-        className="ms-auto -me-1 size-3! text-fg-faint group-data-open/item:text-ink group-data-highlighted/item:text-ink rtl:-scale-x-100"
+        className="ms-auto -me-1 size-3! text-icon group-data-open/item:text-ink group-data-highlighted/item:text-ink rtl:-scale-x-100"
         viewBox="0 0 12 12"
         fill="currentColor"
       >

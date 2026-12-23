@@ -80,15 +80,16 @@ export function ComboboxLabel({
  */
 export function ComboboxField({
   className,
-  children
-}: {
-  readonly className?: string
+  children,
+  ...props
+}: Omit<ComponentProps<"div">, "ref" | "children"> & {
   readonly children: ReactNode
 }) {
   const anchor = useFieldAnchor()
 
   return (
     <div
+      {...props}
       ref={anchor?.setField}
       className={cn(
         "group/field flex min-h-8 pointer-coarse:min-h-11 w-full min-w-0 items-center gap-1 rounded-md bg-panel shadow-hairline pe-1 text-fg transition-[background-color,box-shadow] duration-150",

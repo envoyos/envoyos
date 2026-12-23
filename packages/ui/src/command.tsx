@@ -242,11 +242,12 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
  * @category components
  * @since 0.0.1
  */
-export function CommandFooter({ className }: { readonly className?: string }) {
+export function CommandFooter({ className, ...props }: Omit<ComponentProps<"div">, "children">) {
   const labels = useUiLabels()
 
   return (
     <div
+      {...props}
       className={cn(
         "flex h-11 shrink-0 items-center gap-4 bg-bg-2 px-4 text-[12px] text-fg-subtle shadow-[inset_0_1px_0_var(--color-border)] max-sm:hidden",
         className

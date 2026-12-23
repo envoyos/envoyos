@@ -140,10 +140,14 @@ export interface UiLabels {
   readonly filterIs: string
   /** "is not", an applied filter's default exclude choice. */
   readonly filterIsNot: string
+  /** "<label> <mode>", naming a filter chip's "is" or "is not" button by its field. */
+  readonly filterMode: (label: string, mode: string) => string
   /** "<label> (<count>)", a filter menu's trigger with more than one choice picked. */
   readonly pickedCount: (label: string, count: number) => string
   /** "Display options", on the collection toolbar's display button and its popover. */
   readonly displayOptions: string
+  /** "Display options, changed", naming the display options button while settings differ from the defaults. */
+  readonly displayOptionsChanged: string
   /** "Layout", naming the layout picker. */
   readonly layout: string
   /** "Table", "Board" and "Timeline", the layout picker's choices. */
@@ -162,6 +166,8 @@ export interface UiLabels {
   readonly resetToDefault: string
   /** "Changes made. Submit again.", announced when an edit during a form's check cancels its submit. */
   readonly submitAgain: string
+  /** "Sort", naming the sort menu button. */
+  readonly sort: string
 }
 
 // Defaults live beside each component, so a landing pays only for the text its own components use.

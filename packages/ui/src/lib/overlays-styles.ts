@@ -108,13 +108,13 @@ export const sheetSurface =
   `panel-surface bg-panel text-fg shadow-overlay outline-[0.5px] -outline-offset-[0.5px] outline-border`
 
 /**
- * The close button pinned to the top right corner of a dialog or sheet.
+ * The close button pinned to the top end corner of a dialog or sheet, so it mirrors in right-to-left layouts.
  * @stability unstable
  * @category overlays
  * @since 0.0.1
  */
 export const iconCloseButton =
-  "absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-fg active:bg-pressed focus-ring"
+  "absolute top-3 end-3 z-10 grid size-8 place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-fg active:bg-pressed focus-ring"
 
 /**
  * The gap in pixels between a trigger and the popup it opens, the same for every menu, list, popover and tooltip.

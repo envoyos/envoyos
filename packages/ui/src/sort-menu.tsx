@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger
 } from "./dropdown-menu.tsx"
 import { ArrowDownUpIcon } from "./icons.tsx"
+import { useUiLabels } from "./labels.tsx"
 
 /**
  * Props for `SortMenu`.
@@ -40,8 +41,10 @@ export interface SortMenuProps<A extends string> {
  * @since 0.0.1
  */
 export function SortMenu<A extends string>(
-  { options, value, onValueChange, label = "Sort", className }: SortMenuProps<A>
+  { options, value, onValueChange, label: ownLabel, className }: SortMenuProps<A>
 ) {
+  const labels = useUiLabels()
+  const label = ownLabel ?? labels.sort ?? "Sort"
   const change = useCallback((next: unknown) => {
     const picked = options.find((option) => option.value === next)
     if (picked !== undefined) onValueChange(picked.value)

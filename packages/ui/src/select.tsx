@@ -22,6 +22,7 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 import { POPUP_OFFSET } from "./lib/overlays-styles.ts"
 import {
@@ -233,12 +234,14 @@ export function SelectSearch({
   className,
   ...props
 }: ClassNameProp<ComponentProps<typeof SelectInputPrimitive>>) {
+  const labels = useUiLabels()
+
   return (
     <div className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1 bg-popover px-1.5 pt-1.5 pb-1">
-      <div className="flex h-10 items-center gap-2 rounded-sm bg-field px-3 focus-within:shadow-[inset_0_0_0_1px_var(--color-border-strong)]">
+      <div className="flex h-10 items-center gap-2 rounded-sm bg-field-2 px-3 focus-within:shadow-[inset_0_0_0_1px_var(--color-focus)]">
         <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-icon" />
         <SelectInputPrimitive
-          aria-label="Search"
+          aria-label={labels.search ?? "Search"}
           {...props}
           className={cn(
             "min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-fg-subtle",

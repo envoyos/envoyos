@@ -2,7 +2,13 @@ import { afterEach, assert, describe, it } from "@effect/vitest"
 import { act } from "react"
 import { page, userEvent } from "vitest/browser"
 
-import { AlertDialog, AlertDialogContent, AlertDialogHoldAction, AlertDialogTitle } from "../../src/alert-dialog.tsx"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogHoldAction,
+  AlertDialogTitle
+} from "../../src/alert-dialog.tsx"
 import { mount, unmountAll } from "./mount.ts"
 
 // React flushes renders inside `act` only when told it runs under a test
@@ -89,5 +95,25 @@ describe("AlertDialogHoldAction", () => {
     await userEvent.click(hold)
 
     assert.deepStrictEqual([confirmed(), hold.dataset.phase], [0, "idle"])
+  })
+})
+
+describe("AlertDialogAction", () => {
+  it("calls the caller's onPointerDown beside its haptic", async () => {
+    let pressed = 0
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <AlertDialog open>
+          <AlertDialogContent>
+            <AlertDialogTitle>Delete the run?</AlertDialogTitle>
+            <AlertDialogAction onPointerDown={() => pressed++}>Delete</AlertDialogAction>
+          </AlertDialogContent>
+        </AlertDialog>
+      )
+    )
+
+    await userEvent.click(page.getByRole("button", { name: "Delete" }))
+
+    assert.strictEqual(pressed, 1)
   })
 })

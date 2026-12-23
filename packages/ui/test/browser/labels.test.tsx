@@ -16,6 +16,9 @@ import { DisplayMenu, LayoutPicker, PropertyPicker } from "../../src/display-men
 import { AddFilterMenu, FilterChip } from "../../src/filter-menu.tsx"
 import { type UiLabels, UiLabelsProvider } from "../../src/labels.tsx"
 import { Pagination } from "../../src/pagination.tsx"
+import { Popover, PopoverContent, PopoverTrigger } from "../../src/popover.tsx"
+import { SearchField } from "../../src/search-field.tsx"
+import { SortMenu } from "../../src/sort-menu.tsx"
 import { mount, unmountAll } from "./mount.ts"
 
 // React flushes renders inside `act` only when told it runs under a test
@@ -105,7 +108,7 @@ describe("UiLabelsProvider", () => {
         named("button", "Ajouter un filtre"),
         named("button", "Modifier le filtre Status"),
         named("button", "Retirer le filtre Status"),
-        named("button", "est"),
+        named("button", "Status est"),
         named("button", "Affichage"),
         named("group", "Disposition"),
         named("button", "Tableau"),
@@ -113,5 +116,60 @@ describe("UiLabelsProvider", () => {
       ],
       Array(11).fill(true)
     )
+  })
+
+  it("names popover close, sort and changed display controls from the provider", async () => {
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <UiLabelsProvider labels={{ close: "Fermer", sort: "Trier", displayOptionsChanged: "Affichage, modifié" }}>
+          <Popover open>
+            <PopoverTrigger>Aide</PopoverTrigger>
+            <PopoverContent showClose>Texte</PopoverContent>
+          </Popover>
+          <SortMenu options={[{ value: "new", label: "Récent" }]} value="new" onValueChange={() => {}} />
+          <DisplayMenu changed onReset={() => {}}>{null}</DisplayMenu>
+        </UiLabelsProvider>
+      )
+    )
+
+    assert.isNotNull(page.getByRole("button", { name: "Fermer", exact: true }).query())
+    assert.isNotNull(page.getByRole("button", { name: /^Trier/ }).query())
+    assert.isNotNull(page.getByRole("button", { name: "Affichage, modifié", exact: true }).query())
+  })
+})
+
+describe("LayoutPicker", () => {
+  it("keeps an unavailable layout focusable and says why", async () => {
+    const picked: Array<string> = []
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <LayoutPicker value="table" timeline={false} onValueChange={(layout) => picked.push(layout)} />
+      )
+    )
+    const timeline = page.getByRole("button", { name: "Timeline" }).element() as HTMLButtonElement
+
+    await act(async () => timeline.focus())
+    await act(async () => timeline.click())
+
+    assert.strictEqual(document.activeElement, timeline)
+    assert.strictEqual(timeline.getAttribute("aria-disabled"), "true")
+    assert.strictEqual(
+      document.getElementById(timeline.getAttribute("aria-describedby")!)?.textContent,
+      "No date fields available"
+    )
+    assert.deepStrictEqual(picked, [])
+  })
+})
+
+describe("SearchField", () => {
+  it("offers a clear button when uncontrolled, beside its trailing content", async () => {
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <SearchField aria-label="Search runs" defaultValue="fail" trailing={<kbd>/</kbd>} />
+      )
+    )
+
+    assert.isNotNull(document.querySelector("[aria-label='Clear search']"))
+    assert.isNotNull(document.querySelector("kbd"))
   })
 })

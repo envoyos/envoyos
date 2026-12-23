@@ -162,7 +162,7 @@ export function NavigationMenuContent({
  */
 export type NavigationMenuLinkProps =
   & ClassNameProp<
-    Omit<ComponentProps<typeof NavigationMenuLinkPrimitive>, "children">
+    Omit<ComponentProps<typeof NavigationMenuLinkPrimitive>, "children" | "title">
   >
   & {
     readonly title: ReactNode

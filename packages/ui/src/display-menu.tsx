@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { ReactNode } from "react"
+import { type ComponentProps, Fragment, type ReactNode, useId } from "react"
 
 import { type MenuOption, toggleFilter, toolButton } from "./filter-menu.tsx"
 import { TableIcon } from "./icons.tsx"
@@ -37,6 +37,7 @@ export function LayoutPicker(
   }
 ) {
   const labels = useUiLabels()
+  const id = useId()
   const names: Record<ViewLayout, string> = {
     table: labels.layoutTable ?? "Table",
     board: labels.layoutBoard ?? "Board",
@@ -50,24 +51,34 @@ export function LayoutPicker(
       data-slot="layout-picker"
       aria-label={labels.layout ?? "Layout"}
     >
-      {layouts.map((name) => (
-        <button
-          key={name}
-          type="button"
-          aria-pressed={value === name}
-          disabled={name === "board" ? !board : name === "timeline" && !timeline}
-          title={name === "board" && !board
-            ? labels.noGroupingFields ?? "No grouping fields available"
-            : name === "timeline" && !timeline
-            ? labels.noDateFields ?? "No date fields available"
-            : undefined}
-          className="surface-control focus-ring disabled:opacity-45 inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 leading-[normal] text-fg-muted font-medium"
-          onClick={() => onValueChange(name)}
-        >
-          {name === "table" ? <TableIcon size={14} /> : <ViewIcon name={name} size={14} />}
-          {names[name]}
-        </button>
-      ))}
+      {layouts.map((name) => {
+        const reason = name === "board" && !board
+          ? labels.noGroupingFields ?? "No grouping fields available"
+          : name === "timeline" && !timeline
+          ? labels.noDateFields ?? "No date fields available"
+          : undefined
+
+        // An unavailable layout stays focusable, so keyboard and screen-reader users still learn why.
+        return (
+          <Fragment key={name}>
+            <button
+              type="button"
+              aria-pressed={value === name}
+              aria-disabled={reason === undefined ? undefined : true}
+              aria-describedby={reason === undefined ? undefined : `${id}-${name}`}
+              title={reason}
+              className="surface-control focus-ring aria-disabled:opacity-45 inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 leading-[normal] text-fg-muted font-medium"
+              onClick={() => {
+                if (reason === undefined) onValueChange(name)
+              }}
+            >
+              {name === "table" ? <TableIcon size={14} /> : <ViewIcon name={name} size={14} />}
+              {names[name]}
+            </button>
+            {reason === undefined ? null : <span id={`${id}-${name}`} className="sr-only">{reason}</span>}
+          </Fragment>
+        )
+      })}
     </div>
   )
 }
@@ -115,12 +126,8 @@ export function PropertyPicker(
  * @category components
  * @since 0.0.1
  */
-export function DisplayProperties({ children }: { readonly children: ReactNode }) {
-  return (
-    <div className="border-t-[0.5px] border-hairline px-4 pt-4 pb-3">
-      {children}
-    </div>
-  )
+export function DisplayProperties({ className, ...props }: ComponentProps<"div">) {
+  return <div {...props} className={cn("border-t-[0.5px] border-hairline px-4 pt-4 pb-3", className)} />
 }
 
 /**
@@ -138,14 +145,13 @@ export function DisplayMenu(
 ) {
   const labels = useUiLabels()
   const name = labels.displayOptions ?? "Display options"
+  const triggerName = changed ? labels.displayOptionsChanged ?? `${name}, changed` : name
 
   return (
     <Popover>
-      <PopoverTrigger bare aria-label={name} title={name} className={cn(toolButton, "relative")}>
+      <PopoverTrigger bare aria-label={triggerName} title={name} className={cn(toolButton, "relative")}>
         <ViewIcon name="display" size={14} />
-        {changed && (
-          <span className="absolute top-[0.5px] right-[0.5px] z-10 size-[7px] rounded-full bg-accent-solid" />
-        )}
+        {changed && <span className="absolute top-[0.5px] end-[0.5px] z-10 size-[7px] rounded-full bg-accent-solid" />}
       </PopoverTrigger>
       <PopoverContent
         aria-label={name}

@@ -3,11 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Release } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { type Agent, Review } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { type Candidate, type UpdatePolicy, type UpdateRequest, Updates } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
+import { canonical } from "@envoyos/sdk/Operations"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
 import type { OperatorHost } from "./AppOperator.ts"
@@ -39,6 +41,62 @@ export function permissionChanges(
     retained: optional.filter((key) => grants.includes(key))
   }
 }
+
+// What an update may change on its own: the app's version and how it presents itself.
+const presentation = new Set(["version", "name", "description", "icon", "desktop", "dashboard"])
+
+const withoutPresentation = (manifest: Release["manifest"]) =>
+  canonical(
+    Object.fromEntries(Object.entries(manifest).filter(([field]) => !presentation.has(field))) as Schema.Json
+  )
+
+/**
+ * Why an automatic update waits for the owner, or `""` when it may apply on its own. It names the first specific
+ * change it finds. Any other manifest change, including a field this host does not know, holds the update as well,
+ * since only a release that changes nothing but the app's version and presentation applies unreviewed.
+ * @internal
+ */
+export function holdReason(input: {
+  readonly mode: Policy["mode"]
+  readonly ready: boolean
+  readonly grants: ReadonlyArray<string>
+  readonly installed: Release
+  readonly release: Release
+}) {
+  const { mode, ready, grants, installed, release } = input
+  const { added, removed } = permissionChanges(grants, release.manifest.capabilities)
+  const changed = (field: "database" | "outbound" | "settings" | "uses") =>
+    canonical((release.manifest[field] ?? null) as Schema.Json) !==
+    canonical((installed.manifest[field] ?? null) as Schema.Json)
+
+  if (mode === "pinned") return "Pinned to the installed version"
+  if (!ready) return "Start the app first"
+  if (!compatible(release)) return "Update EnvoyOS to a compatible version first"
+  if (release.schema.min > installed.schema.max || release.schema.max < installed.schema.min) {
+    return "Incompatible database schema"
+  }
+  if (release.schema.min !== installed.schema.min || release.schema.max !== installed.schema.max) {
+    return "Review database schema changes"
+  }
+  if (changed("database")) return "Review database connection limits"
+  if (changed("outbound")) return "Review network access"
+  if (added.length || removed.length) return "Review permission changes"
+  if (changed("settings")) return "Review settings"
+  if (changed("uses")) return "Review app links"
+  if (withoutPresentation(release.manifest) !== withoutPresentation(installed.manifest)) return "Review app changes"
+
+  return ""
+}
+
+/**
+ * Why a reviewed update plan needs the owner after all, or `""`: the release stops serving a linked operation, or a
+ * provider the app holds a grant to now comes from another publisher.
+ * @internal
+ */
+export const linkHold = (plan: Pick<typeof Review.Type, "uses" | "warnings">) =>
+  plan.warnings.length || plan.uses.some((use) => use.previousPublisher !== undefined)
+    ? "App links changed. Review the release."
+    : ""
 
 const empty: typeof Updates.Type = {
   at: 0,
@@ -127,26 +185,13 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
       const row = yield* doctor(host, slug)
       if (row.revision !== revision) return yield* new ReviewChanged({ message: "App changed" })
       const { added, removed, retained } = permissionChanges(row.grants, release.manifest.capabilities)
-      const fields = release.manifest.settings ?? []
-      const reason = mode === "pinned" ?
-        "Pinned to the installed version" :
-        !app.healthy || !(app.running || app.sleeping) ?
-        "Start the app first" :
-        !compatible(release) ?
-        "Update EnvoyOS to a compatible version first" :
-        release.schema.min > old.release.schema.max || release.schema.max < old.release.schema.min ?
-        "Incompatible database schema" :
-        release.schema.min !== old.release.schema.min || release.schema.max !== old.release.schema.max ?
-        "Review database schema changes" :
-        JSON.stringify(release.manifest.database) !== JSON.stringify(old.release.manifest.database) ?
-        "Review database connection limits" :
-        JSON.stringify(release.manifest.outbound) !== JSON.stringify(old.release.manifest.outbound) ?
-        "Review network access" :
-        added.length || removed.length ?
-        "Review permission changes" :
-        JSON.stringify(fields) !== JSON.stringify(old.release.manifest.settings ?? [])
-        ? "Review settings"
-        : ""
+      const reason = holdReason({
+        mode,
+        ready: app.healthy && (app.running || !!app.sleeping),
+        grants: row.grants,
+        installed: old.release,
+        release
+      })
       yield* writeText(cache({ digest }), source)
       items.push({
         slug,
@@ -212,6 +257,11 @@ const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, i
     !plan || plan.id !== id || plan.revision !== revision || plan.grants.length !== row.grants.length ||
     plan.grants.some((key) => !row.grants.includes(key))
   ) return yield* new ReviewChanged({ message: "Permissions changed. Review the release." })
+
+  // Core keeps the owner's link choices when a review sends none, so only a change it reports needs the owner.
+  const links = linkHold(plan)
+  if (links) return yield* new ReviewChanged({ message: links })
+
   return plan
 })
 

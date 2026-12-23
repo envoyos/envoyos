@@ -1,5 +1,6 @@
 /**
- * Tests app release feeds, maintenance windows, grant review and maintenance tick failures.
+ * Tests app release feeds, maintenance windows, grant review, which updates wait for the owner and maintenance tick
+ * failures.
  */
 import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
@@ -14,7 +15,7 @@ import type { OperatorHost } from "../src/AppOperator.ts"
 import { signRelease } from "../src/AppRelease.ts"
 import { authenticate, compatible, inWindow, permits } from "../src/Feed.ts"
 import { keepTicking } from "../src/Ticks.ts"
-import { maintenance, permissionChanges } from "../src/Updates.ts"
+import { holdReason, linkHold, maintenance, permissionChanges } from "../src/Updates.ts"
 
 it.effect("binds the release feed to the installed publisher, app, tag and signed platform limits", () =>
   Effect.gen(function*() {
@@ -82,6 +83,92 @@ it("requires review for removed or new required grants and never opts in to new 
   assert.deepStrictEqual(
     permissionChanges(["read", "edit", "archive"], { required: ["read", "delete"], optional: ["edit", "notify"] }),
     { added: ["delete"], removed: ["archive"], retained: ["edit"] }
+  )
+})
+
+it.effect("applies on its own only an update that changes the app's version and presentation", () =>
+  Effect.gen(function*() {
+    const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+    const manifest = {
+      format: 1,
+      id: "planner",
+      profile: "background",
+      name: "Planner",
+      description: "Plans",
+      version: "1.0.0",
+      surfaces: ["web", "api", "worker"],
+      capabilities: { required: ["apps.call", "jobs.run"], optional: [] },
+      jobs: [{
+        name: "plan.make",
+        version: 1,
+        input: { type: "object" },
+        output: { type: "object" },
+        timeout: 1000,
+        attempts: 1,
+        concurrency: 1
+      }],
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
+    } as const
+    const image = "ghcr.io/author/planner@sha256:" + "f".repeat(64)
+    const release = (changes: Record<string, unknown>) =>
+      signRelease({ ...manifest, ...changes } as typeof manifest, image, 1, 1, key).pipe(
+        Effect.map(({ release }) => release)
+      )
+    const installed = yield* release({})
+    const reason = (next: typeof installed) =>
+      holdReason({ mode: "stable", ready: true, grants: ["apps.call", "jobs.run"], installed, release: next })
+
+    assert.strictEqual(reason(yield* release({ version: "1.0.1", name: "Planner 2", description: "New" })), "")
+    assert.strictEqual(
+      reason(
+        yield* release({
+          version: "1.0.1",
+          uses: [{ app: "notes", purpose: "Save", required: true, operations: [{ name: "create", version: 1 }] }]
+        })
+      ),
+      "Review app links"
+    )
+    assert.strictEqual(
+      reason(
+        yield* release({
+          version: "1.0.1",
+          provides: [{
+            name: "make",
+            version: 1,
+            job: "plan.make",
+            title: "Make a plan",
+            description: "Make a plan",
+            risk: "write",
+            audiences: ["apps"]
+          }]
+        })
+      ),
+      "Review app changes"
+    )
+  }))
+
+it("holds a reviewed update whose links changed", () => {
+  const use = {
+    provider: "notes",
+    kind: "operation",
+    name: "create",
+    version: 1,
+    mode: "allow",
+    providerName: "Notes",
+    purpose: "Save",
+    required: true,
+    selected: true,
+    available: true
+  } as const
+
+  assert.strictEqual(linkHold({ uses: [use], warnings: [] }), "")
+  assert.strictEqual(
+    linkHold({ uses: [], warnings: ["Planner's calls to create v1 will stop."] }),
+    "App links changed. Review the release."
+  )
+  assert.strictEqual(
+    linkHold({ uses: [{ ...use, publisher: "a".repeat(64), previousPublisher: "b".repeat(64) }], warnings: [] }),
+    "App links changed. Review the release."
   )
 })
 

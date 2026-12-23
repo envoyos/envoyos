@@ -109,12 +109,15 @@ const grant = Effect.fnUntraced(function*(apps: Apps, subscriber: Subscriber, gr
   return row
 })
 
-const publish = (apps: Apps, title = "Agenda") =>
+const publish = (apps: Apps, title = "Agenda", record: { id: string; revision: number } = {
+  id: randomUUID(),
+  revision: 1
+}) =>
   publishInstalled(
     { owner: apps.journal.actor.id, apps: [apps.journal.installation.id], trace: randomUUID(), fresh: false },
     apps.journal.installation,
     topic,
-    { key: randomUUID(), id: randomUUID(), version: 1, revision: 1, name: topic, fields: { title } }
+    { key: randomUUID(), ...record, version: 1, name: topic, fields: { title } }
   )
 
 // Claims the `apps` delivery of `event`, after any retry backoff. Deliveries earlier cases left behind are
@@ -379,5 +382,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
         delivered.find((run) => run.id !== stale!.id)?.installationRevision,
         planner.installation.revision + 1
       )
+    })))
+  it.effect("deliver the revision the provider published, never one Core counted", () =>
+    inRuntime(Effect.gen(function*() {
+      const apps = yield* seedApps(1)
+      const [planner] = apps.subscribers as [Subscriber]
+      yield* grant(apps, planner)
+      const entry = randomUUID()
+
+      // A late write of revision 6 arrives after revision 7 of the same entry.
+      for (const revision of [7, 7, 6]) {
+        const event = yield* publish(apps, "Agenda", { id: entry, revision })
+        const claim = yield* claimOf(event)
+        assert.strictEqual(yield* consume(claim), "completed")
+        assert.isTrue(yield* acknowledge(claim, "completed"))
+      }
+
+      const delivered = yield* Effect.forEach(
+        yield* runsOf(planner),
+        (run) => Schema.decodeUnknownEffect(EventDelivery)(run.input)
+      )
+      assert.sameMembers(delivered.map((item) => item.resource.revision), [7, 7, 6])
     })))
 })

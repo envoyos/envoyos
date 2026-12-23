@@ -155,7 +155,9 @@ export const Uses = Schema.Array(Use).check(
 
 /**
  * The input of a subscribing job for one event another application published. `event` is the event's UUID, `app` is
- * the provider's manifest id and `occurred` is in Unix milliseconds.
+ * the provider's manifest id and `occurred` is in Unix milliseconds. `resource.revision` is the revision the provider
+ * published, unchanged, so compare it with the record you reload. Deliveries can arrive in any order and more than
+ * once, so deduplicate by `event`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1

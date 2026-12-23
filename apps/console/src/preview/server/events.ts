@@ -9,14 +9,14 @@ import type { events } from "@envoyos/api/Events"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { Missing } from "@envoyos/sdk/Errors"
+import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { changeRule, configureSubscriber, replayEvent, ruleResult } from "../actions/execution.ts"
 import { type Event, subscribersOf } from "../world/execution.ts"
 import type { World } from "../world/World.ts"
-import { cursorPage } from "./cursorPage.ts"
+import { cursorPage, knownCursor } from "./cursorPage.ts"
 import { written } from "./written.ts"
 
 const world = Store.read<World>()
@@ -95,6 +95,8 @@ export const eventsGroup = HttpApiBuilder.group(EnvoyosApi, "events", (handlers)
       const items = (yield* world).execution.events.filter((event) =>
         (!query.app || event.app === query.app) && (!query.name || event.name === query.name)
       )
+      // A cursor the server cannot read is `Invalid`. Preview cursors are event ids, so an unknown one is unreadable.
+      if (!knownCursor(items, query.before, (event) => event.id)) return yield* new Invalid({})
 
       return eventsPage(items, query.before)
     }),

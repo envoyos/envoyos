@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import { Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { RunId } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -70,7 +70,11 @@ const activity = HttpApiBuilder.group(HomeApi, "activity", (handlers) =>
       yield* owner
       const { desktop, shell } = yield* world
       const events = [...shell.events].sort((a, b) => b.occurred - a.occurred)
-      const start = query.cursor ? events.findIndex((event) => event.id === query.cursor) + 1 : 0
+      const known = query.cursor === undefined ? -1 : events.findIndex((event) => event.id === query.cursor)
+      // Core refuses a cursor it cannot read, so an unknown one never serves the first page again.
+      if (query.cursor !== undefined && known === -1) return yield* new Invalid({ field: "cursor" })
+
+      const start = known + 1
       const page = events.slice(start, start + pageSize)
 
       return {

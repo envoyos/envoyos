@@ -65,7 +65,7 @@ declare const Providers_base: Context.ServiceClass<Providers, "@envoyos/preview/
 export interface Shape {
     readonly apps: Caller<UnregisteredProvider | SimulationError | ServiceError<"Denied">>;
     readonly resolve: (references: ReadonlyArray<Reference>) => Effect.Effect<ReadonlyArray<Resolution>, UnregisteredProvider>;
-    readonly events: (query: typeof EventQuery.Type) => Effect.Effect<typeof EventPage.Type, UnregisteredProvider>;
+    readonly events: (query: typeof EventQuery.Type) => Effect.Effect<typeof EventPage.Type, UnregisteredProvider | ServiceError<"Invalid">>;
     readonly search: (query: typeof Query.Type) => Effect.Effect<typeof Hits.Type, UnregisteredProvider>;
 }
 ```

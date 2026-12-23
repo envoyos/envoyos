@@ -20,7 +20,7 @@ import { changeAccess } from "../actions/access.ts"
 import { moveStorage } from "../actions/data.ts"
 import { listedUploads } from "../world/data.ts"
 import type { World } from "../world/World.ts"
-import { cursorPage } from "./cursorPage.ts"
+import { cursorPage, knownCursor } from "./cursorPage.ts"
 
 const world = Store.read<World>()
 
@@ -29,11 +29,23 @@ const byId = (record: { readonly id: string }) => record.id
 const accessPage = <A extends { readonly id: string }>(items: ReadonlyArray<A>, before?: string) =>
   cursorPage(items, before, accessPageSize, byId)
 
-// As the server does, a cursor that names no row fails `Invalid` rather than restarting the list.
+// The server looks an access cursor's row up and refuses one it does not have.
 const accessRead = <A extends { readonly id: string }>(items: ReadonlyArray<A>, before: string | undefined) =>
-  before !== undefined && !items.some((item) => item.id === before)
-    ? Effect.fail(new Invalid({ field: "before" }))
-    : Effect.succeed(accessPage(items, before))
+  knownCursor(items, before, byId)
+    ? Effect.succeed(accessPage(items, before))
+    : Effect.fail(new Invalid({ field: "before" }))
+
+// Storage pages by key, so a cursor whose row is gone still pages past it: allocations by id, oldest first, and
+// upload activity by `<time>.<id>`, newest first.
+const allocationFollows = (allocation: { readonly id: string }, before: string) => allocation.id > before
+
+const uploadFollows = (upload: World["data"]["uploads"][number], before: string) => {
+  const [time, id = ""] = before.split(".")
+  const at = Number(time)
+  const own = upload.section === "Transfer" ? upload.created : upload.updated
+
+  return own < at || own === at && upload.id < id
+}
 
 // Upload activity pages on `<time>.<id>`: a transfer's creation or a job's last attempt.
 const uploadCursor = (upload: World["data"]["uploads"][number]) =>
@@ -109,10 +121,10 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
       return [{ id: run.id, trace: run.id.replaceAll("-", "") }]
     }),
     storage: Effect.fnUntraced(function*({ query }) {
-      return cursorPage((yield* world).data.allocations, query.before, 100, byId)
+      return cursorPage((yield* world).data.allocations, query.before, 100, byId, allocationFollows)
     }),
     uploads: Effect.fnUntraced(function*({ query }) {
-      return cursorPage(listedUploads((yield* world).data), query.before, 100, uploadCursor)
+      return cursorPage(listedUploads((yield* world).data), query.before, 100, uploadCursor, uploadFollows)
     }),
     storagePlacement: () => Effect.map(world, dashboardFixtures.dashboard.storagePlacement),
     moveStorage: Effect.fnUntraced(function*({ payload }) {
@@ -125,24 +137,14 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
 
       return { id: params.id }
     }),
-    accessSessions: Effect.fnUntraced(function*({ query }) {
-      return yield* accessRead((yield* world).access.sessions, query.before)
-    }),
-    accessDevices: Effect.fnUntraced(function*({ query }) {
-      return yield* accessRead((yield* world).access.devices, query.before)
-    }),
-    accessGuests: Effect.fnUntraced(function*({ query }) {
-      return yield* accessRead((yield* world).access.guests, query.before)
-    }),
-    accessCredentials: Effect.fnUntraced(function*({ query }) {
-      return yield* accessRead((yield* world).access.credentials, query.before)
-    }),
-    accessShares: Effect.fnUntraced(function*({ query }) {
-      return yield* accessRead((yield* world).access.shares, query.before)
-    }),
-    accessAudit: Effect.fnUntraced(function*({ query }) {
-      return yield* accessRead((yield* world).access.audit, query.before)
-    })
+    accessSessions: ({ query }) =>
+      Effect.flatMap(world, (current) => accessRead(current.access.sessions, query.before)),
+    accessDevices: ({ query }) => Effect.flatMap(world, (current) => accessRead(current.access.devices, query.before)),
+    accessGuests: ({ query }) => Effect.flatMap(world, (current) => accessRead(current.access.guests, query.before)),
+    accessCredentials: ({ query }) =>
+      Effect.flatMap(world, (current) => accessRead(current.access.credentials, query.before)),
+    accessShares: ({ query }) => Effect.flatMap(world, (current) => accessRead(current.access.shares, query.before)),
+    accessAudit: ({ query }) => Effect.flatMap(world, (current) => accessRead(current.access.audit, query.before))
   }))
 
 /**

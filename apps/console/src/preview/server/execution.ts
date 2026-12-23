@@ -25,7 +25,7 @@ import {
 } from "../actions/execution.ts"
 import { attemptsOf, dispatchOf, journalOf, type Run, runProgressOf } from "../world/execution.ts"
 import type { World } from "../world/World.ts"
-import { cursorPage } from "./cursorPage.ts"
+import { cursorPage, knownCursor } from "./cursorPage.ts"
 import { written } from "./written.ts"
 
 const world = Store.read<World>()
@@ -91,6 +91,8 @@ export const executionGroup = HttpApiBuilder.group(EnvoyosApi, "execution", (han
       const shown = runs.filter((run) =>
         (!query.app || run.app === query.app) && (!query.status || unfinished(run.status))
       )
+      // The server looks the cursor's run up and refuses one it does not have.
+      if (!knownCursor(runs, query.before, (run) => run.id)) return yield* new Missing({})
 
       return runsPage(shown, query.before)
     }),

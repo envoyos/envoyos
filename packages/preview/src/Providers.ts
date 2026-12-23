@@ -153,7 +153,9 @@ export interface Shape {
   readonly resolve: (
     references: ReadonlyArray<Reference>
   ) => Effect.Effect<ReadonlyArray<Resolution>, UnregisteredProvider>
-  readonly events: (query: typeof EventQuery.Type) => Effect.Effect<typeof EventPage.Type, UnregisteredProvider>
+  readonly events: (
+    query: typeof EventQuery.Type
+  ) => Effect.Effect<typeof EventPage.Type, UnregisteredProvider | ServiceError<"Invalid">>
   readonly search: (query: typeof Query.Type) => Effect.Effect<typeof Hits.Type, UnregisteredProvider>
 }
 
@@ -168,7 +170,13 @@ export class Providers extends Context.Service<Providers, Shape>()("@envoyos/pre
 // A cursor is the position after the last event read, so a page never skips or repeats one.
 const cursor = (position: number) => "p" + position
 
-const position = (after: string | undefined) => after === undefined ? 0 : Number(after.slice(1)) || 0
+// An unreadable cursor is `undefined`, so it never restarts the feed at its first event.
+const position = (after: string | undefined) => {
+  if (after === undefined) return 0
+
+  const read = /^p(\d+)$/.exec(after)
+  return read ? Number(read[1]) : undefined
+}
 
 // A held call is a run of its own, outside the fakes' runs, so its id comes from a range they never use.
 const heldRun = (index: number) =>
@@ -189,7 +197,7 @@ const reply = ({ provider, name, version, run, status }: Held) => ({ provider, n
  * Serves `Providers` from `providers`. A handler's requirements come from the layer's context, so a handler may read
  * the preview's `Store`. Each call answers at once: an operation's run is `succeeded` or `failed` in the first answer,
  * the owner may see every record unless its `access` says otherwise, and search matches titles and snippets without
- * regard to case.
+ * regard to case. An events cursor this layer never gave fails with `ServiceError` `Invalid`.
  *
  * Given `links`, a call needs a link to its provider operation: with none, or one `paused` or `revoked`, it fails with
  * `ServiceError` `Denied`. A link in `ask`, or an operation marked `approval: "always"`, holds the call: its run stays
@@ -295,6 +303,8 @@ export const layer = <R = never>(
         ).sort((left, right) => left.occurred - right.occurred)
 
         const start = position(query.after)
+        if (start === undefined) return yield* new ServiceError({ reason: "Invalid", detail: "Unreadable cursor" })
+
         const items = matching.slice(start, start + (query.limit ?? 50))
         const end = start + items.length
 

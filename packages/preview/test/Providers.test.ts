@@ -131,6 +131,10 @@ it.effect("resolves references, reads events and searches from the fake", () =>
     assert.strictEqual(chips[0]!.app.name, "Alpha")
     assert.deepStrictEqual([first.items.length, first.more, rest.items.length, rest.more], [2, true, 1, false])
     assert.deepStrictEqual(hits.items.map((hit) => hit.url), ["envoyos://alpha/note/note-1"])
+    const unreadable = yield* Effect.flip(
+      fake.events({ topics: [{ app: "alpha", topic: "note.updated", version: 1 }], after: "gone" })
+    )
+    assert.strictEqual(unreadable._tag === "ServiceError" ? unreadable.reason : unreadable._tag, "Invalid")
     assert.strictEqual(network.mock.calls.length, 0)
   }).pipe(Effect.provide(preview)))
 

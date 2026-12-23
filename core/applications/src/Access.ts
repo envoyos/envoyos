@@ -168,8 +168,8 @@ export const decideWith = (
 }
 
 /**
- * Evaluates one access request. Allowed decisions update `last_used` only. Denials, limits and approvals write a
- * history and an audit row. A simulation writes nothing.
+ * Evaluates one access request. Allowed decisions update `last_used` only. Denials write a history and an audit row.
+ * A simulation writes nothing.
  *
  * @stability unstable
  * @category operations

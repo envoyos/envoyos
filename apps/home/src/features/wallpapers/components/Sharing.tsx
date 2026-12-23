@@ -10,10 +10,10 @@ import { Effect } from "effect"
 import { useState } from "react"
 
 import type { useMotion } from "../../home/hooks/useMotion.ts"
+import { useControls } from "../hooks/useControls.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
-import { useControls } from "../web/Properties.tsx"
 
 function customized(item: Artwork, values: Values) {
   if (!item.manifest.settings) return item

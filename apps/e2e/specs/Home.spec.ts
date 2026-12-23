@@ -191,9 +191,9 @@ previewTest(
     await openOnLoad(page, "wallpapers")
     await page.goto(origins.home + "/?preview=owner")
     const library = page.getByRole("dialog", { name: "Wallpapers" })
-    const wallpaper = library.getByRole("button", { name: "Preview space", exact: true })
+    const wallpaper = library.getByRole("button", { name: /^space/ })
 
-    await library.getByRole("button", { name: "Preview Kamakura crossing" }).click()
+    await library.getByRole("button", { name: /^Kamakura crossing/ }).click()
     await library.getByRole("button", { name: "Download", exact: true }).click()
     await expect(library.getByRole("button", { name: "Set wallpaper" })).toBeVisible()
 

@@ -91,9 +91,10 @@ export function usePacks(preview: boolean, removed: (id: string) => void) {
 
     running.current = true
     runTask(job.pipe(
-      Effect.timeout("2 minutes"),
       Effect.catch((error) =>
-        Effect.sync(() => report(typeof error === "string" ? error : "The download timed out. Try again."))
+        Effect.sync(() =>
+          report(typeof error === "string" ? error : "The download stalled. Check your connection and try again.")
+        )
       ),
       Effect.ensuring(Effect.sync(() => {
         progress(undefined)

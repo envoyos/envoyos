@@ -291,7 +291,6 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                     variant="unstyled"
                     size="custom"
                     key={card.id}
-                    aria-label={"Preview " + card.name}
                     aria-pressed={card.id === selected.id}
                     className="group min-w-0 text-left"
                     onClick={() => choose(card)}
@@ -299,18 +298,23 @@ export default function WallpaperLibrary({ prefs: p }: { prefs: Preferences }) {
                     <div className="relative aspect-[1.66] overflow-hidden rounded-xl bg-field shadow-hairline ring-accent-solid ring-offset-2 ring-offset-panel group-hover:brightness-110 group-aria-pressed:ring-2">
                       <Thumbnail card={card} />
                       {card.id === p.active && (
-                        <span
-                          aria-label="Current wallpaper"
-                          className="absolute bottom-2 right-2 grid size-5 place-items-center rounded-full bg-accent-solid text-white shadow"
-                        >
-                          <CheckIcon size={13} />
+                        <span className="absolute bottom-2 right-2 grid size-5 place-items-center rounded-full bg-accent-solid text-white shadow">
+                          <CheckIcon size={13} aria-hidden="true" />
                         </span>
                       )}
                       {starred.includes(card.id) && (
-                        <StarIcon className="absolute right-2 top-2 fill-white text-white drop-shadow" size={14} />
+                        <StarIcon
+                          className="absolute right-2 top-2 fill-white text-white drop-shadow"
+                          size={14}
+                          aria-hidden="true"
+                        />
                       )}
                     </div>
-                    <div className="mt-2.5 truncate font-medium">{card.name}</div>
+                    <div className="mt-2.5 truncate font-medium">
+                      {card.name}
+                      {card.id === p.active && <span className="sr-only">, current wallpaper</span>}
+                      {starred.includes(card.id) && <span className="sr-only">, favorite</span>}
+                    </div>
                     <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-fg-muted">
                       {needsDownload(card.original) && <DownloadIcon size={13} className="shrink-0" />}
                       <span className="truncate">{caption(format, card, packs, collections[card.id])}</span>

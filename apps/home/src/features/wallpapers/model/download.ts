@@ -15,6 +15,7 @@ const envelope = Schema.fromJsonString(Schema.Struct({ payload: Schema.String, s
 const catalog = Schema.fromJsonString(WallpaperCatalog)
 const invalid = "Couldn’t verify this wallpaper download. Check for updates and retry."
 const connection = "Couldn’t reach the wallpaper library. Check your connection and retry."
+const idle = "30 seconds"
 
 function base64(value: string) {
   return Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
@@ -46,11 +47,13 @@ const receive = Effect.fnUntraced(function*(
   if (preview && !local) return yield* Effect.fail("Use the local preview to try wallpaper downloads.")
 
   const base = local ? "/dist/wallpapers/" : "https://raw.githubusercontent.com/envoyos/envoyos/wallpaper-assets/"
+  // A stalled connection fails after 30 seconds without data. A slow one that keeps sending finishes, however long a
+  // large pack takes.
   const response = yield* Effect.tryPromise({
     try: (signal) =>
       fetch(base + path, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }),
     catch: () => connection
-  })
+  }).pipe(Effect.timeout(idle))
 
   if (!response.ok || !response.body) return yield* Effect.fail(connection)
 
@@ -61,7 +64,9 @@ const receive = Effect.fnUntraced(function*(
 
   return yield* Effect.gen(function*() {
     while (true) {
-      const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: () => connection })
+      const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: () => connection }).pipe(
+        Effect.timeout(idle)
+      )
 
       if (chunk.done) return bytes.subarray(0, received)
       if (received + chunk.value.length > limit) return yield* Effect.fail(invalid)
@@ -121,11 +126,13 @@ export const installPack = Effect.fnUntraced(function*(
   const { files, manifest } = yield* restore(new Blob([bytes]), offer.id, offer.id).pipe(Effect.mapError(() => invalid))
   const inputs = illustration(offer.id, files)
   const names = ["preview.webp", ...inputs?.images ?? [], ...soundtrack(offer.id).map((track) => track.entry)]
+  // The scene's renderer picks its Ultra HD images when the pack carries them, and names them `-hd`.
+  const ultra = inputs?.images.some((name) => /-hd\.[a-z]+$/.test(name)) ?? false
 
   if (
     !inputs || manifest.id !== "envoyos." + offer.id || manifest.version !== offer.version ||
     files.size !== names.length || names.some((name) => !files.get(name)?.size) ||
-    (offer.quality === "ultra") !== files.has("weather-hd.webp")
+    (offer.quality === "ultra") !== ultra
   ) return yield* Effect.fail(invalid)
 
   return { ...offer, files } satisfies Installed

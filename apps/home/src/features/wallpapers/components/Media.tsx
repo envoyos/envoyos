@@ -6,12 +6,12 @@
 import { ImageIcon } from "@envoyos/ui/icons"
 import { lazy, useEffect, useRef, useState } from "react"
 
+import { useControls } from "../hooks/useControls.ts"
 import { useSource } from "../hooks/useSource.ts"
 import { useSuspended } from "../hooks/useSuspended.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { frame } from "../model/rotation.ts"
 import type { Artwork } from "../model/storage.ts"
-import { useControls } from "../web/Properties.tsx"
 import { WebWallpaper } from "../web/WebWallpaper.tsx"
 
 const ScenePlayer = lazy(() => import("../scenes/ScenePlayer.tsx").then((module) => ({ default: module.ScenePlayer })))

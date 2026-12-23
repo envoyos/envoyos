@@ -3,38 +3,21 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { controls, type Manifest, type Values } from "@envoyos/protocol/Wallpaper"
-import { usePreference } from "@envoyos/react/Access"
+import type { Manifest, Values } from "@envoyos/protocol/Wallpaper"
 import { Button } from "@envoyos/ui/button"
 import { ColorPicker } from "@envoyos/ui/color-picker"
 import { FileInput } from "@envoyos/ui/file-input"
 import { Input } from "@envoyos/ui/input"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
-import { Effect, Schema } from "effect"
-import { type ReactNode, useMemo } from "react"
+import { Effect } from "effect"
+import type { ReactNode } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { useControls } from "../hooks/useControls.ts"
 import type { Preferences } from "../model/catalog.ts"
 import { archive, imagePreview } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
-
-const decode = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Boolean, Schema.Finite])))
-)
-
-/** @internal */
-export function useControls(item: Artwork | undefined) {
-  const [saved, save] = usePreference("home.controls." + (item?.id ?? "builtin"), "{}", "json")
-  const settings = item?.manifest.settings
-  const values = useMemo(() => {
-    const parsed = decode(saved)
-
-    return controls(settings, parsed._tag === "Some" ? parsed.value : {})
-  }, [saved, settings])
-
-  return { values, save }
-}
 
 /** @internal */
 export function Properties({ item, library }: { item: Artwork; library: Preferences["library"] }) {

@@ -196,12 +196,14 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     yield* start(host, dir, app, undefined, true).pipe(
       Effect.andThen(checkOrigin(app)),
       Effect.andThen(route(host, app, true)),
-      Effect.tapError(() => Effect.gen(function*() {
-        yield* writeText(file, prior)
-        yield* start(host, dir, app)
-        yield* checkOrigin(app)
-        yield* fs.remove(backup)
-      }))
+      Effect.tapError(() =>
+        Effect.gen(function*() {
+          yield* writeText(file, prior)
+          yield* start(host, dir, app)
+          yield* checkOrigin(app)
+          yield* fs.remove(backup)
+        }).pipe(Effect.catchCause((cause) => Effect.logError("Rollback failed", cause)))
+      )
     )
     yield* fs.remove(backup)
   } else {

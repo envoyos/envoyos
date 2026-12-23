@@ -171,7 +171,12 @@ export const setResources = Effect.fn("Agent.setResources")(
     yield* updateConnections(postgres, id, connections)
     yield* apply(next).pipe(
       Effect.andThen(write(path + "/resources.json", next)),
-      Effect.tapError(() => updateConnections(postgres, id, previous.connections).pipe(Effect.andThen(apply(previous))))
+      Effect.tapError(() =>
+        updateConnections(postgres, id, previous.connections).pipe(
+          Effect.andThen(apply(previous)),
+          Effect.catchCause((cause) => Effect.logError("Rollback failed", cause))
+        )
+      )
     )
   }
 )

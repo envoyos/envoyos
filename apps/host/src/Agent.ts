@@ -131,12 +131,15 @@ const initial = Effect.gen(function*() {
             yield* refresh
           } else state = { ...state, updates: yield* readUpdates }
           if (outcome._tag === "Failure") {
-            yield* Effect.logWarning("Application maintenance paused. Check the update plan.")
+            yield* Effect.logWarning("Application maintenance paused. Check the update plan.", outcome.failure)
           }
         }).pipe(
-          Effect.catch(() => {
+          Effect.catch((error) => {
             if (!state.diagnostics && coldRetries++ < 4) next = now + 5000
-            return Effect.logWarning("Could not refresh application host. Check enrollment and maintenance status.")
+            return Effect.logWarning(
+              "Could not refresh application host. Check enrollment and maintenance status.",
+              error
+            )
           })
         )
         yield* publish()
@@ -292,7 +295,7 @@ const initial = Effect.gen(function*() {
       state = { ...state, restores: yield* restoreReceipts(project) }
     }
     const message = failed ? result.failure.message : "Completed"
-    yield* refresh.pipe(Effect.catch(() => Effect.logWarning("Application inventory refresh failed.")))
+    yield* refresh.pipe(Effect.catch((error) => Effect.logWarning("Application inventory refresh failed.", error)))
     yield* publish({ ...receipt, phase: failed ? "failed" : "complete", message })
     yield* fs.remove(inbox)
   })

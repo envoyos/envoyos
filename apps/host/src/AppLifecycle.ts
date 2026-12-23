@@ -410,7 +410,12 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     yield* checkOrigin(app)
     if (step < 3) yield* progress(3)
     yield* writeText(path + "/candidate", input.apply)
-  }).pipe(Effect.tapError(() => app.manual ? Effect.void : rollback))
+  }).pipe(
+    // A failed rollback is logged, so the error that caused it is the one the owner sees.
+    Effect.tapError(() =>
+      app.manual ? Effect.void : rollback.pipe(Effect.catchCause((cause) => Effect.logError("Rollback failed", cause)))
+    )
+  )
 
   if (app.manual && (!input.finish || step < 2)) return
   // Never undo an activation on a lost response. The candidate pointer lets Core settle it on replay.

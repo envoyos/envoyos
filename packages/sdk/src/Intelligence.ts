@@ -227,8 +227,8 @@ export const Generation = Schema.Struct({
 
 /**
  * The wire form of a streamed generation. Text and proposals are provisional until a completed frame arrives. A
- * stream ends with either `completed` or `failed`. A `failed` frame carries the `ServiceError` reason, the charge, for a budget the constraint and, when the
- * provider explained a refusal, its sanitized `detail`.
+ * stream ends with either `completed` or `failed`. A `failed` frame carries the `ServiceError` reason, the charge,
+ * for a budget the constraint and, when the provider explained a refusal, its sanitized `detail`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -335,11 +335,11 @@ export const generateObject = Effect.fn("Intelligence.generateObject")(function*
         ...(Object.keys(document.definitions).length ? { $defs: document.definitions } : {})
       })
     },
-    catch: () => new ServiceError({ reason: "Invalid" })
+    catch: (error) => new ServiceError({ reason: "Invalid", detail: String(error).slice(0, 200) })
   })
   const object = yield* service.structured(input, document)
   return yield* Schema.decodeUnknownEffect(schema)(object).pipe(
-    Effect.mapError(() => new ServiceError({ reason: "Malformed" }))
+    Effect.mapError((error) => new ServiceError({ reason: "Malformed", detail: error.message.slice(0, 200) }))
   )
 })
 

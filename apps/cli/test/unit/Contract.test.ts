@@ -162,5 +162,6 @@ it.effect("calls through the generated contract with typed input and decoded out
     }])
     assert.strictEqual(created.output?.id, "n1")
     assert.deepInclude(missing, { _tag: "ServiceError", reason: "Invalid" })
+    assert.include(missing.detail, "[\"title\"]")
     assert.deepInclude(yield* notesClient.get.v1.inspect(created), { provider: "notes", name: "get", version: 1, run })
   }))

@@ -96,7 +96,7 @@ export interface Caller<E = never, R = never> {
 /**
  * The typed calls of one operation version. `key` makes a call idempotent and `waitMs` bounds how long Core waits for
  * the run, as in `Apps.call`. An input the generated schema cannot encode fails with `ServiceError` `Invalid` before
- * anything is sent.
+ * anything is sent, and its `detail` names the schema issue.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -131,7 +131,7 @@ const bind = <E, R>(app: string, operation: Operation, caller: Caller<E, R>) => 
   return {
     call: (input, options) =>
       Schema.encodeEffect(operation.input)(input).pipe(
-        Effect.mapError(() => new ServiceError({ reason: "Invalid" })),
+        Effect.mapError((error) => new ServiceError({ reason: "Invalid", detail: error.message.slice(0, 200) })),
         Effect.flatMap((encoded) => caller.call(app, name, version, encoded, { ...options, output, contract: digest }))
       ),
     inspect: (run) => caller.inspect({ ...target, run: run.run }, output),

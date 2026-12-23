@@ -48,6 +48,14 @@ describe("Bootstrap.bootstrap", () => {
       assert.strictEqual(error._tag, "StaleRelease")
     }).pipe(serve(drifted), Effect.provide(FetchHttpClient.layer)))
 
+  it.effect("reports a body that is not JSON as a stale release", () =>
+    Effect.gen(function*() {
+      const page = Effect.succeed(new Response("<!doctype html>", { headers: { "content-type": "text/html" } }))
+      const error = yield* Effect.flip(bootstrap(schema, url, page))
+
+      assert.strictEqual(error._tag, "StaleRelease")
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
+
   it.effect("an independent app may omit its summary, but cannot launch with an oversized one", () =>
     Effect.gen(function*() {
       const schema = bootstrapSchema(Schema.Struct({ note: Schema.String }))

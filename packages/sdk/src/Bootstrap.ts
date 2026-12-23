@@ -12,8 +12,8 @@ import { Forbidden, RateLimited, StaleRelease, Unauthorized, Unavailable } from 
 /**
  * Distinguish a session transition from a policy decision or temporary failure.
  * Supply a schema from bootstrapSchema and the trusted application URL. `pending` is an early request the page
- * started while it loaded. When it yields `null`, this fetches the URL itself. A body that does not decode is a
- * `StaleRelease`: reload to pick up the matching release. A network failure or a 10-second timeout is `Unavailable`.
+ * started while it loaded. When it yields `null`, this fetches the URL itself. A body that is not JSON or does not
+ * decode is a `StaleRelease`: reload to pick up the matching release. A network failure or a 10-second timeout is `Unavailable`.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -47,9 +47,12 @@ export const bootstrap = Effect.fn("Bootstrap.bootstrap")(
     }
     if (response.status < 200 || response.status >= 300) return yield* new Unavailable({})
 
-    const body = yield* response.json
+    // A body that is not JSON comes from another release, like one that does not decode. A failed read is an outage.
+    const text = yield* response.text
 
-    return yield* Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(() => new StaleRelease({})))
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(text).pipe(
+      Effect.mapError(() => new StaleRelease({}))
+    )
   },
   Effect.timeout("10 seconds"),
   Effect.catchTags({

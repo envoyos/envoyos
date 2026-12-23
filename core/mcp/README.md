@@ -1,23 +1,31 @@
-# Model Context Protocol
+# @envoyos/mcp
 
-An MCP client can discover tools and invoke them on behalf of the owner. The server restricts the visible catalog to the operations and targets granted to that client.
+A streamable HTTP Model Context Protocol server for clients the owner approves. A client sees and calls only the integration operations, installed app tools, resources, prompts and skills the owner granted it. The server speaks protocol versions `2026-07-28` (sessionless) and `2025-11-25` (sessions, at most 200 in memory).
 
-## Connect an editor
+## Modules
 
-1. Copy the MCP URL from Console into your OAuth client.
-2. Sign in as the owner. Select the tools and content to share and decide whether to allow renewal.
-3. Initialize the session and run `tools/list`. Choose a read operation from the response for the first `tools/call`.
+- [Server.ts](src/Server.ts): `server(audience, apps, consoleOrigin)` is the layer that registers tools, resources and prompts under `/mcp`. A reply that waits for the owner links the approval in Console.
+- [Authorization.ts](src/Authorization.ts): `authorizationRoutes` serves OAuth 2.1 discovery for public clients. Clients identify by a client ID metadata document and use PKCE S256.
+- [OAuth.ts](src/OAuth.ts): single-use browser consent and the token exchange. Access tokens last 15 minutes. Refresh tokens rotate and expire after 90 days idle. Replaying a refresh token within 10 seconds returns the same pair once. Any later reuse revokes the client.
+- [Access.ts](src/Access.ts): authenticates each request, enforces 60 requests per minute per client and pins a session to its client. `recheck` runs again before dispatch and before returning data from a long operation. An installed-app scope drops when the app's release changes or gains a capability, until the owner approves again.
+- [Clients.ts](src/Clients.ts): owner controls: `approve`, `revoke`, `list`, `sessions`, `history`, `grants` and `tools`.
+- [Catalogue.ts](src/Catalogue.ts): scoped discovery and approval status, without provider credentials. A client with `discovery: "dynamic"` gets compact discovery tools instead of the full list.
+- [Installed.ts](src/Installed.ts): installed app tools. A call runs only on the owning release's worker, and client scopes are checked again on each lease.
+- [Content.ts](src/Content.ts): adds an installation's signed resources, prompts and skills on first use, with per-request visibility checks.
+- [Program.ts](src/Program.ts): `workspace.program`, a bounded sequence of up to eight delegated calls. Each finished step is sealed, so a retry with the same key resumes after the last sealed step.
+- [Invocation.ts](src/Invocation.ts): redacted audit records and tool errors.
+- [Retention.ts](src/Retention.ts) and [Schema.ts](src/Schema.ts): retention targets and the `mcp` PostgreSQL schema. Tokens are stored as digests.
 
-## Where to make changes
+The server mounts MCP in [modules/mcp/Http.ts](../../apps/server/src/modules/mcp/Http.ts), apart from the cookie-authenticated owner APIs. The MCP and OAuth paths answer only on the MCP host and refuse a request with an `Origin` header ([Origin.ts](../../apps/server/src/platform/http/Origin.ts)).
 
-[Server.ts](src/Server.ts) exposes the shared Model Context Protocol endpoint over HTTP. [Access.ts](src/Access.ts) verifies the client and session. [Catalogue.ts](src/Catalogue.ts) limits discovery to the client's grants.
+## Tests
 
-[Authorization.ts](src/Authorization.ts) serves OAuth discovery and PKCE. [OAuth.ts](src/OAuth.ts) rotates credentials. [Content.ts](src/Content.ts) registers signed content with per-request visibility checks.
+```sh
+pnpm test:database apps/server/test/database/McpAuthorization.test.ts apps/server/test/database/McpClients.test.ts apps/server/test/database/McpTools.test.ts
+```
 
-Declare application tools and content in the [release manifest](../../packages/sdk/src/Application.ts). [Installed.ts](src/Installed.ts) checks availability and dispatches calls.
+`McpContent`, `McpApprovals` and `McpInstalledTools` in the same folder cover the rest. `pnpm test:database` starts PostgreSQL clusters in Docker. The package has no tests of its own.
 
-## Check the result
+## Used by
 
-Revoke the client and confirm the session can no longer call the tool. If a tool is absent before revocation, check the client's grant and the current binding revision.
-
-See the [behavior checks](../../apps/server/test/database/Mcp.test.ts).
+`apps/server` (the MCP origin and the owner routes in Console). [@envoyos/operations](../operations/README.md) reads its schema for the MCP panel, and [@envoyos/recovery](../recovery/README.md) revokes clients in a restored cluster.

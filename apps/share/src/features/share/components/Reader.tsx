@@ -132,9 +132,12 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
       <ul id="collection" hidden={!entries?.length} className="border-t border-hairline p-2">
         {entries?.map(({ name, href }, index) => (
           <li key={index}>
+            {/* Leaving the page ends access, so a file that only opens gets its own tab. */}
             <a
               href={href}
               download={download ? name : undefined}
+              target={download ? undefined : "_blank"}
+              rel={download ? undefined : "noopener noreferrer"}
               className="focus-ring flex items-center gap-3 rounded-lg px-3 py-3 font-medium transition-colors hover:bg-hover active:bg-pressed motion-reduce:transition-none sm:px-5"
             >
               <FileText size={18} className="shrink-0 text-fg-muted" />

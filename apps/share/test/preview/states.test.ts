@@ -13,7 +13,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { commentAtom, itemAtom, sendTextAtom } from "../../src/features/share/atoms/access.ts"
 import { redeemAtom } from "../../src/features/share/atoms/redeem.ts"
 import { sendFileAtom, uploadAtom } from "../../src/features/share/atoms/upload.ts"
-import { Upload } from "../../src/features/share/model/shareState.ts"
+import { Item, ShareState, Upload } from "../../src/features/share/model/shareState.ts"
 import { expire, failPreview, refuseUploads, revoke, updateDocument } from "../../src/preview/actions/share.ts"
 import type { Scenario } from "../../src/preview/cast.ts"
 import type { World } from "../../src/preview/world/share.ts"
@@ -85,6 +85,24 @@ describe("opening a link", () => {
       assert.strictEqual((yield* opened("drop", "inbox"))._tag, "Drop")
       assert.strictEqual((yield* opened("drop", "note"))._tag, "Text")
     }))
+
+  it.live("opens a view-only collection's files in a new tab, so the share page keeps its access", () =>
+    inTab("file", (registry) =>
+      Effect.sync(() => {
+        const entries = [{ name: "Plan.pdf", href: "/storage/objects/plan/content" }]
+        const shown = (actions: ReadonlyArray<"preview" | "download">) =>
+          render(
+            registry,
+            ShareState.Ready({
+              grant: { session: "session", actions, collectionId: crypto.randomUUID() },
+              item: Item.Collection({ entries }),
+              loading: false
+            })
+          )
+
+        assert.include(shown(["preview"]), "target=\"_blank\"")
+        assert.notInclude(shown(["preview", "download"]), "target=\"_blank\"")
+      })))
 
   it.live("refuses expired and revoked links", () =>
     inTab("expired", (registry) =>

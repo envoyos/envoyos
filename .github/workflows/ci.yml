@@ -229,12 +229,21 @@ jobs:
           pnpm dev --app fixtures/linked/alpha --app fixtures/linked/beta --link-all &
           dev=$!
           trap 'pnpm dev:stop --apps' EXIT
-          for _ in {1..180}; do
+          # Wait for the app containers too: one starting mid-test changes the network and Chromium aborts the page load.
+          # The edge answers 502 to 504 until an app container is up.
+          ready() {
+            for app in linked-alpha linked-beta; do
+              code=$(curl -ks -o /dev/null -w '%{http_code}' --max-time 2 "https://$app.os.localhost:$HTTPS_PORT/" || true)
+              [[ $code =~ ^[1-4][0-9][0-9]$ ]] || return 1
+            done
+          }
+          for _ in {1..300}; do
             kill -0 "$dev"
-            if curl -kfs --max-time 2 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null; then break; fi
+            if curl -kfs --max-time 2 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null && ready; then break; fi
             sleep 1
           done
           curl -kfsS --max-time 3 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null
+          ready
           TEST_BOOTSTRAP="$(node --conditions=workspace-source scripts/bin.ts dev bootstrap --apps)"
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"

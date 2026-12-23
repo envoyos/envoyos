@@ -1,8 +1,8 @@
 /**
  * The preview bundle ships only in builds that ask for it.
  */
-import { assert, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { assert, layer } from "@effect/vitest"
+import { Context, Effect, Layer } from "effect"
 import { build, type Rolldown } from "vite"
 
 import { previewBundle } from "../src/Vite.ts"
@@ -29,22 +29,32 @@ const files = (mode: string) =>
 const code = (output: ReadonlyArray<Rolldown.OutputChunk | Rolldown.OutputAsset>) =>
   output.map((file) => file.type === "chunk" ? file.code : String(file.source)).join("\n")
 
-it.effect("leaves the preview out of a production build", () =>
-  Effect.gen(function*() {
-    const output = yield* files("production")
+// Both builds run once before the tests, so each test times only its assertions.
+class Builds extends Context.Service<Builds, {
+  readonly production: ReadonlyArray<Rolldown.OutputChunk | Rolldown.OutputAsset>
+  readonly preview: ReadonlyArray<Rolldown.OutputChunk | Rolldown.OutputAsset>
+}>()("test/Builds") {}
 
-    assert.deepStrictEqual(output.filter((file) => file.fileName.startsWith("assets/preview-")), [])
-    assert.notInclude(code(output), "the preview world")
-    assert.include(code(output), "This build leaves out the preview")
-  }))
+const builds = Layer.effect(Builds, Effect.all({ production: files("production"), preview: files("preview") }))
 
-it.effect("emits the preview bundle in preview mode and imports it by URL", () =>
-  Effect.gen(function*() {
-    const output = yield* files("preview")
-    const preview = output.filter((file) => file.fileName.startsWith("assets/preview-"))
-    const page = output.find((file) => file.type === "chunk" && file.isEntry)
+layer(builds, { timeout: "60 seconds" })("Preview bundle", (it) => {
+  it.effect("leaves the preview out of a production build", () =>
+    Effect.gen(function*() {
+      const output = (yield* Builds).production
 
-    assert.strictEqual(preview.length, 1)
-    assert.include(code(preview), "the preview world")
-    assert.include(page?.type === "chunk" ? page.code : "", "/" + preview[0]!.fileName)
-  }))
+      assert.deepStrictEqual(output.filter((file) => file.fileName.startsWith("assets/preview-")), [])
+      assert.notInclude(code(output), "the preview world")
+      assert.include(code(output), "This build leaves out the preview")
+    }))
+
+  it.effect("emits the preview bundle in preview mode and imports it by URL", () =>
+    Effect.gen(function*() {
+      const output = (yield* Builds).preview
+      const preview = output.filter((file) => file.fileName.startsWith("assets/preview-"))
+      const page = output.find((file) => file.type === "chunk" && file.isEntry)
+
+      assert.strictEqual(preview.length, 1)
+      assert.include(code(preview), "the preview world")
+      assert.include(page?.type === "chunk" ? page.code : "", "/" + preview[0]!.fileName)
+    }))
+})

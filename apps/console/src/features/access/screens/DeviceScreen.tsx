@@ -100,7 +100,13 @@ export function DeviceScreen() {
           </div>
           <div>
             <dt>Access ends</dt>
-            <dd>{row.revoked ? "Revoked" : display("expires", row.expires, format)}</dd>
+            <dd>
+              {row.revoked
+                ? "Revoked"
+                : row.expires === null
+                ? "Starts when the device connects"
+                : display("expires", row.expires, format)}
+            </dd>
           </div>
         </dl>
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs">

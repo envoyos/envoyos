@@ -101,13 +101,15 @@ export function needsReview(guest: Guest, now: number) {
 }
 
 /**
- * A device's access state. An approved device without revocation shows its last use instead.
+ * A device's access state. A device the owner approved that has not collected its token yet has no expiry, and it
+ * disappears if it never connects. An approved, connected device without revocation shows its last use instead.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export function deviceState(device: Device, now: number) {
   if (device.revoked) return "Revoked"
+  if (device.expires === null) return "Approved, not connected yet"
   if (device.expires !== null && device.expires < now) return "Expired"
 
   return ""

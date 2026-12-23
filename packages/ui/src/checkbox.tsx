@@ -8,16 +8,16 @@ import {
   CheckboxGroup as CheckboxGroupPrimitive,
   CheckboxIndicator
 } from "@ui-sdk/react/checkbox"
-import { motion } from "motion/react"
 import type { ComponentProps } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
-import { ease } from "./lib/motion.ts"
 
-const DRAW = { duration: 0.1, ease: ease.snappy } as const
-const DRAWN = { pathLength: 1, opacity: 1 } as const
-const HIDDEN = { pathLength: 0, opacity: 0 } as const
+// `pathLength` normalises each stroke to 1, so a dash offset of 1 hides it and 0 draws it in.
+const stroke =
+  "[stroke-dasharray:1] transition-[stroke-dashoffset,opacity] duration-100 ease-snappy motion-reduce:transition-none"
+const drawn = "[stroke-dashoffset:0] opacity-100"
+const hidden = "[stroke-dashoffset:1] opacity-0"
 
 function Mark({
   checked,
@@ -28,24 +28,22 @@ function Mark({
 }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3">
-      <motion.path
+      <path
         d="M3.5 8.4 6.6 11.3 12.6 4.9"
+        pathLength={1}
         stroke="currentColor"
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        initial={false}
-        animate={checked ? DRAWN : HIDDEN}
-        transition={DRAW}
+        className={cn(stroke, checked ? drawn : hidden)}
       />
-      <motion.path
+      <path
         d="M4 8h8"
+        pathLength={1}
         stroke="currentColor"
         strokeWidth="2.2"
         strokeLinecap="round"
-        initial={false}
-        animate={indeterminate ? DRAWN : HIDDEN}
-        transition={DRAW}
+        className={cn(stroke, indeterminate ? drawn : hidden)}
       />
     </svg>
   )

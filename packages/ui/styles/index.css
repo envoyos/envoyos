@@ -3,6 +3,7 @@
 @import "./controls.css";
 @import "./scrollbars.css";
 @import "./skeleton.css";
+@import "./calendar.css";
 
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;

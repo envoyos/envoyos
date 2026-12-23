@@ -1,0 +1,7 @@
+/* A calendar month slides in from `--calendar-from`, set by the side it paged towards. */
+@keyframes calendar-slide {
+  from {
+    opacity: 0;
+    translate: var(--calendar-from, 0) 0;
+  }
+}

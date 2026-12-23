@@ -14,13 +14,11 @@ import {
   CalendarWeekdays,
   CalendarWeeks
 } from "@ui-sdk/react/calendar"
-import { motion, useReducedMotion } from "motion/react"
-import { type ComponentProps, type ReactNode, useCallback, useMemo, useState } from "react"
+import { type ComponentProps, type ReactNode, useCallback, useState } from "react"
 
 import { useHapticHandler } from "./haptics.tsx"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import { cn } from "./lib/cn.ts"
-import { ease } from "./lib/motion.ts"
 
 type RootProps = ComponentProps<typeof CalendarRoot>
 
@@ -121,8 +119,13 @@ export function CalendarBody({ range, size = "sm", wrapGrid }: {
   )
 }
 
-const STILL = { opacity: 1, x: 0 } as const
-const ENTER = { duration: 0.15, ease: ease.snappy } as const
+// The keyframes live in `styles/calendar.css`; the sign of the offset picks the side the month enters from.
+const SLIDE = {
+  [-1]: "animate-[calendar-slide_150ms_var(--ease-snappy)] [--calendar-from:-16px] motion-reduce:animate-none",
+  1: "animate-[calendar-slide_150ms_var(--ease-snappy)] [--calendar-from:16px] motion-reduce:animate-none"
+} as const
+
+type Paging = { readonly month: string | undefined; readonly direction: -1 | 0 | 1 }
 
 /**
  * Months slide in from the side you paged towards.
@@ -137,19 +140,22 @@ export function Calendar({
   onValueChange,
   ...props
 }: CalendarProps) {
-  const reduced = useReducedMotion()
   // The month on screen and which side it paged in from, updated together.
-  const [paging, setPaging] = useState<{ readonly month: string | undefined; readonly direction: number }>({
-    month: props.month ?? props.defaultMonth,
-    direction: 0
-  })
-  const { month, direction } = paging
+  const [paging, setPaging] = useState<Paging>({ month: props.month ?? props.defaultMonth, direction: 0 })
+
+  // A controlled month can change without `onMonthChange`, as a "Today" button does, so follow it here.
+  if (props.month !== undefined && props.month !== paging.month) {
+    setPaging({ month: props.month, direction: paging.month && props.month < paging.month ? -1 : 1 })
+  }
 
   const changeMonth = useCallback<NonNullable<RootProps["onMonthChange"]>>(
     (next, details) => {
       setPaging((previous) => ({
         month: next,
-        direction: previous.month && next < previous.month ? -1 : 1
+        // The arrows say which way they page even before the first month is known.
+        direction: details.reason === "previous-press" || (previous.month !== undefined && next < previous.month)
+          ? -1
+          : 1
       }))
       onMonthChange?.(next, details)
     },
@@ -158,17 +164,14 @@ export function Calendar({
 
   const changeValue = useHapticHandler("selection", onValueChange)
 
-  const initial = useMemo(
-    () => (reduced || month === undefined ? false : { opacity: 0, x: direction * 16 }),
-    [direction, month, reduced]
-  )
+  const { month, direction } = paging
   const slide = useCallback(
     (grid: ReactNode) => (
-      <motion.div key={month ?? "initial"} initial={initial} animate={STILL} transition={ENTER} className="col-span-3">
+      <div key={month ?? "initial"} className={cn("col-span-3", direction !== 0 && SLIDE[direction])}>
         {grid}
-      </motion.div>
+      </div>
     ),
-    [initial, month]
+    [direction, month]
   )
 
   return (

@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { type ShareAccess, ShareCheck, ShareRequest } from "@envoyos/protocol/Sharing"
-import { Conflict, Forbidden, Invalid, Malformed, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Malformed, QuotaExceeded, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, gt, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -60,6 +60,11 @@ const opened = <E = never, R = never>(
     ({ row, read }) => Effect.map(read, (content) => ({ row, content }))
   )
 
+// A link takes 10 texts in its life, and 50 comments on each revision of a document, so a recipient cannot flood
+// the owner while a revised document can still be discussed.
+const textLimit = 10
+const commentLimit = 50
+
 const check = Effect.fnUntraced(function*<E = never, R = never>(transact: Transact<E, R>, session: string) {
   const { row, content } = yield* opened(transact, session, () => true)
   if (content === undefined) return yield* new Forbidden()
@@ -107,10 +112,15 @@ const act = Effect.fnUntraced(
           .where(and(eq(shares.id, row.id), isNull(shares.revokedAt), gt(shares.expiresAt, now))).for("update")
         if (!current) return yield* new Unauthorized()
 
-        const count = yield* tx.$count(shareUploads, eq(shareUploads.shareId, row.id))
-        if (count >= 10) {
-          return yield* new Forbidden()
-        }
+        const comment = input.action === "comment" ? input.revision : undefined
+        const count = yield* tx.$count(
+          shareUploads,
+          and(
+            eq(shareUploads.shareId, row.id),
+            comment === undefined ? isNull(shareUploads.revision) : eq(shareUploads.revision, comment)
+          )
+        )
+        if (count >= (comment === undefined ? textLimit : commentLimit)) return yield* new QuotaExceeded()
 
         const id = randomUUID()
         yield* tx.insert(shareUploads).values({
@@ -135,7 +145,8 @@ const access = Effect.fnUntraced(function*<E = never, R = never>(transact: Trans
 
 /**
  * Checks, reads or adds to the share behind the share session `token`. A session that no longer resolves fails with
- * `Unauthorized`, and a share that refuses the action or whose source is gone with `Forbidden`. A document is read
+ * `Unauthorized`, a share that refuses the action or whose source is gone with `Forbidden`, and a link that takes no
+ * more texts, or no more comments on this revision, with `QuotaExceeded`. A document is read
  * from its app between two short transactions, so viewers of one share never wait on each other.
  *
  * @stability unstable

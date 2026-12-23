@@ -6,6 +6,7 @@
  * @since 0.0.1
  */
 import { ShareAccess, ShareAccessResult, ShareGrant as Grant, ShareRedeem } from "@envoyos/protocol/Sharing"
+import { QuotaExceeded } from "@envoyos/sdk/Errors"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors as error } from "./Contract.ts"
@@ -24,7 +25,7 @@ export const identityShare = HttpApiGroup.make("identityShare").add(
   HttpApiEndpoint.post("share-access", "/identity/share-access", {
     payload: ShareAccess,
     success: ShareAccessResult,
-    error
+    error: [...error, QuotaExceeded]
   }).middleware(ShareGrant).annotate(OpenApi.Summary, "Check, read or add to a redeemed share")
 ).middleware(IdentityGate).annotate(
   OpenApi.Description,

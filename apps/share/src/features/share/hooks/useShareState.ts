@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import { Exit } from "effect"
+import { Exit, Option, Predicate } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { useEffect, useState } from "react"
 
@@ -65,21 +65,30 @@ const notices = {
   text: [
     "Sending text…",
     "Text sent.",
-    "Couldn’t confirm delivery. Check with the owner before sending the text again."
+    "Couldn’t confirm delivery. Check with the owner before sending the text again.",
+    "This link takes no more text. Ask the owner for a new link."
   ],
-  comment: ["Sending comment…", undefined, "Couldn’t send your comment. Check the document before trying again."],
+  comment: [
+    "Sending comment…",
+    undefined,
+    "Couldn’t send your comment. Check the document before trying again.",
+    "This document takes no more comments. Ask the owner to update it."
+  ],
   discard: ["Discarding upload…", undefined, "Check your connection and try again."]
 } as const
 
 const notice = (
   result: AsyncResult.AsyncResult<unknown, unknown>,
-  [pending, sent, failed]: readonly [string, string | undefined, string]
+  [pending, sent, failed, full]: readonly [string, string | undefined, string, string?]
 ) => {
   if (result.waiting) return pending
   if (AsyncResult.isSuccess(result)) return sent
-  if (AsyncResult.isFailure(result)) return failed
+  if (!AsyncResult.isFailure(result)) return undefined
 
-  return undefined
+  const error = AsyncResult.error(result)
+  const quota = Option.isSome(error) && Predicate.isTagged(error.value, "QuotaExceeded")
+
+  return quota && full ? full : failed
 }
 
 const resolved = (exit: Exit.Exit<unknown, unknown>) => Exit.isSuccess(exit)

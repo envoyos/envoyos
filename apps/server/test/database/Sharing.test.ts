@@ -186,7 +186,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         assert.strictEqual((yield* Effect.flip(open(59_999)))._tag, "RateLimited")
         const { session } = yield* open(60_000)
         const send = (now: number) => request(undefined, "access", { session, action: "upload", content: "hello" }, now)
-        yield* send(99_999)
+        yield* Effect.repeat(send(99_999), { times: 9 })
+        yield* send(99_999).pipe(expectFailure({ _tag: "QuotaExceeded" }))
         assert.strictEqual((yield* Effect.flip(send(100_000)))._tag, "Unauthorized")
         assert.strictEqual(
           (yield* Effect.flip(request(undefined, "access", { session, action: "preview" }, 99_999)))._tag,
@@ -414,6 +415,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const comment = { ...viewer, action: "comment", content: "Review", revision: first.revision }
         yield* visit(comment)
         assert.containsSubset(yield* manage({ action: "list", id }), [{ id: live.id, comments: ["Review"] }])
+        yield* Effect.repeat(visit(comment), { times: 48 })
+        yield* visit(comment).pipe(expectFailure({ _tag: "QuotaExceeded" }))
         assert.deepStrictEqual(yield* manage({ action: "list", id: randomUUID() }), [])
 
         const image = sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } }).jpeg()

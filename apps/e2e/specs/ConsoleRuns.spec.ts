@@ -130,7 +130,7 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   await expect(cards.last()).toBeVisible()
   const position = await cards.last().boundingBox()
   await cards.first().click()
-  await expect(page).toHaveURL(/workflows\/tide\.mail\.sync\?/)
+  await expect(page).toHaveURL(/workflows\/system\/search\.repair\?/)
   await expect(page.getByRole("heading", { name: "Recent runs" })).toBeVisible()
   await expect(page.locator("main [inert] a[href^=\"/workflows/\"]").first()).toHaveCSS("visibility", "hidden")
   await page.keyboard.press("Escape")

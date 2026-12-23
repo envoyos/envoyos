@@ -49,12 +49,12 @@ export type AppLink = typeof appLinks.$inferSelect
  */
 export type Status = "granted" | "pending" | "revoked" | "blocked" | "unavailable"
 
-const describe = (link: Target) =>
+const label = (link: Target) =>
   link.provider + " " + link.kind + " " + link.name + (link.version ? " v" + link.version : "")
 
 const running = (row: Installation) => row.status === "active" && row.healthy && !row.restoring
 
-const change = Effect.fnUntraced(function*(row: AppLink, patch: Partial<AppLink>) {
+const bump = Effect.fnUntraced(function*(row: AppLink, patch: Partial<AppLink>) {
   const tx = yield* CurrentTransaction
 
   const [next] = yield* tx.update(appLinks).set({ ...patch, revision: row.revision + 1 }).where(
@@ -108,8 +108,8 @@ export const grant = Effect.fn("Links.grant")(function*(
   for (const row of existing) {
     if (wanted.has(key(row)) || row.state === "revoked") continue
 
-    yield* change(row, { state: "revoked", revokedAt: now })
-    if (row.state === "granted") yield* record(next, "link.revoke", next.revision, describe(row))
+    yield* bump(row, { state: "revoked", revokedAt: now })
+    if (row.state === "granted") yield* record(next, "link.revoke", next.revision, label(row))
   }
 
   for (const link of links) {
@@ -123,8 +123,8 @@ export const grant = Effect.fn("Links.grant")(function*(
     if (row && matches(row, provider)) {
       if (row.mode === mode) continue
 
-      yield* change(row, { mode })
-      yield* record(next, "link.mode", next.revision, describe(link) + " " + mode)
+      yield* bump(row, { mode })
+      yield* record(next, "link.mode", next.revision, label(link) + " " + mode)
       continue
     }
 
@@ -132,10 +132,10 @@ export const grant = Effect.fn("Links.grant")(function*(
       ? { ...(yield* pin(provider, link)), mode }
       : { state: "pending" as const, publisher: null, contract: null, mode, revokedAt: null }
 
-    if (row) yield* change(row, patch)
+    if (row) yield* bump(row, patch)
     else yield* tx.insert(appLinks).values({ caller: next.id, ...link, ...patch })
 
-    if (patch.state === "granted") yield* record(next, "link.grant", next.revision, describe(link))
+    if (patch.state === "granted") yield* record(next, "link.grant", next.revision, label(link))
   }
 
   if (!confirmations.length) return
@@ -151,8 +151,8 @@ export const grant = Effect.fn("Links.grant")(function*(
   for (const { link, caller } of requests) {
     if (!offers(next.release.manifest, link)) continue
 
-    yield* change(link, yield* pin(next, link))
-    yield* record(caller, "link.grant", caller.revision, describe(link))
+    yield* bump(link, yield* pin(next, link))
+    yield* record(caller, "link.grant", caller.revision, label(link))
   }
 })
 
@@ -167,7 +167,7 @@ export const forget = Effect.fn("Links.forget")(function*(caller: Installation) 
   const removed = yield* tx.delete(appLinks).where(eq(appLinks.caller, caller.id)).returning()
 
   for (const row of removed) {
-    if (row.state === "granted") yield* record(caller, "link.revoke", caller.revision, describe(row))
+    if (row.state === "granted") yield* record(caller, "link.revoke", caller.revision, label(row))
   }
 })
 
@@ -334,8 +334,8 @@ export const revoke = Effect.fn("Links.revoke")(function*(
   const { link, caller } = yield* owned(installation, id, revision)
   if (link.state === "revoked") return yield* new Conflict()
 
-  const next = yield* change(link, { state: "revoked", revokedAt: now })
-  yield* record(caller, "link.revoke", caller.revision, describe(link))
+  const next = yield* bump(link, { state: "revoked", revokedAt: now })
+  yield* record(caller, "link.revoke", caller.revision, label(link))
 
   return yield* shown(next, caller)
 })
@@ -368,8 +368,8 @@ export const setMode = Effect.fn("Links.setMode")(function*(
   if (!modes.includes(mode)) return yield* new Invalid({ field: "mode" })
   if (link.state === "revoked" || link.mode === mode) return yield* new Conflict()
 
-  const next = yield* change(link, { mode })
-  yield* record(caller, "link.mode", caller.revision, describe(link) + " " + mode)
+  const next = yield* bump(link, { mode })
+  yield* record(caller, "link.mode", caller.revision, label(link) + " " + mode)
 
   return yield* shown(next, caller)
 })
@@ -396,8 +396,8 @@ export const confirm = Effect.fn("Links.confirm")(function*(
     return yield* new Conflict()
   }
 
-  const next = yield* change(link, yield* pin(provider, link))
-  yield* record(caller, "link.grant", caller.revision, describe(link))
+  const next = yield* bump(link, yield* pin(provider, link))
+  yield* record(caller, "link.grant", caller.revision, label(link))
 
   return yield* shown(next, caller)
 })

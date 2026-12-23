@@ -28,7 +28,7 @@ export function Shell() {
   // The page route's loader resolved the page; the shell reads it instead of parsing the path again.
   const page = useMatch({ from: "/$section/$slug", shouldThrow: false })?.loaderData?.page
   const preview = new URLSearchParams(location.searchStr).get("preview")
-  const missing = useRouterState({ select: (state) => state.statusCode === 404 })
+  const missing = useRouterState({ select: (state) => state.matches.some((match) => match.status === "notFound") })
   const title = page?.meta.title ?? (missing ? "Not found" : undefined)
 
   useEffect(() => {

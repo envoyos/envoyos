@@ -34,13 +34,13 @@
 @source "../../../packages/react/src/Branding.tsx";
 @source "../../../packages/react/src/Runtime.tsx";
 @source "../../../packages/sdk/src/Branding.ts";
-@source "../../../packages/sdk/src/Client.ts";
+@source "../../../packages/sdk/src/Credentials.ts";
 @source "../../../packages/sdk/src/Errors.ts";
 @source "../../../packages/sdk/src/Identifiers.ts";
-@source "../../../packages/sdk/src/Session.ts";
 @source "../../../packages/sdk/src/Sharing.ts";
 @source "../../../packages/sdk/src/Storage.ts";
 @source "../../../packages/telemetry-browser/src/BrowserTelemetry.ts";
+@source "../../../packages/telemetry-browser/src/CaughtErrors.ts";
 @source "../../../packages/telemetry-browser/src/Errors.ts";
 @source "../../../packages/telemetry-browser/src/Histogram.ts";
 @source "../../../packages/telemetry-browser/src/Performance.ts";

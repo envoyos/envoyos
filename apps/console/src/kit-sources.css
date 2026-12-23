@@ -105,6 +105,7 @@
 @source "../../../packages/sdk/src/Capability.ts";
 @source "../../../packages/sdk/src/Client.ts";
 @source "../../../packages/sdk/src/Connections.ts";
+@source "../../../packages/sdk/src/Credentials.ts";
 @source "../../../packages/sdk/src/Desktop.ts";
 @source "../../../packages/sdk/src/Devices.ts";
 @source "../../../packages/sdk/src/Errors.ts";
@@ -128,6 +129,7 @@
 @source "../../../packages/sdk/src/Widgets.ts";
 @source "../../../packages/sdk/src/internal/operationRules.ts";
 @source "../../../packages/telemetry-browser/src/BrowserTelemetry.ts";
+@source "../../../packages/telemetry-browser/src/CaughtErrors.ts";
 @source "../../../packages/telemetry-browser/src/Errors.ts";
 @source "../../../packages/telemetry-browser/src/Histogram.ts";
 @source "../../../packages/telemetry-browser/src/Performance.ts";

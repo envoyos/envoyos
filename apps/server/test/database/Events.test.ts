@@ -127,7 +127,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.deepInclude((yield* decisions(id))[0], { actor, reason })
         const [claim] = yield* reserve("live")
         yield* acknowledge(claim, "unknown")
-        yield* db.update(outbox).set({ occurred: 1 }).where(eq(outbox.id, id))
+        // Events are append-only for the runtime, so the migrator ages this one.
+        yield* asMigrator(
+          Effect.flatMap(Database, (db) => db.update(outbox).set({ occurred: 1 }).where(eq(outbox.id, id)))
+        )
         assert.isEmpty(yield* recover(id, actor, request))
         const before = (yield* Clock.currentTimeMillis) - 30 * 86400000
         yield* pruneEvents(before, 500)
@@ -141,7 +144,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         const envelope = yield* inspect(child)
         assert.strictEqual(envelope.causation, id)
         assert.strictEqual(envelope.correlation, parent.correlation)
-        yield* db.update(outbox).set({ version: 999, payload: { private: "hidden" } }).where(eq(outbox.id, child))
+        yield* asMigrator(
+          Effect.flatMap(
+            Database,
+            (db) => db.update(outbox).set({ version: 999, payload: { private: "hidden" } }).where(eq(outbox.id, child))
+          )
+        )
         yield* dispatch(registered)
         assert.strictEqual((yield* deliveryHistory(child))[0].state, "quarantined")
         assert.deepEqual((yield* inspect(child)).payload, { id: "timezone" })

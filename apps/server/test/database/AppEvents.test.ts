@@ -5,6 +5,7 @@
 import { assert, layer } from "@effect/vitest"
 import { revoke, setMode } from "@envoyos/applications/Links"
 import { appLinks, installations } from "@envoyos/applications/Schema"
+import { Database } from "@envoyos/database/Database"
 import { acknowledge, type Claim, reserve } from "@envoyos/events/Dispatch"
 import { deliveries, outbox } from "@envoyos/events/Schema"
 import { make } from "@envoyos/sdk/Jobs"
@@ -25,6 +26,7 @@ import { deliverToApps } from "../../src/modules/events/Subscriptions.ts"
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { installedWorker } from "../fixtures/InstalledWorker.ts"
 import { callFrom, grant as linkApps, request, seedApp, target, withWorker } from "../fixtures/LinkedApps.ts"
+import { asMigrator } from "../fixtures/Migrator.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -313,7 +315,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
       yield* grant(apps, planner)
 
       const events = yield* Effect.forEach(["a", "b", "c", "d", "e"], (title) => publish(apps, title))
-      yield* planner.db.update(outbox).set({ occurred: 5000 }).where(eq(outbox.app, apps.journal.installation.id))
+      // Events are append-only for the runtime, so the migrator gives them one time.
+      yield* asMigrator(
+        Effect.flatMap(
+          Database,
+          (db) => db.update(outbox).set({ occurred: 5000 }).where(eq(outbox.app, apps.journal.installation.id))
+        )
+      )
 
       const seen: Array<string> = []
       let after: string | undefined

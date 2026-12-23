@@ -275,8 +275,9 @@ export const homeHandlers = Effect.fn("Intents.handlers")(function*() {
 /**
  * Sends text the owner captured in Home to a capture handler. It stores an intent with no source app under the
  * request's `key` and sends it at once, so the handler runs under the same `IntentProof` as an intent another app
- * made. A retry with the same key answers with the run it started. Fails `Forbidden` for a guest or a handler that
- * takes no text, and `Missing` for an unknown app or handler.
+ * made. A retry with the same key and text answers with the run it started, and other text under that key fails
+ * `Conflict`. Fails `Forbidden` for a guest or a handler that takes no text, and `Missing` for an unknown app or
+ * handler.
  * @internal
  */
 export const captureText = Effect.fn("Intents.capture")(function*(request: typeof Capture.Type) {
@@ -284,21 +285,28 @@ export const captureText = Effect.fn("Intents.capture")(function*(request: typeo
   const { now } = yield* RequestContext
   const actor = yield* owner
 
-  const [sent] = yield* tx.select({ owner: intents.owner, handler: intents.handler, run: intents.run }).from(intents)
-    .where(eq(intents.id, request.key))
-  if (sent) {
-    if (sent.owner !== actor.id || sent.handler !== request.installation || !sent.run) return yield* new Conflict()
+  // A retry, or a concurrent request with the same key, answers with the run the first one started.
+  const replay = Effect.fnUntraced(function*() {
+    const [sent] = yield* tx.select().from(intents).where(eq(intents.id, request.key))
+    if (!sent) return undefined
+    if (
+      sent.owner !== actor.id || sent.handler !== request.installation || !sent.run ||
+      sent.subject.text !== request.text
+    ) return yield* new Conflict()
 
     const target = yield* active(request.installation)
     return Dispatched.make({ _tag: "Sent", run: sent.run, app: visible(target).name })
-  }
+  })
+
+  const prior = yield* replay()
+  if (prior) return prior
 
   const target = yield* active(request.installation)
   const found = handlerOf(target, "capture", { text: request.text }, request.handler)
   if (!found) return yield* new Missing()
   if (found.parts.length === 0) return yield* new Forbidden()
 
-  yield* tx.insert(intents).values({
+  const [stored] = yield* tx.insert(intents).values({
     id: request.key,
     source: null,
     owner: actor.id,
@@ -306,7 +314,8 @@ export const captureText = Effect.fn("Intents.capture")(function*(request: typeo
     subject: { text: request.text },
     createdAt: now,
     expiresAt: now + lifetime
-  })
+  }).onConflictDoNothing().returning({ id: intents.id })
+  if (!stored) return (yield* replay()) ?? (yield* new Conflict())
 
   return yield* dispatchIntent(request.key, { installation: request.installation, handler: request.handler })
 })

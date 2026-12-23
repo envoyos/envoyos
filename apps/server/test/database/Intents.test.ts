@@ -158,8 +158,8 @@ const apps = Effect.gen(function*() {
     return yield* Schema.decodeUnknownEffect(StoredFile)(Effect.isEffect(value) ? yield* value : value)
   })
 
-  const capture = (handler: string, key: string = randomUUID(), by: Actor = actor) =>
-    at(by, captureText({ installation: alpha.installation.id, handler, key, text: "Call the plumber" })).pipe(
+  const capture = (handler: string, key: string = randomUUID(), by: Actor = actor, text = "Call the plumber") =>
+    at(by, captureText({ installation: alpha.installation.id, handler, key, text })).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Dispatched))
     )
   const handlers = (by: Actor = actor) =>
@@ -289,11 +289,12 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
 
     it.effect("captures text once, to a run the handler's worker receives from Home", () =>
       inStorage(Effect.gen(function*() {
-        const { db, alpha, capture } = yield* apps
+        const { db, alpha, actor, capture } = yield* apps
         const key = randomUUID()
 
         const sent = yield* capture("inbox", key)
         assert.deepStrictEqual(yield* capture("inbox", key), sent)
+        yield* capture("inbox", key, actor, "Call the electrician").pipe(expectFailure({ _tag: "Conflict" }))
         yield* capture("note").pipe(expectFailure({ _tag: "Missing" }))
 
         const worker = yield* installedWorker(alpha.installation, alpha.token)

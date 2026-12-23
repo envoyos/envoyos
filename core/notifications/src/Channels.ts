@@ -78,7 +78,12 @@ export const register = Effect.fn("Notifications.register")(
     const owner = actor.id
     const target = input.destination
     const push = target.kind === "push"
-    const fingerprint = sha256Base64Url(JSON.stringify(push ? [origin, target.device] : target))
+    const credentials = yield* Credentials
+    // Keyed, so a database copy cannot recover an address or phone number by hashing candidates.
+    const fingerprint = yield* credentials.fingerprint(
+      "notifications.channel",
+      JSON.stringify(push ? [origin, target.device] : target)
+    )
 
     const [previous] = yield* tx.select().from(channels).where(
       and(eq(channels.owner, owner), eq(channels.fingerprint, fingerprint))
@@ -91,7 +96,6 @@ export const register = Effect.fn("Notifications.register")(
     const id = previous?.id ?? randomUUID()
     const challenge = code()
 
-    const credentials = yield* Credentials
     const credential = yield* credentials.store(
       "notifications",
       "destination",

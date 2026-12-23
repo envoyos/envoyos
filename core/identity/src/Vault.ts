@@ -10,7 +10,7 @@ import { open as openSealed, seal as sealBytes } from "@envoyos/crypto/Seal"
 import { outside } from "@envoyos/database/Isolation"
 import { Effect, FileSystem, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import { hkdfSync } from "node:crypto"
+import { createHmac, hkdfSync } from "node:crypto"
 
 import { vaultConfig } from "./IdentityConfig.ts"
 import type { vault } from "./Schema.ts"
@@ -151,7 +151,8 @@ export const derivedKey = Effect.fnUntraced(function*(info: string) {
 /**
  * Decodes a key ring and returns the record cipher for it: `seal` encrypts with the current key and `open` decrypts
  * with the key the record names. The record's owner, service, ID, purpose and key version are bound as associated
- * data, so a ciphertext moved to another record fails to open.
+ * data, so a ciphertext moved to another record fails to open. `fingerprint` is a keyed HMAC-SHA256 of a value for
+ * one purpose, for columns that must match a secret without revealing it. It changes when the current key rotates.
  *
  * @internal
  */
@@ -165,7 +166,9 @@ export const keyRing = Effect.fnUntraced(function*(source: Redacted.Redacted<str
     Object.entries(ring.keys).map(([name, key]) => [name, Redacted.make(Buffer.from(key, "hex"))])
   )
 
-  if (!material.has(current)) return yield* new VaultError()
+  const currentKey = material.get(current)
+
+  if (!currentKey) return yield* new VaultError()
 
   const seal = Effect.fnUntraced(function*(record: Metadata, value: Redacted.Redacted<string>) {
     const key = material.get(current)
@@ -196,5 +199,12 @@ export const keyRing = Effect.fnUntraced(function*(source: Redacted.Redacted<str
     })
   })
 
-  return { current, has: (version: string) => material.has(version), seal, open }
+  const fingerprint = (purpose: string, value: string) => {
+    const info = "envoyos/credentials/fingerprint/" + purpose
+    const derived = hkdfSync("sha256", Redacted.value(currentKey), Buffer.alloc(0), info, 32)
+
+    return createHmac("sha256", Buffer.from(derived)).update(value).digest("base64url")
+  }
+
+  return { current, has: (version: string) => material.has(version), seal, open, fingerprint }
 })

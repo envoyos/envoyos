@@ -68,7 +68,7 @@ export const VaultService = Schema.Literals([
 export type VaultService = typeof VaultService.Type
 
 const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
-  const { current, has, seal, open } = yield* keyRing(source)
+  const { current, has, seal, open, fingerprint } = yield* keyRing(source)
 
   const save = Effect.fn("Credentials.store")(
     function*(service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
@@ -222,7 +222,17 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     yield* audit("credential.replace", row.id)
   })
 
-  return { store, storeManaged, use, rotate, replace, seal: sealRecord, replaceSealed }
+  return {
+    store,
+    storeManaged,
+    use,
+    rotate,
+    replace,
+    seal: sealRecord,
+    replaceSealed,
+    fingerprint: (purpose: string, value: string): Effect.Effect<string, VaultError> =>
+      Effect.succeed(fingerprint(purpose, value))
+  }
 })
 
 /**
@@ -254,7 +264,8 @@ export class Credentials
         rotate: unavailable,
         replace: unavailable,
         seal: unavailable,
-        replaceSealed: unavailable
+        replaceSealed: unavailable,
+        fingerprint: unavailable
       })
     )
   }))

@@ -195,6 +195,19 @@ it("admits large bodies only on installed service endpoints that present a beare
   assert.strictEqual(admission("/installed/worker/other", 65537), "TooLarge")
 })
 
+it("holds browser telemetry from Home and Share to one batch size", () => {
+  const admission = (path: string, size: number) =>
+    bodyAdmission(HttpServerRequest.fromWeb(new Request("https://api.example.org" + path, {
+      method: "POST",
+      headers: { cookie: "__Host-system=a", "content-length": String(size) }
+    })))
+
+  for (const path of ["/system/telemetry/browser", "/telemetry/browser"]) {
+    assert.notStrictEqual(admission(path, 16 * 1024), "TooLarge")
+    assert.strictEqual(admission(path, 16 * 1024 + 1), "TooLarge")
+  }
+})
+
 it("revalidates old artwork and keeps conditional responses bodyless", () => {
   const image = { png: new Uint8Array([1]), etag: "\"abc\"" }
   const response = publicPng(image, "\"old\"", 86400)

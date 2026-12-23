@@ -64,8 +64,8 @@ export const bodyAdmission = (
     // Allow room for the scope, revision and version around the preference values.
     : method === "POST" && path.startsWith(prefix) && isPreferenceKey(app, path.slice(prefix.length)) && session(app)
     ? preferenceBytes + 1024
-    // Anonymous share reports hold at most 16 observations, which fit with room to spare.
-    : path === "/telemetry/browser"
+    // A browser telemetry batch holds at most 16 observations, which fit with room to spare.
+    : path === "/telemetry/browser" || path === "/system/telemetry/browser"
     ? 16 * 1024
     : 64 * 1024
 

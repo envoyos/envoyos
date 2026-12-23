@@ -89,7 +89,7 @@ report() {
   duration=$(cat "duration-$stage" 2>/dev/null || echo 0)
   last=0
   if [ -s "success-$stage" ]; then last=$(cat "success-$stage"); fi
-  printf '{"operation":"%s","snapshot":"%s","at":%s000,"ok":%s,"last":%s,"duration":%s,"reason":"%s"}\n' \
+  printf '{"format":1,"operation":"%s","snapshot":"%s","at":%s000,"ok":%s,"last":%s,"duration":%s,"reason":"%s"}\n' \
     "$operation" "$id" "$now" "$1" "$((last*1000))" "$duration" "$reason" >"/reports/$stage.tmp"
   chmod 644 "/reports/$stage.tmp"
   mv "/reports/$stage.tmp" "/reports/$stage.json"
@@ -332,7 +332,7 @@ case "$bytes" in ''|*[!0-9]*) exit 1 ;; esac
 remote=0
 if [ -n "${BACKUP_BUCKET:-}" ]; then remote=1; fi
 psql -XwAt -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d workspace > /reports/inventory.tmp <<SQL
-SELECT json_build_object('at', floor(extract(epoch FROM now())*1000)::bigint, 'bytes', $bytes, 'remote', $remote,
+SELECT json_build_object('format', 1, 'at', floor(extract(epoch FROM now())*1000)::bigint, 'bytes', $bytes, 'remote', $remote,
   'databases', json_agg(json_build_object('name', coalesce(i.slug, d.datname), 'bytes', pg_database_size(d.oid),
     'connections', pg_stat_get_db_numbackends(d.oid)) ORDER BY d.datname))
 FROM pg_database d LEFT JOIN core.installations i ON 'app_' || replace(i.id::text,'-','') = d.datname

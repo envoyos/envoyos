@@ -13,7 +13,12 @@ import { RecoveryConfig } from "./RecoveryConfig.ts"
 const reasons = ["none", "space", "kit", "objects", "database", "permissions", "repository"] as const
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
+// The host's backup jobs write these files, so they are a contract between two releases. A receipt of another
+// format fails to decode and reads as failing until both sides agree again.
+const format = Schema.Literal(1)
+
 const resultSchema = Schema.Struct({
+  format,
   at: Schema.Int.check(Schema.isGreaterThan(0)),
   ok: Schema.Boolean,
   reason: Schema.optionalKey(Schema.Literals(reasons)),
@@ -25,6 +30,7 @@ const resultSchema = Schema.Struct({
 const receipt = Schema.fromJsonString(resultSchema)
 
 const inventory = Schema.fromJsonString(Schema.Struct({
+  format,
   at: Schema.Int,
   bytes: count,
   boundary: Schema.optionalKey(count),
@@ -79,7 +85,8 @@ const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: 
 })
 
 /**
- * Distinguish absent (-1), failing (0), fresh (1) and stale (2) observations.
+ * Distinguish absent (-1), failing (0), fresh (1) and stale (2) observations. Receipts and the inventory carry
+ * `format: 1`. One of another format reads as failing.
  * Only timestamps, counts and numeric verdicts cross the owner API boundary.
  * Without a managed archive, the Core repository also reports `offsite_status`: 1 when the repository itself is
  * remote, otherwise -1, so a host-only backup never reads as healthy.

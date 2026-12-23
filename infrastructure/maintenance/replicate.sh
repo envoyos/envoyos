@@ -53,7 +53,7 @@ echo "$started $attempt $failures" >last-attempt
 cache="/var/lib/postgresql/restic-cache/$destination_id"
 receipt() {
   now=$(date +%s)
-  printf '{"at":%s000,"ok":%s,"last":%s,"oldest":%s,"snapshot":"%s","reason":"%s","duration":%s}\n' \
+  printf '{"format":1,"at":%s000,"ok":%s,"last":%s,"oldest":%s,"snapshot":"%s","reason":"%s","duration":%s}\n' \
     "$now" "$1" "$last" "$oldest" "$source" "$2" "$((now-started))" >/reports/replica.tmp
   chmod 644 /reports/replica.tmp
   mv /reports/replica.tmp /reports/replica.json

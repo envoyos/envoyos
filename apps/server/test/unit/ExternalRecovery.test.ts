@@ -23,7 +23,7 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     yield* TestClock.setTime(now)
     yield* fs.makeDirectory(root + "/core")
     const snapshot = "a".repeat(64)
-    const receipt = JSON.stringify({ snapshot, at: now, ok: true })
+    const receipt = JSON.stringify({ format: 1, snapshot, at: now, ok: true })
     yield* fs.writeFileString(root + "/core/snapshot.json", receipt)
     yield* fs.writeFileString(root + "/core/check.json", receipt.replace(snapshot, "b".repeat(64)))
     const first = yield* status
@@ -42,6 +42,7 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     yield* fs.writeFileString(
       root + "/core/inventory.json",
       JSON.stringify({
+        format: 1,
         at: now,
         bytes: 256,
         generation,
@@ -62,6 +63,7 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     yield* fs.writeFileString(
       root + "/core/replica.json",
       JSON.stringify({
+        format: 1,
         snapshot,
         at: now,
         ok: true,
@@ -91,6 +93,7 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     yield* fs.writeFileString(
       root + "/core/snapshot.json",
       JSON.stringify({
+        format: 1,
         at: now,
         ok: false,
         snapshot: "",
@@ -124,7 +127,7 @@ it.effect("reports a missing off-site copy until the Core repository is remote",
       ConfigProvider.fromUnknown({ BACKUP_REPORT_DIR: root, BACKUP_REPORTS: "core" })
     )))))
     const now = 1797265551000
-    const inventory = (remote: number) => JSON.stringify({ at: now, bytes: 256, remote, databases: [] })
+    const inventory = (remote: number) => JSON.stringify({ format: 1, at: now, bytes: 256, remote, databases: [] })
     yield* TestClock.setTime(now)
     yield* fs.makeDirectory(root + "/core")
     yield* fs.writeFileString(root + "/core/inventory.json", inventory(0))
@@ -137,4 +140,30 @@ it.effect("reports a missing off-site copy until the Core repository is remote",
     yield* fs.writeFileString(root + "/core/inventory.json", inventory(1))
 
     assert.strictEqual((yield* status).external_core_offsite_status, 1)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("reads a receipt or inventory of an unknown format as failing, not as healthy", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const status = externalReports.pipe(Effect.provide(RecoveryConfig.layer.pipe(Layer.provide(ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ BACKUP_REPORT_DIR: root, BACKUP_REPORTS: "core" })
+    )))))
+    const now = 1797265551000
+    const snapshot = "a".repeat(64)
+    yield* TestClock.setTime(now)
+    yield* fs.makeDirectory(root + "/core")
+
+    for (const format of [undefined, 2]) {
+      yield* fs.writeFileString(root + "/core/snapshot.json", JSON.stringify({ format, snapshot, at: now, ok: true }))
+      yield* fs.writeFileString(
+        root + "/core/inventory.json",
+        JSON.stringify({ format, at: now, bytes: 256, remote: 1, databases: [] })
+      )
+
+      const read = yield* status
+
+      assert.strictEqual(read.external_core_snapshot_status, 0)
+      assert.strictEqual(read.external_core_offsite_status, -1)
+    }
   }).pipe(Effect.provide(NodeServices.layer)))

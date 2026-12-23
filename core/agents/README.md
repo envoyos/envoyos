@@ -1,22 +1,30 @@
-# Agents
+# @envoyos/agents
 
-An agent run combines model calls and tool calls under an approved policy. A worker can resume a saved run after a restart without keeping the conversation in memory.
+Private. Agent definitions and durable agent runs. A run alternates model turns and tool calls under the policy the owner approved. Each step is leased, so a worker can resume a run after a restart from its encrypted checkpoint. Server only. Its tables live in the `agents` schema ([Schema.ts](src/Schema.ts)) and the `library` schema ([library/Schema.ts](src/library/Schema.ts)).
 
-## Run an agent with a tool
+The owner saves a definition through `POST /system/agents`. An app starts a run through `POST /<app>/agents/:id/run` with a `key`, the definition `revision` and a `task`. Schedules and events can also start runs. The routes are in [packages/api/src/Agents.ts](../../packages/api/src/Agents.ts) and [the server agents module](../../apps/server/src/modules/agents/Http.ts).
 
-1. Configure a profile that supports structured output. Give the agent access to the required tools and unlock the credential vault for tools that use connected accounts.
-2. Submit the example in agent policies to `POST /system/agents` with an owner session and CSRF header.
-3. Using the app session, send a unique `key`, the returned `revision` and a `task` to `POST /<app>/agents/:id/run`. Reuse the key only when retrying the same request.
-4. Follow the run in Console under Agent runs. If it pauses for approval, review the tool arguments before allowing it to continue.
+## Modules
 
-## Where to make changes
+- [Definitions.ts](src/Definitions.ts): `save`, `revoke`, `current` and `children`. A new revision invalidates outstanding grants. A child definition cannot widen permissions, change privacy or delegate again. Disabling an agent cancels its authority, even for writes the owner already approved.
+- [Submission.ts](src/Submission.ts): `submit` records a run and its approved children in one idempotent transaction, with fixed per-child budgets.
+- [Runner.ts](src/Runner.ts) and [execution/](src/execution): the scheduler stages and the worker workflow. [Queue.ts](src/execution/Queue.ts) leases one step at a time and fences it by generation. [Turn.ts](src/execution/Turn.ts) runs one model turn, which ends in an answer or one tool intent. [Triggers.ts](src/execution/Triggers.ts) admits scheduled and event runs.
+- [Tools.ts](src/Tools.ts): one tool registry for agent runs and scoped MCP sessions. `authorize` rechecks every target before a checkpoint is released or a tool is dispatched.
+- [Operations.ts](src/Operations.ts): operations other apps provide, used as tools. The agent's app needs the `apps.call` grant and a granted link to that operation version. Each call runs as a provider job, and a write waits for the owner's approval.
+- [State.ts](src/State.ts): checkpoint authority and encrypted state. Tool arguments and results stay inside the checkpoint. Events carry only an opaque run ID.
+- [Runs.ts](src/Runs.ts): owner and app views, `cancel` (with children and the provider runs they wait on) and `stop`, the emergency stop for every outstanding run.
+- [library/Context.ts](src/library/Context.ts) and [library/Memory.ts](src/library/Memory.ts): versioned owner instructions, and memories the owner confirms, with encrypted bodies.
+- [Retention.ts](src/Retention.ts) and [Purge.ts](src/Purge.ts): run history retention and app purge.
 
-A submission records the run and its approved children in one transaction. [Runner.ts](src/Runner.ts) advances one model or tool step per lease. [State.ts](src/State.ts) checks authority before resuming encrypted checkpoints.
+Model calls go through `@envoyos/ai`. Connected-account tools go through `@envoyos/integrations`.
 
-Change shared agent and MCP tool permissions in [Tools.ts](src/Tools.ts). Use [Runs.ts](src/Runs.ts) for cancellation and emergency stops.
+## Test
 
-## Check the result
+These need Docker:
 
-If a run stops after approval, check the current grant and model assignment. Approval records a decision about a specific call. A later revocation still prevents that call.
+```sh
+pnpm test:database apps/server/test/database/Agents.test.ts apps/server/test/database/AgentTools.test.ts
+pnpm vitest run apps/server/test/unit/Agent.test.ts
+```
 
-See the [behavior checks](../../apps/server/test/database/Agents.test.ts).
+The server and `@envoyos/mcp` depend on it.

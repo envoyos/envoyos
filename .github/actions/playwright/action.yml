@@ -1,0 +1,21 @@
+name: Playwright Chromium
+description: Restore the Playwright browser cache and install Chromium's shell and its system packages
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "version=$(pnpm --filter @envoyos/e2e exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}
+    # With a restored cache the browser is already there, so this only installs the system packages.
+    - shell: bash
+      run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
+    - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}

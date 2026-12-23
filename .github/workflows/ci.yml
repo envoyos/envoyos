@@ -49,6 +49,7 @@ jobs:
             !apps/*/dist/web
           key: tsc-typecheck-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-${{ github.sha }}
           restore-keys: tsc-typecheck-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', '**/tsconfig*.json', '!**/node_modules/**') }}-
+      - run: pnpm manifest:schema:check
       - run: pnpm typecheck
       - run: pnpm api
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -71,8 +72,9 @@ jobs:
           path: node_modules/.vite/vitest
           key: vitest-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts') }}-${{ github.sha }}
           restore-keys: vitest-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts') }}-
-      - name: Run every Vitest project (${{ steps.setup.outputs.cache }})
-        run: pnpm test
+      # The kit's browser project needs Chromium, so browser-kit runs it.
+      - name: Run the Vitest projects (${{ steps.setup.outputs.cache }})
+        run: pnpm test --project '!ui-browser'
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -144,13 +146,21 @@ jobs:
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
-      - name: Install Chromium (${{ steps.setup.outputs.cache }})
-        run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
+      - uses: ./.github/actions/playwright
+      - name: Run the kit components in Chromium (${{ steps.setup.outputs.cache }})
+        run: pnpm test --project ui-browser
       # The kit project starts its own catalog server and needs no stack. The port only satisfies the settings.
       - name: Check the UI kit catalog
         env:
           HTTPS_PORT: "22443"
         run: pnpm test:browser --project kit
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-kit-${{ github.run_attempt }}
+          path: apps/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
   # Each shard starts its own disposable stack, because the stack accepts one owner enrollment. Shards split
   # the identity and system projects' test groups, and the serial Identity file stays whole in one of them.
   browser-system:
@@ -167,8 +177,7 @@ jobs:
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
-      - name: Install Chromium (${{ steps.setup.outputs.cache }})
-        run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
+      - uses: ./.github/actions/playwright
       - run: echo '127.0.0.1 os.localhost ui.os.localhost alpha.os.localhost beta.os.localhost api.os.localhost console.os.localhost share.os.localhost storage.os.localhost' | sudo tee -a /etc/hosts
       - name: Exercise identity, storage and workspace services with a loopback model
         env:
@@ -191,3 +200,47 @@ jobs:
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP
           TEST_AI_FIXTURES=true TEST_TOOL_FIXTURES=true pnpm test:browser --project identity --project system --shard "$SHARD/2"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-system-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: apps/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+  # The cross-app journey needs the linked fixture apps on their own stack, which spends its own bootstrap.
+  browser-linked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      - run: echo '127.0.0.1 os.localhost api.os.localhost console.os.localhost storage.os.localhost linked-alpha.os.localhost linked-beta.os.localhost' | sudo tee -a /etc/hosts
+      - name: Run the cross-app journey between the linked fixture apps (${{ steps.setup.outputs.cache }})
+        env:
+          HTTPS_PORT: "22443"
+        run: |
+          pnpm dev --app fixtures/linked/alpha --app fixtures/linked/beta --link-all &
+          dev=$!
+          trap 'pnpm dev:stop --apps' EXIT
+          for _ in {1..180}; do
+            kill -0 "$dev"
+            if curl -kfs --max-time 2 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -kfsS --max-time 3 "https://api.os.localhost:$HTTPS_PORT/health/ready" >/dev/null
+          TEST_BOOTSTRAP="$(node --conditions=workspace-source scripts/bin.ts dev bootstrap --apps)"
+          test -n "$TEST_BOOTSTRAP"
+          echo "::add-mask::$TEST_BOOTSTRAP"
+          export TEST_BOOTSTRAP
+          TEST_LINKED_APPS=true pnpm test:browser --project system CrossApp.spec.ts
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-linked-${{ github.run_attempt }}
+          path: apps/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7

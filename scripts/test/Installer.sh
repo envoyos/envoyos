@@ -80,7 +80,7 @@ test "$("$cli" --version)" = "envoyos v$VERSION"
 "$cli" context add demo https://example.org
 "$cli" context list --json | grep -q 'https://example.org'
 "$cli" apps --help | grep -q 'list .*enabled applications'
-"$cli" recover-browser --help | grep -q "private recovery wizard"
+"$cli" recover-browser --help | grep -q 'browser wizard'
 "$cli" worker --help | grep -q 'pair'
 "$cli" logs --help | grep -q 'follow'
 

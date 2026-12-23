@@ -13,6 +13,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import type { Application } from "@envoyos/protocol/Application"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { parse } from "@envoyos/sdk/Resource"
 import { search } from "@envoyos/search/Documents"
@@ -38,6 +39,7 @@ import { installedProviders, rebuildSources, searchGrants } from "./InstalledSea
 import { backlinks } from "./Links.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
+import { resultLinks } from "./ResultLinks.ts"
 import { changeCapability, changeQuota, changeSchedule, workloads } from "./Workloads.ts"
 
 const settingsFailure = Failure.declare(WorkspaceFailure.settings)
@@ -92,7 +94,19 @@ const policy = Effect.fnUntraced(function*(device: string, app: string) {
 export const searchPolicy = (apps: ReadonlyArray<string>, app: string) =>
   session(apps, app, (device) => policy(device, app)).pipe(Effect.flatten)
 
-const find = (apps: ReadonlyArray<string>, app: string) =>
+/**
+ * The configured apps' hosts, which built-in search results open on.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface SearchHosts {
+  readonly apps: ReadonlyArray<Pick<Application, "id" | "host">>
+  readonly suffix: string
+}
+
+const find = (apps: ReadonlyArray<string>, app: string, hosts: SearchHosts) =>
   Effect.fnUntraced(function*({ payload, request }: {
     readonly payload: { readonly query: string; readonly limit?: number; readonly offset?: number }
     readonly request: HttpServerRequest.HttpServerRequest
@@ -116,13 +130,9 @@ const find = (apps: ReadonlyArray<string>, app: string) =>
     const after = yield* current
     if (JSON.stringify(before) !== JSON.stringify(after)) return yield* new Conflict()
 
-    const proxy = app !== "system" && !request.headers.host.startsWith("api.")
-    if (!proxy) return results
+    const host = app !== "system" && request.headers.host.startsWith("api.") ? "api" : app
 
-    return {
-      ...results,
-      items: results.items.map((item) => ({ ...item, link: "/api" + item.link.slice(app.length + 1) }))
-    }
+    return { ...results, items: resultLinks(results.items, host, hosts.apps, hosts.suffix) }
   }, searchFailure)
 
 const settings = (apps: ReadonlyArray<string>, app: string) => {
@@ -166,12 +176,12 @@ const settings = (apps: ReadonlyArray<string>, app: string) => {
  * @category operations
  * @since 0.0.1
  */
-export const workspace = (apps: ReadonlyArray<string>, app: string) => {
+export const workspace = (apps: ReadonlyArray<string>, app: string, hosts: SearchHosts) => {
   const group = workspaceGroup(app).prefix(`/${app}`)
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),
     `workspace:${app}`,
-    (handlers) => handlers.handleAll({ ...settings(apps, app), find: find(apps, app) })
+    (handlers) => handlers.handleAll({ ...settings(apps, app), find: find(apps, app, hosts) })
   )
 
   return { group, layer }
@@ -202,12 +212,12 @@ export const systemWorkspace = (apps: ReadonlyArray<string>) => {
  * @category operations
  * @since 0.0.1
  */
-export const ownerSearch = (apps: ReadonlyArray<string>) => {
+export const ownerSearch = (apps: ReadonlyArray<string>, hosts: SearchHosts) => {
   const group = workspaceSearch.prefix("/system")
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),
     "workspaceSearch",
-    (handlers) => handlers.handle("find", find(apps, "system"))
+    (handlers) => handlers.handle("find", find(apps, "system", hosts))
   )
 
   return { group, layer }

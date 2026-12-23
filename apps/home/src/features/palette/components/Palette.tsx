@@ -32,6 +32,7 @@ import { use, useEffect, useState } from "react"
 import { captureAtom } from "../../capture/atoms/capture.ts"
 import { CapturePrompt } from "../../capture/components/CapturePrompt.tsx"
 import { captureKey, defaultHandler } from "../../capture/model/handlers.ts"
+import { safeLink } from "../../home/model/desktop.ts"
 import { handlersAtom } from "../../intents/atoms/intents.ts"
 import { operationsAtom, runOperationAtom, searchAtom } from "../atoms/palette.ts"
 import { type Destination, matches, operationValue, outcome, resultPrefix, withPrefix } from "../model/commands.ts"
@@ -120,14 +121,19 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
     setCapturing(false)
   }
 
-  function captured(text: string) {
-    if (!capture) return
-    close()
+  // The prompt stays open until the capture lands, so a failure keeps the text and a retry reuses its key.
+  function captured(text: string, key: string) {
+    if (!capture) return Promise.resolve(false)
 
-    const payload = { installation: capture.installation, handler: capture.handler.id, key: crypto.randomUUID(), text }
-    void send({ payload }).then((exit) => {
-      if (Exit.isFailure(exit)) toast.error("Couldn’t send to " + capture.name + ". Try again.")
-      else toast.success("Sent to " + capture.name + ".", { description: capture.handler.title })
+    const payload = { installation: capture.installation, handler: capture.handler.id, key, text }
+
+    return send({ payload }).then((exit) => {
+      if (Exit.isFailure(exit)) return false
+
+      close()
+      toast.success("Sent to " + capture.name + ".", { description: capture.handler.title })
+
+      return true
     })
   }
 
@@ -150,8 +156,8 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
 
   function act(value: string) {
     if (value.startsWith(resultPrefix)) {
-      const result = results[Number(value.slice(resultPrefix.length))]
-      if (result) location.assign(result.link)
+      const link = safeLink(results[Number(value.slice(resultPrefix.length))]?.link ?? "")
+      if (link) location.assign(link)
       return
     }
     if (value.startsWith(withPrefix)) {

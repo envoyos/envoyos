@@ -50,7 +50,8 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
       "Check the reader credentials and missing files.",
       "Check PostgreSQL and the backup manifest.",
       "Review the app roles and migration permissions.",
-      "Check the repository, credentials and connection."
+      "Check the repository, credentials and connection.",
+      "Raise BACKUP_MAX_MB or move backups off the host. Expired points were already pruned."
     ]
     const checks = [
       ["snapshot", "Snapshot"],

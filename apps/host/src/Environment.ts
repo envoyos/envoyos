@@ -301,6 +301,12 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
       file: ".env"
     })
   }
+  if (values.BACKUP_REGION && !/^[a-z0-9-]{1,32}$/.test(values.BACKUP_REGION)) {
+    return yield* new HostStateInvalid({
+      message: "BACKUP_REGION must be the provider's region name, for example eu-central-1.",
+      file: ".env"
+    })
+  }
   if (destination.some((key) => values[key])) {
     const url = URL.parse(values.BACKUP_ENDPOINT ?? "")
     if (
@@ -382,6 +388,7 @@ export function composeEnvironment(source: Redacted.Redacted<Values>) {
         "BACKUP_OBJECT_SECRET_ACCESS_KEY",
         "BACKUP_MAX_MB",
         "BACKUP_RESERVE_MB",
+        "BACKUP_REGION",
         "BACKUP_BUCKET",
         "BACKUP_ENDPOINT",
         "BACKUP_ACCESS_KEY_ID",

@@ -10,7 +10,8 @@ import { join } from "node:path"
 
 import { RecoveryConfig } from "./RecoveryConfig.ts"
 
-const reasons = ["none", "space", "kit", "objects", "database", "permissions", "repository"] as const
+// The gauge reports the index, so new reasons go at the end.
+const reasons = ["none", "space", "kit", "objects", "database", "permissions", "repository", "budget"] as const
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 // The host's backup jobs write these files, so they are a contract between two releases. A receipt of another

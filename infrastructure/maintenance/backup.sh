@@ -119,12 +119,29 @@ if [ -n "${BACKUP_BUCKET:-}${BACKUP_ENDPOINT:-}${BACKUP_ACCESS_KEY_ID:-}${BACKUP
 fi
 export TMPDIR=/var/lib/postgresql
 export RESTIC_CACHE_DIR=/var/lib/postgresql/cache
-repo() { restic -o s3.bucket-lookup=path -o s3.region=auto "$@"; }
+region=${BACKUP_REGION:-auto}
+case "$region" in *[!a-z0-9-]*) echo "Invalid BACKUP_REGION" >&2; exit 2 ;; esac
+repo() { restic -o s3.bucket-lookup=path -o "s3.region=$region" "$@"; }
+
+# Forget expired points. The latest and the last rehearsed points are always kept, so the archive still holds a
+# point that restored. See retention.jq.
+prune() {
+  repo snapshots --host envoyos --tag pg19 --json >snapshots.json
+  jq -r --arg latest "$(cat last-snapshot 2>/dev/null || true)" --arg prior "$(cat verified-id 2>/dev/null || true)" \
+    -f /maintenance/retention.jq snapshots.json >expired
+  # IDs are 64-hex, so word splitting is safe.
+  if [ -s expired ]; then repo forget --prune $(cat expired); fi
+  rm -f snapshots.json expired
+}
 
 # An idle pass exits here, before the repository helper starts Node to open the credentials.
 if [ "$1" = due ] || [ "$1" = now ]; then
   if [ -f destination ] && [ "$(cat destination)" != "$RESTIC_REPOSITORY" ]; then
-    rm -f completed last-drill last-success last-boundary last-snapshot success-* duration-* verified-id /reports/restore.json /reports/inventory.json
+    rm -f completed last-drill last-success last-boundary last-snapshot last-size last-growth incomplete-at success-* duration-* verified-id /reports/restore.json /reports/inventory.json
+  fi
+  # An incomplete point is retried every 6 hours, not hourly, so retries do not flood the archive.
+  if [ "$1" = due ] && [ -s incomplete-at ] && [ "$(($(date +%s) - $(cat incomplete-at)))" -lt 21600 ]; then
+    exit 0
   fi
   if [ "$1" = due ] && [ -f completed ] && [ "$(cat completed)" = "$day" ] &&
     [ -s /reports/inventory.json ] && [ "$(jq -r .generation /reports/inventory.json)" = "$(cat /evidence/generation)" ]; then
@@ -245,16 +262,10 @@ SQL
   rm -rf "$sandbox"
   rm -f rehearsals/current
   sandbox=
-  # Forget only after a successful restore of the latest snapshot. Preserve the prior proof too.
+  # A restore of the latest snapshot under the saved kit becomes the proof that retention always keeps.
   if [ "$id" = "$(cat last-snapshot)" ] && cmp -s /evidence/generation /evidence/saved; then
     reason=repository
-    previous=$(cat verified-id 2>/dev/null || echo "$id")
-    repo snapshots --host envoyos --tag pg19 --json >snapshots.json
-    jq -r --arg id "$id" --arg prior "$previous" '
-      sort_by(.time) | reverse | to_entries[] |
-      select(.value.id != $id and .value.id != $prior and
-        (.key >= 14 or (.value.time[0:19]+"Z"|fromdateiso8601) < now-30*86400)) | .value.id' snapshots.json >expired
-    if [ -s expired ]; then xargs -r restic -o s3.bucket-lookup=path -o s3.region=auto forget --prune <expired; fi
+    prune
     echo "$id" >verified-id
     # The next scheduled copy can now apply retention to the rehearsed point.
     rm -f last-attempt
@@ -291,9 +302,18 @@ space /var/lib/postgresql "$((estimate*2))"
 if [ -z "${BACKUP_BUCKET:-}" ]; then
   limit=${BACKUP_MAX_MB:-32768}
   case "$limit" in ''|*[!0-9]*|0*|??????????*) echo "Invalid BACKUP_MAX_MB" >&2; exit 2 ;; esac
+  # Retention runs here too, not only after a drill, so a full archive makes room instead of stopping backups.
+  reason=repository
+  prune
+  reason=budget
   used=$(du -sk /archive | cut -f1)
-  test "$((used+estimate))" -le "$((limit*1024))" || {
-    echo "Local archive budget exceeded. Increase BACKUP_MAX_MB or use off-host backups." >&2; exit 1;
+  # restic stores only new chunks: expect the growth since the last point, or the last measured growth if larger.
+  growth=$estimate
+  if [ -s last-size ]; then growth=$((estimate - $(cat last-size))); fi
+  if [ -s last-growth ] && [ "$(cat last-growth)" -gt "$growth" ]; then growth=$(cat last-growth); fi
+  if [ "$growth" -lt 0 ]; then growth=0; fi
+  test "$((used+growth))" -le "$((limit*1024))" || {
+    echo "Local archive budget exceeded after pruning. Increase BACKUP_MAX_MB or use off-host backups." >&2; exit 1;
   }
 fi
 reason=database
@@ -315,12 +335,15 @@ id=$(sed -n 's/.*"snapshot_id": *"\([a-f0-9]\{64\}\)".*/\1/p' backup-result)
 test "${#id}" -eq 64
 echo "$RESTIC_REPOSITORY" >destination
 echo "$size" >last-size
+if [ -z "${BACKUP_BUCKET:-}" ]; then echo "$(($(du -sk /archive | cut -f1) - used))" >last-growth; fi
 repo check
 if [ "$coverage" != incomplete ]; then
+  rm -f incomplete-at
   echo "$id" >last-snapshot
   jq -er .at recovery/manifest.json >last-boundary
   report true
 else
+  date +%s >incomplete-at
   reason=objects
   report false
 fi

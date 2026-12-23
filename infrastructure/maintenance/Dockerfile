@@ -13,6 +13,6 @@ COPY --from=restic /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certific
 COPY infrastructure/postgres/provision.* /provision/
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=bundle /archive.mjs /maintenance/archive.mjs
-COPY infrastructure/maintenance/*.sh /maintenance/
+COPY infrastructure/maintenance/*.sh infrastructure/maintenance/*.jq /maintenance/
 COPY LICENSE /usr/share/licenses/envoyos/LICENSE
 ENTRYPOINT ["sh", "/maintenance/run.sh"]

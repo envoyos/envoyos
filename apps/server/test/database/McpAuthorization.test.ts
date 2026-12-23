@@ -70,7 +70,10 @@ const withClientDocument = Effect.fnUntraced(function*<A, E, R>(
   )
 
   const api = HttpRouter.serve(
-    Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, owner.apps)),
+    Layer.merge(
+      authorizationRoutes(audience, "https://console.os.localhost"),
+      server(audience, owner.apps, "https://console.os.localhost")
+    ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
@@ -183,7 +186,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP authorization", (it) => {
         Layer.provide(FileSystem.layerNoop({}))
       )
       const api = HttpRouter.serve(
-        Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, ["alpha"])),
+        Layer.merge(
+          authorizationRoutes(audience, "https://console.os.localhost"),
+          server(audience, ["alpha"], "https://console.os.localhost")
+        ),
         { disableListenLog: true, disableLogger: true }
       ).pipe(
         Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),

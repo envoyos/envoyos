@@ -36,7 +36,7 @@ const audience = (config: ServerConfig) => config.branding.origins.mcp + "/mcp"
 export const endpoint = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
   return Layer.merge(
-    server(audience(config), apps),
+    server(audience(config), apps, config.branding.origins.console),
     authorizationRoutes(audience(config), config.branding.origins.console)
   )
 }

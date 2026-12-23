@@ -9,6 +9,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Current } from "@envoyos/mcp/Access"
 import * as Installed from "@envoyos/mcp/Installed"
+import { ApprovalPending } from "@envoyos/mcp/Invocation"
 import { clients } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
@@ -117,7 +118,10 @@ const withLookupTool = Effect.fnUntraced(function*<A, E>(
     ))
   }).pipe(
     Effect.provide(
-      HttpRouter.serve(server(audience, []), { disableListenLog: true, disableLogger: true }).pipe(
+      HttpRouter.serve(server(audience, [], "https://console.os.localhost"), {
+        disableListenLog: true,
+        disableLogger: true
+      }).pipe(
         Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
         Layer.provideMerge(
           Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
@@ -252,11 +256,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
         })
 
         const [tool] = yield* Installed.visibleTo(current)
-        const call = yield* Installed.invoke(tool, { title: "Plan" }, () => undefined).pipe(
-          Effect.provideService(Current, current),
-          Effect.withTracer(tracer),
-          Effect.forkChild
-        )
+        const call = yield* Installed.invoke(tool, { title: "Plan" }, () => undefined, "https://console.os.localhost")
+          .pipe(
+            Effect.provideService(Current, current),
+            Effect.withTracer(tracer),
+            Effect.forkChild
+          )
 
         // Real I/O runs between the virtual clock steps, so each wait starts before the clock passes it.
         const step = Effect.andThen(TestClock.adjust("100 millis"), TestClock.withLive(Effect.sleep("30 millis")))
@@ -398,20 +403,27 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
 
         const [tool] = yield* Installed.visibleTo(current)
         if (!tool) return yield* Effect.die("The tool is not listed")
-        yield* Installed.invoke(tool, { title: "Plan" }, () => undefined).pipe(
-          Effect.provideService(Current, current),
-          Effect.forkChild
-        )
+        // The call answers as soon as the run waits for the owner, and leaves the run for the owner's approval.
+        const states: Array<string> = []
+        const pending = yield* Installed.invoke(
+          tool,
+          { title: "Plan" },
+          (state) => states.push(state),
+          "https://console.os.localhost"
+        ).pipe(Effect.provideService(Current, current), Effect.flip, Effect.timeout("10 seconds"), TestClock.withLive)
 
-        const [run] = yield* db.select().from(runs).where(eq(runs.app, installation.id)).pipe(
-          Effect.repeat({ until: (rows) => rows.length > 0, schedule: Schedule.spaced("20 millis") }),
-          TestClock.withLive
-        )
+        const [run] = yield* db.select().from(runs).where(eq(runs.app, installation.id))
         assert.containsSubset(run, {
           status: "waiting_approval",
           checkpoint: { _tag: "ToolProof", operation: { name: "export", version: 1 }, write: false }
         })
-        assert.isTrue((yield* list(actor.id)).some((item) => item.run === run?.id))
+        const approval = (yield* list(actor.id)).find((item) => item.run === run?.id)
+        assert.isDefined(approval)
+        assert.deepStrictEqual(states, ["pending"])
+        assert.deepStrictEqual(
+          pending,
+          new ApprovalPending({ approve: "https://console.os.localhost/approvals?id=" + approval!.id })
+        )
       }).pipe(Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
     }))
 

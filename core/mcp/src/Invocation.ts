@@ -33,6 +33,17 @@ export function unavailable() {
  */
 export class ToolFailed extends Schema.TaggedError<ToolFailed>()("ToolFailed", { message: Schema.String }) {}
 
+/**
+ * An installed tool's run waits for the owner's approval. `approve` links the approval in Console.
+ *
+ * @category errors
+ * @stability unstable
+ * @since 0.0.1
+ */
+export class ApprovalPending extends Schema.TaggedError<ApprovalPending>()("ApprovalPending", {
+  approve: Schema.String
+}) {}
+
 const reasonOf = (error: object) => "reason" in error ? String(error.reason) : undefined
 
 const retryAfterOf = (error: object) =>
@@ -42,6 +53,12 @@ const retryAfterOf = (error: object) =>
 const actionable = (error: unknown): { readonly tag: string; readonly text: string } | undefined => {
   if (!Predicate.hasProperty(error, "_tag")) return
   if (error instanceof ToolFailed) return { tag: "ToolFailed", text: error.message }
+  if (error instanceof ApprovalPending) {
+    return {
+      tag: "ApprovalPending",
+      text: "The owner must approve this call at " + error.approve + ". The tool runs once approved."
+    }
+  }
 
   const reason = reasonOf(error)
   const provider = error._tag === "IntegrationError" || error._tag === "ProviderError"

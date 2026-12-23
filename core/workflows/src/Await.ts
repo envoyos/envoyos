@@ -32,10 +32,14 @@ export const listen = Effect.fnUntraced(function*(app: string) {
   return { app, wakeups: wakeups.value, woken: yield* wakeups.value.subscribe("worker:" + app) } satisfies Listener
 })
 
-const settledStates: ReadonlyArray<string> = [...terminal, "cancelling"]
+/**
+ * The states {@link settled} stops at by default: terminal, or cancelling.
+ * @internal
+ */
+export const settledStates: ReadonlyArray<string> = [...terminal, "cancelling"]
 
 /**
- * Inspects the owner's run until it is terminal or cancelling, and returns that row. Between inspections it waits
+ * Inspects the owner's run until its status is one of `states`, by default terminal or cancelling, and returns that row. Between inspections it waits
  * for a wake-up, with a backoff from 300 ms: up to 30 seconds while LISTEN is connected, and 5 seconds while it is
  * down. `recheck` runs every 30 seconds, so a revoked caller stops waiting. Bound the wait with a timeout; this never
  * cancels the run.
@@ -45,7 +49,8 @@ export const settled = Effect.fn("Await.settled")(function*<E = never, R = never
   listener: Listener,
   owner: string,
   run: string,
-  recheck: Effect.Effect<void, E, R> = Effect.void as Effect.Effect<void, E, R>
+  recheck: Effect.Effect<void, E, R> = Effect.void as Effect.Effect<void, E, R>,
+  states: ReadonlyArray<string> = settledStates
 ) {
   const { app, wakeups, woken } = listener
   let delay = 300
@@ -53,7 +58,7 @@ export const settled = Effect.fn("Await.settled")(function*<E = never, R = never
 
   while (true) {
     const row = yield* inspect(app, owner, run)
-    if (settledStates.includes(row.status)) return row
+    if (states.includes(row.status)) return row
 
     const now = yield* Clock.currentTimeMillis
 

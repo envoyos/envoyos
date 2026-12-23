@@ -22,10 +22,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP approvals", (it) => {
           const { receipt } = yield* client.callTool({
             tool,
             arguments: { binding: scenario.first.id, key: randomUUID(), input: { name: "Proposed" } },
-            schema: Schema.Struct({ receipt: Schema.Struct({ state: Schema.String, id: Schema.String }) })
+            schema: Schema.Struct({
+              receipt: Schema.Struct({ state: Schema.String, id: Schema.String, approve: Schema.String })
+            })
           })
 
           assert.strictEqual(receipt.state, "pending")
+          assert.strictEqual(receipt.approve, "https://console.os.localhost/executions")
         }))
     ))
 

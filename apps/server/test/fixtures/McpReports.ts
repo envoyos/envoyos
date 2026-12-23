@@ -53,7 +53,10 @@ const mcpServices = Effect.fnUntraced(function*(receiver: Effect.Success<ReturnT
   const { runtime } = yield* Postgres
 
   return HttpRouter.serve(
-    Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, receiver.owner.apps)),
+    Layer.merge(
+      authorizationRoutes(audience, "https://console.os.localhost"),
+      server(audience, receiver.owner.apps, "https://console.os.localhost")
+    ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),

@@ -7,6 +7,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { current } from "@envoyos/sdk/Operations"
+import * as Approvals from "@envoyos/workflows/Approvals"
 import * as Await from "@envoyos/workflows/Await"
 import * as Jobs from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
@@ -15,7 +16,7 @@ import { McpSchema } from "effect/ai"
 import { randomUUID } from "node:crypto"
 
 import { Current, currentScopes, recheck } from "./Access.ts"
-import { ToolFailed } from "./Invocation.ts"
+import { ApprovalPending, ToolFailed } from "./Invocation.ts"
 import { clients } from "./Schema.ts"
 
 /**
@@ -184,13 +185,17 @@ export const discover = Effect.gen(function*() {
  * client is rechecked every 30 seconds while the run is going and once more before the output is released. A run that
  * ends without output fails `ToolFailed`, with the job's own reason when it gave one.
  *
+ * A run that waits for the owner's approval answers at once with `ApprovalPending`, which links the approval in
+ * Console at `consoleOrigin`. The run stays queued, so the owner's approval still runs it.
+ *
  * @internal
  */
 export const invoke = Effect.fn("Mcp.installed")(
   function*(
     entry: Effect.Success<ReturnType<typeof visibleTo>>[number],
     payload: Readonly<Record<string, unknown>>,
-    settle: (state: string) => void
+    settle: (state: string) => void,
+    consoleOrigin: string
   ) {
     const client = yield* Current
     const input = yield* Schema.decodeUnknownEffect(Schema.JsonObject)(payload)
@@ -209,8 +214,19 @@ export const invoke = Effect.fn("Mcp.installed")(
       })
     )
 
-    return yield* Effect.gen(function*() {
-      const row = yield* Await.settled(listener, owner, run.id, recheck(client))
+    const outcome = yield* Effect.gen(function*() {
+      const row = yield* Await.settled(listener, owner, run.id, recheck(client), [
+        ...Await.settledStates,
+        "waiting_approval"
+      ])
+
+      if (row.status === "waiting_approval") {
+        settle("pending")
+
+        const approval = (yield* Approvals.list(owner)).find((item) => item.run === run.id)
+
+        return { pending: approval?.id }
+      }
 
       if (row.status !== "completed") {
         const status = row.status === "cancelling" ? "cancelled" : row.status
@@ -232,7 +248,7 @@ export const invoke = Effect.fn("Mcp.installed")(
       yield* Jobs.validatePayload(entry.job.output, row.output)
       yield* recheck(client)
 
-      return yield* Schema.decodeUnknownEffect(Schema.JsonObject)(row.output)
+      return { output: yield* Schema.decodeUnknownEffect(Schema.JsonObject)(row.output) }
     }).pipe(
       Effect.timeout(entry.job.timeout),
       Effect.onExit((exit) =>
@@ -243,6 +259,12 @@ export const invoke = Effect.fn("Mcp.installed")(
           )
       )
     )
+
+    if ("output" in outcome) return outcome.output
+
+    return yield* new ApprovalPending({
+      approve: consoleOrigin + "/approvals" + (outcome.pending ? "?id=" + outcome.pending : "")
+    })
   },
   Effect.scoped
 )

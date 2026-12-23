@@ -53,9 +53,9 @@ const sender = Effect.fnUntraced(
 
 /**
  * Spends a token addressed to `installation` and returns the provider work that copies the file into `collection`.
- * The token, the link and the recipient's quota are checked before the token is spent, so a refused adoption leaves
- * it usable. The copy goes to a new key of the recipient, and the object is recorded in a second transaction that
- * checks the installation, the link and the quota again. A file sent through a Home intent needs no link, only a
+ * The token, the link and the recipient's quota are checked first. The copy goes to a new key of the recipient, and
+ * a second transaction checks the token, the installation, the link and the quota again, then spends the token and
+ * records the object, so any failed adoption leaves the token usable. A file sent through a Home intent needs no link, only a
  * running sender. Fails `Forbidden` for a token that is unknown, used, expired or for another app or owner, and when
  * the link is gone. Fails `Missing` when the sender deleted the file.
  * @internal
@@ -80,7 +80,6 @@ export const adopt = Effect.fnUntraced(function*(
 
   const scope = { app, owner, collectionId: collection }
   yield* admit(tx, scope, source)
-  yield* spend(tx, handoff.digest, now)
 
   return Effect.gen(function*() {
     const db = yield* Database
@@ -90,11 +89,16 @@ export const adopt = Effect.fnUntraced(function*(
     const key = yield* duplicate(app, source)
     const { object, unused } = yield* db.transaction((transaction) =>
       Effect.gen(function*() {
+        const settled = yield* Clock.currentTimeMillis
+
+        // The token is spent only in the transaction that records the copy, so a failure before it leaves the token
+        // usable. Of two concurrent adoptions, the second waits on this lock and fails `Forbidden`.
+        yield* open(transaction, input.token, { recipient: app, owner, now: settled })
         const retention = yield* admit(transaction, scope, source)
         yield* access.check(transaction, "use", 0)
         if (!(yield* sender(installation, handoff))) return yield* new Forbidden()
 
-        const settled = yield* Clock.currentTimeMillis
+        yield* spend(transaction, handoff.digest, settled)
         return yield* settle(transaction, {
           ...scope,
           location,

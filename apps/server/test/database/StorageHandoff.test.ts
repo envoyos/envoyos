@@ -125,6 +125,27 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage handoff", (it) => {
 
         assert.containsSubset(yield* adopt(token), { bytes: 3 })
       })))
+
+    it.effect("keeps the token usable when the copy fails after the checks", () =>
+      inStorage(Effect.gen(function*() {
+        const { db, notes, owner, actor, handoff, adopt } = yield* linked
+        const { token } = yield* handoff()
+        const now = yield* Clock.currentTimeMillis
+        const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
+
+        const copy = yield* db.transaction((tx) =>
+          storageOperation(notes, "storage.objects.adopt", "entry", { token }).pipe(asRequest({ ...request, tx }))
+        )
+        const quota = and(eq(quotas.app, notes.id), eq(quotas.owner, owner.id))
+        const [{ limitBytes }] = yield* db.update(quotas).set({ limitBytes: 2 }).where(quota).returning()
+        assert.isTrue(Effect.isEffect(copy))
+        yield* (copy as Effect.Effect<unknown, unknown>).pipe(
+          expectFailure({ _tag: "UploadError", reason: "QuotaExceeded" })
+        )
+        yield* db.update(quotas).set({ limitBytes: limitBytes + 3 }).where(quota)
+
+        assert.containsSubset(yield* adopt(token), { bytes: 3 })
+      })))
   })
 
   describe("tokens", () => {

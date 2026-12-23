@@ -11,7 +11,9 @@ import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import type { StatusKind } from "@envoyos/ui/status"
 import { Switch } from "@envoyos/ui/switch"
+import { useState } from "react"
 
+import { Confirm } from "../../../components/Confirm.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -47,10 +49,45 @@ export function linkLabel(link: Pick<Link, "kind" | "name" | "version" | "title"
   return kinds[link.kind] + " " + link.name + (link.version ? " v" + link.version : "")
 }
 
+// A revoked link cannot be granted again from this page, so revoking asks first and names what stops.
+function RevokeLink({ installation, link, done, close }: {
+  installation: InstallationId
+  link: Link
+  done: string
+  close: () => void
+}) {
+  const { notify } = useScreen()
+  const write = useWrite(changeAppLink(installation))
+
+  return (
+    <Confirm
+      title="Revoke this connection?"
+      action="Revoke"
+      danger
+      pending={write.pending}
+      failure={write.message()}
+      onCancel={close}
+      onConfirm={() =>
+        void write.submit({ link: link.id, change: { action: "revoke", revision: link.revision } }).then((exit) => {
+          if (exit._tag !== "Success") return
+
+          close()
+          notify(done)
+        })}
+    >
+      <p>
+        {link.caller.name} can no longer {linkLabel(link).toLowerCase()} from{" "}
+        {link.provider.name}. To grant it again, reinstall {link.caller.name} or review an update.
+      </p>
+    </Confirm>
+  )
+}
+
 function Row({ installation, link, side }: { installation: InstallationId; link: Link; side: "uses" | "provides" }) {
   const { notify } = useScreen()
   const format = useFormat()
   const write = useWrite(changeAppLink(installation))
+  const [revoking, setRevoking] = useState(false)
 
   const [label, kind] = statuses[link.status]
   const other = side === "uses" ? link.provider.name : link.caller.name
@@ -120,11 +157,19 @@ function Row({ installation, link, side }: { installation: InstallationId; link:
             variant="secondary"
             disabled={write.pending}
             aria-label={"Revoke " + linkLabel(link) + (side === "uses" ? " from " : " for ") + other}
-            onClick={() => send({ action: "revoke", revision: link.revision }, "Connection revoked")}
+            onClick={() => setRevoking(true)}
           >
             Revoke
           </Button>
         </div>
+      )}
+      {revoking && (
+        <RevokeLink
+          installation={installation}
+          link={link}
+          done="Connection revoked"
+          close={() => setRevoking(false)}
+        />
       )}
       {!live && link.revokedAt !== null && (
         <p className="text-xs text-fg-muted">Revoked {format.when(link.revokedAt, Date.now())}</p>
@@ -163,6 +208,7 @@ function Subscription({ installation, link }: { installation: InstallationId; li
   const { notify } = useScreen()
   const format = useFormat()
   const write = useWrite(changeAppLink(installation))
+  const [revoking, setRevoking] = useState(false)
 
   const paused = link.mode === "paused"
   const [label, kind] = link.status === "granted" && paused ? ["Paused", "waiting"] as const : statuses[link.status]
@@ -206,11 +252,19 @@ function Subscription({ installation, link }: { installation: InstallationId; li
             variant="secondary"
             disabled={write.pending}
             aria-label={"Revoke " + link.name + " from " + link.provider.name}
-            onClick={() => send({ action: "revoke", revision: link.revision }, "Subscription revoked")}
+            onClick={() => setRevoking(true)}
           >
             Revoke
           </Button>
         </div>
+      )}
+      {revoking && (
+        <RevokeLink
+          installation={installation}
+          link={link}
+          done="Subscription revoked"
+          close={() => setRevoking(false)}
+        />
       )}
       {!live && link.revokedAt !== null && (
         <p className="text-xs text-fg-muted">Revoked {format.when(link.revokedAt, Date.now())}</p>

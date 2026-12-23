@@ -7,7 +7,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import { type BindingPolicy, type Environment, ToolPackage } from "@envoyos/protocol/Integrations"
+import { type BindingPolicy, Environment, ToolPackage, ToolRelease } from "@envoyos/protocol/Integrations"
 import type { Route } from "@envoyos/protocol/OpenApi"
 import type { BindingId, OwnerId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { sql } from "drizzle-orm"
@@ -187,7 +187,8 @@ export const bindings = integrations.table("bindings", {
   active: boolean().notNull().default(true)
 }, (t) => [
   uniqueIndex("binding_slot").on(t.owner, t.app, t.environment, t.slot),
-  index("bindings_connection").on(t.connection)
+  index("bindings_connection").on(t.connection),
+  oneOf("bindings_environment", t.environment, Environment.literals)
 ])
 
 /**
@@ -363,5 +364,7 @@ export const toolPackages = integrations.table("tool_packages", {
   created: epochMillis().notNull()
 }, (t) => [
   uniqueIndex("tool_package_digest").on(t.owner, t.digest),
-  oneOf("tool_packages_state", t.state, ToolPackage.fields.state.literals)
+  oneOf("tool_packages_state", t.state, ToolPackage.fields.state.literals),
+  // A package is activated from a signed release, so its format is the release's.
+  oneOf("tool_packages_format", t.format, ToolRelease.fields.format.literals)
 ])

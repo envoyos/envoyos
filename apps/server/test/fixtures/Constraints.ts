@@ -16,7 +16,9 @@ export const closedColumnNames = [
   "destination",
   "misfire",
   "on_failure",
-  "resource_type"
+  "resource_type",
+  "environment",
+  "format"
 ] as const
 
 /** Columns with one of those names that hold an open set, so they carry no CHECK. */

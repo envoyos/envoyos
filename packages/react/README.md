@@ -1,62 +1,112 @@
-# React runtime
+# @envoyos/react
 
-Use `@envoyos/react` for an app that owns its routes and UI. It shares one Effect Atom registry across route loaders and screens for a single grant. No design kit is required.
+React bindings for EnvoyOS browser apps, built on Effect Atom. One runtime holds the queries, mutations and live streams of one signed-in grant, and route loaders and screens share it. The package brings no UI. Pair it with [@envoyos/ui](../ui/README.md) or with your own components.
 
-## Scope the session
+Apps made with `envoyos create app` already depend on it.
 
-Read `session(baseUrl)` from `@envoyos/react/Runtime` in the authenticated route loader. The URL includes the app prefix. Pass the decoded session to `createRuntime` along with its actor ID, the app ID and the grant revision.
+## Install
+
+```sh
+pnpm add @envoyos/react @envoyos/sdk effect @effect/atom-react react react-dom
+```
+
+The peers are `effect` and `@effect/atom-react` in `>=4.2.1 <4.3.0`, and `react` and `react-dom` at exactly 19.3.1.
+
+## Read and write through one runtime
 
 ```tsx
+import { QueryResult, useMutation, useQuery } from "@envoyos/react/Requests"
 import { createRuntime } from "@envoyos/react/Runtime"
+import { Effect, Schema } from "effect"
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+import { createRoot } from "react-dom/client"
 
-const runtime = createRuntime({
-  app: "journal",
-  principal: session.actor.id,
-  grantRevision,
-  session,
-  capabilities
-})
+const Entry = Schema.Struct({ id: Schema.String, text: Schema.String })
 
-const screen = (
-  <runtime.Boundary denied="Access expired">
+const listEntries = (filter: string) =>
+  HttpClient.get("/api/entries?filter=" + filter).pipe(
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(Entry)))
+  )
+
+const saveEntry = (text: string) =>
+  HttpClient.execute(HttpClientRequest.post("/api/entries").pipe(HttpClientRequest.bodyJsonUnsafe({ text })))
+
+const runtime = createRuntime({ app: "journal", principal: "local", grantRevision: "local" })
+const entries = runtime.query("entries", listEntries)("all")
+const save = runtime.mutation(saveEntry, [entries])
+
+function Journal() {
+  const { result } = useQuery(entries)
+  const write = useMutation(save)
+
+  return (
+    <QueryResult result={result} pending={<p>Loading</p>} failure={() => <p>Couldn't load entries.</p>}>
+      {(list) => (
+        <>
+          <ul>{list.map((entry) => <li key={entry.id}>{entry.text}</li>)}</ul>
+          <button type="button" onClick={() => write.submit("Hello")}>Add entry</button>
+        </>
+      )}
+    </QueryResult>
+  )
+}
+
+createRoot(document.getElementById("root")!).render(
+  <runtime.Boundary denied={<p role="alert">Your access changed. Reload the page.</p>}>
     <Journal />
   </runtime.Boundary>
 )
 ```
 
-Call `runtime.revoke()` on logout or when the grant changes. It interrupts pending work, clears cached reads and switches to the denied fallback. Make a fresh runtime for the next grant.
+- `runtime.query(resource, read)` returns a family keyed by a string. A route loader can yield `entries.preload` to start the same read before the screen mounts.
+- `runtime.mutation(write, queries)` refreshes the listed queries after a successful write. A failed write leaves them alone. Use `write.submitExit(input)` when a form must wait for the typed outcome.
+- `useLiveQuery(query, { baseUrl })` also refreshes the query when the app's `/live` stream announces a change or reconnects.
 
-If the browser closes a live stream, `useLive` checks the session before reconnecting. Temporary failures back off to 30 seconds. A revoked session or a different actor ends the grant. When calling `subscribe` directly, pass `principal` to check the actor on reconnect.
+## Scope the runtime to a grant
 
-`useSession()` returns the supplied session or `undefined` in a local app. `useCapability(name)` reads the current availability map. Missing entries return `NotConfigured`. Always authorize requests on the server.
+In an installed app, read the browser session first. The starter reads `/auth/session` and decodes it with `BrowserSession` from `@envoyos/sdk/Installation`. Then pass it to `createRuntime` with `principal: session.actor.id` and a `grantRevision` that changes when the grant changes. `createRuntime` throws when the session's actor is not the principal.
 
-## Read and write
+Call `runtime.revoke()` on sign-out or when the grant changes. It interrupts pending work, disposes the registry and renders the boundary's `denied` fallback. Make a new runtime for the next grant. A live stream that reports revocation calls it for you.
+
+`useSession()` returns the session, or `undefined` in an app running without an account. `useCapability(name)` returns the availability passed in `capabilities`, and `NotConfigured` for a name it lacks. These hooks only shape the display. The server must authorize every request.
+
+## Entry points
+
+- `@envoyos/react/Runtime`: `createRuntime`, `httpRuntime`, `useSession`, `useCapability`, `launchMark`, and the Effect Atom hooks `useAtomValue`, `useAtomSet`, `useAtomMount` and `useAtomRefresh`.
+- `@envoyos/react/Requests`: `useQuery`, `useLiveQuery`, `useMutation` and the `QueryResult` component.
+- `@envoyos/react/Live`: `subscribe` opens the app's live stream, `useLive` watches it from a component, and `liveSourceAtom` lets a preview replace the stream.
+- `@envoyos/react/References`: `make`, `useReference`, `appResolve` and `view` resolve cross-app references into chip states.
+- `@envoyos/react/Preferences`: `PreferenceContext` and `usePreference` bind controls to display settings the app stores.
+- `@envoyos/react/TablePreferences`: `useTablePreferences(view)` keeps a table's sort order and hidden columns as preferences.
+- `@envoyos/react/Sync`: `replica` keeps an offline copy in IndexedDB, and `useReconnect` retries on focus and reconnect.
+- `@envoyos/react/Access`: `useChoice` selects a grant by ID, and `useDisclosure` binds consent for external processing to one draft.
+- `@envoyos/react/Branding`: `installation`, `launcher`, `origins` and `brandImageAt` read the installation's public metadata.
+- `@envoyos/react/Browser`: `useNow(interval)` and `useOnline()`.
+
+## Show references to other apps
 
 ```tsx
-import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { appResolve, make, useReference } from "@envoyos/react/References"
+import type { Reference } from "@envoyos/sdk/Resource"
+import { ReferenceChip } from "@envoyos/ui/reference-chip"
 
-const entries = runtime.query("entries", listEntries)("all")
-const save = runtime.mutation(saveEntry, [entries])
+declare const csrf: string
 
-function useEntries() {
-  const { result, refresh } = useQuery(entries)
-  const write = useMutation(save)
-  return { result, refresh, write }
+const references = make(appResolve({ baseUrl: location.origin, csrf }))
+
+export function Backlink({ reference }: { reference: Reference }) {
+  return <ReferenceChip {...useReference(references, reference)} />
 }
 ```
 
-The loader can yield `entries.preload` to start the same read. A successful write refreshes the supplied queries immediately. Failed writes leave them alone. Use `write.submit(draft)` for an event handler or `write.submitExit(draft)` when a form must wait for the typed outcome. `useLiveQuery` refreshes on server hints and reconnects.
+Call `make` once per grant, outside render. It batches up to 50 references per request and matches each answer to its chip by the reference it echoes. `appResolve` posts to `/api/envoyos/references/resolve`, which `@envoyos/runtime/References` serves. A failed request shows as `unavailable`, never as `missing`. A chip reads its reference again when the window regains focus.
 
-## Integrate with the host
+## Keep an offline copy
 
-- `@envoyos/react/Branding` reads the optional installation metadata. Pass the authorized app IDs to `launcher` to get their labels and destinations.
-- Provide `PreferenceContext` from `@envoyos/react/Preferences` with `{ values, set }` for non-sensitive display choices. The application owns persistence.
-- `@envoyos/react/Access` tracks a selected grant by ID and rechecks expiry at confirmation.
+`replica({ application, installation, principal, stream })` returns `read`, `queue`, `resolve` and `synchronize`. Queue an edit before you call `synchronize`, and keep its operation ID until the server acknowledges it. A reset replaces the local documents only after its last page arrives, so an interrupted reset keeps the previous copy. Storage failures fail with `ReplicaUnavailable` and leave the draft in place.
 
-## Offline edits
+The IndexedDB database `envoyos.sync` holds an unencrypted copy, pending edits included. Revoking access cannot erase it remotely. Version 2 of the database drops replicas that earlier betas stored, unsent edits included.
 
-Use `replica` from `@envoyos/react/Sync` in a trusted browser. Scope it by application, installation, principal and stream. Queue an edit before calling `synchronize`. Keep the original operation ID until acknowledged. Resolve conflicts with the displayed remote revision and the chosen version. Use `useReconnect` to retry on focus and reconnect. The replica stores one IndexedDB record per document and per queued edit, so `queue` and `resolve` write only the edit. `synchronize` pulls every page of a reset before it replaces the local documents, so an interrupted reset keeps the previous copy. Version 2 of the `envoyos.sync` database drops replicas stored by earlier betas, including their unsent edits.
+## Stability
 
-IndexedDB retains an unencrypted local copy, including pending edits. Clear site storage only after syncing. Revoking access cannot remotely erase a copy. A new installed Journal tab needs an online sign-in check. Already open tabs can queue text while offline. File uploads require a connection.
-
-For optional external processing, call `useDisclosure(revision)` from `@envoyos/react/Access` with a revision that changes with the draft. Show the destination before calling `toggle`. Call `consume()` once at submission to select the input class. The server still checks the owner's grant.
+Every export is `@stability unstable` during the beta. Breaking changes can land in any beta release.

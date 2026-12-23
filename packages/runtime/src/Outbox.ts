@@ -5,7 +5,7 @@
  */
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
-import { Clock, Effect, Option, Result, Schema } from "effect"
+import { Clock, Context, Effect, Latch, Option, Result, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 /**
@@ -38,6 +38,12 @@ CREATE INDEX job_receipts_expiry ON job_receipts (deadline);
 END $$`
 
 const identifier = Uuid
+
+// Opened by an enqueue in this process, so an idle dispatcher looks again at once instead of after its fallback poll.
+// The enqueue's transaction may not have committed yet, so a woken dispatcher also polls again shortly after.
+const Pending = Context.Reference<Latch.Latch>("@envoyos/runtime/Outbox/Pending", {
+  defaultValue: () => Latch.makeUnsafe(false)
+})
 
 /**
  * Bind a reference-only job request to the owner and installation revision that authorized the domain write.
@@ -117,7 +123,10 @@ export const enqueue = Effect.fn("Outbox.enqueue")(function*(intent: Intent) {
     VALUES (${installation},${owner},${revision},${request.job},${request.key},${digest},${body}::jsonb,${now})
     ON CONFLICT (installation,owner_id,job,operation_key) DO NOTHING RETURNING id`
 
-  if (created) return
+  if (created) {
+    yield* (yield* Pending).open
+    return
+  }
 
   const [same] = yield* sql`SELECT id FROM job_outbox WHERE ${match}`
 
@@ -234,17 +243,20 @@ export const dispatch = Effect.fn("Outbox.dispatch")(function*<R>(installation: 
 })
 
 /**
- * Run in the app's worker scope after migration verification. Back off to five seconds when idle.
+ * Run in the app's worker scope after migration verification. An enqueue in the same process wakes it at once. Without
+ * one it backs off to one poll a minute, which still picks up intents other processes committed.
  * Prune expired records at startup and hourly. Database outages leave claims recoverable.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const run = Effect.fn("Outbox.run")(function*<R>(installation: string, deliver: Deliver<R>) {
+  const pending = yield* Pending
   let wait = 250
   let nextPrune = 0
 
   while (true) {
+    yield* pending.close
     const count = yield* dispatch(installation, deliver).pipe(
       Effect.catchTag("SqlError", () => Effect.logWarning("Job outbox unavailable").pipe(Effect.as(0)))
     )
@@ -258,8 +270,14 @@ export const run = Effect.fn("Outbox.run")(function*<R>(installation: string, de
       nextPrune = now + (backlog ? 5000 : 3600000)
     }
 
-    wait = count > 0 ? 250 : Math.min(wait * 2, 5000)
-    if (count < 4) yield* Effect.sleep(wait)
+    wait = count > 0 ? 250 : Math.min(wait * 2, 60000)
+    if (count >= 4) continue
+
+    const woken = yield* Effect.raceFirst(
+      Effect.sleep(wait).pipe(Effect.as(false)),
+      pending.await.pipe(Effect.as(true))
+    )
+    if (woken) wait = 125
   }
 })
 

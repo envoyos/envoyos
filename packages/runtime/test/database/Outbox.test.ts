@@ -4,7 +4,7 @@
 import { assert, layer } from "@effect/vitest"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Clock, Effect, Layer, Schema } from "effect"
+import { Clock, Deferred, Effect, Fiber, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -59,6 +59,35 @@ layer(migrated, { timeout: "90 seconds" })("Outbox", (it) => {
         reason: "Unavailable",
         due: null
       })
+    }))
+
+  it.effect("delivers an intent enqueued in the same process without waiting for the idle poll", () =>
+    Effect.gen(function*() {
+      const installation = randomUUID()
+      const delivered = yield* Deferred.make<void>()
+      const loop = yield* Outbox.run(
+        installation,
+        () => Deferred.succeed(delivered, undefined).pipe(Effect.as(randomUUID()))
+      ).pipe(Effect.forkChild)
+
+      // Idle long enough that the poll has backed off, then let the loop settle into its sleep. The test clock stands
+      // still from here, so only a wake-up can deliver the intent.
+      const settle = Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 100)))
+      for (let pass = 0; pass < 12; pass++) {
+        yield* settle
+        yield* TestClock.adjust("1 minute")
+      }
+      yield* settle
+      const sql = yield* SqlClient.SqlClient
+      yield* sql.withTransaction(Outbox.enqueue(intent(installation)))
+
+      // The wake-up may come before the commit, so the loop looks again after its shortest wait.
+      yield* TestClock.adjust("1 second")
+      const settled = Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 2000)))
+      yield* Effect.raceFirst(Deferred.await(delivered), settled)
+
+      assert.isTrue(yield* Deferred.isDone(delivered))
+      yield* Fiber.interrupt(loop)
     }))
 
   it.effect("claims at most four due intents per call", () =>

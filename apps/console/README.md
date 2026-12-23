@@ -1,50 +1,54 @@
 # Console
 
-Console lets the owner inspect workloads, manage access, and configure services. Run `pnpm preview:console` at the repository root and open the [sample workspace](http://localhost:4004/?preview=workspace).
+`@envoyos/console` is the owner's admin app for one installation, on `console.<domain>`. The package is private. The edge serves its static build, and every request goes to the API on `api.<domain>`.
 
-## Check a new installation
+The navigation groups its pages by area:
 
-Open the [empty overview](http://localhost:4004/overview?preview=empty). The setup checklist opens automatically when no independent apps are installed. Check provider configuration and recovery evidence before putting data on the installation. An app is optional.
+| Area                 | Pages                                                                      | Feature                                                          |
+| -------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Console and Inbox    | Overview, Activity, Inbox, Approvals                                       | [home](src/features/home), [activity](src/features/activity)     |
+| Applications         | Applications, Deployments, Machines, Resources                             | [platform](src/features/platform)                                |
+| Automations          | Automations, Workflows, Runs, Schedules, Queues, Events                    | [execution](src/features/execution)                              |
+| Data                 | PostgreSQL, Storage, Uploads, Cache, Search index, Backups, Retention      | [data](src/features/data)                                        |
+| Intelligence         | Usage, Profiles, Providers, Model access, Agents, Agent runs, Budgets, MCP | [intelligence](src/features/intelligence)                        |
+| Connections          | Accounts, App access, Tools, Requests, Webhooks                            | [connections](src/features/connections)                          |
+| Observability        | Logs, Traces, Metrics, Errors                                              | [observability](src/features/observability)                      |
+| Access               | Members, Sharing, Sessions, Devices, Credentials                           | [access](src/features/access)                                    |
+| Workspace and System | General, Notifications, Services, Updates, Audit log                       | [settings](src/features/settings), [access](src/features/access) |
 
-Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **Settings**, review **Notifications** for verified destinations before adding delivery rules. Inbox receives alerts even when no channel is connected. Select a message in Home or Inbox to open it. Choose **Delivery history** to check where it was sent.
+Each application has its own tabs as child routes: `/applications/<slug>` for the overview, then `/connections`, `/deployments`, `/intelligence`, `/resources` and `/settings`. Ctrl+K or Cmd+K searches every page. Ctrl+B or Cmd+B toggles the navigation.
+
+## Preview
+
+```sh
+pnpm preview:console
+```
+
+This runs Vite on [localhost:4004](http://localhost:4004/?preview=household). The scenarios are `fresh`, `setup`, `household` and `heavy`. `household` has Tide, Drive, Photos, Journal and Library. `heavy` adds generated apps up to 30 and ten thousand runs. Press Ctrl+. or Cmd+. to open the preview panel, switch scenarios and simulate changes.
+
+The preview serves the real `EnvoyosApi` inside the page from [src/preview](src/preview) and never calls a live service. Its limits:
+
+- Time is fixed per tab, so nothing expires while you watch.
+- Recent sign-in is a session you pick in the panel, "Owner, verify again", not an age. A live workspace asks for a recent sign-in before release changes, recovering a workflow step and other sensitive actions.
+- The panel sets each API area to `normal`, `slow` (2.5 seconds), `loading`, `error`, `offline` or `denied`, so you can check every state without a server.
+
+Release builds leave the preview out unless `WEB_PREVIEW=1`. To check persistence, authorization or a real provider, use a disposable `pnpm dev` stack.
 
 ## Change a page
 
-1. Find the file route in [routes](src/routes/_app). Update its screen and data access in the matching [feature](src/features).
-2. For a new destination, update the [navigation entries](src/features/shell/model/pages.ts). Vite regenerates `src/routeTree.gen.ts`. Include that file in the change.
-3. Use [preview fixtures](src/preview) to check empty results, failures, and narrow screens. Confirm the action works against a disposable installation with the [browser tests](../e2e/README.md).
-4. After changing a provider operation, run `node --conditions=workspace-source scripts/fixtures/PreviewOperations.ts` at the repository root. It rewrites `src/preview/world/operations.snap` from the live catalogue. Include that file in the change.
+The app follows the layout in [AGENTS.md](../../AGENTS.md#browser-applications).
 
-## Investigate a slow request
+1. Find the route under [src/routes/\_app](src/routes/_app). Each route mounts a screen from `src/features/<area>/screens` and preloads the atoms that screen reads in its `loader`.
+2. Put the queries and mutations in the feature's `atoms/`, components in `components/` and pure rules in `model/`.
+3. For a new destination, add it to the feature's `model/pages.ts`. [shell/model/pages.ts](src/features/shell/model/pages.ts) merges them for navigation, search and deep links. Vite regenerates `src/routeTree.gen.ts`. Commit it with the change.
+4. Change the matching preview world in [src/preview/world](src/preview/world) in the same commit, then check the empty, loading, failed and narrow states in preview.
+5. After changing a provider operation, run `node --conditions=workspace-source scripts/fixtures/PreviewOperations.ts` from the root. It rewrites `src/preview/world/operations.snap`. Commit that file too.
 
-1. Open [Traces](http://localhost:4004/traces?preview=workspace) and select a request. Expand its child spans. Compare each start offset and duration with the parent.
-2. Select a span to inspect its fields. Use the trace ID to correlate it with [Logs](http://localhost:4004/logs?preview=workspace). Match the time window to the request.
-3. Check [Resources](http://localhost:4004/infrastructure?preview=workspace) for latency or queue changes in the same window. A spike alone does not identify the cause.
+## Test
 
-## Review an independent app
+```sh
+pnpm exec vitest run apps/console/test
+pnpm test:browser ConsoleRuns.spec.ts
+```
 
-Choose **Metrics**, **Logs** or **Traces** in the application header to open Observability with that app and time range selected. **Deployments** shows the app version and links to updates. For registered apps, the host release is listed separately.
-
-Use **Resources** to edit storage limits and pause or resume scheduled jobs. Choose **History** for recent attempts and failures. **Intelligence** shows the app’s spend and request count over 30 days. Its links keep the app selected in Usage, Budgets and Model access.
-
-Open [Journal](http://localhost:4004/applications/journal?preview=workspace&tab=settings) in Settings to check an operation against the saved permissions. Change an optional permission and review the grant or revocation before saving. Under **Deployments**, expand an audit event to see who made the change and which release it affected. Export JSON includes the filtered events, up to the latest 1,000.
-
-**Invite guest** appears on apps with guest support. Choose a workspace, permissions and duration. A tester gets a separate workspace for up to 30 days. Share the one-time link privately. After the claim, verify the guest ID through another trusted channel and approve it in **Settings → Members**. Use this page to reduce permissions, revoke a single grant or disable a person everywhere. [Library](http://localhost:4004/applications/library?preview=workspace&tab=settings) shows a disabled installation with an operator-locked name.
-
-## Review a shared item
-
-Open **Members** and copy the guest ID from a confirmed, active invitation. Use that ID in the source app to share one item with the guest.
-
-In [Shares](http://localhost:4004/shares?preview=workspace), open a grant to check its recipient, actions, expiry, and revision policy. The activity panel shows matching entries among the latest 50 audit events. Open **Audit log** to review older entries by share ID.
-
-A link at its limit can still have open sessions. Choose **Revoke share** to stop new requests. Earlier downloads stay with the recipient. If an app changed, revoke the unavailable grant and review a new share in the source app.
-
-## Give an app model access
-
-In a signed-in workspace, connect a provider, create a model profile, then choose the application in **Model access**. Assign a compatible profile to each role and set a budget. Check **Usage** after the first request.
-
-In [Activity](http://localhost:4004/activity?preview=workspace), select a row or a point to see its details. Press W, M, Q or Y to switch between week, month, quarter and year. Choose **Today** to return to the current date.
-
-Use Ctrl+. or Cmd+. in preview to switch scenarios. Preview requests use sample records and wait 300 ms so you can see loading states. Test persistence by reloading the live workspace after a save.
-
-Preview has no session age, so it never asks for a fresh sign-in. On a live workspace, installing, scheduling or rolling back a release, changing the domain and changing host providers need a sign-in from the last five minutes. Console links to the sign-in page when one is older.
+The unit tests run in the root `apps` Vitest project. [test/preview](test/preview) covers the preview's actions, encoding, links, live hints, refusals and routes. The `Console*.spec.ts` browser specs open the preview through the edge, so they need a running `pnpm dev` stack. With `TEST_PREVIEW_DEV=true` and `pnpm preview:console` running, they open the Vite server instead and show a fix without a rebuild. See the [browser test guide](../e2e/README.md).

@@ -193,6 +193,30 @@ it.effect("resolves reference chips in every state Core answers", () =>
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
   ))
 
+it.effect("answers each capture with the run it started, and a retry with the same run", () =>
+  Effect.gen(function*() {
+    const { fetch } = yield* Transport.Transport
+    const client = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
+      Effect.provide(Endpoint.layerFetch(fetch))
+    )
+    const tide = (yield* Store.read<World>()).desktop.apps.find((app) => app.id === "tide")!.installation
+    const capture = (key: string, text: string) =>
+      client.intents.capture({ payload: { installation: tide as InstallationId, handler: "inbox", key, text } }).pipe(
+        Effect.map((answer) => answer._tag === "Sent" ? answer.run : ""),
+        Effect.provide(Endpoint.layerFetch(fetch))
+      )
+
+    const first = yield* capture("00000000-0000-4000-8000-000000000a01", "Call the plumber")
+    const retry = yield* capture("00000000-0000-4000-8000-000000000a01", "Call the plumber")
+    const second = yield* capture("00000000-0000-4000-8000-000000000a02", "Buy milk")
+
+    assert.strictEqual(retry, first)
+    assert.notStrictEqual(second, first)
+    assert.deepStrictEqual((yield* Store.read<World>()).activity.runs.slice(0, 2).map((run) => run.id), [second, first])
+  }).pipe(
+    Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))
+
 it.effect("signs in through the real account atoms with the scenario's passkey and password", () =>
   Effect.gen(function*() {
     const registry = AtomRegistry.make()

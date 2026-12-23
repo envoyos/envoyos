@@ -30,9 +30,11 @@ export const sendIntent = Store.defineAction("intents.send", (
   if (!intent || !declared) return Result.fail(new Missing())
   if (intent.sent || intent.expiresAt <= world.now) return Result.fail(new Conflict())
 
+  // Core starts a run for every sent intent. Only a handler with an operation shows it in the feed.
+  const run = homeId("run", created + world.activity.runs.length + 1)
   const runs: ReadonlyArray<Row> = declared.operation
     ? [{
-      id: homeId("run", created + world.activity.runs.length + 1),
+      id: run,
       app,
       title: declared.title,
       updated: world.now,
@@ -45,7 +47,7 @@ export const sendIntent = Store.defineAction("intents.send", (
       ...world,
       intents: {
         items: world.intents.items.map((candidate) =>
-          candidate.id === id ? { ...candidate, sent: { app, handler } } : candidate
+          candidate.id === id ? { ...candidate, sent: { app, handler, run } } : candidate
         )
       },
       activity: { ...world.activity, runs: [...runs, ...world.activity.runs] }
@@ -73,6 +75,8 @@ export const captureText = Store.defineAction("intents.capture", (
   if (!declared) return Result.fail(new Missing())
   if (world.intents.items.some((candidate) => candidate.id === id)) return Result.fail(new Conflict())
 
+  const run = homeId("run", created + world.activity.runs.length + 1)
+
   return Store.change(
     {
       ...world,
@@ -83,13 +87,13 @@ export const captureText = Store.defineAction("intents.capture", (
           action: "capture",
           subject: { text },
           expiresAt: world.now + 10 * 60_000,
-          sent: { app, handler }
+          sent: { app, handler, run }
         }]
       },
       activity: {
         ...world.activity,
         runs: [{
-          id: homeId("run", created + world.activity.runs.length + 1),
+          id: run,
           app,
           title: declared.title,
           updated: world.now,

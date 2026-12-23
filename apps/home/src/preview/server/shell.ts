@@ -47,9 +47,10 @@ const operations = HttpApiBuilder.group(HomeApi, "operations", (handlers) =>
       return (yield* world).shell.operations
     }),
     run: Effect.fnUntraced(function*({ payload }) {
-      yield* Store.act(runOperation, payload.app, payload.name)
+      // The action puts the operation's run first in the feed, so the answer names that run.
+      const next = yield* Store.act(runOperation, payload.app, payload.name)
 
-      return { run: RunId.make("00000000-0000-4000-8000-000000000503"), status: "succeeded" as const }
+      return { run: RunId.make(next.activity.runs[0]?.id ?? ""), status: "succeeded" as const }
     })
   }))
 

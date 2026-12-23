@@ -21,16 +21,14 @@ import type { World } from "../world/World.ts"
 
 const world = Store.read<World>()
 
-// Test alerts get a fixed id per inbox size, so a replay answers the same.
-const testId = (count: number) => "00000000-0000-4000-a000-" + String(count).padStart(12, "0")
-
 const channels = HttpApiBuilder.group(HomeApi, "notifications", (handlers) =>
   handlers.handleAll({
     channels: () => Effect.map(world, fixtures.notifications.channels),
     test: Effect.fnUntraced(function*() {
       const next = yield* Store.act(notify, "system", "Test notification")
 
-      return { id: testId(next.activity.inbox.length) }
+      // The alert is the notice the action put first in the inbox, so the answer names the row it shows.
+      return { id: next.activity.inbox[0]?.id ?? "" }
     }),
     disable: Effect.fnUntraced(function*({ params }) {
       yield* Store.act(disableChannel, params.id)

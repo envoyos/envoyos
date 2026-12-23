@@ -20,7 +20,7 @@ export interface PreviewIntent {
   readonly action: typeof Action.Type
   readonly subject: Described
   readonly expiresAt: number
-  readonly sent?: { readonly app: string; readonly handler: string } | undefined
+  readonly sent?: { readonly app: string; readonly handler: string; readonly run: string } | undefined
 }
 
 /**

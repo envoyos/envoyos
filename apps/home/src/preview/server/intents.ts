@@ -72,11 +72,12 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
       if (!target || !handler || target.id === intent.source) return yield* new Missing()
       if (acceptedParts(handler, intent.subject).length === 0) return yield* new Forbidden()
 
-      yield* Store.act(sendIntent, intent.id, target.id, handler.id)
+      const next = yield* Store.act(sendIntent, intent.id, target.id, handler.id)
+      const run = next.intents.items.find((item) => item.id === intent.id)?.sent?.run ?? ""
 
       return handler.path && intent.subject.reference
         ? { _tag: "Opened" as const, url: openUrl("https://" + target.host, handler.path, intent.subject.reference) }
-        : { _tag: "Sent" as const, run: RunId.make("00000000-0000-4000-8000-000000000501"), app: target.name }
+        : { _tag: "Sent" as const, run: RunId.make(run), app: target.name }
     }),
     handlers: Effect.fnUntraced(function*() {
       return (yield* world).desktop.apps.filter((app) => app.state === "open").flatMap((app) =>
@@ -98,8 +99,10 @@ const intents = HttpApiBuilder.group(HomeApi, "intents", (handlers) =>
       // A retry with the same key answers with the run it started, as Core does.
       const sent = current.intents.items.find((item) => item.id === payload.key)
       if (sent && sent.sent?.app !== target.id) return yield* new Conflict()
-      if (!sent) yield* Store.act(captureText, payload.key, target.id, payload.handler, payload.text)
-      return { _tag: "Sent" as const, run: RunId.make("00000000-0000-4000-8000-000000000502"), app: target.name }
+      const captured = sent ?? (yield* Store.act(captureText, payload.key, target.id, payload.handler, payload.text))
+        .intents.items.find((item) => item.id === payload.key)
+
+      return { _tag: "Sent" as const, run: RunId.make(captured?.sent?.run ?? ""), app: target.name }
     })
   }))
 

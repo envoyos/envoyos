@@ -145,14 +145,14 @@ const states: ReadonlyArray<readonly [string, string]> = [
   ["No link", "Go to, No link."],
   ["Passphrase", "Open any link."],
   ["Wrong passphrase", "Open a passphrase link with another passphrase, or an expired link."],
-  ["Opening", "Network, Opening: Slow, then Open."],
-  ["Couldn't open", "Network, Opening: Error, then Open."],
+  ["Opening", "Network, Opening and access checks: Slow, then Open."],
+  ["Couldn't open", "Network, Opening and access checks: Error, then Open."],
   ["File, collection, document, text", "File links and Document review."],
   ["Retry preview", "Links, Fail the preview, then open the link."],
   ["Owner updated", "Document review, open it, then Update the document."],
   ["Comment sent", "Document review, send a comment."],
   ["Link unavailable", "Expire or revoke an open link, or wait a minute on the boarding pass."],
-  ["Access check failed", "Open a link, then Network, Opening: Error."],
+  ["Access check failed", "Open a link, then Network, Opening and access checks: Error."],
   ["Uploading, paused, sent", "Upload drop, send a file, pause it and send it again."]
 ]
 

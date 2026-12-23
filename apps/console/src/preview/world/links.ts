@@ -146,7 +146,7 @@ export const reviewedUses = (
 /**
  * A link as its app page lists it now, as Core's `Links.views` derives it. A granted link is blocked when the apps
  * kill switch is on for either app or the caller lost the grant its kind needs, and unavailable when the provider
- * is not running.
+ * is not running. A link to a provider that is not installed has no operation title, risk or approval.
  * @stability unstable
  * @category getters
  * @since 0.0.1
@@ -165,10 +165,13 @@ export const shownLink = (
     platform.workloads.some((workload) => workload.app === app && workload.blocked.includes("apps"))
   const refused = stopped(link.caller.id) || stopped(provider?.id) ||
     !(caller?.grants.includes(linkGrants[link.kind]) ?? false)
+  // Without the provider's manifest the server knows only the link's own fields, and names the provider by its id.
+  const { title: _title, risk: _risk, approval: _approval, ...declared } = link
+  const shown = provider ? link : declared
 
   return {
-    ...link,
-    provider: { ...link.provider, installed: !!provider, ...provider && { name: provider.name } },
+    ...shown,
+    provider: { ...link.provider, installed: !!provider, name: provider?.name ?? link.provider.slug },
     status: link.status !== "granted" ? link.status : refused ? "blocked" : running ? "granted" : "unavailable"
   }
 }

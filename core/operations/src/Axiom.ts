@@ -115,7 +115,7 @@ const query = Effect.fnUntraced(function*(
     yield* Monitoring.execute(request).pipe(
       Effect.catchTag("MonitoringError", (error) => Effect.fail(reject(error.reason)))
     )
-  )
+  ).pipe(Effect.catchTag("SchemaError", () => Effect.fail(reject("Unavailable"))))
   const result = tables[0]
 
   if (!result || result.columns.length !== result.fields.length) return yield* reject("Unavailable")

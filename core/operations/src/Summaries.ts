@@ -52,7 +52,16 @@ export const read = Effect.fn("Summaries.read")(function*(
     return { ...local, collectedAt: to }
   })
 
-  const result = yield* Effect.result(query.pipe(Effect.timeout("4 seconds")))
+  // A source that rejects is simply unavailable. Any other failure is a broken reader, so it is logged before the
+  // panel reads as unavailable like the rest.
+  const result = yield* Effect.result(query.pipe(
+    Effect.timeout("4 seconds"),
+    Effect.tapError((error) =>
+      error._tag === "IntegrationError"
+        ? Effect.void
+        : Effect.logWarning("Operational panel read failed", { panel, scope, error })
+    )
+  ))
   const unavailable: typeof Telemetry.PanelSummary.Type = {
     panel,
     scope,

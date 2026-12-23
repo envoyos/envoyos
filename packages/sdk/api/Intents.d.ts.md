@@ -18,11 +18,9 @@ export declare const Delivery: Schema.Struct<{
     readonly reference: Schema.optionalKey<Schema.String>;
     readonly text: Schema.optionalKey<Schema.NonEmptyString>;
     readonly file: Schema.optionalKey<Schema.Struct<{
-        readonly token: Schema.String;
-        readonly expiresAt: Schema.Int;
-        readonly name: Schema.NonEmptyString;
-        readonly mediaType: Schema.String;
-        readonly bytes: Schema.Int;
+        name: Schema.NonEmptyString;
+        mediaType: Schema.String;
+        bytes: Schema.Int;
     }>>;
 }>;
 ```

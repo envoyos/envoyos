@@ -224,6 +224,7 @@ export declare const Manifest: Schema.Struct<{
         }>>>;
         readonly search: Schema.optionalKey<Schema.$Array<Schema.String>>;
         readonly references: Schema.optionalKey<Schema.Literal<true>>;
+        readonly files: Schema.optionalKey<Schema.Literal<true>>;
     }>>>;
     readonly handles: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;

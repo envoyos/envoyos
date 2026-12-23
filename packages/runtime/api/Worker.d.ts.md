@@ -274,6 +274,7 @@ export declare const run: <E, R>(manifest: {
         }[];
         readonly search?: readonly string[];
         readonly references?: true;
+        readonly files?: true;
     }[];
     readonly handles?: readonly {
         readonly id: string;

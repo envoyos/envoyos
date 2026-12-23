@@ -37,7 +37,9 @@ export declare const abort: (resource: string, id: string) => Effect.Effect<void
 ## const adopt (unstable)
 
 ```ts
-export declare const adopt: (resource: string, token: string, name?: string | undefined) => Effect.Effect<{
+export declare const adopt: (resource: string, from: string | {
+    readonly intent: string;
+}, name?: string | undefined) => Effect.Effect<{
     readonly name: string;
     readonly mediaType: string;
     readonly bytes: number;

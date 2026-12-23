@@ -199,6 +199,7 @@ export declare const Use: Schema.Struct<{
     }>>>;
     readonly search: Schema.optionalKey<Schema.$Array<Schema.String>>;
     readonly references: Schema.optionalKey<Schema.Literal<true>>;
+    readonly files: Schema.optionalKey<Schema.Literal<true>>;
 }>;
 ```
 
@@ -226,6 +227,7 @@ export declare const Uses: Schema.$Array<Schema.Struct<{
     }>>>;
     readonly search: Schema.optionalKey<Schema.$Array<Schema.String>>;
     readonly references: Schema.optionalKey<Schema.Literal<true>>;
+    readonly files: Schema.optionalKey<Schema.Literal<true>>;
 }>>;
 ```
 

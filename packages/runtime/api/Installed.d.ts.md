@@ -265,6 +265,7 @@ export declare const installed: (manifest: {
         }[];
         readonly search?: readonly string[];
         readonly references?: true;
+        readonly files?: true;
     }[];
     readonly handles?: readonly {
         readonly id: string;

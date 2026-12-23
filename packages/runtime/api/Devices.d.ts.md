@@ -227,6 +227,7 @@ export declare const make: (manifest: Pick<{
         }[];
         readonly search?: readonly string[];
         readonly references?: true;
+        readonly files?: true;
     }[];
     readonly handles?: readonly {
         readonly id: string;

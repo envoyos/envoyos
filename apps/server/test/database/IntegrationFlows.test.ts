@@ -3,9 +3,10 @@ import { Database } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { disconnect as disconnectConnection } from "@envoyos/integrations/connections/Disconnect"
 import * as Sync from "@envoyos/integrations/Sync"
+import { pruneToolRuns } from "@envoyos/workflows/Retention"
 import * as Flows from "@envoyos/workflows/ToolFlows"
 import { tick as advanceFlows } from "@envoyos/workflows/ToolRunner"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -55,6 +56,36 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Tool flows", (it) => {
         assert.lengthOf(runs, 1)
         assert.strictEqual(runs[0].status, "completed")
         assert.lengthOf(runs[0].receipts, 2)
+      })
+    ))
+
+  it.effect("does not replay an event once retention prunes the run it started", () =>
+    withProviders((receiver) =>
+      Effect.gen(function*() {
+        const { owner } = receiver
+        const { first, current, advance } = yield* eventFlow(receiver)
+        yield* TestClock.adjust("1 second")
+        const sync = yield* Sync.create(owner, "alpha", { ...invocation(first), interval: 60000 })
+        yield* Sync.tick(owner.apps)
+        yield* Sync.tick(owner.apps)
+        yield* Sync.change(owner, sync.id, "pause")
+
+        yield* advance
+        yield* advance
+        yield* advance
+        assert.strictEqual((yield* current).runs[0]?.status, "completed")
+
+        // Events take their time from the database clock, which the test clock cannot move. Age the event instead.
+        const db = yield* Database
+        yield* db.update(outbox).set({ occurred: sql`${outbox.occurred} - 600000` }).where(
+          eq(outbox.name, "sync.updated")
+        )
+        yield* advance
+        yield* TestClock.adjust("1 minute")
+        yield* pruneToolRuns(yield* Clock.currentTimeMillis, 500)
+        yield* advance
+
+        assert.isEmpty((yield* current).runs)
       })
     ))
 

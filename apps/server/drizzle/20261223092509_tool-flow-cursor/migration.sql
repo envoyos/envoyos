@@ -1,0 +1,1 @@
+ALTER TABLE "workflows"."tool_flows" ADD COLUMN "cursor" bigint NOT NULL;

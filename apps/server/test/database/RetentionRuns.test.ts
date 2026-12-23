@@ -148,7 +148,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of runs, usage and u
           trigger: { kind: "manual" },
           onFailure: "pause",
           enabled: true,
-          since: 0
+          since: 0,
+          cursor: 0
         })
         yield* db.insert(toolRuns).values(
           (["ready", "pending", "running", "completed", "failed"] as const).map((status) => ({

@@ -11,11 +11,14 @@ import { authority, reject } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/executions/Invoke"
 import { Invocation } from "@envoyos/protocol/Integrations"
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { and, asc, eq, gt, inArray, lte, min, notExists, or, sql } from "drizzle-orm"
+import { and, asc, eq, gt, inArray, lt, lte, min, notExists, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { toolFlows as flows, toolRuns as runs, type toolRunStatuses } from "./Schema.ts"
 import { nextTime } from "./ToolFlows.ts"
+
+// Events older than this have committed, because no transaction runs this long. The cursor may pass them.
+const settledMs = 5 * 60_000
 
 const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
   const due = yield* tx.select().from(flows).where(
@@ -25,10 +28,10 @@ const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
   for (const flow of due) {
     const { trigger } = flow
     if (trigger.kind === "event") {
-      const events = yield* tx.select({ id: outbox.id }).from(outbox).where(and(
+      const events = yield* tx.select({ id: outbox.id, occurred: outbox.occurred }).from(outbox).where(and(
         eq(outbox.app, trigger.app),
         eq(outbox.name, trigger.event),
-        gt(outbox.occurred, flow.since),
+        gt(outbox.occurred, flow.cursor),
         notExists(
           tx.select().from(runs).where(and(eq(runs.flow, flow.id), eq(runs.key, sql`'event.' || ${outbox.id}::text`)))
         )
@@ -36,6 +39,16 @@ const enqueue = Effect.fnUntraced(function*(tx: Transaction, now: number) {
       for (const event of events) {
         yield* tx.insert(runs).values({ flow: flow.id, key: "event." + event.id, updated: now }).onConflictDoNothing()
       }
+
+      // Retention prunes tool runs, so they cannot guard old events. The cursor does, once those events have settled.
+      // Events take their time from the database clock, so the horizon does too. A full page may leave later events
+      // at its last millisecond, so the cursor stops just before it. An idle flow moves it once per window.
+      const horizon = sql<number>`floor(extract(epoch from clock_timestamp()) * 1000)::bigint - ${settledMs}`
+      const cursor = events.length === 20 ? sql`least(${horizon}, ${events[19].occurred - 1})` : horizon
+      yield* tx.update(flows).set({ cursor: sql`greatest(${flows.cursor}, ${cursor})` }).where(and(
+        eq(flows.id, flow.id),
+        events.length > 0 ? undefined : lt(flows.cursor, sql`${horizon} - ${settledMs}`)
+      ))
     } else {
       yield* tx.insert(runs).values({ flow: flow.id, key: "schedule." + flow.nextAt, updated: now })
         .onConflictDoNothing()

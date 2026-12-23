@@ -112,6 +112,7 @@ export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, inpu
       credential,
       enabled: true,
       since: now,
+      cursor: now,
       trigger,
       onFailure: input.onFailure,
       nextAt,
@@ -150,6 +151,7 @@ export const control = Effect.fn("ToolFlows.control")(
         yield* tx.update(toolFlows).set({
           enabled,
           since: now,
+          cursor: now,
           nextAt: enabled ? yield* nextTime(flow.trigger, now) : null
         }).where(eq(toolFlows.id, id))
       }

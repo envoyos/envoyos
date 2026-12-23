@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "93d9c855-20bb-446e-b4d8-49324e6fa097",
+  "prevIds": [
+    "ba3c909c-5f86-4aaf-9104-6ade0d40c90b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "workflows",
+        "tool_flows",
+        "cursor"
+      ],
+      "writes": [
+        "s|col|workflows.tool_flows.cursor",
+        "n|col|workflows.tool_flows.cursor",
+        "e|col|workflows.tool_flows.cursor"
+      ],
+      "reads": [
+        "n|tbl|workflows.tool_flows",
+        "n|sch|workflows"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "tool_flows",
+        "name": "cursor",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

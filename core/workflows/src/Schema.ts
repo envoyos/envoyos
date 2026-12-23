@@ -312,6 +312,8 @@ export const toolFlows = workflowSchema.table("tool_flows", {
   onFailure: text("on_failure", { enum: SaveFlow.fields.onFailure.literals }).notNull(),
   enabled: boolean().notNull(),
   since: epochMillis().notNull(),
+  // Every event that occurred at or before this has started a run. Retention may prune those runs afterwards.
+  cursor: epochMillis().notNull(),
   nextAt: epochMillis("next_at")
 }, (r) => [
   index("tool_flows_credential").on(r.credential),

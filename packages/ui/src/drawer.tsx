@@ -57,7 +57,8 @@ export type DrawerProps = ComponentProps<typeof DrawerRoot>
 /**
  * `expandOnScroll` only follows touch and pointer drags, so a mouse wheel over a sheet resting at a
  * smaller snap point would do nothing while the rest of its content sits below the screen. The
- * drawer gets a controller (yours, or its own) so the content can grow it on a wheel, too.
+ * drawer gets a controller (yours, or its own) so the content can grow it on a wheel, too. The wheel grows it to the
+ * last of `snapPoints`, so list them from smallest to largest when `expandOnScroll` is on.
  * @stability unstable
  * @category components
  * @since 0.0.1

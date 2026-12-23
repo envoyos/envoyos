@@ -1,23 +1,38 @@
-# Platform protocol
+# @envoyos/protocol
 
-The protocol gives every process the same application IDs, hostnames and public branding values. A product keeps its identifier when an operator changes the label users see.
+The wire schemas that Core, the host and the first-party apps share: identity, sharing, domains, integrations, AI, automation, telemetry, recovery, updates, wallpapers and widgets. Each module holds the Effect schemas both sides of one exchange decode, plus the small pure functions that belong to them, such as archive readers and the security policy strings.
 
-## Application identity
+The package is private and never published. Independent apps use [`@envoyos/sdk`](../sdk/README.md) instead. A schema an app must see belongs in the SDK, and a protocol module may import the SDK but never the reverse.
 
-The app release supplies an identifier and display name. Use the identifier in authorization rules and persisted references.
+## Modules
 
-[Identifiers.ts](src/Identifiers.ts) lists reserved platform names, including `home` and `os`. Product IDs start with a lowercase letter, contain up to 63 lowercase letters, digits or hyphens, and end in a letter or digit. A custom host cannot override a reserved ID. Model roles start with a letter or digit.
+Import a module by its file name. The `./*` export maps `@envoyos/protocol/<Name>` to `src/<Name>.ts`, including the `ai/` folder, for example `@envoyos/protocol/ai/Profiles`. There is no root import. The modules are browser-safe: none imports a Node.js built-in.
 
-## Sharing
+- [Application.ts](src/Application.ts), [Installation.ts](src/Installation.ts) and [InstallationConfig.ts](src/InstallationConfig.ts): app descriptors, installation state and the host's commands, and the deployment settings the API and the edge read at start.
+- [Branding.ts](src/Branding.ts) and [Metadata.ts](src/Metadata.ts): the public deployment identity and the document and web manifest rendered from it. Only fields declared in `Branding` reach a browser.
+- [Identity.ts](src/Identity.ts), [IdentityDevices.ts](src/IdentityDevices.ts) and [IdentityInvitations.ts](src/IdentityInvitations.ts): sign-in ceremonies, device pairing and guest invitations on the Home origin.
+- [Sharing.ts](src/Sharing.ts): share creation and redemption, used by Console, Share and the server.
+- [Automation.ts](src/Automation.ts), [Events.ts](src/Events.ts) and [Workflows.ts](src/Workflows.ts): automation rules, event delivery and job runs.
+- [Integrations.ts](src/Integrations.ts), [OpenApi.ts](src/OpenApi.ts), [OpenApiRoutes.ts](src/OpenApiRoutes.ts), [OpenApiOAuth.ts](src/OpenApiOAuth.ts), [ToolSources.ts](src/ToolSources.ts) and [Webhooks.ts](src/Webhooks.ts): connections, imported APIs, tool releases and signed webhook relays.
+- [ai/](src/ai) and [AIBudgets.ts](src/AIBudgets.ts): model profiles, the price catalog, generation, embeddings, provider keys and budgets. Amounts are microdollars.
+- [Agent.ts](src/Agent.ts), [Agents.ts](src/Agents.ts), [Library.ts](src/Library.ts), [Knowledge.ts](src/Knowledge.ts) and [Mcp.ts](src/Mcp.ts): agent definitions, the host agent's requests, instructions, memories, retrieval and MCP clients.
+- [Notifications.ts](src/Notifications.ts): alerts, destinations, routing and the web push payload.
+- [Telemetry.ts](src/Telemetry.ts), [BrowserTelemetry.ts](src/BrowserTelemetry.ts) and [DiagnosticsHost.ts](src/DiagnosticsHost.ts): operator queries, browser measurements and project diagnostics.
+- [Recovery.ts](src/Recovery.ts), [RecoveryKit.ts](src/RecoveryKit.ts), [AppPoints.ts](src/AppPoints.ts), [AppRestore.ts](src/AppRestore.ts), [Retention.ts](src/Retention.ts) and [Updates.ts](src/Updates.ts): backups, recovery kits, app restore points, retention policy and signed updates.
+- [Domains.ts](src/Domains.ts), [HostProviders.ts](src/HostProviders.ts), [Operator.ts](src/Operator.ts) and [SecurityPolicy.ts](src/SecurityPolicy.ts): routing plans, host provider changes, the operator's failure envelope and the response security policies the edge and the server send.
+- [Wallpaper.ts](src/Wallpaper.ts), [WallpaperScene.ts](src/WallpaperScene.ts), [WallpaperArchive.ts](src/WallpaperArchive.ts), [WallpaperFrame.ts](src/WallpaperFrame.ts), [WidgetArchive.ts](src/WidgetArchive.ts), [WidgetDesign.ts](src/WidgetDesign.ts) and [AsyncArchive.ts](src/AsyncArchive.ts): Home's wallpapers and HTML widgets. `AsyncArchive` reads a ZIP in a module worker. The archive readers never turn a package path into a file system path.
+- [Identifiers.ts](src/Identifiers.ts), [Version.ts](src/Version.ts), [CommaList.ts](src/CommaList.ts) and [Filters.ts](src/Filters.ts): reserved names, the platform release, comma-separated inputs and the filter suggestion contract.
 
-[Sharing.ts](src/Sharing.ts) defines the owner options, permitted actions, viewer session and public file fields. The Share frontend decodes the same grant that the server returns. The server checks resource access on every use.
+The functions in [inline/](src/inline) run inside another document, so each one references nothing outside its own body. `WallpaperFrame` and `Metadata` serialize them with their source text.
 
-## Where to make changes
+## Test
 
-Use [Application.ts](src/Application.ts) for host endpoint types. Independent apps use the [SDK](../sdk/README.md).
+```sh
+pnpm vitest run packages/protocol
+```
 
-[InstallationConfig.ts](src/InstallationConfig.ts) resolves deployment settings. [Branding.ts](src/Branding.ts) limits the public fields that [Metadata.ts](src/Metadata.ts) writes into documents and manifests. Keep credentials out of that list. The [application tests](../../apps/server/test/unit/Applications.test.ts) check host conflicts and escaping.
+The server's own tests cover the schemas it decodes, for example [Applications.test.ts](../../apps/server/test/unit/Applications.test.ts) for host conflicts and escaping in the rendered metadata.
 
-## Check the result
+## Dependents
 
-Check the app launcher, page title and web manifest. Confirm that the same product ID appears in the registry after the rename. When adding a public field, inspect the rendered HTML for escaping and make sure it contains no private configuration.
+`@envoyos/api`, `@envoyos/telemetry-browser`, the `core/*` packages, `apps/server`, `apps/host`, `apps/cli`, Console, Home, Share, the UI kit app and `scripts`.

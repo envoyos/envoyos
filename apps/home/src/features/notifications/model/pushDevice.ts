@@ -40,7 +40,10 @@ export interface PushDevice {
   readonly current: Effect.Effect<Option.Option<Subscription>, PushFailed>
   /** Ask for permission. Call it first in a click handler: browsers prompt only during a user gesture. */
   readonly allow: Effect.Effect<void, PushFailed>
-  /** Register the worker and subscribe with the workspace's VAPID public key, or return the subscription held. */
+  /**
+   * Register the worker and subscribe with the workspace's VAPID public key. A subscription this browser holds for the
+   * same key is reused. One made with an earlier key is ended first, because its push service refuses every send.
+   */
   readonly subscribe: (publicKey: string) => Effect.Effect<Subscription, PushFailed>
   /** End the subscription this browser holds. Nothing happens without one. */
   readonly unsubscribe: Effect.Effect<void, PushFailed>
@@ -68,6 +71,12 @@ const worker = () => "/sw.js?console=" + encodeURIComponent(origins("home").cons
 // VAPID keys travel as base64url. Every browser accepts the decoded bytes.
 const keyBytes = (key: string) =>
   Uint8Array.from(atob(key.replaceAll("-", "+").replaceAll("_", "/")), (character) => character.charCodeAt(0))
+
+const sameKey = (held: ArrayBuffer | null, key: Uint8Array) => {
+  const bytes = held ? new Uint8Array(held) : undefined
+
+  return bytes?.length === key.length && bytes.every((byte, index) => byte === key[index])
+}
 
 /**
  * The browser's own push support.
@@ -101,13 +110,22 @@ export const browserPush: PushDevice = {
       Effect.mapError(failed("WorkerUnavailable"))
     )
 
-    const subscription = yield* Effect.tryPromise({
-      try: () =>
-        ready.pushManager.getSubscription().then((held) =>
-          held ?? ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
-        ),
+    const applicationServerKey = keyBytes(publicKey)
+    const held = yield* Effect.tryPromise({
+      try: () => ready.pushManager.getSubscription(),
       catch: failed("SubscriptionFailed")
     })
+
+    const current = held && sameKey(held.options.applicationServerKey, applicationServerKey) ? held : undefined
+
+    if (held && !current) {
+      yield* Effect.tryPromise({ try: () => held.unsubscribe(), catch: failed("SubscriptionFailed") })
+    }
+
+    const subscription = current ?? (yield* Effect.tryPromise({
+      try: () => ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }),
+      catch: failed("SubscriptionFailed")
+    }))
 
     return yield* Option.match(subscriptionOf(subscription), {
       onNone: () => Effect.fail(new PushFailed({ reason: "SubscriptionFailed" })),

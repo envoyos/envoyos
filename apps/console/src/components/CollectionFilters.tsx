@@ -26,6 +26,7 @@ import { AlignLeftIcon, CheckIcon, HashIcon, LayersIcon, LayoutGridIcon, PlugIco
 import { StatusMark } from "@envoyos/ui/status"
 import { ViewIcon } from "@envoyos/ui/view-icon"
 import { useHotkey } from "@tanstack/react-hotkeys"
+import { Equal } from "effect"
 import { useState } from "react"
 
 import { type Conditions, empty, type Facts, periods, type Rule } from "../lib/collection.ts"
@@ -284,7 +285,8 @@ export function FilterBar(props: Props) {
   const { conditions, change, save, saved } = props
   if (!conditions.rules.length && !conditions.any) return null
 
-  const same = JSON.stringify(conditions) === JSON.stringify(saved)
+  // Decoding the saved view reorders each rule's keys, so the comparison is structural.
+  const same = Equal.equals(conditions, saved)
 
   return (
     <div className="panel-surface mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-lg border-[0.5px] border-hairline bg-panel p-2.5 text-xs tracking-normal @min-[720px]:mx-[22px]">

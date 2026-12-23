@@ -44,6 +44,29 @@ const verifiedEmail = Effect.fnUntraced(function*({ db, request }: Owned, mail: 
   return email
 })
 
+const pushDevice = Effect.fnUntraced(function*({ db, request }: Owned, endpoint: string) {
+  return yield* db.transaction((tx) =>
+    Channels.register({
+      label: "Browser",
+      destination: {
+        kind: "push",
+        device: "phone",
+        endpoint,
+        keys: {
+          p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+          auth: randomBytes(16).toString("base64url")
+        }
+      }
+    }, origin).pipe(asRequest(request(tx)))
+  ).pipe(Effect.flatten)
+})
+
+const immediately = (channels: ReadonlyArray<"email" | "push">) => ({
+  app: "*",
+  category: "*",
+  rule: { timezone: "UTC", channels, urgentBypass: false }
+})
+
 // Queues two grouped messages and one of another category for email, Telegram and push during the owner's quiet
 // hours, mutes that category, then runs two concurrent dispatcher passes after the digest window opens.
 const digested = Effect.fnUntraced(function*({ mail }: Effect.Success<typeof receiver>) {
@@ -145,7 +168,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification inbox", (it) => {
 
         assert.strictEqual(mailedBeforeWindow, 1)
         assert.lengthOf(mail, 2)
-        assert.include(mail[1], "2 new EnvoyOS notifications")
+        assert.include(mail[1], "2 new notifications")
         assert.notInclude(mail[1], "Private")
       })))
 
@@ -158,6 +181,45 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification inbox", (it) => {
         assert.lengthOf(push, 1)
         assert.notInclude(push[0], "notifications")
         assert.isNotNull((yield* Channels.list(owner)).find((row) => row.id === device.id)?.disabled)
+      })))
+
+  it.effect("sends the alerts ready for a channel as one message", () =>
+    withReceiver(now, ({ mail }) =>
+      Effect.gen(function*() {
+        const context = yield* owned
+        const { db, owner } = context
+
+        yield* verifiedEmail(context, mail)
+        yield* db.transaction((tx) => save(tx, owner, immediately(["email"])))
+
+        for (const dedupe of ["one", "two", "three", "four", "five"]) {
+          yield* db.transaction((tx) => Inbox.send(tx, owner, { ...privateMessage, group: dedupe, dedupe }))
+        }
+
+        yield* tick
+
+        assert.lengthOf(mail, 2)
+        assert.include(mail[1], "5 new notifications")
+      })))
+
+  it.effect("disables a push device whose push service refuses the server's key and tells the owner", () =>
+    withReceiver(now, () =>
+      Effect.gen(function*() {
+        const context = yield* owned
+        const { db, owner } = context
+
+        // The receiver answers 403 for this push service, as one does after the VAPID key changes.
+        const device = yield* pushDevice(context, "https://updates.push.services.mozilla.com/wpush/v2/old-key")
+        yield* db.transaction((tx) => save(tx, owner, immediately(["push"])))
+        yield* db.transaction((tx) => Inbox.send(tx, owner, { ...privateMessage, dedupe: "after-rotation" }))
+
+        yield* tick
+
+        const channel = (yield* Channels.list(owner)).find((row) => row.id === device.id)
+        const [notice] = yield* Inbox.list(owner, { category: "notifications" })
+
+        assert.isNotNull(channel?.disabled)
+        assert.strictEqual(notice?.content.title, "Push stopped on Browser")
       })))
 
   it.effect("records each channel's outcome, an uncertain Telegram send included, without marking items read", () =>
@@ -176,7 +238,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification inbox", (it) => {
           "unknown",
           "unknown"
         ])
-        assert.strictEqual((yield* Inbox.unread(owner)).count, 2)
+        assert.strictEqual((yield* Inbox.unread(owner, "test")).count, 1)
+        assert.strictEqual((yield* Inbox.unread(owner, "mute")).count, 1)
       })))
 
   it.effect("marks one item read, then the remaining one", () =>

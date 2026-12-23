@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
@@ -12,12 +13,13 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { provideRequest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { Destination } from "@envoyos/protocol/Notifications"
+import { Destination, type Notification } from "@envoyos/protocol/Notifications"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, min, sql } from "drizzle-orm"
-import { Cause, Clock, Effect, Redacted, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { send } from "./Inbox.ts"
 import { expireInvites } from "./Invitations.ts"
 import { NotificationsConfig } from "./NotificationsConfig.ts"
 import { choose, due, rulesFor } from "./Preferences.ts"
@@ -36,6 +38,12 @@ const sameTarget = (channel: typeof channels.$inferSelect) =>
   )
 
 const ready = (now: number) => and(eq(deliveries.state, "pending"), lte(deliveries.due, now))
+
+const urgencies: ReadonlyArray<Notification["urgency"]> = ["normal", "high", "urgent"]
+
+// The push service answers 401 or 403 when the VAPID key changed and 404 or 410 when the subscription ended. Either
+// way no later send can succeed, so the device is disabled and the owner told to turn push on again.
+const pushEnded = (status: number | null) => status === 401 || status === 403 || status === 404 || status === 410
 
 const claim = Effect.fnUntraced(function*(id: string) {
   const db = yield* Database
@@ -64,6 +72,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
     const apps = new Map(rows.map((row) => [row.id, row]))
 
     const selected: Array<string> = []
+    const contents: Array<Notification> = []
     const admitted = new Map<string, number>()
     let buttons: Array<{ label: string; token: string }> = []
     let answer: string | undefined
@@ -107,7 +116,10 @@ const claim = Effect.fnUntraced(function*(id: string) {
         app.grants.includes("telegram.commands") && app.grants.includes("jobs.run") &&
         app.release.manifest.telegram?.some((item) => item.command === content.interaction?.command)
 
-      if ((!rule.digest || interactive || content.addressedLink) && selected.length) continue
+      // Interactive alerts and addressed replies go alone. Every other ready alert joins one summary send.
+      const alone = Boolean(interactive || content.addressedLink)
+
+      if (alone && selected.length) continue
 
       // One channel lock serializes admission. Count distinct occurrences, including uncertain sends.
       if (rule.dailyLimit !== undefined && delivery.sentAt === null) {
@@ -161,8 +173,9 @@ const claim = Effect.fnUntraced(function*(id: string) {
 
       if (content.addressedLink && app) answer = "From " + app.slug + "\n" + content.summary
       selected.push(delivery.id)
+      contents.push(content)
 
-      if (!rule.digest || interactive || answer) break
+      if (alone) break
     }
 
     if (!selected.length) return
@@ -181,7 +194,10 @@ const claim = Effect.fnUntraced(function*(id: string) {
       attempts: sql`${deliveries.attempts}+1`
     }).where(inArray(deliveries.id, selected))
 
-    return { batch, channel, buttons, answer, total: selected.length }
+    // Stable across retries of the same deliveries, so a provider that dedupes by key does not send twice.
+    const key = sha256Base64Url([...selected].sort().join(","))
+
+    return { batch, key, channel, buttons, answer, contents }
   }))
 })
 
@@ -192,7 +208,8 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
   const db = yield* Database
   const credentials = yield* Credentials
-  const { batch, channel, buttons, answer, total } = claimed
+  const { batch, key, channel, buttons, answer, contents } = claimed
+  const total = contents.length
 
   const delivery = yield* db.transaction((tx) => Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
@@ -204,7 +221,10 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (!current) return Effect.succeed({ outcome: "rejected", status: null } as const)
 
-    const host = (yield* NotificationsConfig).origin
+    const config = yield* NotificationsConfig
+    const host = config.origin
+    const inbox = config.console + "/inbox"
+    const text = total === 1 ? "You have a new notification." : "You have " + total + " new notifications."
     const actor = { kind: "owner", id: current.owner, fresh: false } as const
 
     if (current.link) {
@@ -217,14 +237,8 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
       if (!link) return Effect.succeed({ outcome: "rejected", status: null } as const)
       return deliver(
         { kind: "telegram", chat: link.chatId.split("/")[0] },
-        {
-          buttons,
-          text: answer ?? (total === 1
-            ? "You have a new workspace notification."
-            : "You have " + total + " new workspace notifications."),
-          ...(!answer && { link: host.replace("https://api.", "https://console.") + "/inbox" })
-        },
-        batch
+        { buttons, text: answer ?? text, ...(!answer && { link: inbox }) },
+        key
       )
     }
     if (!current.credential) return Effect.succeed({ outcome: "rejected", status: null } as const)
@@ -235,11 +249,14 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
       "destination",
       Effect.fnUntraced(function*(value) {
         const target = yield* decode(Redacted.value(value))
-        const text = total === 1
-          ? "You have a new EnvoyOS notification."
-          : "You have " + total + " new EnvoyOS notifications."
+        const urgency = urgencies[Math.max(...contents.map((content) => urgencies.indexOf(content.urgency)))]
 
-        return deliver(target, { text, link: host.replace("https://api.", "https://console.") + "/inbox" }, batch)
+        return deliver(target, {
+          text,
+          link: inbox,
+          urgency,
+          ...total === 1 && { title: contents[0].title }
+        }, key)
       })
     ).pipe(provideRequest(tx, actor, { apps: [], now, traceId: batch, origin: host }))
   })).pipe(
@@ -283,12 +300,24 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
       eq(receipts.batch, batch)
     )
 
-    if (channel.kind === "push" && (result.status === 404 || result.status === 410)) {
-      yield* tx.update(channels).set({ disabled: updated }).where(
-        and(eq(channels.id, id), sameTarget(channel))
-      )
+    if (channel.kind === "push" && pushEnded(result.status)) {
+      const ended = yield* tx.update(channels).set({ disabled: updated }).where(
+        and(eq(channels.id, id), sameTarget(channel), isNull(channels.disabled))
+      ).returning({ id: channels.id })
 
       if (channel.credential) yield* tx.delete(vault).where(eq(vault.id, channel.credential))
+
+      if (ended.length) {
+        yield* send(tx, channel.owner, {
+          app: "system",
+          platform: true,
+          category: "notifications",
+          urgency: "normal",
+          dedupe: "push-ended:" + channel.id + ":" + updated,
+          title: "Push stopped on " + channel.label.slice(0, 140),
+          summary: "This device's browser no longer accepts push alerts. Turn notifications on again in Home on it."
+        })
+      }
     }
   }))
 })
@@ -324,8 +353,9 @@ export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: n
     .where(ready(now)).orderBy(deliveries.channel).limit(16)
 
   yield* Effect.forEach(destinations, ({ id }) =>
+    // A defect in one channel, such as a provider SDK throwing, must not stop the others.
     sendBatch(id).pipe(
-      Effect.catch((error) => Effect.logWarning("Notification channel unavailable", Cause.fail(error)))
+      Effect.catchCause((cause) => Effect.logWarning("Notification channel unavailable", cause))
     ), { concurrency, discard: true })
 
   if (destinations.length === 16) return Scheduler.Outcome.Worked()

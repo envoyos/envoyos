@@ -12,14 +12,14 @@ import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, OperationVersion, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import type { Provided } from "@envoyos/sdk/Operations"
-import { and, count, eq, inArray } from "drizzle-orm"
+import { and, count, eq, inArray, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { isDeepStrictEqual } from "node:util"
 
 import { request as approval } from "./Approvals.ts"
 import { conflict, invalid, JobError } from "./Jobs.ts"
 import * as RecentlyUsed from "./RecentlyUsed.ts"
-import { history, nonTerminal, runs, terminal } from "./Schema.ts"
+import { approvals, history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { current, locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
@@ -522,6 +522,36 @@ export const cancelRuns = Effect.fnUntraced(function*(tx: Transaction, ids: Read
   }
 
   yield* cancelCalls(tx, rows.map((row) => row.id), actor)
+})
+
+/**
+ * Withdraws the runs submitted under the app link `link` that have not started: it expires their pending approvals
+ * and cancels them with every run they started. A revoked link withdraws all of them. A link switched to `ask` or
+ * paused passes `waiting: false`, which keeps the runs already waiting for the owner. A started run is refused at its
+ * next lease step instead.
+ * @internal
+ */
+export const withdrawLinked = Effect.fnUntraced(function*(
+  tx: Transaction,
+  link: string,
+  waiting: boolean,
+  actor: string
+) {
+  const statuses: Array<typeof runs.$inferSelect.status> = waiting
+    ? ["queued", "waiting_capacity", "waiting_approval"]
+    : ["queued", "waiting_capacity"]
+  const rows = yield* tx.select({ id: runs.id }).from(runs).where(and(
+    sql`${runs.checkpoint}->>'_tag' in ('AppCallProof', 'EventProof', 'AgentProof')`,
+    sql`${runs.checkpoint}->>'link' = ${link}`,
+    inArray(runs.status, statuses)
+  ))
+  if (!rows.length) return
+
+  const ids = rows.map((row) => row.id)
+  yield* tx.update(approvals).set({ expires: yield* Clock.currentTimeMillis }).where(
+    and(inArray(approvals.run, ids), isNull(approvals.decision))
+  )
+  yield* cancelRuns(tx, ids, actor)
 })
 
 /**

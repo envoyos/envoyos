@@ -6,7 +6,7 @@
 import { installations as group } from "@envoyos/api/Installations"
 import { SessionActor } from "@envoyos/api/Security"
 import { decide } from "@envoyos/applications/Access"
-import { confirm, forCaller, forProvider, revoke, setMode } from "@envoyos/applications/Links"
+import { forCaller, forProvider } from "@envoyos/applications/Links"
 import { active, change, Conflict, inventory, record, visible } from "@envoyos/applications/Registry"
 import { history, installations } from "@envoyos/applications/Schema"
 import { CurrentTransaction } from "@envoyos/database/Database"
@@ -19,6 +19,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
 import { transact } from "../../platform/http/Request.ts"
+import { changeLink } from "../applications/LinkChanges.ts"
 import { deliveries } from "../events/Subscriptions.ts"
 import { download, queue, readHostStatus, reviewConfiguration } from "./Agent.ts"
 import { authorizeDomain, domainLink } from "./DomainAccess.ts"
@@ -153,11 +154,7 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
     changeAppLink: ({ params, payload }) =>
       transact(
         apps,
-        payload.action === "mode"
-          ? setMode(params.id, params.link, payload.mode, payload.revision)
-          : payload.action === "confirm"
-          ? confirm(params.id, params.link, payload.revision)
-          : revoke(params.id, params.link, payload.revision)
+        changeLink(params.id, params.link, payload)
       ).pipe(failure),
     simulate: ({ params, payload }) =>
       transact(

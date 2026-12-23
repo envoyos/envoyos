@@ -12,10 +12,11 @@ import { decide, list } from "@envoyos/workflows/Approvals"
 import { cancel } from "@envoyos/workflows/Runs"
 import { approvals, runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Deferred, Effect, Fiber } from "effect"
+import { Clock, Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 
 import { call } from "../../src/modules/applications/Calls.ts"
+import { changeLink } from "../../src/modules/applications/LinkChanges.ts"
 import { eventually } from "../fixtures/Eventually.ts"
 import {
   type App,
@@ -163,6 +164,49 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
       yield* call(planner.installation, owner, resource, { action: "inspect", run }).pipe(
         expectFailure({ _tag: "ServiceError", reason: "Denied" })
       )
+    })))
+
+  it.effect("withdraw the queued calls and expire the pending approvals of a link the owner revokes", () =>
+    inRuntime(Effect.gen(function*() {
+      const [planner, notes] = yield* seedApps(2)
+      const asked = yield* grant(planner, notes, "save", "ask")
+      yield* grant(planner, notes, "lookup")
+      const owner = planner.actor.id
+      yield* call(planner.installation, owner, target(notes, "save"), request())
+      const queued = yield* call(planner.installation, owner, target(notes, "lookup"), request())
+      const [pending] = yield* list(owner)
+      if (!pending) return yield* Effect.die("No approval was requested")
+
+      yield* planner.db.transaction((tx) =>
+        changeLink(planner.installation.id, asked.id, { action: "revoke", revision: asked.revision }).pipe(
+          asRequest({ ...planner.request, tx })
+        )
+      )
+
+      assert.isEmpty(yield* list(owner))
+      const [expired] = yield* planner.db.select().from(approvals).where(eq(approvals.id, pending.id))
+      assert.isAtMost(expired!.expires, yield* Clock.currentTimeMillis)
+      const status = new Map((yield* runsOf(notes)).map((row) => [row.id, row.status]))
+      assert.strictEqual(status.get(pending.run), "cancelled")
+      // The lookup runs under another link, which still stands.
+      assert.notStrictEqual(status.get(queued.run), "cancelled")
+    })))
+
+  it.effect("withdraw the queued calls of a link the owner switches to ask, and keep those waiting for the owner", () =>
+    inRuntime(Effect.gen(function*() {
+      const [planner, notes] = yield* seedApps(2)
+      const link = yield* grant(planner, notes, "lookup")
+      const owner = planner.actor.id
+      const { run } = yield* call(planner.installation, owner, target(notes, "lookup"), request())
+
+      yield* planner.db.transaction((tx) =>
+        changeLink(planner.installation.id, link.id, { action: "mode", mode: "ask", revision: link.revision }).pipe(
+          asRequest({ ...planner.request, tx })
+        )
+      )
+
+      assert.containsSubset((yield* runsOf(notes))[0], { id: run, status: "cancelled" })
+      assert.isNull(yield* notes.claim)
     })))
 
   it.effect("hold a write on an `ask` link for approval, and not release it on an approval of another input", () =>

@@ -174,6 +174,8 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
   if [ "$1" = recover ]; then
     target=/restore/19/docker
     test ! -e "$target" || { echo "Recovery requires an empty target." >&2; exit 1; }
+    # Remove only what this run creates, so a failed recovery can be retried.
+    trap 'code=$?; if [ "$code" != 0 ]; then rm -rf "$target" recovering; fi; exit "$code"' EXIT
   else
     # The installation lock excludes any live drill. Clean up an interrupted
     # rehearsal only if the durable marker identifies its private directory.
@@ -224,7 +226,7 @@ if [ "$1" = drill ] || [ "$1" = recover ]; then
   pg_verifybackup "$target"
   # No network listener or inherited archive/replication commands during inspection.
   pg_ctl -D "$target" -l /tmp/drill.log -o "-c listen_addresses='' -c archive_mode=off -c shared_buffers=32MB -c max_logical_replication_workers=0 -c autovacuum=off -c shared_preload_libraries='' -k /tmp" -w start
-  trap 'pg_ctl -D "$target" -m fast -w stop || exit 1; if [ "$1" = drill ]; then report false; rm -rf "$sandbox"; rm -f rehearsals/current; fi; exit 1' EXIT
+  trap 'pg_ctl -D "$target" -m fast -w stop || exit 1; if [ "$1" = drill ]; then report false; rm -rf "$sandbox"; rm -f rehearsals/current; else rm -rf "$target" recovering; fi; exit 1' EXIT
   reason=permissions
   restored_inventory cluster
   if [ "$1" = recover ] && [ "${RECOVERY_LOCAL:-}" = 1 ]; then
@@ -250,7 +252,7 @@ SQL
     if [ "${RECOVERY_REMOTE:-}" = 1 ] && [ "${RECOVERY_LOCAL:-}" = 1 ]; then
       rm -rf recovering
     else
-      mkdir restored
+      mkdir -p restored
       mv recovering/recovery restored/
       rmdir recovering
     fi

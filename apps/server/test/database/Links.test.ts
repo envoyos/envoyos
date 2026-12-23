@@ -4,7 +4,7 @@
  */
 import { assert, layer } from "@effect/vitest"
 import type { Installation } from "@envoyos/applications/Registry"
-import { installations } from "@envoyos/applications/Schema"
+import { appLinks, installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import type { Actor } from "@envoyos/identity/Contract"
@@ -48,13 +48,38 @@ const linkedApps = Effect.gen(function*() {
     asActor(actor)(installedBacklinks(journal.installation, "entry", query))
   const sources = (actor?: Actor) => page({ id: "e1" }, actor).pipe(Effect.map(({ items }) => items))
 
-  return { journal, tasks, projectTask, page, sources }
+  // The owner lets Journal search Tasks' entries, which is what lets it read their titles.
+  const searchTasks = Effect.gen(function*() {
+    const db = journal.db
+    const { release, grants } = journal.installation
+    const { capabilities } = release.manifest
+    const manifest = {
+      ...release.manifest,
+      capabilities: { ...capabilities, optional: [...capabilities.optional, "search.query"] },
+      uses: [{ app: tasks.installation.slug, purpose: "Find tasks", required: false, search: ["entry"] }]
+    }
+    yield* db.update(installations).set({ release: { ...release, manifest }, grants: [...grants, "search.query"] })
+      .where(eq(installations.id, journal.installation.id))
+    yield* db.insert(appLinks).values({
+      caller: journal.installation.id,
+      provider: tasks.installation.slug,
+      publisher: tasks.installation.publisher,
+      kind: "search",
+      name: "entry",
+      version: 0,
+      state: "granted",
+      grantedAt: 0
+    })
+  })
+
+  return { journal, tasks, projectTask, page, sources, searchTasks }
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Links", (it) => {
   it.effect("removes a backlink when a newer revision drops the link", () =>
     inRuntime(Effect.gen(function*() {
-      const { tasks, projectTask, sources } = yield* linkedApps
+      const { tasks, projectTask, sources, searchTasks } = yield* linkedApps
+      yield* searchTasks
 
       yield* projectTask(1, ["mention"])
       assert.deepStrictEqual(yield* sources(), [{
@@ -87,6 +112,34 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Links", (it) => {
       assert.lengthOf(yield* sources(), 1)
 
       yield* db.insert(blockedCapabilities).values({ app: tasks.installation.id, capability: "search" })
+      assert.deepStrictEqual(yield* sources(), [])
+    })))
+
+  it.effect("names another app's source without its title unless the owner lets the caller search it", () =>
+    inRuntime(Effect.gen(function*() {
+      const { tasks, projectTask, sources, searchTasks } = yield* linkedApps
+      const source = { app: tasks.installation.slug, kind: "entry", id: "t1" }
+
+      yield* projectTask(1, ["mention"])
+      assert.deepStrictEqual(yield* sources(), [{ source, relation: "mention", title: "" }])
+
+      yield* searchTasks
+      assert.deepStrictEqual(yield* sources(), [{ source, relation: "mention", title: "Call the bank" }])
+    })))
+
+  it.effect("hides another app's links while the apps kill switch blocks either app", () =>
+    inRuntime(Effect.gen(function*() {
+      const db = yield* Database
+      const { journal, tasks, projectTask, sources } = yield* linkedApps
+
+      yield* projectTask(1, ["mention"])
+      const block = (app: string) => db.insert(blockedCapabilities).values({ app, capability: "apps" })
+
+      yield* block(tasks.installation.id)
+      assert.deepStrictEqual(yield* sources(), [])
+      yield* db.delete(blockedCapabilities).where(eq(blockedCapabilities.app, tasks.installation.id))
+
+      yield* block(journal.installation.id)
       assert.deepStrictEqual(yield* sources(), [])
     })))
 

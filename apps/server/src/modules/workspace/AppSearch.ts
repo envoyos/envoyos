@@ -25,10 +25,13 @@ const searchFailure = Failure.declare(WorkspaceFailure.search)
 
 const scope = (app: string, kind: string) => app + "/" + kind
 
-// What the caller may search now: its own kinds and each kind of a granted, current search link. A kind stays
-// searchable only while its installation may index search. The revisions in each entry change with any grant, block
-// or release, so comparing two reads shows whether access changed between them.
-const policy = Effect.fnUntraced(function*(caller: InstallationId) {
+/**
+ * What the caller may search now: its own kinds and each kind of a granted, current search link. A kind stays
+ * searchable only while its installation may index search. The revisions in each entry change with any grant, block
+ * or release, so comparing two reads shows whether access changed between them.
+ * @internal
+ */
+export const policy = Effect.fnUntraced(function*(caller: InstallationId) {
   const tx = yield* CurrentTransaction
 
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, caller))

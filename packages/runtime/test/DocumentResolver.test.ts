@@ -6,7 +6,7 @@ import type { DocumentView } from "@envoyos/sdk/Sharing"
 import { Cause, Clock, ConfigProvider, Data, Effect, Layer, Logger } from "effect"
 import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
-import { createHash, createHmac, randomUUID } from "node:crypto"
+import { createHmac, randomUUID } from "node:crypto"
 
 import { documentResolver } from "../src/DocumentResolver.ts"
 
@@ -14,7 +14,7 @@ class Broken extends Data.TaggedError("Broken") {}
 
 const credential = "c".repeat(43)
 const installation = randomUUID()
-const key = createHash("sha256").update(credential).digest("base64url")
+const key = createHmac("sha256", credential).update("envoyos:proof-key:1").digest("base64url")
 const sign = (scope: string, body: string, secret = key) =>
   createHmac("sha256", secret).update(scope + body).digest("base64url")
 const view = { revision: "a".repeat(64), title: "Note", content: "Hello" }

@@ -7,7 +7,7 @@
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
-import { Context, Effect, Layer, Option, type Redacted, Schema } from "effect"
+import { Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { audit, CurrentActor, RequestContext } from "./Contract.ts"
@@ -67,8 +67,14 @@ export const VaultService = Schema.Literals([
  */
 export type VaultService = typeof VaultService.Type
 
+// The prefix of a value `sealValue` kept without a key ring. A key version never contains a colon. Such a value
+// still opens once a ring is configured: whoever can write it could write any other column too.
+const clear = "clear:"
+
+const opened = (stored: string) => Redacted.make(stored.slice(clear.length))
+
 const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
-  const { current, has, seal, open, fingerprint } = yield* keyRing(source)
+  const { current, has, seal, open, sealValue, openValue, fingerprint } = yield* keyRing(source)
 
   const save = Effect.fn("Credentials.store")(
     function*(service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
@@ -230,6 +236,9 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     replace,
     seal: sealRecord,
     replaceSealed,
+    sealValue,
+    openValue: (purpose: string, subject: string, stored: string) =>
+      stored.startsWith(clear) ? Effect.succeed(opened(stored)) : openValue(purpose, subject, stored),
     fingerprint: (purpose: string, value: string): Effect.Effect<string, VaultError> =>
       Effect.succeed(fingerprint(purpose, value))
   }
@@ -237,7 +246,9 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
 /**
  * Service that encrypts credentials, restricts use by owner, service and purpose, and rotates one record at
- * a time.
+ * a time. `sealValue` and `openValue` keep a secret in another table's column, bound to a purpose and a subject:
+ * rotation does not reseal those, so the ring keeps a key version while any stored value names it. Without a key ring
+ * (`optionalLayer`) `sealValue` keeps the value in the clear, and `openValue` opens such a value with or without one.
  *
  * @stability unstable
  * @category services
@@ -255,6 +266,13 @@ export class Credentials
 
     const unavailable = () => Effect.fail(new VaultError())
 
+    // Without a key ring nothing here is secret from the database: a value is stored in the clear, as exposed as
+    // the column that holds it.
+    const sealValue = (_purpose: string, _subject: string, value: Redacted.Redacted<string>) =>
+      Effect.succeed(clear + Redacted.value(value))
+    const openValue = (_purpose: string, _subject: string, stored: string) =>
+      stored.startsWith(clear) ? Effect.succeed(opened(stored)) : unavailable()
+
     return Layer.succeed(
       Credentials,
       Credentials.of({
@@ -265,6 +283,8 @@ export class Credentials
         replace: unavailable,
         seal: unavailable,
         replaceSealed: unavailable,
+        sealValue,
+        openValue,
         fingerprint: unavailable
       })
     )

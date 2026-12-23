@@ -10,6 +10,7 @@ import { type Installation, listActive } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { RequestContext } from "@envoyos/identity/Contract"
+import type { Credentials } from "@envoyos/identity/Credentials"
 import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import {
   Conflict,
@@ -93,7 +94,7 @@ export const shareRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
   const transact: Transact<
     EffectDrizzleQueryError | SqlError,
-    Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest
+    Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest | Credentials
   > = (work) =>
     shareTransaction(
       apps,

@@ -328,6 +328,7 @@ export const change = Effect.fn("Registry.change")(function*(id: InstallationId,
       if (row.status === "active") return yield* new Conflict()
       patch.status = "removed"
       patch.credential = null
+      patch.proofKey = null
       patch.healthy = false
       patch.grants = []
       break

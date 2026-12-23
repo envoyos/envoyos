@@ -7,6 +7,7 @@
 import { references } from "@envoyos/api/References"
 import { allowsLogin, decideWith, guestGrant } from "@envoyos/applications/Access"
 import { current } from "@envoyos/applications/Links"
+import * as ProofKey from "@envoyos/applications/ProofKey"
 import type { Installation } from "@envoyos/applications/Registry"
 import { displayName, providers } from "@envoyos/applications/Uses"
 import { ReadCache } from "@envoyos/cache/ReadCache"
@@ -137,7 +138,8 @@ const ask = Effect.fnUntraced(
     const at = yield* Clock.currentTimeMillis
     const nonce = randomUUID()
     const raw = JSON.stringify({ viewer, references: references.map(({ kind, id }) => ({ kind, id })), at, nonce })
-    const proof = createHmac("sha256", provider.credential).update("envoyos:resolve:1:" + raw).digest("base64url")
+    const key = yield* ProofKey.open(provider)
+    const proof = createHmac("sha256", key).update("envoyos:resolve:1:" + raw).digest("base64url")
 
     const client = yield* HttpClient.HttpClient
     const response = yield* client.post(provider.origin + "/envoyos/resolve", {
@@ -160,7 +162,7 @@ const ask = Effect.fnUntraced(
     })
 
     const body = Buffer.concat(chunks).toString()
-    const expected = createHmac("sha256", provider.credential).update("envoyos:resolved:1:" + body).digest("base64url")
+    const expected = createHmac("sha256", key).update("envoyos:resolved:1:" + body).digest("base64url")
     if (!timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return yield* new Malformed()
 
     // The reply's paths follow the projection rules, so a path to another origin fails here and the batch with it.

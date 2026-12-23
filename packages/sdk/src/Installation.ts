@@ -114,6 +114,16 @@ export const BrowserSession = Schema.Struct({
 export const decisionDomain = "envoyos:decision:1:"
 
 /**
+ * Derivation of the key that signs Core-to-app proofs: decisions, document requests and reference requests. The key
+ * is HMAC-SHA256 of this string keyed with the installation credential, in base64url. Core keeps it sealed under its
+ * vault and stores only a digest of the credential, so neither the digest nor a database copy signs a proof.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const proofKeyDomain = "envoyos:proof-key:1"
+
+/**
  * What one browser session may do in one installed app right now. `token` is the SHA-256 of the app token in base64url,
  * so the decision binds to one session without carrying it. `operations` lists every declared and granted operation
  * this actor may perform, sorted and unique. `ttl` is in milliseconds and counts from the moment the app receives the
@@ -145,7 +155,7 @@ export const Reply = Schema.Union([
   Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),
   Schema.TaggedStruct("Exchange", { ...binding, token }),
   // `body` is the exact JSON of a `Decision`. `proof` is HMAC-SHA256 over `decisionDomain + body`, keyed with the
-  // SHA-256 of the app credential in base64url. Both sides use the string as sent, so neither canonicalizes JSON.
+  // proof key (`proofKeyDomain`). Both sides use the string as sent, so neither canonicalizes JSON.
   Schema.TaggedStruct("Authorize", {
     ...binding,
     body: Schema.String.check(Schema.isMaxLength(65536)),

@@ -69,7 +69,7 @@ const journal = Effect.gen(function*() {
   const issuerUrl = "https://api.example.org"
   const installation = InstallationId.make(randomUUID())
   const secret = randomBytes(32).toString("base64url")
-  const key = createHash("sha256").update(secret).digest("base64url")
+  const key = createHmac("sha256", secret).update("envoyos:proof-key:1").digest("base64url")
   const state = randomBytes(32).toString("base64url")
   const code = randomBytes(32).toString("base64url")
   const token = randomBytes(32).toString("base64url")
@@ -481,7 +481,7 @@ it.effect("drops cached decisions on a pushed revocation and ends streams whose 
     const issuer = "https://api.example.org"
     const installation = InstallationId.make(randomUUID())
     const secret = randomBytes(32).toString("base64url")
-    const key = createHash("sha256").update(secret).digest("base64url")
+    const key = createHmac("sha256", secret).update("envoyos:proof-key:1").digest("base64url")
     const token = randomBytes(32).toString("base64url")
     const binding = { application: app.id, origin, issuer, installation }
     const grant = { id: InstallationId.make(randomUUID()), workspace: "family", actions: ["entries.read"], revision: 1 }
@@ -595,7 +595,7 @@ it.effect("reports observed timings from a background buffer without waiting for
     const issuer = "https://api.example.org"
     const installation = InstallationId.make(randomUUID())
     const secret = randomBytes(32).toString("base64url")
-    const key = createHash("sha256").update(secret).digest("base64url")
+    const key = createHmac("sha256", secret).update("envoyos:proof-key:1").digest("base64url")
     const token = randomBytes(32).toString("base64url")
     const binding = { application: app.id, origin, issuer, installation }
     const batches: Array<ReadonlyArray<unknown>> = []

@@ -3,6 +3,7 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, layer } from "@effect/vitest"
+import { derive } from "@envoyos/applications/ProofKey"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
@@ -17,12 +18,13 @@ import { retry, submitScheduled } from "@envoyos/workflows/Runs"
 import { history } from "@envoyos/workflows/Schedules"
 import { tick } from "@envoyos/workflows/scheduling/Tick"
 import { eq } from "drizzle-orm"
-import { Clock, Effect, Schema } from "effect"
+import { Clock, Effect, Redacted, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { restore } from "../../src/modules/system/Restore.ts"
 import { jobs } from "../../src/modules/workflows/Jobs.ts"
+import { noVault } from "../fixtures/Installation.ts"
 import { documentRequest, installedWorker, seedNotes } from "../fixtures/InstalledWorker.ts"
 import { inRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -102,7 +104,7 @@ const restorable = Effect.gen(function*() {
     return yield* restore(
       (work) => db.transaction((tx) => inRequest(tx, { kind: "owner", id: account, fresh }, { now: at })(work)),
       input
-    ).pipe(Effect.provide(NodeServices.layer))
+    ).pipe(Effect.provide([NodeServices.layer, noVault]))
   })
   const [before] = yield* db.select().from(installations).where(eq(installations.id, app))
   const receipt = {
@@ -123,7 +125,12 @@ const restorable = Effect.gen(function*() {
     suppressed: 0
   }
   const token = randomUUID()
-  const target = { receipt, digest: before.digest, credential: sha256Base64Url(token) }
+  const target = {
+    receipt,
+    digest: before.digest,
+    credential: sha256Base64Url(token),
+    proofKey: Redacted.value(derive(Redacted.make(token)))
+  }
   const freeze = { ...target, action: "freezeRestore" as const }
 
   const link = ShareId.make(randomUUID())

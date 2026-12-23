@@ -21,7 +21,6 @@ import {
   Metric,
   PubSub,
   Queue,
-  Redacted,
   Schedule,
   Schema,
   type Scope,
@@ -30,6 +29,7 @@ import {
 import { HttpBody, type HttpClientError, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
 
+import { proofKey } from "./CoreProof.ts"
 import { verify } from "./Decision.ts"
 import { installationConfig, issuerClient } from "./Installation.ts"
 import {
@@ -272,7 +272,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     }).pipe(Effect.forever, Effect.forkScoped)
   }
 
-  const key = createHash("sha256").update(Redacted.value(credential)).digest("base64url")
+  const key = proofKey(credential)
   const authorize = Effect.fnUntraced(function*(token: string) {
     const reply = yield* request({ ...binding, _tag: "Authorize", token })
     if (reply._tag !== "Authorize") return yield* new IssuerUnavailable()

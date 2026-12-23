@@ -21,6 +21,7 @@ export function botApp(slug: string): Installation {
     lockedName: null,
     publisher: "test",
     credential: randomUUID(),
+    proofKey: null,
     digest: "test",
     revision: 1,
     restoring: null,

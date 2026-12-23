@@ -39,10 +39,13 @@ export const RestorePlan = Schema.Struct({
   quarantined: Schema.Int
 })
 
+// `credential` is the SHA-256 of the restored app's new credential and `proofKey` the key derived from it
+// (`proofKeyDomain` in `@envoyos/sdk/Installation`), both in base64url. Core keeps only the digest and a sealed key.
 const target = {
   receipt: RestoreReceipt,
   digest: Schema.NonEmptyString,
-  credential: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))
+  credential: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
+  proofKey: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))
 }
 
 /**

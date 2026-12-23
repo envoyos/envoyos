@@ -1,14 +1,15 @@
 /**
- * The proof on a synchronous call from Core into this app: an HMAC of the body under a key derived from the
- * installation credential, with a domain-separated tag per route. Shared by the document and reference routes, and
- * not exported from the package.
+ * The proof on a synchronous call from Core into this app: an HMAC of the body under the proof key derived from the
+ * installation credential, with a domain-separated tag per route. Shared by the document and reference routes and
+ * the decision check, and not exported from the package.
  * @stability unstable
  * @since 0.0.1
  */
+import { proofKeyDomain } from "@envoyos/sdk/Installation"
 import { Effect, Option, Redacted } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { createHash, createHmac, timingSafeEqual } from "node:crypto"
+import { createHmac, timingSafeEqual } from "node:crypto"
 
 import * as RuntimeConfig from "./RuntimeConfig.ts"
 
@@ -24,15 +25,21 @@ export const unavailable = HttpServerResponse.empty({ status: 503, headers })
 export const fresh = (at: number, now: number) => Math.abs(now - at) <= 10000
 
 /**
- * The installation's origin and id, and its HMAC key: the base64url SHA-256 of the credential, which is what Core
- * stores for it.
+ * The key Core signs proofs to this app with: HMAC-SHA256 of `proofKeyDomain` keyed with the credential, in base64url.
+ * Core stores only a digest of the credential and keeps this key sealed, so neither signs for the app.
+ * @internal
+ */
+export const proofKey = (credential: Redacted.Redacted<string>) =>
+  createHmac("sha256", Redacted.value(credential)).update(proofKeyDomain).digest("base64url")
+
+/**
+ * The installation's origin and id, and the proof key.
  * @internal
  */
 export const verifier = Effect.gen(function*() {
   const origin = yield* RuntimeConfig.origin
   const installation = yield* RuntimeConfig.installation
-  const secret = yield* RuntimeConfig.credential
-  const key = createHash("sha256").update(Redacted.value(secret)).digest("base64url")
+  const key = proofKey(yield* RuntimeConfig.credential)
 
   // A request with browser credentials, from another host, too large or signed with another key or tag is refused
   // without logging: anyone can reach the route.

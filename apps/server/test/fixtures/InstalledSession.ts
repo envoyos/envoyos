@@ -140,7 +140,8 @@ export const journalSession = Effect.gen(function*() {
   const authorize = Effect.fnUntraced(function*(token: string) {
     const reply = yield* post({ _tag: "Authorize", token })
     if (reply._tag !== "Authorize") return assert.fail("Expected a signed decision")
-    const expected = createHmac("sha256", sha256Base64Url(journal.token))
+    const key = createHmac("sha256", journal.token).update("envoyos:proof-key:1").digest("base64url")
+    const expected = createHmac("sha256", key)
       .update("envoyos:decision:1:" + reply.body)
       .digest("base64url")
     assert.strictEqual(reply.proof, expected)

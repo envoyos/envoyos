@@ -58,6 +58,7 @@ export const revokeRestoredAccess = Effect.fnUntraced(function*() {
   yield* tx.delete(operations)
   yield* tx.update(installations).set({
     credential: null,
+    proofKey: null,
     healthy: false,
     status: "failed",
     revision: sql`${installations.revision} + 1`

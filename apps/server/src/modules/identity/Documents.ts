@@ -3,12 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as ProofKey from "@envoyos/applications/ProofKey"
 import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
 import { guests } from "@envoyos/identity/access/Schema"
 import { CurrentActor, provideRequest, RequestContext } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { Conflict, Forbidden, Invalid, Malformed, Missing } from "@envoyos/sdk/Errors"
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { DocumentDescriptor, DocumentGrant, DocumentView } from "@envoyos/sdk/Sharing"
@@ -62,7 +64,8 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
     const at = yield* Clock.currentTimeMillis
     const nonce = randomUUID()
     const raw = JSON.stringify({ descriptor, at, nonce })
-    const proof = createHmac("sha256", app.credential).update("envoyos:document:1:" + raw).digest("base64url")
+    const key = yield* ProofKey.open(app)
+    const proof = createHmac("sha256", key).update("envoyos:document:1:" + raw).digest("base64url")
     const client = yield* HttpClient.HttpClient
     const response = yield* client.post(app.origin + "/envoyos/document", {
       headers: { "x-envoyos-proof": proof },
@@ -85,7 +88,7 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
     })
 
     const body = Buffer.concat(chunks).toString()
-    const expected = createHmac("sha256", app.credential).update("envoyos:view:1:" + body).digest("base64url")
+    const expected = createHmac("sha256", key).update("envoyos:view:1:" + body).digest("base64url")
     if (!timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return undefined
     const result = yield* reply(body)
     const { view } = result
@@ -192,11 +195,11 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
   // Each transaction reads the installation again, so a new release during the document read refuses the share. The
   // read itself runs between the transactions, after the installed request commits.
   type Refusal = Conflict | Missing | EffectDrizzleQueryError | SqlError
-  const transact: Transact<Refusal, Database | HttpClient.HttpClient> = (work) =>
+  const transact: Transact<Refusal, Database | HttpClient.HttpClient | Credentials> = (work) =>
     Effect.flatMap(
-      // The core `Resolve` contract carries no services, so the runtime's client travels with the resolver.
-      Effect.all([Database, HttpClient.HttpClient]),
-      ([db, client]) =>
+      // The core `Resolve` contract carries no services, so the runtime's client and vault travel with the resolver.
+      Effect.all([Database, HttpClient.HttpClient, Credentials]),
+      ([db, client, credentials]) =>
         db.transaction((tx) =>
           Effect.gen(function*() {
             const current = yield* active(app.id)
@@ -205,7 +208,10 @@ export const documentOperation = Effect.fn("Sharing.documents")(function*(
             return yield* work(
               (_app, _id, _actions, _type, _live, descriptor) =>
                 descriptor
-                  ? resolveDocument(app, descriptor).pipe(Effect.provideService(HttpClient.HttpClient, client))
+                  ? resolveDocument(app, descriptor).pipe(
+                    Effect.provideService(HttpClient.HttpClient, client),
+                    Effect.provideService(Credentials, credentials)
+                  )
                   : Effect.succeed(undefined)
             )
           }).pipe(

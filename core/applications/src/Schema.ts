@@ -40,7 +40,11 @@ export const installations = core.table("installations", {
   release: jsonb().$type<Release>().notNull(),
   name: text(),
   lockedName: text("locked_name"),
+  // The SHA-256 of the app credential, which authenticates the app to Core.
   credential: text(),
+  // The key Core signs its proofs to the app with, sealed under the vault (`Credentials.sealValue`). Derived from the
+  // credential at enrollment, so the digest above cannot sign.
+  proofKey: text("proof_key"),
   revision: integer().notNull(),
   status: text({ enum: installationStatuses }).notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
@@ -75,7 +79,8 @@ export const operations = core.table("installation_operations", {
   links: jsonb().$type<ReadonlyArray<Link>>().notNull().default([]),
   confirmations: jsonb().$type<ReadonlyArray<string>>().notNull().default([]),
   token: text().notNull(),
-  credential: text()
+  credential: text(),
+  proofKey: text("proof_key")
 })
 
 /**

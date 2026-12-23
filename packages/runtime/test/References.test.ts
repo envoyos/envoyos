@@ -11,7 +11,9 @@ import { createHash, createHmac, randomUUID } from "node:crypto"
 import { resolver } from "../src/References.ts"
 
 const credential = "c".repeat(43)
-const key = createHash("sha256").update(credential).digest("base64url")
+// HMAC-SHA256 of "envoyos:proof-key:1" keyed with the credential. Every deployed app derives this key, so it is
+// frozen: a change here needs a new tag on every route.
+const key = "PrB3i-xEF1YrAyAy-Dcb5rBsd8IPQPIwMujnRv22ukE"
 const sign = (scope: string, body: string, secret = key) =>
   createHmac("sha256", secret).update(scope + body).digest("base64url")
 
@@ -80,6 +82,10 @@ describe("resolver", () => {
       const raw = JSON.stringify(query())
       const cases = [
         ["a proof from another key", post(raw, sign("envoyos:resolve:1:", raw, "other"))],
+        [
+          "a proof keyed with the credential digest Core stores",
+          post(raw, sign("envoyos:resolve:1:", raw, createHash("sha256").update(credential).digest("base64url")))
+        ],
         ["a proof for the document route", post(raw, sign("envoyos:document:1:", raw))],
         ["a body changed after signing", post(raw + " ", sign("envoyos:resolve:1:", raw))],
         ["a batch older than ten seconds", post(JSON.stringify(query({ at: now - 11000 })))],

@@ -20,11 +20,12 @@ import { randomUUID } from "node:crypto"
 
 import { installedReferences } from "../../src/modules/identity/References.ts"
 import { deployment, signer } from "../fixtures/Deployment.ts"
+import { noVault } from "../fixtures/Installation.ts"
 import { inRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
+  Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, Layer.merge(runtime, noVault)))
 
 const database = { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
 

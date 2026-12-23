@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8f6f12e2-11bc-4a9d-86ae-e1b3774c9c42",
+  "prevIds": [
+    "943fd1e4-283c-4b46-9289-bc871d3d71e4"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "installations",
+        "proof_key"
+      ],
+      "writes": [
+        "s|col|core.installations.proof_key",
+        "n|col|core.installations.proof_key",
+        "e|col|core.installations.proof_key"
+      ],
+      "reads": [
+        "n|tbl|core.installations",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "installation_operations",
+        "proof_key"
+      ],
+      "writes": [
+        "s|col|core.installation_operations.proof_key",
+        "n|col|core.installation_operations.proof_key",
+        "e|col|core.installation_operations.proof_key"
+      ],
+      "reads": [
+        "n|tbl|core.installation_operations",
+        "n|sch|core"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "installations",
+        "name": "proof_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "installation_operations",
+        "name": "proof_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

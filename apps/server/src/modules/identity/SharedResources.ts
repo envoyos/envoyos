@@ -8,6 +8,7 @@
 import type { Installation } from "@envoyos/applications/Registry"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { RequestContext } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
 import type { ShareResource } from "@envoyos/protocol/Sharing"
 import type { DocumentDescriptor } from "@envoyos/sdk/Sharing"
 import { Effect } from "effect"
@@ -29,8 +30,9 @@ export const sharedResource = Effect.fnUntraced(function*(installed: ReadonlyArr
   const tx = yield* CurrentTransaction
   const { now, apps } = yield* RequestContext
 
-  // The core `Resolve` contract carries no services, so the runtime's client travels with the resolver.
+  // The core `Resolve` contract carries no services, so the runtime's client and vault travel with the resolver.
   const client = yield* HttpClient.HttpClient
+  const credentials = yield* Credentials
 
   return Effect.fnUntraced(function*(
     app: string,
@@ -42,7 +44,8 @@ export const sharedResource = Effect.fnUntraced(function*(installed: ReadonlyArr
   ) {
     if (descriptor) {
       return yield* resolveDocument(installed.find((item) => item.id === app), descriptor).pipe(
-        Effect.provideService(HttpClient.HttpClient, client)
+        Effect.provideService(HttpClient.HttpClient, client),
+        Effect.provideService(Credentials, credentials)
       )
     }
     if (type !== "text") return yield* resourceVersion(tx, app, id, type, now, live)

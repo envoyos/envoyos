@@ -11,10 +11,11 @@ import { Link } from "@envoyos/protocol/Agent"
 import { Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { applicationId, displayName, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { forget, grant } from "./Links.ts"
+import * as ProofKey from "./ProofKey.ts"
 import { change, Conflict, type Installation, record, validGrants, visible } from "./Registry.ts"
 import { fingerprint, reservedNames, SignedRelease, verify } from "./Release.ts"
 import { history, installations, operations } from "./Schema.ts"
@@ -154,7 +155,7 @@ const propose = Effect.fn("Deployment.plan")(
       if (pending.hash !== hash) return yield* new Conflict({ reason: "Changed" })
       if (pending.token !== token) {
         if (pending.step > 1) return yield* new Conflict({ reason: "Changed" })
-        yield* tx.update(operations).set({ token, credential: null }).where(
+        yield* tx.update(operations).set({ token, credential: null, proofKey: null }).where(
           eq(operations.operation, pending.operation)
         )
       }
@@ -330,7 +331,8 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     if (sha256Base64Url(input.token) !== pending.token) return yield* new Unauthorized()
 
     const credential = opaqueToken()
-    yield* tx.update(operations).set({ credential: sha256Base64Url(credential) }).where(where)
+    const proofKey = yield* ProofKey.seal(pending.installation, ProofKey.derive(Redacted.make(credential)))
+    yield* tx.update(operations).set({ credential: sha256Base64Url(credential), proofKey }).where(where)
     yield* record(row, "enroll", row.revision)
 
     return { credential }
@@ -370,6 +372,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     {
       revision: row.revision + 1,
       credential: pending.credential,
+      proofKey: pending.proofKey,
       release: pending.release,
       digest: pending.digest,
       origin: pending.origin,

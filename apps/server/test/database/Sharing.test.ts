@@ -27,7 +27,7 @@ import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { documentOperation, resolveDocument } from "../../src/modules/identity/Documents.ts"
 import { domain } from "../fixtures/Applications.ts"
-import { installedContext } from "../fixtures/Installation.ts"
+import { installedContext, noVault, proofKeyFor } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { identityEndpoints } from "./IdentityEndpoints.ts"
@@ -289,7 +289,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
       yield* Effect.gen(function*() {
         const { db, installation, request } = yield* installedContext
         const credential = randomUUID()
-        const app = { ...installation, credential: sha256Base64Url(credential), grants: ["sharing.documents"] }
+        const app = {
+          ...installation,
+          credential: sha256Base64Url(credential),
+          proofKey: yield* proofKeyFor(installation.id, credential),
+          grants: ["sharing.documents"]
+        }
         const now = yield* Clock.currentTimeMillis
         const id = randomUUID()
         const view = (content: string, images?: ReadonlyArray<string>) => ({
@@ -358,7 +363,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
             db.transaction((tx) =>
               work((_app, _id, _actions, _type, _live, descriptor) =>
                 descriptor
-                  ? resolveDocument(app, descriptor).pipe(Effect.provide(FetchHttpClient.layer))
+                  ? resolveDocument(app, descriptor).pipe(
+                    Effect.provide([FetchHttpClient.layer, noVault]),
+                    Effect.orDie
+                  )
                   : Effect.succeed(undefined)
               ).pipe(asRequest({ ...request, now, tx, installed, actor: undefined }))
             )
@@ -466,6 +474,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const [expired] = yield* db.select().from(shares).where(eq(shares.id, pinned.id))
         assert.isNull(expired.snapshot)
         assert.isEmpty(yield* db.select().from(shareUploads).where(eq(shareUploads.shareId, live.id)))
-      }).pipe(Effect.provide(runtime), Effect.scoped, TestClock.withLive)
+      }).pipe(Effect.provide(Layer.merge(runtime, noVault)), Effect.scoped, TestClock.withLive)
     }))
 })

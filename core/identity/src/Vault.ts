@@ -154,6 +154,7 @@ export const derivedKey = Effect.fnUntraced(function*(info: string) {
  * with the key the record names. The record's owner, service, ID, purpose and key version are bound as associated
  * data, so a ciphertext moved to another record fails to open. `fingerprint` is a keyed HMAC-SHA256 of a value for
  * one purpose, for columns that must match a secret without revealing it. It changes when the current key rotates.
+ * `sealValue` and `openValue` keep a secret in a column outside the vault table, bound to a purpose and a subject.
  *
  * @internal
  */
@@ -207,5 +208,40 @@ export const keyRing = Effect.fnUntraced(function*(source: Redacted.Redacted<str
     return createHmac("sha256", Buffer.from(derived)).update(value).digest("base64url")
   }
 
-  return { current, has: (version: string) => material.has(version), seal, open, fingerprint }
+  // A value Core keeps in its own tables: `<version>.<base64url>`, bound to its purpose and subject and openable for as
+  // long as the ring holds that version. Key versions match `[a-z0-9_-]`, so the first dot ends the version.
+  const bound = (purpose: string, subject: string, version: string) =>
+    Buffer.from(JSON.stringify(["envoyos/vault/bound", purpose, subject, version]))
+
+  const sealValue = (purpose: string, subject: string, value: Redacted.Redacted<string>) =>
+    Effect.try({
+      try: () =>
+        current + "." +
+        sealBytes(Redacted.value(currentKey), Redacted.value(value), bound(purpose, subject, current))
+          .toString("base64url"),
+      catch: (cause) => new VaultError({ cause })
+    })
+
+  const openValue = Effect.fnUntraced(function*(purpose: string, subject: string, stored: string) {
+    const dot = stored.indexOf(".")
+    const version = stored.slice(0, dot)
+    const key = dot > 0 ? material.get(version) : undefined
+
+    if (!key) return yield* new VaultError()
+
+    return yield* Effect.try({
+      try: () =>
+        Redacted.make(
+          openSealed(
+            Redacted.value(key),
+            Buffer.from(stored.slice(dot + 1), "base64url"),
+            bound(purpose, subject, version)
+          )
+            .toString("utf8")
+        ),
+      catch: (cause) => new VaultError({ cause })
+    })
+  })
+
+  return { current, has: (version: string) => material.has(version), seal, open, sealValue, openValue, fingerprint }
 })

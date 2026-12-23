@@ -4,10 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { derive } from "@envoyos/applications/ProofKey"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { type PointRequest, restoreActive, RestoreReceipt } from "@envoyos/protocol/AppPoints"
-import { Clock, Effect, FileSystem, Schema } from "effect"
+import { Clock, Effect, FileSystem, Redacted, Schema } from "effect"
 
 import { attach, checkOrigin, type Deployment, migrate, migrationSlot, render, runCompose } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
@@ -126,7 +127,12 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*<E>(
     state = next
     yield* progress(receipt)
   })
-  const target = () => ({ receipt: state.receipt, digest, credential: sha256Base64Url(token) })
+  const target = () => ({
+    receipt: state.receipt,
+    digest,
+    credential: sha256Base64Url(token),
+    proofKey: Redacted.value(derive(Redacted.make(token)))
+  })
   const seal = Effect.fnUntraced(function*(result: unknown) {
     const receipt = yield* Schema.decodeUnknownEffect(RestoreReceipt)(result)
     if (

@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as ProofKey from "@envoyos/applications/ProofKey"
 import { Conflict, type Installation, record } from "@envoyos/applications/Registry"
 import { installations, operations } from "@envoyos/applications/Schema"
 import { CurrentTransaction, type Database } from "@envoyos/database/Database"
@@ -20,7 +21,7 @@ import { freeze, reconcile } from "@envoyos/workflows/Restore"
 import { runs } from "@envoyos/workflows/Schema"
 import { and, eq, inArray, isNull } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Effect, Schema } from "effect"
+import { Effect, Redacted, Schema } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
 import { isDeepStrictEqual } from "node:util"
 
@@ -137,7 +138,8 @@ const review = (
   } satisfies typeof RestorePlan.Type
 }
 
-const decide = Effect.fnUntraced(function*(input: Command) {
+// `proofKey` is the restored credential's proof key, sealed before the transaction.
+const decide = Effect.fnUntraced(function*(input: Command, proofKey: string) {
   const actor = yield* CurrentActor
   const { origin } = yield* RequestContext
 
@@ -169,8 +171,13 @@ const decide = Effect.fnUntraced(function*(input: Command) {
     if (update) return yield* new Conflict()
 
     if (!app.restoring) {
-      yield* tx.update(installations).set({ restoring: ticket, healthy: false, credential, restoreReceipt: receipt })
-        .where(where)
+      yield* tx.update(installations).set({
+        restoring: ticket,
+        healthy: false,
+        credential,
+        proofKey,
+        restoreReceipt: receipt
+      }).where(where)
       // A restored app can reuse record IDs. Never reopen links from the prior generation.
       yield* tx.update(shares).set({ revokedAt: now, snapshot: null, tokenDigest: null, passwordHash: null })
         .where(and(eq(shares.app, id), isNull(shares.revokedAt)))
@@ -216,7 +223,8 @@ const decide = Effect.fnUntraced(function*(input: Command) {
  */
 export const restore = Effect.fn("Applications.restore")(
   function*(transact: Transact, input: Command) {
-    const decided = yield* transact(decide(input))
+    const proofKey = yield* ProofKey.seal(input.receipt.id, Redacted.make(input.proofKey))
+    const decided = yield* transact(decide(input, proofKey))
     if (input.action !== "reviewRestore" || !("_tag" in decided) || decided._tag !== "Review") return decided
 
     const missing = yield* missingFiles(decided.reads.ids, decided.reads.objects)

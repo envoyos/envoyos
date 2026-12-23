@@ -230,6 +230,12 @@ export declare const Unsupported: Schema.TaggedStruct<"Unsupported", {
 export declare const decisionDomain = "envoyos:decision:1:";
 ```
 
+## const proofKeyDomain (unstable)
+
+```ts
+export declare const proofKeyDomain = "envoyos:proof-key:1";
+```
+
 ## const protocol (unstable)
 
 ```ts

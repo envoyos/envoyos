@@ -1,12 +1,15 @@
 /**
  * Seeds one installed app per test case, so a failure in one case never hides another.
  */
+import * as ProofKey from "@envoyos/applications/ProofKey"
 import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { Clock, Effect, type Schema } from "effect"
+import { Clock, Effect, FileSystem, Layer, Redacted, type Schema } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
@@ -41,6 +44,13 @@ const storageGrants = [
   "storage.processing.run"
 ]
 
+/** The vault the test servers run with: none is configured, so sealed values stay in the clear. */
+export const noVault = Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
+
+/** The sealed proof key of an installation whose credential is `credential`, as enrollment stores it. */
+export const proofKeyFor = (installation: string, credential: string) =>
+  ProofKey.seal(installation, ProofKey.derive(Redacted.make(credential))).pipe(Effect.provide(noVault))
+
 /**
  * Inserts an active installation for the workspace owner and returns its row, the owner, the app's bearer token and
  * a request context at the test clock's time. `prepare` and `invoke` call installed storage as that app.
@@ -63,6 +73,7 @@ export const seedInstallation = Effect.fnUntraced(function*(seed: Seed = {}) {
     lockedName: null,
     publisher: seed.publisher ?? "test",
     credential: sha256Base64Url(token),
+    proofKey: yield* proofKeyFor(id, token),
     digest: "test",
     revision: 1,
     restoring: null,

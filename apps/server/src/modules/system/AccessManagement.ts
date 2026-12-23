@@ -95,7 +95,7 @@ export const accessManagementRoutes = (config: ServerConfig) => {
   // Share creation hashes a passphrase between two of these transactions.
   const shareTransact: Transact<
     EffectDrizzleQueryError | SqlError,
-    SessionActor | Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest
+    SessionActor | Database | HttpClient.HttpClient | HttpServerRequest.HttpServerRequest | Credentials
   > = (work) =>
     transact(
       apps,

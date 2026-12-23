@@ -5,6 +5,7 @@
  */
 import { Exchange, Reply } from "@envoyos/api/Installed"
 import { decide, decideWith, guestGrant, touch } from "@envoyos/applications/Access"
+import * as ProofKey from "@envoyos/applications/ProofKey"
 import { record, requireCredential, visible } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
@@ -234,7 +235,10 @@ const authorize = Effect.fnUntraced(
         ttl
       })
 
-      return { ...binding, _tag: request._tag, ...sign(client.credential, decision) }
+      // Every enrollment seals a proof key, so one that is missing or does not open is a server fault.
+      const signing = yield* ProofKey.open(client).pipe(Effect.orDie)
+
+      return { ...binding, _tag: request._tag, ...sign(signing, decision) }
     }
 
     if (request._tag === "Discover") {

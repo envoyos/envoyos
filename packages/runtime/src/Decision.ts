@@ -19,7 +19,7 @@ interface Binding {
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Decision), { onExcessProperty: "error" })
 
 /**
- * Accepts a decision only when its proof verifies with `key`, the SHA-256 of the app credential in base64url, and when
+ * Accepts a decision only when its proof verifies with `key`, the proof key from `CoreProof.proofKey`, and when
  * it names this installation and the token whose digest is `token`. Anything else fails with `IssuerUnavailable`, so a
  * rewritten or misdirected reply fails closed.
  * @internal

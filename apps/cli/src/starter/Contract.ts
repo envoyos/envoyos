@@ -223,7 +223,17 @@ const read = Effect.fnUntraced(function*(from: string) {
     if (!from.startsWith("https://")) return yield* new CliUsage({ message: "Download releases over HTTPS." })
 
     const unavailable = () => new CliUnavailable({ message: "Cannot download " + from + ".", url: from })
-    const response = yield* HttpClient.get(from).pipe(Effect.timeout("15 seconds"), Effect.mapError(unavailable))
+    // GitHub answers a release asset with a redirect to its storage host. Every hop stays on HTTPS, and the release
+    // signature is verified after the download anyway.
+    const client = HttpClient.followRedirects(
+      HttpClient.transform(
+        yield* HttpClient.HttpClient,
+        (response, request) =>
+          Effect.andThen(request.url.startsWith("https://") ? Effect.void : Effect.fail(unavailable()), response)
+      ),
+      5
+    )
+    const response = yield* client.get(from).pipe(Effect.timeout("15 seconds"), Effect.mapError(unavailable))
     if (response.status !== 200) return yield* unavailable()
 
     return yield* response.text.pipe(Effect.timeout("15 seconds"), Effect.mapError(unavailable))

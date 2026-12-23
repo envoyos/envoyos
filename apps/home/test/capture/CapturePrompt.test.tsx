@@ -2,15 +2,28 @@
 /**
  * Tests that quick capture keeps the owner's text through a failed send and retries under the same key.
  */
-import { assert, it } from "@effect/vitest"
+import { afterAll, assert, beforeAll, it } from "@effect/vitest"
 import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
 import { CapturePrompt } from "../../src/features/capture/components/CapturePrompt.tsx"
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
-// The error summary animates its height, and happy-dom rejects a cancelled Web Animation. Reduced motion skips it.
-Reflect.get(window, "happyDOM").settings.device.prefersReducedMotion = "reduce"
+// The error summary animates its height, and happy-dom rejects a cancelled Web Animation's `finished` promise, which the
+// animation library leaves unhandled. Reduced motion does not help once an earlier file in the worker has read the
+// preference, so the cancelled promise is marked handled for this file only.
+const cancel = Animation.prototype.cancel
+
+beforeAll(() => {
+  Animation.prototype.cancel = function(this: Animation) {
+    this.finished.catch(() => undefined)
+    cancel.call(this)
+  }
+})
+
+afterAll(() => {
+  Animation.prototype.cancel = cancel
+})
 
 const type = (field: HTMLTextAreaElement, text: string) => {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text)

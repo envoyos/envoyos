@@ -12,7 +12,7 @@ import type * as Testing from "@envoyos/preview/Testing"
 import { pendingDomain } from "@envoyos/protocol/Domains"
 import { configurationPlan } from "@envoyos/protocol/HostProviders"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
-import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
@@ -22,13 +22,10 @@ import { changeApp, changeAppLink, submitHostRequest } from "../actions/platform
 import { previewId } from "../ids.ts"
 import { shownLink, withDeliveries } from "../world/links.ts"
 import type { World } from "../world/World.ts"
+import { requireFresh } from "./session.ts"
 import { written } from "./written.ts"
 
 const world = Store.read<World>()
-
-const freshSignIn = Effect.gen(function*() {
-  if ((yield* world).platform.faults.freshSignIn) return yield* new FreshSignInRequired({})
-})
 
 const auditFor = (world: World, id: string | undefined) =>
   (id && world.platform.audits[id]) || { retentionDays: 90, events: [] }
@@ -63,13 +60,13 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
   handlers.handleAll({
     // Domain A: platform, settings and overview
     kitDownload: Effect.fnUntraced(function*() {
-      yield* freshSignIn
+      yield* requireFresh
       if (!(yield* world).platform.host?.kit) return yield* new Conflict({})
 
       return exported("the recovery kit")
     }),
     download: Effect.fnUntraced(function*({ params }) {
-      yield* freshSignIn
+      yield* requireFresh
       const app = (yield* world).platform.host?.managed.find((item) => item.id === params.id)
       if (!app || app.exportUntil <= (yield* world).now) return yield* new Conflict({})
 
@@ -91,7 +88,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       return plan
     }),
     submit: Effect.fnUntraced(function*({ payload }) {
-      yield* freshSignIn
+      yield* requireFresh
       const host = (yield* world).platform.host
       if (!host) return yield* new Conflict({})
 
@@ -119,7 +116,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
     }),
     list: () => Effect.map(world, installationsFixtures.installations.list),
     change: Effect.fnUntraced(function*({ params, payload }) {
-      if (payload.action !== "disable" && payload.action !== "reset" && payload.action !== "rename") yield* freshSignIn
+      if (payload.action !== "disable" && payload.action !== "reset" && payload.action !== "rename") yield* requireFresh
       const next = yield* Store.act(changeApp, params.id, payload)
 
       return yield* written(next.platform.installed.find((app) => app.id === params.id))
@@ -144,7 +141,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
     }),
     changeAppLink: Effect.fnUntraced(function*({ params, payload }) {
       // Confirming and switching to allow widen access, so they need a recent sign-in.
-      if (payload.action === "confirm" || (payload.action === "mode" && payload.mode === "allow")) yield* freshSignIn
+      if (payload.action === "confirm" || (payload.action === "mode" && payload.mode === "allow")) yield* requireFresh
       const next = yield* Store.act(changeAppLink, params.id, params.link, payload)
       const link = next.platform.links.find((row) => row.id === params.link)
 

@@ -1,13 +1,14 @@
 /**
- * Who the simulated server sees signed in: the panel's session. `owner` passes every check, `guest` passes
- * `MemberSession` and fails `OwnerSession` with `Forbidden`, and `signedOut` and `expired` fail both with
- * `Unauthorized`, which ends the Console session the way a live 401 does.
+ * Who the simulated server sees signed in: the panel's session. `owner` passes every check, and `ownerStale` is the
+ * owner whose sign-in is no longer recent, so `FreshSignIn` and the writes that check it fail `FreshSignInRequired`.
+ * `guest` passes `MemberSession` and fails `OwnerSession` with `Forbidden`, and `signedOut` and `expired` fail both
+ * with `Unauthorized`, which ends the Console session the way a live 401 does.
  * @stability unstable
  * @since 0.0.1
  */
 import { FreshSignIn, MemberSession, OwnerSession, SessionActor } from "@envoyos/api/Security"
 import * as Store from "@envoyos/preview/Store"
-import { Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
 import { OwnerId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, SubscriptionRef } from "effect"
 
@@ -21,6 +22,7 @@ import type { World } from "../world/World.ts"
  */
 export const sessions = [
   { value: "owner", label: "Owner" },
+  { value: "ownerStale", label: "Owner, verify again" },
   { value: "guest", label: "Guest" },
   { value: "signedOut", label: "Signed out" },
   { value: "expired", label: "Session expired" }
@@ -41,8 +43,8 @@ const actorOf = Effect.fnUntraced(function*(store: Store.Store["Service"]) {
   const { session } = yield* SubscriptionRef.get(store.settings)
   const { cast } = (yield* SubscriptionRef.get(store.state)).world as World
 
-  if (session === "owner") {
-    return { id: OwnerId.make(cast.owner.id), kind: "owner" as const, fresh: true, csrf: "preview" }
+  if (session === "owner" || session === "ownerStale") {
+    return { id: OwnerId.make(cast.owner.id), kind: "owner" as const, fresh: session === "owner", csrf: "preview" }
   }
   if (session === "guest") {
     const id = PrincipalId.make(cast.access.guests[0]?.id ?? visitor)
@@ -50,6 +52,17 @@ const actorOf = Effect.fnUntraced(function*(store: Store.Store["Service"]) {
   }
 
   return yield* new Unauthorized()
+})
+
+/**
+ * Fail `FreshSignInRequired` unless the owner signed in recently. `FreshSignIn` runs it, and so do the handlers whose
+ * production check depends on the request, such as an installation change that only renames.
+ * @stability unstable
+ * @category middleware
+ * @since 0.0.1
+ */
+export const requireFresh = Effect.gen(function*() {
+  if (!(yield* SessionActor).fresh) return yield* new FreshSignInRequired({})
 })
 
 /**
@@ -78,5 +91,5 @@ export const sessionLayer = Layer.mergeAll(
         Effect.flatMap(actorOf(store), (signedIn) => Effect.provideService(httpEffect, SessionActor, signedIn))
     )
   ),
-  Layer.succeed(FreshSignIn, (httpEffect) => httpEffect)
+  Layer.succeed(FreshSignIn, (httpEffect) => Effect.andThen(requireFresh, httpEffect))
 )

@@ -9,7 +9,7 @@ import type { notifications } from "@envoyos/api/Notifications"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -19,13 +19,9 @@ import { previewId } from "../ids.ts"
 import { deliveryHistoryOf, inboxOf } from "../world/activity.ts"
 import type { World } from "../world/World.ts"
 import { cursorPage } from "./cursorPage.ts"
+import { requireFresh } from "./session.ts"
 
 const world = Store.read<World>()
-
-// Changing a delivery target needs a recent sign-in, which the panel can withdraw.
-const freshSignIn = Effect.gen(function*() {
-  if ((yield* world).platform.faults.freshSignIn) return yield* new FreshSignInRequired({})
-})
 
 /**
  * What each simulated read of `notifications` serves, built from the world.
@@ -82,7 +78,7 @@ export const notificationsGroup = HttpApiBuilder.group(EnvoyosApi, "notification
       return { url: "https://t.me/envoyos_preview_bot?start=preview", expires: now + 600_000 }
     }),
     register: Effect.fnUntraced(function*({ payload }) {
-      yield* freshSignIn
+      yield* requireFresh
       const { channels } = (yield* world).settings
 
       // The server keys a channel by its destination. Preview keeps no addresses, so the kind and label stand in.
@@ -96,13 +92,13 @@ export const notificationsGroup = HttpApiBuilder.group(EnvoyosApi, "notification
       return { id, verification: "accepted" }
     }),
     verify: Effect.fnUntraced(function*({ params }) {
-      yield* freshSignIn
+      yield* requireFresh
       const next = yield* Store.act(verifyChannel, params.id)
 
       return { verified: next.settings.channels.find((channel) => channel.id === params.id)?.verified !== null }
     }),
     disable: Effect.fnUntraced(function*({ params }) {
-      yield* freshSignIn
+      yield* requireFresh
       yield* Store.act(disableChannel, params.id)
 
       return { id: params.id }

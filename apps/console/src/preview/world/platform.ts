@@ -44,8 +44,6 @@ export interface PlatformFaults {
   readonly install: boolean
   /** App and platform updates fail their health checks. */
   readonly update: boolean
-  /** Writes that need a recent sign-in answer `FreshSignInRequired`. */
-  readonly freshSignIn: boolean
 }
 
 /**
@@ -411,7 +409,7 @@ export const platform = (cast: Cast, now: number): PlatformSlice => {
       }))
     ],
     services: servicesOf(cast, now),
-    faults: { install: false, update: false, freshSignIn: false },
+    faults: { install: false, update: false },
     settings: []
   }
 }

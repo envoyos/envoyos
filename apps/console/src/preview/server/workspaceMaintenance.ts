@@ -9,7 +9,6 @@ import type { workspaceMaintenance } from "@envoyos/api/Workspace"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -17,6 +16,7 @@ import { activateModel, addModel, changeRetention, rebuildSearch, retryModel, se
 import { blockCapability, pauseSchedule } from "../actions/platform.ts"
 import { changeRelease } from "../actions/release.ts"
 import type { World } from "../world/World.ts"
+import { requireFresh } from "./session.ts"
 import { written } from "./written.ts"
 
 const world = Store.read<World>()
@@ -66,7 +66,8 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       // Domain A: platform, settings and overview
       installation: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.installation),
       requestChange: Effect.fnUntraced(function*({ payload }) {
-        if ((yield* world).platform.faults.freshSignIn) return yield* new FreshSignInRequired({})
+        // As production: check and cancel never move the running release, so they need no recent sign-in.
+        if (payload.action !== "check" && payload.action !== "cancel") yield* requireFresh
 
         return yield* written((yield* Store.act(changeRelease, payload)).platform.installation)
       }),

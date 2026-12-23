@@ -70,8 +70,7 @@ const domainStages: ReadonlyArray<ChoiceOption<DomainStage | "none">> = [
 
 const faults: ReadonlyArray<readonly [keyof PlatformFaults, string]> = [
   ["install", "Installs fail"],
-  ["update", "Updates fail"],
-  ["freshSignIn", "Writes need a fresh sign-in"]
+  ["update", "Updates fail"]
 ]
 
 const onOff: ReadonlyArray<ChoiceOption<"off" | "on">> = [{ value: "off", label: "Off" }, { value: "on", label: "On" }]

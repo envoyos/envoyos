@@ -3,7 +3,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
-import { beginCeremony, finishCeremony } from "@envoyos/identity/passkeys/index"
+import { beginCeremony, finishCeremony, spendChallenge } from "@envoyos/identity/passkeys/index"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, passwordSlots, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
@@ -76,7 +76,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const begin = (input: unknown, actor?: Actor) =>
         db.transaction((tx) => beginCeremony(input).pipe(asRequest(call(tx, actor))))
       const finish = (input: unknown, actor?: Actor) =>
-        db.transaction((tx) => finishCeremony(input).pipe(asRequest(call(tx, actor))))
+        db.transaction((tx) => spendChallenge(input).pipe(asRequest(call(tx, actor)))).pipe(
+          Effect.flatMap((spent) => db.transaction((tx) => finishCeremony(spent).pipe(asRequest(call(tx, actor)))))
+        )
 
       yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* reopenSetup
@@ -115,6 +117,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const add = { mode: "add" }
       yield* begin(add).pipe(expectFailure({ _tag: "Unauthorized" }))
       const first = yield* begin(add, login).pipe(Effect.flatMap(challenge))
+      // A response that fails verification spends the challenge, so it cannot be retried.
+      const retried = yield* begin(add, login).pipe(Effect.flatMap(challenge))
+      yield* finish(enrollment(0, retried.result.challenge, "https://elsewhere.test"), login).pipe(Effect.result)
+      yield* finish(enrollment(0, retried.result.challenge, origin), login).pipe(
+        expectFailure({ _tag: "Unauthorized" })
+      )
       yield* finish(enrollment(0, first.result.challenge, origin), login)
       assert.lengthOf(yield* db.select().from(credentials), 1)
 

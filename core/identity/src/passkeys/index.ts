@@ -72,27 +72,63 @@ const begin = Effect.fnUntraced(function*(input: unknown, expect: Actor["kind"] 
   return { result: { challenge: options.challenge, options } }
 })
 
+/**
+ * A finished ceremony whose challenge is spent, ready for `finishCeremony`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface SpentChallenge {
+  readonly challenge: string
+  readonly credential: typeof Finish.Type["credential"]
+  readonly mode: typeof Begin.fields.mode.Type
+  readonly subject: string | null
+  readonly proof: string | null
+}
+
+/**
+ * Spends the challenge of a finished ceremony. Commit this before `finishCeremony`, so a response that fails
+ * verification cannot retry the same challenge. Fails with `Invalid` for a malformed request and `Unauthorized` for
+ * an unknown or expired challenge.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
+export const spendChallenge = Effect.fn("Passkeys.spendChallenge")(function*(input: unknown) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const { challenge, credential } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
+    Effect.mapError(() => new Invalid())
+  )
+
+  const [pending] = yield* tx.delete(challenges).where(and(
+    eq(challenges.challenge, sha256Base64Url(challenge)),
+    gt(challenges.expiresAt, now)
+  )).returning()
+
+  if (!pending || !Schema.is(Begin.fields.mode)(pending.mode)) return yield* new Unauthorized()
+  const spent: SpentChallenge = {
+    challenge,
+    credential,
+    mode: pending.mode,
+    subject: pending.subject,
+    proof: pending.proof
+  }
+  return spent
+})
+
 const finish = Effect.fnUntraced(
   function*(
-    input: unknown,
+    spent: SpentChallenge,
     installation: Pick<typeof owner.$inferSelect, keyof typeof installationFields>,
     expect: Actor["kind"] | undefined
   ) {
     const tx = yield* CurrentTransaction
-    const { now } = yield* RequestContext
-
-    const { challenge, credential } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
-      Effect.mapError(() => new Invalid())
-    )
-
-    const [pending] = yield* tx.delete(challenges).where(and(
-      eq(challenges.challenge, sha256Base64Url(challenge)),
-      gt(challenges.expiresAt, now)
-    )).returning()
-
-    if (!pending || !Schema.is(Begin.fields.mode)(pending.mode)) return yield* new Unauthorized()
-    const { mode, proof, subject } = pending
-    // Commit the spent challenge and the denial, but sign nobody in.
+    const { challenge, credential, mode, proof, subject } = spent
+    // Commit the denial, but sign nobody in.
     const refuse = Effect.fnUntraced(function*(actor: Actor) {
       yield* audit("passkey." + mode, actor.id, "deny").pipe(Effect.provideService(CurrentActor, actor))
       return { denied: true } as const
@@ -170,9 +206,9 @@ const lockedOwner = Effect.fnUntraced(function*() {
 })
 
 /**
- * Verifies a finished ceremony and returns the login to issue. With `expect`, a ceremony for the other account kind
- * spends its challenge, records a denial and returns `{ denied: true }` instead of a login, so the caller can commit
- * and answer without a session. A refused proof fails with `Unauthorized`, an inactive guest with `Forbidden` and a
+ * Verifies a ceremony whose challenge `spendChallenge` spent and returns the login to issue. With `expect`, a
+ * ceremony for the other account kind records a denial and returns `{ denied: true }` instead of a login, so the
+ * caller can commit and answer without a session. A refused proof fails with `Unauthorized`, an inactive guest with `Forbidden` and a
  * passkey that is already enrolled with `Conflict`.
  *
  * @stability unstable
@@ -180,8 +216,8 @@ const lockedOwner = Effect.fnUntraced(function*() {
  * @since 0.0.1
  */
 export const finishCeremony = Effect.fn("Passkeys.finishCeremony")(
-  function*(input: unknown, expect?: Actor["kind"]) {
-    return yield* finish(input, yield* lockedOwner(), expect)
+  function*(spent: SpentChallenge, expect?: Actor["kind"]) {
+    return yield* finish(spent, yield* lockedOwner(), expect)
   }
 )
 

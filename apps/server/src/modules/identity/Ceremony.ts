@@ -11,7 +11,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { suspendAccess } from "@envoyos/identity/access/index"
 import { claim } from "@envoyos/identity/access/Invitations"
 import { type Actor, audit } from "@envoyos/identity/Contract"
-import { beginCeremony, finishCeremony } from "@envoyos/identity/passkeys/index"
+import { beginCeremony, finishCeremony, spendChallenge } from "@envoyos/identity/passkeys/index"
 import { applyPassword, PasswordBusy, provePassword } from "@envoyos/identity/passkeys/Password"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { familyCookie, login, resolve } from "@envoyos/identity/Sessions"
@@ -150,16 +150,21 @@ export const ceremonyRoutes = (config: ServerConfig) => {
               return yield* Schema.decodeUnknownEffect(Challenge)(JSON.parse(JSON.stringify(result))).pipe(Effect.orDie)
             })).pipe(declared),
         finish: ({ payload }) =>
-          homeTransaction(apps, (session) =>
-            Effect.gen(function*() {
-              const result = yield* withInstalled(finishCeremony(payload, payload.expect))
+          // The challenge is spent in its own transaction, so a response that fails verification cannot retry it.
+          homeTransaction(apps, () => withInstalled(spendChallenge(payload))).pipe(
+            Effect.flatMap((spent) =>
+              homeTransaction(apps, (session) =>
+                Effect.gen(function*() {
+                  const result = yield* withInstalled(finishCeremony(spent, payload.expect))
 
-              // A passkey of the other account kind spent its challenge and recorded a denial, which must commit.
-              return "denied" in result ? undefined : yield* complete(session, result, undefined)
-            })).pipe(
-              Effect.flatMap((result) => result ? Effect.succeed(result) : Effect.fail(new Unauthorized())),
-              declared
-            ),
+                  // A passkey of the other account kind recorded a denial, which must commit.
+                  return "denied" in result ? undefined : yield* complete(session, result, undefined)
+                }))
+            )
+          ).pipe(
+            Effect.flatMap((result) => result ? Effect.succeed(result) : Effect.fail(new Unauthorized())),
+            declared
+          ),
         password: Effect.fnUntraced(
           function*({ payload }) {
             // The recovery server only restores the owner, and the main server never restores.

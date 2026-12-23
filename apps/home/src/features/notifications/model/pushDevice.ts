@@ -65,8 +65,10 @@ const registration = Effect.tryPromise({
   catch: failed("WorkerUnavailable")
 })
 
-// The worker opens alert links on Home's origin or on this Console origin only.
-const worker = () => "/sw.js?console=" + encodeURIComponent(origins("home").console)
+// The worker opens alert links on Home's origin or on this Console origin only. It names this device when it renews
+// the push channel after the browser replaces the subscription.
+const worker = () =>
+  "/sw.js?console=" + encodeURIComponent(origins("home").console) + "&device=" + encodeURIComponent(deviceId())
 
 // VAPID keys travel as base64url. Every browser accepts the decoded bytes.
 const keyBytes = (key: string) =>

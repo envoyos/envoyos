@@ -6,15 +6,15 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
-import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import { audit, CurrentActor, provideRequest, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { DestinationRegistration } from "@envoyos/protocol/Notifications"
+import { Destination, DestinationRegistration, type PushRenewal } from "@envoyos/protocol/Notifications"
 import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
-import { randomInt, randomUUID } from "node:crypto"
+import { randomInt, randomUUID, timingSafeEqual } from "node:crypto"
 
 import { NotificationsConfig } from "./NotificationsConfig.ts"
 import { channels, telegramCodes, telegramLinks } from "./Schema.ts"
@@ -132,6 +132,86 @@ export const register = Effect.fn("Notifications.register")(
 
       return { id, verification: outcome }
     })
+  }
+)
+
+const decodeDestination = Schema.decodeUnknownEffect(Schema.fromJsonString(Destination))
+
+// Compares digests, so the comparison takes the same time whatever the inputs share.
+const same = (left: string, right: string) =>
+  timingSafeEqual(Buffer.from(sha256Base64Url(left)), Buffer.from(sha256Base64Url(right)))
+
+/**
+ * Moves a push channel to the subscription a browser's push service issued in place of the old one, keeping the
+ * channel, its rules and its pending sends. It needs no session: the caller proves possession with the old
+ * subscription's endpoint and `auth` secret, which only the browser and Core know. `origin` is the request's origin
+ * and, with `device`, selects the channel. A disabled channel, an unknown device or a wrong proof fails `Missing`.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const renew = Effect.fn("Notifications.renew")(function*(input: typeof PushRenewal.Type, origin: string) {
+  const tx = yield* CurrentTransaction
+  const request = yield* RequestContext
+
+  const rows = yield* tx.select().from(channels).where(and(
+    eq(channels.kind, "push"),
+    eq(channels.origin, origin),
+    eq(channels.device, input.device),
+    isNull(channels.disabled)
+  )).for("update")
+
+  for (const row of rows) {
+    // The possession proof stands in for the fresh sign-in a new destination needs. The only write is this
+    // channel's own destination.
+    const owner = { kind: "owner", id: row.owner, fresh: true } as const
+    const renewed = yield* replaceProven(row, input).pipe(
+      provideRequest(tx, owner, request),
+      // The actor is a fresh owner, so the vault cannot refuse it.
+      Effect.catchTag(["Unauthorized", "Forbidden", "FreshSignInRequired"], Effect.die)
+    )
+
+    if (renewed) return { id: row.id }
+  }
+
+  return yield* new Missing()
+})
+
+// Replaces the channel's destination when the stored one matches the proof, and answers whether it did.
+const replaceProven = Effect.fnUntraced(
+  function*(row: typeof channels.$inferSelect, input: typeof PushRenewal.Type) {
+    const tx = yield* CurrentTransaction
+    const credentials = yield* Credentials
+    const previous = row.credential
+
+    if (!previous) return false
+
+    // A suspended or unreadable record cannot prove anything, so it counts as a wrong proof.
+    const stored = yield* credentials.use(
+      previous,
+      "notifications",
+      "destination",
+      (value) => decodeDestination(Redacted.value(value))
+    ).pipe(Effect.catchTag(["Missing", "Reauthorize", "SchemaError"], () => Effect.succeed(undefined)))
+
+    if (
+      stored?.kind !== "push" || !same(stored.endpoint, input.previous.endpoint) ||
+      !same(stored.keys.auth, input.previous.auth)
+    ) return false
+
+    const destination = { kind: "push", device: input.device, ...input.subscription } as const
+    const credential = yield* credentials.store(
+      "notifications",
+      "destination",
+      Redacted.make(JSON.stringify(destination))
+    )
+
+    yield* tx.update(channels).set({ credential }).where(eq(channels.id, row.id))
+    yield* tx.delete(vault).where(eq(vault.id, previous))
+    yield* audit("notification.renew", row.id)
+
+    return true
   }
 )
 

@@ -144,6 +144,27 @@ export const PushDestination = Schema.Struct({
 })
 
 /**
+ * A browser's request to move its push channel to the subscription its push service issued in place of the old one.
+ * `previous` proves possession: only the browser and Core know the old subscription's `auth` secret, so a renewal
+ * needs no session. `device` and the request's origin select the channel.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const PushRenewal = Schema.Struct({
+  device: PushDestination.fields.device,
+  previous: Schema.Struct({
+    endpoint: PushDestination.fields.endpoint,
+    auth: PushDestination.fields.keys.fields.auth
+  }),
+  subscription: Schema.Struct({
+    endpoint: PushDestination.fields.endpoint,
+    keys: PushDestination.fields.keys
+  })
+})
+
+/**
  * What Core sends a browser in one web push, version 1. The payload is encrypted to the device, so the push service
  * never reads it. `title` names the alert when the push carries one alert, or the workspace when it summarizes several.
  * `link` opens on click. `urgency` is the most urgent alert in the push. A service worker must ignore fields it does

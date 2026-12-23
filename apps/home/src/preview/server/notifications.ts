@@ -61,7 +61,9 @@ const push = HttpApiBuilder.group(HomeApi, "push:system", (handlers) =>
       const channel = next.notifications.channels.find((row) => row.device === destination.device)!
 
       return { id: channel.id, verification: "verified" }
-    })
+    }),
+    // Only a service worker renews, after the browser's push service replaces a subscription, and preview runs none.
+    renew: () => unsimulated("push:system", "renew")
   }))
 
 /**

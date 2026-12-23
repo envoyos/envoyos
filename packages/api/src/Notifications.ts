@@ -10,14 +10,15 @@ import {
   Notification,
   Preference,
   PushDestination,
+  PushRenewal,
   VerificationCode
 } from "@envoyos/protocol/Notifications"
-import { FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
-import { FreshSignIn, OwnerSession, Surface } from "./Security.ts"
+import { FreshSignIn, OwnerSession, Public, Surface } from "./Security.ts"
 
 const params = { id: Uuid }
 
@@ -152,8 +153,9 @@ export const notifications = HttpApiGroup.make("notifications").add(
 ).middleware(OwnerSession)
 
 /**
- * Push registrations belong to one trusted application origin and device. Only the owner registers a device. The
- * group is named `push:<app>`.
+ * Push registrations belong to one trusted application origin and device. Only the owner registers a device. A
+ * device's service worker renews its channel without a session when the browser replaces the subscription: the old
+ * subscription's secret is the proof. The group is named `push:<app>`.
  *
  * @stability unstable
  * @category constructors
@@ -170,9 +172,17 @@ export const pushGroup = <const App extends string>(app: App) =>
       error: destinationErrors,
       success: registered
     }).annotate(OpenApi.Summary, "Register this device for push notifications")
-  ).middleware(OwnerSession).annotate(Surface, app).annotate(
+  ).middleware(OwnerSession).add(
+    HttpApiEndpoint.post("renew", "/notifications/push/renew", {
+      payload: PushRenewal,
+      error: [...error, Forbidden],
+      success: id
+    })
+      .middleware(Public)
+      .annotate(OpenApi.Summary, "Move this device's push channel to its new subscription")
+  ).annotate(Surface, app).annotate(
     OpenApi.Description,
-    "Send the __Host-" + app + " session cookie, and x-csrf on POST."
+    "Send the __Host-" + app + " session cookie, and x-csrf on POST. Renewal needs neither."
   )
 
 /**

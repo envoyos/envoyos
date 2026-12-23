@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { notifications as group, pushGroup } from "@envoyos/api/Notifications"
-import { CurrentTransaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { RequestContext } from "@envoyos/identity/Contract"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
@@ -21,7 +21,7 @@ import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import * as Failure from "../../platform/http/Failure.ts"
-import { currentOwner, transact } from "../../platform/http/Request.ts"
+import { context, currentOwner, transact } from "../../platform/http/Request.ts"
 
 const failure = Failure.declare(Failure.tooLarge)
 
@@ -139,7 +139,19 @@ export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
 
               return yield* Channels.register(payload, origin)
             })
-          ).pipe(Effect.flatten, failure)
+          ).pipe(Effect.flatten, failure),
+        // A service worker renews without a session, so the request starts its own transaction as an anonymous caller.
+        renew: Effect.fnUntraced(function*({ payload }) {
+          const db = yield* Database
+          const request = yield* HttpServerRequest.HttpServerRequest
+          const origin = request.headers.origin
+
+          if (!origin) return yield* new Forbidden()
+
+          return yield* db.transaction((tx) =>
+            Effect.flatMap(context(tx, request, apps), (inRequest) => inRequest(Channels.renew(payload, origin)))
+          )
+        }, failure)
       })
   )
 

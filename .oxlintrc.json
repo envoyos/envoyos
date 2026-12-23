@@ -225,6 +225,7 @@
         "apps/console/src/client.tsx",
         "apps/share/src/client.tsx",
         "apps/home/src/features/home/paint/player.ts",
+        "apps/home/src/sw.ts",
         "fixtures/apps/*/main.ts",
         "scripts/perf/*.mjs",
         "apps/e2e/fixtures/Environment.ts",

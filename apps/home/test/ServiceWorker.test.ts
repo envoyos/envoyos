@@ -2,21 +2,29 @@
  * Tests what Home's service worker shows for a push and where a click goes.
  */
 import { assert, it } from "@effect/vitest"
+import { Effect } from "effect"
 
-import { type AlertScope, listen } from "../src/features/notifications/model/alerts.ts"
+import { type AlertScope, listen, renewSubscription } from "../src/features/notifications/model/alerts.ts"
 
 const listeners = new Map<string, (event: unknown) => void>()
 const shown: Array<NotificationOptions & { readonly title: string; readonly renotify?: boolean }> = []
 const opened: Array<string> = []
+const posted: Array<{ readonly url: string; readonly body: unknown }> = []
 
-listen({
-  location: new URL("https://example.com/sw.js?console=https%3A%2F%2Fconsole.example.com"),
+const scope = {
+  location: new URL("https://example.com/sw.js?console=https%3A%2F%2Fconsole.example.com&device=phone"),
   addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
   registration: {
     showNotification: (title: string, options: NotificationOptions) => shown.push({ title, ...options })
   },
-  clients: { openWindow: (url: string) => opened.push(url) }
-} as unknown as AlertScope)
+  clients: { openWindow: (url: string) => opened.push(url) },
+  fetch: (url: URL, init: RequestInit) => {
+    posted.push({ url: String(url), body: JSON.parse(String(init.body)) })
+    return Promise.resolve(new Response(null))
+  }
+} as unknown as AlertScope
+
+listen(scope)
 
 const push = (body: string) => {
   shown.length = 0
@@ -70,3 +78,29 @@ it("opens Home's root for a link on a foreign origin", () => {
   assert.strictEqual(click({ link: "javascript:alert(1)" }), "https://example.com/")
   assert.strictEqual(click(undefined), "https://example.com/")
 })
+
+it.effect("moves the device's channel to the subscription the browser replaced the old one with", () =>
+  Effect.gen(function*() {
+    const subscription = (endpoint: string, auth: string) => ({
+      options: { applicationServerKey: null },
+      toJSON: () => ({ endpoint, keys: { p256dh: "key-" + auth, auth } })
+    })
+
+    yield* renewSubscription(
+      scope,
+      subscription("https://fcm.googleapis.com/fcm/send/old", "old-secret") as unknown as PushSubscription,
+      subscription("https://fcm.googleapis.com/fcm/send/new", "new-secret") as unknown as PushSubscription
+    )
+
+    assert.deepStrictEqual(posted, [{
+      url: "https://example.com/system/notifications/push/renew",
+      body: {
+        device: "phone",
+        previous: { endpoint: "https://fcm.googleapis.com/fcm/send/old", auth: "old-secret" },
+        subscription: {
+          endpoint: "https://fcm.googleapis.com/fcm/send/new",
+          keys: { p256dh: "key-new-secret", auth: "new-secret" }
+        }
+      }
+    }])
+  }))

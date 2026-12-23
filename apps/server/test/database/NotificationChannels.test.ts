@@ -17,6 +17,7 @@ import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
 
 import { notifications, pushRegistration } from "../../src/modules/notifications/Http.ts"
+import { publicAccess } from "../../src/platform/http/Security.ts"
 import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { call, now, origin } from "../fixtures/NotificationOwner.ts"
 import { receiver } from "../fixtures/NotificationReceiver.ts"
@@ -38,7 +39,7 @@ const homeServer = Effect.fnUntraced(function*(settings?: Record<string, unknown
   return HttpRouter.serve(
     HttpApiBuilder.layer(HttpApi.make("workspace").add(push.group).add(owner.group)).pipe(
       Layer.provide([push.layer, owner.layer]),
-      Layer.provide([ownerSession([]), freshSignIn])
+      Layer.provide([ownerSession([]), freshSignIn, publicAccess])
     ),
     { disableListenLog: true, disableLogger: true }
   ).pipe(
@@ -105,6 +106,56 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification channels", (it) =
           verified: now,
           disabled: null
         }])
+      }).pipe(Effect.provide(yield* homeServer()))
+    }).pipe(Effect.scoped))
+
+  it.effect("moves a push channel to the browser's new subscription on proof of the old one", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+
+      yield* Effect.gen(function*() {
+        const client = yield* HttpClient.HttpClient
+        const headers = yield* homeSession
+        const keys = () => ({
+          p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+          auth: randomBytes(16).toString("base64url")
+        })
+        const old = { endpoint: "https://fcm.googleapis.com/fcm/send/old", keys: keys() }
+        const next = { endpoint: "https://fcm.googleapis.com/fcm/send/next", keys: keys() }
+        const device = "home-device-" + randomUUID()
+
+        const registered = yield* client.execute(
+          HttpClientRequest.post("/system/notifications/push", { headers }).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ label: "Home", destination: { kind: "push", device, ...old } })
+          )
+        )
+        const { id } = (yield* registered.json) as { readonly id: string }
+
+        // The service worker holds no session, so the renewal carries only the host and origin.
+        const renew = (previous: typeof old, subscription: typeof old) =>
+          client.execute(
+            HttpClientRequest.post("/system/notifications/push/renew", {
+              headers: { host: headers.host, origin: headers.origin }
+            }).pipe(
+              HttpClientRequest.bodyJsonUnsafe({
+                device,
+                previous: { endpoint: previous.endpoint, auth: previous.keys.auth },
+                subscription
+              })
+            )
+          )
+
+        const forged = yield* renew({ ...old, keys: keys() }, next)
+        const renewed = yield* renew(old, next)
+        const replayed = yield* renew(old, next)
+        const again = yield* renew(next, next)
+        const listed = yield* client.execute(HttpClientRequest.get("/system/notifications/channels", { headers }))
+
+        assert.strictEqual(forged.status, 404)
+        assert.deepStrictEqual(yield* renewed.json, { id })
+        assert.strictEqual(replayed.status, 404)
+        assert.strictEqual(again.status, 200)
+        assert.containsSubset(yield* listed.json, [{ id, device, disabled: null }])
       }).pipe(Effect.provide(yield* homeServer()))
     }).pipe(Effect.scoped))
 

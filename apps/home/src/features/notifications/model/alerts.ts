@@ -1,16 +1,22 @@
 /// <reference lib="webworker" />
 
 /**
- * What Home's service worker does with a push and with a click on the alert it shows.
+ * What Home's service worker does with a push, with a click on the alert it shows, and when the browser replaces its
+ * push subscription.
  *
  * Core sends a `PushMessage` as JSON. Any other body shows a generic alert. A link opens only on Home's own origin or
  * on the Console origin in the worker URL's `console` search parameter. Any other link opens Home's root, so a forged
  * or stale payload cannot send the owner to a foreign site. Alerts share one tray entry, and each new one sounds again.
+ *
+ * When the push service replaces the subscription, the worker moves the device's channel in Core to the new one. The
+ * old subscription proves the request, so it needs no session. The worker URL's `device` search parameter names the
+ * device. A browser that reports no old subscription cannot renew: Core disables the channel at the next refused send
+ * and tells the owner.
  * @stability unstable
  * @since 0.0.1
  */
 import { PushMessage } from "@envoyos/protocol/Notifications"
-import { Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 /**
  * The parts of the worker scope the alerts use.
@@ -18,11 +24,57 @@ import { Option, Schema } from "effect"
  * @category models
  * @since 0.0.1
  */
-export type AlertScope = Pick<ServiceWorkerGlobalScope, "addEventListener" | "location" | "registration" | "clients">
+export type AlertScope = Pick<
+  ServiceWorkerGlobalScope,
+  "addEventListener" | "location" | "registration" | "clients" | "fetch"
+>
 
 const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(PushMessage))
 
 const isLinked = Schema.is(Schema.Struct({ link: Schema.String }))
+
+const decodeSubscription = Schema.decodeUnknownOption(
+  Schema.Struct({ endpoint: Schema.String, keys: Schema.Struct({ p256dh: Schema.String, auth: Schema.String }) })
+)
+
+/**
+ * Moves this device's push channel in Core from `previous` to `current`, the subscription the browser replaced it
+ * with. Without `current` it subscribes again with the old key. It does nothing without the old subscription or the
+ * worker URL's `device` parameter, because Core then has no proof the request comes from this device.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const renewSubscription = Effect.fnUntraced(
+  function*(worker: AlertScope, previous: PushSubscription | null, current: PushSubscription | null) {
+    const device = new URL(worker.location.href).searchParams.get("device")
+    const old = Option.getOrUndefined(decodeSubscription(previous?.toJSON()))
+
+    if (!device || !previous || !old) return
+
+    const replacement = current ?? (yield* Effect.tryPromise(() =>
+      worker.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: previous.options.applicationServerKey
+      })
+    ))
+    const subscription = Option.getOrUndefined(decodeSubscription(replacement.toJSON()))
+
+    if (!subscription) return
+
+    yield* Effect.tryPromise(() =>
+      worker.fetch(new URL("/system/notifications/push/renew", worker.location.origin), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          device,
+          previous: { endpoint: old.endpoint, auth: old.keys.auth },
+          subscription: { endpoint: subscription.endpoint, keys: subscription.keys }
+        })
+      })
+    )
+  }
+)
 
 /**
  * Show each push as an alert and open its link on click.

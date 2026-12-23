@@ -10,6 +10,7 @@ export declare function StatusDistribution({ label, items, selected, toggle, lev
     readonly level?: 2 | 3 | 4;
     readonly items: ReadonlyArray<{
         readonly name: string;
+        readonly label?: string;
         readonly kind: StatusKind;
         readonly count: number;
     }>;

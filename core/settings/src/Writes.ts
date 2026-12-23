@@ -70,9 +70,7 @@ const mutate = Effect.fnUntraced(
 
     yield* audit("value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
     if (actor?.kind === "owner") {
-      yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: traceId }).pipe(
-        Effect.catchTag("EventError", () => new SettingsError({ reason: "Invalid" }))
-      )
+      yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: traceId })
     }
     return yield* load(user)
   }

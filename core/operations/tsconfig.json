@@ -16,6 +16,9 @@
       "path": "../ai"
     },
     {
+      "path": "../applications"
+    },
+    {
       "path": "../database"
     },
     {

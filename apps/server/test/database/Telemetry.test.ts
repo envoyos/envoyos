@@ -33,13 +33,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
   it.effect("counts only matching roles and models toward the AI budget percentage", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
-      const actor = { owner: OwnerId.make(randomUUID()), apps, fresh: true, trace: randomUUID() }
       const started = Date.UTC(2026, 11, 12)
 
       yield* TestClock.setTime(started)
 
       yield* Effect.gen(function*() {
         const db = yield* Database
+        // Spending counts the workspace owner's requests, so the case runs as that owner.
+        yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
+        const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
+        const actor = { owner: id, apps, fresh: true, trace: randomUUID() }
         const request = {
           owner: actor.owner,
           trace: actor.trace,
@@ -166,7 +169,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
           Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVIRONMENT: "invalid" }))),
           Effect.flip
         )
-        assert.deepStrictEqual(failures.map((failure) => failure._tag), ["ConfigError", "ConfigError"])
+        assert.deepStrictEqual([failures].flat().map((failure) => failure._tag), ["ConfigError", "ConfigError"])
         assert.strictEqual((yield* Metric.value(Metric.gauge("platform_events_pending"))).value, 0)
         assert.strictEqual(
           (yield* Metric.value(Metric.withAttributes(
@@ -192,7 +195,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
       yield* TestClock.setTime(yield* TestClock.withLive(Clock.currentTimeMillis))
 
       const now = yield* Clock.currentTimeMillis
-      const actor = OwnerId.make(randomUUID())
       const server = HttpRouter.serve(
         HttpApiBuilder.layer(HttpApi.make("workspace").add(telemetry)).pipe(
           Layer.provide(telemetryRoutes(apps).layer),
@@ -207,7 +209,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
         const token = randomUUID()
 
-        yield* db.insert(owner).values({ id: actor })
+        // The owner row is a singleton that another case may already hold.
+        yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
+        const [{ id: actor }] = yield* db.select({ id: owner.id }).from(owner)
         const [family] = yield* db.insert(families).values({
           subject: actor,
           digest: randomUUID(),

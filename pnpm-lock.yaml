@@ -1121,6 +1121,9 @@ importers:
       '@envoyos/ai':
         specifier: workspace:*
         version: link:../ai
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database

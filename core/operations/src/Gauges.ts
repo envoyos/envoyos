@@ -7,9 +7,11 @@
 import { runs as agents } from "@envoyos/agents/Schema"
 import { boundary, budgetDimensions } from "@envoyos/ai/Budgets"
 import { limits, requests } from "@envoyos/ai/Schema"
+import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { deliveries, outbox, subscribers } from "@envoyos/events/Schema"
 import { devices } from "@envoyos/identity/access/Schema"
+import { owner } from "@envoyos/identity/passkeys/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
 import { connections } from "@envoyos/integrations/Schema"
 import { clients } from "@envoyos/mcp/Schema"
@@ -102,7 +104,12 @@ const spending = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, now: n
     cached: sql`coalesce(sum(${requests.cached}), 0)`.mapWith(Number),
     settled: sql`coalesce(sum(${requests.cost}), 0)`.mapWith(Number),
     reserved: sql`coalesce(sum(${requests.reserved}) filter (where ${requests.cost} is null), 0)`.mapWith(Number)
-  }).from(requests).where(and(eq(requests.environment, environment), gte(requests.started, from))).groupBy(requests.app)
+  }).from(requests).where(and(
+    // The owner leads the period index, so the totals read one owner's month instead of every request since then.
+    eq(requests.owner, sql`(select ${owner.id} from ${owner})`),
+    eq(requests.environment, environment),
+    gte(requests.started, from)
+  )).groupBy(requests.app)
 
   const filters = budgetDimensions.map((field) =>
     sql`(${limits.config}->>${field} is null or ${limits.config}->>${field} = ${requests[field]})`
@@ -261,46 +268,69 @@ export const panels: Record<
   ) => Effect.Effect<Record<string, number>, Effect.Error<ReturnType<Reader>>, Database>
 > = readers
 
+// Storage and AI totals scan many rows and change slowly, so they refresh less often than the other panels.
+const slowPanels: ReadonlyArray<string> = ["storage", "ai"]
+const slowEveryMs = 10 * 60_000
+
 /**
- * Poll once from the scheduler. Keep subscriber identifiers out of metric names.
+ * Returns the poll to run once a minute from the scheduler. Storage and AI totals refresh every 10 minutes, and the
+ * panels run two at a time. Installed apps count beside the configured `apps` and are labeled by their slug. Keep
+ * subscriber identifiers out of metric names.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const collect = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
-  const now = yield* Clock.currentTimeMillis
+export const collect = (apps: ReadonlyArray<string>) => {
+  let slowAt = 0
 
-  yield* Effect.validate(Object.entries(panels), ([panel, read]) =>
-    Effect.gen(function*() {
-      const values = yield* read(apps, now, boundary("month", now)).pipe(Effect.timeout("2 seconds"))
+  return Effect.gen(function*() {
+    const now = yield* Clock.currentTimeMillis
+    const db = yield* Database
+    const installed = yield* db.select({ id: installations.id, slug: installations.slug }).from(installations)
+      .where(eq(installations.status, "active"))
+    const labels = new Map<string, string>([
+      ...apps.map((app) => [app, app] as const),
+      ...installed.map(({ id, slug }) => [id, slug] as const)
+    ])
+    const counted = [...labels.keys()]
+    const slow = now - slowAt >= slowEveryMs
+    if (slow) slowAt = now
 
-      for (const [name, value] of Object.entries(values)) {
-        if (!name.includes(".")) {
-          yield* Metric.update(Metric.gauge("platform_" + name), value)
-          continue
+    const due = Object.entries(panels).filter(([panel]) => slow || !slowPanels.includes(panel))
+
+    yield* Effect.validate(due, ([panel, read]) =>
+      Effect.gen(function*() {
+        const values = yield* read(counted, now, boundary("month", now)).pipe(Effect.timeout("2 seconds"))
+
+        for (const [name, value] of Object.entries(values)) {
+          if (!name.includes(".")) {
+            yield* Metric.update(Metric.gauge("platform_" + name), value)
+            continue
+          }
+
+          const label = name.slice(0, name.lastIndexOf("."))
+          const measurement = name.slice(name.lastIndexOf(".") + 1)
+          const app = labels.get(label)
+
+          if (measurement === "seconds" || measurement === "pending") {
+            const metric = measurement === "seconds"
+              ? Metric.gauge("platform_subscriber_oldest_seconds")
+              : Metric.gauge("platform_subscriber_pending")
+
+            yield* Metric.update(Metric.withAttributes(metric, { subscriber: label }), value)
+          } else if (app !== undefined) {
+            const metric = Metric.gauge("platform_" + measurement)
+
+            yield* Metric.update(Metric.withAttributes(metric, { app }), value)
+          }
         }
+      }).pipe(
+        Effect.tapError(() =>
+          Metric.update(Metric.withAttributes(Metric.counter("platform_gauge_failures_total"), { panel }), 1)
+        )
+      ), { concurrency: 2, discard: true })
 
-        const label = name.slice(0, name.lastIndexOf("."))
-        const measurement = name.slice(name.lastIndexOf(".") + 1)
-
-        if (measurement === "seconds" || measurement === "pending") {
-          const metric = measurement === "seconds"
-            ? Metric.gauge("platform_subscriber_oldest_seconds")
-            : Metric.gauge("platform_subscriber_pending")
-
-          yield* Metric.update(Metric.withAttributes(metric, { subscriber: label }), value)
-        } else if (apps.includes(label)) {
-          const metric = Metric.gauge("platform_" + measurement)
-
-          yield* Metric.update(Metric.withAttributes(metric, { app: label }), value)
-        }
-      }
-    }).pipe(
-      Effect.tapError(() =>
-        Metric.update(Metric.withAttributes(Metric.counter("platform_gauge_failures_total"), { panel }), 1)
-      )
-    ), { discard: true })
-
-  yield* Metric.update(Metric.gauge("platform_gauges_timestamp_seconds"), now / 1000)
-})
+    yield* Metric.update(Metric.gauge("platform_gauges_timestamp_seconds"), now / 1000)
+  })
+}

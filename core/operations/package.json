@@ -13,6 +13,7 @@
   "dependencies": {
     "@envoyos/agents": "workspace:*",
     "@envoyos/ai": "workspace:*",
+    "@envoyos/applications": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",

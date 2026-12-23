@@ -128,7 +128,8 @@ function Deliveries({ webhook }: { webhook: string }) {
           <p className="mt-1 text-xs text-fg-muted">
             {counts || "No deliveries yet"}
           </p>
-          <div className="mt-3 flex gap-1 empty:hidden">
+          {/* The count above names the outcomes, so the strip only repeats them for sighted owners. */}
+          <div aria-hidden className="mt-3 flex gap-1 empty:hidden">
             {deliveries.slice(0, 48).map((delivery) => (
               <span
                 key={delivery.id}

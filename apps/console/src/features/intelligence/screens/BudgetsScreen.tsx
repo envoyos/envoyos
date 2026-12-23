@@ -126,17 +126,19 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
           <Table
             containerClassName="mx-3 w-auto @min-[720px]:mx-[22px]"
             aria-label="Budgets"
+            // Block display drops table semantics in Safari, so the roles restore them for screen readers.
+            role="table"
             className="block text-left text-xs tabular-nums"
           >
-            <thead className="hidden bg-panel/50 text-fg-muted @min-[800px]:block">
-              <tr className={columns + " py-2 [&_th]:font-medium"}>
-                <th className="pl-6">Budget</th>
-                <th>Period</th>
-                <th>Status</th>
-                <th>Used</th>
-                <th className="text-right">Available</th>
-                <th className="text-right">Reset (UTC)</th>
-                <th className="sr-only">Actions</th>
+            <thead role="rowgroup" className="hidden bg-panel/50 text-fg-muted @min-[800px]:block">
+              <tr role="row" className={columns + " py-2 [&_th]:font-medium"}>
+                <th role="columnheader" className="pl-6">Budget</th>
+                <th role="columnheader">Period</th>
+                <th role="columnheader">Status</th>
+                <th role="columnheader">Used</th>
+                <th role="columnheader" className="text-right">Available</th>
+                <th role="columnheader" className="text-right">Reset (UTC)</th>
+                <th role="columnheader" className="sr-only">Actions</th>
               </tr>
             </thead>
             {records.map((row) => {
@@ -151,9 +153,9 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
               const reset = utc.date(usage.resetsAt)
 
               return (
-                <tbody key={id} className="block border-hairline [&+tbody]:border-t">
-                  <tr className={columns + " py-3"}>
-                    <th scope="row" className="min-w-0 font-normal">
+                <tbody role="rowgroup" key={id} className="block border-hairline [&+tbody]:border-t">
+                  <tr role="row" className={columns + " py-3"}>
+                    <th role="rowheader" scope="row" className="min-w-0 font-normal">
                       <button
                         type="button"
                         aria-expanded={show}
@@ -170,10 +172,14 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                         <span className="min-w-0 wrap-anywhere">{item.name}</span>
                       </button>
                     </th>
-                    <td className="col-start-1 row-start-2 text-fg-muted @min-[800px]:col-auto @min-[800px]:row-auto">
+                    <td
+                      role="cell"
+                      className="col-start-1 row-start-2 text-fg-muted @min-[800px]:col-auto @min-[800px]:row-auto"
+                    >
                       {item.period === "month" ? "Monthly" : item.period === "week" ? "Weekly" : "Daily"}
                     </td>
                     <td
+                      role="cell"
                       className={item.status === "Limit reached"
                         ? "text-danger"
                         : item.status === "Near limit"
@@ -182,7 +188,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                     >
                       {item.status}
                     </td>
-                    <td className="col-span-full grid min-w-0 gap-1.5 @min-[800px]:col-span-1">
+                    <td role="cell" className="col-span-full grid min-w-0 gap-1.5 @min-[800px]:col-span-1">
                       <div className="flex flex-wrap items-baseline gap-x-1">
                         <span className="text-[13px] font-medium" title={item.used}>
                           {format.money(item.spent)}
@@ -210,6 +216,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                       </div>
                     </td>
                     <td
+                      role="cell"
                       className="col-span-full text-[13px] font-medium @min-[800px]:col-span-1 @min-[800px]:text-right"
                       title={item.remaining}
                     >
@@ -217,6 +224,7 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                       <span className="text-xs font-normal text-fg-muted @min-[800px]:hidden"> available</span>
                     </td>
                     <td
+                      role="cell"
                       className="col-span-2 col-start-2 row-start-2 text-right text-fg-muted @min-[800px]:col-auto @min-[800px]:row-auto"
                       title={item.resetTime}
                     >
@@ -224,13 +232,13 @@ function BudgetTable({ budgets, create }: { budgets: ReadonlyArray<typeof Budget
                       {reset}
                       <span className="@min-[800px]:hidden"> UTC</span>
                     </td>
-                    <td className="col-start-3 row-start-1 justify-self-end @min-[800px]:col-start-7">
+                    <td role="cell" className="col-start-3 row-start-1 justify-self-end @min-[800px]:col-start-7">
                       <BudgetActions budget={item.policy} label={item.name} />
                     </td>
                   </tr>
                   {show && (
-                    <tr className="block">
-                      <td colSpan={7} className="block">
+                    <tr role="row" className="block">
+                      <td role="cell" colSpan={7} className="block">
                         <dl className="grid grid-cols-2 gap-4 border-t border-hairline bg-panel/40 p-4 @min-[720px]:grid-cols-4">
                           {[
                             ["Spent", format.money(usage.settled, { exact: true })],

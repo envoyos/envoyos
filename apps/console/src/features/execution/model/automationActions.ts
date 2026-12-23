@@ -18,8 +18,8 @@ export type AutomationRun = typeof Inventory.Type["recent"][number]
 const awaiting = (run: AutomationRun) => run.state === "approval"
 
 /**
- * Approve or reject a run waiting at an approval step, or retry a failed step. Approve and reject confirm first, as
- * on the Approvals page.
+ * Approve or reject a run waiting at an approval step, or retry a failed step. Each confirms first, and a retry warns
+ * that it can repeat the step's action.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -41,8 +41,9 @@ export const automationActions = {
   },
   replay: {
     label: "Retry step",
+    question: "Retry this step?",
     receipt: "Step retry requested",
-    danger: false,
+    danger: true,
     available: (run) => run.state === "failed"
   }
 } satisfies Record<string, RecordAction<AutomationRun>>

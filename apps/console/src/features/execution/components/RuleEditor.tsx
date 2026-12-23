@@ -3,16 +3,22 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { type Change, type Inventory, Rule, type Step } from "@envoyos/protocol/Automation"
+import { type AutomationPreview, type Change, type Inventory, Rule, Step } from "@envoyos/protocol/Automation"
+import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ChevronRightIcon, PlusIcon, Trash2Icon, ZapIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
+import { Switch } from "@envoyos/ui/switch"
 import { useForm, useStore } from "@tanstack/react-form"
 import { Schema } from "effect"
+import { useState } from "react"
 
+import { Choice as SharedChoice } from "../../../components/Choice.tsx"
+import { Confirm } from "../../../components/Confirm.tsx"
 import { humanize } from "../../../lib/humanize.ts"
+import { operationMarks, previewSummary } from "../model/ruleReview.ts"
 import { catalogOptionId, nextStepId, removeStep, stepReference } from "../model/ruleSteps.ts"
 import { triggerName } from "../model/triggerName.ts"
 
@@ -34,39 +40,44 @@ function fieldOption(field: string, steps: ReadonlyArray<Action>): [string, stri
 type Catalog = typeof Inventory.Type
 type Action = typeof Step.Type
 
-function Choice(
-  { label, value, options, select }: {
-    label: string
-    value: string
-    options: ReadonlyArray<[string, string]>
-    select: (value: string) => void
-  }
-) {
+// The editor's selects read as small labelled fields, like its inputs.
+function Choice({ label, value, options, select }: {
+  label: string
+  value: string
+  options: ReadonlyArray<[string, string]>
+  select: (value: string) => void
+}) {
   return (
-    <div className="grid min-w-0 gap-1.5 text-xs text-fg-muted">
-      <span>{label}</span>
-      <Select<string>
+    <div className="min-w-0 text-xs text-fg-muted">
+      <SharedChoice
+        label={label}
         value={value}
-        onValueChange={(next) => {
-          if (next !== null) select(next)
-        }}
-      >
-        <SelectTrigger aria-label={label} className="h-8 w-full text-fg">
-          <span className="truncate">{options.find(([id]) => id === value)?.[1] ?? "Choose…"}</span>
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(([id, text]) => <SelectItem key={id} value={id}>{text}</SelectItem>)}
-        </SelectContent>
-      </Select>
+        options={options.map(([id, name]) => ({ id, name }))}
+        change={select}
+      />
     </div>
   )
+}
+
+const validStep = Schema.is(Step)
+
+/**
+ * A rule a dry run checked, and what the server said it would do.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Checked {
+  readonly rule: typeof Rule.Type
+  readonly preview: typeof AutomationPreview.Type
 }
 
 // One field holds the whole rule, so each step edit replaces it and the schema checks the result.
 const RuleForm = Schema.toStandardSchemaV1(Schema.toType(Schema.Struct({ rule: Rule })))
 
 /**
- * Edit a rule, dry-run it and save it. Save stays disabled until a dry run checked the current draft.
+ * Edit a rule, dry-run it and save it. Save stays disabled until a dry run checked the current draft. Each step that
+ * changes data or asks the owner says so, in the add-step menu and on its header.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -76,8 +87,8 @@ export function RuleEditor(
     apps: Catalog["apps"]
     initial: Catalog["definitions"][number] | undefined
     cancel: () => void
-    checked: typeof Rule.Type | undefined
-    act: (input: typeof Change.Type) => void
+    checked: Checked | undefined
+    act: (input: Extract<typeof Change.Type, { _tag: "save" | "preview" }>) => void
     error: string
     busy: boolean
   }
@@ -107,7 +118,10 @@ export function RuleEditor(
   )
   const fields = ["id", "revision", ...trigger?.fields.map((field) => "event." + field) ?? []]
   const operations = apps.flatMap((app) => app.operations.map((operation) => ({ ...operation, app })))
-  const actions: Array<[string, string, Action]> = [
+  const operationOf = (step: Extract<Action, { _tag: "operation" }>) =>
+    operations.find((item) => item.app.id === step.app && item.name === step.operation && item.version === step.version)
+  // Each entry is an option id, its label, the step it adds and the marks it shows.
+  const actions: Array<[string, string, Action, ReadonlyArray<string>?]> = [
     ["notify", "Notify owner", { _tag: "notify", id: "", title: "" }],
     ["approval", "Request approval", { _tag: "approval", id: "", minutes: 30 }],
     ["wait", "Wait", { _tag: "wait", id: "", seconds: 60 }]
@@ -138,7 +152,8 @@ export function RuleEditor(
         operation: operation.name,
         version: operation.version,
         mapping: {}
-      }
+      },
+      operationMarks(operation)
     ])
   }
 
@@ -169,18 +184,46 @@ export function RuleEditor(
 
   const patch = (value: Partial<typeof Rule.Type>) => set({ ...rule, ...value })
   const valid = trigger && ruleValid
+  const current = checked?.rule === rule ? checked : undefined
+  const invalidStep = rule.steps.findIndex((step) => !validStep(step))
   const guidance = () => {
-    if (checked === rule) {
-      return "Validated " + rule.steps.length + (rule.steps.length === 1 ? " step." : " steps.") + " No actions sent."
-    }
+    if (current) return ""
     if (!trigger) return "Choose an available trigger."
     if (!rule.steps.length) return ""
     if (!rule.name) return "Enter a name."
     if (filter && !filter.equals) return "Enter a value for the condition."
-    if (!valid) return "Check the fields and run limits."
+    if (invalidStep >= 0) return "Check the fields of step " + (invalidStep + 1) + "."
+    if (!valid) return "Check the run limits."
 
     return "Select Dry run to check the rule."
   }
+  const review = current &&
+    previewSummary(
+      current.preview,
+      rule,
+      operationOf,
+      (app) => apps.find((item) => item.id === app)?.name ?? app,
+      format
+    )
+
+  // Each step reads the event's fields and the outputs of the steps before it.
+  const fieldsBefore: Array<ReadonlyArray<string>> = [fields]
+  for (const step of rule.steps) {
+    const output = step._tag === "operation" ? operationOf(step)?.output.properties : undefined
+    const produced = [
+      ...output && typeof output === "object" ? Object.keys(output).map((key) => step.id + "." + key) : [],
+      ...step._tag === "ocr" || step._tag === "generate" ? [step.id + ".text"] : []
+    ]
+
+    fieldsBefore.push([...fieldsBefore.at(-1)!, ...produced])
+  }
+
+  // The typed text stays as entered, so "0." survives until the next digit.
+  const [limit, setLimit] = useState(String(rule.maxCost / 1000000))
+
+  // Another event has other fields, so a trigger change that drops the steps asks first.
+  const [discard, setDiscard] = useState<typeof Rule.Type>()
+  const retrigger = (next: typeof Rule.Type) => rule.steps.length ? setDiscard(next) : set(next)
 
   return (
     <div className="grid min-w-0 gap-5">
@@ -218,7 +261,7 @@ export function RuleEditor(
                 return
               }
 
-              set({
+              retrigger({
                 source: next.app.id,
                 topic: next.name,
                 version: next.version,
@@ -266,24 +309,15 @@ export function RuleEditor(
         {rule.steps.map((step, position) => {
           const change = (action: Action) =>
             patch({ steps: rule.steps.map((current, index) => index === position ? action : current) })
-          const options = fields.map((field) => fieldOption(field, rule.steps))
-          const operation = step._tag === "operation"
-            ? operations.find((item) =>
-              item.app.id === step.app && item.name === step.operation && item.version === step.version
-            )
-            : undefined
+          const options = fieldsBefore[position]!.map((field) => fieldOption(field, rule.steps))
+          const operation = step._tag === "operation" ? operationOf(step) : undefined
           const connection = step._tag === "connection"
             ? trigger?.app.connections.find((item) =>
               item.binding === step.binding && item.operation === step.operation
             )
             : undefined
           const properties = operation?.input.properties ?? connection?.input.properties
-          const output = operation?.output.properties
-
-          if (output && typeof output === "object") {
-            fields.push(...Object.keys(output).map((key) => step.id + "." + key))
-          }
-          if (step._tag === "ocr" || step._tag === "generate") fields.push(step.id + ".text")
+          const marks = operation ? operationMarks(operation) : []
 
           return (
             <div key={position} className="relative grid min-w-0 gap-3 rounded-xl border border-hairline p-4">
@@ -298,8 +332,13 @@ export function RuleEditor(
                     ? "Generate with " + humanize(step.role)
                     : connection
                     ? humanize(connection.operation) + " (" + connection.slot + ")"
+                    : step._tag === "operation" || step._tag === "connection"
+                    ? "Operation no longer available"
                     : actions.find((action) => action[0] === step._tag)?.[1] ?? step._tag}
                 </h3>
+                {marks.map((mark) => (
+                  <Badge key={mark} tone={mark === "Changes data" ? "neutral" : "paused"}>{mark}</Badge>
+                ))}
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -344,14 +383,13 @@ export function RuleEditor(
                     value={step.collection}
                     select={(collection) => change({ ...step, collection })}
                   />
-                  <Button
-                    variant="outline"
-                    className="justify-self-start"
-                    aria-pressed={step.consent}
-                    onClick={() => change({ ...step, consent: !step.consent })}
-                  >
-                    {step.consent ? "External processing allowed" : "Local processing only"}
-                  </Button>
+                  <label className="flex items-center gap-2 justify-self-start text-xs text-fg-muted">
+                    <Switch
+                      checked={step.consent}
+                      onCheckedChange={(consent) => change({ ...step, consent: consent === true })}
+                    />
+                    Allow external processing
+                  </label>
                 </>
               )}
               {step._tag === "generate" && (
@@ -398,7 +436,14 @@ export function RuleEditor(
               <PlusIcon size={14} />Add a step
             </SelectTrigger>
             <SelectContent className="min-w-[min(16rem,var(--available-width))]">
-              {actions.map(([id, text]) => <SelectItem key={id} value={id}>{text}</SelectItem>)}
+              {actions.map(([id, text, , marks]) => (
+                <SelectItem key={id} value={id}>
+                  <span className="grid">
+                    {text}
+                    {marks?.length ? <span className="text-xs text-fg-muted">{marks.join(". ")}</span> : null}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}
@@ -426,14 +471,39 @@ export function RuleEditor(
                 type="number"
                 step="0.01"
                 min="0"
-                defaultValue={String(rule.maxCost / 1000000)}
-                onChange={(event) => patch({ maxCost: Math.round(Number(event.target.value) * 1000000) })}
+                value={limit}
+                onChange={(event) => {
+                  setLimit(event.target.value)
+                  patch({ maxCost: Math.round(Number(event.target.value) * 1000000) })
+                }}
               />
             </label>
           )}
         </div>
       </details>
+      {review && (
+        <div role="status" className="grid gap-1 rounded-xl border border-hairline bg-panel/40 p-4 text-xs">
+          {review.map((line) => <p key={line}>{line}</p>)}
+        </div>
+      )}
       {error && <p role="alert" className="text-danger-fg">{error}</p>}
+      {discard && (
+        <Confirm
+          title="Change the trigger?"
+          action="Change trigger"
+          danger
+          pending={false}
+          onCancel={() => setDiscard(undefined)}
+          onConfirm={() => {
+            set(discard)
+            setDiscard(undefined)
+          }}
+        >
+          <p>
+            The new event has other fields, so the rule's {rule.steps.length === 1 ? "step" : "steps"} will be removed.
+          </p>
+        </Confirm>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
         <span
           role="status"
@@ -443,15 +513,15 @@ export function RuleEditor(
         </span>
         <Button variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
         <Button
-          variant={checked === rule ? "secondary" : "primary"}
+          variant={current ? "secondary" : "primary"}
           disabled={!valid || busy}
           onClick={() => act({ _tag: "preview", definition: rule })}
         >
           Dry run
         </Button>
         <Button
-          variant={checked === rule ? "primary" : "secondary"}
-          disabled={!valid || busy || checked !== rule}
+          variant={current ? "primary" : "secondary"}
+          disabled={!valid || busy || !current}
           onClick={() =>
             act({ _tag: "save", definition: rule, revision: initial?.revision ?? 0, ...initial && { id: initial.id } })}
         >

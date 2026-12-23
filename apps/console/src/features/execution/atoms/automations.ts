@@ -23,16 +23,19 @@ export const automationsAtom = EnvoyosApiClient.query("events", "rules", {
 })
 
 /**
- * Save, dry-run, pause, decide or replay a rule. A dry run changes nothing.
+ * Save, dry-run, pause, decide or replay a rule, keyed by what the owner acted on: `editor` for the rule editor, a rule
+ * id for its row, or a run id for that run's decisions. A dry run changes nothing and answers the preview.
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
-export const changeRule = EnvoyosApiClient.runtime.fn<typeof Change.Type>()(
-  Effect.fnUntraced(function*(payload) {
-    const client = yield* EnvoyosApiClient
-    const keys = payload._tag === "preview" ? [] : queryKeys.automations.invalidate
+export const changeRule = Atom.family((_key: string) =>
+  EnvoyosApiClient.runtime.fn<typeof Change.Type>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
+      const keys = payload._tag === "preview" ? [] : queryKeys.automations.invalidate
 
-    yield* client.events.changeRule({ payload }).pipe(endpointWrite(keys))
-  })
-).pipe(Atom.setIdleTTL(0))
+      return yield* client.events.changeRule({ payload }).pipe(endpointWrite(keys))
+    })
+  ).pipe(Atom.setIdleTTL(0))
+)

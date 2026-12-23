@@ -43,6 +43,14 @@ const inventoryApp = (app: CastApp): App => {
           required: ["title", "content"]
         },
         output: { properties: { id: { type: "string" } } }
+      }, {
+        name: "publish_entry",
+        version: 1,
+        title: "Publish entry",
+        risk: "write",
+        approval: "always",
+        input: { properties: { id: { type: "string" } }, required: ["id"] },
+        output: { properties: { url: { type: "string" } } }
       }],
       collections: [],
       roles: [],

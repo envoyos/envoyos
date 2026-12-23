@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Change, Inventory, Step } from "@envoyos/protocol/Automation"
+import type { Inventory, Step } from "@envoyos/protocol/Automation"
 import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRight, ChevronRightIcon } from "@envoyos/ui/icons"
@@ -34,8 +34,8 @@ function stepName(step: typeof Step.Type) {
   }[step._tag]
 }
 
-// What the decision lets run: the next step's app, operation and inputs.
-function StepDigest({ step }: { step: typeof Step.Type }) {
+// What the decision lets run: the step's app, operation and inputs.
+function StepDigest({ step, label }: { step: typeof Step.Type; label: string }) {
   const inputs = step._tag === "operation" || step._tag === "connection" ? Object.entries(step.mapping) : []
 
   return (
@@ -46,7 +46,7 @@ function StepDigest({ step }: { step: typeof Step.Type }) {
           <dd>{step.app}</dd>
         </>
       )}
-      <dt>Next step</dt>
+      <dt>{label}</dt>
       <dd>{stepName(step)}</dd>
       {inputs.map(([name, value]) => (
         <div key={name} className="contents">
@@ -59,30 +59,29 @@ function StepDigest({ step }: { step: typeof Step.Type }) {
 }
 
 /**
- * Approve and reject confirm first, as on the Approvals page. A rule changed since the run disables its actions.
+ * Approve, reject and retry confirm first, as on the Approvals page and the run journal. A rule changed since the run
+ * disables its actions. `trace` is absent when the run recorded none.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function AutomationRun({ run, rule, act, busy, trace }: {
+export function AutomationRun({ run, rule, trace }: {
   run: Run
   rule: Catalog["definitions"][number] | undefined
-  act: (row: typeof Change.Type) => unknown
-  busy: boolean
-  trace: string
+  trace: string | undefined
 }) {
   const { notify } = useScreen()
-  const decide = useWrite(changeRule)
+  const decide = useWrite(changeRule(run.id))
   const [open, setOpen] = useState(false)
-  const [confirming, confirm] = useState<"approve" | "reject">()
+  const [confirming, confirm] = useState<"approve" | "reject" | "replay">()
   const current = rule?.revision === run.revision ? rule : undefined
   // The deadline passes while the page is open, so the check follows a clock instead of the render time.
   const now = useNow(60_000)
   const expired = run.state === "approval" && run.due <= now.getTime()
-  const disabled = busy || !current || current.paused || expired
+  const disabled = decide.pending || !current || current.paused || expired
   const steps = current?.definition.steps
-  // The step the decision releases or stops: the one after the approval step.
-  const next = steps?.[run.step + 1]
+  // The step a decision releases or stops is the one after the approval step. A retry runs the failed step again.
+  const next = steps?.[confirming === "replay" ? run.step : run.step + 1]
   const close = () => confirm(undefined)
 
   return (
@@ -120,7 +119,14 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
           </div>
         )}
         {automationActions.replay.available(run) && (
-          <Button disabled={disabled} variant="secondary" onClick={() => act({ _tag: "replay", id: run.id })}>
+          <Button
+            disabled={disabled}
+            variant="secondary"
+            onClick={() => {
+              decide.reset()
+              confirm("replay")
+            }}
+          >
             {automationActions.replay.label}
           </Button>
         )}
@@ -129,7 +135,9 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
             action={automationActions[confirming]}
             title={automationActions[confirming].question}
             write={decide}
-            input={{ _tag: "decide", id: run.id, step: run.step, approve: confirming === "approve" }}
+            input={confirming === "replay"
+              ? { _tag: "replay", id: run.id }
+              : { _tag: "decide", id: run.id, step: run.step, approve: confirming === "approve" }}
             cancel={close}
             done={() => {
               close()
@@ -137,7 +145,13 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
             }}
           >
             <p>{rule?.definition.name ?? "Removed automation"}</p>
-            {next && <StepDigest step={next} />}
+            {confirming === "replay" && (
+              <p>
+                Retry only if you checked that the step did not finish. Retrying a finished step can send a notification
+                or change an app's data again.
+              </p>
+            )}
+            {next && <StepDigest step={next} label={confirming === "replay" ? "Step" : "Next step"} />}
           </ActionConfirm>
         )}
       </div>
@@ -156,9 +170,11 @@ export function AutomationRun({ run, rule, act, busy, trace }: {
               )
             })}
           </ol>
-          <a className="focus-ring inline-flex w-fit items-center gap-1 text-fg-muted hover:text-fg" href={trace}>
-            View trace <ArrowUpRight size={11} />
-          </a>
+          {trace && (
+            <a className="focus-ring inline-flex w-fit items-center gap-1 text-fg-muted hover:text-fg" href={trace}>
+              View trace <ArrowUpRight size={11} />
+            </a>
+          )}
         </div>
       )}
     </li>

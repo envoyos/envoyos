@@ -10,7 +10,7 @@ import type { RunId } from "@envoyos/sdk/Identifiers"
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
-import { submitIn, workload } from "../Installed.ts"
+import { ScheduleProof, submitIn, workload } from "../Installed.ts"
 import { nonTerminal, runs } from "../Schema.ts"
 import { ScheduleError } from "./Recurrence.ts"
 import { occurrences, schedules } from "./Schema.ts"
@@ -98,7 +98,7 @@ export const submit = Effect.fnUntraced(
             input: yield* Schema.decodeUnknownEffect(Schema.Json)(input)
           },
           undefined,
-          { schedule: id, revision, scheduledAt },
+          ScheduleProof.make({ schedule: id, revision, scheduledAt }),
           undefined,
           scheduledAt !== null && schedule.expiresAfterMs !== null ? scheduledAt + schedule.expiresAfterMs : undefined
         )

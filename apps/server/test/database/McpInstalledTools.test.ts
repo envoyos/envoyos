@@ -13,6 +13,7 @@ import { clients } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Jobs from "@envoyos/sdk/Jobs"
+import { list } from "@envoyos/workflows/Approvals"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Effect, Fiber, FileSystem, Layer, Schedule, Schema, Tracer } from "effect"
@@ -210,6 +211,94 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
           [[installation.slug + ".lookup", "notes.lookup_v2"]]
         )
       }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("holds a read tool for the owner when the provider always asks", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const grants = ["jobs.run", "mcp.tools"]
+        const lookup = Jobs.make({
+          name: "notes.export",
+          version: 1,
+          timeout: 60000,
+          attempts: 1,
+          concurrency: 1,
+          capabilities: ["mcp.tools"],
+          input: Schema.Struct({ title: Schema.String }),
+          output: Schema.Struct({ id: Schema.String })
+        })
+        const { db, installation, actor } = yield* seedInstallation({
+          slug: "notes",
+          grants,
+          features: ["postgres"],
+          manifest: {
+            capabilities: { required: grants, optional: [] },
+            jobs: [lookup],
+            provides: [{
+              name: "export",
+              version: 1,
+              job: lookup.name,
+              title: "Export",
+              description: "Export the notes",
+              risk: "read",
+              approval: "always",
+              audiences: ["mcp"]
+            }]
+          }
+        })
+        const scopes = [{
+          app: installation.id,
+          native: "read" as const,
+          tools: [installation.slug + ".export"],
+          resources: false,
+          prompts: false,
+          revision: installation.revision
+        }]
+        const digest = sha256Base64Url(opaqueToken())
+        const [client] = yield* db.insert(clients).values({
+          owner: actor.id,
+          name: "Editor",
+          scopes,
+          discovery: "direct",
+          audience,
+          clientId: "envoyos-desktop",
+          redirect: "http://127.0.0.1:9123/callback",
+          ongoing: false,
+          challenge: sha256Base64Url(opaqueToken()),
+          digest,
+          accessExpires: Date.UTC(2100, 0, 1),
+          created: 0,
+          expires: Date.UTC(2100, 0, 1),
+          window: 0
+        }).returning()
+        const current = Current.of({
+          digest,
+          id: client.id,
+          content: new Set(),
+          scopes,
+          discovery: "direct",
+          principal: { owner: actor.id, apps: [installation.id], fresh: false, trace: randomUUID() }
+        })
+
+        const [tool] = yield* Installed.visibleTo(current)
+        if (!tool) return yield* Effect.die("The tool is not listed")
+        yield* Installed.invoke(tool, { title: "Plan" }, () => undefined).pipe(
+          Effect.provideService(Current, current),
+          Effect.forkChild
+        )
+
+        const [run] = yield* db.select().from(runs).where(eq(runs.app, installation.id)).pipe(
+          Effect.repeat({ until: (rows) => rows.length > 0, schedule: Schedule.spaced("20 millis") }),
+          TestClock.withLive
+        )
+        assert.containsSubset(run, {
+          status: "waiting_approval",
+          checkpoint: { _tag: "ToolProof", operation: { name: "export", version: 1 }, write: false }
+        })
+        assert.isTrue((yield* list(actor.id)).some((item) => item.run === run?.id))
+      }).pipe(Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
     }))
 
   it.effect("lists and calls an installed tool over HTTP while the app's worker runs the job", () =>

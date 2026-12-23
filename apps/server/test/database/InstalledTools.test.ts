@@ -5,7 +5,7 @@ import { assert, layer } from "@effect/vitest"
 import { clients } from "@envoyos/mcp/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
 import * as Approvals from "@envoyos/workflows/Approvals"
-import { inspect, inspectIn, submit } from "@envoyos/workflows/Installed"
+import { inspect, inspectIn, submit, ToolProof } from "@envoyos/workflows/Installed"
 import { approvals } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber } from "effect"
@@ -25,7 +25,12 @@ const toolClient = Effect.gen(function*() {
   const app = seeded.installation.id
   const account = seeded.actor.id
   // MCP names a tool after the app's slug.
-  const proof = { client: randomUUID(), tool: seeded.installation.slug + ".create", write: true }
+  const proof = ToolProof.make({
+    client: randomUUID(),
+    tool: seeded.installation.slug + ".create",
+    operation: { name: "create", version: 1 },
+    write: true
+  })
 
   yield* seeded.db.insert(clients).values({
     id: proof.client,
@@ -131,7 +136,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed tools", (it) => {
     inRuntime(Effect.gen(function*() {
       const { db, account, claim, poll, proof, approve } = yield* toolClient
       const run = yield* approve
-      assert.containsSubset(yield* claim, { id: run.id, generation: 2, owner: account, tool: proof })
+      assert.containsSubset(yield* claim, {
+        id: run.id,
+        generation: 2,
+        owner: account,
+        tool: { client: proof.client, tool: proof.tool, write: true }
+      })
 
       yield* db.update(clients).set({ revoked: true }).where(eq(clients.id, proof.client))
 

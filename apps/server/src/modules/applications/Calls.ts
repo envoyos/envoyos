@@ -111,7 +111,7 @@ const submitted = Effect.fnUntraced(function*(
     caller: caller.id,
     link: link.id,
     linkRevision: link.revision,
-    operation: operation.name + "@" + operation.version,
+    operation: { name: operation.name, version: operation.version },
     write: operation.risk === "write",
     chain: [...chain]
   })
@@ -149,7 +149,7 @@ const answer = Effect.fnUntraced(function*(
     : []
   if (
     !found || !proof || proof.caller !== caller || link?.provider !== target.provider ||
-    proof.operation !== target.name + "@" + target.version
+    proof.operation.name !== target.name || proof.operation.version !== target.version
   ) return yield* new ServiceError({ reason: "Missing" })
   if (!(yield* appCallStands(tx, found, proof))) return yield* denied()
 

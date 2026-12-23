@@ -16,7 +16,7 @@ import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
-import { EventProof, submitIn, workload } from "./Installed.ts"
+import { cancelCalls, EventProof, submitIn, workload } from "./Installed.ts"
 import { conflict, definition, imageInput, invalid, JobError, reportInput, validate } from "./Jobs.ts"
 import { eventSubscription } from "./leases/Proofs.ts"
 import { attempts as attemptRows, history, nonTerminal, runs, terminal } from "./Schema.ts"
@@ -231,7 +231,7 @@ export const inspect = Effect.fnUntraced(function*(id: RunId) {
 })
 
 /**
- * Stops waiting work immediately or requests confirmation from the active worker.
+ * Stops waiting work immediately or requests confirmation from the active worker, and cancels the runs it started.
  *
  * @stability unstable
  * @category operations
@@ -243,9 +243,13 @@ export const cancel = Effect.fn("Runs.cancel")(function*(id: RunId, actor: strin
     const run = yield* locked(tx, id)
     if (terminal.includes(run.status) || run.status === "cancelling") return run
     if (run.status === "reconciling") return yield* conflict
-    return yield* transition(tx, run, actor, "cancel requested", {
+
+    const row = yield* transition(tx, run, actor, "cancel requested", {
       status: run.status === "running" ? "cancelling" : "cancelled"
     })
+    yield* cancelCalls(tx, [row.id], actor)
+
+    return row
   }))
 })
 

@@ -4,10 +4,12 @@
  */
 import { assert, layer } from "@effect/vitest"
 import { revoke } from "@envoyos/applications/Links"
+import { installations } from "@envoyos/applications/Schema"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { client } from "@envoyos/runtime/Apps"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { decide, list } from "@envoyos/workflows/Approvals"
+import { cancel } from "@envoyos/workflows/Runs"
 import { approvals, runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Deferred, Effect, Fiber } from "effect"
@@ -15,9 +17,40 @@ import { TestClock } from "effect/testing"
 
 import { call } from "../../src/modules/applications/Calls.ts"
 import { eventually } from "../fixtures/Eventually.ts"
-import { type App, callFrom, grant, request, runsOf, seedApps, target } from "../fixtures/LinkedApps.ts"
+import {
+  type App,
+  callFrom,
+  grant,
+  request,
+  runsOf,
+  seedApp,
+  seedApps,
+  target,
+  withWorker
+} from "../fixtures/LinkedApps.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
+
+// Planner and a Notes whose operations always ask the owner, whatever the caller's link allows.
+const askingApps = Effect.gen(function*() {
+  const planner = yield* seedApp("app")
+  const notes = yield* seedApp("app", planner.owner, {
+    manifest: {
+      provides: (["lookup", "save"] as const).map((name) => ({
+        name,
+        version: 1,
+        job: "item." + name,
+        title: name,
+        description: "The " + name + " operation",
+        risk: name === "save" ? "write" as const : "read" as const,
+        approval: "always" as const,
+        audiences: ["apps" as const]
+      }))
+    }
+  })
+
+  return yield* Effect.forEach([planner, notes], withWorker)
+})
 
 const inRuntime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(Postgres, ({ runtime }) => Effect.provide(effect, runtime))
@@ -60,7 +93,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
         caller: planner.installation.id,
         link: link.id,
         linkRevision: link.revision,
-        operation: "lookup@1",
+        operation: { name: "lookup", version: 1 },
         write: false,
         chain: [planner.installation.id]
       })
@@ -256,6 +289,91 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Calls between apps", (it) => {
           run,
           status: "failed"
         }
+      )
+    })))
+  it.effect("hold a call to an operation that always asks on an `allow` link, for this exact input only", () =>
+    inRuntime(Effect.gen(function*() {
+      const [planner, notes] = yield* askingApps
+      yield* grant(planner, notes, "lookup")
+      const owner = planner.actor.id
+
+      const { run, status } = yield* call(planner.installation, owner, target(notes, "lookup"), request())
+      assert.strictEqual(status, "waiting_approval")
+      assert.isNull(yield* notes.claim)
+
+      const [pending] = yield* list(owner)
+      if (!pending) return yield* Effect.die("No approval was requested")
+      yield* decide(pending.id, owner, "another-input", "approve").pipe(
+        expectFailure({ _tag: "JobError", reason: "Denied" })
+      )
+      assert.isNull(yield* notes.claim)
+
+      yield* decide(pending.id, owner, pending.digest, "approve")
+      assert.containsSubset(yield* notes.claim, { id: run })
+    })))
+
+  it.effect("keep holding a queued call after a provider update drops `approval`", () =>
+    inRuntime(Effect.gen(function*() {
+      const [planner, notes] = yield* askingApps
+      yield* grant(planner, notes, "lookup")
+      const owner = planner.actor.id
+
+      const { run } = yield* call(planner.installation, owner, target(notes, "lookup"), request())
+      const { manifest } = notes.installation.release
+      yield* planner.db.update(installations).set({
+        revision: notes.installation.revision + 1,
+        release: {
+          ...notes.installation.release,
+          manifest: { ...manifest, provides: (manifest.provides ?? []).map(({ approval: _, ...item }) => item) }
+        }
+      }).where(eq(installations.id, notes.installation.id))
+
+      const [pending] = yield* list(owner)
+      if (!pending) return yield* Effect.die("No approval was requested")
+      yield* decide(pending.id, owner, pending.digest, "approve")
+
+      // The run was queued for the earlier release, so no worker of the updated one receives it.
+      assert.isNull(yield* notes.claim)
+      assert.deepStrictEqual((yield* runsOf(notes)).map((row) => [row.id, row.status]), [[run, "waiting_capacity"]])
+    })))
+
+  it.effect("cancel the provider run a caller's run started when the owner cancels the caller", () =>
+    inRuntime(Effect.gen(function*() {
+      const [mail, planner, notes] = yield* seedApps(3)
+      yield* grant(mail, planner, "lookup")
+      yield* grant(planner, notes, "lookup")
+      const owner = planner.actor.id
+
+      // Mail calls planner, and planner's run calls Notes under its own lease.
+      yield* call(mail.installation, owner, target(planner, "lookup"), request())
+      const [caller] = yield* runsOf(planner)
+      yield* callFrom(planner, yield* planner.claim, target(notes, "lookup"))
+      const [provider] = yield* runsOf(notes)
+      assert.strictEqual(provider?.parent, caller!.id)
+
+      yield* cancel(caller!.id, owner)
+
+      assert.containsSubset((yield* runsOf(notes))[0], { status: "cancelled" })
+    })))
+
+  it.effect("stop a provider run at its next renewal once the run that called it ends", () =>
+    inRuntime(Effect.gen(function*() {
+      const [mail, planner, notes] = yield* seedApps(3)
+      yield* grant(mail, planner, "lookup")
+      yield* grant(planner, notes, "lookup")
+      const owner = planner.actor.id
+
+      yield* call(mail.installation, owner, target(planner, "lookup"), request())
+      const [caller] = yield* runsOf(planner)
+      yield* callFrom(planner, yield* planner.claim, target(notes, "lookup"))
+      const [provider] = yield* runsOf(notes)
+      assert.containsSubset(yield* notes.claim, { id: provider!.id })
+
+      // The caller times out, which cancels nothing else, so only the provider's lease check can stop the call.
+      yield* planner.db.update(runs).set({ status: "timed_out" }).where(eq(runs.id, caller!.id))
+
+      yield* notes.poll({ _tag: "Renew", id: provider!.id, generation: 1 }).pipe(
+        expectFailure({ _tag: "JobError", reason: "Denied" })
       )
     })))
 })

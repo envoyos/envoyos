@@ -54,6 +54,7 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
         kind: "Tool" as const,
         access: tool.risk,
         description: tool.description,
+        operation: { name: tool.name, version: tool.version },
         job
       }]
     })
@@ -199,7 +200,12 @@ export const invoke = Effect.fn("Mcp.installed")(
       entry.app,
       owner,
       { key: "tool." + randomUUID(), job: entry.job.name, version: entry.job.version, input },
-      { client: client.id, tool: entry.name, write: entry.access === "write" }
+      Jobs.ToolProof.make({
+        client: client.id,
+        tool: entry.name,
+        operation: entry.operation,
+        write: entry.access === "write"
+      })
     )
 
     return yield* Effect.gen(function*() {

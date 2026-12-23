@@ -8,6 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { AgentRunId } from "@envoyos/sdk/Identifiers"
+import { cancelRuns } from "@envoyos/workflows/Installed"
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -15,6 +16,9 @@ import { controls, definitions, type Run, runs, steps } from "./Schema.ts"
 import { active, policy, progress, read } from "./State.ts"
 
 export { submit } from "./Submission.ts"
+
+// The provider runs the cancelled agent runs were waiting on. Each run waits on at most one provided operation.
+const calls = (rows: ReadonlyArray<Run>) => rows.flatMap((row) => row.call ? [row.call] : [])
 
 const visible = (principal: Principal, app?: string) =>
   app ? [app].filter((id) => principal.apps.includes(id)) : principal.apps
@@ -123,7 +127,8 @@ export const inspect = Effect.fn("Agents.inspect")(function*(principal: Principa
 })
 
 /**
- * Cancel a run and its children. The lease generation fences late completions.
+ * Cancel a run and its children, with the provider runs their tool calls are waiting on. The lease generation fences
+ * late completions.
  *
  * @stability unstable
  * @category operations
@@ -150,6 +155,7 @@ export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal,
 
     if (!changed.length) return yield* reject("Conflict")
 
+    yield* cancelRuns(tx, calls(changed), principal.owner)
     yield* asPrincipal(audit("agent.cancel", id))
     yield* Effect.forEach(changed, (row) => progress(tx, row))
 
@@ -198,6 +204,7 @@ export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, pau
           and(eq(runs.owner, owner), app === undefined ? undefined : eq(runs.app, app), inArray(runs.status, active))
         ).returning()
 
+      yield* cancelRuns(tx, calls(changed), owner)
       yield* Effect.forEach(changed, (row) => progress(tx, row))
     }
 

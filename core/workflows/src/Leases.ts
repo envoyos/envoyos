@@ -16,18 +16,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Metric, Schema } from "effect"
 
 import { dispatchOrder } from "./DispatchPolicy.ts"
-import {
-  AgentProof,
-  AppCallProof,
-  AutomationProof,
-  EventProof,
-  IntentProof,
-  ScheduleProof,
-  submitIn,
-  TelegramProof,
-  ToolProof,
-  validatePayload
-} from "./Installed.ts"
+import { proofOf, submitIn, type ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, JobError } from "./Jobs.ts"
 import { permitted } from "./leases/Proofs.ts"
 import { finish } from "./leases/Settlement.ts"
@@ -219,16 +208,15 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       })
       yield* transition(tx, row, worker, "claimed", { status: "running" })
 
-      const caller = Schema.is(AppCallProof)(row.checkpoint) || Schema.is(AgentProof)(row.checkpoint)
-        ? row.checkpoint
-        : undefined
+      const proof = proofOf(row.checkpoint)
+      const caller = proof?._tag === "AppCallProof" || proof?._tag === "AgentProof" ? proof : undefined
       // `permitted` just found the caller active, so its row is there.
       const [calling] = caller
         ? yield* tx.select({ release: installations.release }).from(installations).where(
           eq(installations.id, caller.caller)
         )
         : []
-      const intent = Schema.is(IntentProof)(row.checkpoint) ? row.checkpoint : undefined
+      const intent = proof?._tag === "IntentProof" ? proof : undefined
       // `permitted` just found the intent. Its source cascades with it, and an intent the owner captured in Home has
       // none, so the source reads as `home`.
       const [sent] = intent
@@ -244,27 +232,21 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         installation: app,
         installationRevision: installation.revision,
         restoreGeneration: row.restoreGeneration,
-        ...(Schema.is(ScheduleProof)(row.checkpoint) &&
-          {
-            schedule: {
-              id: row.checkpoint.schedule,
-              revision: row.checkpoint.revision,
-              scheduledAt: row.checkpoint.scheduledAt
-            }
-          }),
-        ...(Schema.is(ToolProof)(row.checkpoint) && { tool: row.checkpoint }),
+        ...(proof?._tag === "ScheduleProof" &&
+          { schedule: { id: proof.schedule, revision: proof.revision, scheduledAt: proof.scheduledAt } }),
+        ...(proof?._tag === "ToolProof" && { tool: { client: proof.client, tool: proof.tool, write: proof.write } }),
         ...(caller && calling && {
           caller: {
             installation: caller.caller,
             app: calling.release.manifest.id,
-            operation: caller.operation.slice(0, caller.operation.lastIndexOf("@")),
-            version: Number(caller.operation.slice(caller.operation.lastIndexOf("@") + 1))
+            operation: caller.operation.name,
+            version: caller.operation.version
           }
         }),
         ...(intent && (sent?.action === "share" || sent?.action === "capture") &&
           { intent: { id: intent.intent, source: sent.source?.manifest.id ?? "home", action: sent.action } }),
-        ...(!caller && !Schema.is(EventProof)(row.checkpoint) && Schema.is(TelegramProof)(row.checkpoint) &&
-          { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
+        ...(proof?._tag === "TelegramProof" &&
+          { telegram: { link: proof.link, ...(proof.photo && { photo: true as const }) } }),
         job: row.job,
         version: row.version,
         input: row.input,
@@ -299,10 +281,11 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   if (operation._tag === "Journal") return true
 
   if (operation._tag === "Service") {
-    if (operation.capability === "jobs.run" && row.checkpoint !== null && !Schema.is(ScheduleProof)(row.checkpoint)) {
+    const proof = proofOf(row.checkpoint)
+    if (operation.capability === "jobs.run" && row.checkpoint !== null && proof?._tag !== "ScheduleProof") {
       return yield* new JobError({ reason: "Denied" })
     }
-    if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) {
+    if (operation.capability === "events.publish" && proof?._tag === "AutomationProof") {
       return yield* new JobError({ reason: "Denied" })
     }
     // An app's own references resolve without the grant, so the service decides that grant itself.

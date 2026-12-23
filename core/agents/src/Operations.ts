@@ -226,7 +226,7 @@ export const call = Effect.fn("Operations.call")(
         caller: found.caller,
         link: found.link.id,
         linkRevision: found.link.revision,
-        operation: grant.operation + "@" + grant.version,
+        operation: { name: grant.operation, version: grant.version },
         write: found.operation.risk === "write"
       })
       const { definition } = yield* workload(tx, found.provider.id, found.operation.job)

@@ -9,10 +9,10 @@ import { inLiterals } from "@envoyos/database/Columns"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
-import { InstallationId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
+import { InstallationId, OperationVersion, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Submission } from "@envoyos/sdk/Jobs"
 import type { Provided } from "@envoyos/sdk/Operations"
-import { and, count, eq } from "drizzle-orm"
+import { and, count, eq, inArray } from "drizzle-orm"
 import { Clock, Context, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { isDeepStrictEqual } from "node:util"
 
@@ -23,11 +23,13 @@ import { history, nonTerminal, runs, terminal } from "./Schema.ts"
 import { current, locked, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
+const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+
 /**
  * The schedule occurrence a run was submitted for. A worker receives the run only while that revision is current.
  * @internal
  */
-export const ScheduleProof = Schema.Struct({
+export const ScheduleProof = Schema.TaggedStruct("ScheduleProof", {
   schedule: Uuid,
   revision: Schema.Int,
   scheduledAt: Schema.NullOr(Schema.Int)
@@ -39,36 +41,42 @@ export const ScheduleProof = Schema.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const TelegramProof = Schema.Struct({
+export const TelegramProof = Schema.TaggedStruct("TelegramProof", {
   link: Uuid,
   photo: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(512)))
 })
 
 /**
- * The automation execution and step that submitted a run.
+ * The automation execution and step that submitted a run, and the provided operation that step runs.
  * @internal
  */
-export const AutomationProof = Schema.Struct({ automation: Schema.String, step: Schema.Int })
+export const AutomationProof = Schema.TaggedStruct("AutomationProof", {
+  automation: Uuid,
+  step: Schema.Int,
+  operation: OperationVersion
+})
 
 /**
- * The MCP client and tool that submitted a run, and whether the tool writes.
+ * The MCP client and tool that submitted a run, the provided operation behind the tool, and whether the tool writes.
  * @internal
  */
-export const ToolProof = Schema.Struct({ client: Schema.String, tool: Schema.String, write: Schema.Boolean })
-
-// The cross-app proofs carry a `_tag`, because `TelegramProof` also matches any checkpoint with a UUID `link`.
-const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+export const ToolProof = Schema.TaggedStruct("ToolProof", {
+  client: Schema.String,
+  tool: Schema.String,
+  operation: OperationVersion,
+  write: Schema.Boolean
+})
 
 /**
  * Another app's call of a provided operation: the calling installation, the granted link and its revision, the
- * operation as `<name>@<version>`, whether it writes, and the installations already on the call chain, oldest first.
+ * operation, whether it writes, and the installations already on the call chain, oldest first.
  * @internal
  */
 export const AppCallProof = Schema.TaggedStruct("AppCallProof", {
   caller: InstallationId,
   link: Uuid,
   linkRevision: revision,
-  operation: Schema.String,
+  operation: OperationVersion,
   write: Schema.Boolean,
   chain: Schema.Array(InstallationId).check(Schema.isMaxLength(3))
 })
@@ -87,8 +95,8 @@ export const IntentProof = Schema.TaggedStruct("IntentProof", { intent: Uuid })
 
 /**
  * An agent's call of a provided operation as a tool: the agent run and its tool call number, the agent's app, the
- * link it holds to the operation and that link's revision, the operation as `<name>@<version>`, and whether it writes.
- * The proof carries the link, so the provider's lease steps recheck the grant without reading agent state.
+ * link it holds to the operation and that link's revision, the operation, and whether it writes. The proof carries the
+ * link, so the provider's lease steps recheck the grant without reading agent state.
  * @internal
  */
 export const AgentProof = Schema.TaggedStruct("AgentProof", {
@@ -97,7 +105,7 @@ export const AgentProof = Schema.TaggedStruct("AgentProof", {
   caller: InstallationId,
   link: Uuid,
   linkRevision: revision,
-  operation: Schema.String,
+  operation: OperationVersion,
   write: Schema.Boolean
 })
 
@@ -111,6 +119,35 @@ export const HomeProof = Schema.TaggedStruct("HomeProof", {
   widget: Schema.optionalKey(Schema.String),
   action: Schema.optionalKey(Schema.String)
 })
+
+/**
+ * Every proof an installed run can be submitted under, told apart by `_tag`. A run stored without one runs the app's
+ * own work for its owner.
+ * @internal
+ */
+export const Proof = Schema.Union([
+  ScheduleProof,
+  TelegramProof,
+  AutomationProof,
+  ToolProof,
+  AppCallProof,
+  EventProof,
+  IntentProof,
+  AgentProof,
+  HomeProof
+])
+
+/**
+ * A decoded run proof.
+ * @internal
+ */
+export type Proof = typeof Proof.Type
+
+/**
+ * The proof stored in a run's checkpoint, or `undefined` when the checkpoint is empty or holds none of them.
+ * @internal
+ */
+export const proofOf = (checkpoint: unknown): Proof | undefined => Schema.is(Proof)(checkpoint) ? checkpoint : undefined
 
 /**
  * Compiled payload guards by contract digest, for the 256 most recently used contracts. Compiling a JSON Schema costs
@@ -175,32 +212,61 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
 })
 
 /**
- * Whether a run submitted under `proof` waits for the owner's approval. An MCP tool asks for every write. Another
- * app's call asks only when the owner set its link to `ask` or the provider marks the operation `approval: "always"`,
- * since the owner already granted it in review. An agent's call asks in those cases and for every write, as agent
- * writes through connected accounts do. A link that is gone asks.
+ * Whether a run submitted under `proof` waits for the owner, given the mode of the link it was called through and the
+ * provided operation it runs. A provider's `approval: "always"` asks for every caller: another app, an agent, an
+ * automation step and an MCP client. Beyond that another app's call asks only when the owner set its link to `ask`,
+ * since the owner granted it in review. An agent's call also asks for every write, as agent writes through connected
+ * accounts do, and so does an MCP tool that writes. A link or operation that is gone asks. A schedule, a Telegram
+ * command and an event delivery run the app's own job, and a Home action or intent is the owner's own request, so
+ * none of them asks.
+ * @internal
+ */
+export const approvalRequired = (
+  proof: Proof | undefined,
+  mode: string | undefined,
+  provided: Provided | undefined
+): boolean => {
+  if (!proof) return false
+
+  const always = provided === undefined || provided.approval === "always"
+  switch (proof._tag) {
+    case "AppCallProof":
+      return always || mode !== "allow"
+    case "AgentProof":
+      return always || mode !== "allow" || proof.write
+    case "AutomationProof":
+      return always
+    case "ToolProof":
+      return always || proof.write
+    case "ScheduleProof":
+    case "TelegramProof":
+    case "EventProof":
+    case "HomeProof":
+    case "IntentProof":
+      return false
+  }
+}
+
+/**
+ * Reads what `approvalRequired` needs for `proof` and answers it against the release's `provides`.
  * @internal
  */
 export const asksOwner = Effect.fnUntraced(function*(
   tx: Transaction,
   provides: ReadonlyArray<Provided> | undefined,
-  proof: object | null | undefined
+  proof: Proof | undefined
 ) {
-  if (Schema.is(AgentProof)(proof)) {
-    const [link] = yield* tx.select({ mode: appLinks.mode }).from(appLinks).where(eq(appLinks.id, proof.link))
-    const operation = provides?.find((item) => item.name + "@" + item.version === proof.operation)
-
-    return proof.write || link?.mode !== "allow" || operation?.approval === "always"
+  if (!proof || !("operation" in proof) || proof._tag === "HomeProof") {
+    return approvalRequired(proof, undefined, undefined)
   }
 
-  if (Schema.is(AppCallProof)(proof)) {
-    const [link] = yield* tx.select({ mode: appLinks.mode }).from(appLinks).where(eq(appLinks.id, proof.link))
-    const operation = provides?.find((item) => item.name + "@" + item.version === proof.operation)
+  const { name, version } = proof.operation
+  const provided = provides?.find((item) => item.name === name && item.version === version)
+  const [link] = "link" in proof
+    ? yield* tx.select({ mode: appLinks.mode }).from(appLinks).where(eq(appLinks.id, proof.link))
+    : []
 
-    return link?.mode !== "allow" || operation?.approval === "always"
-  }
-
-  return !!proof && "write" in proof && proof.write === true
+  return approvalRequired(proof, link?.mode, provided)
 })
 
 /**
@@ -224,16 +290,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   principal: string,
   request: typeof Submission.Type,
   parent?: RunId,
-  proof?:
-    | typeof ScheduleProof.Type
-    | typeof ToolProof.Type
-    | typeof AutomationProof.Type
-    | typeof TelegramProof.Type
-    | typeof HomeProof.Type
-    | typeof AppCallProof.Type
-    | typeof AgentProof.Type
-    | typeof IntentProof.Type
-    | typeof EventProof.Type,
+  proof?: Proof,
   source?: "interval",
   expiresAt?: number
 ) {
@@ -244,7 +301,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   if ((source === "interval") !== (definition.intervalMinutes !== undefined)) {
     return yield* new JobError({ reason: "Denied" })
   }
-  if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* new JobError({ reason: "Denied" })
+  if (definition.recurring && proof?._tag !== "ScheduleProof") return yield* new JobError({ reason: "Denied" })
   if (version !== definition.version) return yield* conflict
 
   const actor = yield* ownerOf(tx, principal)
@@ -252,7 +309,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   yield* validatePayload(definition.input, input)
 
-  const key = Schema.is(ScheduleProof)(proof) ? sha256Base64Url("scheduled:" + request.key) : installedKey(request.key)
+  const key = proof?._tag === "ScheduleProof" ? sha256Base64Url("scheduled:" + request.key) : installedKey(request.key)
   const digest = sha256Base64Url(JSON.stringify([version, input, parent, proof]))
   const limits = yield* policy(tx, app)
   const [prior] = yield* tx.select().from(runs).where(and(
@@ -370,8 +427,8 @@ export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principa
 })
 
 /**
- * Cancels an owned run inside the caller's transaction. A running run moves to `cancelling` and stops at its next
- * renewal. A finished or reconciling run is left alone or refused.
+ * Cancels an owned run inside the caller's transaction, with every run it started. A running run moves to
+ * `cancelling` and stops at its next renewal. A finished or reconciling run is left alone or refused.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -384,6 +441,58 @@ export const cancelIn = Effect.fnUntraced(function*(tx: Transaction, app: string
   yield* transition(tx, row, principal, "cancel requested", {
     status: row.status === "running" ? "cancelling" : "cancelled"
   })
+  yield* cancelCalls(tx, [row.id], principal)
+})
+
+/**
+ * Cancels every unfinished run that the runs `callers` started, such as the provider runs their `apps.call` requests
+ * submitted, and the runs those started in turn. A queued run is cancelled at once and a running one moves to
+ * `cancelling`. A reconciling run is left for the owner to resolve.
+ * @internal
+ */
+export const cancelCalls = Effect.fnUntraced(
+  function*(tx: Transaction, callers: ReadonlyArray<RunId>, actor: string) {
+    let parents = callers
+
+    while (parents.length) {
+      const children = yield* tx.select().from(runs).where(and(
+        inArray(runs.parent, parents),
+        inLiterals(runs.status, nonTerminal)
+      )).orderBy(runs.id).for("update")
+
+      for (const child of children) {
+        if (child.status === "reconciling" || child.status === "cancelling") continue
+
+        yield* transition(tx, child, actor, "caller cancelled", {
+          status: child.status === "running" ? "cancelling" : "cancelled"
+        })
+      }
+
+      parents = children.map((child) => child.id)
+    }
+  }
+)
+
+/**
+ * Cancels the unfinished runs `ids` and every run they started, as {@link cancelCalls} does. An agent cancels the
+ * provider runs its tool calls submitted with it.
+ * @internal
+ */
+export const cancelRuns = Effect.fnUntraced(function*(tx: Transaction, ids: ReadonlyArray<RunId>, actor: string) {
+  const rows = ids.length
+    ? yield* tx.select().from(runs).where(and(inArray(runs.id, ids), inLiterals(runs.status, nonTerminal)))
+      .orderBy(runs.id).for("update")
+    : []
+
+  for (const row of rows) {
+    if (row.status === "reconciling" || row.status === "cancelling") continue
+
+    yield* transition(tx, row, actor, "cancel requested", {
+      status: row.status === "running" ? "cancelling" : "cancelled"
+    })
+  }
+
+  yield* cancelCalls(tx, rows.map((row) => row.id), actor)
 })
 
 /**

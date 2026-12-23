@@ -10,12 +10,14 @@ import { audit } from "@envoyos/identity/Contract"
 import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { Configure, Definition } from "@envoyos/protocol/Agents"
 import { AgentId } from "@envoyos/sdk/Identifiers"
+import { cancelRuns } from "@envoyos/workflows/Installed"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
-import { and, eq } from "drizzle-orm"
+import { and, eq, inArray, isNotNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { controls, definitions } from "./Schema.ts"
+import { controls, definitions, runs } from "./Schema.ts"
+import { active } from "./State.ts"
 import { authorize, covers, type Grant } from "./Tools.ts"
 
 /**
@@ -143,7 +145,8 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
 })
 
 /**
- * Disabling an agent cancels its authority even after an owner approved a write.
+ * Disabling an agent cancels its authority even after an owner approved a write, and cancels the provider runs its
+ * runs are waiting on.
  *
  * @stability unstable
  * @category operations
@@ -166,6 +169,13 @@ export const revoke = Effect.fn("Agents.revoke")(function*(principal: Principal,
 
     if (!row) return yield* reject("Conflict")
 
+    const waiting = yield* tx.select({ call: runs.call }).from(runs).where(and(
+      eq(runs.agent, id),
+      eq(runs.revision, revision),
+      inArray(runs.status, active),
+      isNotNull(runs.call)
+    ))
+    yield* cancelRuns(tx, waiting.flatMap((item) => item.call ? [item.call] : []), principal.owner)
     yield* authority(tx, principal, yield* Clock.currentTimeMillis)(audit("agent.revoke", id))
 
     return { id, revision, active: false }

@@ -7,6 +7,7 @@ import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { make } from "@envoyos/sdk/Jobs"
 import type { Provided } from "@envoyos/sdk/Operations"
 import { expectFailure } from "@envoyos/testing/Failures"
+import { list } from "@envoyos/workflows/Approvals"
 import { permitted } from "@envoyos/workflows/leases/Proofs"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -166,7 +167,18 @@ const journal = Effect.gen(function*() {
     }
   }).where(eq(installations.id, app.id))
 
-  return { db, id, actor, app, definition, rule, publish, find, dispatch, approve, operation, withdraw }
+  // The same release, with `file_entry` asking the owner on every call.
+  const ask = db.update(installations).set({
+    release: {
+      ...app.release,
+      manifest: {
+        ...app.release.manifest,
+        provides: provides.map((item) => item.name === "file_entry" ? { ...item, approval: "always" as const } : item)
+      }
+    }
+  }).where(eq(installations.id, app.id))
+
+  return { db, id, actor, app, definition, rule, publish, find, dispatch, approve, operation, withdraw, ask }
 })
 
 const inWorkspace = Effect.fnUntraced(function*<A, E, R>(test: Effect.Effect<A, E, R>) {
@@ -251,8 +263,45 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
         principal: id,
         job: "entry.file",
         input: { title: "first" },
-        checkpoint: { automation: execution.id, step: 0 }
+        checkpoint: {
+          _tag: "AutomationProof",
+          automation: execution.id,
+          step: 0,
+          operation: { name: "file_entry", version: 1 }
+        }
       })
+    })))
+
+  it.effect("holds an operation step for the owner when the provider always asks, though the rule has no approval step", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { db, id, app, operation, publish, dispatch, ask } = yield* journal
+      yield* ask
+      yield* operation("file_entry")
+
+      const execution = yield* dispatch(yield* publish())
+      assert.equal(execution.state, "waiting")
+
+      const reference = RunId.make(execution.history[0].reference!)
+      const [run] = yield* db.select().from(runs).where(eq(runs.id, reference))
+      assert.strictEqual(run?.status, "waiting_approval")
+      assert.isTrue((yield* list(id)).some((item) => item.run === reference))
+
+      // Even a run moved past the approval without a decision is refused at handoff.
+      yield* db.update(runs).set({ status: "waiting_capacity", generation: 2 }).where(eq(runs.id, reference))
+      const handoff = yield* db.transaction((tx) =>
+        Effect.gen(function*() {
+          const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app.id))
+          const [row] = yield* tx.select().from(runs).where(eq(runs.id, reference))
+
+          return yield* permitted(tx, {
+            app: app.id,
+            now: yield* Clock.currentTimeMillis,
+            installation,
+            allowed: () => Effect.succeed(false)
+          }, row)
+        })
+      )
+      assert.isFalse(handoff)
     })))
 
   it.effect("denies a provided operation step once the release stops providing it to automations", () =>

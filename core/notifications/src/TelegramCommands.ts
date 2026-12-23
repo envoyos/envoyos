@@ -7,7 +7,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { submitIn } from "@envoyos/workflows/Installed"
+import { submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -186,7 +186,7 @@ export const route = Effect.fn("Telegram.route")(function*(event: {
         input: { command, text: reply ? event.text : direct![3] ?? "", ...(reply && { interaction: reply.dedupe }) }
       },
       undefined,
-      { link: link.id, ...(photo && { photo: photo.file_id }) }
+      TelegramProof.make({ link: link.id, ...(photo && { photo: photo.file_id }) })
     )
 
     return "queued" as const

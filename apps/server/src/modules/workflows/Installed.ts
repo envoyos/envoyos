@@ -16,7 +16,7 @@ import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sd
 import { Unsupported } from "@envoyos/sdk/Installation"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
-import { AgentProof, AppCallProof, EventProof, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
+import { proofOf, submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
@@ -169,6 +169,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         const { principal, checkpoint } = yield* run(
           tx.select({ principal: runs.principal, checkpoint: runs.checkpoint }).from(runs).where(eq(runs.id, op.id))
         )
+        const proof = proofOf(checkpoint)
         // Installed runs act only for the owner, so a service call for any other principal is refused.
         const owner = yield* ownerOf(tx, principal)
         if (!owner) return yield* new Forbidden()
@@ -233,11 +234,10 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         if (op.capability === "telegram.commands") {
           if (op.payload !== null) return yield* new Invalid()
           if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
-          if (op.resource !== "photo" || !Schema.is(TelegramProof)(checkpoint) || !checkpoint.photo) {
-            return yield* new Missing()
-          }
+          if (op.resource !== "photo" || proof?._tag !== "TelegramProof" || !proof.photo) return yield* new Missing()
+
           // Release SQL locks before the network call, then recheck the lease and link before disclosing bytes.
-          const photo = checkpoint.photo
+          const photo = proof.photo
           return Effect.gen(function*() {
             const value = yield* readPhoto(photo)
             yield* leased
@@ -273,10 +273,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
               op.resource,
               op.payload,
               tx,
-              Schema.is(TelegramProof)(checkpoint) && !Schema.is(AppCallProof)(checkpoint) &&
-                !Schema.is(AgentProof)(checkpoint) && !Schema.is(EventProof)(checkpoint)
-                ? checkpoint.link
-                : undefined
+              proof?._tag === "TelegramProof" ? proof.link : undefined
             )
           }
         }

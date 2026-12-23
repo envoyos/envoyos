@@ -15,7 +15,7 @@ import { send } from "@envoyos/notifications/Inbox"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { objects } from "@envoyos/storage/uploads/Schema"
-import { submitIn } from "@envoyos/workflows/Installed"
+import { AutomationProof, submitIn } from "@envoyos/workflows/Installed"
 import { and, asc, eq, inArray, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
@@ -178,7 +178,11 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
           owner,
           { job: definition.name, version: definition.version, key, input },
           undefined,
-          { automation: run.id, step: run.step }
+          AutomationProof.make({
+            automation: run.id,
+            step: run.step,
+            operation: { name: step.operation, version: step.version }
+          })
         )
       }))
       reference = job.id

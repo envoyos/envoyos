@@ -141,7 +141,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) =>
           caller,
           link: randomUUID(),
           linkRevision: 1,
-          operation: "lookup@1",
+          operation: { name: "lookup", version: 1 },
           write: false,
           chain: [caller]
         })

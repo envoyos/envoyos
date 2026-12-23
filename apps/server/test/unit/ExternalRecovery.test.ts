@@ -32,6 +32,14 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     assert.strictEqual(first.external_core_restore_status, -1)
     assert.strictEqual(first.external_tide_snapshot_status, -1)
     assert.notInclude(JSON.stringify(first), snapshot)
+    assert.notProperty(first, "external_core_next_backup_ms")
+
+    // 1797265551000 is 2026-12-14 16:25:51 UTC, past 04:00 in New York, so the next backup is the next day at 09:00 UTC.
+    yield* fs.writeFileString(
+      root + "/core/schedule.json",
+      JSON.stringify({ format: 1, hour: 4, zone: "America/New_York" })
+    )
+    assert.strictEqual((yield* status).external_core_next_backup_ms, Date.UTC(2026, 11, 15, 9))
 
     const generation = "00000000-0000-4000-8000-000000000019"
     yield* fs.makeDirectory(root + "/core-kit")

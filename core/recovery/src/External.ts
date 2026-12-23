@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Clock, Effect, FileSystem, Schema } from "effect"
+import { Clock, DateTime, Effect, FileSystem, Schema } from "effect"
 import { join } from "node:path"
 
 import { RecoveryConfig } from "./RecoveryConfig.ts"
@@ -59,6 +59,35 @@ const readInventory = Effect.fnUntraced(function*(path: string) {
   return yield* Schema.decodeUnknownEffect(inventory)(yield* fs.readFileString(path))
 })
 
+// The backup service writes the hour its day starts and the zone it counts in when it starts.
+const schedule = Schema.fromJsonString(Schema.Struct({
+  format,
+  hour: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
+  zone: Schema.NonEmptyString.check(Schema.isMaxLength(64))
+}))
+
+// The next instant after `now` at `hour` o'clock in `zone`, or undefined for a zone this runtime does not know.
+const nextBackup = (now: number, hour: number, zone: string) => {
+  const local = DateTime.makeZoned(now, { timeZone: zone })
+  if (local._tag === "None") return undefined
+
+  const today = DateTime.setParts(local.value, { hour, minute: 0, second: 0, millisecond: 0 })
+
+  return DateTime.toEpochMillis(DateTime.toEpochMillis(today) > now ? today : DateTime.add(today, { days: 1 }))
+}
+
+const readSchedule = Effect.fnUntraced(function*(path: string, now: number) {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(path))) return undefined
+
+  const info = yield* fs.lstat(path)
+  if (info.type !== "File" || info.size > 256) return undefined
+
+  const { hour, zone } = yield* Schema.decodeUnknownEffect(schedule)(yield* fs.readFileString(path))
+
+  return nextBackup(now, hour, zone)
+})
+
 const matchingKit = Effect.fnUntraced(function*(directory: string, generation: string) {
   const fs = yield* FileSystem.FileSystem
 
@@ -89,6 +118,8 @@ const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: 
  * Distinguish absent (-1), failing (0), fresh (1) and stale (2) observations. Receipts and the inventory carry
  * `format: 1`. One of another format reads as failing.
  * Only timestamps, counts and numeric verdicts cross the owner API boundary.
+ * The Core repository also reports `next_backup_ms`, when the next scheduled backup starts, once the backup service
+ * has recorded its schedule.
  * Without a managed archive, the Core repository also reports `offsite_status`: 1 when the repository itself is
  * remote, otherwise -1, so a host-only backup never reads as healthy.
  *
@@ -119,6 +150,12 @@ export const externalReports = Effect.gen(function*() {
         values[prefix + "database_" + db.name + "_bytes"] = db.bytes
         values[prefix + "database_" + db.name + "_connections"] = db.connections
       }
+    }
+    if (name === "core") {
+      const next = yield* readSchedule(join(root, name, "schedule.json"), now).pipe(
+        Effect.orElseSucceed(() => undefined)
+      )
+      if (next !== undefined) values[prefix + "next_backup_ms"] = next
     }
     // A managed archive proves its off-site copy with the replica stage instead.
     if (name === "core" && !managed) values[prefix + "offsite_status"] = info?.remote === 1 ? 1 : -1

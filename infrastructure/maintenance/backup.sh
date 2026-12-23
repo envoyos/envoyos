@@ -17,6 +17,11 @@ slot() {
 case "${1:-schedule}" in
   schedule)
     trap 'exit 0' TERM INT
+    # Console reads when the next backup starts from this file. slot exits on an invalid hour or zone.
+    slot >/dev/null
+    printf '{"format":1,"hour":%s,"zone":"%s"}\n' "${OS_BACKUP_HOUR:-3}" "${OS_BACKUP_ZONE:-UTC}" >/reports/schedule.tmp
+    chmod 644 /reports/schedule.tmp
+    mv /reports/schedule.tmp /reports/schedule.json
     while :; do
       if ! sh "$0" due; then
         echo "PostgreSQL backup failed. Retrying in 1 hour." >&2

@@ -98,7 +98,8 @@ export const backupReport = (at: number): Record<string, number> => {
     restore_seconds: 93,
     restore_reason: 0,
     restore_status: 1,
-    restore_latest: 1
+    restore_latest: 1,
+    next_backup_ms: at + day
   }
 
   return Object.fromEntries(Object.entries(fields).map(([key, value]) => ["external_core_" + key, value]))

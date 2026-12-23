@@ -61,7 +61,7 @@ export function Collection<Row extends DisplayRecord>(
   const setTerm = search?.change ?? setLocalTerm
   const [filter] = useDebouncedValue(term, { wait: 100 })
   const [limit, setLimit] = useState(50)
-  const { prefix, savedDisplay, setDisplayState } = useCollectionDisplay()
+  const { prefix, savedDisplay, setDisplayState } = useCollectionDisplay(listing.key)
   const [saved, setSaved] = usePreference(prefix + ".filters", "", "json")
   const [conditions, change] = useState<Conditions>(empty)
   // A screen may spread a listing to add its row actions, so the projection depends on the parts it reads.

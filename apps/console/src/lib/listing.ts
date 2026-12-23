@@ -49,6 +49,8 @@ export interface Listing<Row> {
   readonly timeline?: string | undefined
   /** More text the search box matches. */
   readonly keywords?: ((row: Row) => ReadonlyArray<unknown>) | undefined
+  /** Keeps this list's saved filters and display apart from another list on the same page. */
+  readonly key?: string | undefined
   /** The search box's placeholder. Defaults to "Search <page>". */
   readonly placeholder?: string | undefined
   readonly empty: {

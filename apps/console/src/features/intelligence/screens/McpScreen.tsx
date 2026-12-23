@@ -128,6 +128,7 @@ function Sessions() {
           <Collection
             listing={{
               ...mcpList,
+              key: "sessions",
               empty: {
                 ...mcpList.empty,
                 title: "No MCP sessions yet",
@@ -153,7 +154,7 @@ function Catalogue() {
       {(items) => (
         <Collection
           listing={{
-            ...mcpList,
+            ...catalogueList,
             empty: {
               ...mcpList.empty,
               title: "No app actions to offer",
@@ -175,7 +176,7 @@ function Activity() {
       {(history) => (
         <Collection
           listing={{
-            ...mcpList,
+            ...activityList,
             empty: { ...mcpList.empty, title: "No MCP activity yet", guidance: "Tool calls from clients appear here." }
           }}
           rows={history.map((item) => ({ ...item, clientName: names.get(item.client) ?? item.client }))}
@@ -184,6 +185,9 @@ function Activity() {
     </QueryState>
   )
 }
+
+const catalogueList = { ...mcpList, key: "catalogue" }
+const activityList = { ...mcpList, key: "activity" }
 
 const sections = ["Connections", "App catalog", "Activity"] as const
 

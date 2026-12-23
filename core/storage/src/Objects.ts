@@ -8,6 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import type { ObjectId, PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, inArray, isNull, lt, notExists, or, sum } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import { Clock, Effect } from "effect"
 
 import type { Access } from "./Contract.ts"
@@ -66,40 +67,43 @@ export const fingerprint = (
 ) => JSON.stringify({ id, name, mediaType, bytes, sha256 })
 
 /**
- * Lists live metadata newest first, optionally restricted to a collection, version history or derivative
- * set.
+ * Which live objects a page lists. A collection lists its files and their versions, or with `rootId` one file's
+ * versions, or with `heads` only the newest version of each file. `rootId` alone lists a file's versions anywhere,
+ * `sourceId` lists a file's derivatives, since generated previews belong to no collection, and `undefined` lists
+ * every object of the scope.
  *
  * @stability unstable
- * @category getters
+ * @category models
  * @since 0.0.1
  */
-export const catalog = Effect.fnUntraced(
-  function*(
-    tx: Transaction,
-    scope: Scope,
-    now: number,
-    filter?: { collectionId: string } | { rootId: ObjectId } | { sourceId: ObjectId }
-  ) {
-    return yield* tx.select(metadata).from(objects).where(
-      and(
-        live(scope, now),
-        !filter
-          ? undefined
-          : "collectionId" in filter
-          ? eq(objects.collectionId, filter.collectionId)
-          : "rootId" in filter
-          ? eq(objects.rootId, filter.rootId)
-          : eq(objects.sourceId, filter.sourceId)
-      )
-    ).orderBy(desc(objects.createdAt), objects.id)
-  }
-)
+export type Listing =
+  | { readonly collectionId: string; readonly rootId?: ObjectId; readonly heads?: true }
+  | { readonly rootId: ObjectId }
+  | { readonly sourceId: ObjectId }
+  | undefined
+
+const later = alias(objects, "later")
+
+const listed = (tx: Transaction, filter: Listing) => {
+  if (!filter) return undefined
+  if ("sourceId" in filter) return eq(objects.sourceId, filter.sourceId)
+  if (!("collectionId" in filter)) return eq(objects.rootId, filter.rootId)
+
+  const newer = tx.select({ id: later.id }).from(later).where(
+    and(eq(later.previousId, objects.id), isNull(later.deletedAt))
+  )
+
+  return and(
+    eq(objects.collectionId, filter.collectionId),
+    filter.rootId ? eq(objects.rootId, filter.rootId) : isNull(objects.sourceId),
+    filter.heads ? notExists(newer) : undefined
+  )
+}
 
 /**
  * Pages live metadata newest first by `(createdAt desc, id)`. A file published while a caller pages sorts before the
  * cursor, so later pages never repeat one. `next` is an opaque cursor, `null` on the last page, and a cursor this
- * function did not return fails `Invalid`. `collectionId` scopes files and versions. Derivatives are listed only by
- * `sourceId`, since generated previews belong to no collection. The caller checks that the source is in scope.
+ * function did not return fails `Invalid`. The caller checks that a `rootId` or `sourceId` is in scope.
  *
  * @stability unstable
  * @category getters
@@ -110,11 +114,7 @@ export const page = Effect.fnUntraced(
     tx: Transaction,
     scope: Scope,
     now: number,
-    query: {
-      readonly filter: { collectionId: string; rootId?: ObjectId } | { sourceId: ObjectId }
-      readonly cursor?: string
-      readonly limit: number
-    }
+    query: { readonly filter: Listing; readonly cursor?: string; readonly limit: number }
   ) {
     const { filter, cursor, limit } = query
     const position = cursor === undefined ? undefined : cursorPattern.exec(cursor)
@@ -123,12 +123,7 @@ export const page = Effect.fnUntraced(
     const rows = yield* tx.select(metadata).from(objects).where(
       and(
         live(scope, now),
-        "sourceId" in filter
-          ? eq(objects.sourceId, filter.sourceId)
-          : and(
-            eq(objects.collectionId, filter.collectionId),
-            filter.rootId ? eq(objects.rootId, filter.rootId) : isNull(objects.sourceId)
-          ),
+        listed(tx, filter),
         position
           ? or(
             lt(objects.createdAt, Number(position[1])),

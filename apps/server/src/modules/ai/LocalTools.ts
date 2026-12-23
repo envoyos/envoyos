@@ -38,9 +38,11 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
 
     case "workspace.storage.list": {
       const now = yield* Clock.currentTimeMillis
-      const rows = yield* db.transaction((tx) => Objects.catalog(tx, { app, owner }, now))
+      const { items } = yield* db.transaction((tx) =>
+        Objects.page(tx, { app, owner }, now, { filter: undefined, limit: 50 })
+      )
 
-      return { items: rows.slice(0, 50) }
+      return { items }
     }
 
     case "workspace.storage.move": {

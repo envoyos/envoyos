@@ -10,7 +10,7 @@ import { Upload } from "@envoyos/sdk/Storage"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
-import { operationErrors, Uuid } from "./Contract.ts"
+import { cursorPage, operationErrors, Uuid } from "./Contract.ts"
 import { OwnerSession, ShareGrant, Surface } from "./Security.ts"
 import { SignedLink, Transfer } from "./Transfers.ts"
 
@@ -53,7 +53,9 @@ const file = Schema.Struct({
   createdAt: Schema.Int,
   expiresAt: Schema.NullOr(Schema.Int)
 })
-const files = Schema.Array(file)
+// A page of up to 100 files newest first. Pass `next` as `before` for the following page.
+const files = cursorPage(file)
+const query = { before: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\d{1,16}\.[0-9a-f-]{36}$/))) }
 
 const transfers = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
@@ -84,9 +86,9 @@ const transfers = <const Id extends string>(id: Id) =>
       error,
       success: HttpApiSchema.StreamUint8Array()
     }).annotate(OpenApi.Summary, "Stream one range or the full file. Use ?download=1 for attachments."),
-    HttpApiEndpoint.get("collection", "/collections/:id", { params, error, success: files }).annotate(
+    HttpApiEndpoint.get("collection", "/collections/:id", { params, query, error, success: files }).annotate(
       OpenApi.Summary,
-      "List the files in a collection"
+      "List the newest version of each file in a collection, a page at a time"
     )
   )
 
@@ -125,9 +127,9 @@ export const shareStorage = transfers("shareStorage").middleware(ShareGrant).ann
  */
 export const libraryGroup = <const App extends string>(app: App) =>
   HttpApiGroup.make(`library:${app}`).add(
-    HttpApiEndpoint.get("objects", "/objects", { error, success: files }).annotate(
+    HttpApiEndpoint.get("objects", "/objects", { query, error, success: files }).annotate(
       OpenApi.Summary,
-      "List stored files"
+      "List stored files, a page at a time"
     ),
     HttpApiEndpoint.get("usage", "/usage", {
       error,
@@ -140,14 +142,10 @@ export const libraryGroup = <const App extends string>(app: App) =>
         locations: Schema.Array(Schema.String)
       })
     }).annotate(OpenApi.Summary, "Read storage usage"),
-    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params: object, error, success: files }).annotate(
-      OpenApi.Summary,
-      "List a file's versions"
-    ),
-    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params: object, error, success: files }).annotate(
-      OpenApi.Summary,
-      "List a file's derivatives"
-    ),
+    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params: object, query, error, success: files })
+      .annotate(OpenApi.Summary, "List a file's versions, a page at a time"),
+    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params: object, query, error, success: files })
+      .annotate(OpenApi.Summary, "List a file's derivatives, a page at a time"),
     HttpApiEndpoint.post("direct", "/objects/:id/download", { params: object, payload, error, success: SignedLink })
       .annotate(
         OpenApi.Summary,

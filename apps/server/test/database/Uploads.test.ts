@@ -20,7 +20,7 @@ import {
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { moves } from "@envoyos/storage/maintenance/Schema"
 import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
-import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
+import { lookup, mutate, page, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { charge, release } from "@envoyos/storage/uploads/Native"
 import { checkUsage, usage } from "@envoyos/storage/uploads/Quota"
@@ -73,6 +73,59 @@ const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
   const response = yield* client.put(url, { body: HttpBody.uint8Array(bytes) })
   assert.strictEqual(response.status, 200)
 }, Effect.provide(NodeHttpClient.layerNodeHttp))
+
+// The owner transfer routes of `alpha` on a test server, with a client signed in as the owner it returns.
+const withOwnerClient = Effect.fnUntraced(function*<A, E, R>(
+  work: (
+    session: {
+      readonly client: HttpApiClient.ForApi<HttpApi.HttpApi<"workspace", ReturnType<typeof storageGroup<"alpha">>>>[
+        "storage:alpha"
+      ]
+      readonly owner: OwnerId
+    }
+  ) => Effect.Effect<A, E, R>
+) {
+  const { runtime } = yield* Postgres
+  const routes = transfers(["alpha"], "alpha")
+  const server = HttpRouter.serve(
+    HttpApiBuilder.layer(HttpApi.make("workspace").add(routes.group)).pipe(
+      Layer.provide(routes.layer),
+      Layer.provide(ownerSession(["alpha"]))
+    ),
+    { disableListenLog: true, disableLogger: true }
+  ).pipe(
+    Layer.provideMerge(NodeHttpServer.layerTest),
+    Layer.provideMerge(runtime),
+    Layer.provideMerge(Credentials.optionalLayer),
+    Layer.provideMerge(NodeServices.layer)
+  )
+
+  return yield* Effect.gen(function*() {
+    const db = yield* Database
+    const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+    const now = yield* Clock.currentTimeMillis
+    const token = randomUUID()
+    const [family] = yield* db.insert(families).values({
+      subject: randomUUID(),
+      digest: randomUUID(),
+      kind: "owner",
+      verified: now,
+      expires: now + 600000
+    }).returning()
+    yield* db.insert(sessions).values({ host, app: "alpha", digest: sha256Base64Url(token), family: family.id })
+
+    const client = yield* HttpApiClient.fromGroup(storageGroup("alpha"), {
+      baseUrl: "http://" + host + "/alpha/storage",
+      transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders({
+        cookie: appCookie("alpha") + "=" + token,
+        origin: "https://alpha.example.test",
+        "x-csrf": proof(token, "alpha")
+      }))
+    }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp))
+
+    return yield* work({ client, owner: OwnerId.make(family.subject) })
+  }).pipe(Effect.provide(server))
+}, Effect.provide(FetchHttpClient.layer))
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
   it.effect("keeps wallpaper packages private and releases their quota on removal", () => wallpaperStorage)
@@ -198,7 +251,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
             assert.strictEqual(String(url), "https://vision.googleapis.com/v1/images:annotate")
             return Promise.resolve(Response.json({ responses: [{ fullTextAnnotation: { text: "receipt" } }] }))
           }))
-        const files = db.transaction((tx) => Effect.flatMap(Clock.currentTimeMillis, (now) => catalog(tx, actor, now)))
+        const files = db.transaction((tx) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) => page(tx, actor, now, { filter: undefined, limit: 100 }))
+        ).pipe(Effect.map(({ items }) => items))
         const native = (yield* StorageProvider).product(actor.app)
         const blocked = native.put("image", image, "image/jpeg").pipe(
           Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(Response.json({ clean: false })))
@@ -669,58 +724,66 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     }))
 
   it.effect("answers a wrong digest with a typed rejection and a changed request with a conflict", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      const routes = transfers(["alpha"], "alpha")
-      const server = HttpRouter.serve(
-        HttpApiBuilder.layer(HttpApi.make("workspace").add(routes.group)).pipe(
-          Layer.provide(routes.layer),
-          Layer.provide(ownerSession(["alpha"]))
-        ),
-        { disableListenLog: true, disableLogger: true }
-      ).pipe(
-        Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provideMerge(runtime),
-        Layer.provideMerge(Credentials.optionalLayer),
-        Layer.provideMerge(NodeServices.layer)
-      )
+    withOwnerClient(Effect.fnUntraced(function*({ client }) {
+      const request = proposal(body)
+      const { id } = yield* client.start({ payload: request })
+      yield* send((yield* client.sign({ params: { id }, payload: { number: 1 } })).url, body.slice().reverse())
 
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
-        const now = yield* Clock.currentTimeMillis
-        const token = randomUUID()
-        const [family] = yield* db.insert(families).values({
-          subject: randomUUID(),
-          digest: randomUUID(),
-          kind: "owner",
-          verified: now,
-          expires: now + 600000
-        }).returning()
-        yield* db.insert(sessions).values({ host, app: "alpha", digest: sha256Base64Url(token), family: family.id })
+      const rejected = yield* Effect.flip(client.complete({ params: { id }, payload: {} }))
+      assert.strictEqual(rejected._tag, "UploadRejected")
+      if (rejected._tag === "UploadRejected") assert.strictEqual(rejected.reason, "Integrity")
 
-        const client = yield* HttpApiClient.fromGroup(storageGroup("alpha"), {
-          baseUrl: "http://" + host + "/alpha/storage",
-          transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders({
-            cookie: appCookie("alpha") + "=" + token,
-            origin: "https://alpha.example.test",
-            "x-csrf": proof(token, "alpha")
-          }))
-        }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp))
-        const request = proposal(body)
-        const { id } = yield* client.start({ payload: request })
-        yield* send((yield* client.sign({ params: { id }, payload: { number: 1 } })).url, body.slice().reverse())
+      const held = proposal(body)
+      yield* client.start({ payload: held })
+      const conflict = yield* Effect.flip(client.start({ payload: { ...held, name: "other.bin" } }))
+      assert.strictEqual(conflict._tag, "Conflict")
+    })))
 
-        const rejected = yield* Effect.flip(client.complete({ params: { id }, payload: {} }))
-        assert.strictEqual(rejected._tag, "UploadRejected")
-        if (rejected._tag === "UploadRejected") assert.strictEqual(rejected.reason, "Integrity")
+  it.effect("lists a collection a page at a time, newest version of each file only", () =>
+    withOwnerClient(Effect.fnUntraced(function*({ client, owner }) {
+      const db = yield* Database
+      const collectionId = randomUUID()
+      const [blob] = yield* db.insert(blobs).values({
+        id: randomUUID(),
+        app: "alpha",
+        owner,
+        bytes: 3,
+        sha256: "a".repeat(64),
+        location: "primary",
+        key: "alpha/objects/" + randomUUID(),
+        createdAt: 0
+      }).returning()
+      const file = (createdAt: number, previous?: typeof objects.$inferSelect) => {
+        const id = ObjectId.make(randomUUID())
 
-        const held = proposal(body)
-        yield* client.start({ payload: held })
-        const conflict = yield* Effect.flip(client.start({ payload: { ...held, name: "other.bin" } }))
-        assert.strictEqual(conflict._tag, "Conflict")
-      }).pipe(Effect.provide(server))
-    }).pipe(Effect.provide(FetchHttpClient.layer)))
+        return db.insert(objects).values({
+          id,
+          app: "alpha",
+          owner,
+          blobId: blob.id,
+          bytes: 3,
+          sha256: blob.sha256,
+          name: "file.txt",
+          mediaType: "text/plain",
+          collectionId,
+          rootId: previous?.rootId ?? id,
+          previousId: previous?.id ?? null,
+          version: (previous?.version ?? 0) + 1,
+          createdAt
+        }).returning().pipe(Effect.map(([row]) => row))
+      }
+      const first = yield* file(1)
+      yield* file(2, first)
+      yield* Effect.forEach(Array.from({ length: 100 }, (_, i) => i + 3), (at) => file(at), { discard: true })
+
+      const one = yield* client.collection({ params: { id: collectionId }, query: {} })
+      const two = yield* client.collection({ params: { id: collectionId }, query: { before: one.next! } })
+
+      assert.lengthOf(one.items, 100)
+      assert.lengthOf(two.items, 1)
+      assert.isNull(two.next)
+      assert.notInclude([...one.items, ...two.items].map((item) => item.id), first.id)
+    })))
 
   it.effect("keeps the verified copy through a failed commit and signed staging replays", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres

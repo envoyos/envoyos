@@ -72,9 +72,27 @@ const opened = Schema.decodeUnknownEffect(Schema.Struct({ content: Schema.String
 
 const readDocument = Schema.decodeUnknownEffect(DocumentView)
 
-const entries = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isUUID()), name: Schema.String }))
-)
+const entries = Schema.decodeUnknownEffect(Schema.Struct({
+  items: Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isUUID()), name: Schema.String })),
+  next: Schema.NullOr(Schema.String)
+}))
+
+// Storage lists a collection a page at a time. The page shows every file, so it reads each page in turn.
+const collectionEntries = Effect.fnUntraced(function*(registry: AtomRegistry.AtomRegistry, collection: string) {
+  const files: Array<{ readonly id: string; readonly name: string }> = []
+  let before: string | null = null
+
+  do {
+    const query: string = before ? "?before=" + encodeURIComponent(before) : ""
+    const response = yield* storage(registry, "/storage/collections/" + collection + query)
+    const page: Effect.Success<ReturnType<typeof entries>> = yield* entries(yield* response.json)
+
+    files.push(...page.items)
+    before = page.next
+  } while (before !== null)
+
+  return files
+})
 
 /**
  * The shared item with its preview. It waits for the redemption, reads only what the grant allows, and reloads when
@@ -91,11 +109,10 @@ export const itemAtom = shareRuntime.atom(Effect.fnUntraced(function*(get) {
 
   const read = Effect.gen(function*() {
     if (item._tag === "Collection") {
-      const response = yield* storage(registry, "/storage/collections/" + grant.collectionId)
       const download = grant.actions.includes("download")
 
       return Item.Collection({
-        entries: (yield* entries(yield* response.json)).map((entry) => ({
+        entries: (yield* collectionEntries(registry, grant.collectionId ?? "")).map((entry) => ({
           name: entry.name,
           href: fileUrl(entry.id, download)
         }))

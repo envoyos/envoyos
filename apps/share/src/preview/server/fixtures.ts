@@ -85,13 +85,13 @@ export const readOf = (
 }
 
 /**
- * The files of the collection `id`, as storage lists them.
+ * The files of the collection `id`, as storage lists them: one page, since a preview collection is small.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
  */
-export const collectionOf = (world: World, id: string) =>
-  world.files.filter((file) => file.collectionId === id).map((file) => ({
+export const collectionOf = (world: World, id: string) => ({
+  items: world.files.filter((file) => file.collectionId === id).map((file) => ({
     id: file.id as ObjectId,
     name: file.name,
     mediaType: file.mediaType,
@@ -105,7 +105,9 @@ export const collectionOf = (world: World, id: string) =>
     collectionId: id,
     createdAt: file.createdAt,
     expiresAt: null
-  }))
+  })),
+  next: null
+})
 
 /**
  * The upload `upload` as the transfer endpoints report it.

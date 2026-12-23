@@ -10,7 +10,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import type { ObjectId } from "@envoyos/sdk/Identifiers"
 import type { Access } from "@envoyos/storage/Contract"
 import { download } from "@envoyos/storage/Downloads"
-import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
+import { type Listing, lookup, mutate, page, statistics } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Uploads from "@envoyos/storage/uploads/Uploads"
 import { Clock, Effect } from "effect"
@@ -37,14 +37,19 @@ const completion = (access: Access, id: string, request: Request) => {
   return Uploads.complete(access, id, prepareUpload)
 }
 
-const collection = Effect.fnUntraced(function*(access: Access, id: string) {
+// Owner and share listings read 100 files at a time, so a large library never answers in one response.
+const pageSize = 100
+
+const collection = Effect.fnUntraced(function*(access: Access, id: string, before: string | undefined) {
   const db = yield* Database
 
   return yield* db.transaction((tx) =>
     Effect.gen(function*() {
       yield* access.check(tx, "use", 0)
 
-      return yield* catalog(tx, access, yield* Clock.currentTimeMillis, { collectionId: id })
+      const filter = { collectionId: id, heads: true } as const
+      const now = yield* Clock.currentTimeMillis
+      return yield* page(tx, access, now, { filter, limit: pageSize, ...(before ? { cursor: before } : {}) })
     })
   )
 })
@@ -73,7 +78,7 @@ export const transfers = (apps: ReadonlyArray<string>, app: string) => {
         complete: ({ params, request }) => owner((access) => completion(access, params.id, request)),
         content: ({ params, request }) =>
           owner((access) => download(access, params.id, mode(request), request.headers.range)),
-        collection: ({ params }) => owner((access) => collection(access, params.id))
+        collection: ({ params, query }) => owner((access) => collection(access, params.id, query.before))
       })
   )
 
@@ -110,9 +115,9 @@ export const shareTransfers = (apps: ReadonlyArray<string>) => {
             declared
           )
         },
-        collection: ({ params }) =>
+        collection: ({ params, query }) =>
           shareAccess(apps, "collection", params.id).pipe(
-            Effect.flatMap((access) => collection(access, params.id)),
+            Effect.flatMap((access) => collection(access, params.id, query.before)),
             declared
           )
       })
@@ -133,7 +138,7 @@ export const library = (app: string) => {
   const owner = <A, E, R>(work: (access: Access) => Effect.Effect<A, E, R>) =>
     ownerAccess([app], app).pipe(Effect.flatMap(work), declared)
 
-  const list = (target?: ObjectId, versions = false) =>
+  const list = (before: string | undefined, target?: ObjectId, versions = false) =>
     owner((access) =>
       Effect.gen(function*() {
         const db = yield* Database
@@ -141,12 +146,15 @@ export const library = (app: string) => {
         return yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const now = yield* Clock.currentTimeMillis
-            if (!target) return yield* catalog(tx, access, now)
+            let filter: Listing
+            if (target) {
+              const file = yield* lookup(tx, access, target, now)
+              if (!file) return yield* new Missing()
 
-            const file = yield* lookup(tx, access, target, now)
-            if (!file) return yield* new Missing()
+              filter = versions ? { rootId: file.rootId } : { sourceId: file.id }
+            }
 
-            return yield* catalog(tx, access, now, versions ? { rootId: file.rootId } : { sourceId: file.id })
+            return yield* page(tx, access, now, { filter, limit: pageSize, ...(before ? { cursor: before } : {}) })
           })
         )
       })
@@ -157,9 +165,9 @@ export const library = (app: string) => {
     `library:${app}`,
     (handlers) =>
       handlers.handleAll({
-        objects: () => list(),
-        versions: ({ params }) => list(params.id, true),
-        derivatives: ({ params }) => list(params.id),
+        objects: ({ query }) => list(query.before),
+        versions: ({ params, query }) => list(query.before, params.id, true),
+        derivatives: ({ params, query }) => list(query.before, params.id),
         usage: () =>
           owner((access) =>
             Effect.gen(function*() {

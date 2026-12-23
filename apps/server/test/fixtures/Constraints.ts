@@ -28,6 +28,7 @@ export const openColumns: Readonly<Record<string, string>> = {
   "core.identity_audit.decision": "policy outcomes plus settled operation states",
   "core.installation_history.action": "open labels",
   "events.audit.action": "a composite label such as mode:capacity",
+  "events.rules.source": "the source app's manifest id",
   "integrations.authorizations.state": "the OAuth state key",
   "integrations.bindings.kind": "provider adapters define target kinds",
   "integrations.targets.kind": "provider adapters define target kinds",

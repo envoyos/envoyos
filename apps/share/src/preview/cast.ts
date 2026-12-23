@@ -105,7 +105,14 @@ const fileLinks: Cast = {
   documents: [],
   texts: [{ id: uuid(40), content: "Meet at the north entrance at 10." }],
   links: [
-    { id: "notes", label: "Project notes", kind: "file", target: uuid(1), actions: ["preview", "download"] },
+    {
+      id: "notes",
+      label: "Project notes",
+      kind: "file",
+      target: uuid(1),
+      actions: ["preview", "download"],
+      live: true
+    },
     {
       id: "budget",
       label: "Budget, with a passphrase",

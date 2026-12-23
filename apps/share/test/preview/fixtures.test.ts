@@ -4,14 +4,14 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the share atoms read `location` when they load
 import "./browser.ts"
 
-import { it } from "@effect/vitest"
+import { assert, it } from "@effect/vitest"
 import * as Testing from "@envoyos/preview/Testing"
 import { Effect, Result } from "effect"
 
 import { startUpload } from "../../src/preview/actions/share.ts"
 import { castOf, type Scenario, scenarios } from "../../src/preview/cast.ts"
 import { ShareApi } from "../../src/preview/server/api.ts"
-import { fixturesFor } from "../../src/preview/server/fixtures.ts"
+import { checkOf, fixturesFor } from "../../src/preview/server/fixtures.ts"
 import { makeWorld, type World } from "../../src/preview/world/share.ts"
 import { now } from "./harness.ts"
 
@@ -35,3 +35,11 @@ it.effect("encodes every answer for every link of every scenario", () =>
       (fixtures) => Testing.checkFixtures(ShareApi, fixtures, world)
     )
   }))
+
+it("sends the current file only for a live file share, as Core does", () => {
+  const world = makeWorld(castOf("file"), now)
+  const linkOf = (id: string) => world.links.find((link) => link.id === id)!
+
+  assert.isDefined(checkOf(world, linkOf("notes")).file)
+  assert.isUndefined(checkOf(world, linkOf("budget")).file)
+})

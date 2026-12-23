@@ -52,8 +52,11 @@ export const links = HttpApiBuilder.group(ShareApi, "identityShare", (handlers) 
         return readOf(current, link) ?? (yield* new Forbidden({}))
       }
 
+      // Core refuses empty text, a NUL anywhere, and a comment of only white space. A blank note is accepted.
       const content = payload.content
-      if (!content?.trim()) return yield* new Invalid({ field: "content" })
+      if (!content || content.includes("\0") || payload.action === "comment" && !content.trim()) {
+        return yield* new Invalid({ field: "content" })
+      }
 
       if (payload.action === "comment") {
         if (link.kind !== "document") return yield* new Forbidden({})

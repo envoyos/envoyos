@@ -44,14 +44,15 @@ export const grantOf = (world: World, link: Link): typeof ShareGrant.Type => {
 }
 
 /**
- * The answer to an access check on `link`: the current file or document revision. Preview sessions last as long as
+ * The answer to an access check on `link`: the current document revision, or the current file of a live file share.
+ * Core sends a file only for a live share, which follows the owner's newest file. Preview sessions last as long as
  * their link.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
  */
 export const checkOf = (world: World, link: Link) => {
-  const file = link.kind === "file" ? fileOf(world, link) : undefined
+  const file = link.kind === "file" && link.live ? fileOf(world, link) : undefined
   const revision = link.kind === "document" ? currentRevision(world, link.target)?.revision : undefined
 
   return {

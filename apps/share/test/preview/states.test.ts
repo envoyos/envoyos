@@ -184,6 +184,22 @@ describe("uploads", () => {
         assert.deepStrictEqual((yield* Store.read<World>()).sent.map((entry) => entry.content), ["See you Friday."])
       })))
 
+  it.live("accepts a blank note and refuses one with a NUL, as Core does", () =>
+    inTab("drop", (registry) =>
+      Effect.gen(function*() {
+        yield* open(registry, "note")
+        registry.set(sendTextAtom, "   ")
+        yield* until(
+          () => stateOf(registry, ""),
+          () => !AsyncResult.isInitial(registry.get(sendTextAtom)) && !registry.get(sendTextAtom).waiting
+        )
+        assert.isTrue(AsyncResult.isSuccess(registry.get(sendTextAtom)))
+
+        registry.set(sendTextAtom, "a\0b")
+        yield* until(() => stateOf(registry, ""), () => AsyncResult.isFailure(registry.get(sendTextAtom)))
+        assert.deepStrictEqual((yield* Store.read<World>()).sent.map((entry) => entry.content), ["   "])
+      })))
+
   it.live(
     "pauses an upload and resumes it from the parts the server kept",
     () =>

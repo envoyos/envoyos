@@ -185,7 +185,7 @@ it.effect("finishes an attempt while a later claim finds the server unavailable"
     let claims = 0
 
     // A retry runs the same request again, so each run of a claim counts.
-    const send = ((action: string) => Effect.suspend(() => {
+    const send = ((action: string) => Effect.suspend((): Effect.Effect<unknown, WorkerError> => {
       if (action === "heartbeat") return Effect.succeed({ id: randomUUID(), capacity: 2, draining: false })
       if (action === "claim") {
         claims++

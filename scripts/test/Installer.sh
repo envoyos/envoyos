@@ -31,16 +31,16 @@ sh "$output/install.sh" --help | grep -q 'external-proxy'
 if command -v gpg >/dev/null; then
   # The Docker install path needs root and a clean host, so check the shipped key function on its own.
   sed -n '/^fail() {$/,/^}$/p; /^docker_key() {$/,/^}$/p' "$output/install.sh" >"$output/docker-key.sh"
-  mkdir "$output/docker" "$output/foreign" "$output/extra"
+  mkdir "$output/docker-signing" "$output/foreign" "$output/extra"
   keys=$(mktemp -d)
   GNUPGHOME="$keys" gpg --batch --quiet --passphrase '' --quick-gen-key 'Not Docker <test@example.invalid>' ed25519 sign never
   GNUPGHOME="$keys" gpg --armor --export >"$output/foreign/key"
   GNUPGHOME="$keys" gpgconf --kill gpg-agent
   rm -rf "$keys"
-  cp scripts/test/fixtures/docker.asc "$output/docker/key"
+  cp scripts/test/fixtures/docker.asc "$output/docker-signing/key"
   # Docker's key last, so only the single-key rule rejects it.
   cat "$output/foreign/key" scripts/test/fixtures/docker.asc >"$output/extra/key"
-  (. "$output/docker-key.sh" && docker_key "$output/docker/key")
+  (. "$output/docker-key.sh" && docker_key "$output/docker-signing/key")
   for served in foreign extra; do
     if (. "$output/docker-key.sh" && docker_key "$output/$served/key") 2>"$output/key.err"; then
       echo "Accepted the $served signing key" >&2

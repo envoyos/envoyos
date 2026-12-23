@@ -16,7 +16,7 @@ export interface ReferenceOption {
 ## function ReferencePicker (unstable)
 
 ```ts
-export declare function ReferencePicker<A extends ReferenceOption>({ options, query, onQueryChange, onSelect, loading, label, placeholder, empty, className }: ReferencePickerProps<A>): import("react").JSX.Element;
+export declare function ReferencePicker<A extends ReferenceOption>({ options, query, onQueryChange, onSelect, loading, error, onRetry, label, placeholder, empty, className }: ReferencePickerProps<A>): import("react").JSX.Element;
 ```
 
 ## interface ReferencePickerProps (unstable)
@@ -28,6 +28,8 @@ export interface ReferencePickerProps<A extends ReferenceOption> {
     readonly onQueryChange: (query: string) => void;
     readonly onSelect: (option: A) => void;
     readonly loading?: boolean | undefined;
+    readonly error?: string | undefined;
+    readonly onRetry?: (() => void) | undefined;
     readonly label?: string | undefined;
     readonly placeholder?: string | undefined;
     readonly empty?: string | undefined;

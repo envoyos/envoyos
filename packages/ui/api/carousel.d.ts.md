@@ -17,10 +17,7 @@ export declare function CarouselContent({ className, ...props }: ClassNameProp<C
 ## function CarouselControls (unstable)
 
 ```ts
-export declare function CarouselControls({ className, children }: {
-    readonly className?: string;
-    readonly children?: ReactNode;
-}): import("react").JSX.Element;
+export declare function CarouselControls({ className, ...props }: ComponentProps<"div">): import("react").JSX.Element;
 ```
 
 ## function CarouselDots (unstable)

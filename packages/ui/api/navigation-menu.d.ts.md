@@ -32,7 +32,7 @@ export declare function NavigationMenuLink({ className, title, description, icon
 ## type NavigationMenuLinkProps (unstable)
 
 ```ts
-export type NavigationMenuLinkProps = ClassNameProp<Omit<ComponentProps<typeof NavigationMenuLinkPrimitive>, "children">> & {
+export type NavigationMenuLinkProps = ClassNameProp<Omit<ComponentProps<typeof NavigationMenuLinkPrimitive>, "children" | "title">> & {
     readonly title: ReactNode;
     readonly description?: ReactNode;
     readonly icon?: ReactNode;

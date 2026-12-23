@@ -15,16 +15,14 @@ export declare function DisplayMenu({ changed, onReset, children }: {
 ## function DisplayProperties (unstable)
 
 ```ts
-export declare function DisplayProperties({ children }: {
-    readonly children: ReactNode;
-}): import("react").JSX.Element;
+export declare function DisplayProperties({ className, ...props }: ComponentProps<"div">): import("react").JSX.Element;
 ```
 
 ## function LayoutPicker (unstable)
 
 ```ts
 export declare function LayoutPicker({ value, onValueChange, board, timeline }: {
-    readonly value: ViewLayout | "Default";
+    readonly value: ViewLayout;
     readonly onValueChange: (layout: ViewLayout) => void;
     readonly board?: boolean;
     readonly timeline?: boolean;
@@ -44,11 +42,11 @@ export declare function PropertyPicker({ options, hidden, onValueChange }: {
 ## type ViewLayout (unstable)
 
 ```ts
-export type ViewLayout = typeof layouts[number][0];
+export type ViewLayout = typeof layouts[number];
 ```
 
 ## local const layouts (unstable)
 
 ```ts
-declare const layouts: readonly [readonly ["Table", "table"], readonly ["Board", "board"], readonly ["Timeline", "timeline"]];
+declare const layouts: readonly ["table", "board", "timeline"];
 ```

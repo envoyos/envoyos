@@ -18,7 +18,7 @@ export type ReferenceChipProps = Omit<ComponentProps<"span">, "title"> & {
     readonly icon?: string | undefined;
     readonly href?: string | undefined;
     readonly stale?: boolean | undefined;
-    readonly labels?: Partial<Record<Exclude<ReferenceChipState, "ok">, string>> | undefined;
+    readonly labels?: Partial<Record<Exclude<ReferenceChipState, "ok"> | "untitled" | "stale", string>> | undefined;
 };
 ```
 

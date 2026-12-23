@@ -11,7 +11,7 @@ export declare const AlertDialog: typeof AlertDialogRoot;
 ## function AlertDialogAction (unstable)
 
 ```ts
-export declare function AlertDialogAction({ className, variant, size, shape, block, value, ...props }: AlertDialogCloseProps): import("react").JSX.Element;
+export declare function AlertDialogAction({ className, variant, size, shape, block, value, onPointerDown, ...props }: AlertDialogCloseProps): import("react").JSX.Element;
 ```
 
 ## function AlertDialogCancel (unstable)
@@ -58,11 +58,9 @@ export declare function AlertDialogFooter({ className, ...props }: ComponentProp
 ## function AlertDialogHeader (unstable)
 
 ```ts
-export declare function AlertDialogHeader({ className, icon, tone, children }: {
-    readonly className?: string;
+export declare function AlertDialogHeader({ className, icon, tone, children, ...props }: ComponentProps<"div"> & {
     readonly icon?: ReactNode;
     readonly tone?: keyof typeof MEDIA_TONE;
-    readonly children?: ReactNode;
 }): import("react").JSX.Element;
 ```
 

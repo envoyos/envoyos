@@ -34,9 +34,7 @@ export declare function CommandEmpty({ className, ...props }: ClassNameProp<Comp
 ## function CommandFooter (unstable)
 
 ```ts
-export declare function CommandFooter({ className }: {
-    readonly className?: string;
-}): import("react").JSX.Element;
+export declare function CommandFooter({ className, ...props }: Omit<ComponentProps<"div">, "children">): import("react").JSX.Element;
 ```
 
 ## function CommandGroup (unstable)

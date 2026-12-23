@@ -69,8 +69,10 @@ export interface UiLabels {
     readonly removeFilter: (label: string) => string;
     readonly filterIs: string;
     readonly filterIsNot: string;
+    readonly filterMode: (label: string, mode: string) => string;
     readonly pickedCount: (label: string, count: number) => string;
     readonly displayOptions: string;
+    readonly displayOptionsChanged: string;
     readonly layout: string;
     readonly layoutTable: string;
     readonly layoutBoard: string;
@@ -80,6 +82,8 @@ export interface UiLabels {
     readonly displayProperties: string;
     readonly reset: string;
     readonly resetToDefault: string;
+    readonly submitAgain: string;
+    readonly sort: string;
 }
 ```
 

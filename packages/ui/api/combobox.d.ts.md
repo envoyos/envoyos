@@ -45,8 +45,7 @@ export declare function ComboboxEmpty({ className, ...props }: ClassNameProp<Com
 ## function ComboboxField (unstable)
 
 ```ts
-export declare function ComboboxField({ className, children }: {
-    readonly className?: string;
+export declare function ComboboxField({ className, children, ...props }: Omit<ComponentProps<"div">, "ref" | "children"> & {
     readonly children: ReactNode;
 }): import("react").JSX.Element;
 ```

@@ -1,12 +1,12 @@
 /**
- * Resolve each target at review time and pin every installation revision until the next review.
+ * Resolve each app a rule names at review time and pin its publisher and release until the next review.
  * @stability unstable
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { EventError } from "@envoyos/events/Events"
-import { executions, outbox, rules } from "@envoyos/events/Schema"
+import { executions, outbox, type RulePin, rules } from "@envoyos/events/Schema"
 import { list } from "@envoyos/integrations/Bindings"
 import { describe } from "@envoyos/integrations/Catalogue"
 import type { Change, Rule } from "@envoyos/protocol/Automation"
@@ -30,11 +30,20 @@ const operations = (manifest: Manifest, grants: ReadonlyArray<string>) =>
       return []
     }
 
-    return [{ name: item.name, version: item.version, title: item.title, input: job.input, output: job.output }]
+    return [{
+      name: item.name,
+      version: item.version,
+      title: item.title,
+      risk: item.risk,
+      ...item.approval && { approval: item.approval },
+      input: job.input,
+      output: job.output
+    }]
   })
 
 /**
  * The enabled installations with the events, provided operations and connection operations automation rules can use.
+ * Each is named by its manifest id, and carries the installation id and release digest a review pins.
  * @internal
  */
 export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId) {
@@ -52,8 +61,11 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: Own
       return { ...item, input: Schema.is(Schema.JsonObject)(input.schema) ? input.schema : {} }
     })
   )
-  return rows.map(({ id, slug, release: { manifest }, grants, revision, name }) => ({
-    id,
+  return rows.map(({ id, slug, publisher, digest, release: { manifest }, grants, revision, name }) => ({
+    id: slug,
+    installation: id,
+    publisher,
+    digest,
     revision,
     name: name ?? manifest.name,
     events: [
@@ -86,8 +98,14 @@ const validateMapping = Effect.fnUntraced(
   }
 )
 
+const pin = (app: Pick<RulePin, "publisher" | "digest" | "grants">): RulePin => ({
+  publisher: app.publisher,
+  digest: app.digest,
+  grants: [...app.grants].sort()
+})
+
 /**
- * Checks a rule against the current catalogue and returns the installation revisions it pins.
+ * Checks a rule against the current catalogue and returns the publisher and release it pins for each app it names.
  * @internal
  */
 export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerId, rule: typeof Rule.Type) {
@@ -96,12 +114,12 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
   const event = source?.events.find((e) => e.name === rule.topic && e.version === rule.version)
   if (!source || !event) return yield* new Missing()
 
-  const pins: Record<string, number> = { [source.id]: source.revision }
+  const pins: Record<string, RulePin> = { [source.id]: pin(source) }
   const fields = new Set(["id", "revision", ...event.fields.map((field) => "event." + field)])
   if (rule.filter && !fields.has(rule.filter.field)) return yield* new EventError({ reason: "Invalid" })
 
   let scanned: string | undefined
-  for (const [index, step] of rule.steps.entries()) {
+  for (const step of rule.steps) {
     if ("mapping" in step && Object.values(step.mapping).some((field) => !fields.has(field))) {
       return yield* new EventError({ reason: "Invalid" })
     }
@@ -111,9 +129,11 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
       if (!app || !operation) return yield* new Missing()
 
       yield* validateMapping(operation.input, step.mapping)
-      pins[app.id] = app.revision
+      pins[app.id] = pin(app)
       const output = operation.output.properties
-      if (output && typeof output === "object") { for (const key of Object.keys(output)) fields.add(index + "." + key) }
+      if (output && typeof output === "object") {
+        for (const key of Object.keys(output)) fields.add(step.id + "." + key)
+      }
     }
     if (step._tag === "connection") {
       const binding = source.connections.find((c) =>
@@ -135,14 +155,14 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
       ) return yield* new Forbidden()
       if (step._tag === "ocr" && scanned !== step.collection) return yield* new EventError({ reason: "Invalid" })
       if (step._tag === "scan") scanned = step.collection
-      else fields.add(index + ".text")
+      else fields.add(step.id + ".text")
     }
     if (step._tag === "generate") {
       if (!source.grants.includes("intelligence.use") || !source.roles.includes(step.role)) {
         return yield* new Forbidden()
       }
       if (!fields.has(step.field) || !rule.maxCost) return yield* new EventError({ reason: "Invalid" })
-      fields.add(index + ".text")
+      fields.add(step.id + ".text")
     }
   }
 
@@ -156,7 +176,7 @@ export const review = Effect.fnUntraced(function*(tx: Transaction, owner: OwnerI
 export const overview = Effect.fn("Automation.overview")(function*(owner: OwnerId) {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const apps = yield* catalogue(tx, owner)
+    const apps = (yield* catalogue(tx, owner)).map(({ installation: _, digest: _digest, ...app }) => app)
     const definitions = yield* tx.select().from(rules).where(eq(rules.owner, owner)).orderBy(desc(rules.created))
     const recent = yield* tx.select({
       id: executions.id,
@@ -223,8 +243,18 @@ export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, c
 
     if (command._tag === "start") {
       const [match] = yield* tx.select({ rule: rules.id, revision: rules.revision }).from(rules).innerJoin(
+        installations,
+        and(
+          eq(installations.slug, rules.source),
+          sql`${rules.pins} -> ${rules.source} ->> 'publisher' = ${installations.publisher}`
+        )
+      ).innerJoin(
         outbox,
-        and(eq(outbox.app, sql`${rules.source}::text`), eq(outbox.name, rules.topic), eq(outbox.version, rules.version))
+        and(
+          eq(outbox.app, sql`${installations.id}::text`),
+          eq(outbox.name, rules.topic),
+          eq(outbox.version, rules.version)
+        )
       ).where(
         and(eq(rules.owner, owner), eq(rules.id, command.id), eq(outbox.id, command.event), eq(rules.paused, false))
       )
@@ -259,6 +289,8 @@ export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, c
         ...!command.approve && { values: {} },
         due: now,
         step: run.step + 1,
+        attempts: 0,
+        // The approved rest of the rule must start before the approval window ends, and then runs to its end.
         approvedUntil: run.due,
         history: [...run.history, { step: run.step, at: now, outcome }]
       }).where(eq(executions.id, run.id))
@@ -267,6 +299,8 @@ export const change = Effect.fn("Automation.change")(function*(owner: OwnerId, c
       yield* tx.update(executions).set({
         state: "queued",
         due: now,
+        attempts: 0,
+        failures: 0,
         history: [...run.history, { step: run.step, at: now, outcome: "replayed" }]
       }).where(eq(executions.id, run.id))
     }

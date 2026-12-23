@@ -3,13 +3,14 @@ import { assert, layer } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { rules } from "@envoyos/events/Schema"
+import * as Inbox from "@envoyos/notifications/Inbox"
 import { InstallationId, RunId } from "@envoyos/sdk/Identifiers"
 import { make } from "@envoyos/sdk/Jobs"
 import type { Provided } from "@envoyos/sdk/Operations"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { list } from "@envoyos/workflows/Approvals"
 import { permitted } from "@envoyos/workflows/leases/Proofs"
-import { runs } from "@envoyos/workflows/Schema"
+import { policies, runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -72,8 +73,7 @@ const journal = Effect.gen(function*() {
   // `tick` runs the due executions of every owner, so earlier cases' rules stop here.
   yield* db.update(rules).set({ paused: true })
 
-  const [app] = yield* db.insert(installations).values({
-    id: InstallationId.make(randomUUID()),
+  const installation = {
     slug,
     origin: "https://" + slug + ".example.org",
     publisher: "test",
@@ -105,16 +105,31 @@ const journal = Effect.gen(function*() {
         provides
       }
     }
-  }).returning()
+  } satisfies Omit<typeof installations.$inferInsert, "id">
+  const [app] = yield* db.insert(installations).values({ ...installation, id: InstallationId.make(randomUUID()) })
+    .returning()
+
+  // Uninstalls Journal and installs the same release again under a new installation id.
+  const reinstall = Effect.fnUntraced(function*(publisher: string) {
+    yield* db.delete(installations).where(eq(installations.slug, slug))
+    const [again] = yield* db.insert(installations).values({
+      ...installation,
+      id: InstallationId.make(randomUUID()),
+      credential: randomUUID(),
+      publisher
+    }).returning()
+
+    return again
+  })
 
   const definition = {
-    source: app.id,
+    source: slug,
     topic: slug + ".entry.created",
     version: 1,
     name: "Notify",
     daily: 3,
     maxCost: 0,
-    steps: [{ _tag: "approval", minutes: 1 }, { _tag: "notify", title: "Created" }]
+    steps: [{ _tag: "approval", id: "approve", minutes: 1 }, { _tag: "notify", id: "notify", title: "Created" }]
   } as const
 
   const rule = Effect.fnUntraced(function*(daily: number = definition.daily) {
@@ -124,8 +139,8 @@ const journal = Effect.gen(function*() {
     return saved
   })
 
-  const publish = (key = randomUUID(), fields: Record<string, string> = { title: "first" }) =>
-    publishInstalled(actor, app, "entry.created", {
+  const publish = (key = randomUUID(), fields: Record<string, string> = { title: "first" }, from = app) =>
+    publishInstalled(actor, from, "entry.created", {
       key,
       id: "entry",
       version: 1,
@@ -153,7 +168,14 @@ const journal = Effect.gen(function*() {
       revision: 0,
       definition: {
         ...definition,
-        steps: [{ _tag: "operation", app: app.id, operation: name, version: 1, mapping: { title: "event.title" } }]
+        steps: [{
+          _tag: "operation",
+          id: "file",
+          app: slug,
+          operation: name,
+          version: 1,
+          mapping: { title: "event.title" }
+        }]
       }
     })
 
@@ -178,7 +200,7 @@ const journal = Effect.gen(function*() {
     }
   }).where(eq(installations.id, app.id))
 
-  return { db, id, actor, app, definition, rule, publish, find, dispatch, approve, operation, withdraw, ask }
+  return { db, id, actor, app, definition, rule, publish, find, dispatch, approve, operation, withdraw, ask, reinstall }
 })
 
 const inWorkspace = Effect.fnUntraced(function*<A, E, R>(test: Effect.Effect<A, E, R>) {
@@ -272,6 +294,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
       })
     })))
 
+  it.effect("retries an operation step while the provider's worker drains, and submits it once the worker resumes", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { db, app, operation, publish, find, dispatch } = yield* journal
+      yield* operation("file_entry")
+      const state = (value: "active" | "draining") =>
+        db.insert(policies).values({
+          app: app.id,
+          state: value,
+          concurrency: 1,
+          capacity: 10,
+          startMinute: 0,
+          endMinute: 1440,
+          timezone: "UTC",
+          revision: 1
+        }).onConflictDoUpdate({ target: policies.app, set: { state: value } })
+
+      yield* state("draining")
+      const event = yield* publish()
+      assert.equal((yield* dispatch(event)).state, "waiting")
+
+      yield* state("active")
+      yield* TestClock.adjust("3 seconds")
+      yield* tick
+
+      const execution = yield* find(event)
+      assert.equal(execution.state, "waiting")
+      assert.isString(execution.history.at(-1)?.reference)
+    })))
+
   it.effect("holds an operation step for the owner when the provider always asks, though the rule has no approval step", () =>
     inWorkspace(Effect.gen(function*() {
       const { db, id, app, operation, publish, dispatch, ask } = yield* journal
@@ -342,12 +393,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
 
   it.effect("holds an execution for approval and completes it once approved", () =>
     inWorkspace(Effect.gen(function*() {
-      const { rule, publish, find, dispatch, approve } = yield* journal
+      const { id, rule, publish, find, dispatch, approve } = yield* journal
       yield* rule()
       const event = yield* publish()
 
       const held = yield* dispatch(event)
       assert.equal(held.state, "approval")
+      assert.deepEqual((yield* Inbox.list(id, {})).map((item) => item.content.title), ["Approve Notify"])
 
       yield* approve(held.id)
       yield* tick
@@ -389,17 +441,62 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed events", (it) => {
       assert.equal((yield* find(event)).state, "approval")
     })))
 
-  it.effect("expires an approved execution that resumes after its approval window", () =>
+  it.effect("expires an approved execution that resumes at the end of its approval window", () =>
     inWorkspace(Effect.gen(function*() {
       const { rule, publish, find, dispatch, approve } = yield* journal
       yield* rule()
       const event = yield* publish()
       yield* approve((yield* dispatch(event)).id)
 
-      yield* TestClock.adjust("61 seconds")
+      yield* TestClock.adjust("60 seconds")
       yield* tick
 
       assert.equal((yield* find(event)).state, "expired")
+    })))
+
+  it.effect("starts an approved execution in the last millisecond of its approval window", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { rule, publish, find, dispatch, approve } = yield* journal
+      yield* rule()
+      const event = yield* publish()
+      yield* approve((yield* dispatch(event)).id)
+
+      yield* TestClock.adjust("59999 millis")
+      yield* tick
+
+      assert.equal((yield* find(event)).state, "completed")
+    })))
+
+  it.effect("keeps a rule on its app after the same publisher reinstalls it", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { rule, publish, dispatch, reinstall } = yield* journal
+      yield* rule()
+      const again = yield* reinstall("test")
+
+      assert.equal((yield* dispatch(yield* publish(randomUUID(), { title: "first" }, again))).state, "approval")
+    })))
+
+  it.effect("ignores events from an app of the same id installed from another publisher", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { rule, publish, find, reinstall } = yield* journal
+      yield* rule()
+      const other = yield* reinstall("other")
+
+      assert.isUndefined(yield* find(yield* publish(randomUUID(), { title: "first" }, other)))
+    })))
+
+  it.effect("lists each provided operation's risk and approval in the catalogue", () =>
+    inWorkspace(Effect.gen(function*() {
+      const { id, app, ask } = yield* journal
+      const operation = overview(id).pipe(
+        Effect.map(({ apps }) => apps.find((item) => item.id === app.slug)!.operations[0])
+      )
+      assert.containsSubset(yield* operation, { name: "file_entry", risk: "write" })
+      assert.notProperty(yield* operation, "approval")
+
+      yield* ask
+
+      assert.containsSubset(yield* operation, { name: "file_entry", approval: "always" })
     })))
 
   it.effect("denies an approved execution after its source loses the grant", () =>

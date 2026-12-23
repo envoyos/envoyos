@@ -13,7 +13,7 @@ import { useForm, useStore } from "@tanstack/react-form"
 import { Schema } from "effect"
 
 import { humanize } from "../../../lib/humanize.ts"
-import { catalogOptionId, removeStep } from "../model/ruleSteps.ts"
+import { catalogOptionId, nextStepId, removeStep, stepReference } from "../model/ruleSteps.ts"
 import { triggerName } from "../model/triggerName.ts"
 
 // A version is named only when the catalog offers more than one of the same event or operation.
@@ -21,9 +21,14 @@ function versionLabel(label: string, versions: number, version: number) {
   return versions > 1 ? label + " version " + version : label
 }
 
-function fieldOption(field: string): [string, string] {
-  const step = /^(\d+)\.(.+)$/.exec(field)
-  return [field, step ? "Step " + (Number(step[1]) + 1) + " (" + humanize(step[2]) + ")" : humanize(field)]
+// A field names an event field, or a step's output as `<step id>.<field>`, which reads as that step's position.
+function fieldOption(field: string, steps: ReadonlyArray<Action>): [string, string] {
+  const reference = stepReference(field)
+  const position = reference ? steps.findIndex((step) => step.id === reference.step) : -1
+  return [
+    field,
+    reference && position >= 0 ? "Step " + (position + 1) + " (" + humanize(reference.field) + ")" : humanize(field)
+  ]
 }
 
 type Catalog = typeof Inventory.Type
@@ -103,15 +108,16 @@ export function RuleEditor(
   const fields = ["id", "revision", ...trigger?.fields.map((field) => "event." + field) ?? []]
   const operations = apps.flatMap((app) => app.operations.map((operation) => ({ ...operation, app })))
   const actions: Array<[string, string, Action]> = [
-    ["notify", "Notify owner", { _tag: "notify", title: "" }],
-    ["approval", "Request approval", { _tag: "approval", minutes: 30 }],
-    ["wait", "Wait", { _tag: "wait", seconds: 60 }]
+    ["notify", "Notify owner", { _tag: "notify", id: "", title: "" }],
+    ["approval", "Request approval", { _tag: "approval", id: "", minutes: 30 }],
+    ["wait", "Wait", { _tag: "wait", id: "", seconds: 60 }]
   ]
 
   if (trigger?.name === "storage.object.created" && trigger.app.grants.includes("storage.processing.run")) {
     for (const kind of ["scan", "ocr"] as const) {
       actions.push([kind, kind === "scan" ? "Scan file" : "Extract text", {
         _tag: kind,
+        id: "",
         collection: trigger.app.collections[0] ?? "",
         consent: false
       }])
@@ -127,6 +133,7 @@ export function RuleEditor(
       versionLabel(operation.title + " (" + operation.app.name + ")", versions, operation.version),
       {
         _tag: "operation",
+        id: "",
         app: operation.app.id,
         operation: operation.name,
         version: operation.version,
@@ -138,6 +145,7 @@ export function RuleEditor(
   for (const role of trigger?.app.roles ?? []) {
     actions.push(["model." + role, "Generate with " + humanize(role), {
       _tag: "generate",
+      id: "",
       role,
       privacy: "private",
       field: ""
@@ -150,6 +158,7 @@ export function RuleEditor(
       humanize(connection.operation) + " (" + connection.slot + ")",
       {
         _tag: "connection",
+        id: "",
         binding: connection.binding,
         revision: connection.revision,
         operation: connection.operation,
@@ -237,7 +246,7 @@ export function RuleEditor(
                   label="Only when"
                   options={[
                     ["any", "All events"],
-                    ...fields.map(fieldOption)
+                    ...fields.map((field) => fieldOption(field, rule.steps))
                   ]}
                   value={filter.field}
                   select={(field) => {
@@ -257,7 +266,7 @@ export function RuleEditor(
         {rule.steps.map((step, position) => {
           const change = (action: Action) =>
             patch({ steps: rule.steps.map((current, index) => index === position ? action : current) })
-          const options = fields.map(fieldOption)
+          const options = fields.map((field) => fieldOption(field, rule.steps))
           const operation = step._tag === "operation"
             ? operations.find((item) =>
               item.app.id === step.app && item.name === step.operation && item.version === step.version
@@ -272,9 +281,9 @@ export function RuleEditor(
           const output = operation?.output.properties
 
           if (output && typeof output === "object") {
-            fields.push(...Object.keys(output).map((key) => position + "." + key))
+            fields.push(...Object.keys(output).map((key) => step.id + "." + key))
           }
-          if (step._tag === "ocr" || step._tag === "generate") fields.push(position + ".text")
+          if (step._tag === "ocr" || step._tag === "generate") fields.push(step.id + ".text")
 
           return (
             <div key={position} className="relative grid min-w-0 gap-3 rounded-xl border border-hairline p-4">
@@ -382,7 +391,7 @@ export function RuleEditor(
             value=""
             onValueChange={(id) => {
               const selected = actions.find((action) => action[0] === id)
-              if (selected) patch({ steps: [...rule.steps, selected[2]] })
+              if (selected) patch({ steps: [...rule.steps, { ...selected[2], id: nextStepId(rule.steps) }] })
             }}
           >
             <SelectTrigger aria-label="Add a step" className="w-fit gap-2 rounded-full text-xs">

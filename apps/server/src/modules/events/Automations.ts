@@ -10,14 +10,18 @@ import * as Scheduler from "@envoyos/database/Scheduler"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { type automationStates, executions, outbox, publications, rules } from "@envoyos/events/Schema"
 import { provideRequest } from "@envoyos/identity/Contract"
+import { IntegrationError } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/executions/Invoke"
 import { send } from "@envoyos/notifications/Inbox"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { AutomationProof, submitIn } from "@envoyos/workflows/Installed"
+import { JobError } from "@envoyos/workflows/Jobs"
+import { rulePins } from "@envoyos/workflows/leases/Proofs"
 import { and, asc, eq, inArray, lte, min, sql } from "drizzle-orm"
-import { Clock, Effect, Schema } from "effect"
+import { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
+import { Cause, Clock, Effect, Schema } from "effect"
 
 import { storageOperation } from "../storage/Installed.ts"
 
@@ -48,6 +52,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
         history: [...run.history, { step: run.step, at: now, outcome: state }]
       }).where(eq(executions.id, run.id)).pipe(Effect.asVoid)
     if (run.revision !== rule.revision) return yield* stop("superseded")
+    // An approval bounds when the rest of the rule may start, not when it must finish.
     if (run.state === "approval" || run.approvedUntil !== null && run.approvedUntil <= now) {
       return yield* stop("expired")
     }
@@ -59,7 +64,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
         if (!Schema.is(ObjectId)(item.event.resourceId)) return yield* stop("filtered")
         const [file] = yield* tx.select({ mediaType: objects.mediaType, name: objects.name, source: objects.sourceId })
           .from(objects)
-          .where(and(eq(objects.app, rule.source), eq(objects.id, item.event.resourceId)))
+          .where(and(eq(objects.app, item.event.app), eq(objects.id, item.event.resourceId)))
         if (!file || file.source) return yield* stop("filtered")
         values["event.mediaType"] = file.mediaType
         values["event.name"] = file.name
@@ -84,11 +89,12 @@ const claim = Effect.fnUntraced(function*(now: number) {
       started: run.started ?? now,
       state: "running",
       values: run.values,
+      approvedUntil: null,
       due: now + 660000
     }).where(
       eq(executions.id, run.id)
     )
-    return { ...item, generation }
+    return { ...item, run: { ...run, approvedUntil: null }, generation }
   }))
 })
 
@@ -104,16 +110,19 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
   const { rule, run, event, generation } = item
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
-  const { owner, source, definition } = rule
+  const { owner, definition } = rule
   const step = definition.steps[run.step]
   const key = "automation." + run.id + "." + run.step
+  // The installation that published the event. `scope` checks it is the source app the rule pins.
+  const source = event.app
   const principal = { owner, apps: [source], trace: event.trace, fresh: false }
   const values = { ...run.values }
   const read = Effect.fnUntraced(function*(field: string) {
     if (!Object.hasOwn(values, field)) return yield* new Invalid()
     return values[field]
   })
-  // Rechecks the rule in `tx` and returns the provider that runs an effect as the rule's owner.
+  // Rechecks the rule and its pins in `tx`, and returns the provider that runs an effect as the rule's owner with the
+  // installation of each app the rule names.
   const scope = Effect.fnUntraced(function*(tx: Transaction) {
     const at = yield* Clock.currentTimeMillis
     const asRule = provideRequest(
@@ -126,10 +135,10 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     if (current.revision !== run.revision) return yield* new Conflict()
     if (current.paused || run.approvedUntil !== null && run.approvedUntil <= at) return yield* new Forbidden()
 
-    for (const [id, revision] of Object.entries(rule.pins)) {
-      if ((yield* asRule(active(id))).revision !== revision) return yield* new Conflict()
-    }
-    return asRule
+    const apps = yield* rulePins(tx, rule.pins)
+    if (apps?.get(rule.source) !== source) return yield* new Conflict()
+
+    return { asRule, apps }
   })
   yield* db.transaction(scope)
 
@@ -143,6 +152,18 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     state = "approval"
     next = run.step
     due = now + step.minutes * 60000
+    reference = (yield* db.transaction((tx) => Effect.gen(function*() {
+      yield* scope(tx)
+      return yield* send(tx, owner, {
+        app: "system",
+        category: "automation",
+        title: "Approve " + definition.name,
+        summary: "Approve or reject this run in Console within " + step.minutes +
+          (step.minutes === 1 ? " minute." : " minutes."),
+        urgency: "high",
+        dedupe: key
+      })
+    }))).id
   } else if (step?._tag === "wait") {
     due = now + step.seconds * 1000
   } else if (step?._tag === "notify") {
@@ -162,10 +183,13 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     for (const [name, field] of Object.entries(step.mapping)) input[name] = yield* read(field)
     if (step._tag === "operation") {
       const job = yield* db.transaction((tx) => Effect.gen(function*() {
-        const asRule = yield* scope(tx)
+        const { asRule, apps } = yield* scope(tx)
         // `scope` holds every pin, so this is the release the owner reviewed. It must still provide the operation to
         // automations, because a rule may run only what an app offers, never an internal job.
-        const { release: { manifest } } = yield* asRule(active(step.app))
+        const app = apps.get(step.app)
+        if (!app) return yield* new Forbidden()
+
+        const { release: { manifest } } = yield* asRule(active(app))
         const operation = manifest.provides?.find((item) =>
           item.name === step.operation && item.version === step.version && item.audiences.includes("automations")
         )
@@ -174,7 +198,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
 
         return yield* submitIn(
           tx,
-          step.app,
+          app,
           owner,
           { job: definition.name, version: definition.version, key, input },
           undefined,
@@ -189,7 +213,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       if (job.status === "completed") {
         if (Schema.is(Schema.JsonObject)(job.output)) {
           for (const [field, value] of Object.entries(job.output)) {
-            if (typeof value === "string") values[run.step + "." + field] = value
+            if (typeof value === "string") values[step.id + "." + field] = value
           }
         }
       } else if (["failed", "cancelled", "timed_out"].includes(job.status)) state = "failed"
@@ -224,10 +248,10 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     reference = result.id
     if (result.cost === null) return yield* new Forbidden()
     cost += result.cost
-    values[run.step + ".text"] = result.text
+    values[step.id + ".text"] = result.text
   } else if (step) {
     const task = yield* db.transaction((tx) => Effect.gen(function*() {
-      const asRule = yield* scope(tx)
+      const { asRule } = yield* scope(tx)
       const installation = yield* asRule(active(source))
       if (!installation.grants.includes("storage.processing.run")) return yield* new Forbidden()
       return yield* asRule(storageOperation(installation, "storage.processing.run", step.collection, {
@@ -246,7 +270,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       // The read authorizes in one transaction and fetches the bytes after commit. The generation fence below
       // discards the text if another worker took the run meanwhile.
       const read = yield* db.transaction((tx) => Effect.gen(function*() {
-        const asRule = yield* scope(tx)
+        const { asRule } = yield* scope(tx)
         const installation = yield* asRule(active(source))
 
         return yield* asRule(storageOperation(installation, "storage.objects.read", step.collection, {
@@ -255,13 +279,14 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
       }))
       const result = Effect.isEffect(read) ? yield* read : read
       if (!Schema.is(Schema.Struct({ body: Schema.String }))(result)) return yield* new Invalid()
-      values[run.step + ".text"] = Buffer.from(result.body, "base64").toString("utf8")
+      values[step.id + ".text"] = Buffer.from(result.body, "base64").toString("utf8")
     }
   }
 
+  // A step that waits on a provider polls again sooner at first, then about once a minute.
   if (state === "waiting") {
     next = run.step
-    due = now + 3000
+    due = now + Math.min(60000, 3000 * 2 ** run.attempts)
   }
   if (state === "failed") next = run.step
   const done = state === "queued" && next >= definition.steps.length && step?._tag !== "wait"
@@ -278,6 +303,8 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     step: next,
     cost,
     due,
+    attempts: next === run.step ? run.attempts + 1 : 0,
+    failures: 0,
     values: done ? {} : values,
     history
   })
@@ -285,6 +312,16 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
 })
 
 const refusals = [Unauthorized, Forbidden, FreshSignInRequired, Missing, Conflict] as const
+
+// Failures that pass with time: a provider at capacity or with its worker stopped, a step that ran out of time, and a
+// database or provider outage.
+const transient = (error: unknown) =>
+  error instanceof JobError ? error.reason === "Busy" : Cause.isTimeoutError(error) ||
+    error instanceof EffectDrizzleQueryError ||
+    error instanceof IntegrationError && (error.reason === "Unavailable" || error.reason === "Limited")
+
+// A run retries a transient failure on the same step this many times before it fails.
+const retries = 8
 
 /**
  * Claims up to four automation steps and advances each one, recording failures on their executions.
@@ -308,6 +345,15 @@ export const tick = Effect.gen(function*() {
   yield* Effect.forEach(items, (item) => {
     const { event, run, generation } = item
 
+    const fenced = and(eq(executions.id, run.id), eq(executions.generation, generation))
+    const end = (outcome: "denied" | "failed") =>
+      db.update(executions).set({
+        state: outcome,
+        // A run that lost its authority, its rule or its pinned release forgets the values it carried.
+        ...outcome === "denied" && { values: {} },
+        history: [...run.history, { step: run.step, at: now, outcome }]
+      }).where(fenced).pipe(Effect.asVoid)
+
     return advance(item).pipe(
       Effect.timeout("10 minutes"),
       attemptSpan("Automation.advance", event.originatingSpan, event.app, generation, {
@@ -315,15 +361,22 @@ export const tick = Effect.gen(function*() {
         eventId: event.id
       }),
       Effect.catch((error) => {
-        // A run that lost its authority, its rule or its pinned release forgets the values it carried.
-        const outcome = refusals.some((refusal) => error instanceof refusal) ? "denied" : "failed"
+        if (refusals.some((refusal) => error instanceof refusal)) return end("denied")
+        if (!transient(error) || run.failures >= retries) return end("failed")
+
         return db.update(executions).set({
-          state: outcome,
-          ...outcome === "denied" && { values: {} },
-          history: [...run.history, { step: run.step, at: now, outcome }]
-        })
-          .where(and(eq(executions.id, run.id), eq(executions.generation, generation))).pipe(Effect.asVoid)
-      })
+          state: "waiting",
+          due: now + Math.min(60000, 3000 * 2 ** run.failures),
+          attempts: run.attempts + 1,
+          failures: run.failures + 1
+        }).where(fenced).pipe(Effect.asVoid)
+      }),
+      // A defect fails this run only, so the other steps of the pass finish.
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.failCause(cause)
+          : Effect.logError("Automation step failed", cause).pipe(Effect.andThen(end("failed")))
+      )
     )
   }, { concurrency: 4, discard: true })
 

@@ -6,10 +6,10 @@
 import * as Links from "@envoyos/applications/Links"
 import { appLinks, installations, intents } from "@envoyos/applications/Schema"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
-import { executions, rules } from "@envoyos/events/Schema"
+import { executions, type RulePin, rules } from "@envoyos/events/Schema"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { InstallationId, type OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { released } from "../Approvals.ts"
@@ -101,6 +101,34 @@ export const eventSubscription = Effect.fnUntraced(function*(
   if (found?.link.mode !== "allow") return undefined
 
   return { revision: found.link.revision }
+})
+
+/**
+ * The installation of each app an automation rule pins, by manifest id, while every one of them is active, healthy
+ * and still the pinned publisher's pinned release with the pinned grants. `undefined` once any pin no longer holds. Locks the installations
+ * for share.
+ * @internal
+ */
+export const rulePins = Effect.fnUntraced(function*(tx: Transaction, pins: Readonly<Record<string, RulePin>>) {
+  const slugs = Object.keys(pins)
+  const rows = slugs.length
+    ? yield* tx.select().from(installations).where(inArray(installations.slug, slugs)).orderBy(installations.id)
+      .for("share")
+    : []
+  const found = new Map<string, InstallationId>()
+
+  for (const row of rows) {
+    const pin = pins[row.slug]
+    if (
+      !pin || !row.credential || row.restoring || row.status !== "active" || !row.healthy ||
+      row.publisher !== pin.publisher || row.digest !== pin.digest ||
+      [...row.grants].sort().join("\n") !== pin.grants.join("\n")
+    ) return undefined
+
+    found.set(row.slug, row.id)
+  }
+
+  return found.size === slugs.length ? found : undefined
 })
 
 // An agent's provider run stands only while the agent run that proposed it is live under the owner's current
@@ -236,7 +264,7 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
         rule.owner !== row.principal || rule.paused || rule.revision !== run.revision ||
         run.step !== proof.step ||
         !["waiting", "running"].includes(run.state) || run.approvedUntil !== null && run.approvedUntil <= now ||
-        step?._tag !== "operation" || step.app !== app || step.operation !== proof.operation.name ||
+        step?._tag !== "operation" || step.operation !== proof.operation.name ||
         step.version !== proof.operation.version ||
         !provides?.some((item) =>
           item.name === step.operation && item.version === step.version && item.job === row.job &&
@@ -244,12 +272,7 @@ export const permitted = Effect.fnUntraced(function*<E>(tx: Transaction, handoff
         )
       ) return false
 
-      for (const [id, revision] of Object.entries(rule.pins)) {
-        if (!Schema.is(InstallationId)(id)) return false
-
-        const [pin] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("share")
-        if (!pin?.healthy || !pin.credential || pin.revision !== revision || pin.status !== "active") return false
-      }
+      if ((yield* rulePins(tx, rule.pins))?.get(step.app) !== app) return false
 
       return yield* approved()
     }

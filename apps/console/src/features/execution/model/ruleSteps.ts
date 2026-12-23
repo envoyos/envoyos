@@ -1,30 +1,51 @@
 /**
- * Rules for editing automation steps. A step reads an earlier step's output as `<index>.<field>`.
+ * Rules for editing automation steps. A step reads an earlier step's output as `<step id>.<field>`.
  * @stability unstable
  * @since 0.0.1
  */
 import type { Rule, Step } from "@envoyos/protocol/Automation"
 
-// Returns the field as it reads after the removal, or `undefined` when it read the removed step. The filter only
-// names event fields, so only prompt fields and mappings can name a step output.
-function shift(field: string, removed: number): string | undefined {
-  const reference = /^(\d+)\.(.+)$/.exec(field)
-  if (!reference) return field
+/**
+ * The step and output field a reference names, or `undefined` for an event field such as `event.title`.
+ * @stability unstable
+ * @category rules
+ * @since 0.0.1
+ */
+export function stepReference(field: string): { readonly step: string; readonly field: string } | undefined {
+  const reference = /^([a-z][a-z0-9_]{0,31})\.(.+)$/.exec(field)
+  if (!reference || reference[1] === "event") return undefined
 
-  const index = Number(reference[1])
-  if (index === removed) return undefined
-
-  return index > removed ? index - 1 + "." + reference[2] : field
+  return { step: reference[1]!, field: reference[2]! }
 }
 
-function rewrite(step: typeof Step.Type, removed: number): typeof Step.Type {
-  if (step._tag === "generate") return { ...step, field: shift(step.field, removed) ?? "" }
+/**
+ * A step id no step of `steps` uses, for a step the owner adds.
+ * @stability unstable
+ * @category rules
+ * @since 0.0.1
+ */
+export function nextStepId(steps: ReadonlyArray<typeof Step.Type>): string {
+  const used = new Set(steps.map((step) => step.id))
+  let index = steps.length + 1
+  while (used.has("step_" + index)) index++
+
+  return "step_" + index
+}
+
+// Returns the field, or `undefined` when it read the removed step. The filter only names event fields, so only
+// prompt fields and mappings can name a step output.
+function keep(field: string, removed: string): string | undefined {
+  return stepReference(field)?.step === removed ? undefined : field
+}
+
+function rewrite(step: typeof Step.Type, removed: string): typeof Step.Type {
+  if (step._tag === "generate") return { ...step, field: keep(step.field, removed) ?? "" }
   if (step._tag !== "operation" && step._tag !== "connection") return step
 
   const mapping: Record<string, string> = {}
 
   for (const [key, field] of Object.entries(step.mapping)) {
-    const next = shift(field, removed)
+    const next = keep(field, removed)
     if (next !== undefined) mapping[key] = next
   }
 
@@ -32,17 +53,19 @@ function rewrite(step: typeof Step.Type, removed: number): typeof Step.Type {
 }
 
 /**
- * Removes the step at `index` and keeps every later reference on the step it named.
- *
- * References to a later step move down by one. References to the removed step are cleared: a prompt field becomes
- * empty and a mapping key is dropped, so the rule fails validation until the owner chooses again.
+ * Removes the step at `index`. References name steps by id, so references to other steps stay as they are.
+ * References to the removed step are cleared: a prompt field becomes empty and a mapping key is dropped, so the rule
+ * fails validation until the owner chooses again.
  *
  * @stability unstable
  * @category rules
  * @since 0.0.1
  */
 export function removeStep(rule: typeof Rule.Type, index: number): typeof Rule.Type {
-  const steps = rule.steps.filter((_, position) => position !== index).map((step) => rewrite(step, index))
+  const removed = rule.steps[index]
+  if (!removed) return rule
+
+  const steps = rule.steps.filter((_, position) => position !== index).map((step) => rewrite(step, removed.id))
 
   return { ...rule, steps }
 }

@@ -229,6 +229,21 @@ export const publications = events.table("publications", {
 }, (t) => [primaryKey({ columns: [t.app, t.key] }), index("publication_event").on(t.event)])
 
 /**
+ * The publisher, release digest and sorted grants a rule pins for one app it names, keyed by the app's manifest id.
+ * A reinstall of the same release with the same grants keeps the pin. Another release, publisher or grant set breaks
+ * it until the owner reviews the rule again.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface RulePin {
+  readonly publisher: string
+  readonly digest: string
+  readonly grants: ReadonlyArray<string>
+}
+
+/**
  * The owner's automation rules, each matching one topic and contract version of a source app.
  *
  * @stability unstable
@@ -239,14 +254,15 @@ export const rules = events.table("rules", {
   id: generatedId(),
   // No foreign key: the singleton owner row is never deleted.
   owner: uuid().notNull().$type<OwnerId>(),
-  // No foreign key: a rule outlives its source installation and stops matching once the app is gone.
-  source: uuid().notNull(),
+  // The source app's manifest id. No foreign key: a rule outlives its source installation, stops matching once the app
+  // is gone and matches it again when the same publisher's app returns.
+  source: text().notNull(),
   topic: text().notNull(),
   version: integer().notNull(),
   revision: integer().notNull(),
   paused: boolean().notNull().default(false),
   definition: jsonb().$type<typeof Rule.Type>().notNull(),
-  pins: jsonb().$type<Record<string, number>>().notNull(),
+  pins: jsonb().$type<Readonly<Record<string, RulePin>>>().notNull(),
   created: epochMillis().notNull()
 }, (t) => [index("rule_trigger").on(t.source, t.topic, t.version)])
 
@@ -301,7 +317,12 @@ export const executions = events.table("automations", {
   created: epochMillis().notNull(),
   due: epochMillis().notNull(),
   started: epochMillis(),
+  // Set by an approval, cleared once the next step starts: the approved rest of the rule must start before it.
   approvedUntil: epochMillis("approved_until"),
+  // Passes on the current step that made no progress, which space out the next pass, and the consecutive transient
+  // failures among them, which fail the run once there are too many.
+  attempts: integer().notNull().default(0),
+  failures: integer().notNull().default(0),
   history: jsonb().$type<ReadonlyArray<{ step: number; at: number; outcome: string; reference?: string }>>().notNull()
     .default([]),
   values: jsonb().$type<Record<string, string>>().notNull().default({}),

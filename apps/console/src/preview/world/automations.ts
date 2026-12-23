@@ -13,7 +13,7 @@ import { previewId } from "../ids.ts"
 type App = (typeof Inventory.Type)["apps"][number]
 
 const inventoryApp = (app: CastApp): App => {
-  const base = { id: app.id, name: app.name, revision: 1, connections: [] }
+  const base = { id: app.slug, publisher: "preview", name: app.name, revision: 1, connections: [] }
 
   if (app.slug === "drive") {
     return {
@@ -37,6 +37,7 @@ const inventoryApp = (app: CastApp): App => {
         name: "create_entry",
         version: 1,
         title: "Create entry",
+        risk: "write",
         input: {
           properties: { title: { type: "string" }, content: { type: "string" } },
           required: ["title", "content"]
@@ -74,7 +75,7 @@ export const automationInventory = (cast: Cast, now: number): typeof Inventory.T
       revision: 1,
       paused: false,
       definition: {
-        source: drive.id,
+        source: drive.slug,
         name: "Import scanned documents",
         topic: "storage.object.created",
         version: 1,
@@ -82,17 +83,18 @@ export const automationInventory = (cast: Cast, now: number): typeof Inventory.T
         daily: 25,
         maxCost: 0,
         steps: [
-          { _tag: "scan", collection: "documents", consent: false },
-          { _tag: "approval", minutes: 30 },
-          { _tag: "ocr", collection: "documents", consent: false },
+          { _tag: "scan", id: "scan", collection: "documents", consent: false },
+          { _tag: "approval", id: "approve", minutes: 30 },
+          { _tag: "ocr", id: "extract", collection: "documents", consent: false },
           {
             _tag: "operation",
-            app: journal.id,
+            id: "file",
+            app: journal.slug,
             operation: "create_entry",
             version: 1,
-            mapping: { title: "event.name", content: "2.text" }
+            mapping: { title: "event.name", content: "extract.text" }
           },
-          { _tag: "notify", title: "Document imported" }
+          { _tag: "notify", id: "notify", title: "Document imported" }
         ]
       }
     }],

@@ -150,24 +150,25 @@ const receipts = Effect.gen(function*() {
 
   const definition = {
     name: "Transcribe receipts",
-    source: installation.id,
+    source: installation.slug,
     topic: "storage.object.created",
     version: 1,
     daily: 10,
     maxCost: 0,
     filter: { field: "event.mediaType", equals: "image/jpeg" },
     steps: [
-      { _tag: "scan", collection: "entry", consent: true },
-      { _tag: "approval", minutes: 1 },
-      { _tag: "ocr", collection: "entry", consent: true },
+      { _tag: "scan", id: "scan", collection: "entry", consent: true },
+      { _tag: "approval", id: "approve", minutes: 1 },
+      { _tag: "ocr", id: "extract", collection: "entry", consent: true },
       {
         _tag: "operation",
-        app: journal,
+        id: "record",
+        app: slug,
         operation: "record_receipt",
         version: 1,
-        mapping: { text: "2.text", name: "event.name" }
+        mapping: { text: "extract.text", name: "event.name" }
       },
-      { _tag: "notify", title: "Receipt recorded" }
+      { _tag: "notify", id: "notify", title: "Receipt recorded" }
     ]
   } as const
 
@@ -356,7 +357,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
       const { actor, state, step, poll } = yield* dispatched
       const claim = yield* poll({ _tag: "Claim" })
       if (!claim || claim === true) return assert.fail("Expected a Journal assignment")
-      assert.isEmpty(yield* Inbox.list(actor.id, {}))
+      const titles = Inbox.list(actor.id, {}).pipe(Effect.map((items) => items.map((item) => item.content.title)))
+      assert.notInclude(yield* titles, "Receipt recorded")
 
       assert.strictEqual(
         yield* poll({ _tag: "Complete", id: claim.id, generation: claim.generation, output: { id: randomUUID() } }),
@@ -367,19 +369,16 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Storage automations", (it) =
       yield* step
 
       assert.equal((yield* state).state, "completed")
-      assert.deepEqual((yield* Inbox.list(actor.id, {})).map((item) => item.content.title), ["Receipt recorded"])
+      assert.include(yield* titles, "Receipt recorded")
     })))
 
-  // The worker must check the approval independently if dispatch stalls after submission.
-  it.effect("withholds a dispatched Journal job once its approval window passes", () =>
+  // The approval window bounds when the approved step may start, not when its job finishes.
+  it.effect("hands over a dispatched Journal job after its approval window passes", () =>
     inWorkspace(Effect.gen(function*() {
-      const { actor, state, step, poll } = yield* dispatched
+      const { poll } = yield* dispatched
 
       yield* TestClock.adjust("61 seconds")
-      assert.isNull(yield* poll({ _tag: "Claim" }))
-
-      yield* step
-      assert.equal((yield* state).state, "expired")
-      assert.isEmpty(yield* Inbox.list(actor.id, {}))
+      const claim = yield* poll({ _tag: "Claim" })
+      assert.isObject(claim)
     })))
 })

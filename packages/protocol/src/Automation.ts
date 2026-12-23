@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { BindingId, operationName, Uuid } from "@envoyos/sdk/Identifiers"
+import { applicationId, BindingId, operationName, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 const id = Uuid
@@ -11,43 +11,64 @@ const label = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 const topic = Schema.NonEmptyString.check(Schema.isMaxLength(160))
 const version = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))
 const mapping = Schema.Record(Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)), label)
+const stepId = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,31}$/))
 const contractSchema = Schema.JsonObject.annotate({
   description: "Open by design: the operation's JSON Schema document."
 })
 
 /**
- * One step of an automation rule. An `operation` step runs an operation the app provides to automations, never an
- * internal job.
+ * One step of an automation rule. `id` names the step within its rule, so a later step reads its output as
+ * `<id>.<field>` and steps can be reordered without changing what a reference names. An `operation` step runs an
+ * operation the app with manifest id `app` provides to automations, never an internal job. An `approval` step waits up
+ * to `minutes` for the owner. Once approved, the rest of the rule must start within that window, and a step already
+ * started finishes.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Step = Schema.Union([
-  Schema.TaggedStruct("operation", { app: id, operation: operationName, version, mapping }),
-  Schema.TaggedStruct("approval", { minutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })) }),
-  Schema.TaggedStruct("notify", { title: label }),
-  Schema.TaggedStruct("wait", { seconds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 86400 })) }),
-  Schema.TaggedStruct("scan", { collection: label, consent: Schema.Boolean }),
-  Schema.TaggedStruct("ocr", { collection: label, consent: Schema.Boolean }),
-  Schema.TaggedStruct("generate", { role: label, field: label, privacy: Schema.Literals(["private", "confidential"]) }),
-  Schema.TaggedStruct("connection", { binding: BindingId, revision: version, operation: label, mapping })
+  Schema.TaggedStruct("operation", { id: stepId, app: applicationId, operation: operationName, version, mapping }),
+  Schema.TaggedStruct("approval", {
+    id: stepId,
+    minutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))
+  }),
+  Schema.TaggedStruct("notify", { id: stepId, title: label }),
+  Schema.TaggedStruct("wait", {
+    id: stepId,
+    seconds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 86400 }))
+  }),
+  Schema.TaggedStruct("scan", { id: stepId, collection: label, consent: Schema.Boolean }),
+  Schema.TaggedStruct("ocr", { id: stepId, collection: label, consent: Schema.Boolean }),
+  Schema.TaggedStruct("generate", {
+    id: stepId,
+    role: label,
+    field: label,
+    privacy: Schema.Literals(["private", "confidential"])
+  }),
+  Schema.TaggedStruct("connection", { id: stepId, binding: BindingId, revision: version, operation: label, mapping })
 ])
 
 /**
- * An automation rule: the event it reacts to, its filter, budget and steps.
+ * An automation rule: the event it reacts to, its filter, budget and steps. `source` is the manifest id of the app
+ * that publishes the event. Saving pins the publisher and release of every app the rule names, so a reinstall of the
+ * same release keeps the rule and another publisher's app under the same id never matches it.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Rule = Schema.Struct({
   name: label,
-  source: id,
+  source: applicationId,
   topic,
   version,
   filter: Schema.optionalKey(Schema.Struct({ field: label, equals: label })),
   daily: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 })),
   maxCost: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2147483647 })),
-  steps: Schema.Array(Step).check(Schema.isMinLength(1), Schema.isMaxLength(16))
+  steps: Schema.Array(Step).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(16),
+    Schema.makeFilter((steps) => new Set(steps.map((step) => step.id)).size === steps.length || "Duplicate step id")
+  )
 })
 
 /**
@@ -66,7 +87,7 @@ export const Change = Schema.Union([
 ])
 
 /**
- * What a reviewed rule would do: the installations it pins, its step kinds in order and its cost ceiling in
+ * What a reviewed rule would do: the manifest ids of the apps it pins, its step kinds in order and its cost ceiling in
  * microdollars. Nothing is saved.
  *
  * @stability unstable
@@ -74,7 +95,7 @@ export const Change = Schema.Union([
  * @since 0.0.1
  */
 export const AutomationPreview = Schema.Struct({
-  recipients: Schema.Array(id),
+  recipients: Schema.Array(applicationId),
   steps: Schema.Array(Schema.Literals(Step.members.map((member) => member.fields._tag.schema.literal))),
   maxCost: Rule.fields.maxCost
 })
@@ -89,14 +110,17 @@ export const AutomationPreview = Schema.Struct({
 export const ChangeResult = Schema.Union([AutomationPreview, Schema.Struct({ id })])
 
 /**
- * The apps, provided operations and collections a rule may reference.
+ * The apps, provided operations and collections a rule may reference. Each app is named by its manifest id. An
+ * operation's `risk` says whether it writes, and `approval: "always"` means the provider asks the owner on every run,
+ * even without an approval step.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Inventory = Schema.Struct({
   apps: Schema.Array(Schema.Struct({
-    id,
+    id: applicationId,
+    publisher: Schema.String,
     name: Schema.String,
     revision: version,
     grants: Schema.Array(Schema.String),
@@ -105,6 +129,8 @@ export const Inventory = Schema.Struct({
       name: operationName,
       version,
       title: Schema.String,
+      risk: Schema.Literals(["read", "write"]),
+      approval: Schema.optionalKey(Schema.Literal("always")),
       input: contractSchema,
       output: contractSchema
     })),

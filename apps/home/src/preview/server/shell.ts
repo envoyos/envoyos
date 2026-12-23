@@ -93,11 +93,26 @@ const references = HttpApiBuilder.group(HomeApi, "references", (handlers) =>
           const record = shell.records.find((item) =>
             item.app === reference.app && item.kind === reference.kind && item.id === reference.id
           )
-          const app = { name: desktop.apps.find((item) => item.id === reference.app)?.name ?? reference.app }
+          const provider = desktop.apps.find((item) => item.id === reference.app)
+          const app = { name: provider?.name ?? reference.app }
+          const access = record?.stale ? "read" as const : record?.access ?? "write"
 
-          return record
-            ? { reference, state: "ok" as const, app, access: "write" as const, title: record.title, url: record.link }
-            : { reference, state: "missing" as const, app, access: "none" as const }
+          // Core answers `unavailable` for a provider that is not installed or not running.
+          if (!provider || provider.state === "failed") {
+            return { reference, state: "unavailable" as const, app, access: "none" as const }
+          }
+          if (!record) return { reference, state: "missing" as const, app, access: "none" as const }
+          if (access === "none") return { reference, state: "denied" as const, app, access }
+
+          return {
+            reference,
+            state: "ok" as const,
+            app,
+            access,
+            title: record.title,
+            url: record.link,
+            ...record.stale && { stale: true as const }
+          }
         })
       }
     })

@@ -165,6 +165,34 @@ it.effect("designs a widget through the real builder atom", () =>
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
   ))
 
+it.effect("resolves reference chips in every state Core answers", () =>
+  Effect.gen(function*() {
+    const { fetch } = yield* Transport.Transport
+    const client = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
+      Effect.provide(Endpoint.layerFetch(fetch))
+    )
+    const resolve = (ids: ReadonlyArray<[string, string]>) =>
+      client.references.resolve({ payload: { references: ids.map(([app, id]) => ({ app, kind: "entry", id })) } }).pipe(
+        Effect.map(({ items }) => items.map((item) => [item.state, item.access, item.stale ?? false])),
+        Effect.provide(Endpoint.layerFetch(fetch))
+      )
+
+    assert.deepStrictEqual(
+      yield* resolve([["journal", "lisbon"], ["journal", "winter"], ["journal", "gone"], ["nowhere", "x"]]),
+      [
+        ["ok", "write", false],
+        ["ok", "read", true],
+        ["missing", "none", false],
+        ["unavailable", "none", false]
+      ]
+    )
+
+    yield* Store.act(setAppState, "journal", "failed")
+    assert.deepStrictEqual(yield* resolve([["journal", "lisbon"]]), [["unavailable", "none", false]])
+  }).pipe(
+    Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))
+
 it.effect("signs in through the real account atoms with the scenario's passkey and password", () =>
   Effect.gen(function*() {
     const registry = AtomRegistry.make()

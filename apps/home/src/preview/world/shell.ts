@@ -21,6 +21,10 @@ export interface PreviewRecord {
   readonly title: string
   readonly snippet: string
   readonly link: string
+  /** What the owner may do with it, as its provider answers. `write` when absent. */
+  readonly access?: "read" | "write" | "none" | undefined
+  /** Known only from the search index, as Core answers when the provider no longer resolves it. */
+  readonly stale?: true | undefined
 }
 
 /**
@@ -61,7 +65,7 @@ export const lisbon = "Lisbon trip notes"
 const minute = 60_000
 
 /**
- * The shell of `cast`: two Journal entries, an operation with no input and one with a title, and the entries' events.
+ * The shell of `cast`: two Journal entries and one only the search index still knows, an operation with no input and one with a title, and the entries' events.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -82,7 +86,8 @@ export const makeShell = (cast: Cast, now: number): Shell => {
   return {
     records: [
       entry("lisbon", lisbon, "Tram 28 before the crowds, then coffee at the miradouro."),
-      entry("garden", "Garden plan", "Tomatoes along the south fence, herbs by the door.")
+      entry("garden", "Garden plan", "Tomatoes along the south fence, herbs by the door."),
+      { ...entry("winter", "Winter reading list", "Three novels and a field guide."), stale: true }
     ],
     operations: [
       { ...operation, name: "sync", title: "Sync notebooks", description: "Pull every notebook from your devices." },
@@ -110,6 +115,14 @@ export const makeShell = (cast: Cast, now: number): Shell => {
         kind: "entry",
         record: "lisbon",
         occurred: now - 90 * minute
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000603",
+        app: "journal",
+        topic: "entry.updated",
+        kind: "entry",
+        record: "winter",
+        occurred: now - 300 * minute
       }
     ]
   }

@@ -557,13 +557,15 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
   })
 
   describe("D2.7 the `apps` kill switch stops traffic in and out of one app", () => {
-    it.effect("stops calls, references and events out of a blocked caller", () =>
+    it.effect("stops calls, references, events and search out of a blocked caller", () =>
       inRuntime(Effect.gen(function*() {
-        const { notes, planner, link, lookup, resolve, publish, block } = yield* crossApp
+        const { notes, planner, link, lookup, resolve, publish, search, block } = yield* crossApp
         yield* grant(planner, notes, "lookup")
         yield* link("references")
         yield* link("events")
+        yield* link("search")
         yield* lookup()
+        assert.deepStrictEqual(yield* search(), ["a1"])
 
         yield* block(planner)
 
@@ -571,6 +573,7 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
         assert.isNull(yield* notes.claim)
         assert.deepStrictEqual(yield* resolve(), ["denied"])
         assert.lengthOf(yield* publish, 0)
+        yield* search().pipe(expectFailure({ _tag: "Forbidden" }))
       })))
 
     it.effect("stops calls and handoffs into a blocked provider", () =>

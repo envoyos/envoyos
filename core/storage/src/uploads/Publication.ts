@@ -8,7 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Conflict, Forbidden, Missing } from "@envoyos/sdk/Errors"
-import { ObjectId } from "@envoyos/sdk/Identifiers"
+import { ObjectId, type PrincipalId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -67,6 +67,43 @@ type File = Pick<
   Upload,
   "objectId" | "bytes" | "sha256" | "name" | "mediaType" | "sourceId" | "previousId" | "variant" | "collectionId"
 >
+
+/**
+ * The live blob of `app` and `owner` that already holds this content, locked `FOR UPDATE`, or a new blob at
+ * `location` and `key`. `reused` is true when the content was already stored, so the caller removes its own copy.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const blobFor = Effect.fnUntraced(function*(
+  tx: Transaction,
+  blob: {
+    readonly app: string
+    readonly owner: PrincipalId
+    readonly bytes: number
+    readonly sha256: string
+    readonly location: string
+    readonly key: string
+    readonly now: number
+  }
+) {
+  const { app, owner, bytes, sha256, location, key, now } = blob
+
+  const [existing] = yield* tx.select({ id: blobs.id }).from(blobs).where(and(
+    eq(blobs.app, app),
+    eq(blobs.owner, owner),
+    eq(blobs.sha256, sha256),
+    eq(blobs.bytes, bytes),
+    isNull(blobs.deletedAt)
+  )).for("update")
+  if (existing) return { id: existing.id, reused: true }
+
+  const id = randomUUID()
+  yield* tx.insert(blobs).values({ id, app, owner, bytes, sha256, location, key, createdAt: now })
+
+  return { id, reused: false }
+})
 
 /**
  * Publish the original and derived files atomically. The existing orphan sweep
@@ -131,18 +168,7 @@ export const publish = Effect.fnUntraced(
       const expiresAt = Number.isFinite(lifetime) ? now + lifetime : null
       const insert = Effect.fnUntraced(function*(file: File, path: string, version: typeof lineage) {
         const { bytes, sha256, objectId, name, mediaType, sourceId, previousId, variant, collectionId } = file
-        const [existing] = yield* tx.select().from(blobs).where(and(
-          eq(blobs.app, app),
-          eq(blobs.owner, owner),
-          eq(blobs.sha256, sha256),
-          eq(blobs.bytes, bytes),
-          isNull(blobs.deletedAt)
-        )).for("update")
-
-        const blobId = existing?.id ?? randomUUID()
-        if (!existing) {
-          yield* tx.insert(blobs).values({ id: blobId, app, owner, bytes, sha256, location, key: path, createdAt: now })
-        }
+        const { id: blobId, reused } = yield* blobFor(tx, { app, owner, bytes, sha256, location, key: path, now })
 
         yield* tx.insert(objects).values({
           id: objectId,
@@ -162,7 +188,7 @@ export const publish = Effect.fnUntraced(
           expiresAt
         })
 
-        return Boolean(existing)
+        return reused
       })
 
       const reused = yield* insert(row, key, lineage)

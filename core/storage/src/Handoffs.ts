@@ -12,7 +12,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Prune } from "@envoyos/database/Retention"
 import { Forbidden } from "@envoyos/sdk/Errors"
 import { ObjectId, type OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq, inArray, isNull, lt } from "drizzle-orm"
+import { eq, inArray, lt } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -20,8 +20,9 @@ import { randomUUID } from "node:crypto"
 import { UploadError } from "./Contract.ts"
 import { StorageProvider } from "./provider/StorageProvider.ts"
 import { checkCollection } from "./uploads/Collections.ts"
+import { blobFor } from "./uploads/Publication.ts"
 import { fits, lockQuota } from "./uploads/Quota.ts"
-import { blobs, handoffs, objects } from "./uploads/Schema.ts"
+import { handoffs, objects } from "./uploads/Schema.ts"
 
 /**
  * How long a handoff token stays redeemable, in milliseconds.
@@ -184,18 +185,7 @@ export const settle = Effect.fnUntraced(function*(
 ) {
   const { app, owner, location, key, bytes, sha256, now } = adoption
 
-  const [existing] = yield* tx.select({ id: blobs.id }).from(blobs).where(and(
-    eq(blobs.app, app),
-    eq(blobs.owner, owner),
-    eq(blobs.sha256, sha256),
-    eq(blobs.bytes, bytes),
-    isNull(blobs.deletedAt)
-  )).for("update")
-
-  const blobId = existing?.id ?? randomUUID()
-  if (!existing) {
-    yield* tx.insert(blobs).values({ id: blobId, app, owner, bytes, sha256, location, key, createdAt: now })
-  }
+  const { id: blobId, reused } = yield* blobFor(tx, { app, owner, bytes, sha256, location, key, now })
 
   const id = ObjectId.make(randomUUID())
   const [object] = yield* tx.insert(objects).values({
@@ -214,7 +204,7 @@ export const settle = Effect.fnUntraced(function*(
     expiresAt: adoption.expiresAt
   }).returning()
 
-  return { object, unused: Boolean(existing) }
+  return { object, unused: reused }
 })
 
 /**

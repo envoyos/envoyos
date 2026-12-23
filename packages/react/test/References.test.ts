@@ -60,3 +60,21 @@ it.live("shows loading before the answer and unavailable when the request fails"
     yield* Effect.exit(AtomRegistry.getResult(registry, atom))
     assert.deepStrictEqual(view(registry.get(atom)), { state: "unavailable" })
   }))
+
+it.live("matches each answer to its reference, whatever order the resolver answers in", () =>
+  Effect.gen(function*() {
+    const atoms = make((references) => Effect.succeed([...references].reverse().slice(0, 2).map(answer)))
+    const registry = AtomRegistry.make()
+
+    yield* Effect.all(
+      [note("a"), note("b"), note("c")].map((reference) =>
+        Effect.exit(AtomRegistry.getResult(registry, atoms.atom(reference)))
+      ),
+      { concurrency: "unbounded" }
+    )
+
+    assert.deepStrictEqual(
+      [note("a"), note("b"), note("c")].map((reference) => view(registry.get(atoms.atom(reference))).title),
+      [undefined, "Note b", "Note c"]
+    )
+  }))

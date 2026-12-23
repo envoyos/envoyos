@@ -14,13 +14,17 @@ import { AsyncResult, Atom } from "effect/reactivity"
 
 import { httpRuntime } from "./Runtime.tsx"
 
-// A resolver answered fewer references than it was asked. The chips read it as unavailable.
+// A resolver left a reference without an answer. The chips read it as unavailable.
 class ResolutionError extends Schema.TaggedError<ResolutionError>()("ResolutionError", {
   reason: Schema.Literal("Unanswered")
 }) {}
 
+// Keyed by the reference's fields, so every chip for one record reads one atom and each answer finds its chip.
+const keyOf = (reference: Reference) => JSON.stringify([reference.app, reference.kind, reference.id])
+
 /**
- * Resolves a batch of up to 50 references, in order. An app's frontend passes {@link appResolve}; Home and Console
+ * Resolves a batch of up to 50 references. Each answer echoes its `reference`, which matches it to its chip, so the
+ * order of the answers does not matter. An app's frontend passes {@link appResolve}; Home and Console
  * pass a call to `/system/references/resolve`; a preview passes fixtures.
  * @stability unstable
  * @category models
@@ -73,7 +77,8 @@ export interface ReferenceAtoms<E> {
 /**
  * Builds the reference atoms for one grant. Concurrent lookups made within 10 ms share one request, split into batches
  * of 50. Each reference is a keyed family member, so every chip for the same record reads one answer. An answer
- * stays for 15 seconds after its last reader goes, matching Core's cache.
+ * stays for 15 seconds after its last reader goes, matching Core's cache, and is read again when the window regains
+ * focus, so a failed answer recovers.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -86,8 +91,10 @@ export const make = <E>(resolve: Resolve<E>): ReferenceAtoms<E> => {
       Effect.provideContext(entries[0].context),
       Effect.exit,
       Effect.map((exit) => {
-        entries.forEach((entry, i) => {
-          const answer = Exit.map(exit, (items) => items[i])
+        const answers = Exit.map(exit, (items) => new Map(items.map((item) => [keyOf(item.reference), item])))
+
+        entries.forEach((entry) => {
+          const answer = Exit.map(answers, (byKey) => byKey.get(keyOf(entry.request.reference)))
           entry.completeUnsafe(
             Exit.isSuccess(answer) && answer.value === undefined
               ? Exit.die(new ResolutionError({ reason: "Unanswered" }))
@@ -98,16 +105,16 @@ export const make = <E>(resolve: Resolve<E>): ReferenceAtoms<E> => {
     )
   ).pipe(RequestResolver.setDelay("10 millis"), RequestResolver.batchN(maxReferences))
 
-  // Keyed by the reference's fields, so every chip for one record reads one atom.
   const family = Atom.family((key: string) => {
     const [app, kind, id] = JSON.parse(key) as [string, string, string]
 
     return httpRuntime.atom(Effect.request(new Lookup({ reference: { app, kind, id } }), resolver)).pipe(
-      Atom.setIdleTTL("15 seconds")
+      Atom.setIdleTTL("15 seconds"),
+      Atom.refreshOnWindowFocus
     )
   })
 
-  return { atom: (reference) => family(JSON.stringify([reference.app, reference.kind, reference.id])) }
+  return { atom: (reference) => family(keyOf(reference)) }
 }
 
 /**

@@ -326,6 +326,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Events between apps", (it) => 
 
       assert.deepStrictEqual(seen, [...events].sort())
     })))
+  // A grant committing alongside the publish is invisible to it, though the owner granted the link first.
+  it.effect("deliver an event to a link whose grant committed after the publish", () =>
+    inRuntime(Effect.gen(function*() {
+      const apps = yield* seedApps(1)
+      const [planner] = apps.subscribers as [Subscriber]
+      const event = yield* publish(apps)
+      yield* grant(apps, planner)
+
+      assert.strictEqual(yield* consume(yield* claimOf(event)), "completed")
+      assert.lengthOf(yield* runsOf(planner), 1)
+    })))
+
   it.effect("defer a delivery while a subscriber's worker drains, and deliver it once the worker resumes", () =>
     inRuntime(Effect.gen(function*() {
       const apps = yield* seedApps(1)

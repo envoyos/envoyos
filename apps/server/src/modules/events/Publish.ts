@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Installation } from "@envoyos/applications/Registry"
-import { appLinks, installations } from "@envoyos/applications/Schema"
+import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
@@ -62,24 +62,14 @@ export const publishInstalled = Effect.fn("Installed.publish")(
         return prior.event
       }
 
-      // The `apps` consumer checks each link again when it delivers. This only skips events nobody subscribed to.
-      const [subscribed] = yield* tx.select({ id: appLinks.id }).from(appLinks).where(and(
-        eq(appLinks.provider, client.slug),
-        eq(appLinks.kind, "events"),
-        eq(appLinks.name, input.name),
-        eq(appLinks.version, input.version),
-        eq(appLinks.state, "granted")
-      )).limit(1)
-      const subscribers = subscribed ? ["apps"] : []
-
+      // Every event goes to the `apps` consumer, which checks the links when it delivers. A link granted in a
+      // transaction that has not committed yet is invisible here, and its subscriber must still get the event.
       const origin = yield* submissionTrace
       yield* tx.execute(sql`select set_config('workspace.originating_span',${origin ?? ""},true)`)
       const { rows: [{ id }] } = yield* tx.execute<{ id: string }>(
         sql`select events.publish(${app},${
           client.slug + "." + input.name
-        },${contract.resource},${input.id},${input.revision}::bigint,${principal.trace},null,null,${input.version},${
-          JSON.stringify(subscribers)
-        }::jsonb) as id`
+        },${contract.resource},${input.id},${input.revision}::bigint,${principal.trace},null,null,${input.version},'["apps"]'::jsonb) as id`
       )
       yield* tx.insert(publications).values({
         app,

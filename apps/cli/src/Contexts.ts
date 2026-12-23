@@ -9,7 +9,9 @@ import { homedir } from "node:os"
 import { CliPrecondition, CliUsage } from "./Failure.ts"
 
 const contextName = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,259}$/))
+// `format` versions the file; another value is refused rather than guessed at.
 const addresses = Schema.Struct({
+  format: Schema.Literal(1),
   active: Schema.NullOr(contextName),
   entries: Schema.Array(Schema.Struct({ name: contextName, origin: Schema.String }))
 })
@@ -48,7 +50,7 @@ export const contexts = Effect.gen(function*() {
         })
       )
     ))
-    : { active: null, entries: [] }
+    : { format: 1 as const, active: null, entries: [] }
 
   const select = Effect.fnUntraced(function*(name: string) {
     const item = current.entries.find((entry) => entry.name === name)
@@ -75,14 +77,23 @@ export const contexts = Effect.gen(function*() {
       else if (name === active) active = null
     }
 
-    const next = { active, entries: mode === "use" ? current.entries : entries }
+    const next = { format: 1 as const, active, entries: mode === "use" ? current.entries : entries }
 
-    yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
     yield* Effect.scoped(Effect.gen(function*() {
+      yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
       const temp = yield* fs.makeTempFileScoped({ directory })
-      yield* fs.writeFileString(temp, JSON.stringify(next) + "\n", { mode: 0o600 })
+      // The temporary file already exists, so the write's mode would not apply.
+      yield* fs.chmod(temp, 0o600)
+      yield* fs.writeFileString(temp, JSON.stringify(next) + "\n")
       yield* fs.rename(temp, file)
-    }))
+    })).pipe(
+      Effect.mapError(() =>
+        new CliPrecondition({
+          message: "Cannot write " + file + ".",
+          next: "Check that you own " + directory + " and that the disk has space."
+        })
+      )
+    )
 
     return next
   })

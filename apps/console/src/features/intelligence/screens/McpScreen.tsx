@@ -63,14 +63,17 @@ function clientRow(item: typeof Client.Type, grants: ReadonlyArray<typeof McpGra
     lastUse: item.lastUsed,
     app: item.scopes.map((scope) => scope.app).join(", "),
     status: item.revoked ? "Revoked" : item.expires <= Date.now() ? "Expired" : "Active",
+    // Each scope may share the summary prompt and reports, so name them once, in the consent screen's words.
     access: [
-      ...item.scopes.flatMap((scope) => [
-        ...scope.tools ?? [],
-        ...scope.content ?? [],
-        ...scope.prompts ? ["Summarize"] : [],
-        ...scope.resources ? ["Reports"] : []
-      ]),
-      ...grants.filter((grant) => grant.client === item.id).map((grant) => grant.operation + " on " + grant.target)
+      ...new Set([
+        ...item.scopes.flatMap((scope) => [
+          ...scope.tools ?? [],
+          ...scope.content ?? [],
+          ...scope.prompts ? ["Summary prompt"] : [],
+          ...scope.resources ? ["Reports"] : []
+        ]),
+        ...grants.filter((grant) => grant.client === item.id).map((grant) => grant.operation + " on " + grant.target)
+      ])
     ].join(", ")
   }
 }
@@ -125,6 +128,11 @@ function Sessions() {
           <Collection
             listing={{
               ...mcpList,
+              empty: {
+                ...mcpList.empty,
+                title: "No MCP sessions yet",
+                guidance: "Sessions appear when a client connects."
+              },
               actions: (row) => {
                 const item = byId.get(String(row.id))
 
@@ -144,7 +152,14 @@ function Catalogue() {
     <QueryState atom={mcpCatalogueAtom} name="app catalog" pending={<CollectionSkeleton />}>
       {(items) => (
         <Collection
-          listing={mcpList}
+          listing={{
+            ...mcpList,
+            empty: {
+              ...mcpList.empty,
+              title: "No app actions to offer",
+              guidance: "Installed apps list the actions an MCP client may use here."
+            }
+          }}
           rows={items.map((item) => ({ ...item, id: item.name, section: item.kind + "s" }))}
         />
       )}
@@ -159,7 +174,10 @@ function Activity() {
     <QueryState atom={mcpHistoryAtom} name="MCP activity" pending={<CollectionSkeleton />}>
       {(history) => (
         <Collection
-          listing={mcpList}
+          listing={{
+            ...mcpList,
+            empty: { ...mcpList.empty, title: "No MCP activity yet", guidance: "Tool calls from clients appear here." }
+          }}
           rows={history.map((item) => ({ ...item, clientName: names.get(item.client) ?? item.client }))}
         />
       )}

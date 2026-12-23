@@ -7,7 +7,7 @@ import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { StatusDistribution } from "@envoyos/ui/status-distribution"
 
-import { statusKind, StatusValue } from "../../../components/Status.tsx"
+import { statusKind, statusLabel, StatusValue } from "../../../components/Status.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Conditions } from "../../../lib/collection.ts"
@@ -38,15 +38,23 @@ function QueueAge({ runs }: { runs: ReadonlyArray<Run> }) {
   )
 }
 
+function Caption({ runs, className = "" }: { runs: ReadonlyArray<Run>; className?: string }) {
+  const format = useFormat()
+  return <p className={`text-xs text-fg-muted ${className}`}>In the newest {format.number(runs.length)} runs</p>
+}
+
 /**
- * Count runs by status. Each count toggles a status filter on the list below.
+ * Count runs by status. Each count toggles a status filter on the list below. The counts cover the loaded page, so
+ * they say so when older runs exist.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function RunVolume({ runs, queue, conditions, change }: {
+export function RunVolume({ runs, queue, more, conditions, change }: {
   runs: ReadonlyArray<Run>
   queue: boolean
+  /** Whether older runs exist past this page. */
+  more: boolean
   conditions: Conditions
   change: (next: Conditions) => void
 }) {
@@ -81,6 +89,7 @@ export function RunVolume({ runs, queue, conditions, change }: {
             <span className="tabular-nums">{count}</span>
           </Button>
         ))}
+        {more && <Caption runs={runs} />}
         <QueueAge runs={runs} />
       </div>
     )
@@ -91,10 +100,16 @@ export function RunVolume({ runs, queue, conditions, change }: {
       <StatusDistribution
         label="Runs by status"
         level={2}
-        items={Array.from(counts, ([name, count]) => ({ name, count, kind: statusKind(name) }))}
+        items={Array.from(counts, ([name, count]) => ({
+          name,
+          label: statusLabel(name),
+          count,
+          kind: statusKind(name)
+        }))}
         selected={selected}
         toggle={toggle}
       />
+      {more && <Caption runs={runs} className="px-1 pt-2" />}
     </div>
   )
 }

@@ -28,7 +28,7 @@ export function RunsScreen() {
           listing={runList}
           rows={items}
           next={next}
-          summary={(filters) => <RunVolume runs={items} queue={false} {...filters} />}
+          summary={(filters) => <RunVolume runs={items} queue={false} more={next !== null} {...filters} />}
         />
       )}
     </QueryState>

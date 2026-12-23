@@ -32,7 +32,7 @@ export function QueuesScreen() {
             listing={queueList}
             rows={items}
             next={next}
-            summary={(filters) => <RunVolume runs={items} queue {...filters} />}
+            summary={(filters) => <RunVolume runs={items} queue more={next !== null} {...filters} />}
           >
             {(records) => <QueueRows runs={records} />}
           </Collection>

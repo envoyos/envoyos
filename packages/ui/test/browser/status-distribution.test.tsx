@@ -31,4 +31,27 @@ describe("StatusDistribution", () => {
       ["rgb(1, 2, 3)", "rgb(4, 5, 6)"]
     )
   })
+
+  it("shows the caller's label in the legend", async () => {
+    const host = document.createElement("div")
+
+    await act(async () =>
+      mount(host).render(
+        <StatusDistribution
+          label="Runs by status"
+          items={[
+            { name: "reconciling", label: "Needs your check", kind: "warning", count: 1 },
+            { name: "timed_out", kind: "failed", count: 1 }
+          ]}
+          selected={[]}
+          toggle={() => undefined}
+        />
+      )
+    )
+
+    assert.deepStrictEqual(
+      [...host.querySelectorAll("button span.first-letter\\:uppercase")].map((span) => span.textContent),
+      ["Needs your check", "timed out"]
+    )
+  })
 })

@@ -19,7 +19,10 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
   readonly label: string
   /** The label's heading level in the page outline. */
   readonly level?: 2 | 3 | 4
-  readonly items: ReadonlyArray<{ readonly name: string; readonly kind: StatusKind; readonly count: number }>
+  /** Each status. `label` is the legend text; without one the legend humanizes `name`. */
+  readonly items: ReadonlyArray<
+    { readonly name: string; readonly label?: string; readonly kind: StatusKind; readonly count: number }
+  >
   readonly selected: ReadonlyArray<string>
   readonly toggle: (name: string) => void
 }) {
@@ -49,7 +52,7 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
         ))}
       </div>
       <div className="-mx-2 flex flex-wrap gap-x-3 gap-y-1">
-        {items.map(({ name, kind, count }) => (
+        {items.map(({ name, label, kind, count }) => (
           <button
             type="button"
             key={name}
@@ -62,7 +65,7 @@ export function StatusDistribution({ label, items, selected, toggle, level = 3 }
             className="focus-ring flex items-center gap-2 rounded-md px-2 h-7 text-xs tabular-nums hover:bg-hover aria-pressed:bg-selected"
           >
             <span className="size-2 rounded-sm" style={{ background: statusColor(kind) }} />
-            <span className="first-letter:uppercase">{name.replaceAll("_", " ")}</span>
+            <span className="first-letter:uppercase">{label ?? name.replaceAll("_", " ")}</span>
             <strong className="font-medium">{format.number(count)}</strong>
             <span className="text-fg-muted">{format.percent(count / total)}</span>
           </button>

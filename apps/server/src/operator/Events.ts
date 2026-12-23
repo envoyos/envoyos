@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/api/Contract"
 import { catalogue } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import * as Replay from "@envoyos/events/Replay"
@@ -29,11 +28,11 @@ export const events = Command.make("events").pipe(Command.withSubcommands([
     {
       app: Flag.String("app").pipe(Flag.optional),
       name: Flag.String("name").pipe(Flag.optional),
-      before: Flag.String("before").pipe(Flag.withSchema(Uuid), Flag.optional)
+      before: Flag.String("before").pipe(Flag.optional)
     },
     ({ app, name, before }) =>
       asOwner(() =>
-        History.list({
+        History.page({
           ...Option.isSome(app) && { app: app.value },
           ...Option.isSome(name) && { name: name.value },
           ...Option.isSome(before) && { before: before.value }

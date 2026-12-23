@@ -38,3 +38,12 @@ export const operationErrors = [...ingressErrors, Invalid, Missing, Conflict] as
  */
 export const cursorPage = <S extends Schema.Constraint>(item: S) =>
   Schema.Struct({ items: Schema.Array(item), next: Schema.NullOr(Schema.String) })
+
+/**
+ * An opaque `next` cursor from a `cursorPage`, passed back unchanged for the following page.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const pageCursor = Schema.String.check(Schema.isPattern(/^[\w-]{1,256}$/))

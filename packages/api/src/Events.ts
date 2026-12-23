@@ -9,7 +9,7 @@ import { Control, DeliveryState, Replay } from "@envoyos/protocol/Events"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
+import { cursorPage, operationErrors as error, pageCursor, Uuid } from "./Contract.ts"
 import { OwnerSession } from "./Security.ts"
 
 const params = { id: Uuid }
@@ -85,7 +85,7 @@ export const events = HttpApiGroup.make("events").add(
     "Change an automation rule"
   ),
   HttpApiEndpoint.get("list", "/system/events", {
-    query: { app: optional, name: optional, before: Schema.optionalKey(Uuid) },
+    query: { app: optional, name: optional, before: Schema.optionalKey(pageCursor) },
     error,
     success: cursorPage(event)
   }).annotate(OpenApi.Summary, "List events by app or name"),

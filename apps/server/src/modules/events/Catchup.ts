@@ -7,24 +7,13 @@ import { current } from "@envoyos/applications/Links"
 import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { CurrentTransaction } from "@envoyos/database/Database"
+import * as Cursor from "@envoyos/events/Cursor"
 import { outbox, publications } from "@envoyos/events/Schema"
 import { CurrentActor } from "@envoyos/identity/Contract"
 import { Forbidden, Invalid } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
 import { type EventDelivery, EventQuery } from "@envoyos/sdk/Operations"
 import { and, asc, eq, gte, or, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
-
-// A cursor is the position of the last event read, by the `event_page` order: occurred time, then id.
-const Position = Schema.fromJsonString(Schema.Tuple([Schema.Int, Uuid]))
-
-const encode = (occurred: number, id: string) =>
-  Buffer.from(Schema.encodeSync(Position)([occurred, id])).toString("base64url")
-
-const decode = (cursor: string) =>
-  Schema.decodeUnknownEffect(Position)(Buffer.from(cursor, "base64url").toString()).pipe(
-    Effect.mapError(() => new Invalid({ field: "after" }))
-  )
 
 /**
  * The installed `events.read` operation, for the owner only. Pages through the owner's events of each subscription
@@ -44,7 +33,9 @@ export const installedEvents = Effect.fn("Installed.events")(
     const query = yield* Schema.decodeUnknownEffect(EventQuery)(payload).pipe(
       Effect.mapError(() => new Invalid({ field: "payload" }))
     )
-    const after = query.after === undefined ? undefined : yield* decode(query.after)
+    const after = query.after === undefined ? undefined : yield* Cursor.decode(query.after).pipe(
+      Effect.mapError(() => new Invalid({ field: "after" }))
+    )
     const limit = query.limit ?? 50
 
     const subscriptions = yield* Effect.forEach(
@@ -88,7 +79,7 @@ export const installedEvents = Effect.fn("Installed.events")(
 
     return {
       items,
-      next: last ? encode(last.occurred, last.id) : query.after ?? null,
+      next: last ? Cursor.encode(last.occurred, last.id) : query.after ?? null,
       more: rows.length > limit
     }
   }

@@ -8,12 +8,13 @@ import { Database } from "@envoyos/database/Database"
 import { and, desc, eq, exists, inArray, lt, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
+import * as Cursor from "./Cursor.ts"
 import { EventError } from "./Events.ts"
 import { attempts, audit, deliveries, outbox, publications, subscribers } from "./Schema.ts"
 
 /**
- * The filters a history read accepts. `before` is an event ID from an earlier page. `published` keeps only the events
- * installed apps published, leaving out the ones Core and database triggers raise.
+ * The filters a history read accepts. `before` is the `next` cursor of an earlier page. `published` keeps only the
+ * events installed apps published, leaving out the ones Core and database triggers raise.
  *
  * @stability unstable
  * @category models
@@ -29,7 +30,7 @@ export interface HistoryQuery {
 const pageSize = 100
 
 /**
- * Lists up to 100 facts in stable reverse chronological order. Use the final ID as the cursor.
+ * Lists up to 100 facts in stable reverse chronological order.
  *
  * @stability unstable
  * @category operations
@@ -40,7 +41,9 @@ export const list = Effect.fn("Events.list")(function*(query: HistoryQuery = {})
 })
 
 /**
- * Filters like `list`. `next` is the cursor for the following page, or `null` on the last page.
+ * Filters like `list`. `next` is the cursor for the following page, or `null` on the last page. It names a position,
+ * not an event, so it still pages after retention deletes the last event it read. Fails with `EventError` `Invalid`
+ * for a cursor `page` did not make.
  *
  * @stability unstable
  * @category operations
@@ -51,13 +54,14 @@ export const page = Effect.fn("Events.page")(function*(query: HistoryQuery = {})
   const items = rows.slice(0, pageSize)
   const last = items.at(-1)
 
-  return { items, next: rows.length > pageSize && last ? last.id : null }
+  return { items, next: rows.length > pageSize && last ? Cursor.encode(last.occurred, last.id) : null }
 })
 
 const read = Effect.fnUntraced(function*(query: HistoryQuery, limit: number) {
   const db = yield* Database
-  const [cursor] = query.before ? yield* db.select().from(outbox).where(eq(outbox.id, query.before)) : []
-  if (query.before && !cursor) return yield* new EventError({ reason: "Invalid" })
+  const cursor = query.before === undefined ? undefined : yield* Cursor.decode(query.before).pipe(
+    Effect.mapError(() => new EventError({ reason: "Invalid" }))
+  )
   const rows = yield* db.select().from(outbox).where(
     and(
       query.app ? eq(outbox.app, query.app) : undefined,
@@ -66,7 +70,7 @@ const read = Effect.fnUntraced(function*(query: HistoryQuery, limit: number) {
         ? exists(db.select({ event: publications.event }).from(publications).where(eq(publications.event, outbox.id)))
         : undefined,
       cursor
-        ? or(lt(outbox.occurred, cursor.occurred), and(eq(outbox.occurred, cursor.occurred), lt(outbox.id, cursor.id)))
+        ? or(lt(outbox.occurred, cursor[0]), and(eq(outbox.occurred, cursor[0]), lt(outbox.id, cursor[1])))
         : undefined
     )
   ).orderBy(desc(outbox.occurred), desc(outbox.id)).limit(limit)

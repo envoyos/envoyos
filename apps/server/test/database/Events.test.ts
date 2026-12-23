@@ -5,7 +5,7 @@ import * as Scheduler from "@envoyos/database/Scheduler"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { observeApplications } from "@envoyos/events/Applications"
 import { acknowledge, type Consumer, deliver, record, reserve } from "@envoyos/events/Dispatch"
-import { decisions, deliveryHistory, history, inspect, list } from "@envoyos/events/History"
+import { decisions, deliveryHistory, history, inspect, list, page } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
 import { configure, recover } from "@envoyos/events/Replay"
 import { pruneEvents } from "@envoyos/events/Retention"
@@ -158,6 +158,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.isEmpty(yield* db.select().from(outbox).where(eq(outbox.id, id)))
         assert.isEmpty(yield* deliveryHistory(id))
         assert.isNotEmpty(yield* decisions(id))
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("pages on past an event that retention deleted after it ended a page", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const source = "history-" + randomUUID().slice(0, 8)
+        yield* db.transaction((tx) =>
+          Effect.forEach(
+            Array.from({ length: 101 }, (_, index) => index),
+            (index) => publish(tx, { app: source, name: "settings.updated", id: "item-" + index }),
+            { discard: true }
+          )
+        )
+
+        const first = yield* page({ app: source })
+        assert.lengthOf(first.items, 100)
+        yield* asMigrator(db.delete(outbox).where(eq(outbox.id, first.items[99]!.id)))
+
+        const second = yield* page({ app: source, before: first.next! })
+        assert.lengthOf(second.items, 1)
+        assert.isNull(second.next)
       }).pipe(Effect.provide(runtime))
     }))
 

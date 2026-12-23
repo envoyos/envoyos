@@ -20,7 +20,7 @@ import { currentOwner } from "../../platform/http/Request.ts"
 import * as WorkflowsFailure from "../workflows/Failure.ts"
 
 /**
- * One page of the timeline after `cursor`, an event ID from the previous page. An event whose app was removed, or
+ * One page of the timeline after `cursor`, the `next` of the previous page. An event whose app was removed, or
  * whose record ID is not a valid reference, is left out, so a page may hold fewer than 100 events while `next` still
  * points past them. Fails with `Forbidden` for anyone but the owner.
  * @internal

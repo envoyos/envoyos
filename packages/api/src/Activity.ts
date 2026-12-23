@@ -10,7 +10,7 @@ import { Reference } from "@envoyos/sdk/Resource"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { cursorPage, operationErrors } from "./Contract.ts"
+import { cursorPage, operationErrors, pageCursor } from "./Contract.ts"
 import { HomeOrigin, OwnerSession } from "./Security.ts"
 
 /**
@@ -50,7 +50,7 @@ export type ActivityEvent = typeof ActivityEvent.Type
  */
 export const activity = HttpApiGroup.make("activity").add(
   HttpApiEndpoint.get("list", "/system/activity", {
-    query: { cursor: Schema.optionalKey(Uuid) },
+    query: { cursor: Schema.optionalKey(pageCursor) },
     error: operationErrors,
     success: cursorPage(ActivityEvent)
   }).annotate(HomeOrigin, true).annotate(

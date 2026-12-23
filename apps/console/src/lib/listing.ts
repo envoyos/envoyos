@@ -89,6 +89,8 @@ export interface RecordView<Row> {
   readonly layout?: "execution" | "compact" | undefined
   /** The record's failure shows as an alert, not as a note. */
   readonly alert?: boolean | undefined
+  /** The record's failure in words. Defaults to the text as the server sent it. */
+  readonly failure?: ((failure: string) => string) | undefined
   /** The fields the details show, in this order, so a new field never shows by accident. `false` shows none. */
   readonly properties?: false | ReadonlyArray<string> | undefined
   /** Numeric fields the details show as bytes or US dollars. */

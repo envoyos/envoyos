@@ -11,9 +11,9 @@ import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
 import { display } from "../../../lib/displayValue.ts"
-import { humanize } from "../../../lib/humanize.ts"
 import { schedulesAtom } from "../atoms/schedules.ts"
 import { scheduleRule } from "../model/recordName.ts"
+import { skipReason } from "../model/runFailure.ts"
 
 /**
  * The open schedule's next run, frequency and run policy. The parent route renders the list and its states.
@@ -53,7 +53,7 @@ export function ScheduleScreen() {
       {!!row.skipReason && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline px-4 py-3 text-xs">
           <span className="text-warning-fg">Skipped</span>
-          {humanize(row.skipReason)}
+          {skipReason(row.skipReason)}
           {!!row.lastSkippedAt && (
             <time className="ml-auto tabular-nums text-fg-muted">{display("at", row.lastSkippedAt, format)}</time>
           )}

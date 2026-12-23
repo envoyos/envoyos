@@ -20,6 +20,7 @@ import type { Approval } from "./approval.ts"
 import type { Event } from "./event.ts"
 import { executionName, scheduleRule } from "./recordName.ts"
 import type { Run } from "./run.ts"
+import { runFailure } from "./runFailure.ts"
 import type { Schedule } from "./schedule.ts"
 import { workflowKey } from "./workflow.ts"
 
@@ -147,6 +148,7 @@ export const runRecord: RecordView<Run> = {
   name: executionName,
   layout: "execution",
   alert: true,
+  failure: runFailure,
   properties: false,
   History: RunHistory
 }

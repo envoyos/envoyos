@@ -109,7 +109,7 @@ export function Inspector<Row extends DisplayRecord>(
             ? "mb-4 rounded-lg bg-danger-tint px-4 py-3 text-danger-fg"
             : "text-fg-muted my-2.5 leading-relaxed"}
         >
-          {String(row.failure)}
+          {record.failure ? record.failure(String(row.failure)) : String(row.failure)}
         </p>
       )}
       {typeof row.summary === "string" && (

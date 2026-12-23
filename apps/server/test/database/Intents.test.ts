@@ -247,8 +247,11 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
         const { db, alpha, beta, create, send, file, adopt } = yield* apps
         const intent = yield* create({ action: "share", subject: { file: yield* file("image/png") } })
 
+        const gamma = yield* seedInstallation({ slug: "gamma", name: "Gamma", owner: beta.owner, grants: storage })
+
         yield* send(intent.id, "photo")
         yield* adopt({ intent: intent.id }, beta.installation).pipe(expectFailure({ _tag: "Forbidden" }))
+        yield* adopt({ intent: intent.id }, gamma.installation).pipe(expectFailure({ _tag: "Forbidden" }))
 
         assert.containsSubset(yield* adopt({ intent: intent.id }), { mediaType: "image/png", bytes: 3 })
         yield* adopt({ intent: intent.id }).pipe(expectFailure({ _tag: "Forbidden" }))
@@ -259,6 +262,29 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Intents", (it) => {
           source: beta.installation.slug,
           file: { name: "file", mediaType: "image/png", bytes: 3 }
         })
+      })))
+
+    it.effect("send only to the installation that offers the handler", () =>
+      inStorage(Effect.gen(function*() {
+        const { beta, share, send } = yield* apps
+        const gamma = yield* seedInstallation({ slug: "gamma", name: "Gamma", owner: beta.owner, grants: storage })
+        const intent = yield* share()
+
+        yield* send(intent.id, "note", beta.actor, gamma.installation.id).pipe(expectFailure({ _tag: "Missing" }))
+        yield* send(intent.id, "note", beta.actor, beta.installation.id).pipe(expectFailure({ _tag: "Missing" }))
+        assert.strictEqual((yield* send(intent.id, "note"))._tag, "Sent")
+      })))
+
+    it.effect("hand over no file the sender deleted after making the intent", () =>
+      inStorage(Effect.gen(function*() {
+        const { beta, create, send, file, adopt } = yield* apps
+        const id = yield* file("image/png")
+        const intent = yield* create({ action: "share", subject: { file: id } })
+
+        yield* beta.invoke("objects.delete", { id })
+
+        yield* send(intent.id, "photo").pipe(expectFailure({ _tag: "Missing" }))
+        yield* adopt({ intent: intent.id }).pipe(expectFailure({ _tag: "Forbidden" }))
       })))
 
     it.effect("expire an accepted file with the run that receives it", () =>

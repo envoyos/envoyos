@@ -8,7 +8,6 @@
 import * as Endpoint from "@envoyos/client/Endpoint"
 import * as Activation from "@envoyos/preview/Activation"
 import * as PanelAtoms from "@envoyos/preview/PanelAtoms"
-import * as Passkeys from "@envoyos/preview/Passkeys"
 import type * as Settings from "@envoyos/preview/Settings"
 import * as Store from "@envoyos/preview/Store"
 import * as Transport from "@envoyos/preview/Transport"
@@ -38,8 +37,6 @@ import { linkOf, makeWorld, type World } from "./world/share.ts"
 export const preview = (scenario: Scenario, options: { readonly now?: number | undefined } = {}) =>
   Layer.mergeAll(
     Transport.layer(ShareApi, server),
-    // Share asks for no passkey; the panel's connection still expects an authenticator.
-    Passkeys.layer({ origin: location.origin }),
     Activation.layer({ app: "share", scenario, scenarios })
   ).pipe(
     Layer.provideMerge(Store.layer({

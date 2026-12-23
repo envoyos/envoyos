@@ -52,7 +52,7 @@ export declare const connect: (options: {
     activation: Activation.Shape;
     areas: readonly Network.Area[];
     sessions: readonly Session[];
-    passkeys: Effect.Effect<readonly {
+    passkeys: Effect.Effect<never[], never, never> | Effect.Effect<readonly {
         readonly id: string;
         readonly privateKey: {
             readonly [x: string]: import("effect/Schema").Json;
@@ -66,7 +66,7 @@ export declare const connect: (options: {
     }[], never, never>;
     switchTo: (scenario: string) => Effect.Effect<void, never, never>;
     leave: Effect.Effect<void, never, never>;
-}, never, Activation.Activation | KeyValueStore.KeyValueStore | Passkeys.Passkeys | Store.Store>;
+}, never, Activation.Activation | KeyValueStore.KeyValueStore | Store.Store>;
 ```
 
 ## const dispatchAtom (unstable)

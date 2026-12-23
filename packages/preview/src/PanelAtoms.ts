@@ -6,6 +6,7 @@
  * @since 0.0.1
  */
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import type * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -44,7 +45,8 @@ export interface Preview {
 
 /**
  * Capture the tab's services for the panel. `areas` comes from `Network.areas(api)`; `sessions` lists the sessions
- * the app's server handles, in the order the panel offers them.
+ * the app's server handles, in the order the panel offers them. An app with no `Passkeys` authenticator, such as one no
+ * ceremony reaches, shows none.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -55,7 +57,7 @@ export const connect = Effect.fnUntraced(function*(options: {
 }) {
   const store = yield* Store.Store
   const activation = yield* Activation.Activation
-  const passkeys = yield* Passkeys.Passkeys
+  const passkeys = yield* Effect.serviceOption(Passkeys.Passkeys)
   const context = yield* Effect.context<Activation.Activation | KeyValueStore.KeyValueStore>()
 
   return {
@@ -63,7 +65,7 @@ export const connect = Effect.fnUntraced(function*(options: {
     activation,
     areas: options.areas,
     sessions: options.sessions,
-    passkeys: passkeys.credentials,
+    passkeys: Option.match(passkeys, { onNone: () => Effect.succeed([]), onSome: (service) => service.credentials }),
     switchTo: (scenario) => Effect.provideContext(Activation.switchTo(scenario), context),
     leave: Activation.leave
   } satisfies Preview

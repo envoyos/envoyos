@@ -15,9 +15,9 @@ import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { installedAtom } from "../../platform/atoms/applications.ts"
 import { channelsAtom } from "../atoms/channels.ts"
 import { preferencesAtom } from "../atoms/delivery.ts"
-import { installedAppsAtom } from "../atoms/installation.ts"
 import { ClearRule } from "../components/ClearRule.tsx"
 import { DeliveryRule } from "../components/DeliveryRule.tsx"
 import { HostSettings } from "../components/HostSettings.tsx"
@@ -98,8 +98,8 @@ function DeliveryRules({ rules }: { rules: ReadonlyArray<Preference> }) {
   const format = useFormat()
   const [editing, setEditing] = useState<{ initial?: Preference | undefined; quiet: boolean }>()
   const [clearing, setClearing] = useState<{ rule: Preference; name: string }>()
-  const result = useAtomValue(installedAppsAtom)
-  const retryApps = useAtomRefresh(installedAppsAtom)
+  const result = useAtomValue(installedAtom)
+  const retryApps = useAtomRefresh(installedAtom)
   const destinations = useAtomValue(channelsAtom)
   const retryChannels = useAtomRefresh(channelsAtom)
 

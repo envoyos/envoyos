@@ -12,7 +12,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { recoveryStatusAtom } from "../../data/atoms/recovery.ts"
 import { recoveryReports } from "../../data/model/backupReports.ts"
 import { applicationsAtom } from "../../platform/atoms/applications.ts"
-import { infrastructureAtom } from "../../settings/atoms/services.ts"
+import { serviceChecksAtom } from "../../settings/atoms/services.ts"
 import { providerNeedsAttention } from "../../settings/model/providerStatus.ts"
 import { FirstRun } from "./FirstRun.tsx"
 
@@ -27,7 +27,7 @@ export function SetupChecklist() {
   const installed = apps._tag === "Success" ? apps.value.flatMap((row) => row.installation ?? []) : []
   const ready = installed.filter((app) => app.status === "active" && app.healthy)
 
-  const services = useAtomValue(infrastructureAtom)
+  const services = useAtomValue(serviceChecksAtom)
   const backups = useAtomValue(recoveryStatusAtom)
 
   const problems = services._tag === "Success" ? services.value.filter(providerNeedsAttention) : []

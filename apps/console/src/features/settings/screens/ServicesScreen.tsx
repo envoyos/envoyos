@@ -27,7 +27,7 @@ import { providerLabels } from "../../../lib/providers.ts"
 import { registrationsAtom } from "../../connections/atoms/accounts.ts"
 import { hostStatusAtom } from "../../platform/atoms/host.ts"
 import type { Page } from "../../shell/model/pages.ts"
-import { infrastructureAtom, type ServiceCheck } from "../atoms/services.ts"
+import { type ServiceCheck, serviceChecksAtom } from "../atoms/services.ts"
 import { HostSettings } from "../components/HostSettings.tsx"
 import { ServicesSkeleton } from "../components/SettingsSkeleton.tsx"
 import { providerNeedsAttention } from "../model/providerStatus.ts"
@@ -115,8 +115,8 @@ function Inventory({ rows, host, loading = false }: {
 }) {
   const format = useFormat()
   const { href } = useScreen()
-  const recheck = useAtomRefresh(infrastructureAtom)
-  const checking = useAtomValue(infrastructureAtom).waiting
+  const recheck = useAtomRefresh(serviceChecksAtom)
+  const checking = useAtomValue(serviceChecksAtom).waiting
   const [filter, setFilter] = useState("All")
   const [search, setSearch] = useState("")
 
@@ -348,7 +348,7 @@ function OAuthClients() {
  */
 export function ServicesScreen() {
   return (
-    <QueryState atom={infrastructureAtom} name="services" pending={<ServicesSkeleton />}>
+    <QueryState atom={serviceChecksAtom} name="services" pending={<ServicesSkeleton />}>
       {(rows) => (
         <PageColumn kind="panels" className="grid gap-7 pb-16">
           <LiveInventory rows={rows} />

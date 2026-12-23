@@ -31,7 +31,7 @@ export type ServiceCheck = typeof Check.Type
  * @category queries
  * @since 0.0.1
  */
-export const infrastructureAtom = EnvoyosApiClient.query("workspaceMaintenance", "infrastructure", {
+export const serviceChecksAtom = EnvoyosApiClient.query("workspaceMaintenance", "infrastructure", {
   reactivityKeys: queryKeys.settings.detail("services"),
   timeToLive: "1 minute"
 })

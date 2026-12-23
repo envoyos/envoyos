@@ -1,5 +1,5 @@
 /**
- * The platform release the host installs, the owner's release changes, and the installed apps.
+ * The platform release the host installs and the owner's release changes.
  * @stability unstable
  * @since 0.0.1
  */
@@ -47,14 +47,3 @@ export const requestRelease = EnvoyosApiClient.runtime.fn<typeof ReleaseAction.T
     )
   })
 ).pipe(Atom.setIdleTTL(0))
-
-/**
- * The installed apps with their versions and health.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const installedAppsAtom = EnvoyosApiClient.query("installations", "list", {
-  reactivityKeys: queryKeys.platform.list,
-  timeToLive: "1 minute"
-})

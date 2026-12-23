@@ -11,7 +11,7 @@ import { Skeleton } from "@envoyos/ui/skeleton"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { installedAppsAtom } from "../atoms/installation.ts"
+import { installedAtom } from "../../platform/atoms/applications.ts"
 
 /**
  * Lists the installed app releases with a link to each app.
@@ -19,8 +19,8 @@ import { installedAppsAtom } from "../atoms/installation.ts"
  */
 export function InstalledReleases() {
   const { href } = useScreen()
-  const result = useAtomValue(installedAppsAtom)
-  const refresh = useAtomRefresh(installedAppsAtom)
+  const result = useAtomValue(installedAtom)
+  const refresh = useAtomRefresh(installedAtom)
 
   if (result._tag === "Failure") {
     return (

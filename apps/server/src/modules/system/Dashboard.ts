@@ -24,6 +24,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
+import { DemoRecords } from "../identity/DemoRecords.ts"
 import { storagePage, uploadsPage } from "../storage/Inventory.ts"
 import * as WorkflowsFailure from "../workflows/Failure.ts"
 import {
@@ -210,6 +211,9 @@ export function dashboardRoutes(config: ServerConfig) {
             // The owner is already authenticated, so a refusal from these lookups means the record is not theirs.
             if (payload.action === "revoke") {
               yield* deviceAccess("revoke", params).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
+            } else if (payload.action === "reset") {
+              // Only a demo invitation keeps records, so production's empty store answers `Missing`.
+              yield* (yield* DemoRecords).reset(params)
             } else if (payload.action === "unpublish") {
               yield* revokeShare(params).pipe(
                 Effect.catchTag("Unauthorized", () => new Missing())

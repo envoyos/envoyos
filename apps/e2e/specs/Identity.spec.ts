@@ -452,6 +452,8 @@ test("an invited guest waits for approval, then opens only the app they joined",
   await expect(guest).toHaveURL(origins.alpha + "/")
   expect((await guest.request.get(api + "/items/" + item.id)).status()).toBe(403)
   expect((await guest.request.get(api + "/demo")).status()).toBe(200)
+  // Console's "Reset demo" clears the demo invitation's records through the access route.
+  expect(await access(owner, "POST", "/" + invite.id, { action: "reset" })).toEqual({ id: invite.id })
 })
 
 test("an admitted guest works in the owner's workspace", async () => {

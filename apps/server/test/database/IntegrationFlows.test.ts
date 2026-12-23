@@ -52,8 +52,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Tool flows", (it) => {
         yield* Sync.change(owner, sync.id, "pause")
 
         yield* Effect.all([advance, advance], { concurrency: 2 })
-        yield* advance
-        yield* advance
+
+        // The pass that loses the race retries its step later, so give the run a few passes to settle.
+        yield* advance.pipe(
+          Effect.andThen(current),
+          Effect.repeat({ until: ({ runs }) => runs[0]?.status === "completed", times: 5 })
+        )
 
         const { runs } = yield* current
         assert.lengthOf(runs, 1)

@@ -5,13 +5,13 @@
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
@@ -19,6 +19,9 @@ import { humanize } from "../../../lib/humanize.ts"
 import { moveStorage, storagePlacementAtom } from "../atoms/storage.ts"
 
 type Destination = "primary" | "local" | "release"
+
+const failureText = (result: Parameters<typeof failureMessage>[0]) =>
+  failureMessage(result) ?? "Couldn’t change file storage. Refresh and check for unfinished uploads or a host restart."
 
 /**
  * Where new uploads go, how many files each location holds, and the reviewed move between them.
@@ -121,45 +124,28 @@ export function FileLocation() {
         </div>
       )}
       {result._tag === "Failure" && <Button variant="secondary" onClick={refresh}>Refresh location</Button>}
-      {move.failure && (
-        <p role="alert">
-          {failureMessage(move.result) ??
-            "Couldn’t change file storage. Refresh and check for unfinished uploads or a host restart."}
-        </p>
+      {review && (
+        <Confirm
+          title={release ? "Release rollback copies?" : "Move managed files?"}
+          action={release ? "Release copies" : "Start move"}
+          danger={release}
+          pending={move.pending}
+          disabled={disabled || review.revision !== report.revision}
+          failure={move.failure && failureText(move.result)}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() =>
+            void move.submit(review).then((exit) => {
+              if (Exit.isSuccess(exit)) setReview(undefined)
+            })}
+        >
+          <p>
+            {release
+              ? "This ends rollback protection for copies in the bucket. It leaves those files in the bucket. You can then disconnect it in Services."
+              : "New uploads will use " + location(review.destination).toLowerCase() +
+                ". Each file switches only after checksum verification. EnvoyOS keeps the old copy for seven days. Moving files can incur transfer fees."}
+          </p>
+        </Confirm>
       )}
-      <Dialog
-        open={!!review}
-        onOpenChange={(open) => {
-          if (!open && !move.pending) setReview(undefined)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{release ? "Release rollback copies?" : "Move managed files?"}</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            {release ?
-              "This ends rollback protection for copies in the bucket. It leaves those files in the bucket. You can then disconnect it in Services." :
-              "New uploads will use " + location(review?.destination ?? next).toLowerCase() +
-              ". Each file switches only after checksum verification. EnvoyOS keeps the old copy for seven days. Moving files can incur transfer fees."}
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setReview(undefined)}>Cancel</Button>
-            <Button
-              disabled={disabled || !review || review.revision !== report.revision}
-              onClick={() => {
-                if (!review) return
-
-                void move.submit(review).then((exit) => {
-                  if (Exit.isSuccess(exit)) setReview(undefined)
-                })
-              }}
-            >
-              {release ? "Release copies" : "Start move"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </section>
   )
 }

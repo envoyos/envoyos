@@ -5,8 +5,8 @@
  */
 import { NodeHttpServer } from "@effect/platform-node"
 import type { Manifest } from "@envoyos/sdk/Manifest"
-import { Effect, Layer } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { ByteSize, Effect, Layer } from "effect"
+import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 import { sidecars, verifiedAssets } from "./Assets.ts"
@@ -16,7 +16,17 @@ export { assetDelivery, AssetError, verifiedAssets } from "./Assets.ts"
 export { type BuildAsset, type BuildChunk, type LandingGraph, landingGraph } from "./Landing.ts"
 
 /**
- * Bind to loopback until HOST is set. Closing the scope drains in-flight requests.
+ * The largest request body a route reads by default, 8 MiB. A larger body fails the read with `413`. A route that needs
+ * more or less provides `HttpIncomingMessage.MaxBodySize` around its handler.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const maxBodySize = ByteSize.bytes(8 * 1024 * 1024)
+
+/**
+ * Bind to loopback until HOST is set. Closing the scope drains in-flight requests. Request bodies are capped at
+ * {@link maxBodySize}. A client has 30 seconds to send its headers and 2 minutes to send the whole request.
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -24,7 +34,10 @@ export { type BuildAsset, type BuildChunk, type LandingGraph, landingGraph } fro
 export const server = Layer.unwrap(Effect.gen(function*() {
   const { host, port } = yield* RuntimeConfig.listener
 
-  return NodeHttpServer.layer(createServer, { host, port })
+  return Layer.merge(
+    NodeHttpServer.layer(() => createServer({ headersTimeout: 30_000, requestTimeout: 120_000 }), { host, port }),
+    Layer.succeed(HttpIncomingMessage.MaxBodySize, maxBodySize)
+  )
 }))
 
 export { health } from "./Readiness.ts"

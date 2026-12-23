@@ -44,6 +44,12 @@ export { health } from "./Readiness.ts"
 export { landingGraph } from "./Landing.ts"
 ```
 
+## const maxBodySize (unstable)
+
+```ts
+export declare const maxBodySize: ByteSize.ByteSize;
+```
+
 ## const server (unstable)
 
 ```ts

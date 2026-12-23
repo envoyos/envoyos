@@ -1,13 +1,14 @@
 /**
- * Serving a built web entry: which paths resolve, revalidation and byte ranges.
+ * Serving a built web entry: which paths resolve, revalidation and byte ranges. The listener's request body limit.
  */
 import { NodeHttpPlatform, NodeServices } from "@effect/platform-node"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, FileSystem, Layer } from "effect"
-import { HttpRouter } from "effect/http"
+import { ByteSize, ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { createServer } from "node:net"
 
 import { assetDelivery } from "../src/Assets.ts"
-import { web } from "../src/Server.ts"
+import { maxBodySize, server, web } from "../src/Server.ts"
 
 const script = "0123456789"
 
@@ -133,5 +134,45 @@ describe("Server.web ranges", () => {
 
       assert.strictEqual(response.status, 200)
       assert.strictEqual(yield* Effect.promise(() => response.text()), script)
+    }))
+})
+
+// A port nothing listens on, so the runtime listener can bind it.
+const freePort = Effect.callback<number>((resume) => {
+  const probe = createServer().listen(0, "127.0.0.1", () => {
+    const address = probe.address()
+    probe.close(() => resume(Effect.succeed(typeof address === "object" && address ? address.port : 0)))
+  })
+})
+
+describe("Server.server", () => {
+  it.live("answers 413 to a body over the default limit and reads one under it", () =>
+    Effect.gen(function*() {
+      const port = yield* freePort
+      const echo = HttpRouter.add(
+        "POST",
+        "/echo",
+        Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => request.text).pipe(
+          Effect.map((text) => HttpServerResponse.text(String(text.length)))
+        )
+      )
+      yield* Layer.build(
+        HttpRouter.serve(echo, { disableLogger: true }).pipe(
+          Layer.provide(server),
+          Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ PORT: String(port) })))
+        )
+      )
+
+      const post = (bytes: number) =>
+        Effect.promise(() =>
+          fetch("http://127.0.0.1:" + port + "/echo", { method: "POST", body: "x".repeat(bytes) }).then(
+            (response) => response.status,
+            () => 0
+          )
+        )
+      const limit = ByteSize.toNumberUnsafe(maxBodySize)
+
+      assert.strictEqual(yield* post(1024), 200)
+      assert.strictEqual(yield* post(limit + 1024 * 1024), 413)
     }))
 })

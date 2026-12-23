@@ -366,6 +366,7 @@ previewTest("Console confirms a pending connection in the provider's review and 
 
   const person = uses.getByRole("listitem").filter({ hasText: "Find a person" })
   await person.getByRole("button", { name: /^Revoke Find a person/ }).click()
+  await page.getByRole("dialog", { name: "Revoke this connection?" }).getByRole("button", { name: "Revoke" }).click()
   await expect(person).toContainText("Revoked")
   await expect(person.getByRole("button", { name: /^Revoke/ })).toHaveCount(0)
 })

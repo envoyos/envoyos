@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 
 import { useFormat } from "./format-provider.tsx"
 import { clockValue, type HourCycle, makeFormat, parseClockValue } from "./format.ts"
@@ -100,23 +100,36 @@ export function TimePicker({
 
     return current === null || current % interval === 0 ? grid : [...grid, current].sort((a, b) => a - b)
   }, [current, interval, split])
+  // With no value yet, split mode holds the half chosen first, so picking a minute never invents the hour.
+  type ClockPart = { readonly hour?: number | undefined; readonly minute?: number | undefined }
+  const [partial, setPartial] = useState<ClockPart>({})
   const change = useCallback((key: string | null) => {
     const minutes = key === null ? undefined : parseClockValue(key)
     if (minutes !== undefined) onValueChange(minutes)
   }, [onValueChange])
 
   if (split) {
-    const hour = Math.floor((current ?? 0) / 60)
-    const minute = (current ?? 0) % 60
+    const hour = current === null ? partial.hour : Math.floor(current / 60)
+    const minute = current === null ? partial.minute : current % 60
+    const choose = (next: ClockPart) => {
+      const chosen = { hour, minute, ...next }
+      if (chosen.hour === undefined || chosen.minute === undefined) {
+        setPartial(chosen)
+
+        return
+      }
+      setPartial({})
+      onValueChange(chosen.hour * 60 + chosen.minute)
+    }
 
     return (
       <div role="group" aria-label={label} className={cn("grid grid-cols-2 gap-1.5 tabular-nums", className)}>
         <Select<string>
           presentation="auto"
           disabled={!!disabled}
-          value={current === null ? null : String(hour)}
+          value={hour === undefined ? null : String(hour)}
           onValueChange={(next) => {
-            if (next !== null) onValueChange(Number(next) * 60 + minute)
+            if (next !== null) choose({ hour: Number(next) })
           }}
         >
           <SelectTrigger
@@ -131,9 +144,9 @@ export function TimePicker({
         <Select<string>
           presentation="auto"
           disabled={!!disabled}
-          value={current === null ? null : String(minute)}
+          value={minute === undefined ? null : String(minute)}
           onValueChange={(next) => {
-            if (next !== null) onValueChange(hour * 60 + Number(next))
+            if (next !== null) choose({ minute: Number(next) })
           }}
         >
           <SelectTrigger

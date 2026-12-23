@@ -41,4 +41,25 @@ describe("TimePicker", () => {
     const options = await open(null, { locale: "en-US", hourCycle: "h12" })
     assert.isTrue(options.some((option) => option.textContent === "9:30 PM"))
   })
+
+  it("waits for the hour before committing a minute in split mode", async () => {
+    const committed: Array<number> = []
+    await act(async () =>
+      mount(document.createElement("div")).render(
+        <TimePicker aria-label="Time" step={1} value={null} onValueChange={(next) => committed.push(next)} />
+      )
+    )
+
+    await userEvent.click(page.getByRole("combobox", { name: "Time minute" }))
+    await userEvent.click(
+      page.getByRole("listbox", { name: "Time minute" }).getByRole("option", { name: "30", exact: true })
+    )
+    const early = [...committed]
+    await userEvent.click(page.getByRole("combobox", { name: "Time hour" }))
+    await userEvent.click(
+      page.getByRole("listbox", { name: "Time hour" }).getByRole("option", { name: "09", exact: true })
+    )
+
+    assert.deepStrictEqual([early, committed], [[], [9 * 60 + 30]])
+  })
 })

@@ -143,8 +143,9 @@ test("4. Linked Alpha's backlink panel lists Linked Beta's link", async () => {
 
   expect(note).toMatch(new RegExp("^" + origins.linkedAlpha + "/\\?note="))
   await expect(alpha.locator("[aria-current=true]")).toHaveText(title)
+  // Alpha may not search Beta's links, so Core names the source app but keeps the link's title out.
   await expect(alpha.getByRole("list", { name: "Linked from" }).getByRole("listitem")).toHaveText([
-    "Link to " + title + " in linked-beta"
+    /^\s*in linked-beta$/
   ])
 })
 

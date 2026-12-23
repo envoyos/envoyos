@@ -17,8 +17,13 @@ type Release = Installation["release"]
 
 /** What a case changes about the default storage app. Every field left out keeps the default. */
 export interface Seed {
-  /** The slug prefix. The fixture appends part of the ID, since slugs and origins are unique. */
+  /**
+   * The slug prefix. The fixture appends part of the ID, since slugs and origins are unique, and uses the result as
+   * the manifest id too, as a deployment does.
+   */
   readonly slug?: string
+  /** The publisher fingerprint the release is pinned to. */
+  readonly publisher?: string
   readonly name?: string
   readonly grants?: ReadonlyArray<string>
   readonly features?: Release["features"]
@@ -56,7 +61,7 @@ export const seedInstallation = Effect.fnUntraced(function*(seed: Seed = {}) {
     slug,
     name: null,
     lockedName: null,
-    publisher: "test",
+    publisher: seed.publisher ?? "test",
     credential: sha256Base64Url(token),
     digest: "test",
     revision: 1,
@@ -71,13 +76,13 @@ export const seedInstallation = Effect.fnUntraced(function*(seed: Seed = {}) {
     release: {
       manifest: {
         format: 1,
-        id: seed.slug ?? "storage-fixture",
         name,
         version: "1.0.0",
         description: "Test",
         resources: [{ name: "entry", label: "Entry" }, { name: "draft", label: "Draft" }],
         capabilities: { required: ["storage.objects.share"], optional: [] },
-        ...seed.manifest
+        ...seed.manifest,
+        id: slug
       },
       manifestDigest: "test",
       format: 1,

@@ -63,7 +63,6 @@ export const seedNotes = (jobs: ReadonlyArray<Job> = []) =>
     grants: notesGrants,
     features: ["postgres"],
     manifest: {
-      id: "notes",
       description: "Notes",
       resources: [],
       capabilities: { required: notesGrants, optional: ["telegram.commands"] },

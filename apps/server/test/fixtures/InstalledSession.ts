@@ -80,7 +80,7 @@ export const seedDataApp = (slug: "journal" | "tasks", owner?: Seed["owner"]) =>
     name: slug,
     grants: slug === "journal" ? [...grants, "services.background"] : grants,
     features: ["http", "postgres", "sessions"],
-    manifest: { ...manifest, id: slug },
+    manifest,
     ...(owner ? { owner } : {})
   })
 

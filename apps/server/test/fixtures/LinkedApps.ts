@@ -44,8 +44,12 @@ const grants = ["jobs.run", "apps.call"]
 
 type Job = NonNullable<Manifest["jobs"]>[number]
 
-/** What a case adds to an app: more grants and jobs, and manifest fields that replace the defaults. */
+/**
+ * What a case adds to an app: more grants and jobs, manifest fields that replace the defaults, and the publisher
+ * that signed it.
+ */
 export interface Extension {
+  readonly publisher?: string
   readonly grants?: ReadonlyArray<string>
   readonly jobs?: ReadonlyArray<Job>
   readonly manifest?: Partial<Manifest>
@@ -63,8 +67,8 @@ export const seedApp = (slug: string, owner?: Owner, extension: Extension = {}) 
     name: slug,
     grants: granted,
     features: ["postgres"],
+    ...(extension.publisher ? { publisher: extension.publisher } : {}),
     manifest: {
-      id: slug,
       profile: "background",
       jobs: [job("item.lookup"), job("item.save"), ...extension.jobs ?? []],
       provides: [operation("lookup", "read"), operation("save", "write")],

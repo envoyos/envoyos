@@ -128,12 +128,7 @@ export function DisplayOptions(
                 raised
                 label="Rows"
                 value={settings.rowGroup || none}
-                options={choicesOf(
-                  groups.filter((column) =>
-                    column.id !== group && (layout !== "board" || column.id !== settings.rowGroup)
-                  ),
-                  "No grouping"
-                )}
+                options={choicesOf(groups.filter((column) => column.id !== group), "No grouping")}
                 onValueChange={(value) => change({ ...settings, rowGroup: value === none ? "" : value })}
               />
             </>

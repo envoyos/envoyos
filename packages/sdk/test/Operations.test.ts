@@ -7,7 +7,15 @@ import { Digest } from "effect/crypto"
 
 import { Application } from "../src/Application.ts"
 import { Uuid } from "../src/Identifiers.ts"
-import { contractDigest, contractText, current, make } from "../src/Operations.ts"
+import {
+  CallTarget,
+  callTarget,
+  contractDigest,
+  contractText,
+  current,
+  make,
+  parseCallTarget
+} from "../src/Operations.ts"
 import { Snapshot, WidgetInput } from "../src/Widgets.ts"
 
 const create = make({
@@ -183,6 +191,19 @@ describe("current", () => {
 
     assert.strictEqual(current(provides, "create", "mcp")?.version, 2)
     assert.isUndefined(current(provides, "missing", "mcp"))
+  })
+})
+
+describe("CallTarget", () => {
+  it("round trips a provider's operation version and refuses one past int32", () => {
+    const target = callTarget("notes", { name: "create_note", version: 999999999 })
+
+    assert.deepStrictEqual(parseCallTarget(Schema.decodeUnknownSync(CallTarget)(target)), {
+      provider: "notes",
+      name: "create_note",
+      version: 999999999
+    })
+    assert.isFalse(Schema.is(CallTarget)("notes/create_note@" + 2 ** 31))
   })
 })
 

@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema"
  * @category constants
  * @since 0.0.1
  */
-export const reserved = [
+export const reserved: ReadonlyArray<string> = [
   "home",
   "os",
   "auth",

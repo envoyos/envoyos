@@ -11,7 +11,7 @@ import { contract, installed, offers, providers, type Target } from "@envoyos/ap
 import { CurrentTransaction, withTransaction } from "@envoyos/database/Database"
 import type { InstallationId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
-import { AppCall, AppCallReply, CallTarget } from "@envoyos/sdk/Operations"
+import { AppCall, AppCallReply, CallTarget, parseCallTarget } from "@envoyos/sdk/Operations"
 import * as Await from "@envoyos/workflows/Await"
 import {
   AgentProof,
@@ -184,14 +184,9 @@ export const call = Effect.fn("Apps.call")(
     const command = yield* Schema.decodeUnknownEffect(AppCall, { onExcessProperty: "error" })(payload)
     if (!caller.grants.includes("apps.call")) return yield* denied()
 
-    const path = yield* Schema.decodeUnknownEffect(CallTarget)(resource)
-    const slash = path.indexOf("/")
-    const at = path.lastIndexOf("@")
     const target = {
-      provider: path.slice(0, slash),
-      kind: "operation" as const,
-      name: path.slice(slash + 1, at),
-      version: Number(path.slice(at + 1))
+      ...parseCallTarget(yield* Schema.decodeUnknownEffect(CallTarget)(resource)),
+      kind: "operation" as const
     }
 
     if (command.action !== "call") {

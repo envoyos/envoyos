@@ -9,9 +9,12 @@ import { mount, unmountAll } from "./mount.ts"
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 afterEach(unmountAll)
 
-const render = (loading: boolean) =>
-  act(async () =>
-    mount(document.createElement("div")).render(
+// Queries stay inside the test's host, because another file's tree (a toast region, for one) can also be a status.
+const render = async (loading: boolean) => {
+  const host = document.createElement("div")
+
+  await act(async () =>
+    mount(host).render(
       <Skeleton loading={loading} label="Loading profile">
         <p>Ada Lovelace</p>
         <button type="button">Follow</button>
@@ -19,17 +22,20 @@ const render = (loading: boolean) =>
     )
   )
 
+  return page.elementLocator(host)
+}
+
 describe("Skeleton", () => {
   it("draws bars in the content's shape and reads only its label while loading", async () => {
-    await render(true)
+    const view = await render(true)
 
-    const text = getComputedStyle(document.querySelector("p")!)
-    const button = getComputedStyle(document.querySelector("button")!)
+    const text = getComputedStyle(view.element().querySelector("p")!)
+    const button = getComputedStyle(view.element().querySelector("button")!)
 
     assert.deepStrictEqual(
       {
-        status: page.getByRole("status").query()?.textContent,
-        hidden: page.getByRole("button", { name: "Follow" }).query(),
+        status: view.getByRole("status").query()?.textContent,
+        hidden: view.getByRole("button", { name: "Follow" }).query(),
         color: text.color,
         bar: text.textDecorationLine,
         block: button.backgroundColor !== "rgba(0, 0, 0, 0)"
@@ -39,13 +45,13 @@ describe("Skeleton", () => {
   })
 
   it("shows the content as is once loaded", async () => {
-    await render(false)
+    const view = await render(false)
 
     assert.deepStrictEqual(
       {
-        status: page.getByRole("status").query(),
-        button: page.getByRole("button", { name: "Follow" }).query() !== null,
-        bar: getComputedStyle(document.querySelector("p")!).textDecorationLine
+        status: view.getByRole("status").query(),
+        button: view.getByRole("button", { name: "Follow" }).query() !== null,
+        bar: getComputedStyle(view.element().querySelector("p")!).textDecorationLine
       },
       { status: null, button: true, bar: "none" }
     )

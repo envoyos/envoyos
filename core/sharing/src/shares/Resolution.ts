@@ -72,6 +72,17 @@ export type Transact<E = never, R = never> = <A, E2, R2>(
 ) => Effect.Effect<A, E | E2, R | Exclude<R2, RequestServices>>
 
 /**
+ * How long a share session lasts without use, and the most it can last after redemption. Each access slides the
+ * session by `sessionIdle`, never past `sessionLifetime` from redemption or the share's own expiry.
+ *
+ * @internal
+ */
+export const sessionIdle = 15 * 60_000
+
+/** @internal */
+export const sessionLifetime = 12 * 60 * 60_000
+
+/**
  * Derives the 32-byte Argon2id hash of a share passphrase outside any database transaction.
  * @internal
  */

@@ -141,7 +141,8 @@ export const ShareRequest = Schema.Struct({
 export const ShareAccess = Schema.Union([ShareCheck, ShareRequest])
 
 /**
- * The answer to a share request: a check, a document, a text or an upload receipt.
+ * The answer to a share request: a check, a document, a text or an upload receipt. A check slides the share
+ * session, and `expiresAt` is the session's new end in Unix milliseconds.
  *
  * @category schemas
  * @stability unstable
@@ -150,6 +151,7 @@ export const ShareAccess = Schema.Union([ShareCheck, ShareRequest])
 export const ShareAccessResult = Schema.Union([
   Schema.Struct({
     valid: Schema.Literal(true),
+    expiresAt: Schema.Int,
     file: Schema.optionalKey(SharedFile),
     revision: Schema.optionalKey(DocumentView.fields.revision)
   }),

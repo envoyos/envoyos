@@ -172,6 +172,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("slides a session while it is used, up to 12 hours and never past the link's expiry", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const { request, create } = yield* example
+        const minute = 60_000
+        const hour = 60 * minute
+        const open = (fragment: string) => request(undefined, "redeem", { fragment }, 0).pipe(Effect.flatMap(redeemed))
+        const check = (session: string, now: number) => request(undefined, "access", { session, check: true }, now)
+
+        const week = yield* create({ audience: "link", expiresAt: 13 * hour })
+        const { session } = yield* open(week.fragment)
+
+        assert.deepStrictEqual(yield* check(session, 10 * minute), { valid: true, expiresAt: 25 * minute })
+        assert.deepStrictEqual(yield* check(session, 24 * minute), { valid: true, expiresAt: 39 * minute })
+        yield* check(session, 39 * minute).pipe(expectFailure({ _tag: "Unauthorized" }))
+
+        const reader = yield* open(week.fragment)
+        for (let now = 14 * minute; now < 12 * hour; now += 14 * minute) yield* check(reader.session, now)
+        yield* check(reader.session, 12 * hour).pipe(expectFailure({ _tag: "Unauthorized" }))
+
+        const short = yield* create({ audience: "link", expiresAt: 20 * minute })
+        const brief = yield* open(short.fragment)
+
+        assert.deepStrictEqual(yield* check(brief.session, 10 * minute), { valid: true, expiresAt: 20 * minute })
+        yield* check(brief.session, 20 * minute).pipe(expectFailure({ _tag: "Unauthorized" }))
+      }).pipe(Effect.provide(runtime))
+    }))
   it.effect("throttles passphrase guesses and keeps upload-only sessions write-only until expiry or recovery", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
@@ -460,6 +489,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         assert.deepStrictEqual(yield* visit({ ...viewer, action: "preview" }), current)
         assert.deepStrictEqual(yield* visit({ ...viewer, check: true }), {
           valid: true,
+          expiresAt,
           revision: current.revision
         })
         yield* manage({ action: "revoke", id: randomUUID(), shareId: live.id }).pipe(

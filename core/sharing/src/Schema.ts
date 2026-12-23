@@ -53,7 +53,8 @@ export const shares = core.table("shares", {
 ])
 
 /**
- * Viewer sessions tied to a specific share for subsequent access checks.
+ * Viewer sessions tied to a specific share for subsequent access checks. `expiresAt` slides with use. `deadline` is
+ * the fixed end the session can never pass: 12 hours after redemption, or the share's own expiry when sooner.
  *
  * @stability unstable
  * @category schemas
@@ -62,7 +63,8 @@ export const shares = core.table("shares", {
 export const shareSessions = core.table("share_sessions", {
   digest: text().primaryKey(),
   shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }).$type<ShareId>(),
-  expiresAt: epochMillis("expires_at").notNull()
+  expiresAt: epochMillis("expires_at").notNull(),
+  deadline: epochMillis().notNull()
 }, (row) => [index("share_sessions_expiry").on(row.expiresAt), index("share_sessions_share_id").on(row.shareId)])
 
 /**

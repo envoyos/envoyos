@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { shares, shareSessions, shareUploads } from "../Schema.ts"
-import { active, decodeDocument, decodeFile, resource, type Share, type Transact } from "./Resolution.ts"
+import { active, decodeDocument, decodeFile, resource, sessionIdle, type Share, type Transact } from "./Resolution.ts"
 
 const session = Schema.String.check(Schema.isBetweenLength(32, 128))
 const accessInput = Schema.Struct({ session, ...ShareRequest.fields })
@@ -23,6 +23,10 @@ const checkInput = Schema.Struct({ session, ...ShareCheck.fields })
 /**
  * Resolves the viewer's session and checks that its share still permits access. An unknown or expired session, or
  * a share that no longer grants access, fails with `Unauthorized`: the share session is the caller's credential.
+ *
+ * Each use slides the session to 15 minutes from now, never past its deadline or the share's expiry. It writes only
+ * when that moves the expiry by more than a minute, so a burst of requests costs one update. It returns the share with
+ * the session's new `sessionExpiresAt`.
  *
  * @stability unstable
  * @category validation
@@ -39,7 +43,11 @@ export const sessionShare = Effect.fnUntraced(function*(token: string) {
   const row = yield* active(session.shareId)
   if (!row) return yield* new Unauthorized()
 
-  return row
+  const slid = Math.min(now + sessionIdle, session.deadline, row.expiresAt)
+  const moved = slid - session.expiresAt > 60_000
+  if (moved) yield* tx.update(shareSessions).set({ expiresAt: slid }).where(eq(shareSessions.digest, session.digest))
+
+  return { ...row, sessionExpiresAt: Math.min(moved ? slid : session.expiresAt, row.expiresAt) }
 })
 
 // Reads the session's share and its content. A document read runs after the transaction commits.
@@ -69,13 +77,14 @@ const check = Effect.fnUntraced(function*<E = never, R = never>(transact: Transa
   const { row, content } = yield* opened(transact, session, () => true)
   if (content === undefined) return yield* new Forbidden()
 
+  const valid = { valid: true as const, expiresAt: row.sessionExpiresAt }
   if (row.resourceType === "file" && row.live) {
-    return { valid: true as const, file: yield* decodeFile(content).pipe(Effect.mapError(() => new Malformed())) }
+    return { ...valid, file: yield* decodeFile(content).pipe(Effect.mapError(() => new Malformed())) }
   }
-  if (row.resourceType !== "document") return { valid: true as const }
+  if (row.resourceType !== "document") return valid
 
   const view = yield* decodeDocument(content).pipe(Effect.mapError(() => new Malformed()))
-  return { valid: true as const, revision: view.revision }
+  return { ...valid, revision: view.revision }
 })
 
 const act = Effect.fnUntraced(

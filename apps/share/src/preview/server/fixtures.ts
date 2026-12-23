@@ -44,7 +44,8 @@ export const grantOf = (world: World, link: Link): typeof ShareGrant.Type => {
 }
 
 /**
- * The answer to an access check on `link`: the current file or document revision.
+ * The answer to an access check on `link`: the current file or document revision. Preview sessions last as long as
+ * their link.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
@@ -55,6 +56,7 @@ export const checkOf = (world: World, link: Link) => {
 
   return {
     valid: true as const,
+    expiresAt: link.expiresAt,
     ...(file ? { file: shared(file) } : {}),
     ...(revision ? { revision } : {})
   }

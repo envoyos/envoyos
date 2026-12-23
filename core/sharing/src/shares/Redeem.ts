@@ -15,7 +15,16 @@ import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
 
 import { shares, shareSessions } from "../Schema.ts"
-import { active, decodeFile, hashPassword, resource, type Share, type Transact } from "./Resolution.ts"
+import {
+  active,
+  decodeFile,
+  hashPassword,
+  resource,
+  sessionIdle,
+  sessionLifetime,
+  type Share,
+  type Transact
+} from "./Resolution.ts"
 
 const id = ShareOptions.fields.resourceId
 
@@ -64,12 +73,14 @@ const grant = Effect.fnUntraced(function*(row: Share, fingerprint: string) {
   if (!claimed) return yield* new Missing()
 
   const session = opaqueToken()
-  const expiresAt = Math.min(row.expiresAt, now + 15 * 60_000)
+  const deadline = Math.min(row.expiresAt, now + sessionLifetime)
+  const expiresAt = Math.min(deadline, now + sessionIdle)
   yield* tx.delete(shareSessions).where(lte(shareSessions.expiresAt, now))
   yield* tx.insert(shareSessions).values({
     digest: sha256Base64Url(session),
     shareId: row.id,
-    expiresAt
+    expiresAt,
+    deadline
   })
   yield* audit("share.redeem", row.id)
   return {
@@ -89,7 +100,8 @@ const grant = Effect.fnUntraced(function*(row: Share, fingerprint: string) {
 })
 
 /**
- * Redeems a share fragment for a 15-minute share session. The first transaction checks the fragment and counts a
+ * Redeems a share fragment for a share session that lasts 15 minutes past its latest use, at most 12 hours, and
+ * never past the share's own expiry. The first transaction checks the fragment and counts a
  * passphrase attempt. The passphrase hash and a document read run outside any transaction. The second transaction
  * takes a use only if the share is still unrevoked, unexpired, unchanged and under its limit.
  *

@@ -99,7 +99,15 @@ async function documentReview(visitor: Page, share: string) {
   }))
   await visitor.route(share + "/identity/share-access", (route) => {
     const payload = route.request().postDataJSON()
-    if (payload.check) return route.fulfill({ json: Schema.encodeSync(ShareAccessResult)({ valid: true, revision }) })
+    if (payload.check) {
+      return route.fulfill({
+        json: Schema.encodeSync(ShareAccessResult)({
+          valid: true,
+          expiresAt: Date.now() + 15 * 60_000,
+          revision
+        })
+      })
+    }
     if (payload.action === "preview") {
       return route.fulfill({
         json: Schema.encodeSync(DocumentView)({

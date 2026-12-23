@@ -592,8 +592,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Retention of connections and n
         const [oldSession, liveSession] = [randomUUID(), randomUUID()]
 
         yield* db.insert(shareSessions).values([
-          { digest: oldSession, shareId: share.id, expiresAt: expiry - 1 },
-          { digest: liveSession, shareId: share.id, expiresAt: expiry + 1 }
+          { digest: oldSession, shareId: share.id, expiresAt: expiry - 1, deadline: expiry - 1 },
+          { digest: liveSession, shareId: share.id, expiresAt: expiry + 1, deadline: expiry + 1 }
         ])
 
         assert.strictEqual(yield* pruneSessions(expiry, 500), 1)

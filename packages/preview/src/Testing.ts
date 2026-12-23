@@ -133,8 +133,8 @@ const within = <A, E, ROut, E2>(effect: Effect.Effect<A, E, ROut>, layer: Layer.
 
 /**
  * Check D5 test 2: open each page of each scenario and fail when a page's `visit` fails or the server answers any of
- * its requests with a defect, an `Unsimulated` endpoint among them. Each scenario starts from a fresh, empty storage,
- * and a page with a `session` opens as that session.
+ * its requests with a defect, an `Unsimulated` endpoint among them. Each scenario starts from a fresh, empty storage.
+ * A page with a `session` opens as that session, and a page without one as the scenario's starting session.
  *
  * `visit` is the app's: it renders the route against the preview transport, or fetches what the route loads, and
  * waits until the route has settled.
@@ -159,13 +159,15 @@ export const checkRoutes = Effect.fnUntraced(function*<Scenario extends string, 
     const found = yield* Effect.gen(function*() {
       const transport = yield* Transport.Transport
       const world = yield* Store.read<World>()
+      const starting = (yield* Store.settings).session
       const lines: Array<string> = []
 
       for (const page of options.pages(world).flatMap((group) => group.pages)) {
         const where = scenario + " " + page.path
-        const session = page.session
+        // A page without a session opens as the scenario starts, whatever session an earlier page chose.
+        const session = page.session ?? starting
 
-        if (session) yield* Store.configure((current) => ({ ...current, session }))
+        yield* Store.configure((current) => current.session === session ? current : { ...current, session })
 
         const seen = (yield* transport.defects).length
         const exit = yield* Effect.exit(options.visit(page, scenario))

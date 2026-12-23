@@ -62,6 +62,26 @@ it.effect("reports a page that reaches an unsimulated endpoint", () =>
     ])
   }))
 
+it.effect("opens a page without a session as the scenario starts, after a page that changed it", () =>
+  Effect.gen(function*() {
+    const sessions: Array<string> = []
+
+    yield* Testing.checkRoutes({
+      scenarios: ["typical"],
+      layer: (scenario) => preview(scenario, { now }),
+      pages: () => [{
+        title: "Notes",
+        pages: [
+          { label: "As a guest", path: "/notes", session: "guest" },
+          { label: "Notes", path: "/notes" }
+        ]
+      }],
+      visit: () => Effect.map(Store.settings, (settings) => sessions.push(settings.session))
+    })
+
+    assert.deepStrictEqual(sessions, ["guest", "owner"])
+  }))
+
 const store = Store.layer({
   app: "example",
   scenario: "typical",

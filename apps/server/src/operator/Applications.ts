@@ -14,13 +14,13 @@ import { OperatorFailure } from "@envoyos/protocol/Operator"
 import { Missing } from "@envoyos/sdk/Errors"
 import { pendingRemoval } from "@envoyos/search/External"
 import { SearchConfig } from "@envoyos/search/SearchConfig"
-import { retireStorage } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Runs from "@envoyos/workflows/Runs"
 import { Console, Effect, Schema, Stdio, Stream } from "effect"
 import { Command } from "effect/cli"
 
 import { serverConfig } from "../config/ServerConfig.ts"
+import { purgeApplication } from "../modules/retention/Purges.ts"
 import { OperatorError } from "../modules/system/OperatorError.ts"
 import { restore } from "../modules/system/Restore.ts"
 import { asOwner, asOwnerTransaction, ownerTransact } from "./Owner.ts"
@@ -73,6 +73,6 @@ export const applications = Command.make("applications", {}, () =>
     const removal = (...args: Parameters<typeof pendingRemoval>) =>
       pendingRemoval(...args).pipe(Effect.provideService(SearchConfig, search))
     yield* asOwnerTransaction(
-      deployApplication(config.domain + config.suffix, request, removal, retireStorage, Runs.pendingWork)
+      deployApplication(config.domain + config.suffix, request, removal, purgeApplication, Runs.pendingWork)
     )
   }).pipe(Effect.tapError(report)))

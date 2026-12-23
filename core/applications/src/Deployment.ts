@@ -212,7 +212,8 @@ const idle: Work = { busy: false, wakeAt: null }
 /**
  * Runs one local operator command in the current transaction: list, plan, apply, enroll, progress, activate, fail,
  * health, lock, purge, disable, enable, remove or doctor. Only a freshly signed-in owner on the local origin may call
- * it. The callbacks report removal cleanup, retire storage and read pending work, which other packages own.
+ * it. The callbacks report removal cleanup, purge an app's data in other packages and read pending work, which other
+ * packages own. `purge` receives the installation id and manifest id.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -221,7 +222,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   domain: string,
   body: unknown,
   pendingRemoval: (tx: Transaction, app: string) => Effect.Effect<boolean, E>,
-  retireStorage: (tx: Transaction, scope: { app: string }, now: number) => Effect.Effect<void, E>,
+  purge: (tx: Transaction, app: { readonly id: string; readonly slug: string }, now: number) => Effect.Effect<void, E>,
   pendingWork: (tx: Transaction) => Effect.Effect<ReadonlyMap<string, Work>, E>
 ) {
   const tx = yield* CurrentTransaction
@@ -292,7 +293,7 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
       // The delete trigger removes delivery evidence as well as the local documents.
       if (yield* pendingRemoval(tx, row.id)) return yield* new Conflict()
 
-      yield* retireStorage(tx, { app: row.id }, request.now)
+      yield* purge(tx, { id: row.id, slug: row.slug }, request.now)
       yield* record(row, "purge", row.revision)
       yield* tx.delete(installations).where(eq(installations.id, row.id))
 

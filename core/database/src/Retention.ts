@@ -1,6 +1,7 @@
 /**
- * The contract every retention target implements. Each owning package exports its prune functions with this shape,
- * and the server's retention runner calls them in batches.
+ * The contracts every retention target and app purge implement. Each owning package exports its prune and purge
+ * functions with these shapes. The server's retention runner calls the prunes in batches, and an app purge calls every
+ * purge.
  *
  * @stability unstable
  * @since 0.0.1
@@ -9,7 +10,7 @@ import { lt, sql } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Clock, Effect } from "effect"
 
-import { Database } from "./Database.ts"
+import { Database, type Transaction } from "./Database.ts"
 import { idempotency, idempotencyTtl } from "./schema/Idempotency.ts"
 
 /**
@@ -23,6 +24,22 @@ import { idempotency, idempotencyTtl } from "./schema/Idempotency.ts"
  * @since 0.0.1
  */
 export type Prune<E = never, R = Database> = (before: number, limit: number) => Effect.Effect<number, E, R>
+
+/**
+ * Deletes what one purged app left in an owning package's tables. It runs inside the purge transaction, before the
+ * installation row goes, so a failure keeps the installation and every row. `id` is the installation id and `slug` its
+ * manifest id, for the few tables keyed by the manifest id. `now` is the purge time in Unix milliseconds. A purge never
+ * calls a provider.
+ *
+ * @category models
+ * @stability unstable
+ * @since 0.0.1
+ */
+export type Purge<E = EffectDrizzleQueryError> = (
+  tx: Transaction,
+  app: { readonly id: string; readonly slug: string },
+  now: number
+) => Effect.Effect<void, E>
 
 /**
  * Deletes idempotency keys created before `before`, in creation order. The window is fixed at `idempotencyTtl`, and

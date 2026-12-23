@@ -8,11 +8,11 @@ import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
-import { retireStorage } from "@envoyos/storage/Objects"
 import { pendingWork } from "@envoyos/workflows/Runs"
 import { Effect, Ref, Schema } from "effect"
 import { generateKeyPairSync, type KeyObject, randomUUID, sign } from "node:crypto"
 
+import { purgeApplication } from "../../src/modules/retention/Purges.ts"
 import { asMigrator } from "./Migrator.ts"
 import { freshOwner } from "./Owner.ts"
 import { inRequest } from "./Request.ts"
@@ -188,7 +188,7 @@ export const deployment = Effect.gen(function*() {
   const at = (now: number) => Effect.updateService(RequestContext, (request) => ({ ...request, now }))
   const anonymous = Effect.provideService(CurrentActor, undefined)
   const run = (body: unknown) =>
-    transaction(execute("os.localhost", body, () => Ref.get(cleanupPending), retireStorage, pendingWork))
+    transaction(execute("os.localhost", body, () => Ref.get(cleanupPending), purgeApplication, pendingWork))
 
   const plan = (release: SignedRelease) => run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
   const apply = Effect.fnUntraced(function*(release: SignedRelease) {

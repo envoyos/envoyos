@@ -3,12 +3,12 @@
  */
 import { assert, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { resolve } from "node:path"
 import { build, type Rolldown } from "vite"
 
 import { previewBundle } from "../src/Vite.ts"
 
-const root = resolve(import.meta.dirname, "bundle")
+// Browser package tests may not import `node:path`.
+const root = decodeURIComponent(new URL("bundle", import.meta.url).pathname)
 
 const files = (mode: string) =>
   Effect.promise(() =>
@@ -17,7 +17,7 @@ const files = (mode: string) =>
       logLevel: "silent",
       root,
       mode,
-      plugins: [previewBundle({ entry: resolve(root, "src/preview/root.ts"), plugins: [] })],
+      plugins: [previewBundle({ entry: root + "/src/preview/root.ts", plugins: [] })],
       build: { write: false }
     })
   ).pipe(

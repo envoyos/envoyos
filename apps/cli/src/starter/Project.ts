@@ -113,14 +113,14 @@ export function project(
       build: (browser ? "vite build web && " : "") + "tsc -p tsconfig.server.json"
     },
     dependencies: sorted({
-      ...tool ? {} : { "@effect/platform-node": "4.2.1", "@envoyos/runtime": platformVersion },
+      ...tool ? {} : { "@effect/platform-node": "4.2.2", "@envoyos/runtime": platformVersion },
       "@envoyos/sdk": platformVersion,
-      effect: "4.2.1",
+      effect: "4.2.2",
       ...web.dependencies
     }),
     devDependencies: sorted({
       "@types/node": "26.6.12",
-      typescript: "7.0.2",
+      typescript: "7.1.2",
       vitest: "5.1.2",
       ...example === "uses" ? { "@envoyos/testing": platformVersion } : {},
       ...web.devDependencies

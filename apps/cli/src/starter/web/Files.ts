@@ -56,7 +56,7 @@ export const webDependencies = (system: boolean, tool: boolean) => ({
   dependencies: {
     ...system && { "@envoyos/ui": platformVersion },
     ...!tool && {
-      "@effect/atom-react": "4.2.1",
+      "@effect/atom-react": "4.2.2",
       "@envoyos/preview": platformVersion,
       "@envoyos/react": platformVersion,
       "@tanstack/react-form": "1.33.6",
@@ -68,11 +68,11 @@ export const webDependencies = (system: boolean, tool: boolean) => ({
   devDependencies: {
     "@tailwindcss/vite": "4.3.5",
     ...!tool && { "@tanstack/router-plugin": "1.170.1" },
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     tailwindcss: "4.3.5",
-    vite: "8.4.2"
+    vite: "8.4.5"
   }
 })
 

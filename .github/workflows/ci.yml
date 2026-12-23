@@ -236,7 +236,7 @@ jobs:
           test -n "$TEST_BOOTSTRAP"
           echo "::add-mask::$TEST_BOOTSTRAP"
           export TEST_BOOTSTRAP
-          TEST_LINKED_APPS=true pnpm test:browser --project system CrossApp.spec.ts
+          TEST_LINKED_APPS=true pnpm test:browser CrossApp.spec.ts --project system
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

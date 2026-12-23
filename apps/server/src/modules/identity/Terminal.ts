@@ -8,8 +8,9 @@ import * as Budgets from "@envoyos/ai/Budgets"
 import * as Connections from "@envoyos/ai/Connections"
 import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
+import { listActive } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { CurrentTransaction } from "@envoyos/database/Database"
+import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
 import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { deployment } from "@envoyos/integrations/Authority"
@@ -29,11 +30,31 @@ import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { runs } from "@envoyos/workflows/Schema"
-import { and, count, desc, eq, gt, inArray, max } from "drizzle-orm"
+import { and, count, desc, eq, gt, inArray, isNull, lt, max, or } from "drizzle-orm"
 import { Effect } from "effect"
+
+import { installedApplications } from "../system/http.ts"
 
 // These read outside the database, so they run after the device check commits.
 type Deferred = "logs" | "traces" | "trace" | "metrics" | "backup"
+
+// The apps a terminal may name, and the key Core stores each one's records under. The owner names a configured app
+// by its ID and an installed app by its slug. Core keys an installed app's records by its installation ID.
+interface Scope {
+  readonly known: ReadonlyMap<string, string>
+  readonly app: string | undefined
+  readonly catalog: ReadonlyArray<Application>
+}
+
+// Refresh the last use at most once a minute, like every other paired client. The update commits on its own after
+// the snapshot, so a read never holds the device row.
+const touch = Effect.fnUntraced(function*(id: typeof devices.$inferSelect.id, now: number) {
+  const db = yield* Database
+
+  yield* db.update(devices).set({ lastUse: now }).where(
+    and(eq(devices.id, id), or(isNull(devices.lastUse), lt(devices.lastUse, now - 60_000)))
+  )
+})
 
 /**
  * Project only safe columns. The only write a paired terminal can request is self-revocation, and only that command
@@ -66,43 +87,69 @@ export const terminal = Effect.fnUntraced(
     if (!device?.owner) return yield* new Unauthorized()
     if (!device.actions.includes("inspect")) return yield* new Forbidden()
 
-    if (options.app && !request.apps.includes(options.app)) return yield* new Invalid()
+    const known = new Map<string, string>([
+      ...request.apps.map((app) => [app, app] as const),
+      ...(yield* listActive()).map((row) => [row.slug, row.id] as const)
+    ])
+    const app = options.app === undefined ? undefined : known.get(options.app)
+    if (options.app !== undefined && app === undefined) return yield* new Invalid()
 
-    switch (command) {
-      case "logs":
-        return Effect.map(
-          Diagnostics.read({ kind: "logs", app: options.app, level: options.level }, options.since),
-          ({ rows }) => ({ command, data: rows })
-        )
-      case "traces":
-        return Effect.map(
-          Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since),
-          (data) => ({ command, data })
-        )
-      case "trace":
-        if (!options.id) return yield* new Invalid()
-        return Effect.map(
-          Diagnostics.read({ kind: "trace", id: options.id }, options.since),
-          (data) => ({ command, data })
-        )
-      case "metrics":
-        return Effect.map(
-          Summaries.read(request.apps, options.panel ?? "overview", options.since),
-          (data) => ({ command, data })
-        )
-      case "backup":
-        return Effect.map(externalReports, (data) => ({ command, data }))
-    }
+    const result = isDeferred(command)
+      ? yield* deferred(command, options, known, app)
+      : Effect.succeed(
+        yield* snapshot({ ...device, owner: device.owner }, command, { known, app, catalog: apps }, options)
+      )
 
-    return Effect.succeed(yield* snapshot({ ...device, owner: device.owner }, command, apps, options))
+    return Effect.gen(function*() {
+      const value = yield* result
+      if (command !== "logout") yield* touch(device.id, request.now)
+
+      return value
+    })
   }
 )
+
+const isDeferred = (command: typeof TerminalSubcommand.Type): command is Deferred =>
+  ["logs", "traces", "trace", "metrics", "backup"].includes(command)
+
+const deferred = Effect.fnUntraced(function*(
+  command: Deferred,
+  options: typeof TerminalOptions.Type,
+  known: ReadonlyMap<string, string>,
+  app: string | undefined
+) {
+  switch (command) {
+    case "logs":
+      return Effect.map(
+        Diagnostics.read({ kind: "logs", app, level: options.level }, options.since),
+        ({ rows }) => ({ command, data: rows })
+      )
+    case "traces":
+      return Effect.map(
+        Diagnostics.read({ kind: "search", app, mode: options.mode ?? "all" }, options.since),
+        (data) => ({ command, data })
+      )
+    case "trace":
+      if (!options.id) return yield* new Invalid()
+      return Effect.map(
+        Diagnostics.read({ kind: "trace", id: options.id }, options.since),
+        (data) => ({ command, data })
+      )
+    case "metrics":
+      return Effect.map(
+        Summaries.read(app ? [app] : [...known.values()], options.panel ?? "overview", options.since),
+        (data) => ({ command, data })
+      )
+    case "backup":
+      return Effect.map(externalReports, (data) => ({ command, data }))
+  }
+})
 
 const snapshot = Effect.fnUntraced(
   function*(
     device: typeof devices.$inferSelect & { readonly owner: OwnerId },
     command: Exclude<typeof TerminalSubcommand.Type, Deferred>,
-    apps: ReadonlyArray<Application>,
+    { known, app, catalog }: Scope,
     options: typeof TerminalOptions.Type
   ) {
     const request = yield* RequestContext
@@ -123,7 +170,7 @@ const snapshot = Effect.fnUntraced(
 
         return { command, data: { revoked: true as const } }
       case "apps":
-        return { command, data: apps }
+        return { command, data: [...catalog, ...(yield* installedApplications)] }
       case "jobs":
         return {
           command,
@@ -134,7 +181,7 @@ const snapshot = Effect.fnUntraced(
             status: runs.status,
             updated: runs.updated
           }).from(runs)
-            .where(options.app ? eq(runs.app, options.app) : undefined)
+            .where(app ? eq(runs.app, app) : undefined)
             .orderBy(desc(runs.updated))
             .limit(100)
         }
@@ -142,9 +189,9 @@ const snapshot = Effect.fnUntraced(
         return {
           command,
           data: yield* Effect.forEach(
-            options.app ? [options.app] : request.apps,
-            Effect.fnUntraced(function*(app) {
-              return { app, ...yield* usage(tx, app, owner) }
+            [...known].filter(([, key]) => app === undefined || key === app),
+            Effect.fnUntraced(function*([name, key]) {
+              return { app: name, ...yield* usage(tx, key, owner) }
             })
           )
         }
@@ -209,7 +256,7 @@ const snapshot = Effect.fnUntraced(
       case "usage": {
         const { from, to } = yield* interval(options.since ?? "24h")
 
-        return { command, data: yield* Reports.costs(principal, from, to, options.app) }
+        return { command, data: yield* Reports.costs(principal, from, to, app) }
       }
       case "agents":
         return {

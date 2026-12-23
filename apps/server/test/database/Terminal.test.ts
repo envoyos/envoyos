@@ -9,6 +9,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { terminal } from "../../src/modules/identity/Terminal.ts"
+import { seedInstallation } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -57,5 +58,44 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Terminal", (it) => {
         yield* Deferred.succeed(release, void 0)
         assert.containsSubset(yield* Fiber.join(open), { command: "whoami", data: { device: id, label: "Laptop" } })
       })).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("lists installed apps, reads their storage and records the terminal's last use", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const { installation, actor } = yield* seedInstallation({ slug: "terminal" })
+        const token = randomUUID()
+        const id = DeviceId.make(randomUUID())
+        const now = yield* Clock.currentTimeMillis
+        yield* db.insert(devices).values({
+          id,
+          owner: actor.id,
+          label: "Laptop",
+          kind: "terminal",
+          app: "system",
+          actions: ["inspect"],
+          nextPoll: 0,
+          pairUntil: 0,
+          tokenDigest: sha256Base64Url(token),
+          expires: now + 600000
+        })
+        const run = (command: "apps" | "storage", options = {}) =>
+          db.transaction((tx) =>
+            terminal(token, command, [], options).pipe(
+              asRequest({ tx, now, apps: [], origin: "local", traceId: randomUUID(), actor: undefined })
+            )
+          ).pipe(Effect.flatten)
+
+        const apps = yield* run("apps")
+        const storage = yield* run("storage", { app: installation.slug })
+        const [device] = yield* db.select({ lastUse: devices.lastUse }).from(devices).where(eq(devices.id, id))
+
+        assert.include((apps.data as ReadonlyArray<{ readonly id: string }>).map((app) => app.id), installation.slug)
+        assert.containsSubset(storage.data, [{ app: installation.slug, stored: 0 }])
+        assert.isNotNull(device?.lastUse)
+      }).pipe(Effect.provide(runtime))
     }))
 })

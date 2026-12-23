@@ -49,8 +49,9 @@ export const list = Effect.fn("Events.list")(function*(query: HistoryQuery = {})
 export const page = Effect.fn("Events.page")(function*(query: HistoryQuery = {}) {
   const rows = yield* read(query, pageSize + 1)
   const items = rows.slice(0, pageSize)
+  const last = items.at(-1)
 
-  return { items, next: rows.length > pageSize ? items[items.length - 1]!.id : null }
+  return { items, next: rows.length > pageSize && last ? last.id : null }
 })
 
 const read = Effect.fnUntraced(function*(query: HistoryQuery, limit: number) {

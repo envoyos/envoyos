@@ -57,20 +57,21 @@ const claim = Effect.fnUntraced(function*(now: number) {
       return yield* stop("expired")
     }
     if (now - run.created > 7 * 86400000) return yield* stop("expired")
+    let values = run.values
     if (!run.generation) {
-      const values: Record<string, string> = { id: item.event.resourceId, revision: String(item.event.revision) }
-      for (const [name, value] of Object.entries(item.fields ?? {})) values["event." + name] = value
+      const initial: Record<string, string> = { id: item.event.resourceId, revision: String(item.event.revision) }
+      for (const [name, value] of Object.entries(item.fields ?? {})) initial["event." + name] = value
       if (rule.topic === "storage.object.created") {
         if (!Schema.is(ObjectId)(item.event.resourceId)) return yield* stop("filtered")
         const [file] = yield* tx.select({ mediaType: objects.mediaType, name: objects.name, source: objects.sourceId })
           .from(objects)
           .where(and(eq(objects.app, item.event.app), eq(objects.id, item.event.resourceId)))
         if (!file || file.source) return yield* stop("filtered")
-        values["event.mediaType"] = file.mediaType
-        values["event.name"] = file.name
+        initial["event.mediaType"] = file.mediaType
+        initial["event.name"] = file.name
       }
       const filter = rule.definition.filter
-      if (filter && values[filter.field] !== filter.equals) return yield* stop("filtered")
+      if (filter && initial[filter.field] !== filter.equals) return yield* stop("filtered")
 
       yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${rule.id},0))`)
       const used = yield* tx.$count(
@@ -81,20 +82,20 @@ const claim = Effect.fnUntraced(function*(now: number) {
         )
       )
       if (used >= rule.definition.daily) return yield* stop("limited")
-      run.values = values
+      values = initial
     }
 
     yield* tx.update(executions).set({
       generation,
       started: run.started ?? now,
       state: "running",
-      values: run.values,
+      values,
       approvedUntil: null,
       due: now + 660000
     }).where(
       eq(executions.id, run.id)
     )
-    return { ...item, run: { ...run, approvedUntil: null }, generation }
+    return { ...item, run: { ...run, values, approvedUntil: null }, generation }
   }))
 })
 

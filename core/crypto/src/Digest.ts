@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { createHash } from "node:crypto"
+import { Buffer } from "node:buffer"
+import { createHash, timingSafeEqual } from "node:crypto"
 
 /**
  * Lowercase hex SHA-256 for content addresses, cache keys and fingerprints that are stored or compared as text.
@@ -37,4 +38,17 @@ export function sha256Base64Url(input: string | Uint8Array) {
  */
 export function sha256Base64(input: string | Uint8Array) {
   return createHash("sha256").update(input).digest("base64")
+}
+
+/**
+ * Compares two encoded digests in constant time. Digests of different lengths are unequal.
+ *
+ * @category comparisons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function digestsEqual(left: string, right: string) {
+  const a = Buffer.from(left)
+  const b = Buffer.from(right)
+  return a.length === b.length && timingSafeEqual(a, b)
 }

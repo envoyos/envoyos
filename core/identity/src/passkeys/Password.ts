@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { digestsEqual, sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
@@ -107,7 +107,7 @@ export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?
     if (
       (!restore && !request.workspaceName?.trim()) || !before.bootstrap || (before.expiresAt ?? 0) <= now ||
       (before.setupMode === "recovery") !== restore ||
-      (before.setupMode !== "browser" && before.bootstrap !== secret)
+      (before.setupMode !== "browser" && (!secret || !digestsEqual(before.bootstrap, secret)))
     ) return yield* new Unauthorized()
   } else if (before.bootstrap !== null) return yield* new Unauthorized()
 

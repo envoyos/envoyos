@@ -6,6 +6,7 @@
  */
 import { allowsLogin } from "@envoyos/applications/Access"
 import { active } from "@envoyos/applications/Registry"
+import { digestsEqual } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
@@ -55,7 +56,7 @@ export const verifiedSession = Effect.fnUntraced(function*(request: Request, app
   if (request.headers.authorization !== undefined) return yield* new Unauthorized()
   const actor = session.actor
   const csrf = proof(token, app)
-  if (request.method === "POST" && (!request.headers.origin || request.headers["x-csrf"] !== csrf)) {
+  if (request.method === "POST" && (!request.headers.origin || !digestsEqual(request.headers["x-csrf"] ?? "", csrf))) {
     return yield* new Unauthorized()
   }
   return { actor, csrf }

@@ -5,6 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Manifest } from "@envoyos/sdk/Manifest"
+import { canonical } from "@envoyos/sdk/Operations"
 import { Effect, Schema } from "effect"
 import { createPublicKey, verify as verifySignature } from "node:crypto"
 
@@ -30,13 +31,30 @@ const platformJobs = ["report.generate", "search.repair", "image.checksum", "dem
  */
 export const reservedNames: ReadonlyArray<string> = ["alpha", "beta", "uikit", "favicon"]
 
+const time = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+
+/**
+ * The lowercase hex SHA-256 of a manifest's canonical JSON, which a release pins as `manifestDigest`. Key order does
+ * not change it.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const digestManifest = (manifest: Schema.Json) => sha256Hex(canonical(manifest))
+
 /**
  * A publisher's release descriptor. It must match its manifest digest, profile features and reserved names.
+ * `format` is the descriptor format, read before anything else. `issued` and the optional `expires` are Unix
+ * milliseconds, and `expires` must come after `issued`. This platform records `expires` but does not refuse an expired
+ * release yet.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Release = Schema.Struct({
+  format: Schema.Literal(1),
+  issued: time,
+  expires: Schema.optionalKey(time),
   manifest: Manifest,
   manifestDigest: fingerprint,
   image: Schema.String.check(
@@ -60,8 +78,9 @@ export const Release = Schema.Struct({
       manifest.surfaces?.includes("api") && manifest.surfaces.includes("worker") === !!manifest.jobs?.length
     ) || "Expected a server API and a worker for declared jobs"
   ),
-  Schema.makeFilter(({ manifest, manifestDigest, schema, version, features }) =>
-    manifest.version === version && sha256Hex(JSON.stringify(manifest)) === manifestDigest &&
+  Schema.makeFilter(({ manifest, manifestDigest, schema, version, features, issued, expires }) =>
+    manifest.version === version && digestManifest(manifest as Schema.Json) === manifestDigest &&
+    (expires === undefined || expires > issued) &&
     (manifest.profile === "static"
       ? features.length === 1 && features[0] === "http" && schema.min === 1 && schema.max === 1
       : features.length === 3) &&
@@ -105,13 +124,14 @@ export const SignedRelease = Schema.Struct({
 export type SignedRelease = typeof SignedRelease.Type
 
 /**
- * A release that is malformed, carries a bad signature or does not fit this platform.
+ * A release that is malformed, carries a bad signature, uses a descriptor format this platform does not read
+ * (`Unsupported`) or does not fit this platform.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class ReleaseError extends Schema.TaggedError<ReleaseError>()("ReleaseError", {
-  reason: Schema.Literals(["Invalid", "Signature", "Incompatible"])
+  reason: Schema.Literals(["Invalid", "Signature", "Unsupported", "Incompatible"])
 }) {}
 
 /**
@@ -153,19 +173,31 @@ export const authenticate = Effect.fn("Release.authenticate")(function*(signed: 
   return { descriptor, publisher: sha256Hex(bytes), digest: sha256Hex(descriptor) }
 })
 
+const envelope = Schema.fromJsonString(Schema.Struct({ format: Schema.optionalKey(Schema.Unknown) }))
+
 /**
- * Authenticates a signed release and decodes its descriptor. The descriptor must be the canonical JSON of the decoded release.
+ * Authenticates a signed release and decodes its descriptor. It reads `format` first, so a newer descriptor fails as
+ * `Unsupported` rather than `Incompatible`. The signature covers the exact bytes, and the descriptor must hold exactly
+ * the decoded release, compared as canonical JSON, so key order never matters.
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const verify = Effect.fn("Release.verify")(function*(signed: SignedRelease) {
   const { descriptor, publisher, digest } = yield* authenticate(signed, applicationBytes)
+
+  const { format } = yield* Schema.decodeUnknownEffect(envelope)(descriptor).pipe(
+    Effect.mapError(() => new ReleaseError({ reason: "Invalid" }))
+  )
+  if (format !== 1) return yield* new ReleaseError({ reason: "Unsupported" })
+
   const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release))(descriptor, {
     onExcessProperty: "error"
   })
     .pipe(Effect.mapError(() => new ReleaseError({ reason: "Incompatible" })))
-  if (JSON.stringify(release) !== descriptor) return yield* new ReleaseError({ reason: "Invalid" })
+  if (canonical(release as Schema.Json) !== canonical(JSON.parse(descriptor))) {
+    return yield* new ReleaseError({ reason: "Invalid" })
+  }
 
   return { release, publisher, digest }
 })

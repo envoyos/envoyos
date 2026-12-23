@@ -80,6 +80,8 @@ export const seedInstallation = Effect.fnUntraced(function*(seed: Seed = {}) {
         ...seed.manifest
       },
       manifestDigest: "test",
+      format: 1,
+      issued: 0,
       image: "test",
       apiMajor: 1,
       schema: { min: 1, max: 1 },

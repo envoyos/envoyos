@@ -90,6 +90,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           release: {
             version: "1.0.0",
             manifestDigest: "test",
+            format: 1,
+            issued: 0,
             image: "test",
             apiMajor: 1,
             schema: { min: 1, max: 1 },

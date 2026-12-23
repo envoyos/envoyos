@@ -3,9 +3,8 @@
  * empty for each case.
  */
 import { execute } from "@envoyos/applications/Deployment"
-import { signingBytes } from "@envoyos/applications/Release"
+import { digestManifest, signingBytes } from "@envoyos/applications/Release"
 import { installations } from "@envoyos/applications/Schema"
-import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
@@ -46,8 +45,10 @@ const signed = (
 ) => {
   const utility = manifest.profile === "static"
   const descriptor = JSON.stringify({
+    format: 1,
+    issued: 0,
     manifest,
-    manifestDigest: sha256Hex(JSON.stringify(manifest)),
+    manifestDigest: digestManifest(manifest),
     image: "ghcr.io/demo/" + manifest.id + "@sha256:" + "a".repeat(64),
     apiMajor: 1,
     schema: { min: 1, max: 1 },

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Release } from "@envoyos/applications/Release"
+import { digestManifest, Release } from "@envoyos/applications/Release"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { databaseName, provision } from "@envoyos/host/AppDatabase"
 import { docker, psql } from "@envoyos/host/Docker"
@@ -132,8 +132,10 @@ export const localApplication = Effect.fnUntraced(function*(
 
   const slug = manifest.id
   const release = yield* Schema.decodeUnknownEffect(Release)({
+    format: 1,
+    issued: 0,
     manifest,
-    manifestDigest: sha256Hex(JSON.stringify(manifest)),
+    manifestDigest: digestManifest(manifest as Schema.Json),
     image: "docker.io/local/" + slug + "@" + image,
     apiMajor: 1,
     version: manifest.version,

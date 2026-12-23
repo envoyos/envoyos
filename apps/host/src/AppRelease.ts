@@ -3,10 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Release, SignedRelease, signingBytes, verify } from "@envoyos/applications/Release"
+import {
+  digestManifest,
+  Release,
+  type ReleaseError,
+  SignedRelease,
+  signingBytes,
+  verify
+} from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { ToolRelease } from "@envoyos/protocol/Integrations"
-import { Console, Effect, FileSystem, Schema } from "effect"
+import { Clock, Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
 
@@ -18,8 +25,15 @@ const fileLimit = 150000
 const rejection = {
   Invalid: "The application release is malformed or too large. Sign it again.",
   Signature: "The application release signature does not verify. Check the publisher and the file.",
+  Unsupported: "The application release uses a newer descriptor format. Update EnvoyOS, then try again.",
   Incompatible: "The application release targets an unsupported API or schema. Use a release built for this platform."
 } as const
+
+const rejected = (error: ReleaseError) =>
+  new ReleaseRejected({
+    message: rejection[error.reason],
+    reason: error.reason === "Incompatible" || error.reason === "Unsupported" ? "Version" : "Signature"
+  })
 
 /**
  * Read and verify a signed application release file.
@@ -40,14 +54,7 @@ export const readSigned = Effect.fn("Applications.readSigned")(function*(path: s
 
   return {
     signed,
-    ...yield* verify(signed).pipe(
-      Effect.mapError((error) =>
-        new ReleaseRejected({
-          message: rejection[error.reason],
-          reason: error.reason === "Incompatible" ? "Version" : "Signature"
-        })
-      )
-    )
+    ...yield* verify(signed).pipe(Effect.mapError(rejected))
   }
 })
 
@@ -83,8 +90,10 @@ export const signRelease = Effect.fn("Applications.sign")(
       Effect.mapError(() => new HostUsage({ message: "Invalid application manifest." }))
     )
     const descriptor = JSON.stringify({
+      format: 1,
+      issued: yield* Clock.currentTimeMillis,
       manifest: canonical,
-      manifestDigest: sha256Hex(JSON.stringify(canonical)),
+      manifestDigest: digestManifest(canonical as Schema.Json),
       image,
       apiMajor: 1,
       schema: { min, max },
@@ -101,14 +110,7 @@ export const signRelease = Effect.fn("Applications.sign")(
     const signed = yield* signDescriptor(descriptor, pem)
     return {
       signed,
-      ...yield* verify(signed).pipe(
-        Effect.mapError((error) =>
-          new ReleaseRejected({
-            message: rejection[error.reason],
-            reason: error.reason === "Incompatible" ? "Version" : "Signature"
-          })
-        )
-      )
+      ...yield* verify(signed).pipe(Effect.mapError(rejected))
     }
   }
 )

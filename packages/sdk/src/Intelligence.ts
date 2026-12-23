@@ -226,8 +226,8 @@ export const Generation = Schema.Struct({
 })
 
 /**
- * Text and proposals are provisional until a completed frame arrives. A stream ends with either `completed` or
- * `failed`. A `failed` frame carries the `ServiceError` reason, the charge, for a budget the constraint and, when the
+ * The wire form of a streamed generation. Text and proposals are provisional until a completed frame arrives. A
+ * stream ends with either `completed` or `failed`. A `failed` frame carries the `ServiceError` reason, the charge, for a budget the constraint and, when the
  * provider explained a refusal, its sanitized `detail`.
  * @stability unstable
  * @category schemas
@@ -247,6 +247,15 @@ export const Chunk = Schema.Union([
     detail: ServiceError.fields.detail
   })
 ])
+
+/**
+ * A frame `Intelligence.stream` delivers. The service turns a `failed` chunk into a stream failure, so a frame is
+ * never `failed`.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Frame = Exclude<typeof Chunk.Type, { readonly type: "failed" }>
 
 /**
  * Estimated context capacity in tokens. Estimated cost and maximum charges in millionths of a dollar.
@@ -302,7 +311,7 @@ export class Intelligence extends Context.Service<Intelligence, {
   readonly estimate: (input: Request) => Result<typeof Estimate.Type>
   readonly usage: (role: string, days: number) => Result<typeof Usage.Type>
   readonly generate: (input: Request, schema?: Schema.JsonObject) => Result<typeof Generation.Type>
-  readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError<typeof IntelligenceReason.Type>>
+  readonly stream: (input: Request) => Stream.Stream<Frame, ServiceError<typeof IntelligenceReason.Type>>
   readonly embed: (input: Request) => Result<ReadonlyArray<number>>
   readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>
 }>()("@envoyos/sdk/Intelligence") {}
@@ -422,7 +431,7 @@ export function testLayer(
       Object.hasOwn(vectors, input.role)
         ? Effect.succeed(vectors[input.role])
         : Effect.flatMap(generate(input), () => Effect.fail(new ServiceError({ reason: "Malformed" }))),
-    stream: (input) => Stream.unwrap(Effect.map(generate(input), (result) => Stream.fromArray<typeof Chunk.Type>([
+    stream: (input) => Stream.unwrap(Effect.map(generate(input), (result) => Stream.fromArray<Frame>([
       { type: "started", id: result.id, profile: result.profile },
       { type: "text", text: result.text },
       ...result.tools.map((proposal) => ({ type: "tool" as const, proposal })),

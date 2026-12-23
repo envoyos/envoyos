@@ -23,13 +23,26 @@ import { history, type historyOutcomes, installations, operations } from "./Sche
 export type Installation = typeof installations.$inferSelect
 
 /**
- * The installation changed, is restoring or is in a state that does not allow the requested change. `detail` says
- * what to do instead, when that is more than reviewing again.
+ * The installation changed, is restoring or is in a state that does not allow the requested change. `reason` says
+ * which, when a deployment plan is refused, and `detail` says what to do instead, when that is more than reviewing
+ * again.
+ *
+ * - `Restoring`: a restore holds the installation.
+ * - `Reinstall`: the apply names an installation ID that existed before.
+ * - `Publisher`: the release is signed by a different publisher than the installed one.
+ * - `Disabled`: the owner disabled the installation.
+ * - `Profile`: the release switches between the static and server profiles.
+ * - `Schema`: the release's schema range does not overlap the installed one.
+ * - `Origin`: another installation holds the origin.
+ * - `Changed`: the plan, its pending apply or the installation changed since the review.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {
+  reason: Schema.optionalKey(
+    Schema.Literals(["Restoring", "Reinstall", "Publisher", "Disabled", "Profile", "Schema", "Origin", "Changed"])
+  ),
   detail: Schema.optionalKey(Schema.String)
 }) {}
 

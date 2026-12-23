@@ -3,37 +3,11 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { Effect, FileSystem, Layer, Logger, References } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { Effect, FileSystem, Logger, References } from "effect"
 import process from "node:process"
 
 import { docker } from "../src/Docker.ts"
-
-// Route `docker` to a script in `directory`, leaving every other command and the real spawner alone.
-const fakeDocker = (directory: string) =>
-  Layer.effect(
-    ChildProcessSpawner.ChildProcessSpawner,
-    Effect.gen(function*() {
-      const real = yield* ChildProcessSpawner.ChildProcessSpawner
-
-      return ChildProcessSpawner.make((command) =>
-        real.spawn(
-          command._tag === "StandardCommand" && command.command === "docker"
-            ? ChildProcess.make(directory + "/docker", command.args, command.options)
-            : command
-        )
-      )
-    })
-  ).pipe(Layer.provide(NodeServices.layer))
-
-const script = Effect.fnUntraced(function*(body: string) {
-  const fs = yield* FileSystem.FileSystem
-  const directory = yield* fs.makeTempDirectoryScoped()
-
-  yield* fs.writeFileString(directory + "/docker", "#!/bin/sh\n" + body + "\n", { mode: 0o755 })
-
-  return directory
-})
+import { dockerScript, fakeDocker } from "./fixtures/Docker.ts"
 
 const alive = (pid: number) => {
   try {
@@ -47,7 +21,7 @@ const alive = (pid: number) => {
 // The deadline leaves the shell time to record its PID when the suite runs under load.
 it.live("stops a docker call at its deadline and kills the process", () =>
   Effect.gen(function*() {
-    const directory = yield* script("echo $$ > \"$(dirname \"$0\")/pid\"\nexec sleep 30")
+    const directory = yield* dockerScript("echo $$ > \"$(dirname \"$0\")/pid\"\nexec sleep 30")
 
     const error = yield* docker(["exec", "psql"], { timeout: "2 seconds" }).pipe(
       Effect.flip,
@@ -63,7 +37,7 @@ it.live("stops a docker call at its deadline and kills the process", () =>
 
 it.live("reports the exit code and logs stderr without credentials", () =>
   Effect.gen(function*() {
-    const directory = yield* script("echo 'connect postgresql://user:secret@db failed' >&2\nexit 3")
+    const directory = yield* dockerScript("echo 'connect postgresql://user:secret@db failed' >&2\nexit 3")
     const logs: Array<string> = []
     const capture = Logger.make<unknown, void>(({ message }) => {
       logs.push(JSON.stringify(message))

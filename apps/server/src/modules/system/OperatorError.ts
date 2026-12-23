@@ -4,17 +4,18 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { OperatorFailure } from "@envoyos/protocol/Operator"
 import { Schema } from "effect"
 
 /**
- * Why an operator command stopped: the core refused it, it failed for another reason, its input was too large or
- * invalid. `code` carries the refusing error's reason or tag, the only detail the operator sees.
+ * Why an operator command stopped, with the fields of the `OperatorFailure` envelope: `code` is the refusing error's
+ * tag or domain reason, or `Failed`, `TooLarge` or `Malformed`; `reason`, `detail` and `field` carry what the refusal
+ * itself says.
  *
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
-export class OperatorError extends Schema.TaggedError<OperatorError>()("OperatorError", {
-  reason: Schema.Literals(["Refused", "Failed", "TooLarge", "Invalid"]),
-  code: Schema.optional(Schema.String)
-}) {}
+export class OperatorError
+  extends Schema.TaggedError<OperatorError>()("OperatorError", OperatorFailure.fields.error.fields)
+{}

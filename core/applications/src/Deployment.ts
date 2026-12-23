@@ -87,7 +87,7 @@ const propose = Effect.fn("Deployment.plan")(
     ) return yield* new Invalid()
 
     const [previous] = yield* tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
-    if (previous?.restoring) return yield* new Conflict()
+    if (previous?.restoring) return yield* new Conflict({ reason: "Restoring" })
 
     const applying = input.action === "apply"
     const installation = previous?.id ?? (applying ? input.id : InstallationId.make(randomUUID()))
@@ -95,23 +95,27 @@ const propose = Effect.fn("Deployment.plan")(
       const [prior] = yield* tx.select({ id: history.id }).from(history).where(
         eq(history.installation, installation)
       ).limit(1)
-      if (prior) return yield* new Conflict()
+      if (prior) return yield* new Conflict({ reason: "Reinstall" })
     }
 
     const [pending] = yield* tx.select().from(operations).where(eq(operations.installation, installation))
-    if (
-      previous &&
-      (previous.publisher !== publisher || previous.status === "disabled" ||
-        (previous.release.manifest.profile === "static") !== (release.manifest.profile === "static") ||
-        ((previous.status === "active" || previous.status === "removed") &&
-          (release.schema.min > previous.release.schema.max || release.schema.max < previous.release.schema.min)))
-    ) return yield* new Conflict()
+    if (previous) {
+      if (previous.publisher !== publisher) return yield* new Conflict({ reason: "Publisher" })
+      if (previous.status === "disabled") return yield* new Conflict({ reason: "Disabled" })
+      if ((previous.release.manifest.profile === "static") !== (release.manifest.profile === "static")) {
+        return yield* new Conflict({ reason: "Profile" })
+      }
+      if (
+        (previous.status === "active" || previous.status === "removed") &&
+        (release.schema.min > previous.release.schema.max || release.schema.max < previous.release.schema.min)
+      ) return yield* new Conflict({ reason: "Schema" })
+    }
 
     for (const table of [installations, operations] as const) {
       const [taken] = yield* tx.select({ origin: table.origin }).from(table).where(
         and(eq(table.origin, origin), ne("installation" in table ? table.installation : table.id, installation))
       )
-      if (taken) return yield* new Conflict()
+      if (taken) return yield* new Conflict({ reason: "Origin" })
     }
 
     // An update with no link choices keeps the owner's decisions rather than resetting them to the manifest defaults.
@@ -141,13 +145,15 @@ const propose = Effect.fn("Deployment.plan")(
 
     const hash = sha256Hex(JSON.stringify({ domain, plan }))
     if (!applying) return { ...plan, ...reviewed, hash }
-    if (input.id !== installation || input.hash !== hash || input.publisher !== publisher) return yield* new Conflict()
+    if (input.id !== installation || input.hash !== hash || input.publisher !== publisher) {
+      return yield* new Conflict({ reason: "Changed" })
+    }
 
     const token = sha256Base64Url(input.credential)
     if (pending) {
-      if (pending.hash !== hash) return yield* new Conflict()
+      if (pending.hash !== hash) return yield* new Conflict({ reason: "Changed" })
       if (pending.token !== token) {
-        if (pending.step > 1) return yield* new Conflict()
+        if (pending.step > 1) return yield* new Conflict({ reason: "Changed" })
         yield* tx.update(operations).set({ token, credential: null }).where(
           eq(operations.operation, pending.operation)
         )

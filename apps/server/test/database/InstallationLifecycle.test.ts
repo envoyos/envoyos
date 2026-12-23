@@ -110,7 +110,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installation lifecycle", (it) 
         yield* run({ action: "disable", slug: "utility", revision: 1 })
         yield* run({ action: "remove", slug: "utility", revision: 2 })
 
-        yield* plan(impostor).pipe(expectFailure({ _tag: "Conflict" }))
+        yield* plan(impostor).pipe(expectFailure({ _tag: "Conflict", reason: "Publisher" }))
         yield* run({ action: "purge", id, slug: "utility", revision: 3 })
         assert.notStrictEqual((yield* plan(impostor)).id, id)
       })))

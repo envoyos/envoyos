@@ -29,7 +29,14 @@ import { route } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active, plan, recover, root, summary } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
-import { HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected, ReviewChanged } from "./HostError.ts"
+import {
+  HostPrecondition,
+  HostStateInvalid,
+  HostUsage,
+  OperatorRefused,
+  ReleaseRejected,
+  ReviewChanged
+} from "./HostError.ts"
 import { managedLabel, proveApp } from "./RouteProof.ts"
 import { write, writeText } from "./StateFile.ts"
 import { removeStatic } from "./StaticApp.ts"
@@ -129,12 +136,11 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       ...input.links && { links: input.links },
       ...input.confirm && { confirm: input.confirm }
     }).pipe(
-      Effect.mapError(() =>
-        new ReleaseRejected({
-          message: "Cannot reserve " + origin + ". Check duplicate hosts, publisher, schema and app status.",
-          reason: "Mismatch"
-        })
-      )
+      // Name the app and address; a timeout or a stopped server passes through with its own message.
+      Effect.catchTag("OperatorRefused", (refused) =>
+        Effect.fail(
+          new OperatorRefused({ ...refused, message: "Cannot plan " + slug + " at " + origin + ". " + refused.message })
+        ))
     )
     const { hash, id, revision, ...links } = yield* Schema.decodeUnknownEffect(
       Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int, ...linkPlan.fields })

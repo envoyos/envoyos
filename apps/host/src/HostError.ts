@@ -64,6 +64,8 @@ export class HostStateInvalid extends Data.TaggedError("HostStateInvalid")<{
 /**
  * A docker or compose child process failed, timed out or could not start. `command` holds the first two
  * arguments, for example `exec psql`. Stderr never enters the error; the transport logs it redacted at Debug.
+ * `output` is the trimmed stdout of a failed exit, kept only when the caller asked for it, as the application
+ * operator does for its failure envelope.
  * @stability unstable
  * @category errors
  * @since 0.0.1
@@ -73,6 +75,24 @@ export class DockerFailed extends Data.TaggedError("DockerFailed")<{
   readonly command: string
   readonly reason: "Exit" | "Timeout" | "Spawn"
   readonly exitCode?: number | undefined
+  readonly output?: string | undefined
+}> {
+  readonly [TypeId] = TypeId
+}
+
+/**
+ * Core's application operator refused a request. `code`, `reason`, `detail` and `field` come from its
+ * `OperatorFailure` envelope, so callers can say what to change; `message` is already a sentence for the owner.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class OperatorRefused extends Data.TaggedError("OperatorRefused")<{
+  readonly message: string
+  readonly code: string
+  readonly reason?: string | undefined
+  readonly detail?: string | undefined
+  readonly field?: string | undefined
 }> {
   readonly [TypeId] = TypeId
 }
@@ -156,6 +176,7 @@ export type HostError =
   | HostPrecondition
   | HostStateInvalid
   | DockerFailed
+  | OperatorRefused
   | ReleaseRejected
   | ReviewChanged
   | CapacityExceeded

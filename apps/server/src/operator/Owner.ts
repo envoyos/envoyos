@@ -35,32 +35,40 @@ const reasoned: ReadonlySet<unknown> = new Set([
   "WebhookError"
 ])
 
-const refusal = (error: unknown): string | undefined => {
+const text = (error: unknown, key: string) =>
+  Predicate.hasProperty(error, key) && Predicate.isString(error[key]) ? error[key] : undefined
+
+// Only fields Core writes for the owner travel: a reason literal, an owner-safe detail and the rejected field.
+const refusal = (error: unknown): OperatorError => {
   if (Predicate.hasProperty(error, "_tag") && reasoned.has(error._tag)) {
-    return Predicate.hasProperty(error, "reason") && Predicate.isString(error.reason) ? error.reason : undefined
+    return new OperatorError({ code: text(error, "reason") ?? "Failed" })
   }
 
-  if (Predicate.isTagged(error, "Conflict")) return error._tag
+  const refused = Predicate.isTagged(error, "Conflict") ? error : passthrough(error)
+  if (refused === undefined) return new OperatorError({ code: "Failed" })
 
-  return passthrough(error)?._tag
+  const reason = text(refused, "reason")
+  const detail = text(refused, "detail")
+  const field = text(refused, "field")
+
+  return new OperatorError({
+    code: refused._tag,
+    ...reason !== undefined && { reason },
+    ...detail !== undefined && { detail: detail.slice(0, 200) },
+    ...field !== undefined && { field }
+  })
 }
 
 /**
- * Runs one command with the database and credentials and prints its value as JSON. A domain refusal prints its
- * reason code; any other failure prints `Failed`.
+ * Runs one command with the database and credentials and prints its value as JSON. A failure becomes an
+ * `OperatorError` that keeps the refusal's code, reason, detail and field; anything unexpected is `Failed`.
  *
  * @internal
  */
 export const print = <A, E, R>(work: Effect.Effect<A, E, R>, format?: (value: A) => string) =>
   work.pipe(
     Effect.provide(services),
-    Effect.mapError((error) => {
-      const code = refusal(error)
-
-      return code === undefined ?
-        new OperatorError({ reason: "Failed" }) :
-        new OperatorError({ reason: "Refused", code })
-    }),
+    Effect.mapError(refusal),
     Effect.flatMap((value) => Console.log(format ? format(value) : JSON.stringify(value)))
   )
 

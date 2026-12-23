@@ -19,6 +19,8 @@ import { DockerFailed } from "./HostError.ts"
 export interface DockerOptions {
   readonly input?: string | undefined
   readonly timeout?: Duration.Input | undefined
+  /** Keep stdout on a failed exit, for a command whose stdout carries its own redacted failure report. */
+  readonly keepOutput?: boolean | undefined
 }
 
 /**
@@ -48,6 +50,7 @@ export const awaitDocker = Effect.fnUntraced(function*(
   options: {
     readonly timeout?: Duration.Input | undefined
     readonly capture: boolean
+    readonly keepOutput?: boolean | undefined
   }
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -78,7 +81,8 @@ export const awaitDocker = Effect.fnUntraced(function*(
       message: "Docker " + command + " failed with exit " + exitCode + ".",
       command,
       reason: "Exit",
-      exitCode
+      exitCode,
+      ...options.keepOutput && { output: output.trim() }
     })
   }
 
@@ -100,7 +104,7 @@ export const docker = (args: ReadonlyArray<string>, options: DockerOptions = {})
       stderr: "pipe",
       forceKillAfter: "5 seconds"
     }),
-    { timeout: options.timeout, capture: true }
+    { timeout: options.timeout, capture: true, keepOutput: options.keepOutput }
   )
 
 /**

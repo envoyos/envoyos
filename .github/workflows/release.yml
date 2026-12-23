@@ -89,7 +89,7 @@ jobs:
       # A pull request this token opens starts no pull_request workflows, so its required checks would never report.
       # A dispatch is the one event the token may start, and its checks attach to the PR's head commit.
       - name: Run CI on the version PR
-        if: steps.changesets.outputs.pullRequestNumber != ''
+        if: steps.changesets.outputs.pr-number != ''
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: changeset-release/main

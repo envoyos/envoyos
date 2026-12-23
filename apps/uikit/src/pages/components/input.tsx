@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import { TextLink } from "../../docs/text-link.tsx"
 import CharacterLimit, { source as characterLimitSource } from "../../examples/input/CharacterLimit.tsx?example"
 import Default, { source as defaultSource } from "../../examples/input/Default.tsx?example"
 import Sizes, { source as sizesSource } from "../../examples/input/Sizes.tsx?example"
@@ -29,7 +30,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "24, 32 or 44px tall. md grows to 44px on touch screens."
+    description: "24, 32 or 40px tall. md and lg grow to 44px on touch screens."
   },
   { name: "value", type: "string", description: "The value, for a controlled field." },
   {
@@ -89,7 +90,7 @@ export default function InputPage() {
         </Preview>
         <Note>
           To validate an email or any other value on submit, use TanStack Form with Effect Schema, as the{" "}
-          <a href="/components/form">Form</a> page shows.
+          <TextLink section="components" slug="form">Form</TextLink> page shows.
         </Note>
       </Section>
 

@@ -37,7 +37,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "32, 36 or 40px tall."
+    description: "24, 32 or 40px tall. md and lg grow to 44px on touch screens."
   },
   {
     name: "block",

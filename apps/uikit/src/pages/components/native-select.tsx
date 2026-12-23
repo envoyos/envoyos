@@ -28,7 +28,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "24, 32 or 44px, like Input. md grows to 44px on touch screens."
+    description: "24, 32 or 40px tall. md and lg grow to 44px on touch screens, like Input."
   },
   {
     name: "aria-invalid",

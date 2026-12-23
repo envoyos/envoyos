@@ -36,7 +36,7 @@ services:
 
   seaweedfs:
     networks: [default, storage]
-    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=workspace", "-admin.ui=false", "-webdav=false"]
     ports:
       - "127.0.0.1:${S3_PORT:?run pnpm dev}:8333"
@@ -56,7 +56,7 @@ services:
       retries: 30
 
   valkey:
-    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     profiles: ["valkey"]
     ports:
       - "127.0.0.1:${VALKEY_PORT:?run pnpm dev}:6379"

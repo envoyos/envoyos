@@ -45,6 +45,6 @@ docker exec "$name-pg" sh -ec '
   exit 1'
 docker create --name "$name-app" --network "$name" -w /consumer \
   -e DATABASE_URL="postgresql://postgres:$password@pg:5432/postgres" \
-  node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f bash Install.sh >/dev/null
+  node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 bash Install.sh >/dev/null
 docker cp "$stage/input/." "$name-app:/consumer"
 docker start -a "$name-app"

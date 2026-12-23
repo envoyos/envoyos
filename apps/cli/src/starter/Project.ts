@@ -127,7 +127,7 @@ export function project(
     }),
     // dprint keeps these after the dependencies.
     packageManager: "pnpm@12.29.0",
-    engines: { node: ">=26.15.0 <27" }
+    engines: { node: ">=26.15.1 <27" }
   }
   const server = ["app.ts", "server/**/*.ts", "shared/**/*.ts"]
 
@@ -143,7 +143,7 @@ export function project(
       { ...developmentFiles, ...serverFiles(jobs), "Dev.ts": development(!browser) },
     ...jobs ? automationFiles(example) : {},
     ...exampleFiles(example, contract),
-    ".node-version": "26.15.0\n",
+    ".node-version": "26.15.1\n",
     "package.json": json(packageJson),
     "tsconfig.json": json({
       compilerOptions: {
@@ -187,7 +187,7 @@ export const application = Application.make(${json(decoded).trim()})
 `,
     "README.md": `# ${name}
 
-Use Node 26.15.0 and pnpm 12.29.0${tool ? "" : " with Docker Compose v2"}.
+Use Node 26.15.1 and pnpm 12.29.0${tool ? "" : " with Docker Compose v2"}.
 Run pnpm install, commit the lockfile and run pnpm dev.
 Open http://127.0.0.1:${browser ? "5173" : "4100/openapi.json"}.
 ${

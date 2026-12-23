@@ -8,7 +8,7 @@ printf 'https://files.test {\n tls /tls/cert /tls/key\n reverse_proxy weed:8333\
 secret=$(openssl rand -hex 16)
 network="${source_project}_providers"
 docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" --label com.docker.compose.project="$source_project"
-docker run -d --rm --network "$network" --network-alias weed --name "$source_project-weed" --label com.docker.compose.project="$source_project" -e AWS_ACCESS_KEY_ID=workspace -e AWS_SECRET_ACCESS_KEY="$secret" chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f mini -dir=/data -ip.bind=0.0.0.0 -bucket=workspace -admin.ui=false -webdav=false >/dev/null
+docker run -d --rm --network "$network" --network-alias weed --name "$source_project-weed" --label com.docker.compose.project="$source_project" -e AWS_ACCESS_KEY_ID=workspace -e AWS_SECRET_ACCESS_KEY="$secret" chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef mini -dir=/data -ip.bind=0.0.0.0 -bucket=workspace -admin.ui=false -webdav=false >/dev/null
 docker run -d --rm --network "$network" --network-alias files.test --name "$source_project-proxy" --label com.docker.compose.project="$source_project" -v "$scratch:/tls:ro" caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 caddy run --config /tls/Caddyfile >/dev/null
 s3() { docker exec "$source_project-weed" curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "workspace:$secret" "$@"; }
 for i in $(seq 1 20);do s3 http://localhost:8333/workspace/ >/dev/null 2>&1 && break; sleep 1; done

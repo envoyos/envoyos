@@ -59,7 +59,7 @@ Workers and wallpapers:
 
 ## Create an app
 
-Use Node 26.15.0 and pnpm 12.29.0. A data app also needs Docker Compose v2.
+Use Node 26.15.1 and pnpm 12.29.0. A data app also needs Docker Compose v2.
 
 ```sh
 envoyos create app notes --preview

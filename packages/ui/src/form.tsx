@@ -19,6 +19,7 @@ import { flushSync } from "react-dom"
 
 import { Button, type ButtonProps } from "./button.tsx"
 import { Field, FieldError, type FieldProps } from "./field.tsx"
+import { useUiLabels } from "./labels.tsx"
 import { cn } from "./lib/cn.ts"
 import {
   FormContext,
@@ -62,16 +63,34 @@ function nativeErrors(form: HTMLFormElement): Record<string, string> {
 }
 
 const FOCUSABLE =
-  "[aria-invalid='true'], input:not([type='hidden']):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex='-1'])"
+  "input:not([type='hidden']):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex='-1'])"
+
+function fieldOf(form: HTMLFormElement, name: string): Element | null {
+  return form.querySelector(`[data-form-field="${CSS.escape(name)}"]`)
+}
 
 function controlOf(form: HTMLFormElement, name: string): HTMLElement | null {
-  const field = form.querySelector(`[data-form-field="${CSS.escape(name)}"]`)
-  const control = field?.querySelector<HTMLElement>(FOCUSABLE)
+  // A selector list matches in document order, so the invalid control is looked up on its own first.
+  const field = fieldOf(form, name)
+  const control = field?.querySelector<HTMLElement>("[aria-invalid='true']") ??
+    field?.querySelector<HTMLElement>(FOCUSABLE)
   if (control) return control
 
   const named = form.elements.namedItem(name)
 
   return named instanceof HTMLElement ? named : null
+}
+
+function labelOf(form: HTMLFormElement, name: string): string | undefined {
+  const control = controlOf(form, name)
+  const label = fieldOf(form, name)?.querySelector("label") ??
+    (control instanceof HTMLInputElement || control instanceof HTMLSelectElement ||
+        control instanceof HTMLTextAreaElement ?
+      control.labels?.[0] :
+      undefined)
+  const text = label?.textContent?.trim()
+
+  return text === "" ? undefined : text
 }
 
 /**
@@ -102,7 +121,10 @@ export type FormProps = Omit<ComponentProps<"form">, "onSubmit"> & {
  * @since 0.0.1
  */
 export function Form({ validate, onSubmit, onInput, onChange, onReset, className, children, ...props }: FormProps) {
+  const uiLabels = useUiLabels()
   const [errors, setErrors] = useState<FormFieldErrors>({})
+  const [labels, setLabels] = useState<Readonly<Record<string, string>>>({})
+  const [notice, setNotice] = useState("")
   const [formError, setFormError] = useState<string | undefined>(undefined)
   const [pending, setPending] = useState(false)
   const busy = useRef(false)
@@ -112,9 +134,18 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
 
   const show = useCallback((element: HTMLFormElement, issues: FormIssues) => {
     const fields = onlyErrors(issues.fields ?? {})
+    const named: Record<string, string> = Object.create(null)
+    for (const name of Object.keys(fields)) {
+      const label = labelOf(element, name)
+      if (label !== undefined) named[name] = label
+      // The field's own error announcer stays quiet after an `invalid` event. Focus reads the first field's error,
+      // so a second, polite copy of the last field's message would only repeat it out of context.
+      controlOf(element, name)?.dispatchEvent(new Event("invalid", { cancelable: true }))
+    }
     // Render the errors first, so the field we focus already says what's wrong.
     flushSync(() => {
       setErrors(fields)
+      setLabels(named)
       setFormError(issues.form)
     })
     const first = Object.keys(fields)
@@ -134,12 +165,18 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
       const values = readValues(new FormData(element))
       const native = nativeErrors(element)
       busy.current = true
+      setNotice("")
       let sent = false
       try {
         const checked = validate?.(values)
         if (checked instanceof Promise) setPending(true)
         const custom = checked instanceof Promise ? await checked : checked
-        if (submitted !== revision.current || form.current !== element) return
+        if (form.current !== element) return
+        if (submitted !== revision.current) {
+          setNotice(uiLabels.submitAgain ?? "Changes made. Submit again.")
+
+          return
+        }
         const fields = onlyErrors({ ...native, ...custom })
         if (Object.keys(fields).length > 0) {
           show(element, { fields })
@@ -165,7 +202,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
         setPending(false)
       }
     },
-    [onSubmit, show, validate]
+    [onSubmit, show, uiLabels.submitAgain, validate]
   )
 
   // Editing a field clears its error; the field's next check happens on submit.
@@ -203,6 +240,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
       submission.current++
       setErrors({})
       setFormError(undefined)
+      setNotice("")
     },
     [onReset]
   )
@@ -211,7 +249,10 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
     if (form.current) controlOf(form.current, name)?.focus()
   }, [])
 
-  const state = useMemo(() => ({ errors, formError, pending, focusField }), [errors, focusField, formError, pending])
+  const state = useMemo(
+    () => ({ errors, labels, formError, pending, focusField }),
+    [errors, focusField, formError, labels, pending]
+  )
 
   return (
     <FormContext value={state}>
@@ -227,6 +268,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
         className={cn("flex flex-col gap-5", className)}
       >
         {children}
+        <span role="status" className="sr-only">{notice}</span>
       </form>
     </FormContext>
   )

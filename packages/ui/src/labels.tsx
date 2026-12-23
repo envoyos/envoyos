@@ -160,6 +160,8 @@ export interface UiLabels {
   readonly reset: string
   /** "Reset to default", naming that button. */
   readonly resetToDefault: string
+  /** "Changes made. Submit again.", announced when an edit during a form's check cancels its submit. */
+  readonly submitAgain: string
 }
 
 // Defaults live beside each component, so a landing pays only for the text its own components use.

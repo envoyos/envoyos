@@ -35,14 +35,16 @@ export interface FormIssues {
 }
 
 /**
- * What `Form` shares with its parts: field errors, the form error, whether a submit is pending, and a way to focus a
- * field by name.
+ * What `Form` shares with its parts: field errors, each failing field's label, the form error, whether a submit is
+ * pending, and a way to focus a field by name.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface FormState {
   readonly errors: FormFieldErrors
+  /** The visible label of each field with an error, read when the errors arrive. */
+  readonly labels: Readonly<Record<string, string>>
   readonly formError: string | undefined
   readonly pending: boolean
   readonly focusField: (name: string) => void

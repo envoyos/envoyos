@@ -1,5 +1,5 @@
 /**
- * The form's error summary: the form error and each field's message, announced as they appear.
+ * The form's error summary: the form error, announced as it appears, and each field's message with its label.
  * @stability unstable
  * @since 0.0.1
  */
@@ -40,21 +40,23 @@ function defaultTitle(count: number): ReactNode {
 }
 
 /**
- * Every problem in one place, announced as it appears: the form's own error, then each field's
- * message as a button that takes you to the field.
+ * Every problem in one place: the form's own error, announced as an alert, then each field's label and message as a
+ * button that takes you to the field. Field errors are not announced here, because the submit moves focus to the
+ * first one, which reads its own message.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function FormSummary({ className, minErrors = 2, title = defaultTitle }: FormSummaryProps) {
-  const { errors, formError, focusField } = useForm()
+  const { errors, labels, formError, focusField } = useForm()
   const reduced = useReducedMotion()
   const entries = Object.entries(onlyErrors(errors))
   const listed = entries.length >= minErrors ? entries : []
   const visible = formError !== undefined || listed.length > 0
 
   return (
-    <div role="alert" aria-live="assertive" className="empty:hidden">
+    <div className="contents">
+      <p role="alert" className="sr-only">{formError}</p>
       <AnimatePresence initial={false}>
         {visible ?
           (
@@ -67,7 +69,9 @@ export function FormSummary({ className, minErrors = 2, title = defaultTitle }: 
               >
                 <CircleAlertIcon aria-hidden="true" strokeWidth={2.25} className="mt-px size-4 shrink-0" />
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  {formError === undefined ? null : <p className="font-semibold text-pretty">{formError}</p>}
+                  {formError === undefined ?
+                    null :
+                    <p aria-hidden="true" className="font-semibold text-pretty">{formError}</p>}
                   {listed.length > 0 ?
                     (
                       <>
@@ -76,7 +80,13 @@ export function FormSummary({ className, minErrors = 2, title = defaultTitle }: 
                           null}
                         <ul className="flex flex-col gap-1">
                           {listed.map(([name, message]) => (
-                            <SummaryItem key={name} name={name} message={message} focusField={focusField} />
+                            <SummaryItem
+                              key={name}
+                              name={name}
+                              label={labels[name]}
+                              message={message}
+                              focusField={focusField}
+                            />
                           ))}
                         </ul>
                       </>
@@ -94,10 +104,12 @@ export function FormSummary({ className, minErrors = 2, title = defaultTitle }: 
 
 function SummaryItem({
   name,
+  label,
   message,
   focusField
 }: {
   readonly name: string
+  readonly label: string | undefined
   readonly message: string
   readonly focusField: (name: string) => void
 }) {
@@ -110,7 +122,7 @@ function SummaryItem({
         onClick={press}
         className="rounded-[4px] text-left underline decoration-current/40 underline-offset-[3px] transition-[text-decoration-color] hover:decoration-current focus-ring"
       >
-        {message}
+        {label === undefined ? message : `${label}: ${message}`}
       </button>
     </li>
   )

@@ -57,7 +57,9 @@ Command.make("operator").pipe(
   Effect.provide([
     NodeServices.layer,
     OutboundHttp.layer,
-    Layer.merge(TelemetrySettings.layer, ProcessingSettings.layer).pipe(Layer.provideMerge(providerConfig))
+    Layer.merge(TelemetrySettings.layer, ProcessingSettings.layer).pipe(
+      Layer.provideMerge(providerConfig.pipe(Layer.provide(OutboundHttp.layer)))
+    )
   ]),
   NodeRuntime.runMain
 )

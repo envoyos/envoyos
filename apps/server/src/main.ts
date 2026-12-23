@@ -65,7 +65,7 @@ serverConfig.pipe(
   Layer.launch,
   Effect.provide([
     NodeServices.layer,
-    providerConfig
+    providerConfig.pipe(Layer.provide(OutboundHttp.layer))
   ]),
   NodeRuntime.runMain
 )

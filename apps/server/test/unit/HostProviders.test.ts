@@ -11,8 +11,8 @@ import {
   StorageOrigin
 } from "@envoyos/protocol/HostProviders"
 import { expectFailure } from "@envoyos/testing/Failures"
-import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Schema } from "effect"
-import { HttpClient, type HttpClientRequest } from "effect/http"
+import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { probeAxiom } from "../../src/config/AxiomProbe.ts"
@@ -90,7 +90,7 @@ it.effect("seals credentials, rejects stale changes and masks inherited settings
       yield* fs.writeFileString(active, JSON.stringify({ ...next, encrypted: "invalid" }))
       yield* readOverlay.pipe(expectFailure(sealed))
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide([NodeServices.layer, offline])))
 
 it.effect("turns passkeys back on after the installation moves off its install address", () =>
   Effect.gen(function*() {
@@ -120,7 +120,7 @@ it.effect("turns passkeys back on after the installation moves off its install a
       yield* address("workspace.localhost")
       assert.strictEqual(yield* passkeys, "off")
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide([NodeServices.layer, offline])))
 
 it.effect("refuses custom probe destinations, injected settings and a new bucket on rotation", () =>
   Effect.gen(function*() {
@@ -158,7 +158,7 @@ it.effect("refuses custom probe destinations, injected settings and a new bucket
     }
 
     assert.isFalse(yield* fs.exists(dir + "/settings.json"))
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide([NodeServices.layer, offline])))
 
 it.effect("keeps the generated cache password secret and restores it with the previous limits", () =>
   Effect.gen(function*() {
@@ -198,6 +198,41 @@ it.effect("keeps the generated cache password secret and restores it with the pr
       assert.strictEqual(yield* password, key)
       assert.strictEqual(yield* Config.Int("TELEMETRY_EXPORT_PER_MINUTE").pipe(Effect.provide(providerConfig)), 25)
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
+  }).pipe(Effect.provide([NodeServices.layer, offline])))
+
+it.effect("seals and opens the overlay with a key ring held by the secrets provider", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const dir = yield* fs.makeTempDirectoryScoped()
+    const ring = JSON.stringify({ current: "v1", keys: { v1: secretHex() } })
+    const token = secretHex()
+    const env = ConfigProvider.fromEnvRecord({
+      OS_PROVIDER_DIR: dir,
+      SECRETS_PROVIDER: "vault",
+      VAULT_KV_URL: "https://vault.test/v1/kv/data/envoyos",
+      VAULT_TOKEN: "vault-token"
+    })
+    const secrets = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        request.url === "https://vault.test/v1/kv/data/envoyos" ?
+          Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ data: { data: { ring } } }))) :
+          Effect.die("Unexpected request to " + request.url)
+      )
+    )
+    yield* Effect.gen(function*() {
+      const next = yield* encryptOverlay({
+        status: { revision: 1, r2: "environment", telegram: "managed", axiom: "environment" },
+        fields: { TELEGRAM_BOT_TOKEN: token },
+        bucket: "",
+        origin: ""
+      })
+      yield* fs.writeFileString(dir + "/settings.json", JSON.stringify(next))
+      assert.strictEqual(Redacted.value(yield* readOverlay).fields.TELEGRAM_BOT_TOKEN, token)
+    }).pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, env),
+      Effect.provide(secrets)
+    )
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("requires Axiom to return its synthetic trace and reject no data points", () =>
@@ -273,4 +308,4 @@ it.effect("separates backup keys and limits Share to the verified file origin", 
       }
       assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(dir + "/settings.json")), file)
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))
-  }).pipe(Effect.provide(NodeServices.layer)))
+  }).pipe(Effect.provide([NodeServices.layer, offline])))

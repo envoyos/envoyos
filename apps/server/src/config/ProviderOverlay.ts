@@ -6,6 +6,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { seal, unseal } from "@envoyos/applications/Envelope"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { ringSource } from "@envoyos/identity/Vault"
 import { Address } from "@envoyos/protocol/Domains"
 import { HostProviders, ProviderFile, runtimeDefaults, serviceDefaults } from "@envoyos/protocol/HostProviders"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
@@ -87,10 +88,10 @@ const installationKey = (secret: Redacted.Redacted<string>, revision: number) =>
     .update("envoyos:installation-settings:v1:" + revision)
     .digest("hex")
 
+// The ring comes from the configured secrets provider, as it does for the vault itself.
 const vault = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const file = yield* Config.String("VAULT_FILE")
-  return yield* Schema.decodeUnknownEffect(ring)(yield* fs.readFileString(file))
+  const source = yield* ringSource
+  return yield* Schema.decodeUnknownEffect(ring)(Redacted.value(source))
 })
 
 /**

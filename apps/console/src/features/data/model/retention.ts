@@ -46,13 +46,17 @@ export const targetNames: Readonly<Record<string, string>> = {
   "notifications.occurrences": "Notifications sent",
   "notifications.receipts": "Notification receipts",
   "mcp.invocations": "MCP tool calls",
+  "notifications.inbox": "Read inbox items",
+  "mcp.clients": "Expired MCP clients",
   "events.automations": "Automation runs",
   "workflows.runs": "Workflow runs",
   "workflows.occurrences": "Scheduled workflow starts",
   "workflows.tool_runs": "Workflow tool calls",
   "agents.runs": "Agent runs",
+  "workflows.schedules": "Deleted schedules",
   "ai.requests": "AI requests",
   "ai.usage_days": "Daily AI usage",
+  "knowledge.evaluations": "Knowledge evaluation reports",
   audit: "Audit log",
   "storage.reclaimBlobs": "Space used by deleted files",
   "storage.purgeRows": "Records of deleted files",
@@ -87,7 +91,8 @@ export const targetNames: Readonly<Record<string, string>> = {
  */
 export const targetSchedules: Readonly<Record<string, string>> = {
   "storage.sweepOrphans": "Checked once a week.",
-  "storage.checkUsage": "Checked every hour."
+  "storage.checkUsage": "Checked every hour.",
+  "workflows.schedules": "Checked every hour."
 }
 
 /**

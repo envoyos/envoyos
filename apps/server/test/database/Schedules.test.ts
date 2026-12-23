@@ -6,7 +6,7 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { cancel, submitScheduled } from "@envoyos/workflows/Runs"
 import { change, create, history, installRepair, list, trigger } from "@envoyos/workflows/Schedules"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
-import { tick } from "@envoyos/workflows/scheduling/Tick"
+import { tick, tickBatch } from "@envoyos/workflows/scheduling/Tick"
 import { runs } from "@envoyos/workflows/Schema"
 import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
@@ -106,7 +106,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
     }).pipe(Effect.provide(runtime))
   }))
 
-  it.effect("a full batch of failed submissions cannot starve a later due job", () =>
+  it.effect("a full batch of failing schedules neither starves a later due job nor fails the pass", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
@@ -114,7 +114,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()) }).onConflictDoNothing()
         const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
         const now = yield* Clock.currentTimeMillis
-        const blocked = yield* Effect.forEach(Array.from({ length: 32 }), () => create(id, {
+        const blocked = yield* Effect.forEach(Array.from({ length: tickBatch + 1 }), () => create(id, {
           app: "alpha",
           job: "demo.echo",
           input: { message: "blocked" },
@@ -127,16 +127,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
           rule: { kind: "once", at: now + 6000 }
         })
         yield* TestClock.adjust("7 seconds")
-        const offline = new TestFailure({ reason: "offline" })
-        assert.strictEqual(
-          yield* Effect.flip(
-            tick((tx, request) => request.app === "alpha" ? Effect.fail(offline) : submitScheduled(tx, request))
-          ),
-          offline
+        const pass = tick((tx, request) =>
+          request.app === "alpha" ? Effect.fail(new TestFailure({ reason: "offline" })) : submitScheduled(tx, request)
         )
+
+        yield* pass
         assert.isEmpty(yield* history(id, blocked[0].id))
         assert.lengthOf(yield* history(id, ready.id), 1)
-        for (const schedule of blocked) yield* change(id, schedule.id, schedule.revision, "delete")
+
+        yield* pass
+        yield* pass
+        const paused = (yield* list(id)).filter((row) => blocked.some((schedule) => schedule.id === row.id))
+        assert.isTrue(paused.every((row) => row.paused && row.skipReason === "Failed to start"))
+
+        for (const schedule of paused) yield* change(id, schedule.id, schedule.revision, "delete")
       }).pipe(Effect.provide(runtime))
     }))
 
@@ -149,12 +153,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         const [schedule] = yield* list(principal)
         assert.isNotNull(schedule.nextAt)
         yield* TestClock.setTime(schedule.nextAt!)
-        const stopped = new TestFailure({ reason: "stopped" })
-        assert.strictEqual(
-          yield* Effect.flip(
-            tick((tx, request) => submitScheduled(tx, request).pipe(Effect.andThen(Effect.fail(stopped))))
-          ),
-          stopped
+        yield* tick((tx, request) =>
+          submitScheduled(tx, request).pipe(Effect.andThen(Effect.fail(new TestFailure({ reason: "stopped" }))))
         )
         assert.isEmpty(yield* history(principal, schedule.id))
         assert.strictEqual((yield* list(principal))[0].nextAt, schedule.nextAt)

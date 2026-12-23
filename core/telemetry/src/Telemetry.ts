@@ -104,6 +104,7 @@ const messages: ReadonlyMap<string, string> = new Map([
   ["Could not write the application wake marker", "Applications.wake"],
   ["Parked worker claim failed", "Workers.claim"],
   ["Tool flow step will retry", "ToolFlows.step"],
+  ["Schedule failed to start", "Schedules.tick"],
   ["admission-unavailable", "admission-unavailable"],
   ["catalog-read-failure", "catalog-read-failure"],
   ["deny-audit-failure", "deny-audit-failure"]

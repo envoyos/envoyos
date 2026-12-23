@@ -8,7 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import * as Scheduler from "@envoyos/database/Scheduler"
 import { ownerOf } from "@envoyos/identity/passkeys/Owner"
 import { and, count, eq, lte, min, sql } from "drizzle-orm"
-import { Clock, Effect, Result } from "effect"
+import { Clock, Effect, Exit } from "effect"
 
 import { nonTerminal, policies, runs } from "../Schema.ts"
 import { policy } from "../WorkerPolicies.ts"
@@ -32,13 +32,37 @@ const runnable = (apps: ReadonlyArray<string> | undefined) =>
 const ready = (now: number, apps: ReadonlyArray<string> | undefined) => and(runnable(apps), lte(schedules.nextAt, now))
 
 /**
- * Claims due schedules and commits their occurrences and cursor updates atomically.
+ * How many due schedules one pass advances. Schedules that fail do not count, so they cannot starve later ones.
  *
  * @stability unstable
- * @category operations
+ * @category constants
  * @since 0.0.1
  */
-export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unknown>>(
+export const tickBatch = 32
+
+// A schedule that fails this many passes in a row pauses with a reason, so it stops holding the pass back.
+const strikeLimit = 3
+
+const setAside = Effect.fnUntraced(function*(id: string) {
+  const db = yield* Database
+
+  yield* db.transaction((tx) =>
+    Effect.gen(function*() {
+      const [schedule] = yield* tx.select().from(schedules).where(eq(schedules.id, id)).for("update")
+      if (!schedule || schedule.paused) return
+
+      yield* tx.update(schedules).set({
+        paused: true,
+        revision: schedule.revision + 1,
+        skipReason: "Failed to start",
+        lastSkippedAt: schedule.nextAt
+      }).where(eq(schedules.id, id))
+    })
+  )
+})
+
+const tickPass = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unknown>>(
+  strikes: Map<string, number>,
   dispatch: D,
   apps?: ReadonlyArray<string>
 ) {
@@ -110,8 +134,7 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
     }))
 
   let cursor: { id: string; at: number } | undefined
-  let remaining = 32
-  let failed: Result.Failure<unknown, Effect.Error<ReturnType<typeof advance>>> | undefined
+  let remaining = tickBatch
 
   // Failed transactions retain their due time. Advance the scan independently so they
   // cannot monopolize a full batch and starve unrelated applications.
@@ -130,16 +153,46 @@ export const tick = Effect.fn("Schedules.tick")(function*<D extends Dispatch<unk
       if (at === null) continue
       cursor = { id, at }
 
-      const result = yield* advance(id, app, installed).pipe(Effect.result)
-      if (Result.isFailure(result)) failed ??= result
-      else if (result.success !== false) remaining--
+      const exit = yield* Effect.exit(advance(id, app, installed))
+      if (Exit.isSuccess(exit)) {
+        strikes.delete(id)
+        if (exit.value !== false) remaining--
+        continue
+      }
+
+      const attempt = (strikes.get(id) ?? 0) + 1
+      yield* Effect.logWarning("Schedule failed to start", exit.cause).pipe(
+        Effect.annotateLogs({ schedule: id, attempt })
+      )
+      if (attempt < strikeLimit) {
+        strikes.set(id, attempt)
+        continue
+      }
+
+      strikes.delete(id)
+      yield* setAside(id).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("Schedule failed to start", cause).pipe(Effect.annotateLogs({ schedule: id, attempt }))
+        )
+      )
     }
   }
 
-  if (failed) return yield* Effect.fail(failed.failure)
-  if (remaining < 32) return Scheduler.Outcome.Worked()
+  if (remaining < tickBatch) return Scheduler.Outcome.Worked()
 
   const [upcoming] = yield* db.select({ next: min(schedules.nextAt) }).from(schedules).where(runnable(apps))
 
   return Scheduler.idleUntil(upcoming.next)
 })
+
+/**
+ * Claims due schedules and commits their occurrences and cursor updates atomically. Each schedule advances in its own
+ * transaction. A failure keeps its due time and is logged, and a schedule that fails 3 passes in a row pauses with the
+ * reason `Failed to start`. The returned pass keeps those counts, so run the same value on every pass.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tick = <D extends Dispatch<unknown>>(dispatch: D, apps?: ReadonlyArray<string>) =>
+  tickPass(new Map(), dispatch, apps)

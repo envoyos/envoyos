@@ -21,7 +21,10 @@ export function ApplicationsScreen() {
     <QueryState atom={applicationsAtom} name="applications" pending={<ApplicationsSkeleton />}>
       {(rows) => (
         <>
-          <ResourceList listing={applicationList} rows={rows} />
+          {/* Without apps the list takes only its own height, so a new owner sees the catalog under it at once. */}
+          <div className={rows.length > 0 ? "h-full" : undefined}>
+            <ResourceList listing={applicationList} rows={rows} />
+          </div>
           <ApplicationHost />
         </>
       )}

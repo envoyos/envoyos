@@ -63,7 +63,7 @@ export const applicationList: Listing<ApplicationRow> = {
   Label: ApplicationLabel,
   empty: {
     artwork: IllustrationProjects,
-    guidance: "Choose an app from the catalog or import a signed release. Review its permissions before installing."
+    guidance: "Install an app from the catalog below, or import a signed release."
   }
 }
 

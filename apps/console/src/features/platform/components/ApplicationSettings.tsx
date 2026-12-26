@@ -80,13 +80,6 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
                 <span className="block font-medium">{setting.label}</span>
                 <code className="break-all">chrome-extension://{setting.extensionId}</code>
               </p>
-              {setting.key === "TIDE_EXTENSION_ORIGIN" && (
-                <p className="text-xs text-fg-muted">
-                  Unpack the verified extension.zip for this release. Use Load unpacked in chrome://extensions and check
-                  the ID. In Tide, open Settings, then Devices. Choose Pair the extension and enter your Tide address
-                  and one-time code in the extension popup.
-                </p>
-              )}
             </div>
           )
         }

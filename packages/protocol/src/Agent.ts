@@ -105,7 +105,8 @@ export class LinkRequest extends Schema.Opaque<LinkRequest>()(Schema.Struct({
 })) {}
 
 /**
- * An owner decision on a deployment: review it, approve it or decline it.
+ * An owner decision on a deployment: review it, approve it or decline it. `install` approves a catalog app at once.
+ * Its `digest` names the release the owner saw, and the host refuses any other.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -121,6 +122,7 @@ export const DeploymentRequest = Schema.Union([
     confirm: Schema.optionalKey(Schema.Array(id).check(Schema.isMaxLength(512)))
   }),
   Schema.Struct({ action: Schema.Literal("apply"), approval: digest, publisher: digest, settings }),
+  Schema.Struct({ action: Schema.Literal("install"), slug: applicationId, digest, label: Schema.String }),
   Schema.Struct({ action: Schema.Literal("configure"), ...target, settings }),
   Schema.Struct({ action: Schema.Literal("purge"), ...target, confirm: applicationId }),
   Schema.Struct({
@@ -263,6 +265,24 @@ export const Setup = Schema.Struct({
 })
 
 /**
+ * A release the host offers. `refresh` means the host looks for a newer signed one first. `install` is present when
+ * the owner has nothing to fill in or choose: it names the exact release and every permission a one-step install
+ * grants.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const CatalogApp = Schema.Struct({
+  slug: applicationId,
+  name: Schema.String,
+  version: Schema.String,
+  description: Schema.String,
+  publisher: digest,
+  refresh: Schema.optionalKey(Schema.Boolean),
+  install: Schema.optionalKey(Schema.Struct({ digest, required: names, optional: names }))
+})
+
+/**
  * The host agent state Console shows.
  * @stability unstable
  * @category schemas
@@ -284,16 +304,7 @@ export const Agent = Schema.Struct({
   review: Schema.NullOr(Review),
   managed: Schema.Array(Managed),
   history: Schema.Array(Receipt),
-  catalog: Schema.Array(
-    Schema.Struct({
-      slug: applicationId,
-      name: Schema.String,
-      version: Schema.String,
-      description: Schema.String,
-      publisher: digest,
-      refresh: Schema.optionalKey(Schema.Boolean)
-    })
-  )
+  catalog: Schema.Array(CatalogApp)
 })
 
 /**

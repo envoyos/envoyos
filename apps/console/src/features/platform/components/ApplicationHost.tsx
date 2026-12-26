@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import type { HostStatus, Managed, Request, Review } from "@envoyos/protocol/Agent"
-import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -30,6 +29,7 @@ import { hostStatusAtom, manageHost } from "../atoms/host.ts"
 import { type HostAction, hostActionDescriptions, hostActionLabels } from "../model/hostActions.ts"
 import { restoring, runtimeState } from "../model/installation.ts"
 import { slugConfirmForm } from "../model/slugConfirmForm.ts"
+import { AppCatalog } from "./AppCatalog.tsx"
 import { SettingsForm } from "./ApplicationSettings.tsx"
 import { linkLabel } from "./AppLinks.tsx"
 import { AppPoints } from "./AppPoints.tsx"
@@ -404,12 +404,13 @@ function Host(
   const [pending, setPending] = useState("")
   const [commandId, setCommandId] = useState("")
   const [error, setError] = useState("")
-  const [label, setLabel] = useState("")
 
   const latest = host.history[0]
   const receipt = host.history.find((item) => item.id === pending)
   const busy = write.pending || !!pending || latest?.phase === "running"
   const offline = host.offline
+  // The host keeps the plan of a one-step install so it can resume. It waits for no approval.
+  const installing = latest?.phase === "running" && latest.action.startsWith("install ")
 
   // A finished host request can change the installed apps, so the list refetches once it settles.
   useEffect(() => {
@@ -519,45 +520,7 @@ function Host(
               disabled={disabled || restoring(host, app.id)}
             />
           ))}
-          <div className="flex flex-wrap items-end gap-3 border-t pt-3">
-            <label className="grid gap-1">
-              Subdomain<Input
-                placeholder="Use app name"
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
-              />
-            </label>
-            {host.catalog.map((item) => (
-              <Button
-                key={item.slug}
-                disabled={disabled ||
-                  !!host.restores?.some((row) => row.slug === item.slug && restoreActive(row.stage))}
-                onClick={() => send({ action: "review", source: item.slug, grants: [], label })}
-              >
-                {item.refresh ? "Find signed " + item.name + " release" : "Review " + item.name + " " + item.version}
-              </Button>
-            ))}
-            <label className="grid gap-1">
-              Import signed release<Input
-                className="max-w-64"
-                type="file"
-                accept=".json"
-                disabled={disabled}
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  event.target.value = ""
-                  if (!file) {
-                    return
-                  }
-                  if (file.size > 150000) return setError("Choose a signed release under 150 kB.")
-
-                  void file.text().then((source) => send({ action: "review", source, label, grants: [] })).catch(() =>
-                    setError("Couldn’t read this release.")
-                  )
-                }}
-              />
-            </label>
-          </div>
+          <AppCatalog host={host} send={send} disabled={disabled} fail={setError} />
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -567,7 +530,7 @@ function Host(
           {latest.message}
         </p>
       )}
-      {plan && plan.expires > now && (
+      {plan && plan.expires > now && !installing && (
         <Approval
           key={plan.approval}
           plan={plan}

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Release } from "@envoyos/applications/Release"
 import type { DeploymentRequest, Review } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
@@ -57,20 +58,38 @@ export const defaults = {
  */
 export const bundledCatalog = "/opt/tide.json"
 
+// The host makes generated secrets and extension origins itself. Any other required setting, and any link to another
+// app, needs an answer only the owner has.
+const needsAnswer = ({ settings = [], uses = [] }: Release["manifest"]) =>
+  uses.length > 0 ||
+  settings.some((field) => field.required && !field.generated && field.kind !== "extension-origin")
+
 /**
  * The bundled Tide release, checked against its publisher.
  * @internal
  */
-export const catalog = Effect.fn("Applications.catalog")(function*(file: string = bundledCatalog) {
-  const { release, publisher } = yield* readSigned(file)
-  const { id: slug, name, description, version } = release.manifest
-  if (slug !== "tide" || publisher !== tidePublisher) {
+export const catalog = Effect.fn("Applications.catalog")(function*(
+  file: string = bundledCatalog,
+  trusted: string = tidePublisher
+) {
+  const { release, publisher, digest } = yield* readSigned(file)
+  const { id: slug, name, description, version, capabilities, database } = release.manifest
+  if (slug !== "tide" || publisher !== trusted) {
     return yield* new ReleaseRejected({
       message: "The bundled Tide catalog is not signed by the Tide publisher.",
       reason: "Catalog"
     })
   }
-  return [{ slug, name, description, version, publisher, refresh: !release.manifest.database }]
+
+  return [{
+    slug,
+    name,
+    description,
+    version,
+    publisher,
+    refresh: !database,
+    ...database && !needsAnswer(release.manifest) && { install: { digest, ...capabilities } }
+  }]
 })
 
 /**

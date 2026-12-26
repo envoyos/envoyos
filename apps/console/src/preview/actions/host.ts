@@ -31,9 +31,8 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
-import { catalogApps, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
+import { catalogApps, catalogCapabilities, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
 import { reviewedUses } from "../world/links.ts"
-import { optionalGrants } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
 import {
   install,
@@ -90,8 +89,7 @@ const reviewOf = (
     origin: "https://" + slug + "." + (world.platform.host?.domain ?? homeAddress.domain),
     version,
     image: "ghcr.io/studio-north/" + slug + ":" + version,
-    required: ["storage.objects.read"],
-    optional: optionalGrants,
+    ...catalogCapabilities,
     grants: ["storage.objects.read", "search.documents.write"],
     previous: installed?.grants ?? [],
     digest: digestOf(slug + "@" + version),
@@ -161,6 +159,30 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
         : install(world, review.slug)
 
       return Result.map(applied, (change) => ({ ...change, world: withReviewedLinks(change.world, review) }))
+    }
+    case "install": {
+      const action = "install " + request.slug
+      const offer = world.platform.host?.catalog.find((app) => app.slug === request.slug)?.install
+      const review = offer?.digest === request.digest
+        ? reviewOf(world, { action: "review", source: request.slug, grants: offer.optional, label: request.label })
+        : undefined
+      if (!review) {
+        return failed(world, action, "The offered release changed. Refresh and check it again.", id)
+      }
+      if (faults.install) {
+        return failed(world, action, "Install of " + review.name + " failed. The app did not start.", id)
+      }
+      // As the host: another app waiting for this one is a decision the click did not cover.
+      if (review.requests.length > 0) {
+        return done(
+          withHost(world, (host) => ({ ...host, review })),
+          action,
+          "This install needs your approval. Check the review below.",
+          id
+        )
+      }
+
+      return install(world, request.slug, action)
     }
     case "remove":
     case "purge":
@@ -445,6 +467,7 @@ export const hostRequest = (world: World, id: string, request: typeof Request.Ty
     case "review":
     case "decline":
     case "apply":
+    case "install":
     case "configure":
     case "purge":
     case "start":

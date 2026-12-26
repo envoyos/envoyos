@@ -5,7 +5,7 @@ import { expect } from "@playwright/test"
 
 import { openPanel, previewAct } from "../fixtures/ConsolePreview.ts"
 import { previewTest } from "../fixtures/Isolation.ts"
-import { origins } from "../fixtures/Origins.ts"
+import { origins, previewOrigins } from "../fixtures/Origins.ts"
 import { policyTest } from "../fixtures/Policy.ts"
 
 // Each test builds its own state, in a preview world, with mocked routes or on a page no other test changes, so the
@@ -342,6 +342,20 @@ policyTest("Console separates an outage, a refused grant, an old shell and a sig
   status = 401
   await page.getByRole("button", { name: "Reload" }).click()
   await expect(page.getByRole("link", { name: "Sign in to Console" })).toBeVisible()
+})
+
+previewTest("Console installs a catalog app from one button beside its permissions", async ({ page }) => {
+  await page.goto(previewOrigins.console + "/applications?preview=fresh")
+  const drive = page.getByRole("region", { name: "Drive" })
+  await expect(drive).toContainText("Storage objects read")
+  // Tide uses Drive in preview, so it has no one-step install.
+  await expect(page.getByRole("button", { name: /^Review Tide/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Install Tide" })).toHaveCount(0)
+
+  await drive.getByRole("button", { name: "Install Drive" }).click()
+  await expect(page.getByRole("status").filter({ hasText: "Installed Drive." })).toBeVisible()
+  await expect(drive).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Approve and install" })).toHaveCount(0)
 })
 
 previewTest("Console confirms a pending connection in the provider's review and revokes one on the app page", async ({

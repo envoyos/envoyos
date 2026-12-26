@@ -13,6 +13,7 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 
 import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
+import { usesOf } from "./uses.ts"
 
 /**
  * The host report as `installations.agent` serves it.
@@ -89,7 +90,24 @@ export const nextAppVersion = (version: string) =>
   version.replace(/\.(\d+)\.\d+$/, (_, minor) => "." + (+minor + 1) + ".0")
 
 /**
- * The catalog rows for the apps not installed.
+ * The capabilities every catalog app asks for: the ones it needs, and the ones the owner may leave out.
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const catalogCapabilities = {
+  required: ["storage.objects.read"],
+  optional: [
+    "search.documents.write",
+    "connections.list",
+    "connections.execute",
+    "intelligence.use",
+    "notifications.send"
+  ]
+}
+
+/**
+ * The catalog rows for the apps not installed. As on the host, an app that uses other apps needs a review.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -100,7 +118,9 @@ export const catalogOf = (installed: ReadonlyArray<string>): Host["catalog"] =>
     name: app.name,
     version: "1.0.0",
     description: app.description,
-    publisher: publisherDigest
+    publisher: publisherDigest,
+    ...!Object.hasOwn(usesOf, app.slug) &&
+      { install: { digest: digestOf(app.slug + "@1.0.0"), ...catalogCapabilities } }
   }))
 
 /**

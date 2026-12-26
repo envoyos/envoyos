@@ -6,12 +6,12 @@
 import type { DeploymentRequest, Managed } from "@envoyos/protocol/Agent"
 
 /**
- * A request on one installed app, as opposed to a review, an approval or a decline.
+ * A request on one installed app, as opposed to installing one.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export type HostAction = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline">
+export type HostAction = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline" | "install">
 
 /**
  * The button and dialog title of each action.

@@ -24,6 +24,7 @@ import {
   Semaphore
 } from "effect"
 
+import { install } from "./AppInstall.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
 import { offered } from "./AppReview.ts"
@@ -181,7 +182,9 @@ const initial = Effect.gen(function*() {
         return yield* new ReviewChanged({ message: "Request expired. Review again." })
       }
       // Rejecting a replacement descriptor must not leave the previous approval on screen.
-      if (request.action === "review") state = { ...state, review: null }
+      if (request.action === "review" || (request.action === "install" && !previous)) {
+        state = { ...state, review: null }
+      }
       yield* progress("Checking the installation")
       yield* publish().pipe(Effect.repeat(Schedule.spaced("15 seconds")), Effect.forkScoped)
       const slug = request.action === "apply" ? state.review?.slug : "slug" in request ? request.slug : undefined
@@ -285,16 +288,25 @@ const initial = Effect.gen(function*() {
           return progress("Recovering apps. " + current.stage)
         })
       }
-      if (request.action === "apply") yield* progress("Verifying the release, resources and HTTPS route")
-      const review = yield* perform(instrumented, request, state, !!previous)
+      if (request.action === "apply" || request.action === "install") {
+        yield* progress("Verifying the release, resources and HTTPS route")
+      }
+      const review = request.action === "install"
+        ? yield* install(instrumented, request, state.review, (plan) => {
+          state = { ...state, review: plan }
+          return progress("Downloading the app")
+        })
+        : yield* perform(instrumented, request, state, !!previous)
       state = { ...state, review }
+
+      if (request.action === "install" && review) return "This install needs your approval. Check the review below."
     }).pipe(Effect.scoped, Effect.result)
     const failed = result._tag === "Failure"
     if (failed && (request.action === "restore" || request.action === "repairRestore")) {
       yield* blockRestore(project, request.id, request.action === "restore" ? id : request.ticket, now)
       state = { ...state, restores: yield* restoreReceipts(project) }
     }
-    const message = failed ? result.failure.message : "Completed"
+    const message = failed ? result.failure.message : result.success ?? "Completed"
     yield* refresh.pipe(Effect.catch((error) => Effect.logWarning("Application inventory refresh failed.", error)))
     yield* publish({ ...receipt, phase: failed ? "failed" : "complete", message })
     yield* fs.remove(inbox)

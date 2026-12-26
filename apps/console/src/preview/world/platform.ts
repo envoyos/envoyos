@@ -14,7 +14,7 @@ import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
 import type { Served } from "../served.ts"
 import { dashboards } from "./dashboards.ts"
-import { digestOf, homeAddress, type Host, hostOf } from "./host.ts"
+import { catalogCapabilities, digestOf, homeAddress, type Host, hostOf } from "./host.ts"
 import { linksOf } from "./links.ts"
 
 /**
@@ -110,20 +110,6 @@ const tideGrants = [
   "notifications.send"
 ]
 
-/**
- * The capabilities an app may ask for beyond its required ones.
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const optionalGrants = [
-  "search.documents.write",
-  "connections.list",
-  "connections.execute",
-  "intelligence.use",
-  "notifications.send"
-]
-
 const guestAccessOf: Record<string, NonNullable<typeof Installed.Type["guestAccess"]>> = {
   tide: { actions: ["tide.timeline.read", "tide.notes.write"], tester: true },
   journal: { actions: ["notes.read", "notes.write"], tester: true }
@@ -188,8 +174,7 @@ export const installedOf = (
     grants,
     ...guestAccessOf[app.slug] ? { guestAccess: guestAccessOf[app.slug] } : {},
     ...connectionsOf[app.slug] ? { connections: connectionsOf[app.slug] } : {},
-    required: ["storage.objects.read"],
-    optional: optionalGrants,
+    ...catalogCapabilities,
     healthy: app.healthy,
     lastUsed
   }

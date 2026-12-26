@@ -27,8 +27,8 @@ import {
   updateApp
 } from "../actions/platform.ts"
 import { type ReleaseState, setReleaseState } from "../actions/release.ts"
-import { catalogApps } from "../world/host.ts"
-import { optionalGrants, type PlatformFaults } from "../world/platform.ts"
+import { catalogApps, catalogCapabilities } from "../world/host.ts"
+import type { PlatformFaults } from "../world/platform.ts"
 import type { World } from "../world/World.ts"
 
 const appStates: ReadonlyArray<ChoiceOption<AppState>> = [
@@ -83,7 +83,7 @@ function AppControls() {
   const world = useWorld()
   const dispatch = useAtomSet(dispatchAtom("platform.appState"))
   const [chosen, pick] = useState<string | undefined>()
-  const [grant, pickGrant] = useState<string>(optionalGrants[0])
+  const [grant, pickGrant] = useState<string>(catalogCapabilities.optional[0])
   const apps = world.platform.installed
   const app = apps.find((item) => item.id === chosen) ?? apps[0]
   const managed = world.platform.host?.managed.find((item) => item.id === app?.id)
@@ -133,7 +133,7 @@ function AppControls() {
           <Row label="Permission">
             <RecordPicker
               label="Permission"
-              records={optionalGrants}
+              records={catalogCapabilities.optional}
               id={(item) => item}
               describe={(item) => item + (app.grants.includes(item) ? " (granted)" : "")}
               value={grant}

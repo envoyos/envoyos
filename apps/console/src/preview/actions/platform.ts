@@ -40,7 +40,10 @@ import { changeRelease, setReleaseState } from "./release.ts"
  * @category actions
  * @since 0.0.1
  */
-export const installApp = Store.defineAction("platform.install", install)
+export const installApp = Store.defineAction(
+  "platform.install",
+  (world: World, slug: string) => install(world, slug)
+)
 
 /**
  * Apply the waiting update of an installation.

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, DeploymentRequest } from "@envoyos/protocol/Agent"
+import type { Agent, DeploymentRequest, Review } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -33,7 +33,8 @@ import {
 import { directory } from "./PointRecords.ts"
 import { writeText } from "./StateFile.ts"
 
-type Command = typeof DeploymentRequest.Type
+type Command = Exclude<typeof DeploymentRequest.Type, { action: "install" }>
+type Plan = typeof Review.Type
 
 const stateFailure = (file: string) =>
   new HostStateInvalid({ message: "Cannot read or update " + file + " in the installation directory.", file })
@@ -219,6 +220,48 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
 })
 
 /**
+ * Deploy the release of an approved plan. `resume` continues an attempt that already claimed its capacity.
+ * @internal
+ */
+export const applyPlan = Effect.fn("Agent.applyPlan")(
+  function*(host: OperatorHost, plan: Plan, settings: Readonly<Record<string, string>>, resume: boolean) {
+    const fs = yield* stateFiles
+    const file = plan.approval + ".json"
+    const signed = yield* readSigned(file)
+    if (signed.digest !== plan.digest || signed.publisher !== plan.publisher || signed.release.image !== plan.image) {
+      return yield* new ReviewChanged({ message: "The reviewed release changed. Review again." })
+    }
+    const path = directory(host, plan.id)
+    // A retry may own the last slots already. Recheck the live role before pulling the image.
+    if (plan.connections) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
+
+    const current = yield* active(path)
+    if (yield* fs.exists(path + "/stopped")) {
+      return yield* new HostPrecondition({
+        message: "Start the paused application first.",
+        next: "Start the application."
+      })
+    }
+    const values = yield* environment(signed.release.manifest.settings ?? [], yield* saved(current?.dir), settings)
+    if (!resume) yield* capacityCheck(host, plan.id, plan.connections === 0)
+    yield* fetchImage(plan.image)
+    if (!plan.update && plan.route === "managed") {
+      const rows = yield* listed(host)
+      yield* extendCertificates(host, [...rows, plan])
+    }
+    yield* deployApplication(host, {
+      ...defaults,
+      file,
+      apply: plan.approval,
+      publisher: plan.publisher,
+      update: plan.update,
+      reinstall: plan.reinstall,
+      environment: values
+    })
+  }
+)
+
+/**
  * Run an approved deployment request or an app management action.
  * @internal
  */
@@ -240,43 +283,8 @@ export const perform = Effect.fn("Agent.perform")(
       !plan || plan.approval !== request.approval || plan.publisher !== request.publisher ||
       (!resume && plan.expires < (yield* Clock.currentTimeMillis))
     ) return yield* new ReviewChanged({ message: "Approval expired or changed. Review again." })
-    const fs = yield* stateFiles
-    const file = plan.approval + ".json"
-    const signed = yield* readSigned(file)
-    if (signed.digest !== plan.digest || signed.publisher !== plan.publisher || signed.release.image !== plan.image) {
-      return yield* new ReviewChanged({ message: "The reviewed release changed. Review again." })
-    }
-    const path = directory(host, plan.id)
-    // A retry may own the last slots already. Recheck the live role before pulling the image.
-    if (plan.connections) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
 
-    const current = yield* active(path)
-    if (yield* fs.exists(path + "/stopped")) {
-      return yield* new HostPrecondition({
-        message: "Start the paused application first.",
-        next: "Start the application."
-      })
-    }
-    const values = yield* environment(
-      signed.release.manifest.settings ?? [],
-      yield* saved(current?.dir),
-      request.settings
-    )
-    if (!resume) yield* capacityCheck(host, plan.id, plan.connections === 0)
-    yield* fetchImage(plan.image)
-    if (!plan.update && plan.route === "managed") {
-      const rows = yield* listed(host)
-      yield* extendCertificates(host, [...rows, plan])
-    }
-    yield* deployApplication(host, {
-      ...defaults,
-      file,
-      apply: plan.approval,
-      publisher: plan.publisher,
-      update: plan.update,
-      reinstall: plan.reinstall,
-      environment: values
-    })
+    yield* applyPlan(host, plan, request.settings, resume)
     return null
   }
 )

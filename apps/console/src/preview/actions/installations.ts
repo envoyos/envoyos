@@ -139,13 +139,17 @@ export const withManaged = (
   withHost(world, (host) => ({ ...host, managed: host.managed.map((app) => app.id === id ? update(app) : app) }))
 
 /**
- * Install the catalog app `slug` with its requested grants. `Missing` when the catalog has no such app, `Conflict`
- * when it is installed already.
+ * Install the catalog app `slug` with its requested grants, recorded as the host request `action`. `Missing` when the
+ * catalog has no such app, `Conflict` when it is installed already.
  * @stability unstable
  * @category transitions
  * @since 0.0.1
  */
-export const install = (world: World, slug: string): Result.Result<Store.Change<World>, Missing | Conflict> => {
+export const install = (
+  world: World,
+  slug: string,
+  action = "apply"
+): Result.Result<Store.Change<World>, Missing | Conflict> => {
   const index = catalogApps.findIndex((app) => app.slug === slug)
   const entry = catalogApps[index]
 
@@ -174,7 +178,7 @@ export const install = (world: World, slug: string): Result.Result<Store.Change<
     catalog: catalogOf(installed.map((item) => item.slug))
   }))
 
-  return Store.change(withReceipt(hosted, "apply", "Installed " + app.name + "."), appEvent(app.id, "installed"))
+  return Store.change(withReceipt(hosted, action, "Installed " + app.name + "."), appEvent(app.id, "installed"))
 }
 
 /**

@@ -147,7 +147,7 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
         {step === 4 && (
           <p>
             Open <a className="underline" href={href("applications")}>Applications</a>{" "}
-            and review a signed release. Check the publisher, address and permissions before installing. After
+            and install an app from the catalog, or import a signed release. Check the permissions first. After
             installation, save a new recovery kit and run a backup.
           </p>
         )}

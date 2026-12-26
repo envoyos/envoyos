@@ -42,11 +42,11 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not(.access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) {
+  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not(.access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) svg {
+  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) svg {
     @apply size-4;
   }
 

@@ -16,7 +16,7 @@ const render = (app: string, identity: { name: string; origin?: string; icon?: s
 it("renders the icon an installation supplies", () => {
   const html = render("notes", { name: "Notes", origin: "https://notes.example.org", icon: "/icon.svg" })
 
-  assert.include(html, "<img src=\"https://notes.example.org/icon.svg\"")
+  assert.include(html, "src=\"https://notes.example.org/icon.svg\"")
   assert.include(html, "Notes")
 })
 

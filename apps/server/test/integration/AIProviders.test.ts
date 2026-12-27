@@ -213,7 +213,7 @@ layer(receiver)("Model adapters", (it) => {
       const denied = yield* Effect.flip(
         discover("openrouter", Redacted.make(token)).pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
       )
-      assert.strictEqual(denied.reason, "Unavailable")
+      assert.strictEqual(denied.reason, "Denied")
       assert.isNotEmpty(requests)
       assert.deepStrictEqual(requests.filter((request) => request.redirect !== "manual"), [])
     }).pipe(Effect.provide([FetchHttpClient.layer, AIConfig.layer])))

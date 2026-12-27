@@ -1,31 +1,42 @@
 /**
- * Present the same grant terms in the list, inspector and revocation dialog.
+ * How a share's terms read in the list and on its page.
  * @stability unstable
  * @since 0.0.1
  */
-import type { Format } from "@envoyos/ui/format"
-
-import { display } from "../../../lib/displayValue.ts"
 import type { Share } from "./access.ts"
 
-function scope(share: Share) {
+/**
+ * What someone who opens the share sees: the item as it was, or as it is now.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
+export function contents(share: Share) {
   if (share.resource === "drop") return "Upload only"
-  if (share.resource === "collection") return "Current collection"
+  if (share.resource === "collection") return "Everything in it, now and later"
 
-  return share.live ? "Live" : "Fixed revision"
+  return share.live ? "The latest version" : "The version you shared"
 }
 
-function recipient(share: Share) {
-  if (share.audience === "guest") return "Guest " + share.guest
-  if (share.audience === "public") return share.indexed ? "Public and indexed" : "Public"
+/**
+ * Who can open the share.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
+export function recipient(share: Share) {
+  if (share.audience === "guest") return "One member"
+  if (share.audience === "public") return share.indexed ? "Everyone, and search engines" : "Everyone"
 
   return share.passphraseRequired ? "Link with passphrase" : "Anyone with the link"
 }
 
 /**
- * The scope, actions and recipient of a share, worded the same everywhere it shows.
- * @internal
+ * How often the share was opened, out of its limit when it has one.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
  */
-export function shareTerms(share: Share, format: Format) {
-  return { scope: scope(share), access: display("actions", share.actions, format), recipient: recipient(share) }
+export function visits(share: Share) {
+  return share.limit === null ? String(share.uses) : `${share.uses} of ${share.limit}`
 }

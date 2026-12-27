@@ -183,11 +183,13 @@ export function RecordLayouts<Row extends DisplayRecord>(
                       </TableCell>
                       {properties.map((column) => (
                         <TableCell label={column.label} className="text-fg-muted" key={column.id}>
-                          <Property row={row} column={column} />
+                          <div className="flex min-w-0 items-center">
+                            <Property row={row} column={column} />
+                          </div>
                         </TableCell>
                       ))}
                       {actions && (
-                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)]">
+                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)] @max-lg/table:justify-end! @max-lg/table:shadow-none">
                           {actions(row)}
                         </TableCell>
                       )}

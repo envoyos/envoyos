@@ -1,8 +1,10 @@
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { type CurrentTransaction, Database } from "@envoyos/database/Database"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
 import type { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
-import { events, families, vault } from "@envoyos/identity/Schema"
+import { events, families, sessions, vault } from "@envoyos/identity/Schema"
+import { endSession, recordUse } from "@envoyos/identity/SessionActivity"
 import { DeviceId, OwnerId, ShareId } from "@envoyos/sdk/Identifiers"
 import { shares } from "@envoyos/sharing/Schema"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -151,6 +153,29 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
         })
       )
   )
+
+  it.effect("marks the browser that asks, names it once it is used and signs another one out", () =>
+    seeded(({ call, owner, expected }) =>
+      Effect.gen(function*() {
+        const [here, other] = [expected[50]!, expected[0]!]
+        yield* call.tx.insert(sessions).values({
+          digest: sha256Base64Url("token"),
+          family: here,
+          host: "os.localhost",
+          app: "system"
+        })
+
+        yield* recordUse("token", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19.0 Safari/604.1").pipe(
+          asRequest(call)
+        )
+        yield* endSession(owner, other).pipe(asRequest(call))
+        yield* endSession(owner, other).pipe(asRequest(call), expectFailure({ _tag: "Missing" }))
+        const { items } = yield* accessSessions(undefined, "token").pipe(asRequest(call))
+
+        assert.include(items[0], { id: here, browser: "Safari on iPhone", current: true, lastUse: call.now })
+        assert.isFalse(items.slice(1).some((item) => item.current || item.id === other))
+      })
+    ))
 
   it.effect("lists a share with its public terms and no private fields", () =>
     seeded(({ call, expected }) =>

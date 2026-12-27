@@ -11,6 +11,8 @@ import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
 import { audit, RequestContext } from "@envoyos/identity/Contract"
+import { endSession } from "@envoyos/identity/SessionActivity"
+import { appCookie } from "@envoyos/identity/Sessions"
 import { inbox } from "@envoyos/notifications/Schema"
 import { Missing } from "@envoyos/sdk/Errors"
 import { revokeShare } from "@envoyos/sharing/shares/Issue"
@@ -211,6 +213,8 @@ export function dashboardRoutes(config: ServerConfig) {
             // The owner is already authenticated, so a refusal from these lookups means the record is not theirs.
             if (payload.action === "revoke") {
               yield* deviceAccess("revoke", params).pipe(Effect.catchTag("Unauthorized", () => new Missing()))
+            } else if (payload.action === "signOut") {
+              yield* endSession(id, params.id)
             } else if (payload.action === "reset") {
               // Only a demo invitation keeps records, so production's empty store answers `Missing`.
               yield* (yield* DemoRecords).reset(params)
@@ -238,7 +242,8 @@ export function dashboardRoutes(config: ServerConfig) {
             return params
           })
         ).pipe(failure),
-      accessSessions: ({ query }) => transact(apps, accessSessions(query.before)).pipe(failure),
+      accessSessions: ({ query, request }) =>
+        transact(apps, accessSessions(query.before, request.cookies[appCookie("system")])).pipe(failure),
       accessDevices: ({ query }) => transact(apps, accessDevices(query.before)).pipe(failure),
       accessGuests: ({ query }) => transact(apps, accessGuests(query.before)).pipe(failure),
       accessCredentials: ({ query }) => transact(apps, accessCredentials(query.before)).pipe(failure),

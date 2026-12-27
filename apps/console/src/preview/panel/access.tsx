@@ -85,7 +85,7 @@ function Sessions({ world }: { readonly world: World }) {
         label="Session"
         records={sessions}
         id={(each) => each.id}
-        describe={(each) => (each.kind === "owner" ? "Owner" : "Guest") + " session"}
+        describe={(each) => (each.browser ?? "Unknown browser") + (each.current ? ", this device" : "")}
         value={session?.id}
         onChange={pickSession}
       />

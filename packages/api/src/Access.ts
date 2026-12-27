@@ -5,7 +5,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AccountKind } from "@envoyos/protocol/Identity"
 import { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
 import { Scope } from "@envoyos/sdk/Devices"
 import { GuestId } from "@envoyos/sdk/Identifiers"
@@ -36,13 +35,21 @@ export const AccessPage = <Row extends Schema.Top>(row: Row) =>
   Schema.Struct({ items: Schema.Array(row), next: Schema.NullOr(Uuid) })
 
 /**
- * A signed-in session family of the owner. Times use Unix milliseconds.
+ * A browser the owner is signed in with. `browser` names it, such as "Chrome on Mac", or is `null` when it did not say.
+ * `current` marks the session that made the request. Times use Unix milliseconds.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const AccessSession = Schema.Struct({ id: Uuid, kind: AccountKind, verified: time, expires: time })
+export const AccessSession = Schema.Struct({
+  id: Uuid,
+  browser: Schema.NullOr(Schema.String),
+  current: Schema.Boolean,
+  verified: time,
+  lastUse: time,
+  expires: time
+})
 
 /**
  * A paired client. `expires` is `null` until the owner approves it, and `lastUse` until it first signs a request. An

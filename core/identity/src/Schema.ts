@@ -25,7 +25,10 @@ export const families = core.table("session_families", {
   // The owner or a guest. They live in different tables, so no foreign key.
   subject: uuid().notNull(),
   kind: text({ enum: AccountKind.literals }).notNull(),
+  // The browser and device the session was last used from, such as "Chrome on Mac".
+  browser: text(),
   verified: epochMillis().notNull(),
+  used: epochMillis("used_at"),
   expires: epochMillis("expires_at").notNull()
 }, (t) => [
   // Every sign-in deletes the expired families, and a guest's revocation deletes the guest's.

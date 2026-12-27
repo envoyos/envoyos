@@ -98,8 +98,6 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
         checks={checks}
         refresh={refresh}
         offline={offline}
-        verify={planning.failure?._tag === "FreshSignInRequired" ||
-          applying.failure?._tag === "FreshSignInRequired"}
         plan={(payload, receive) => {
           void planning.submit(payload).then((exit) => {
             if (exit._tag === "Success") return receive(exit.value)

@@ -141,16 +141,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Integration approvals", (it) =
       })
     ))
 
-  it.effect("shows an owner call's request only to a freshly signed-in owner", () =>
+  it.effect("shows an owner call's request to the owner", () =>
     withProviders((receiver) =>
       Effect.gen(function*() {
         const { owner } = receiver
         const { first, source } = yield* ownerCall(receiver)
 
         assert.strictEqual((yield* Flows.inspect(owner, source)).request.binding, first.id)
-        yield* Flows.inspect({ ...owner, fresh: false }, source).pipe(
-          expectFailure({ _tag: "IntegrationError", reason: "Reauthorize" })
-        )
       })
     ))
 

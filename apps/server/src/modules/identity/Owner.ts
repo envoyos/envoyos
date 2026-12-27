@@ -1,6 +1,6 @@
 /**
  * Handlers for the owner's ceremonies on Home: replacing recovery codes and reviewing a pairing. `OwnerSession` admits
- * the owner and `FreshSignIn` guards each one, so a refusal here is never a lost session.
+ * the owner and `FreshSignIn` guards new recovery codes, so a refusal here is never a lost session.
  *
  * @stability unstable
  * @since 0.0.1
@@ -27,7 +27,17 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { transact } from "../../platform/http/Request.ts"
 import { declareOnly } from "./HomeSession.ts"
 
-const freshDeclared = declareOnly(
+const declared = declareOnly(
+  Invalid,
+  Missing,
+  Conflict,
+  PayloadTooLarge,
+  RateLimited,
+  Unavailable,
+  Forbidden,
+  Unauthorized
+)
+const codesDeclared = declareOnly(
   Invalid,
   Missing,
   Conflict,
@@ -55,9 +65,9 @@ export const ownerCeremonyRoutes = (config: ServerConfig) => {
     "identityOwner",
     (handlers) =>
       handlers.handleAll({
-        codes: () => transact(apps, replaceRecoveryCodes()).pipe(freshDeclared),
-        inspect: ({ payload }) => installed(reviewPairing(payload, false)).pipe(freshDeclared),
-        approve: ({ payload }) => installed(reviewPairing(payload, true)).pipe(freshDeclared)
+        codes: () => transact(apps, replaceRecoveryCodes()).pipe(codesDeclared),
+        inspect: ({ payload }) => installed(reviewPairing(payload, false)).pipe(declared),
+        approve: ({ payload }) => installed(reviewPairing(payload, true)).pipe(declared)
       })
   )
 

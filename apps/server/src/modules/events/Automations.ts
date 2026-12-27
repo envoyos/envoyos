@@ -13,7 +13,7 @@ import { provideRequest } from "@envoyos/identity/Contract"
 import { IntegrationError } from "@envoyos/integrations/Authority"
 import { invoke } from "@envoyos/integrations/executions/Invoke"
 import { send } from "@envoyos/notifications/Inbox"
-import { Conflict, Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { ObjectId } from "@envoyos/sdk/Identifiers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { AutomationProof, submitIn } from "@envoyos/workflows/Installed"
@@ -312,7 +312,7 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
     .where(and(eq(automations.id, run.id), eq(automations.generation, generation)))
 })
 
-const refusals = [Unauthorized, Forbidden, FreshSignInRequired, Missing, Conflict] as const
+const refusals = [Unauthorized, Forbidden, Missing, Conflict] as const
 
 // Failures that pass with time: a provider at capacity or with its worker stopped, a step that ran out of time, and a
 // database or provider outage.

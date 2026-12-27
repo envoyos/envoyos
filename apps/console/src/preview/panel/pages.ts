@@ -104,7 +104,7 @@ const hints: Partial<Record<Page, string>> = {
   overview: "Fresh install shows the setup checklist. Typical household shows every card.",
   applications: "Typical household lists Tide and four workers. Heavy lists 30.",
   machines: "Typical household has one online and one offline machine. Platform pairs, drains and revokes them.",
-  settings: "Platform moves the domain through each stage and arms the fresh sign-in failure.",
+  settings: "Platform moves the domain through each stage. The stale owner session asks you to confirm.",
   notifications:
     "Add email opens the address and code steps. Settings sets the Telegram link and makes verification codes wrong.",
   updates: "Platform sets the release and arms the update failure. Typical household has a Drive update waiting.",

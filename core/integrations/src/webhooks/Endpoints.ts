@@ -10,7 +10,7 @@ import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { type ReplayAction, SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
-import { Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -45,7 +45,6 @@ export const create = Effect.fn("Webhooks.create")(function*(request: typeof Web
   const tx = yield* CurrentTransaction
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(WebhookRegistration)(request) || new Set(request.events).size !== request.events.length) {
     return yield* new WebhookError({ reason: "Invalid" })
   }
@@ -113,7 +112,6 @@ export const change = Effect.fn("Webhooks.change")(
     const tx = yield* CurrentTransaction
 
     if (actor?.kind !== "owner") return yield* new Forbidden()
-    if (!actor.fresh) return yield* new FreshSignInRequired()
 
     const [endpoint] = yield* tx.select().from(endpoints).where(
       and(eq(endpoints.id, id), eq(endpoints.owner, actor.id))
@@ -233,7 +231,6 @@ export const replay = Effect.fn("Webhooks.replay")(function*(id: string, action:
   const { apps, now } = yield* RequestContext
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const [row] = yield* tx.select({
     state: deliveries.state,

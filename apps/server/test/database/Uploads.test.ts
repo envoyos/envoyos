@@ -639,14 +639,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         })
         const [current] = yield* inspect
         assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
-        const resize = (limit: number, previous: number, fresh = true) =>
-          db.transaction((tx) =>
-            changeQuota({ app, previous, limit }).pipe(
-              asRequest({ ...operator, tx, actor: { ...operator.actor, fresh } })
-            )
-          )
+        const resize = (limit: number, previous: number) =>
+          db.transaction((tx) => changeQuota({ app, previous, limit }).pipe(asRequest({ ...operator, tx })))
         yield* resize(1, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
-        yield* resize(20, body.length, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
         assert.strictEqual((yield* resize(10, body.length)).limit, 10)
         yield* resize(20, body.length).pipe(expectFailure({ _tag: "QuotaConflict" }))
         assert.strictEqual((yield* inspect)[0].storage.limit, 10)

@@ -31,6 +31,9 @@ const buckets: ReadonlyMap<string, { readonly bucket: string; readonly limit: nu
     ["password", anonymous("login")],
     ["finish", anonymous("login")],
     ["codes", signedIn("login")],
+    // A confirmation checks the same password and passkeys as a sign-in, so it shares that budget.
+    ["confirm-begin", anonymous("login")],
+    ["confirm", anonymous("login")],
     ["pair", anonymous("pairing")],
     ["poll", anonymous("poll")],
     ["inspect", signedIn("pairing")],

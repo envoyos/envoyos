@@ -1,5 +1,5 @@
 /**
- * Installation-bound account requests. Only a fresh owner can consume one.
+ * Installation-bound account requests. Only the owner can consume one.
  * @stability unstable
  * @since 0.0.1
  */
@@ -11,7 +11,7 @@ import { InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { fresh, type Principal, reject } from "./Authority.ts"
+import { type Principal, reject } from "./Authority.ts"
 import { registered } from "./providers/Operations.ts"
 import { setups } from "./Schema.ts"
 
@@ -106,14 +106,13 @@ export const requestSetup = Effect.fn("Setup.request")(
 )
 
 /**
- * Denies a pending setup request. Only a freshly verified owner can deny one.
+ * Denies a pending setup request. Only the owner can deny one.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const denySetup = Effect.fn("Setup.deny")(function*(principal: Principal, id: string) {
-  yield* fresh(principal)
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const [row] = yield* tx.update(setups).set({ state: "denied" }).where(

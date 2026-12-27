@@ -20,7 +20,7 @@ import {
   AccessShare
 } from "./Access.ts"
 import { operationErrors, Uuid } from "./Contract.ts"
-import { FreshSignIn, HomeOrigin, OwnerSession } from "./Security.ts"
+import { HomeOrigin, OwnerSession } from "./Security.ts"
 
 /**
  * An owner change to a share or guest access, checked against the current revision where it narrows access.
@@ -171,13 +171,13 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
       revision: Uuid
     }),
     success: Schema.Struct({ ok: Schema.Boolean })
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Move file storage to another destination"),
+  }).annotate(OpenApi.Summary, "Move file storage to another destination"),
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {
     params: { id: Uuid },
     error: operationErrors,
     payload: AccessChange,
     success: Schema.Struct({ id: Uuid })
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change a share or guest access"),
+  }).annotate(OpenApi.Summary, "Change a share or guest access"),
   HttpApiEndpoint.get("accessSessions", "/system/access/sessions", {
     query: accessCursor,
     success: AccessPage(AccessSession),

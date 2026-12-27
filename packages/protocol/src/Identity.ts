@@ -111,6 +111,18 @@ export const PasswordRequest = Schema.Struct({
 })
 
 /**
+ * Confirms the signed-in owner with the current password, or with a passkey's response to a challenge.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Confirmation = Schema.Union([
+  Schema.Struct({ password: PasswordRequest.fields.password }),
+  Schema.Struct({ challenge: Finish.fields.challenge, credential: Finish.fields.credential })
+])
+
+/**
  * The account a ceremony signed in or enrolled. `codes` are new recovery codes, shown once.
  *
  * @stability unstable

@@ -25,7 +25,6 @@ const conflicts: Record<string, string> = {
 const codes: Record<string, string> = {
   Invalid: "Core refused the request as invalid.",
   Forbidden: "Only the owner on this host may change apps.",
-  FreshSignInRequired: "Sign in again in Console, then retry.",
   Missing: "Complete the owner setup in Console first.",
   Unauthorized: "The deployment token no longer matches. Review a new plan.",
   Conflict: "The app changed or is busy. Review a new plan.",

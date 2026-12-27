@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { links } from "@envoyos/api/Links"
-import { SessionActor } from "@envoyos/api/Security"
 import { publicSearch, systemSettings, workspaceGroup, workspaceSearch } from "@envoyos/api/Settings"
 import { workspaceMaintenance } from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
@@ -14,7 +13,7 @@ import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import type { Application } from "@envoyos/protocol/Application"
-import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { parse } from "@envoyos/sdk/Resource"
 import { search } from "@envoyos/search/Documents"
 import { activate, add, coverage, retry } from "@envoyos/search/Models"
@@ -270,19 +269,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
     (handlers) =>
       handlers.handleAll({
         installation: () => installationStatus.pipe(declared),
-        requestChange: Effect.fnUntraced(
-          function*({ payload }) {
-            const { fresh } = yield* SessionActor
-
-            // Check and cancel never move the running release, so a stolen session gains nothing from them.
-            if (!fresh && payload.action !== "check" && payload.action !== "cancel") {
-              return yield* new FreshSignInRequired()
-            }
-
-            return yield* requestInstallationChange(payload)
-          },
-          declared
-        ),
+        requestChange: ({ payload }) => requestInstallationChange(payload).pipe(declared),
         infrastructure: () => infrastructure.pipe(declared),
         workloads: () => owner(workloads()).pipe(declared),
         capability: ({ payload }) => owner(changeCapability(payload)).pipe(declared),

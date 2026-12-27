@@ -242,7 +242,7 @@ it.effect("signs in through the real account atoms with the scenario's passkey a
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
   ))
 
-it.effect("turns push on for this device through the real atoms, after the owner verifies again, and off", () =>
+it.effect("turns push on for this device through the real atoms, and off", () =>
   Effect.gen(function*() {
     const registry = AtomRegistry.make()
     yield* install(registry)
@@ -260,11 +260,8 @@ it.effect("turns push on for this device through the real atoms, after the owner
     }
     const state = () => AtomRegistry.getResult(registry, devicePushAtom, { suspendOnWaiting: true })
 
-    yield* Store.configure((current) => ({ ...current, session: "ownerStale" }))
-    assert.strictEqual((yield* Effect.flip(write(enablePushAtom)))._tag, "FreshSignInRequired")
     assert.deepStrictEqual(yield* state(), { _tag: "Off" })
 
-    yield* Store.configure((current) => ({ ...current, session: "owner" }))
     yield* write(enablePushAtom)
     const on = yield* state()
 

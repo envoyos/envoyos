@@ -17,14 +17,14 @@ export const passkey = (subject: string) => {
   ])
   let counter = 0
 
-  const assert = (challenge: string, origin: string) => {
+  const assert = (challenge: string, origin: string, rpId = new URL(origin).hostname) => {
     counter++
     const count = Buffer.alloc(4)
     count.writeUInt32BE(counter)
 
     // User present and user verified.
     const flags = Buffer.from([0x05])
-    const authenticatorData = Buffer.concat([Buffer.from(sha256Hex(new URL(origin).hostname), "hex"), flags, count])
+    const authenticatorData = Buffer.concat([Buffer.from(sha256Hex(rpId), "hex"), flags, count])
     const clientDataJSON = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin }))
     const signed = Buffer.concat([authenticatorData, Buffer.from(sha256Hex(clientDataJSON), "hex")])
 

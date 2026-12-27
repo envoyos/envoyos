@@ -8,7 +8,7 @@ import * as Integrations from "@envoyos/protocol/Integrations"
 import { ImportApi } from "@envoyos/protocol/OpenApi"
 import { ApiSignIn, Discovery, ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Preview, Receipt, Setup } from "@envoyos/sdk/Connections"
-import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { BindingId, ReceiptId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -26,7 +26,7 @@ const params = { id: Uuid }
 
 const query = { q: Schema.optionalKey(Schema.String) }
 
-const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
+const error = [...operationErrors, Reauthorize, Malformed]
 
 const revision = Schema.Int.check(Schema.isGreaterThan(0))
 

@@ -34,7 +34,7 @@ import type { SqlError } from "effect/sql/SqlError"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { context } from "../../platform/http/Request.ts"
 import { dropCookie, grantCookie } from "../storage/Access.ts"
-import { declareOnly, setCookie, setHeader } from "./HomeSession.ts"
+import { declareOnly, renewCookie, setCookie, setHeader } from "./HomeSession.ts"
 import { sharedResource } from "./SharedResources.ts"
 
 const declared = declareOnly(Invalid, Missing, Conflict, PayloadTooLarge, RateLimited, Unavailable, Forbidden)
@@ -67,6 +67,7 @@ const shareTransaction = Effect.fnUntraced(function*<A, E, R>(
     Effect.gen(function*() {
       const inRequest = yield* context(tx, request, apps)
       const session = yield* inRequest(resolve(request.cookies[appCookie("share")], "share", request.headers.host))
+      yield* renewCookie(appCookie("share"), session?.actor)
 
       return yield* inRequest(
         Effect.gen(function*() {

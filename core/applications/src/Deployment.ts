@@ -8,7 +8,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, type Transaction } from "@envoyos/database/Database"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Link } from "@envoyos/protocol/Agent"
-import { Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { applicationId, displayName, InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
@@ -212,7 +212,7 @@ const idle: Work = { busy: false, wakeAt: null }
 
 /**
  * Runs one local operator command in the current transaction: list, plan, apply, enroll, progress, activate, fail,
- * health, lock, purge, disable, enable, remove or doctor. Only a freshly signed-in owner on the local origin may call
+ * health, lock, purge, disable, enable, remove or doctor. Only the owner on the local origin may call
  * it. The callbacks report removal cleanup, purge an app's data in other packages and read pending work, which other
  * packages own. `purge` receives the installation id and manifest id.
  * @stability unstable
@@ -231,7 +231,6 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   const request = yield* RequestContext
 
   if (request.origin !== "local" || actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
     Effect.catch(() => Effect.fail(new Invalid()))

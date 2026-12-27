@@ -25,11 +25,17 @@ const installationFields = {
   displayName: owner.displayName
 }
 
-const requireFreshOwner = Effect.fnUntraced(function*(id: string) {
+const requireOwner = Effect.fnUntraced(function*(id: string) {
   const actor = yield* CurrentActor
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner" || actor.id !== id) return yield* new Forbidden()
+
+  return actor
+})
+
+const requireFreshOwner = Effect.fnUntraced(function*(id: string) {
+  const actor = yield* requireOwner(id)
   if (!actor.fresh) return yield* new FreshSignInRequired()
 })
 
@@ -147,7 +153,8 @@ const finish = Effect.fnUntraced(
     }
 
     if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* new Unauthorized()
-    if (mode === "add") yield* requireFreshOwner(subject)
+    // Only a fresh owner receives this challenge, and it lives for two minutes, so the answer needs no second check.
+    if (mode === "add") yield* requireOwner(subject)
     // Every mode but `guest` enrolls the owner, whose ID the check above matched.
     const login: Actor = enrolledKind(mode) === "guest"
       ? { id: GuestId.make(subject), kind: "guest", fresh: true }

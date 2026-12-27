@@ -11,7 +11,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors as error } from "./Contract.ts"
-import { FreshSignIn, OwnerSession, WorkerBearer } from "./Security.ts"
+import { OwnerSession, WorkerBearer } from "./Security.ts"
 
 const params = { id: DeviceId }
 
@@ -92,7 +92,7 @@ export const Status = Schema.Struct({ id: DeviceId, capacity: Schema.Int, draini
 export const Ack = Schema.Struct({ run: RunId })
 
 /**
- * Owner controls for paired worker machines. Changing, draining or revoking a machine requires a fresh sign-in.
+ * Owner controls for paired worker machines.
  *
  * @stability unstable
  * @category groups
@@ -113,19 +113,19 @@ export const machines = HttpApiGroup.make("machines").add(
     payload: Schema.Struct({ capabilities, capacity }),
     error,
     success: result
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Set a machine's capabilities and capacity"),
+  }).annotate(OpenApi.Summary, "Set a machine's capabilities and capacity"),
   HttpApiEndpoint.post("drain", "/system/machines/:id/drain", {
     params,
     payload: Schema.Struct({ draining: Schema.Boolean }),
     error,
     success: result
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Drain a machine or return it to service"),
+  }).annotate(OpenApi.Summary, "Drain a machine or return it to service"),
   HttpApiEndpoint.post("revoke", "/system/machines/:id/revoke", {
     params,
     payload: Schema.Struct({}),
     error,
     success: result
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Revoke a machine's worker credential")
+  }).annotate(OpenApi.Summary, "Revoke a machine's worker credential")
 ).middleware(OwnerSession).annotate(OpenApi.Description, "Send the __Host-system session cookie, and x-csrf on POST.")
 
 /**

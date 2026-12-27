@@ -208,7 +208,7 @@ const authorize = Effect.fnUntraced(
     if (request._tag === "Authorize") {
       if (!("verified" in session)) return yield* new Unauthorized()
 
-      // A decision never outlives 15 s, the guest grant, the session or the five-minute fresh window.
+      // A decision never outlives 15 s, the guest grant, the session or the recent sign-in window.
       const ttl = Math.min(
         15000,
         session.expires - now,

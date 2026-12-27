@@ -13,7 +13,7 @@ import { and, eq, gt, lt } from "drizzle-orm"
 import { ByteSize, Clock, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
 
-import { fresh, IntegrationError, type Principal, reject } from "../Authority.ts"
+import { IntegrationError, type Principal, reject } from "../Authority.ts"
 import { retryAfterSeconds, tokenFailure } from "../Failures.ts"
 import { IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { authorizations, connections } from "../Schema.ts"
@@ -178,8 +178,6 @@ const exchange = Effect.fnUntraced(function*(provider: Provider, grant: Record<s
  */
 export const start = Effect.fn("OAuth.authorize")(
   function*(principal: Principal, callback: string, request: typeof Authorize.Type) {
-    yield* fresh(principal)
-
     const db = yield* Database
     const provider = request.provider ?? "google"
     const scopes = new Set<string>()
@@ -263,7 +261,7 @@ export const start = Effect.fn("OAuth.authorize")(
 
 /**
  * Consumes state before the network call so a failed exchange cannot replay the callback. The stored flow names the
- * owner, so the callback needs no session: the owner verified recently when the flow started, and the one-use state
+ * owner, so the callback needs no session: the owner was signed in when the flow started, and the one-use state
  * expires after five minutes.
  *
  * @stability unstable

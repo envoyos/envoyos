@@ -11,9 +11,18 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { CurrentActor } from "@envoyos/identity/Contract"
-import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
+import {
+  appCookie,
+  beginFlow,
+  cookieAge,
+  exchange,
+  familyCookie,
+  issueCode,
+  proof,
+  resolve
+} from "@envoyos/identity/Sessions"
 import { Conflict, Forbidden, Unauthorized } from "@envoyos/sdk/Errors"
-import { type Duration, Effect } from "effect"
+import { type Duration, Effect, identity } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -128,7 +137,8 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
     if (url.pathname === "/auth/authorize" && base === home) {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* new Unauthorized()
       const session = yield* inRequest(resolve(request.cookies[familyCookie]))
-      if (!session) return HttpServerResponse.redirect(home + "/auth?continue=" + state)
+      const token = request.cookies[familyCookie]
+      if (!session || !token) return HttpServerResponse.redirect(home + "/auth?continue=" + state)
       const flow = yield* inRequest(issueCode(state, session.id))
       if (flow.app.startsWith("installed:")) {
         const installation = yield* inRequest(active(flow.app.split(":")[1]))
@@ -142,7 +152,8 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       }
 
       return HttpServerResponse.redirect(flow.location).pipe(
-        HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
+        HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" }),
+        session.actor.kind === "owner" ? cookie(familyCookie, token, cookieAge("owner")) : identity
       )
     }
     const share = base === shareOrigin
@@ -194,7 +205,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
         : base + "/docs"
       const response = HttpServerResponse.redirect(destination).pipe(
         cookie(key, "", "0 seconds"),
-        cookie(appCookie(app), token)
+        cookie(appCookie(app), token, cookieAge(actor.kind))
       )
       return share || request.cookies[deviceCookie]
         ? response

@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import type { Actor } from "@envoyos/identity/Contract"
 import { CurrentActor } from "@envoyos/identity/Contract"
-import { familyCookie, resolve } from "@envoyos/identity/Sessions"
+import { cookieAge, familyCookie, resolve } from "@envoyos/identity/Sessions"
 import type { PayloadTooLarge } from "@envoyos/sdk/Errors"
 import { type Duration, Effect } from "effect"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -60,6 +61,21 @@ export const homeTransaction = Effect.fnUntraced(
  */
 export const setCookie = (name: string, value: string, age?: Duration.Input) =>
   HttpEffect.appendPreResponseHandler((_, response) => Effect.succeed(cookie(name, value, age)(response)))
+
+/**
+ * Sends the owner's session cookie again with a full age, so a host the owner keeps using never loses it. A guest's
+ * session ends at a fixed time, so its cookie keeps the age it was set with.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const renewCookie = Effect.fnUntraced(function*(name: string, actor: Actor | undefined) {
+  const { cookies } = yield* HttpServerRequest.HttpServerRequest
+  const token = cookies[name]
+
+  if (token && actor?.kind === "owner") yield* setCookie(name, token, cookieAge(actor.kind))
+})
 
 /**
  * Sets a header on the response the endpoint sends, including an error response.

@@ -15,7 +15,7 @@ import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { owned, summary } from "../Access.ts"
-import { authority, fresh, type Principal, reject } from "../Authority.ts"
+import { authority, type Principal, reject } from "../Authority.ts"
 import { identify } from "../providers/Operations.ts"
 import { adapters } from "../providers/Registry.ts"
 import { bindings, connections, targets } from "../Schema.ts"
@@ -44,8 +44,6 @@ export const save = Effect.fnUntraced(function*(
   reconnect?: string | null,
   revision?: number | null
 ) {
-  yield* fresh(principal)
-
   const db = yield* Database
   const service = yield* Credentials
 

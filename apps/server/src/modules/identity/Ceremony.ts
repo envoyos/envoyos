@@ -14,7 +14,7 @@ import { type Actor, audit } from "@envoyos/identity/Contract"
 import { beginCeremony, finishCeremony, spendChallenge } from "@envoyos/identity/passkeys/index"
 import { applyPassword, PasswordBusy, provePassword } from "@envoyos/identity/passkeys/Password"
 import { families, flows, vault } from "@envoyos/identity/Schema"
-import { familyCookie, login, resolve } from "@envoyos/identity/Sessions"
+import { cookieAge, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
 import { verifyInvite } from "@envoyos/notifications/Invitations"
 import { Challenge, type Enrollment } from "@envoyos/protocol/Identity"
 import {
@@ -39,7 +39,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { transact } from "../../platform/http/Request.ts"
 import { domainAccess } from "../system/DomainAccess.ts"
 import { DemoRecords } from "./DemoRecords.ts"
-import { declareOnly, type HomeSession, homeTransaction, setCookie, setHeader } from "./HomeSession.ts"
+import { declareOnly, type HomeSession, homeTransaction, renewCookie, setCookie, setHeader } from "./HomeSession.ts"
 import { decodePortrait, savePortrait } from "./PublicProfile.ts"
 
 // The gate adds `Forbidden`. A refused ceremony or proof answers `Unauthorized`: no credential was valid.
@@ -53,7 +53,7 @@ const declared = declareOnly(
   Forbidden,
   Unauthorized
 )
-const passwordDeclared = declareOnly(
+const freshDeclared = declareOnly(
   Invalid,
   Missing,
   Conflict,
@@ -65,8 +65,12 @@ const passwordDeclared = declareOnly(
   FreshSignInRequired
 )
 
-// The hasher answers busy before it checks the password, so the caller retries and no denial is recorded.
-const hasherBusy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+/**
+ * The hasher answers busy before it checks the password, so the caller retries and no denial is recorded.
+ *
+ * @internal
+ */
+export const hasherBusy = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.catchIf(
     effect,
     (error): error is Extract<E, PasswordBusy> => error instanceof PasswordBusy,
@@ -119,7 +123,8 @@ const complete = Effect.fnUntraced(function*(
   }
 
   const request = yield* HttpServerRequest.HttpServerRequest
-  yield* setCookie(familyCookie, yield* login(signedIn, session ? request.cookies[familyCookie] : undefined))
+  const token = yield* login(signedIn, session ? request.cookies[familyCookie] : undefined)
+  yield* setCookie(familyCookie, token, cookieAge(signedIn.kind))
 
   return enrollment(signIn.result)
 })
@@ -148,7 +153,7 @@ export const ceremonyRoutes = (config: ServerConfig) => {
               // WebAuthn options leave unset fields `undefined`, which JSON drops and `Schema.Json` rejects. The server
               // built these options, so options that do not decode are a defect.
               return yield* Schema.decodeUnknownEffect(Challenge)(JSON.parse(JSON.stringify(result))).pipe(Effect.orDie)
-            })).pipe(declared),
+            })).pipe(freshDeclared),
         finish: ({ payload }) =>
           // The challenge is spent in its own transaction, so a response that fails verification cannot retry it.
           homeTransaction(apps, () => withInstalled(spendChallenge(payload))).pipe(
@@ -191,8 +196,13 @@ export const ceremonyRoutes = (config: ServerConfig) => {
               }))
           },
           hasherBusy,
-          passwordDeclared
+          freshDeclared
         ),
+        renew: () =>
+          homeTransaction(apps, (session) => renewCookie(familyCookie, session?.actor)).pipe(
+            Effect.as({ ok: true } as const),
+            declared
+          ),
         "verify-invite": ({ payload }) =>
           homeTransaction(apps, () => withInstalled(verifyInvite(payload))).pipe(
             // The code goes out after the challenge commits.

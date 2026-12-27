@@ -26,7 +26,7 @@ export const setupModes = ["browser", "protected", "recovery"] as const
  * @category constants
  * @since 0.0.1
  */
-export const challengeModes = ["recover", "add", "login", "guest"] as const
+export const challengeModes = ["recover", "add", "login", "guest", "confirm"] as const
 
 /**
  * The installation's single owner and pending bootstrap proof.

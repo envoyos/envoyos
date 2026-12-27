@@ -13,7 +13,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { owned, read } from "../Access.ts"
-import { authority, fresh, type Principal, reject } from "../Authority.ts"
+import { authority, type Principal, reject } from "../Authority.ts"
 import * as ApiClients from "../providers/ApiClients.ts"
 import * as OAuth from "../providers/OAuth.ts"
 import { bindings, connections } from "../Schema.ts"
@@ -27,8 +27,6 @@ import { list } from "./Metadata.ts"
  * @since 0.0.1
  */
 export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: Principal, id: string) {
-  yield* fresh(principal)
-
   const db = yield* Database
   const change = yield* db.transaction((tx) => Effect.gen(function*() {
     const [row] = yield* tx.select().from(connections).where(owned(principal.owner, id)).for("update")

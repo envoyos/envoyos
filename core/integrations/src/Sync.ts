@@ -15,7 +15,7 @@ import { and, eq, inArray, lte, min, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { authority, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { invoke } from "./executions/Invoke.ts"
 import { authorized, background, permittedInput } from "./Policy.ts"
@@ -38,8 +38,6 @@ const checkpoint = Schema.fromJsonString(
  */
 export const create = Effect.fn("Sync.create")(
   function*(principal: Principal, app: string, request: typeof Schedule.Type) {
-    yield* fresh(principal)
-
     const db = yield* Database
     const credentials = yield* Credentials
 
@@ -141,8 +139,6 @@ export const list = Effect.fn("Sync.list")(function*(owner: OwnerId) {
  */
 export const change = Effect.fn("Sync.change")(
   function*(principal: Principal, id: string, action: "refresh" | "pause") {
-    yield* fresh(principal)
-
     const db = yield* Database
 
     return yield* db.transaction((tx) => Effect.gen(function*() {

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { CurrentTransaction } from "@envoyos/database/Database"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, Reauthorize, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, eq, ne, sql } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -76,7 +76,7 @@ const opened = (stored: string) => Redacted.make(stored.slice(clear.length))
 const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   const { current, has, seal, open, sealValue, openValue, fingerprint } = yield* keyRing(source)
 
-  const save = Effect.fn("Credentials.store")(
+  const store = Effect.fn("Credentials.store")(
     function*(service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
       const tx = yield* CurrentTransaction
       const actor = yield* CurrentActor
@@ -94,16 +94,6 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     }
   )
 
-  const store = Effect.fnUntraced(
-    function*(service: VaultService, purpose: string, value: Redacted.Redacted<string>) {
-      const actor = yield* CurrentActor
-
-      if (actor?.kind === "owner" && !actor.fresh) return yield* new FreshSignInRequired()
-
-      return yield* save(service, purpose, value)
-    }
-  )
-
   const storeManaged = Effect.fnUntraced(function*(
     service: Extract<VaultService, "agent" | "approval" | "program">,
     purpose: string,
@@ -113,7 +103,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       return yield* new Invalid({ field: "service" })
     }
 
-    return yield* save(service, purpose, value)
+    return yield* store(service, purpose, value)
   })
 
   const use = Effect.fn("Credentials.use")(
@@ -151,7 +141,6 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
     if (!actor) return yield* new Unauthorized()
     if (actor.kind !== "owner") return yield* new Forbidden()
-    if (!actor.fresh) return yield* new FreshSignInRequired()
 
     const [row] = yield* tx.select().from(vault).where(
       and(eq(vault.owner, actor.id), ne(vault.version, current))

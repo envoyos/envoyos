@@ -120,18 +120,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Integration syncs", (it) => {
       })
     ))
 
-  it.effect("requires a fresh sign-in to pause a sync", () =>
-    withProviders((receiver) =>
-      Effect.gen(function*() {
-        const { missingSync } = yield* calendarAccount(receiver)
-        const sync = yield* missingSync
-
-        yield* Sync.change({ ...receiver.owner, fresh: false }, sync.id, "pause").pipe(
-          expectFailure({ _tag: "FreshSignInRequired" })
-        )
-      })
-    ))
-
   // A refresh out of a pause wakes the sync task at once. The task's own pass plans its next due time instead.
   it.effect("wakes the sync task when a sync refreshes but not when it pauses or runs", () =>
     withProviders((receiver) =>

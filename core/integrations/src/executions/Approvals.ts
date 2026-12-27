@@ -12,7 +12,7 @@ import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { authority, fresh, type Principal, reject } from "../Authority.ts"
+import { authority, type Principal, reject } from "../Authority.ts"
 import { resolve } from "../Bindings.ts"
 import { approvalWindow, stored } from "../Review.ts"
 import { executions } from "../Schema.ts"
@@ -28,7 +28,6 @@ import { invoke } from "./Invoke.ts"
 export const decide = Effect.fn("Integrations.decide")(
   function*(principal: Principal, id: string, request: typeof Decision.Type) {
     if (!Schema.is(ReceiptId)(id)) return yield* reject("Denied")
-    yield* fresh(principal)
 
     const db = yield* Database
 

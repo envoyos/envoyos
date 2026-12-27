@@ -1,4 +1,5 @@
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
@@ -8,13 +9,15 @@ import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { applyPassword, passwordSlots, provePassword } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
-import { events, families } from "@envoyos/identity/Schema"
+import { events, families, sessions } from "@envoyos/identity/Schema"
+import { appCookie, familyCookie, proof } from "@envoyos/identity/Sessions"
 import { GuestId } from "@envoyos/sdk/Identifiers"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { and, eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer, Redacted, Schema, Semaphore } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { limits } from "../../src/platform/ratelimit/Schema.ts"
 import { passkey } from "../fixtures/Assertions.ts"
 import { enrollment } from "../fixtures/Attestations.ts"
 import { asRequest } from "../fixtures/Request.ts"
@@ -24,6 +27,7 @@ import { identityEndpoints } from "./IdentityEndpoints.ts"
 const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Struct({ challenge: Schema.String }) }))
 const issued = Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.String }))
 const origin = "https://os.localhost"
+const consoleOrigin = "https://console.os.localhost"
 
 // The runtime never deletes the owner row, so the migrator clears it before each case that starts a fresh setup.
 const clearOwner = Effect.gen(function*() {
@@ -267,6 +271,66 @@ layer(Postgres.layer, { timeout: "90 seconds", excludeTestServices: true })("Ide
         const owner = { mode: "login", username: "casey", password }
         assert.strictEqual((yield* post("password", { ...owner, expect: "guest" })).status, 401)
         assert.strictEqual((yield* post("password", { ...owner, expect: "owner" })).status, 200)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("confirms the signed-in owner in place, on Home and from Console, within the sign-in limit", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const post = yield* identityEndpoints()
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const password = yield* enrollOwner(post)
+        const signedIn = yield* post("password", { mode: "login", username: "casey", password })
+        const cookie = signedIn.headers["set-cookie"]?.split(";")[0] ?? ""
+        const token = cookie.slice(familyCookie.length + 1)
+        const session = eq(families.digest, sha256Base64Url(token))
+        const age = db.update(families).set({ verified: 0 }).where(session)
+        const codes = Effect.map(post("codes", {}, cookie), (response) => response.status)
+
+        yield* age
+        assert.strictEqual(yield* codes, 403)
+
+        const wrong = yield* post("confirm", { password: opaqueToken() }, cookie)
+        assert.strictEqual(wrong.status, 400)
+        assert.deepStrictEqual(yield* wrong.json, { _tag: "Invalid", field: "password" })
+        assert.strictEqual(yield* codes, 403)
+        assert.strictEqual((yield* post("confirm", { password })).status, 401)
+
+        assert.strictEqual((yield* post("confirm", { password }, cookie)).status, 200)
+        assert.strictEqual(yield* codes, 200)
+
+        // Console holds its own cookie on the API host, and asks for a passkey of the Home host as a related origin.
+        const [family] = yield* db.select().from(families).where(session)
+        const key = passkey(family.subject)
+        const system = opaqueToken()
+        const host = "api." + new URL(origin).host
+        yield* db.insert(credentials).values(key.row)
+        yield* db.insert(sessions).values({
+          host,
+          app: "system",
+          digest: sha256Base64Url(system),
+          family: family.id
+        })
+        const fromConsole = (path: string, body: object) =>
+          post("/system/" + path, body, appCookie("system") + "=" + system, host, {
+            origin: consoleOrigin,
+            "x-csrf": proof(system, "system")
+          })
+
+        yield* age
+        const begun = yield* fromConsole("confirm/begin", {}).pipe(Effect.flatMap((response) => response.json))
+        const { challenge } = yield* issued(begun)
+        const answer = key.assert(challenge, consoleOrigin, new URL(origin).hostname)
+        assert.strictEqual((yield* fromConsole("confirm", answer)).status, 200)
+        assert.strictEqual(yield* codes, 200)
+        assert.strictEqual((yield* fromConsole("confirm", answer)).status, 400)
+
+        yield* db.update(limits).set({ used: 30 }).where(eq(limits.bucket, "login:unknown"))
+        const held = [yield* post("confirm", { password }, cookie), yield* fromConsole("confirm", { password })]
+        yield* db.delete(limits)
+        assert.deepStrictEqual(held.map((response) => response.status), [429, 429])
       }).pipe(Effect.provide(runtime))
     }))
 })

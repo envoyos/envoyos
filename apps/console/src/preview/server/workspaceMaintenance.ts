@@ -16,7 +16,6 @@ import { activateModel, addModel, changeRetention, rebuildSearch, retryModel, se
 import { blockCapability, pauseSchedule } from "../actions/platform.ts"
 import { changeRelease } from "../actions/release.ts"
 import type { World } from "../world/World.ts"
-import { requireFresh } from "./session.ts"
 import { written } from "./written.ts"
 
 const world = Store.read<World>()
@@ -66,9 +65,6 @@ export const workspaceMaintenanceGroup = HttpApiBuilder.group(
       // Domain A: platform, settings and overview
       installation: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.installation),
       requestChange: Effect.fnUntraced(function*({ payload }) {
-        // As production: check and cancel never move the running release, so they need no recent sign-in.
-        if (payload.action !== "check" && payload.action !== "cancel") yield* requireFresh
-
         return yield* written((yield* Store.act(changeRelease, payload)).platform.installation)
       }),
       infrastructure: () => Effect.map(world, workspaceMaintenanceFixtures.workspaceMaintenance.infrastructure),

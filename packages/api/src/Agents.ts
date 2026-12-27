@@ -6,7 +6,7 @@
  */
 import * as Agents from "@envoyos/protocol/Agents"
 import { Template } from "@envoyos/sdk/Agents"
-import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { AgentId, AgentRunId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -14,7 +14,7 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { cursorPage, operationErrors } from "./Contract.ts"
 import { OwnerSession, Surface } from "./Security.ts"
 
-const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
+const error = [...operationErrors, Reauthorize, Malformed]
 
 const params = { id: AgentId }
 

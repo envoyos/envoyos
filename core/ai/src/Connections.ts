@@ -74,8 +74,6 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
  */
 export const add = Effect.fn("AI.addConnection")(
   function*(principal: Principal, input: typeof Connections.NewConnection.Type) {
-    if (!principal.fresh) return yield* reject("Denied")
-
     const db = yield* Database
     const credentials = yield* Credentials
     const environment = yield* deployment
@@ -108,8 +106,6 @@ export const add = Effect.fn("AI.addConnection")(
  */
 export const update = Effect.fn("AI.updateConnection")(
   function*(principal: Principal, id: string, input: typeof Connections.ChangeConnection.Type) {
-    if (!principal.fresh) return yield* reject("Denied")
-
     const db = yield* Database
     const credentials = yield* Credentials
     const environment = yield* deployment
@@ -148,8 +144,6 @@ export const update = Effect.fn("AI.updateConnection")(
  */
 export const test = Effect.fn("AI.testConnection")(
   function*(principal: Principal, id: string, provider: typeof Profiles.Provider.Type) {
-    if (!principal.fresh) return yield* reject("Denied")
-
     const db = yield* Database
     const credentials = yield* Credentials
     const environment = yield* deployment

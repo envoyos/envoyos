@@ -53,8 +53,6 @@ export type GatewayRequest = typeof Generation.GenerationRequest.Type & {
  * @since 0.0.1
  */
 export const connect = Effect.fn("AI.connect")(function*(principal: Principal, secret: typeof Connections.Secret.Type) {
-  if (!principal.fresh) return yield* reject("Denied")
-
   const db = yield* Database
   const credentials = yield* Credentials
   const environment = yield* deployment
@@ -104,8 +102,6 @@ export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Dat
  */
 export const configure = Effect.fn("AI.configure")(
   function*(principal: Principal, input: typeof Profiles.Profile.Type) {
-    if (!principal.fresh) return yield* reject("Denied")
-
     const config = yield* Schema.decodeUnknownEffect(Profiles.Profile)(input).pipe(
       Effect.mapError(() => reject("Invalid"))
     )
@@ -184,8 +180,6 @@ export const configure = Effect.fn("AI.configure")(
  */
 export const install = Effect.fn("AI.install")(
   function*(principal: Principal, input: typeof Connections.ModelSetup.Type) {
-    if (!principal.fresh) return yield* reject("Denied")
-
     if (
       input.profiles.some((profile) =>
         profile.provider !== input.secret.provider ||
@@ -231,7 +225,7 @@ export const assign = Effect.fn("AI.assign")(function*(principal: Principal, inp
   const { previous, profile, ...grant } = input
   const { app, role } = grant
 
-  if (!principal.fresh || !principal.apps.includes(app)) return yield* reject("Denied")
+  if (!principal.apps.includes(app)) return yield* reject("Denied")
 
   const db = yield* Database
   const environment = yield* deployment
@@ -289,7 +283,8 @@ export const resolve = Effect.fn("AI.resolve")(
     const privacy = input.privacy ?? (input.profile === "private" ? "private" : "internal")
     const mode = input.mode ?? "text"
 
-    if (privacy === "restricted" && !principal.fresh) return yield* reject("Denied")
+    // Restricted data leaves the workspace only on a request the owner made in person.
+    if (privacy === "restricted" && !principal.attended) return yield* reject("Denied")
 
     if (
       mode !== "structured" && (mode === "vision" || mode === "transcription") !== Boolean(input.media) ||

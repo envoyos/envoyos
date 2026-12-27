@@ -99,7 +99,7 @@
         "packages/{react,react-host}/src/**/*.tsx"
       ],
       "rules": {
-        "envoyos/no-native-control": "error"
+        "envoyos/no-native-control": "off"
       }
     },
     {

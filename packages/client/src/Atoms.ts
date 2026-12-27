@@ -6,6 +6,7 @@
  */
 import { agents } from "@envoyos/api/Agents"
 import { system } from "@envoyos/api/Api"
+import { systemConfirm } from "@envoyos/api/Confirm"
 import { dashboard } from "@envoyos/api/Dashboard"
 import { events } from "@envoyos/api/Events"
 import { installations } from "@envoyos/api/Installations"
@@ -49,7 +50,8 @@ export const EnvoyosApi = HttpApi.make("workspace").add(
   workspaceMaintenance,
   recovery,
   webhooks,
-  telemetry
+  telemetry,
+  systemConfirm
 )
 
 /**
@@ -60,5 +62,5 @@ export const EnvoyosApi = HttpApi.make("workspace").add(
  */
 export class EnvoyosApiClient extends AtomHttpApi.Service<EnvoyosApiClient>()("@envoyos/client/EnvoyosApiClient", {
   api: EnvoyosApi,
-  httpClient: (get) => Connection.layer(get(Connection.apiConnectionAtom))
+  httpClient: (get) => Connection.layer(get(Connection.apiConnectionAtom), get.registry)
 }) {}

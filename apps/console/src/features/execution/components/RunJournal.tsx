@@ -131,7 +131,7 @@ function Steps({ run, journal, pending, updating = false }: {
           </p>
           <p className="mt-1 text-xs text-fg-muted">
             {journal.canResume
-              ? "If you can’t verify the outcome, leave the run paused. Recovery requires a recent sign-in."
+              ? "If you can’t verify the outcome, leave the run paused."
               : "This run can no longer resume. Check the provider before starting any new work."}
           </p>
           <JournalDecisions

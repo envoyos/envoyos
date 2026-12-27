@@ -114,7 +114,7 @@ export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: Reado
     header Cache-Control "no-cache"
     file_server
   }
-  @account path /auth/authorize /identity/* /public/owner.png /public/owner.json
+  @account path /auth/authorize /identity/* /.well-known/webauthn /public/owner.png /public/owner.json
   handle @account {
     reverse_proxy {$API_UPSTREAM}
   }

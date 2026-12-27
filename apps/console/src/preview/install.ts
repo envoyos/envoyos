@@ -6,6 +6,7 @@
  * @since 0.0.1
  */
 import { EnvoyosApi } from "@envoyos/client/Atoms"
+import { CeremonyCancelled, credentialsAtom, PasskeyRequired } from "@envoyos/client/Passkeys"
 import * as Activation from "@envoyos/preview/Activation"
 import * as Live from "@envoyos/preview/Live"
 import * as Network from "@envoyos/preview/Network"
@@ -14,7 +15,7 @@ import * as Passkeys from "@envoyos/preview/Passkeys"
 import * as Store from "@envoyos/preview/Store"
 import * as Transport from "@envoyos/preview/Transport"
 import { liveSourceAtom } from "@envoyos/react/Live"
-import { Effect, Layer, Scope } from "effect"
+import { Effect, Layer, Scope, SubscriptionRef } from "effect"
 import { KeyValueStore } from "effect/persistence"
 
 import { bind } from "../lib/atomRegistry.ts"
@@ -39,6 +40,7 @@ export { ConsolePanel } from "./panel/Panel.tsx"
  */
 export const areaLabels = {
   system: "Release and apps",
+  systemConfirm: "Confirm it’s you",
   dashboard: "Home, storage and access",
   execution: "Runs and jobs",
   events: "Events and automations",
@@ -105,6 +107,16 @@ export const operator = Effect.gen(function*() {
   )
 
   bound.runtime.registry.set(liveSourceAtom, yield* Live.source)
+
+  // Console only asks for a passkey to confirm the owner, so the panel's passkey mode is the whole answer.
+  const store = yield* Store.Store
+  const prompt = Effect.gen(function*() {
+    const { passkeys } = yield* SubscriptionRef.get(store.settings)
+    if (passkeys === "approve") return {}
+
+    return yield* passkeys === "cancel" ? new CeremonyCancelled() : new PasskeyRequired()
+  })
+  bound.runtime.registry.set(credentialsAtom, { create: () => prompt, get: () => prompt })
 
   return bound
 })

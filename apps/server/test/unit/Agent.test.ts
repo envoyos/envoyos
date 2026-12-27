@@ -20,7 +20,7 @@ import { downloadKit } from "../../src/modules/system/KitDownload.ts"
 
 const agent = (root: string) => Layer.succeed(HostDirectories, { agent: Option.some(root), control: Option.none() })
 
-it.effect("queues only a fresh owner's request and refuses replacement or tampering", () =>
+it.effect("queues an owner's request and refuses replacement or tampering", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
@@ -49,14 +49,12 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
       settings: { TEST_KEY: "private-value" }
     } as const
     const owner = OwnerId.make(randomUUID())
-    const submit = (fresh: boolean) =>
-      queue(request).pipe(
-        Effect.provideService(CurrentActor, { kind: "owner", id: owner, fresh }),
-        Effect.provide(agent(root))
-      )
-    yield* submit(false).pipe(expectFailure({ _tag: "Conflict" }))
-    const { id } = yield* submit(true)
-    yield* submit(true).pipe(expectFailure({ _tag: "Conflict" }))
+    const submit = queue(request).pipe(
+      Effect.provideService(CurrentActor, { kind: "owner", id: owner, fresh: false }),
+      Effect.provide(agent(root))
+    )
+    const { id } = yield* submit
+    yield* submit.pipe(expectFailure({ _tag: "Conflict" }))
     const envelope = yield* fs.readFileString(root + "/in/request")
     assert.notInclude(envelope, "private-value")
     const ticket = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Ticket))(unseal(key, envelope))
@@ -85,7 +83,6 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
         as(ownerActor),
         expectFailure({ _tag: "Conflict" })
       )
-      yield* queue(change).pipe(as({ ...ownerActor, fresh: false }), expectFailure({ _tag: "Conflict" }))
       yield* queue(change).pipe(
         as({ ...ownerActor, kind: "guest", id: GuestId.make(ownerActor.id) }),
         expectFailure({ _tag: "Conflict" })

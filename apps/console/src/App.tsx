@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ConfirmIdentity } from "@envoyos/react-host/ConfirmIdentity"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import type { HourCycle } from "@envoyos/ui/format"
 import { FormatProvider } from "@envoyos/ui/format-provider"
@@ -12,6 +13,7 @@ import { bindTheme } from "@envoyos/ui/theme"
 import { RouterProvider, useRouterState } from "@tanstack/react-router"
 import { type ReactNode, useEffect, useState } from "react"
 
+import { consoleConfirm } from "./atoms/confirm.ts"
 import type { bind } from "./lib/atomRegistry.ts"
 import { getRouter } from "./router.tsx"
 
@@ -50,6 +52,7 @@ export function Console({ create, scenario, origin, hourCycle, denied, controls 
           <FormatProvider settings={{ hourCycle }}>
             <SkeletonProvider>
               <RouterProvider router={router} />
+              <ConfirmIdentity atoms={consoleConfirm} />
             </SkeletonProvider>
           </FormatProvider>
         </Preferences>

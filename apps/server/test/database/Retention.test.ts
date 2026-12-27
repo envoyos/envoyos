@@ -390,36 +390,32 @@ layer(Postgres.layer, { timeout: "120 seconds" })("Retention", (it) => {
             "x-csrf": proof(token, "system")
           }
         })
-        const fresh = yield* signIn(now)
-        const stale = yield* signIn(now - 3600000)
+        // An hour after the sign-in: retention needs no recent one.
+        const headers = yield* signIn(now - 3600000)
         const change = (headers: Record<string, string>, body: object) =>
           client.execute(
             HttpClientRequest.post("/system/retention", { headers }).pipe(HttpClientRequest.bodyJsonUnsafe(body))
           )
 
-        const read = yield* client.execute(HttpClientRequest.get("/system/retention", { headers: stale }))
+        const read = yield* client.execute(HttpClientRequest.get("/system/retention", { headers }))
         assert.strictEqual(read.status, 200)
         const status = yield* Schema.decodeUnknownEffect(RetentionStatus)(yield* read.json)
         assert.deepInclude(status, { defaults: defaultRetention })
         assert.deepInclude(status.fixed, { target: "core.idempotency", days: 7 })
         const policy = { ...status.policy, activity: 14 }
 
-        const refused = yield* change(stale, { revision: status.revision, policy })
-        assert.strictEqual(refused.status, 403)
-        assert.deepStrictEqual(yield* refused.json, { _tag: "FreshSignInRequired" })
-
-        const invalid = yield* change(fresh, { revision: status.revision, policy: { ...policy, audit: 30 } })
+        const invalid = yield* change(headers, { revision: status.revision, policy: { ...policy, audit: 30 } })
         assert.strictEqual(invalid.status, 400)
 
-        const changed = yield* change(fresh, { revision: status.revision, policy })
+        const changed = yield* change(headers, { revision: status.revision, policy })
         assert.strictEqual(changed.status, 200)
         assert.deepStrictEqual(yield* changed.json, { revision: status.revision + 1 })
 
-        const conflict = yield* change(fresh, { revision: status.revision, policy })
+        const conflict = yield* change(headers, { revision: status.revision, policy })
         assert.strictEqual(conflict.status, 409)
         assert.deepInclude(yield* conflict.json, { _tag: "Conflict" })
 
-        const after = yield* client.execute(HttpClientRequest.get("/system/retention", { headers: fresh }))
+        const after = yield* client.execute(HttpClientRequest.get("/system/retention", { headers }))
         assert.deepInclude(yield* after.json, { policy, revision: status.revision + 1 })
       }).pipe(Effect.provide(server))
     }).pipe(Effect.scoped))

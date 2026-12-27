@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import "./styles.css"
+import { takeSignInReturn } from "@envoyos/client/ReturnPath"
 import { BrowserTelemetry } from "@envoyos/react-host/BrowserTelemetry"
 import { Launch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
@@ -15,7 +16,6 @@ import { Effect } from "effect"
 import { lazy, type ReactNode, Suspense, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
-import { rememberSetup, setupReturn } from "./features/connections/model/setupReturn.ts"
 import { OpeningWorkspace } from "./features/shell/components/ScreenState.tsx"
 import { type Scenario, scenarios } from "./preview/scenarios.ts"
 
@@ -59,7 +59,7 @@ const SignIn = lazy(() => import("./SignIn.tsx").then((module) => ({ default: mo
 function Denied() {
   return (
     <Suspense fallback={opening}>
-      <SignIn preview={!!scenario} setupLink={setupLink} />
+      <SignIn preview={!!scenario} />
     </Suspense>
   )
 }
@@ -79,13 +79,8 @@ const start = Effect.gen(function*() {
     return
   }
 
-  if (location.pathname === "/" && !location.search && !location.hash) {
-    const path = setupReturn("login")
-    if (path) {
-      rememberSetup("login", "")
-      history.replaceState(null, "", path)
-    }
-  }
+  const path = takeSignInReturn()
+  if (path) history.replaceState(null, "", path)
 
   // A domain handoff starts and ends in this tab. Only the fixed Settings route can be resumed.
   try {

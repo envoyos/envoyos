@@ -276,11 +276,10 @@ const plannerRelease = signer()({
 const statusOf = (app: App) => Effect.map(runsOf(app), (rows) => rows.map((row) => [row.status, row.failure]))
 
 layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) => {
-  describe("D2.1 only a freshly signed-in owner creates or widens a grant", () => {
-    it.effect("refuses a guest, a stale session and an app, and grants for the fresh owner", () =>
+  describe("D2.1 only a signed-in owner creates or widens a grant", () => {
+    it.effect("refuses a guest and an app, and grants for an owner who signed in long ago", () =>
       inRuntime(Effect.gen(function*() {
         const { db, actor, notes, planner, lookup } = yield* crossApp
-        const stale = { ...actor, fresh: false }
         const [pending] = yield* db.insert(appLinks).values({
           caller: planner.installation.id,
           provider: notes.installation.slug,
@@ -308,13 +307,10 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
 
         yield* confirmAs(guest).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* confirmAs(undefined).pipe(expectFailure({ _tag: "Forbidden" }))
-        yield* confirmAs(stale).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
         yield* allowAs(guest).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* allowAs(undefined).pipe(expectFailure({ _tag: "Forbidden" }))
-        yield* allowAs(stale).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
         yield* applyAs(guest).pipe(expectFailure({ _tag: "Forbidden" }))
         yield* applyAs(undefined).pipe(expectFailure({ _tag: "Forbidden" }))
-        yield* applyAs(stale).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
         yield* lookup().pipe(expectFailure({ _tag: "ServiceError", reason: "Denied" }))
         assert.deepStrictEqual(
           (yield* db.select().from(appLinks).where(eq(appLinks.caller, planner.installation.id))).map((
@@ -323,7 +319,7 @@ layer(Postgres.storage, { timeout: "120 seconds" })("Cross-app security", (it) =
           [["lookup", "pending", "allow"], ["save", "granted", "ask"]]
         )
 
-        yield* confirmAs(actor)
+        yield* confirmAs({ ...actor, fresh: false })
         assert.strictEqual((yield* lookup()).status, "running")
       })))
   })

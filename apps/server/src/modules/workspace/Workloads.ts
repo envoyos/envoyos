@@ -10,7 +10,7 @@ import { active, listActive } from "@envoyos/applications/Registry"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
-import { Forbidden, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { Forbidden, Missing } from "@envoyos/sdk/Errors"
 import { documents } from "@envoyos/search/Schema"
 import { inventory, lockQuota, usage } from "@envoyos/storage/uploads/Quota"
 import { quotas } from "@envoyos/storage/uploads/Schema"
@@ -91,7 +91,7 @@ export const workloads = Effect.fnUntraced(function*() {
 })
 
 /**
- * Changes an app's upload quota after a fresh owner sign-in, if the quota still has the previous value.
+ * Changes an app's upload quota, if the quota still has the previous value.
  * @internal
  */
 export const changeQuota = Effect.fnUntraced(function*(
@@ -100,7 +100,6 @@ export const changeQuota = Effect.fnUntraced(function*(
   const actor = yield* CurrentActor
   const tx = yield* CurrentTransaction
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   yield* requireApp(app)
 
   const current = yield* lockQuota(tx, app, actor.id)
@@ -126,7 +125,6 @@ export const changeSchedule = Effect.fnUntraced(function*(
   const tx = yield* CurrentTransaction
   const { app, id, revision, paused } = input
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   yield* requireApp(app)
 
   const [schedule] = yield* tx.select({ app: schedules.app }).from(schedules).where(and(
@@ -142,7 +140,7 @@ export const changeSchedule = Effect.fnUntraced(function*(
 })
 
 /**
- * Blocks or unblocks a capability of an app after a fresh owner sign-in.
+ * Blocks or unblocks a capability of an app.
  * @internal
  */
 export const changeCapability = Effect.fnUntraced(function*(
@@ -152,7 +150,6 @@ export const changeCapability = Effect.fnUntraced(function*(
   const tx = yield* CurrentTransaction
   const { app, capability, blocked } = input
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   yield* requireApp(app)
 
   if (capability === "storage") yield* lockQuota(tx, app, actor.id)

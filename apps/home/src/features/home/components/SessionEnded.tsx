@@ -3,13 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { currentPath, rememberReturn } from "@envoyos/client/ReturnPath"
 import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 
 import { forgetSignedIn } from "../../../lib/sessionMarker.ts"
 
 /**
- * Says the session ended and offers sign-in, which returns to Home. `onDismiss` keeps the local desktop instead.
+ * Says the session ended and offers sign-in, which comes back to this page. `onDismiss` keeps the local desktop instead.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -38,6 +39,7 @@ export function SessionEnded({ onDismiss }: { readonly onDismiss: () => void }) 
           variant="primary"
           onClick={() => {
             forgetSignedIn()
+            rememberReturn("login", currentPath())
             location.assign(origins("home").api + "/system/login?destination=home")
           }}
         >

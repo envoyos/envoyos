@@ -57,7 +57,7 @@ export const failureMessages = {
   Invalid: "Some values aren’t valid. Check the highlighted fields and try again.",
   Unauthorized: "Your session ended. Sign in again to continue.",
   Forbidden: "Access is turned off for this action. Check the app’s grants and kill switches.",
-  FreshSignInRequired: "Sign in again, then reopen this page and check its current state.",
+  FreshSignInRequired: "Nothing changed. This needs you to confirm it’s you. Try again when you’re ready.",
   Reauthorize: "This account needs to be reconnected. Reconnect it from Connected accounts, then try again.",
   Missing: "This item no longer exists, or you can’t see it. Go back to the list and reload it.",
   Conflict: "This changed since you opened it. Reload to see the latest version, then try again.",

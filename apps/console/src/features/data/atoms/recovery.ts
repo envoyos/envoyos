@@ -36,7 +36,7 @@ export const suspendedCredentialsAtom = EnvoyosApiClient.query("recovery", "susp
 
 /**
  * Resume every suspended credential of one service. `count` is the number the owner reviewed: the server fails
- * `Conflict` when it changed and `Missing` when none remain, and changes nothing in either case. Needs a fresh sign-in.
+ * `Conflict` when it changed and `Missing` when none remain, and changes nothing in either case.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

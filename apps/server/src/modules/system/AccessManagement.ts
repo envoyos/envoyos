@@ -1,6 +1,6 @@
 /**
  * Handlers for the owner's access changes under `/system/access` that no access list row offers. `OwnerSession`
- * admits the owner and `FreshSignIn` guards each change that needs a recent verification.
+ * admits the owner and `FreshSignIn` guards the removal of a passkey.
  *
  * @stability unstable
  * @since 0.0.1
@@ -19,7 +19,6 @@ import { invite as emailInvite } from "@envoyos/notifications/Invitations"
 import {
   Conflict,
   Forbidden,
-  FreshSignInRequired,
   Invalid,
   Missing,
   PayloadTooLarge,
@@ -54,17 +53,6 @@ const declared = declareOnly(
   Forbidden,
   Unauthorized
 )
-const freshDeclared = declareOnly(
-  Invalid,
-  Missing,
-  Conflict,
-  PayloadTooLarge,
-  RateLimited,
-  Unavailable,
-  Forbidden,
-  Unauthorized,
-  FreshSignInRequired
-)
 const mailDeclared = declareOnly(
   Invalid,
   Missing,
@@ -74,7 +62,6 @@ const mailDeclared = declareOnly(
   Unavailable,
   Forbidden,
   Unauthorized,
-  FreshSignInRequired,
   Reauthorize
 )
 const done = { ok: true } as const
@@ -142,7 +129,7 @@ export const accessManagementRoutes = (config: ServerConfig) => {
               yield* tx.delete(families).where(eq(families.subject, id))
               yield* audit("passkey-remove", id)
             })
-          ).pipe(Effect.as(done), freshDeclared),
+          ).pipe(Effect.as(done), declared),
         endSession: ({ payload }) =>
           owned((id) =>
             Effect.gen(function*() {
@@ -154,17 +141,17 @@ export const accessManagementRoutes = (config: ServerConfig) => {
 
               yield* audit("terminate", payload.id)
             })
-          ).pipe(Effect.as(done), freshDeclared),
-        rotateDevice: ({ payload }) => transact(apps, rotateDevice(payload)).pipe(freshDeclared),
+          ).pipe(Effect.as(done), declared),
+        rotateDevice: ({ payload }) => transact(apps, rotateDevice(payload)).pipe(declared),
         rotateCredentials: Effect.fnUntraced(
           function*() {
             const service = yield* Credentials
 
             return yield* transact(apps, service.rotate())
           },
-          freshDeclared
+          declared
         ),
-        invite: ({ payload }) => installed(invite(payload)).pipe(freshDeclared),
+        invite: ({ payload }) => installed(invite(payload)).pipe(declared),
         // The mail goes out after the invitation commits.
         emailInvite: ({ payload }) => installed(emailInvite(payload)).pipe(Effect.flatten, mailDeclared),
         createShare: ({ payload }) => createShare(shareTransact, payload).pipe(declared),

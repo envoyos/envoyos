@@ -28,7 +28,6 @@ const outboxReason = (failure: IssuerFailure): OutboxError["reason"] => {
       return "Conflict"
     case "Unauthorized":
     case "Forbidden":
-    case "FreshSignInRequired":
     case "Reauthorize":
     case "Missing":
       return "Denied"

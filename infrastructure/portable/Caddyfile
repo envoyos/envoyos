@@ -177,7 +177,7 @@ http://{$HOME_HOST}:8080 {
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@account path /auth/authorize /identity/* /public/owner.png /public/owner.json
+	@account path /auth/authorize /identity/* /.well-known/webauthn /public/owner.png /public/owner.json
 	handle @account {
 		header Cache-Control "private, no-store" {
 			defer

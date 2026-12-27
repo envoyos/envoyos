@@ -30,7 +30,6 @@ export const connectOAuth = Effect.fn("Accounts.oauth")(
   ) {
     const { flow, token, expires, scopes } = yield* OAuth.finish(callback, state, code, provider)
 
-    // The owner verified recently when the flow started, and the one-use state expires after five minutes.
     return yield* save(
       { ...scope, owner: flow.owner, fresh: true },
       {

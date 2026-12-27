@@ -6,6 +6,13 @@
  */
 import { apiConnectionAtom } from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"
+import {
+  CeremonyCancelled,
+  credentialsAtom,
+  isCreationOptions,
+  isRequestOptions,
+  PasskeyRequired
+} from "@envoyos/client/Passkeys"
 import * as Activation from "@envoyos/preview/Activation"
 import * as Live from "@envoyos/preview/Live"
 import * as Network from "@envoyos/preview/Network"
@@ -18,9 +25,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { KeyValueStore } from "effect/persistence"
 import type { AtomRegistry } from "effect/reactivity"
 
-import { credentialsAtom, identityTransportAtom } from "../features/account/atoms/identity.ts"
-import { isCreationOptions, isRequestOptions } from "../features/account/atoms/passkeys.ts"
-import { CeremonyCancelled, PasskeyRequired } from "../features/account/model/accountErrors.ts"
+import { identityTransportAtom } from "../features/account/atoms/identity.ts"
 import { pushDeviceAtom } from "../features/notifications/atoms/device.ts"
 import { accountActions } from "./actions/account.ts"
 import { activityActions } from "./actions/activity.ts"

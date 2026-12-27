@@ -122,4 +122,4 @@ export const asOwnerTransaction = <A, E, R>(work: Effect.Effect<A, E, R>) =>
  * @internal
  */
 export const withPrincipal = <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
-  asOwner((owner, apps) => work({ owner, apps, fresh: true, trace: randomUUID() }))
+  asOwner((owner, apps) => work({ owner, apps, fresh: true, attended: true, trace: randomUUID() }))

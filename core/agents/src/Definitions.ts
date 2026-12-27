@@ -7,7 +7,7 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { definition as event } from "@envoyos/events/Events"
 import { audit } from "@envoyos/identity/Contract"
-import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { Configure, Definition } from "@envoyos/protocol/Agents"
 import { AgentId } from "@envoyos/sdk/Identifiers"
 import { cancelRuns } from "@envoyos/workflows/Installed"
@@ -86,8 +86,6 @@ export const children = Effect.fnUntraced(function*(
  * @since 0.0.1
  */
 export const save = Effect.fn("Agents.save")(function*(principal: Principal, request: typeof Configure.Type) {
-  yield* fresh(principal)
-
   const { app, definition: policy, previous } = request
   const db = yield* Database
   const environment = yield* deployment
@@ -152,8 +150,6 @@ export const save = Effect.fn("Agents.save")(function*(principal: Principal, req
  * @since 0.0.1
  */
 export const revoke = Effect.fn("Agents.revoke")(function*(principal: Principal, id: AgentId, revision: number) {
-  yield* fresh(principal)
-
   const db = yield* Database
   const environment = yield* deployment
 

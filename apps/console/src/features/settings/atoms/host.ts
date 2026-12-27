@@ -16,8 +16,8 @@ import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 const hostKeys = [...queryKeys.host.invalidate, ...queryKeys.settings.invalidate]
 
 /**
- * Ask the server what a configuration edit would change, without applying it. Needs a fresh sign-in. It writes
- * nothing, so it invalidates nothing.
+ * Ask the server what a configuration edit would change, without applying it. It writes nothing, so it
+ * invalidates nothing.
  * @stability unstable
  * @category mutations
  * @since 0.0.1
@@ -58,7 +58,7 @@ export const submitConfiguration = EnvoyosApiClient.runtime.fn<typeof Configurat
 export const submitDomainStep = EnvoyosApiClient.runtime.fn<DomainRequest>()(submit).pipe(Atom.setIdleTTL(0))
 
 /**
- * Issue the one-time proof that opens the new Home during a domain move. Needs a fresh sign-in.
+ * Issue the one-time proof that opens the new Home during a domain move. Needs a recent sign-in.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

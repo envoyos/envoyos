@@ -7,11 +7,11 @@
 import type { CurrentTransaction } from "@envoyos/database/Database"
 import type { RequestServices } from "@envoyos/identity/Contract"
 import type { DemoView } from "@envoyos/protocol/Identity"
-import { type Forbidden, type FreshSignInRequired, type Invalid, Missing, type Unauthorized } from "@envoyos/sdk/Errors"
+import { type Forbidden, type Invalid, Missing, type Unauthorized } from "@envoyos/sdk/Errors"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Context, Effect } from "effect"
 
-type Refusal = Unauthorized | Forbidden | FreshSignInRequired | Invalid | Missing
+type Refusal = Unauthorized | Forbidden | Invalid | Missing
 
 /**
  * Reads or adds a guest's records, clears an invitation's records, and lists the record IDs a grant can see.

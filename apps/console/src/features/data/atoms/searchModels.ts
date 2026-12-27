@@ -50,7 +50,7 @@ const models = EnvoyosApiClient.query("workspaceMaintenance", "models", { reacti
 
 /**
  * Read the models, start building the model assigned to "Search embeddings", switch search to a built model and
- * embed a model's failed documents again. Adding needs a fresh sign-in and fails `Conflict` while another model
+ * embed a model's failed documents again. Adding fails `Conflict` while another model
  * builds. Activating fails `Conflict` while documents remain queued. Only search reads refresh.
  * @stability unstable
  * @category queries

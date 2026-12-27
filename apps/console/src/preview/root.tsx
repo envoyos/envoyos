@@ -25,7 +25,7 @@ const program = Effect.fnUntraced(function*(container: HTMLElement, scenario: Sc
       scenario={scenario}
       origin={origins("app").api}
       hourCycle="h23"
-      denied={<SignIn preview setupLink={false} />}
+      denied={<SignIn preview />}
       controls={<ConsolePanel preview={preview} />}
     />
   )

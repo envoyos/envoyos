@@ -295,7 +295,6 @@ export const mcpSlice = (cast: Cast, now: number): McpSlice => {
   const requests = count && cast.scenario !== "setup"
     ? [{
       request: consentId(1),
-      fresh: true,
       clientId: "envoyos-desktop",
       name: "EnvoyOS Desktop",
       redirect: "http://127.0.0.1:33418/callback"

@@ -5,7 +5,6 @@
  */
 import type { RetentionStatus } from "@envoyos/api/Workspace"
 import { retentionCategories, type RetentionCategory, retentionLimits } from "@envoyos/protocol/Retention"
-import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError } from "@envoyos/ui/field"
@@ -268,12 +267,7 @@ export function RetentionForm({ status, sample = false }: { status: Status; samp
         )}
         {refusal && (
           <p role="alert" className="text-danger">
-            {saveFailure(refusal.tag)}{" "}
-            {refusal.tag === "FreshSignInRequired" && (
-              <a className="underline" href={origins("app").account + "?destination=console"}>
-                Sign in again to continue
-              </a>
-            )}
+            {saveFailure(refusal.tag)}
           </p>
         )}
       </div>

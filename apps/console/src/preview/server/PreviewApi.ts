@@ -9,6 +9,7 @@ import { Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { agentsGroup } from "./agents.ts"
+import { confirmGroup } from "./confirm.ts"
 import { dashboardGroup, overviewGroup } from "./dashboard.ts"
 import { eventsGroup } from "./events.ts"
 import { executionGroup } from "./execution.ts"
@@ -35,6 +36,7 @@ import { workspaceMaintenanceGroup } from "./workspaceMaintenance.ts"
 export const server = HttpApiBuilder.layer(EnvoyosApi).pipe(
   Layer.provide([
     systemGroup,
+    confirmGroup,
     dashboardGroup,
     overviewGroup,
     executionGroup,

@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { AgentRunId } from "@envoyos/sdk/Identifiers"
 import { cancelRuns } from "@envoyos/workflows/Installed"
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
@@ -187,8 +187,6 @@ export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal,
  * @since 0.0.1
  */
 export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, paused: boolean, app?: string) {
-  yield* fresh(principal)
-
   const db = yield* Database
 
   return yield* db.transaction((tx) => Effect.gen(function*() {

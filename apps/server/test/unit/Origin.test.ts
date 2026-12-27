@@ -129,6 +129,14 @@ it.effect("admits every route Console's client calls", () =>
     assert.deepStrictEqual(refused, [])
   }))
 
+it.effect("lets any browser read which origins may use Home's passkeys, on Home alone", () =>
+  Effect.gen(function*() {
+    const { allowed, home, api, console } = yield* policy
+
+    assert.strictEqual(allowed(host(home), "/.well-known/webauthn", console), "public")
+    assert.strictEqual(allowed(host(api), "/.well-known/webauthn", console), "denied")
+  }))
+
 it.effect("refuses Home's origin on a route only Console calls", () =>
   Effect.gen(function*() {
     const { allowed, home, api } = yield* policy

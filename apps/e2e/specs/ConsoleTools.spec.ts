@@ -306,7 +306,7 @@ previewTest(
 previewTest("Console reviews a signed account request against a saved account", async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem(
-      "envoyos.setup.provider",
+      "envoyos.return.provider",
       Date.now() + 900000 + " /applications/journal#setup=00000101-0000-4000-8000-000000000001"
     )
   })

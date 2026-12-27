@@ -14,7 +14,7 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { authority, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, type Principal, reject } from "./Authority.ts"
 import { describe } from "./Catalogue.ts"
 import { registered } from "./providers/Operations.ts"
 import { bindings, connections, toolPackages as packages } from "./Schema.ts"
@@ -104,7 +104,6 @@ export const list = Effect.fn("ToolPackages.list")(function*(actor: Principal) {
  * @since 0.0.1
  */
 export const publish = Effect.fn("ToolPackages.publish")(function*(actor: Principal, input: typeof PublishTools.Type) {
-  yield* fresh(actor)
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"packages:" + actor.owner},0))`)

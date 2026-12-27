@@ -84,13 +84,6 @@ const boundLibrary = Effect.fnUntraced(function*(receiver: Receiver) {
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Imported APIs", (it) => {
-  it.effect("requires a fresh sign-in to import an API", () =>
-    withProviders(({ owner, key }) =>
-      importOpenApi({ ...owner, fresh: false }, library(key)).pipe(
-        expectFailure({ _tag: "FreshSignInRequired" })
-      )
-    ))
-
   it.effect("refuses an imported API on a loopback server", () =>
     withProviders(({ owner, key }) =>
       importOpenApi(owner, { ...library(key), server: "https://127.0.0.1" }).pipe(

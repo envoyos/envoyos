@@ -72,9 +72,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       const input = { secret, profiles: [{ ...config, name: "draft" }, { ...config, name: "small" }] }
 
       yield* Effect.gen(function*() {
-        yield* Models.install({ ...actor, fresh: false }, input).pipe(
-          expectFailure({ _tag: "AIError", reason: "Denied" })
-        )
         const result = yield* Models.install(actor, input)
         assert.strictEqual(result[0].connection, result[1].connection)
         assert.notInclude(JSON.stringify(result), token)

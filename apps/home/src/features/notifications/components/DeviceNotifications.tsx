@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { origins } from "@envoyos/react/Branding"
 import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Cause, Option, Predicate } from "effect"
@@ -27,15 +26,6 @@ function failureOf(result: AsyncResult.AsyncResult<unknown, unknown>) {
   const reason = Predicate.hasProperty(error, "reason") ? error.reason : undefined
   const tag = Predicate.hasProperty(error, "_tag") ? error._tag : undefined
   const key = typeof reason === "string" && Object.hasOwn(failures, reason) ? reason : tag
-
-  if (key === "FreshSignInRequired") {
-    return (
-      <>
-        Verify it’s you before changing notifications.{" "}
-        <a className="underline" href={origins("home").account + "?destination=home"}>Sign in again</a>
-      </>
-    )
-  }
 
   return typeof key === "string" && Object.hasOwn(failures, key)
     ? failures[key]

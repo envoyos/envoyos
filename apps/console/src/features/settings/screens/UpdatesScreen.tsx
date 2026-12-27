@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import type { Installation, ReleaseAction } from "@envoyos/protocol/Installation"
-import { origins } from "@envoyos/react/Branding"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
@@ -35,7 +34,7 @@ import { TimeZoneSelect } from "../../../components/TimeZoneSelect.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
 import { installationAtom, requestRelease } from "../atoms/installation.ts"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"
@@ -63,7 +62,6 @@ function Release({ status }: { status: typeof Installation.Type }) {
 
   const busy = loading || result.waiting || pending
   const failed = result._tag === "Failure" && !result.waiting
-  const verify = failed && failureTag(result) === "FreshSignInRequired"
 
   const close = () => {
     setReview(undefined)
@@ -78,19 +76,12 @@ function Release({ status }: { status: typeof Installation.Type }) {
       close()
     })
 
-  const problem = verify ?
-    (
-      <p role="alert" className="text-xs text-danger">
-        Release changes need a recent sign-in.{" "}
-        <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again to continue</a>
-      </p>
-    ) :
-    failed && (
-      <p role="alert" className="text-xs text-danger">
-        {failureMessage(result) ??
-          "Couldn’t queue this change. Refresh to check for another request or a newer release."}
-      </p>
-    )
+  const problem = failed && (
+    <p role="alert" className="text-xs text-danger">
+      {failureMessage(result) ??
+        "Couldn’t queue this change. Refresh to check for another request or a newer release."}
+    </p>
+  )
 
   const state = available ? "Update available" : checkedAt ? "No update available" : "Ready to check"
 

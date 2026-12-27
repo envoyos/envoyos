@@ -101,7 +101,7 @@ export type Signal =
   | { readonly _tag: "Revoked" }
   | { readonly _tag: "DeviceRevoked"; readonly device: DeviceId }
 
-const cookie = (name: string, value: string, maxAge: "5 minutes" | "7 days" | 0) =>
+const cookie = (name: string, value: string, maxAge: "5 minutes" | "7 days" | "400 days" | 0) =>
   HttpServerResponse.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge })
 
 const privateResponse = HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
@@ -459,7 +459,9 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       "/auth/session",
       Effect.gen(function*() {
         const { actor, csrf, revision, name, icon, grant } = yield* InstalledSession
-        return HttpServerResponse.jsonUnsafe({
+        const { cookies } = yield* HttpServerRequest.HttpServerRequest
+        const token = cookies["__Host-installed"]
+        const response = HttpServerResponse.jsonUnsafe({
           actor,
           csrf,
           revision,
@@ -468,6 +470,10 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
           installation,
           ...(grant ? { grant } : {})
         })
+
+        // The owner's session renews with use, so the cookie gets the longest age browsers accept. Core still decides
+        // when the session ends.
+        return token && actor.kind === "owner" ? cookie("__Host-installed", token, "400 days")(response) : response
       })
     ),
     middleware(true)

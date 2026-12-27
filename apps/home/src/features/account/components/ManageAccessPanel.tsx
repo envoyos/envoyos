@@ -1,5 +1,5 @@
 /**
- * Owner access: verify again, then change the password, add a passkey or replace the recovery codes.
+ * Owner access: change the password, add a passkey or replace the recovery codes.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,16 +7,17 @@
 import type { Enrollment } from "@envoyos/protocol/Identity"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Fingerprint, KeyRound, PlusIcon } from "@envoyos/ui/icons"
+import { KeyRound, PlusIcon } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { lazy, Suspense } from "react"
 
 import { codesAtom, passkeyAtom, passwordAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
+import { useSignInFirst } from "../hooks/useSignInFirst.ts"
 import { ChangeForm } from "../model/changeForm.ts"
-import { passwordRefused, verificationFailed } from "../model/failureCopy.ts"
-import { PasswordForm } from "./PasswordForm.tsx"
+import { verificationFailed } from "../model/failureCopy.ts"
+import { OwnerSignIn } from "./OwnerSignIn.tsx"
 import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "./TextField.tsx"
 
 // Only a signed-in owner replaces codes, so the dialog stays off the sign-in path.
@@ -25,18 +26,19 @@ const ReplaceRecoveryCodes = lazy(() =>
 )
 
 /**
- * The owner access panel's content. A change needs a recent verification, which the server checks.
+ * The owner access panel's content. When a change needs a recent sign-in, "Confirm it's you" opens over it.
  *
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
-  readonly onVerified: (result: typeof Enrollment.Type) => void
+export function ManageAccessPanel({ onSignedIn, onChanged, onCodes }: {
+  readonly onSignedIn: () => void
   readonly onChanged: (result: typeof Enrollment.Type, text: string) => void
   readonly onCodes: (codes: ReadonlyArray<string>) => void
 }) {
   const { busy, run, passkeys } = useCeremonyContext()
+  const signIn = useSignInFirst()
   const password = useAtomSet(passwordAtom, { mode: "promiseExit" })
   const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
   const replaceCodes = useAtomSet(codesAtom, { mode: "promiseExit" })
@@ -46,39 +48,25 @@ export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
     onSubmit: ({ value }) =>
       run(
         () => password({ mode: "change", username: value.username.trim(), password: value.password }),
-        "Verify your identity again before saving new sign-in details.",
+        "Couldn’t save the new sign-in details. Check them and try again.",
         (result) => {
           change.reset()
           onChanged(result, "Sign-in updated. Other owner sessions ended.")
-        }
+        },
+        signIn.refused
       )
   })
 
   return (
     <>
-      <section className="access-group" aria-labelledby="verify-heading">
-        <h3 id="verify-heading">Confirm it’s you</h3>
-        <p>Verify your identity before changing your sign-in details.</p>
-        <PasswordForm
-          action="verify-owner"
-          label="Verify with password"
-          expect="owner"
-          primary
-          fallback={passwordRefused}
-          onSignedIn={onVerified}
+      {signIn.needed && (
+        <OwnerSignIn
+          onSignedIn={() => {
+            signIn.done()
+            onSignedIn()
+          }}
         />
-        {passkeys && (
-          <Button
-            variant="secondary"
-            id="verify-owner"
-            data-mode="login"
-            disabled={busy}
-            onClick={() => run(() => passkey({ mode: "login", expect: "owner" }), verificationFailed, onVerified)}
-          >
-            <Fingerprint />Verify with passkey
-          </Button>
-        )}
-      </section>
+      )}
       <section className="access-group" aria-labelledby="sign-in-heading">
         <h3 id="sign-in-heading">Sign-in details</h3>
         <form
@@ -99,7 +87,12 @@ export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
             data-mode="add"
             disabled={busy}
             onClick={() =>
-              run(() => passkey({ mode: "add" }), verificationFailed, (result) => onChanged(result, "Signed in."))}
+              run(
+                () => passkey({ mode: "add" }),
+                verificationFailed,
+                (result) => onChanged(result, "Passkey added."),
+                signIn.refused
+              )}
           >
             <PlusIcon />Add passkey
           </Button>
@@ -115,7 +108,8 @@ export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
           }
         >
           <ReplaceRecoveryCodes
-            onReplace={() => run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes))}
+            onReplace={() =>
+              run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes), signIn.refused)}
           />
         </Suspense>
       </section>

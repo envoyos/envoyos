@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { authority, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { background } from "@envoyos/integrations/Policy"
 import { executions } from "@envoyos/integrations/Schema"
@@ -68,15 +68,13 @@ const read = Effect.fnUntraced(function*(tx: Transaction, actor: Principal, id: 
 })
 
 /**
- * Open an eligible input for review before granting background access. A stale session fails with `Reauthorize`,
- * which keeps the owner signed in, because the Console reads this while the owner builds a flow.
+ * Open an eligible input for review before granting background access. The Console reads this while the owner builds a
+ * flow.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export const inspect = Effect.fn("ToolFlows.inspect")(function*(actor: Principal, id: string) {
-  if (!actor.fresh) return yield* reject("Reauthorize")
-
   const db = yield* Database
   return yield* db.transaction((tx) => read(tx, actor, id))
 })
@@ -88,7 +86,6 @@ export const inspect = Effect.fn("ToolFlows.inspect")(function*(actor: Principal
  * @since 0.0.1
  */
 export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, input: typeof SaveFlow.Type) {
-  yield* fresh(actor)
   const { trigger, id } = input
   if (
     !input.background ||
@@ -131,7 +128,6 @@ export const save = Effect.fn("ToolFlows.save")(function*(actor: Principal, inpu
  */
 export const control = Effect.fn("ToolFlows.control")(
   function*(actor: Principal, { action, key, id }: typeof ControlFlow.Type) {
-    yield* fresh(actor)
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [flow] = yield* tx.select().from(toolFlows).where(

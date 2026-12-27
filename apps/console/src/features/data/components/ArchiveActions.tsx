@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -137,14 +136,12 @@ export function ArchiveActions() {
       {waiting && <HostRequestPolling />}
       {request.failure && (
         <p role="alert">
-          {failureMessage(request.result) ?? "Could not start the operation. Check the host and your sign-in."}
+          {failureMessage(request.result) ?? "Could not start the operation. Check the host and try again."}
         </p>
       )}
       {unacknowledged && (
         <p role="alert">The host did not acknowledge this request. Check its activity before retrying.</p>
       )}
-      {request.failure?._tag === "FreshSignInRequired" &&
-        <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again</a>}
       {receipt && (
         <div
           role={receipt.phase === "failed" ? "alert" : "status"}

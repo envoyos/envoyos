@@ -7,7 +7,7 @@ import type { ConsentRequest } from "@envoyos/api/Mcp"
 import { Changes, systemApp } from "@envoyos/protocol/Mcp"
 import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { installation, origins } from "@envoyos/react/Branding"
+import { installation } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
@@ -181,7 +181,6 @@ function Consent({ request, client, context }: { request: string; client: Reques
       : group.app === systemApp
       ? "EnvoyOS"
       : appLabel(group.app)
-  const login = origins("app").api + "/system/login?destination=console&authorize=" + request
 
   return (
     <form
@@ -205,10 +204,9 @@ function Consent({ request, client, context }: { request: string; client: Reques
 
           return (
             <>
-              {(!client.fresh || consent.message()) && (
+              {consent.message() && (
                 <p role="alert" className="px-4 pt-4 text-danger">
-                  {client.fresh ? "Couldn’t complete the request. " : "Verify your identity to allow access. "}
-                  <a href={login} className="underline">Sign in again</a>
+                  Couldn’t complete the request. Try again, or start a new connection from your client.
                 </p>
               )}
               <div className="grid min-w-0 gap-6 px-3 py-6 @min-[480px]:p-6">
@@ -256,7 +254,7 @@ function Consent({ request, client, context }: { request: string; client: Reques
                   <Button
                     type="submit"
                     loading={consent.pending}
-                    disabled={!client.fresh || consent.pending || !selected.size || !!limit}
+                    disabled={consent.pending || !selected.size || !!limit}
                   >
                     Allow access
                   </Button>

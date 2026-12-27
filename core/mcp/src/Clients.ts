@@ -11,11 +11,11 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { authority, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import { registered } from "@envoyos/integrations/providers/Operations"
 import type { McpRegistration } from "@envoyos/protocol/Mcp"
-import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
+import { Conflict, Missing } from "@envoyos/sdk/Errors"
 import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, lt, or } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -57,8 +57,6 @@ export const approve = Effect.fn("Mcp.approve")(
     audience: string,
     input: typeof McpRegistration.Type
   ) {
-    if (!principal.fresh) return yield* new FreshSignInRequired()
-
     const db = yield* Database
     const code = opaqueToken()
     const { grants, request, ...details } = input
@@ -155,8 +153,6 @@ export const approve = Effect.fn("Mcp.approve")(
  * @since 0.0.1
  */
 export const revoke = Effect.fn("Mcp.revoke")(function*(principal: Principal, id: string, kind: "client" | "session") {
-  yield* fresh(principal)
-
   const db = yield* Database
 
   return yield* db.transaction((tx) => Effect.gen(function*() {

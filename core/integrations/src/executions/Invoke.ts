@@ -185,7 +185,7 @@ const reserve = Effect.fnUntraced(
           attempts: pending ? 0 : 1
         }).returning()
 
-      if (!previous && source === "owner" && principal.fresh) {
+      if (!previous && source === "owner") {
         const credentials = yield* Credentials
         yield* authority(tx, principal, yield* Clock.currentTimeMillis)(
           credentials.store("tool-input", row.id, Redacted.make(JSON.stringify(request)))

@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { RedactedSigningKey, RelayEvent, ReplayAction, WebhookRegistration } from "@envoyos/protocol/Webhooks"
-import { FreshSignInRequired, Unauthorized } from "@envoyos/sdk/Errors"
+import { Unauthorized } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -61,9 +61,6 @@ const history = Schema.Struct({
   )
 })
 
-// Selecting an endpoint, rotating its key, disabling it and replaying a delivery need a fresh owner.
-const fresh = [...error, FreshSignInRequired]
-
 /**
  * Owner management of signing keys, delivery history and replays.
  *
@@ -76,17 +73,17 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
     OpenApi.Summary,
     "List webhook endpoints"
   ),
-  HttpApiEndpoint.post("create", "/system/webhooks", { error: fresh, payload: WebhookRegistration, success: receipt })
+  HttpApiEndpoint.post("create", "/system/webhooks", { error, payload: WebhookRegistration, success: receipt })
     .annotate(OpenApi.Summary, "Register a webhook endpoint"),
   HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
-    error: fresh,
+    error,
     params,
     payload: Schema.Struct({ enabled: Schema.Boolean, version: Schema.Int }),
     success: receipt
   }).annotate(OpenApi.Summary, "Enable or disable a webhook endpoint")
     .annotate(OpenApi.Description, "Send the version the owner reviewed. A changed endpoint fails with Conflict."),
   HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
-    error: fresh,
+    error,
     params,
     payload: Schema.Struct({ key: RedactedSigningKey }),
     success: receipt
@@ -96,7 +93,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
     "List a webhook endpoint's deliveries"
   ),
   HttpApiEndpoint.post("replay", "/system/webhooks/deliveries/:id/replay", {
-    error: fresh,
+    error,
     params,
     payload: Schema.Struct({ action: ReplayAction }),
     success: Schema.Struct({ id: Uuid, state: Schema.String })

@@ -42,9 +42,9 @@ const Assertion = Schema.Struct({
   })
 })
 
-const verification = (origin: string, challenge: string) => ({
+const verification = (origin: string, challenge: string, related: ReadonlyArray<string> = []) => ({
   expectedChallenge: challenge,
-  expectedOrigin: origin,
+  expectedOrigin: [origin, ...related],
   expectedRPID: new URL(origin).hostname,
   requireUserVerification: true,
   requireUserPresence: true
@@ -153,13 +153,18 @@ export const registration = Effect.fnUntraced(function*(challenge: string, input
 })
 
 /**
- * Checks a passkey assertion against its stored public key and signature counter.
+ * Checks a passkey assertion against its stored public key and signature counter. `related` lists the other origins
+ * that may ask for this relying party's passkeys.
  *
  * @stability unstable
  * @category validation
  * @since 0.0.1
  */
-export const authenticate = Effect.fnUntraced(function*(challenge: string, input: unknown) {
+export const authenticate = Effect.fnUntraced(function*(
+  challenge: string,
+  input: unknown,
+  related?: ReadonlyArray<string>
+) {
   const tx = yield* CurrentTransaction
   const { origin } = yield* RequestContext
 
@@ -173,7 +178,7 @@ export const authenticate = Effect.fnUntraced(function*(challenge: string, input
   const result = yield* Effect.tryPromise({
     try: () =>
       verifyAuthenticationResponse({
-        ...verification(origin, challenge),
+        ...verification(origin, challenge, related),
         response: { ...credential, clientExtensionResults: {} },
         credential: { id: key.id, publicKey: Buffer.from(key.publicKey, "base64url"), counter: key.counter }
       }),

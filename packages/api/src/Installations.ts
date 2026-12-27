@@ -16,7 +16,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/ht
 import { operationErrors as error, Uuid } from "./Contract.ts"
 import { FreshSignIn, OwnerSession } from "./Security.ts"
 
-// These endpoints check a fresh sign-in per action inside the handler, so they declare the error themselves.
+// These endpoints check a recent sign-in per action inside the handler, so they declare the error themselves.
 const freshErrors = [...error, FreshSignInRequired]
 const file = HttpApiSchema.StreamUint8Array({ contentType: "application/octet-stream" })
 const params = { id: Uuid }
@@ -202,8 +202,7 @@ export class AppLinks extends Schema.Opaque<AppLinks>()(
 
 /**
  * An owner change to one link at the revision shown. Revoking, switching an operation to `ask` and pausing an event
- * subscription narrow access. Confirming a pending link and switching to `allow` widen it, so they need a fresh
- * sign-in.
+ * subscription narrow access. Confirming a pending link and switching to `allow` widen it.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -225,7 +224,7 @@ export const installations = HttpApiGroup.make("installations").add(
     error: freshErrors,
     success: file
   }).annotate(OpenApi.Summary, "Download a prepared recovery kit"),
-  HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error: freshErrors, success: file })
+  HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error, success: file })
     .annotate(OpenApi.Summary, "Export an installation's data"),
   HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(HostStatus) }).annotate(
     OpenApi.Summary,
@@ -240,7 +239,7 @@ export const installations = HttpApiGroup.make("installations").add(
     error,
     payload: ConfigurationEdit,
     success: ConfigurationPlan
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Plan an application configuration change"),
+  }).annotate(OpenApi.Summary, "Plan an application configuration change"),
   HttpApiEndpoint.post("submit", "/system/application-host", {
     error: freshErrors,
     payload: Request,
@@ -251,14 +250,14 @@ export const installations = HttpApiGroup.make("installations").add(
     error,
     payload: Invite,
     success: Invitation
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Invite a guest to an installation"),
+  }).annotate(OpenApi.Summary, "Invite a guest to an installation"),
   HttpApiEndpoint.get("list", "/system/installations", { error, success: Schema.Array(Installed) }).annotate(
     OpenApi.Summary,
     "List installations"
   ),
   HttpApiEndpoint.post("change", "/system/installations/:id", {
     params: installation,
-    error: freshErrors,
+    error,
     payload: Change,
     success: Installed
   }).annotate(OpenApi.Summary, "Approve or change an installation revision"),
@@ -268,7 +267,7 @@ export const installations = HttpApiGroup.make("installations").add(
     .annotate(OpenApi.Summary, "List an installation's connections to other apps"),
   HttpApiEndpoint.post("changeAppLink", "/system/installations/:id/links/:link", {
     params: { ...installation, link: Uuid },
-    error: freshErrors,
+    error,
     payload: LinkChange,
     success: AppLink
   }).annotate(OpenApi.Summary, "Revoke, confirm or change the mode of a connection between apps"),

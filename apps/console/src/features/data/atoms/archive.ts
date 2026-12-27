@@ -12,7 +12,7 @@ import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 
 /**
  * Queue one archive step on the host. The host records a receipt with the returned id in its status, so only host
- * reads refresh. Needs a fresh sign-in.
+ * reads refresh.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

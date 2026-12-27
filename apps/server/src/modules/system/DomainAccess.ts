@@ -38,7 +38,7 @@ const issue = Effect.fnUntraced(function*(change: DomainStatus, host: string) {
 })
 
 /**
- * Issues a sign-in link on the new domain for a ready domain move the fresh owner reviewed.
+ * Issues a sign-in link on the new domain for a ready domain move the owner reviewed.
  * @internal
  */
 export const domainLink = Effect.fnUntraced(function*(operation: string) {
@@ -47,7 +47,7 @@ export const domainLink = Effect.fnUntraced(function*(operation: string) {
 
   const change = (yield* readAgent)?.domainChange
   if (
-    !actor?.fresh || change?.stage !== "ready" || change.owner !== actor.id ||
+    !actor || change?.stage !== "ready" || change.owner !== actor.id ||
     change.operation !== operation || now >= change.expires || now - change.checked > 300000
   ) return yield* new Conflict()
 
@@ -59,7 +59,7 @@ export const domainLink = Effect.fnUntraced(function*(operation: string) {
 })
 
 /**
- * Checks that the fresh owner may run a step of a domain move, and audits it.
+ * Checks that the owner may run a step of a domain move, and audits it.
  * @internal
  */
 export const authorizeDomain = Effect.fnUntraced(function*(input: DomainRequest) {
@@ -68,7 +68,7 @@ export const authorizeDomain = Effect.fnUntraced(function*(input: DomainRequest)
 
   const state = yield* readAgent
   const change = pendingDomain(state?.domainChange)
-  if (!state || !actor?.fresh || input.step === "activate") return yield* new Conflict()
+  if (!state || !actor || input.step === "activate") return yield* new Conflict()
 
   if (input.step === "stage") {
     const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNotNull(owner.passwordHash))

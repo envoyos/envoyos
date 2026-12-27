@@ -9,9 +9,11 @@ import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
+import { PageColumn } from "../../../components/PageHeader.tsx"
 import { searchModels } from "../atoms/searchModels.ts"
 import type { Upload } from "../model/uploadActivity.ts"
-import { BackupReports } from "./BackupReports.tsx"
+import type { BackupHost } from "./ArchiveActions.tsx"
+import { BackupsLayout } from "./BackupsLayout.tsx"
 import { CacheReadings } from "./CacheReadings.tsx"
 import { DatabaseReadings } from "./DatabaseReadings.tsx"
 import { RetentionForm } from "./RetentionForm.tsx"
@@ -60,9 +62,22 @@ const checkpoints = Object.fromEntries(
     check_ms: 1700000000000,
     check_status: 1,
     restore_ms: 1700000000000,
-    restore_status: 1
+    restore_status: 1,
+    kit_ms: 1700000000000,
+    kit_status: 1,
+    objects_ms: 1700000000000,
+    objects_status: 1,
+    listed: 1,
+    next_backup_ms: 1700000000000
   }).map(([name, value]) => ["external_core_" + name, value])
 )
+
+const host: BackupHost = {
+  kit: { required: false, savedAt: 1700000000000 },
+  history: [],
+  offline: false,
+  checkedAt: 1700000000000
+}
 
 const retention = {
   policy: defaultRetention,
@@ -177,7 +192,9 @@ export function StorageSkeleton() {
 export function BackupsSkeleton() {
   return (
     <Sample name="backups">
-      <BackupReports summary={checkpoints} />
+      <PageColumn kind="list" className="grid max-w-[860px] gap-6 pb-16">
+        <BackupsLayout host={host} summary={checkpoints} stale={false} />
+      </PageColumn>
     </Sample>
   )
 }

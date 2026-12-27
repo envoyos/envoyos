@@ -6,7 +6,7 @@
 import type { StatusKind } from "@envoyos/ui/status"
 
 /**
- * How one backup check ended. "Database only" means the snapshot passed without its file inventory.
+ * How one backup check ended. "Database only" means the backup passed without its list of files.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -45,21 +45,21 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
     const listed = values.get(prefix + "listed") === 1
     const failures = [
       "",
-      "Free disk space or increase the archive budget.",
-      "Pair the snapshot with its matching kit.",
-      "Check the reader credentials and missing files.",
-      "Check PostgreSQL and the backup manifest.",
-      "Review the app roles and migration permissions.",
-      "Check the repository, credentials and connection.",
-      "Raise BACKUP_MAX_MB or move backups off the host. Expired points were already pruned."
+      "Free some disk space or allow more space for backups.",
+      "Save a new recovery kit, then back up again.",
+      "Check the file storage keys and look for missing files.",
+      "Check that the database is running, then back up again.",
+      "Review the database permissions of your apps.",
+      "Check the backup bucket, its keys and the connection.",
+      "Backups are full. Raise BACKUP_MAX_MB or keep them off this server."
     ]
     const checks = [
-      ["snapshot", "Snapshot"],
-      ["check", "Repository check"],
-      ["restore", "Isolated restore"],
+      ["snapshot", "Backup"],
+      ["check", "Backup check"],
+      ["restore", "Recovery test"],
       ...values.has(prefix + "replica_status") ? [["replica", "Off-site copy"]] : [],
       ...values.has(prefix + "offsite_status") ? [["offsite", "Off-site copy"]] : [],
-      ...values.has(prefix + "kit_status") ? [["kit", "Matching kit"], ["objects", "Object copies"]] : []
+      ...values.has(prefix + "kit_status") ? [["kit", "Recovery kit match"], ["objects", "File copies"]] : []
     ].map(([kind, label]) => {
       const status = values.get(prefix + kind + "_status")
       const at = Number(values.get(prefix + kind + "_ms"))
@@ -71,18 +71,18 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
         last: Number(values.get(prefix + kind + "_last_ms")),
         action: status === 0 && failures[Number(values.get(prefix + kind + "_reason"))] ||
           (kind === "kit" ?
-            "Save a new kit, then take a snapshot." :
+            "Save a new recovery kit, then back up again." :
             kind === "objects" ?
-            "Verify storage access and copy the missing files." :
+            "Check the file storage, then back up again." :
             kind === "restore" ?
-            "Choose Test recovery to rehearse the latest backup." :
+            "Choose Test recovery to try the latest backup." :
             kind === "replica" ?
-            "Check the backup bucket in Services and retry the off-site copy." :
+            "Check the backup bucket in Services, then copy off-site again." :
             kind === "offsite" ?
-            "Backups stay on this host, so losing it loses your data. Add a backup bucket in Services." :
+            "Backups are only on this server. Add a backup bucket in Services." :
             kind === "check"
-            ? "Choose Check archive to verify the latest backup."
-            : "Choose Back up now and check the result."),
+            ? "Choose Check backup to verify the latest one."
+            : "Choose Back up now."),
         passed: status === 1,
         outcome: (status === 1 && kind === "objects" && !listed ?
           "Database only" :
@@ -131,4 +131,69 @@ export function recoveryReports(summary: Readonly<Record<string, number>>) {
       remote: values.get(prefix + "remote") === 1
     }]
   })
+}
+
+/**
+ * One report of a backup repository.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type BackupReport = ReturnType<typeof recoveryReports>[number]
+
+/**
+ * The one answer the Backups page leads with: whether the data is safe, when the last good backup ran and what to do
+ * next. `last` is 0 before the first good backup.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface BackupHealth {
+  readonly kind: StatusKind
+  readonly title: string
+  readonly last: number
+  readonly action: string | undefined
+  /** The next step is in Services. */
+  readonly services: boolean
+}
+
+/**
+ * Judge every repository by its worst one, because one failing repository already means data can be lost.
+ *
+ * ```ts
+ * import { backupHealth, recoveryReports } from "./features/data/model/backupReports.ts"
+ *
+ * backupHealth(recoveryReports({})).title // "No backup yet"
+ * ```
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function backupHealth(reports: ReadonlyArray<BackupReport>): BackupHealth {
+  const backups = reports.flatMap((report) =>
+    report.checks.filter((check) => check.kind === "snapshot").map((check) => ({
+      report,
+      outcome: check.outcome,
+      passed: check.passed,
+      last: check.passed ? check.at : Math.max(0, check.last || 0)
+    }))
+  )
+  const failing = backups.find((backup) => !backup.passed)
+  const report = failing?.report ?? reports.find((each) => each.action)
+  const last = backups.length ? Math.min(...backups.map((backup) => backup.last)) : 0
+  const next = { last, action: report?.action, services: report?.services ?? false }
+
+  if (failing?.outcome === "Failed") return { ...next, kind: "failed", title: "The last backup failed" }
+  if (!last) {
+    return {
+      ...next,
+      kind: "neutral",
+      title: "No backup yet",
+      action: "Start the first one now, or wait for the daily backup."
+    }
+  }
+  if (failing) return { ...next, kind: "warning", title: "Your last backup is too old" }
+  if (report) return { ...next, kind: "warning", title: "Backed up, with one thing to fix" }
+
+  return { ...next, kind: "success", title: "Your data is backed up" }
 }

@@ -16,10 +16,9 @@ previewTest("Console resumes one suspended service after the owner reviews it", 
   await expect(suspended).toContainText("2 credentials suspended")
   await expect(suspended).toContainText("Program keys")
 
-  await suspended.getByRole("listitem").filter({ hasText: "Agent keys" }).getByRole("button", { name: "Resume" })
-    .click()
+  await suspended.getByRole("group", { name: "Agent keys" }).getByRole("button", { name: "Resume" }).click()
   const dialog = page.getByRole("dialog", { name: "Resume agent keys?" })
-  await expect(dialog).toContainText("This resumes 2 credentials of the agent service.")
+  await expect(dialog).toContainText("2 credentials work again. The other services stay suspended.")
   await dialog.getByRole("button", { name: "Resume" }).click()
 
   await expect(dialog).toHaveCount(0)

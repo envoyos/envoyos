@@ -67,8 +67,7 @@ export function Empty({
     <div
       {...props}
       className={cn(
-        "flex flex-col gap-2 px-6 py-10",
-        illustration ? "w-full max-w-[388px] items-start text-start" : "items-center text-center",
+        "flex flex-col items-center gap-2 px-6 py-10 text-center",
         className
       )}
     >

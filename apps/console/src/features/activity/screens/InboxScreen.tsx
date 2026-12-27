@@ -50,7 +50,7 @@ export function InboxScreen() {
                   rows={items}
                   next={next}
                   selected={undefined}
-                  toolbar={<MarkAllRead />}
+                  toolbar={items.length ? <MarkAllRead /> : undefined}
                   header={id && !initial && (
                     <p role="status" className="px-3 py-2 text-xs text-fg-muted @min-[720px]:px-[22px]">
                       This message is outside the current page.{" "}

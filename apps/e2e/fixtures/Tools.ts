@@ -144,9 +144,10 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
   if (firstSignIn) await expectSignIn(await firstSignIn)
   // Signing in comes back to the step that asks which apps may use the account.
   await expect(dialog.getByRole("heading", { name: "Which apps can use Reading?" })).toBeVisible()
+  await dialog.getByRole("button", { name: "Done", exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   if (preview) return
 
-  await dialog.getByRole("button", { name: "Done", exact: true }).click()
   await page.getByRole("button", { name: "Actions for Reading" }).click()
   const secondSignIn = nextSignIn()
   await page.getByRole("menuitem", { name: "Reconnect" }).click()

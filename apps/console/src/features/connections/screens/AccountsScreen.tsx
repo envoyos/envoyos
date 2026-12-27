@@ -95,7 +95,7 @@ function useConsentResult(accounts: ReadonlyArray<Account>) {
     ),
     // An app that sent the owner here gets the account back, so its own page asks what comes next.
     connected: account && !back && accounts.some((item) => item.id === account) ? account : undefined,
-    dismiss: () => void navigate({ to: "/accounts", search: true, replace: true })
+    dismiss: () => void navigate({ href: href("accounts"), replace: true })
   }
 }
 

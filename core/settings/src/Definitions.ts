@@ -183,6 +183,6 @@ export const definitions = register([
     version: 1,
     schema: SetupRecord,
     scopes: ["owner"],
-    fallback: { dismissed: false, skipped: [], staged: [] }
+    fallback: { open: false, dismissed: false, skipped: [], staged: [] }
   }
 ])

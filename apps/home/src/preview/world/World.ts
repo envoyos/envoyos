@@ -4,13 +4,15 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Setup } from "@envoyos/react-host/setup/preview/World"
+
 import type { Cast } from "../cast.ts"
 import { type Account, makeAccount } from "./account.ts"
 import { type Activity, makeActivity } from "./activity.ts"
 import { type Desktop, makeDesktop } from "./desktop.ts"
 import { type Intents, makeIntents } from "./intents.ts"
 import { makeNotifications, type Notifications } from "./notifications.ts"
-import { makeSetup, type Setup } from "./setup.ts"
+import { makeSetup } from "./setup.ts"
 import { makeShell, type Shell } from "./shell.ts"
 
 /**
@@ -43,6 +45,6 @@ export const makeWorld = (cast: Cast, now: number): World => ({
   intents: makeIntents(cast, now),
   activity: makeActivity(cast, now),
   notifications: makeNotifications(cast, now),
-  setup: makeSetup(cast),
+  setup: makeSetup(cast, now),
   shell: makeShell(cast, now)
 })

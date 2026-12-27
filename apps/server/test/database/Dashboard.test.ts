@@ -9,6 +9,7 @@ import { families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { inbox } from "@envoyos/notifications/Schema"
 import { GuestId, OwnerId } from "@envoyos/sdk/Identifiers"
+import { overrides, revisions } from "@envoyos/settings/Schema"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -111,6 +112,22 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) =>
           installations: []
         })
         assert.notProperty(yield* read("/system/bootstrap/home"), "shell")
+
+        // Home opens on the first-run setup until the owner leaves it.
+        assert.notProperty(yield* read("/system/bootstrap/home"), "setup")
+        yield* db.insert(revisions).values({ owner: actor, key: "setup", revision: 1 })
+        yield* db.insert(overrides).values({
+          owner: actor,
+          key: "setup",
+          scope: "owner",
+          target: "",
+          version: 1,
+          revision: 1,
+          value: { open: true, dismissed: false, skipped: [], staged: [] }
+        })
+        assert.propertyVal(yield* read("/system/bootstrap/home"), "setup", true)
+        assert.notProperty(yield* read("/system/bootstrap/console"), "setup")
+
         // No backup repository is configured, so the backup service has no readings yet.
         assert.deepStrictEqual(yield* read("/system/overview/summary"), { spend: 12, backups: {} })
         // The first sample is taken at startup, so a chart needs no open page to fill it.

@@ -20,6 +20,12 @@
       "path": "../client"
     },
     {
+      "path": "../preview"
+    },
+    {
+      "path": "../protocol"
+    },
+    {
       "path": "../react"
     },
     {

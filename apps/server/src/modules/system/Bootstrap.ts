@@ -27,6 +27,7 @@ import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { deviceCookie } from "../identity/BrowserSession.ts"
 import { renewCookie } from "../identity/HomeSession.ts"
 import { scopedPrincipal } from "../integrations/Principal.ts"
+import { readRecord } from "../setup/Record.ts"
 import { currentGrant } from "../workspace/Providers.ts"
 import { installedApplications } from "./http.ts"
 
@@ -144,7 +145,7 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
       if (actor.kind === "guest") return { ...launch, ...yield* launcher(config) }
       if (surface === "console") return { ...launch, shell: yield* consoleShell(config, apps) }
 
-      return launch
+      return { ...launch, ...(yield* readRecord).open && { setup: true as const } }
     })
   )
 })

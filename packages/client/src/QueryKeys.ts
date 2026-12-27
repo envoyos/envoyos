@@ -49,7 +49,8 @@ const resources = {
   usage: resource("usage"),
   mcp: resource("mcp"),
   telemetry: resource("telemetry"),
-  settings: resource("settings")
+  settings: resource("settings"),
+  setup: resource("setup")
 } as const
 
 /**

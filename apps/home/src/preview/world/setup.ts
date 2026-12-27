@@ -1,85 +1,92 @@
 /**
- * The first-run setup slice: the state the setup screens read, with an apply and a Telegram link in progress.
+ * The setup slice of a Home scenario: an owner who finished setting up earlier, or nobody yet.
  * @stability unstable
  * @since 0.0.1
  */
-import type { SetupState, SetupStep, StagedStep } from "@envoyos/protocol/Setup"
+import type { SetupApp, SetupState } from "@envoyos/protocol/Setup"
+import { installOf } from "@envoyos/react-host/setup/preview/Handlers"
+import { type Setup, setupIn, untouched } from "@envoyos/react-host/setup/preview/World"
 
 import type { Cast } from "../cast.ts"
+import type { World } from "./World.ts"
 
-type State = typeof SetupState.Type
+const catalog = [
+  { slug: "tide", name: "Tide", description: "Tasks, habits and trackers that work together." },
+  { slug: "recipes", name: "Recipes", description: "Recipes, meal plans and shopping lists." }
+]
 
 /**
- * Sample inputs that make a step answer something other than success. A token or bucket that contains one of these
- * words gets the matching answer.
+ * The setup slice of `cast`. A workspace with an owner set everything up before.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const makeSetup = (cast: Cast, now: number): Setup => cast.owner ? setupIn("complete", now) : untouched
+
+/**
+ * The setup state. The apps step counts as soon as the desktop shows an app.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
  */
-export const setupInputs = {
-  /** The provider refuses the token and names the permission it needs. */
-  limited: "read-only",
-  /** The Cloudflare token sees two accounts. */
-  several: "two-accounts",
-  /** The step passes its first test, and the apply then fails it. */
-  failing: "fail-later"
-} as const
+export const setupState = ({ desktop, setup: { state } }: World): typeof SetupState.Type => {
+  const names = desktop.apps.map((app) => app.name)
 
-/**
- * The setup slice. `failing` lists staged steps the next apply fails. `linking` counts down the reads until the owner
- * seems to press Start in Telegram, and is null when no link is open.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface Setup {
-  readonly state: State
-  readonly failing: ReadonlyArray<typeof StagedStep.Type>
-  readonly linking: number | null
-}
+  return {
+    ...state,
+    steps: state.steps.map((item) => {
+      if (item.step !== "app") return item
+      if (names.length === 0) return { step: item.step, status: item.status === "skipped" ? "skipped" : "notStarted" }
 
-const order: ReadonlyArray<typeof SetupStep.Type> = ["files", "backups", "ai", "telegram", "axiom", "app"]
-
-/**
- * The setup of a new workspace: nothing done yet, on a host that answers.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const untouched: Setup = {
-  state: {
-    dismissed: false,
-    steps: order.map((step) => ({ step, status: "notStarted" })),
-    telegram: { configured: false, username: null, linked: false },
-    host: "online",
-    apply: null
-  },
-  failing: [],
-  linking: null
+      return { step: item.step, status: "done", summary: names.length > 2 ? names.length + " apps" : names.join(", ") }
+    })
+  }
 }
 
 /**
- * The setup slice of `cast`. A workspace with an owner finished it earlier and skipped Axiom.
+ * The apps on the desktop, then the catalogue's others. A server without a host agent has no catalogue.
  * @stability unstable
- * @category constructors
+ * @category fixtures
  * @since 0.0.1
  */
-export const makeSetup = (cast: Cast): Setup =>
-  cast.owner
-    ? {
-      ...untouched,
-      state: {
-        ...untouched.state,
-        dismissed: true,
-        steps: [
-          { step: "files", status: "done", summary: "envoyos-example-com-files" },
-          { step: "backups", status: "done", summary: "envoyos-example-com-backups" },
-          { step: "ai", status: "done", summary: "claude-opus-5-5, claude-haiku-5-5" },
-          { step: "telegram", status: "done", summary: "@morgan_home_bot" },
-          { step: "axiom", status: "skipped" },
-          { step: "app", status: "done" }
-        ],
-        telegram: { configured: true, username: "morgan_home_bot", linked: true }
-      }
+export const setupApps = ({ desktop, setup }: World): ReadonlyArray<typeof SetupApp.Type> => [
+  ...desktop.apps.map((app) => ({
+    slug: app.id,
+    name: app.name,
+    description: catalog.find((item) => item.slug === app.id)?.description ?? "",
+    origin: "https://" + app.host,
+    permissions: [],
+    install: installOf(setup, app.id)
+  })),
+  ...setup.state.host === "absent" ? [] : catalog
+    .filter((item) => !desktop.apps.some((app) => app.id === item.slug))
+    .map((item) => ({
+      ...item,
+      origin: null,
+      digest: "c".repeat(64),
+      permissions: ["storage.objects.read", "search.documents.write", "notifications.send"],
+      install: installOf(setup, item.slug)
+    }))
+]
+
+/**
+ * `world` with the catalogue app `slug` on the desktop.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const withInstalledApp = (world: World, slug: string): World => {
+  const app = catalog.find((item) => item.slug === slug)
+  if (!app) return world
+
+  const { apps } = world.desktop
+  const installation = "00000000-0000-4000-8000-" + String(300 + apps.length).padStart(12, "0")
+
+  return {
+    ...world,
+    desktop: {
+      ...world.desktop,
+      apps: [...apps, { id: slug, name: app.name, host: slug + ".example.com", state: "open", installation }]
     }
-    : untouched
+  }
+}

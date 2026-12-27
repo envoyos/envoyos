@@ -114,6 +114,7 @@ export const readState = Effect.gen(function*() {
   const { agent } = yield* HostDirectories
 
   return {
+    open: record.open,
     dismissed: record.dismissed,
     steps,
     telegram,

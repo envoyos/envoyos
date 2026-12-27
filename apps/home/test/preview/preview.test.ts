@@ -24,7 +24,7 @@ import { notify, readAll, requestApproval, runOperation, settleApproval } from "
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
 import { captureText, sendIntent } from "../../src/preview/actions/intents.ts"
 import { disableChannel, registerPush } from "../../src/preview/actions/notifications.ts"
-import * as Setup from "../../src/preview/actions/setup.ts"
+import { setup as Setup } from "../../src/preview/actions/setup.ts"
 import { HomeApi } from "../../src/preview/api.ts"
 import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
 import { fixtures } from "../../src/preview/fixtures.ts"
@@ -122,17 +122,25 @@ it.effect("replays every action to the same world", () =>
       registerPush(origin, "device-1", "Home on macOS"),
       registerPush(origin, "device-1", "Home on macOS"),
       disableChannel(channelId(2)),
-      Setup.restartSetup(),
+      Setup.showSituation("fresh"),
+      Setup.openSetup(true),
       Setup.stageStep("files", "photos", false),
       Setup.stageStep("backups", "archive", true),
       Setup.stageStep("telegram", "@preview_home_bot", false),
       Setup.startApply("00000000-0000-4000-8000-000000000501"),
-      Setup.finishApply(),
+      Setup.advanceApply(),
+      Setup.advanceApply(),
+      Setup.advanceApply(),
       Setup.skipStep("backups", true),
       Setup.setUpModels("claude-opus-5-5, claude-haiku-5-5"),
       Setup.openTelegramLink(),
       Setup.awaitTelegram(),
       Setup.awaitTelegram(),
+      Setup.startInstall("00000000-0000-4000-8000-000000000502", "tide"),
+      Setup.advanceInstall(),
+      Setup.advanceInstall(),
+      Setup.advanceInstall(),
+      Setup.refuseInstall(true),
       Setup.dismissSetup(true)
     ]
   }))
@@ -163,18 +171,21 @@ it.effect("records a live widget action and serves the new values", () =>
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
   ))
 
-it.effect("runs the first-run setup from staging to a finished apply that failed one provider", () =>
+it.effect("keeps the setup through a restart, fails one provider and installs the first app", () =>
   Effect.gen(function*() {
     const { fetch } = yield* Transport.Transport
-    const { setup } = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
+    const { dashboardBootstrap, setup } = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
       Effect.provide(Endpoint.layerFetch(fetch))
     )
-    yield* Store.act(Setup.restartSetup)
+    const launch = dashboardBootstrap.bootstrap({ params: { surface: "home" } })
+    yield* Store.act(Setup.showSituation, "fresh")
 
     yield* Effect.gen(function*() {
+      assert.isTrue((yield* launch).setup)
       yield* setup.cloudflare({ payload: { token: Redacted.make("token"), buckets: { backups: "fail-later" } } })
       yield* setup.apply({ payload: { operation: "00000000-0000-4000-8000-000000000501" } })
       assert.strictEqual((yield* setup.state()).apply?.phase, "running")
+      assert.strictEqual((yield* Effect.flip(setup.state()))._tag, "Unavailable")
 
       const { apply, steps } = yield* setup.state()
       assert.deepStrictEqual(apply?.results.map(({ provider, status }) => [provider, status]), [
@@ -182,6 +193,16 @@ it.effect("runs the first-run setup from staging to a finished apply that failed
         ["backup", "failed"]
       ])
       assert.deepStrictEqual(steps.slice(0, 2).map((item) => item.status), ["done", "staged"])
+
+      const offer = (yield* setup.apps()).find((app) => app.slug === "tide")
+      yield* setup.install({ payload: { slug: "tide", digest: offer?.digest ?? "" } })
+      const phases = yield* Effect.replicateEffect(setup.apps(), 3)
+      assert.deepStrictEqual(
+        phases.map((apps) => apps.find((app) => app.slug === "tide")?.install?.phase),
+        ["running", "running", "complete"]
+      )
+      assert.strictEqual((yield* setup.open({ payload: { open: false } })).open, false)
+      assert.isUndefined((yield* launch).setup)
     }).pipe(Effect.provide(Endpoint.layerFetch(fetch)))
   }).pipe(
     Effect.provide(preview("owner", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))

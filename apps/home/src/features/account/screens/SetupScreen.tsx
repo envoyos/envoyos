@@ -20,7 +20,7 @@ import { defaultWorkspaceName, WorkspaceHeader } from "../components/WorkspaceHe
 import { type AccountHost, useCeremony } from "../hooks/useCeremony.ts"
 import { setupClosed, useSetupWindow } from "../hooks/useSetupWindow.ts"
 import type { AccountMode } from "../model/accountMode.ts"
-import { continuesAuthorization, opensHome, resumeTarget } from "../model/resumeTarget.ts"
+import { continuesAuthorization, resumeTarget } from "../model/resumeTarget.ts"
 import { setupForm } from "../model/setupForm.ts"
 
 // The codes appear only after a ceremony succeeds, so their screen loads then.
@@ -135,7 +135,7 @@ export function SetupScreen({ mode, host }: {
             const target = resumeTarget(location.search, true)
             if (!target) return
             // The rest of the setup lives on a page of its own, which sign-in then opens instead of the desktop.
-            if (opensHome(location.search)) rememberReturn("login", "/setup")
+            if (!continuesAuthorization(location.search)) rememberReturn("login", "/setup")
 
             host.leave(target)
           }}

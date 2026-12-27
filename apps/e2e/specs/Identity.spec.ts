@@ -10,6 +10,7 @@ import { environment } from "../fixtures/Environment.ts"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { type PolicyViolations, recordPolicyViolations } from "../fixtures/Policy.ts"
+import { finishSetup } from "../fixtures/Setup.ts"
 import { recipientJourney } from "../fixtures/Sharing.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
 import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
@@ -105,7 +106,7 @@ test("owner enrollment publishes the workspace name and logo", async ({ browser 
   await expect(page).toHaveURL(origins.home + "/auth?setup")
   await expect(page.locator("#secret")).toBeVisible()
   await page.goto(origins.console + "/")
-  const setup = origins.home + "/auth?setup&destination=console"
+  const setup = origins.home + "/auth?setup"
   await expect(page).toHaveURL(setup)
   await page.goto(setup + "#setup=" + Redacted.value(Option.getOrThrow(bootstrap)))
   await expect(page.locator("#secret")).toBeHidden()
@@ -135,8 +136,18 @@ test("owner enrollment publishes the workspace name and logo", async ({ browser 
   expect(revalidated.status()).toBe(304)
   recovery = (await page.locator("#codes").innerText()).split("\n")[0]
   await page.getByLabel("I saved these codes").check()
+  const kept = page.waitForResponse((response) =>
+    response.url() === origins.api + "/system/setup/open" && response.request().method() === "POST"
+  )
   await page.locator("#continue").click()
-  await expect(page).toHaveURL(origins.console + "/")
+
+  await expect(page).toHaveURL(origins.home + "/setup")
+  expect((await kept).status()).toBe(200)
+  // Home keeps coming back to the setup until the owner is done with it.
+  await page.goto(origins.home + "/")
+  await expect(page).toHaveURL(origins.home + "/setup")
+  await finishSetup(page)
+  await expect(page).toHaveURL(origins.home + "/")
 })
 
 test("Home saves a new folder to the owner's layout", async () => {
@@ -591,11 +602,12 @@ test("the Console overview reads each source once", async () => {
   // Every card and summary has settled once no skeleton is left.
   await expect(page.getByText(/^Loading /)).toHaveCount(0)
 
-  // Four reads: the bootstrap, which answers the shell's reads, the readings, the workspace summary and recent runs.
+  // Five reads: the bootstrap, which answers the shell's reads, the readings, the workspace summary, recent runs and
+  // the setup's open steps.
   // A path read twice means a duplicate atom or an invalidation on load, such as the live stream's registration
   // refresh.
   expect(reads.filter((path, index) => reads.indexOf(path) !== index), reads.join(", ")).toEqual([])
-  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(4)
+  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(5)
   await page.close()
 })
 

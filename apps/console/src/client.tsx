@@ -44,7 +44,7 @@ function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
   const setup = owner && owner.setup !== "complete"
 
   useEffect(() => {
-    if (setup) location.replace(origins("app").account + "?setup&destination=console")
+    if (setup) location.replace(origins("app").account + "?setup")
   }, [setup])
 
   if (owner === undefined || setup) {

@@ -43,10 +43,12 @@ describe("ReferencePicker", () => {
     assert.deepStrictEqual(chosen.map((option) => option.key), ["envoyos://tasks/task/2"])
   })
 
+  // The kit's shared announcer is a second status region, outside the host, once a picker has spoken.
   it("shows a failed search with a retry, not an empty result", async () => {
     let retries = 0
+    const host = document.createElement("div")
     await act(async () =>
-      mount(document.createElement("div")).render(
+      mount(host).render(
         <ReferencePicker
           options={[]}
           query="fl"
@@ -62,18 +64,22 @@ describe("ReferencePicker", () => {
     assert.isNull(page.getByText("No records match").query())
     // Shown in the popup and said once in the status region.
     assert.strictEqual(page.getByText("Search is unavailable.").elements().length, 2)
-    assert.strictEqual(page.getByRole("status").element().textContent, "Search is unavailable.")
+    assert.strictEqual(
+      page.elementLocator(host).getByRole("status").element().textContent,
+      "Search is unavailable."
+    )
     await userEvent.click(page.getByRole("button", { name: "Retry" }))
     assert.strictEqual(retries, 1)
   })
 
   it("announces the search state politely", async () => {
+    const host = document.createElement("div")
     await act(async () =>
-      mount(document.createElement("div")).render(
+      mount(host).render(
         <ReferencePicker options={options} query="t" onQueryChange={() => {}} onSelect={() => {}} />
       )
     )
 
-    assert.strictEqual(page.getByRole("status").element().textContent, "2 results")
+    assert.strictEqual(page.elementLocator(host).getByRole("status").element().textContent, "2 results")
   })
 })

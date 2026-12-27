@@ -25,7 +25,7 @@ function "output" {
 }
 
 group "default" {
-  targets = ["server", "maintenance", "agent", "collector", "web"]
+  targets = ["server", "maintenance", "agent", "web"]
 }
 
 target "bundle" {
@@ -72,14 +72,6 @@ target "agent" {
   cache-from = cache_from("agent")
   cache-to = cache_to("agent")
   output = output("agent")
-}
-
-target "collector" {
-  inherits = ["_role"]
-  dockerfile = "infrastructure/maintenance/collector.Dockerfile"
-  cache-from = cache_from("collector")
-  cache-to = cache_to("collector")
-  output = output("collector")
 }
 
 target "web" {

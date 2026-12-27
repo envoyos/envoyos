@@ -128,6 +128,7 @@ services:
       TELEGRAM_WEBHOOK_SECRET:
       TELEMETRY_PROVIDER:
       TELEMETRY_ENDPOINT:
+      AXIOM_DIRECT_TOKEN:
       AXIOM_READ_TOKEN:
       AXIOM_DOMAIN:
       AXIOM_LOGS:
@@ -196,31 +197,6 @@ services:
       start_interval: 1s
       timeout: 3s
       retries: 3
-  collector:
-    image: ${COLLECTOR_IMAGE:-envoyos-collector:local}
-    profiles: [axiom]
-    networks: [providers]
-    environment:
-      GOMEMLIMIT: 100MiB
-      GOMAXPROCS: "1"
-      AXIOM_TOKEN:
-      AXIOM_DOMAIN:
-      AXIOM_LOGS:
-      AXIOM_TRACES:
-      AXIOM_METRICS:
-    read_only: true
-    cap_drop: [ALL]
-    tmpfs: ["/tmp:nosuid,nodev,noexec,size=128m"]
-    security_opt: [no-new-privileges:true]
-    logging:
-      options:
-        max-size: ${OS_LOG_MAX_SIZE_MB:-10}m
-        max-file: ${OS_LOG_MAX_FILES:-3}
-    mem_limit: 160m
-    pids_limit: 64
-    cpus: 0.35
-    restart: unless-stopped
-    stop_grace_period: 10s
   agent:
     image: ${AGENT_IMAGE:?Use the signed release template}
     depends_on:

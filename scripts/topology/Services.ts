@@ -20,7 +20,7 @@ export type Target = "installer" | "dokploy"
  * @category topology
  * @since 0.0.1
  */
-export type Role = "server" | "web" | "maintenance" | "agent" | "collector"
+export type Role = "server" | "web" | "maintenance" | "agent"
 
 /**
  * A third-party image, named by its stage in `infrastructure/images.Dockerfile`.
@@ -348,6 +348,7 @@ const server: LongService = {
             "TELEGRAM_WEBHOOK_SECRET",
             "TELEMETRY_PROVIDER",
             "TELEMETRY_ENDPOINT",
+            "AXIOM_DIRECT_TOKEN",
             "AXIOM_READ_TOKEN",
             "AXIOM_DOMAIN",
             "AXIOM_LOGS",
@@ -586,26 +587,6 @@ const backup: LongService = {
       }
 }
 
-const collector: LongService = {
-  name: "collector",
-  lifetime: "long",
-  profile: "contained",
-  image: { role: "collector", local: "envoyos-collector:local" },
-  limits: { memory: "160m", pids: 64, cpus: 0.35 },
-  stopGrace: "10s",
-  probe: { none: "The collector image has no shell or probe command." },
-  compose: () => ({
-    profiles: ["axiom"],
-    networks: ["providers"],
-    environment: {
-      GOMEMLIMIT: "100MiB",
-      GOMAXPROCS: "1",
-      // Compose cannot write a secret from the environment into a read-only container.
-      ...passed(["AXIOM_TOKEN", "AXIOM_DOMAIN", "AXIOM_LOGS", "AXIOM_TRACES", "AXIOM_METRICS"])
-    }
-  })
-}
-
 const valkey: LongService = {
   name: "valkey",
   lifetime: "long",
@@ -704,7 +685,7 @@ export const stacks: ReadonlyArray<Stack> = [
     file: "infrastructure/dokploy/compose.yaml",
     target: "dokploy",
     note: "Dokploy routes the public hosts to edge:8080. Only edge joins the proxy network.",
-    services: [keys, postgres, provision, migrate, server, edge, collector, agent, backup],
+    services: [keys, postgres, provision, migrate, server, edge, agent, backup],
     networks: { private: { internal: true }, application: { internal: true }, providers: {}, archive: {} },
     volumes: Object.fromEntries(
       [

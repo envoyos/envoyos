@@ -22,7 +22,6 @@ export const signedRelease = () => {
       web: "ghcr.io/example/os/web@sha256:" + digest,
       maintenance: "ghcr.io/example/os/maintenance@sha256:" + digest,
       agent: "ghcr.io/example/os/agent@sha256:" + digest,
-      collector: "ghcr.io/example/os/collector@sha256:" + digest,
       caddy: "caddy:2.11.9-alpine@sha256:" + digest,
       cloudflared: "cloudflare/cloudflared@sha256:" + digest,
       valkey: "valkey/valkey:9.2.2-alpine@sha256:" + digest

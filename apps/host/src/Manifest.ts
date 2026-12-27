@@ -43,7 +43,7 @@ export function channelOf(version: string): Option.Option<Channel> {
 
 const image = Schema.String.check(
   Schema.isPattern(
-    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|maintenance|agent|collector)@sha256:[a-f0-9]{64}$/
+    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|maintenance|agent)@sha256:[a-f0-9]{64}$/
   )
 )
 // Third-party images come from infrastructure/images.Dockerfile. The release binds each role to its repository.
@@ -77,7 +77,6 @@ const manifest = Schema.Struct({
     web: image,
     maintenance: image,
     agent: image,
-    collector: image,
     caddy: pinned("caddy"),
     cloudflared: pinned("cloudflare/cloudflared"),
     valkey: pinned("valkey/valkey")
@@ -87,9 +86,7 @@ const manifest = Schema.Struct({
 }).check(
   Schema.makeFilter((value) => Option.contains(channelOf(value.version), value.channel)),
   Schema.makeFilter(({ images }) =>
-    (["server", "web", "maintenance", "agent", "collector"] as const).every((role) =>
-      images[role].includes("/" + role + "@")
-    )
+    (["server", "web", "maintenance", "agent"] as const).every((role) => images[role].includes("/" + role + "@"))
   ),
   Schema.makeFilter(({ migrations }) =>
     migrations.length > 0 &&

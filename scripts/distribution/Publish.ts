@@ -47,7 +47,6 @@ Effect.gen(function*() {
       web: yield* Config.NonEmptyString("WEB_IMAGE"),
       maintenance: yield* Config.NonEmptyString("MAINTENANCE_IMAGE"),
       agent: yield* Config.NonEmptyString("AGENT_IMAGE"),
-      collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE"),
       caddy: yield* pin("caddy"),
       cloudflared: yield* pin("cloudflared"),
       valkey: yield* pin("valkey")

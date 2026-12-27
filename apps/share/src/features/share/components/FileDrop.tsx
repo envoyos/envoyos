@@ -7,6 +7,7 @@ import { Button } from "@envoyos/ui/button"
 import { FileInput } from "@envoyos/ui/file-input"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpIcon, CloudUpload, FileText, Trash2Icon } from "@envoyos/ui/icons"
+import { Progress } from "@envoyos/ui/progress"
 import { useEffect, useRef, useState } from "react"
 
 import type { Upload } from "../model/shareState.ts"
@@ -52,7 +53,7 @@ export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
     >
       <header className="space-y-1.5">
         <h1 ref={heading} tabIndex={-1} className="share-title">Send a file</h1>
-        <p className="text-fg-muted">Send one file at a time.</p>
+        <p className="text-fg-muted">It goes straight to the owner.</p>
       </header>
       <label
         data-over={over || undefined}
@@ -96,7 +97,7 @@ export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
           className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default disabled:opacity-0"
         />
       </label>
-      <progress
+      <Progress
         id="transfer"
         aria-label="File upload"
         hidden={!progress}
@@ -110,7 +111,7 @@ export function FileDrop({ upload, example, onChoose, onSend, onDiscard }: {
           shape="rounded"
           size="lg"
           id="discard"
-          className="me-auto text-danger"
+          className="me-auto text-danger-fg"
           hidden={!(upload._tag === "Paused" || upload._tag === "Idle" && upload.discard)}
           onClick={onDiscard}
         >

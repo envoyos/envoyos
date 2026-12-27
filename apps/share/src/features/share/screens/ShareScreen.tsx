@@ -80,7 +80,14 @@ export function ShareScreen({ state, notice, busy, concealed, upload, actions, l
             disabled={busy}
             className={concealed || state._tag === "Unverified" ? "min-w-0 hidden!" : "min-w-0"}
           >
-            {redeeming && <PassphraseForm onOpen={actions.open} signIn={links.signIn} onSignIn={links.onSignIn} />}
+            {redeeming && (
+              <PassphraseForm
+                refused={"attempts" in state && state.attempts > 0}
+                onOpen={actions.open}
+                signIn={links.signIn}
+                onSignIn={links.onSignIn}
+              />
+            )}
             <Reader
               hidden={!reader}
               grant={grant}
@@ -140,7 +147,7 @@ export function ShareScreen({ state, notice, busy, concealed, upload, actions, l
             <h1 ref={unavailable} tabIndex={-1} className="share-title mt-3">Link unavailable</h1>
           </section>
           <section id="recheck" className="grid gap-3 px-6 pt-6 text-center">
-            <RefreshCwIcon className="mx-auto text-fg-muted" size={24} />
+            <RefreshCwIcon className="mx-auto text-fg-muted" size={20} />
             <h1 className="share-title">Access check failed</h1>
           </section>
           <div className="share-notice">

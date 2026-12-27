@@ -62,22 +62,6 @@
     & #media audio {
       @apply w-full max-w-md;
     }
-
-    & progress {
-      @apply h-1.5 w-full appearance-none overflow-hidden rounded-full bg-field-2 accent-accent;
-    }
-
-    & progress::-webkit-progress-bar {
-      @apply bg-field-2;
-    }
-
-    & progress::-webkit-progress-value {
-      @apply rounded-full bg-accent;
-    }
-
-    & progress::-moz-progress-bar {
-      @apply rounded-full bg-accent;
-    }
   }
 
   .share-notice {

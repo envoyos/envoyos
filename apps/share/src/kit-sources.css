@@ -46,6 +46,7 @@
 @source "../../../packages/telemetry-browser/src/Requests.ts";
 @source "../../../packages/ui/src/button.tsx";
 @source "../../../packages/ui/src/drawer.tsx";
+@source "../../../packages/ui/src/empty.tsx";
 @source "../../../packages/ui/src/field.tsx";
 @source "../../../packages/ui/src/file-input.tsx";
 @source "../../../packages/ui/src/format-provider.tsx";
@@ -58,10 +59,13 @@
 @source "../../../packages/ui/src/labels.tsx";
 @source "../../../packages/ui/src/lib/cn.ts";
 @source "../../../packages/ui/src/lib/floating-arrow.tsx";
+@source "../../../packages/ui/src/lib/lazy-motion.tsx";
+@source "../../../packages/ui/src/lib/motion-features.ts";
 @source "../../../packages/ui/src/lib/motion.ts";
 @source "../../../packages/ui/src/lib/overlays-styles.ts";
 @source "../../../packages/ui/src/logo.tsx";
 @source "../../../packages/ui/src/native-select.tsx";
+@source "../../../packages/ui/src/progress.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";
 @source "../../../packages/ui/src/sheet.tsx";
 @source "../../../packages/ui/src/spinner.tsx";

@@ -22,6 +22,7 @@ previewTest("Share redeems a link in preview", async ({ page }) => {
   await page.getByRole("navigation", { name: "Preview sections" }).getByRole("button", { name: "Go to" }).click()
   await page.getByRole("button", { name: /Budget, with a passphrase/ }).click()
 
+  await page.getByRole("button", { name: "I have a passphrase" }).click()
   await page.getByLabel("Passphrase").fill("south-harbor")
   await page.getByRole("button", { name: "Open shared item" }).click()
   await expect(message).toContainText("Couldn’t open this link.")

@@ -14,11 +14,12 @@ import { clients } from "@envoyos/mcp/Schema"
 import { server } from "@envoyos/mcp/Server"
 import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import * as Jobs from "@envoyos/sdk/Jobs"
-import { list } from "@envoyos/workflows/Approvals"
+import { expectFailure } from "@envoyos/testing/Failures"
+import { decide, list } from "@envoyos/workflows/Approvals"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Effect, Fiber, FileSystem, Layer, Schedule, Schema, Tracer } from "effect"
-import { McpClient, McpProtocol, type McpSchema } from "effect/ai"
+import { Context, Effect, Fiber, FileSystem, Layer, Schedule, Schema, type Scope, Tracer } from "effect"
+import { McpClient, McpProtocol, McpSchema } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -26,65 +27,88 @@ import { createServer } from "node:http"
 
 import { seedInstallation } from "../fixtures/Installation.ts"
 import { installedWorker } from "../fixtures/InstalledWorker.ts"
-import { audience } from "../fixtures/McpReports.ts"
+import { audience, shortWait, systemReads } from "../fixtures/McpReports.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-// Installs Notes with a `lookup` tool provided to MCP, approves a read client for it, and runs `use` with an MCP
-// client over HTTP, the listed tool and the app's worker.
+// Installs Notes with one `lookup` tool provided to MCP, and runs `use` with the app's worker and `connect`, which
+// approves another client for the tool and opens an MCP client for it over HTTP.
 const withLookupTool = Effect.fnUntraced(function*<A, E>(
-  use: (context: {
-    readonly client: McpClient.McpClient
-    readonly tool: McpSchema.Tool
-    readonly worker: Effect.Success<ReturnType<typeof installedWorker>>
-  }) => Effect.Effect<A, E, Database>
+  risk: "read" | "write",
+  use: (context: Effect.Success<ReturnType<typeof lookupTool>>) => Effect.Effect<A, E, Database | Scope.Scope>
 ) {
   const { runtime } = yield* Postgres
 
-  return yield* Effect.gen(function*() {
-    const grants = ["jobs.run", "mcp.tools"]
-    const lookup = Jobs.make({
-      name: "notes.lookup",
-      version: 1,
-      timeout: 60000,
-      attempts: 1,
-      concurrency: 1,
-      capabilities: ["mcp.tools"],
-      input: Schema.Struct({ title: Schema.String }),
-      output: Schema.Struct({ id: Schema.String })
-    })
-    const seeded = yield* seedInstallation({
-      slug: "notes",
-      grants,
-      features: ["postgres"],
-      manifest: {
-        capabilities: { required: grants, optional: [] },
-        jobs: [lookup],
-        provides: [{
-          name: "lookup",
-          version: 1,
-          job: lookup.name,
-          title: "Look up",
-          description: "Look up a note",
-          risk: "read",
-          audiences: ["mcp"]
-        }]
-      }
-    })
-    const worker = yield* installedWorker(seeded.installation, seeded.token)
-    const name = seeded.installation.slug + ".lookup"
-    const bearer = opaqueToken()
+  return yield* lookupTool(risk).pipe(
+    Effect.flatMap(use),
+    Effect.provide(
+      HttpRouter.serve(server(audience, [], "https://console.os.localhost"), {
+        disableListenLog: true,
+        disableLogger: true
+      }).pipe(
+        Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
+        Layer.provideMerge(
+          Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
+        ),
+        Layer.provideMerge([runtime, systemReads, shortWait])
+      )
+    ),
+    // The tool waits for the run with real sleeps, so this case runs on the live clock.
+    TestClock.withLive
+  )
+})
 
-    yield* seeded.db.insert(clients).values({
+const lookupTool = Effect.fnUntraced(function*(risk: "read" | "write") {
+  const grants = ["jobs.run", "mcp.tools"]
+  const lookup = Jobs.make({
+    name: "notes.lookup",
+    version: 1,
+    timeout: 60000,
+    attempts: 1,
+    concurrency: 1,
+    capabilities: ["mcp.tools"],
+    input: Schema.Struct({ title: Schema.String }),
+    output: Schema.Struct({ id: Schema.String })
+  })
+  const seeded = yield* seedInstallation({
+    slug: "notes",
+    grants,
+    features: ["postgres"],
+    manifest: {
+      capabilities: { required: grants, optional: [] },
+      jobs: [lookup],
+      provides: [{
+        name: "lookup",
+        version: 1,
+        job: lookup.name,
+        title: "Look up",
+        description: "Look up a note",
+        risk,
+        audiences: ["mcp"]
+      }]
+    }
+  })
+  const worker = yield* installedWorker(seeded.installation, seeded.token)
+  const name = seeded.installation.slug + ".lookup"
+  const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
+
+  const connect = Effect.fnUntraced(function*(
+    changes: "allow" | "ask" = "ask",
+    system: typeof clients.$inferInsert["system"] = []
+  ) {
+    const bearer = opaqueToken()
+    const [{ id }] = yield* seeded.db.insert(clients).values({
       owner: seeded.actor.id,
       name: "Claude",
       scopes: [{
         app: seeded.installation.id,
-        native: "read",
+        native: risk,
         tools: [name],
         resources: false,
         prompts: false,
         revision: 1
       }],
+      system,
+      changes,
       discovery: "direct",
       audience,
       clientId: "envoyos-desktop",
@@ -96,18 +120,9 @@ const withLookupTool = Effect.fnUntraced(function*<A, E>(
       created: 0,
       expires: Date.UTC(2100, 0, 1),
       window: 0
-    })
+    }).returning({ id: clients.id })
 
-    const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
-
-    return yield* Effect.gen(function*() {
-      const client = yield* McpClient.McpClient
-      const tool = (yield* client.listTools()).find((item) => item.name === name)
-
-      if (!tool) return yield* Effect.die("Missing tool " + name)
-
-      return yield* use({ client, tool, worker })
-    }).pipe(Effect.provide(
+    const connection = yield* Layer.build(
       McpClient.layerHttp({
         protocol: McpProtocol.v2025_11_25,
         name: "claude",
@@ -115,26 +130,25 @@ const withLookupTool = Effect.fnUntraced(function*<A, E>(
         url,
         headers: { authorization: "Bearer " + bearer }
       }).pipe(Layer.provide(FetchHttpClient.layer))
-    ))
-  }).pipe(
-    Effect.provide(
-      HttpRouter.serve(server(audience, [], "https://console.os.localhost"), {
-        disableListenLog: true,
-        disableLogger: true
-      }).pipe(
-        Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
-        Layer.provideMerge(
-          Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
-        ),
-        Layer.provideMerge(runtime)
-      )
-    ),
-    // The tool waits for the run with real sleeps, so this case runs on the live clock.
-    TestClock.withLive
-  )
+    )
+    const client = Context.get(connection, McpClient.McpClient)
+    const listed = yield* client.listTools()
+
+    // Calls a tool by name, listed or not, the way a client that ignores the list would.
+    const call = (name: string, input: Schema.JsonObject) =>
+      client.callTool({
+        tool: listed.find((item) => item.name === name) ??
+          new McpSchema.Tool({ name, inputSchema: { type: "object" } }),
+        arguments: input
+      })
+
+    return { id, call, names: listed.map((item) => item.name) }
+  })
+
+  return { connect, name, worker, owner: seeded.actor }
 })
 
-// Waits until the worker claims the run the tool call submitted.
+// Waits until the worker claims the run a tool call submitted.
 const claimed = Effect.fnUntraced(function*(worker: Effect.Success<ReturnType<typeof installedWorker>>) {
   const lease = yield* worker.claim.pipe(
     Effect.repeat({ until: (claimed) => claimed !== null, schedule: Schedule.spaced("50 millis") }),
@@ -145,6 +159,39 @@ const claimed = Effect.fnUntraced(function*(worker: Effect.Success<ReturnType<ty
 
   return lease
 })
+
+// A refusal carries one fixed text, so it never says whether the run or tool exists.
+const assertRefused = (result: McpSchema.CallToolResult) => {
+  assert.isTrue(result.isError)
+  assert.deepStrictEqual(result.content, [{ type: "text", text: "Operation unavailable" }])
+}
+
+// Claims the next run and completes it with a note.
+const complete = Effect.fnUntraced(function*(worker: Effect.Success<ReturnType<typeof installedWorker>>) {
+  const lease = yield* claimed(worker)
+  const { id, generation } = lease
+  const completed = yield* worker.post({ _tag: "Complete", id, generation, output: { id: "note-1" } })
+  assert.strictEqual(completed.status, 200)
+
+  return lease
+})
+
+// Calls the write tool as `client`, which must ask, and approves it. Returns the run the client was told to resume.
+const approvedCall = Effect.fnUntraced(
+  function*({ connect, name, owner }: Effect.Success<ReturnType<typeof lookupTool>>) {
+    const client = yield* connect()
+    const held = yield* client.call(name, { title: "Plan" })
+    const approval = (yield* list(owner.id)).find((item) => JSON.stringify(held.content).includes(item.run))
+    if (!approval) return yield* Effect.die("The pending answer names no waiting run")
+
+    assert.isTrue(held.isError)
+    assert.include(JSON.stringify(held.content), "workspace.resume")
+
+    yield* decide(approval.id, owner.id, approval.digest, "approve")
+
+    return { client, run: approval.run }
+  }
+)
 
 layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => {
   it.effect("an installed tool call waits without polling", () =>
@@ -251,12 +298,22 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
           id: client.id,
           content: new Set(),
           scopes,
+          system: [],
+          changes: "allow",
           discovery: "direct",
           principal: { owner: account, apps: [app], fresh: false, trace: randomUUID() }
         })
 
         const [tool] = yield* Installed.visibleTo(current)
-        const call = yield* Installed.invoke(tool, { title: "Plan" }, () => undefined, "https://console.os.localhost")
+        const call = yield* Installed.invoke(
+          tool,
+          { title: "Plan" },
+          {
+            audit: { settle: () => undefined, hold: () => Effect.void },
+            progress: { heard: false, send: () => Effect.void },
+            consoleOrigin: "https://console.os.localhost"
+          }
+        )
           .pipe(
             Effect.provideService(Current, current),
             Effect.withTracer(tracer),
@@ -336,7 +393,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
       }).pipe(Effect.provide(runtime))
     }))
 
-  it.effect("holds a read tool for the owner when the provider always asks", () =>
+  it.effect("holds a tool the provider always asks for, even for a client that may change things", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
 
@@ -401,20 +458,31 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
           id: client.id,
           content: new Set(),
           scopes,
+          system: [],
+          changes: "allow",
           discovery: "direct",
           principal: { owner: actor.id, apps: [installation.id], fresh: false, trace: randomUUID() }
         })
 
         const [tool] = yield* Installed.visibleTo(current)
         if (!tool) return yield* Effect.die("The tool is not listed")
-        // The call answers as soon as the run waits for the owner, and leaves the run for the owner's approval.
-        const states: Array<string> = []
+        // The call waits as long as it may, then leaves the run for the owner's approval.
+        const held: Array<string> = []
         const pending = yield* Installed.invoke(
           tool,
           { title: "Plan" },
-          (state) => states.push(state),
-          "https://console.os.localhost"
-        ).pipe(Effect.provideService(Current, current), Effect.flip, Effect.timeout("10 seconds"), TestClock.withLive)
+          {
+            audit: { settle: () => undefined, hold: (run) => Effect.sync(() => held.push(run)) },
+            progress: { heard: false, send: () => Effect.void },
+            consoleOrigin: "https://console.os.localhost"
+          }
+        ).pipe(
+          Effect.provideService(Current, current),
+          Effect.provide(shortWait),
+          Effect.flip,
+          Effect.timeout("10 seconds"),
+          TestClock.withLive
+        )
 
         const [run] = yield* db.select().from(runs).where(eq(runs.app, installation.id))
         assert.containsSubset(run, {
@@ -423,43 +491,94 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
         })
         const approval = (yield* list(actor.id)).find((item) => item.run === run?.id)
         assert.isDefined(approval)
-        assert.deepStrictEqual(states, ["pending"])
+        assert.deepStrictEqual(held, [run.id])
         assert.deepStrictEqual(
           pending,
-          new ApprovalPending({ approve: "https://console.os.localhost/approvals?id=" + approval!.id })
+          new ApprovalPending({
+            run: approval!.run,
+            approve: "https://console.os.localhost/approvals?id=" + approval!.id
+          })
         )
       }).pipe(Effect.provide(Wakeups.layer.pipe(Layer.provideMerge(runtime))))
     }))
 
   it.effect("lists and calls an installed tool over HTTP while the app's worker runs the job", () =>
-    withLookupTool(({ client, tool, worker }) =>
+    withLookupTool("read", ({ connect, name, worker }) =>
       Effect.gen(function*() {
-        const call = yield* client.callTool({
-          tool,
-          arguments: { title: "Plan" },
-          schema: Schema.Struct({ id: Schema.String })
-        }).pipe(Effect.forkChild)
+        const client = yield* connect()
+        const call = yield* client.call(name, { title: "Plan" }).pipe(Effect.forkChild)
 
-        const lease = yield* claimed(worker)
+        assert.containsSubset(yield* complete(worker), { tool: { tool: name, write: false }, input: { title: "Plan" } })
 
-        assert.containsSubset(lease, { tool: { tool: tool.name, write: false }, input: { title: "Plan" } })
+        const result = yield* Fiber.join(call).pipe(Effect.timeout("15 seconds"))
+        assert.deepStrictEqual(result.structuredContent, { id: "note-1" })
+      })))
 
-        const completed = yield* worker.post({
-          _tag: "Complete",
-          id: lease.id,
-          generation: lease.generation,
-          output: { id: "note-1" }
+  it.effect("runs a change without asking for a client that may change things", () =>
+    withLookupTool("write", ({ connect, name, worker, owner }) =>
+      Effect.gen(function*() {
+        const client = yield* connect("allow")
+        const call = yield* client.call(name, { title: "Plan" }).pipe(Effect.forkChild)
+
+        assert.containsSubset(yield* complete(worker), { tool: { tool: name, write: true } })
+
+        const result = yield* Fiber.join(call).pipe(Effect.timeout("15 seconds"))
+        assert.deepStrictEqual(result.structuredContent, { id: "note-1" })
+        assert.isEmpty(yield* list(owner.id))
+      })))
+
+  it.effect("hands the result of an approved change to its own client, once", () =>
+    withLookupTool("write", (context) =>
+      Effect.gen(function*() {
+        const other = yield* context.connect()
+        const { client, run } = yield* approvedCall(context)
+        yield* complete(context.worker)
+
+        assertRefused(yield* other.call("workspace.resume", { receipt: run }))
+        assert.deepStrictEqual((yield* other.call("workspace.approvals", {})).structuredContent, { receipts: [] })
+        assert.containsSubset((yield* client.call("workspace.approvals", {})).structuredContent, {
+          receipts: [{ id: run, operation: context.name, state: "completed", resume: "receipt" }]
         })
 
-        assert.strictEqual(completed.status, 200)
-        assert.deepEqual((yield* Fiber.join(call).pipe(Effect.timeout("15 seconds"))).id, "note-1")
-      })
-    ))
+        const resumed = yield* client.call("workspace.resume", { receipt: run })
+        assert.containsSubset(resumed.structuredContent, { receipt: { id: run }, data: { id: "note-1" } })
+
+        const again = yield* client.call("workspace.resume", { receipt: run })
+        assert.isTrue(again.isError)
+        assert.notInclude(JSON.stringify(again), "note-1")
+      })))
+
+  it.effect("hands no result to a client revoked after the approval", () =>
+    withLookupTool("write", (context) =>
+      Effect.gen(function*() {
+        const db = yield* Database
+        const { client, run } = yield* approvedCall(context)
+        yield* complete(context.worker)
+
+        yield* db.update(clients).set({ revoked: true }).where(eq(clients.id, client.id))
+
+        const refused = yield* client.call("workspace.resume", { receipt: run }).pipe(
+          expectFailure({ _tag: "McpClientError" })
+        )
+        assert.containsSubset(refused.reason, { _tag: "HttpError", status: 401 })
+      })))
+
+  it.effect("answers only the EnvoyOS tools the client was granted", () =>
+    withLookupTool("read", ({ connect }) =>
+      Effect.gen(function*() {
+        const client = yield* connect("ask", ["system.apps"])
+
+        assert.include(client.names, "system.apps")
+        assert.notInclude(client.names, "system.logs")
+        assert.deepStrictEqual((yield* client.call("system.apps", {})).structuredContent, { read: "system.apps" })
+        assertRefused(yield* client.call("system.logs", {}))
+      })))
 
   it.effect("returns the reason a tool's job failed with as a tool error", () =>
-    withLookupTool(({ client, tool, worker }) =>
+    withLookupTool("read", ({ connect, name, worker }) =>
       Effect.gen(function*() {
-        const call = yield* client.callTool({ tool, arguments: { title: "Plan" } }).pipe(Effect.forkChild)
+        const client = yield* connect()
+        const call = yield* client.call(name, { title: "Plan" }).pipe(Effect.forkChild)
         const lease = yield* claimed(worker)
 
         const failed = yield* worker.post({
@@ -474,6 +593,5 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
         assert.strictEqual(failed.status, 200)
         assert.isTrue(result.isError)
         assert.deepStrictEqual(result.content, [{ type: "text", text: "No note is titled Plan." }])
-      })
-    ))
+      })))
 })

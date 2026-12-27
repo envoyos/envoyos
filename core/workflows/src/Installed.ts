@@ -57,14 +57,16 @@ export const AutomationProof = Schema.TaggedStruct("AutomationProof", {
 })
 
 /**
- * The MCP client and tool that submitted a run, the provided operation behind the tool, and whether the tool writes.
+ * The MCP client and tool that submitted a run, the provided operation behind the tool, whether the tool writes, and
+ * whether the client's changes ran without asking when it called. A later switch applies to the client's next call.
  * @internal
  */
 export const ToolProof = Schema.TaggedStruct("ToolProof", {
   client: Schema.String,
   tool: Schema.String,
   operation: OperationVersion,
-  write: Schema.Boolean
+  write: Schema.Boolean,
+  changes: Schema.Literals(["allow", "ask"])
 })
 
 /**
@@ -247,9 +249,9 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
  * provided operation it runs. A provider's `approval: "always"` asks for every caller: another app, an agent, an
  * automation step and an MCP client. Beyond that another app's call asks only when the owner set its link to `ask`,
  * since the owner granted it in review. An agent's call also asks for every write, as agent writes through connected
- * accounts do, and so does an MCP tool that writes. A link or operation that is gone asks. A schedule, a Telegram
- * command and an event delivery run the app's own job, and a Home action or intent is the owner's own request, so
- * none of them asks.
+ * accounts do. An MCP tool that writes asks unless the owner lets that client make changes. A link or operation that
+ * is gone asks. A schedule, a Telegram command and an event delivery run the app's own job, and a Home action or
+ * intent is the owner's own request, so none of them asks.
  * @internal
  */
 export const approvalRequired = (
@@ -268,7 +270,7 @@ export const approvalRequired = (
     case "AutomationProof":
       return always
     case "ToolProof":
-      return always || proof.write
+      return always || proof.write && proof.changes !== "allow"
     case "ScheduleProof":
     case "TelegramProof":
     case "EventProof":

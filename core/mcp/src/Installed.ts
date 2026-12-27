@@ -7,7 +7,6 @@ import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { current } from "@envoyos/sdk/Operations"
-import * as Approvals from "@envoyos/workflows/Approvals"
 import * as Await from "@envoyos/workflows/Await"
 import * as Jobs from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm"
@@ -16,7 +15,8 @@ import { McpSchema } from "effect/ai"
 import { randomUUID } from "node:crypto"
 
 import { Current, currentScopes, recheck } from "./Access.ts"
-import { ApprovalPending, ToolFailed } from "./Invocation.ts"
+import * as HeldRuns from "./HeldRuns.ts"
+import { reported } from "./OwnerWait.ts"
 import { clients } from "./Schema.ts"
 
 /**
@@ -54,6 +54,8 @@ export const catalogue = Effect.fnUntraced(function*(tx: Transaction) {
         name: slug + "." + tool.name,
         kind: "Tool" as const,
         access: tool.risk,
+        // Whether a call may wait for the owner, depending on the client's mode for changes.
+        asks: tool.risk === "write" || tool.approval === "always",
         description: tool.description,
         operation: { name: tool.name, version: tool.version },
         job
@@ -161,13 +163,18 @@ export const visibleTo = Effect.fnUntraced(function*(client: Current["Service"])
 })
 
 /**
- * Lists the current client's installed tools as MCP tool definitions, with their job's input and output schemas.
+ * An installed tool the current client may call.
+ *
  * @internal
  */
-export const discover = Effect.gen(function*() {
-  const tools = yield* visibleTo(yield* Current)
+export type Tool = Effect.Success<ReturnType<typeof visibleTo>>[number]
 
-  return yield* Effect.forEach(tools, (entry) => Effect.gen(function*() {
+/**
+ * Installed tools as MCP tool definitions, with their job's input and output schemas.
+ * @internal
+ */
+export const describe = (tools: ReadonlyArray<Tool>) =>
+  Effect.forEach(tools, (entry) => Effect.gen(function*() {
     const decode = Schema.decodeUnknownEffect(McpSchema.ToolJson)
 
     return new McpSchema.Tool({
@@ -178,93 +185,58 @@ export const discover = Effect.gen(function*() {
       annotations: McpSchema.ToolAnnotations.make({ readOnlyHint: entry.access === "read" })
     })
   }))
-})
 
 /**
- * Submits the tool's job and waits for its outcome with `Await.settled`. The caller rechecks the client first. The
- * client is rechecked every 30 seconds while the run is going and once more before the output is released. A run that
- * ends without output fails `ToolFailed`, with the job's own reason when it gave one.
+ * Submits the tool's job and waits for its outcome. The caller rechecks the client first. The client is rechecked
+ * every 30 seconds while the run is going and once more before the output is released. A run that ends without output
+ * fails `ToolFailed`, with the job's own reason when it gave one.
  *
- * A run that waits for the owner's approval answers at once with `ApprovalPending`, which links the approval in
- * Console at `consoleOrigin`. The run stays queued, so the owner's approval still runs it.
+ * A run that needs the owner's approval is held under this client. The request waits for the decision and the result
+ * as long as it can, then fails `ApprovalPending`. The run goes on, and the client collects its result later.
  *
  * @internal
  */
 export const invoke = Effect.fn("Mcp.installed")(
-  function*(
-    entry: Effect.Success<ReturnType<typeof visibleTo>>[number],
-    payload: Readonly<Record<string, unknown>>,
-    settle: (state: string) => void,
-    consoleOrigin: string
-  ) {
+  function*(tool: Tool, payload: Readonly<Record<string, unknown>>, request: HeldRuns.Request) {
     const client = yield* Current
     const input = yield* Schema.decodeUnknownEffect(Schema.JsonObject)(payload)
     const owner = client.principal.owner
-    const listener = yield* Await.listen(entry.app)
+    const listener = yield* Await.listen(tool.app)
 
     const run = yield* Jobs.submit(
-      entry.app,
+      tool.app,
       owner,
-      { key: "tool." + randomUUID(), job: entry.job.name, version: entry.job.version, input },
+      { key: "tool." + randomUUID(), job: tool.job.name, version: tool.job.version, input },
       Jobs.ToolProof.make({
         client: client.id,
-        tool: entry.name,
-        operation: entry.operation,
-        write: entry.access === "write"
+        tool: tool.name,
+        operation: tool.operation,
+        write: tool.access === "write",
+        changes: client.changes
       })
     )
 
-    const outcome = yield* Effect.gen(function*() {
-      const row = yield* Await.settled(listener, owner, run.id, recheck(client), [
-        ...Await.settledStates,
-        "waiting_approval"
-      ])
+    if (run.status === "waiting_approval") {
+      yield* request.audit.hold(run.id)
 
-      if (row.status === "waiting_approval") {
-        settle("pending")
+      return yield* HeldRuns.collect(tool, run.id, listener, request)
+    }
 
-        const approval = (yield* Approvals.list(owner)).find((item) => item.run === run.id)
-
-        return { pending: approval?.id }
-      }
-
-      if (row.status !== "completed") {
-        const status = row.status === "cancelling" ? "cancelled" : row.status
-
-        settle(status)
-
-        return yield* new ToolFailed({
-          message: status === "failed" && row.failureMessage
-            ? row.failureMessage
-            : status === "timed_out"
-            ? "The tool run timed out."
-            : status === "cancelled"
-            ? "The tool run was cancelled."
-            : "The tool failed."
-        })
-      }
-
-      settle("returned")
-      yield* Jobs.validatePayload(entry.job.output, row.output)
-      yield* recheck(client)
-
-      return { output: yield* Schema.decodeUnknownEffect(Schema.JsonObject)(row.output) }
-    }).pipe(
-      Effect.timeout(entry.job.timeout),
+    return yield* reported(
+      Await.settled(listener, owner, run.id, recheck(client)),
+      request.progress,
+      "The tool is running"
+    ).pipe(
+      Effect.flatMap((row) => HeldRuns.outcome(tool, row, request.audit.settle)),
+      Effect.timeout(tool.job.timeout),
       Effect.onExit((exit) =>
         exit._tag === "Success" ?
           Effect.void :
-          Jobs.cancel(entry.app, owner, run.id).pipe(
+          Jobs.cancel(tool.app, owner, run.id).pipe(
             Effect.catch(() => Effect.logWarning("Tool cancellation could not be confirmed"))
           )
       )
     )
-
-    if ("output" in outcome) return outcome.output
-
-    return yield* new ApprovalPending({
-      approve: consoleOrigin + "/approvals" + (outcome.pending ? "?id=" + outcome.pending : "")
-    })
   },
   Effect.scoped
 )

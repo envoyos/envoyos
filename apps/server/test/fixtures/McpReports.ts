@@ -10,7 +10,9 @@ import { discoverTargets } from "@envoyos/integrations/connections/Discovery"
 import { connectToken } from "@envoyos/integrations/connections/Token"
 import * as Sync from "@envoyos/integrations/Sync"
 import { authorizationRoutes } from "@envoyos/mcp/Authorization"
+import { OwnerWait } from "@envoyos/mcp/OwnerWait"
 import { server } from "@envoyos/mcp/Server"
+import { SystemReads } from "@envoyos/mcp/System"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Redacted } from "effect"
 import { McpClient, McpProtocol } from "effect/ai"
@@ -41,13 +43,31 @@ export const audience = "https://mcp.os.localhost/mcp"
 export const operation = "posthog.analytics.summary"
 
 /**
- * The dashboard mutation, which waits for the owner's approval.
+ * The dashboard mutation, which waits for the owner's approval unless the client may change things.
  *
  * @stability unstable
  * @category testing
  * @since 0.0.1
  */
 export const mutation = "posthog.dashboards.create"
+
+/**
+ * Answers EnvoyOS's own tools with the name that was read, so a case can tell that the read was reached.
+ *
+ * @stability unstable
+ * @category testing
+ * @since 0.0.1
+ */
+export const systemReads = Layer.succeed(SystemReads, ({ name }) => Effect.succeed({ read: name }))
+
+/**
+ * Lets a call that waits for the owner give up after half a second, so a case can see the pending answer.
+ *
+ * @stability unstable
+ * @category testing
+ * @since 0.0.1
+ */
+export const shortWait = Layer.succeed(OwnerWait, { silent: "500 millis", reporting: "1 second", every: "100 millis" })
 
 const mcpServices = Effect.fnUntraced(function*(receiver: Effect.Success<ReturnType<typeof providerReceiver>>) {
   const { runtime } = yield* Postgres
@@ -60,7 +80,7 @@ const mcpServices = Effect.fnUntraced(function*(receiver: Effect.Success<ReturnT
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
-    Layer.provideMerge([runtime, receiver.services])
+    Layer.provideMerge([runtime, receiver.services, systemReads, shortWait])
   )
 })
 
@@ -188,7 +208,7 @@ export const listedTool = Effect.fnUntraced(function*(name: string) {
 })
 
 /**
- * Runs `test` as a client granted only the alpha dashboard mutation.
+ * Runs `test` as a client granted only the alpha dashboard mutation, which it must ask for unless `changes` allows it.
  *
  * @stability unstable
  * @category testing
@@ -196,13 +216,15 @@ export const listedTool = Effect.fnUntraced(function*(name: string) {
  */
 export const asEditor = Effect.fnUntraced(function*<A, E, R>(
   scenario: Scenario,
-  test: (author: Issued) => Effect.Effect<A, E, R>
+  test: (author: Issued) => Effect.Effect<A, E, R>,
+  changes: "allow" | "ask" = "ask"
 ) {
   const author = yield* scenario.connect({
     discovery: "direct",
     scopes: [{ app: "alpha", prompts: false, resources: false }],
     ongoing: true,
-    grants: [{ ...scenario.grant, app: "alpha", operation: mutation }]
+    grants: [{ ...scenario.grant, app: "alpha", operation: mutation }],
+    changes
   })
 
   return yield* test(author).pipe(Effect.provide(

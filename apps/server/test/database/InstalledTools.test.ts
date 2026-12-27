@@ -26,7 +26,8 @@ const toolClient = Effect.gen(function*() {
     client: randomUUID(),
     tool: seeded.installation.slug + ".create",
     operation: { name: "create", version: 1 },
-    write: true
+    write: true,
+    changes: "ask"
   })
 
   yield* seeded.db.insert(clients).values({

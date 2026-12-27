@@ -62,10 +62,12 @@ function clientRow(item: typeof Client.Type, grants: ReadonlyArray<typeof McpGra
     ...item,
     lastUse: item.lastUsed,
     app: item.scopes.map((scope) => scope.app).join(", "),
+    changes: !item.writes ? "Read only" : item.changes === "allow" ? "Allowed" : "Ask first",
     status: item.revoked ? "Revoked" : item.expires <= Date.now() ? "Expired" : "Active",
     // Each scope may share the summary prompt and reports, so name them once, in the consent screen's words.
     access: [
       ...new Set([
+        ...item.system,
         ...item.scopes.flatMap((scope) => [
           ...scope.tools ?? [],
           ...scope.content ?? [],

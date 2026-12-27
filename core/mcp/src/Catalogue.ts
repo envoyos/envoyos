@@ -19,6 +19,7 @@ import { listTools } from "./Clients.ts"
 import * as Installed from "./Installed.ts"
 import { program } from "./Program.ts"
 import { invocations } from "./Schema.ts"
+import * as System from "./System.ts"
 
 /**
  * Excludes stale permissions even if the client discovered a tool earlier.
@@ -191,14 +192,22 @@ const descriptions = {
   "workspace.program":
     "Run 1–8 granted calls in sequence. Each step can read a path, filter rows by equality, take a prefix and map a path. Use links to copy an earlier zero-based step into an input field. Repeat the identical program and key after approval.",
   "workspace.connect": "Request a setup link or check its status. Only the owner can grant access.",
-  "workspace.resume": "Resume an approved receipt from this client.",
+  "workspace.resume":
+    "Get the result of a call that waited for the owner's approval. Pass the receipt the call returned. It waits while the owner decides, and returns each result once.",
   "workspace.search": "Search permitted operations in pages of 20.",
   "workspace.describe": "Read input and output schemas for an operation and binding.",
   "workspace.execute": "Run a permitted operation. Resubmit the exact request after owner approval.",
   "workspace.resources": "List available report snapshots.",
   "workspace.approvals":
-    "Check the latest approval receipts. Only the owner can approve changes. Resume a receipt with workspace.resume, or a program by repeating it with its key."
+    "Check the calls that wait for the owner or whose result was not collected yet. Only the owner can approve changes. Collect a receipt with workspace.resume, or a program by repeating it with its key."
 }
+
+/**
+ * Whether a helper serves installed-app runs as well as connected accounts.
+ *
+ * @internal
+ */
+export const collects = (name: string) => name === "workspace.resume" || name === "workspace.approvals"
 
 const toolJson = Schema.decodeUnknownEffect(McpSchema.ToolJson)
 
@@ -260,13 +269,16 @@ const directTool = (entry: Entry) => {
 export const discover = Effect.gen(function*() {
   const client = yield* Current
   const entries = yield* available
-  const installed = yield* Installed.discover
+  const visible = yield* Installed.visibleTo(client)
+  const own = [...yield* System.discover, ...yield* Installed.describe(visible)]
+  // An approved installed call hands its result over through these two.
+  const asks = visible.some((tool) => tool.asks)
   const setups = client.scopes.flatMap((scope) => scope.content?.filter((name) => name.includes(".setup.")) ?? [])
-  if (entries.length === 0 && !setups.length) return installed
+  if (entries.length === 0 && !setups.length && !asks) return own
 
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
   const tools = Object.entries(helpers).filter(([name]) =>
-    name === "workspace.connect" ? setups.length > 0 : entries.length > 0 && (
+    name === "workspace.connect" ? setups.length > 0 : collects(name) && asks || entries.length > 0 && (
       name !== "workspace.resources" ||
       entries.some((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
     )
@@ -289,7 +301,7 @@ export const discover = Effect.gen(function*() {
       })
     )
 
-  tools.push(...installed)
+  tools.push(...own)
   if (client.discovery === "dynamic") return tools
 
   tools.push(...yield* Effect.forEach(names.values(), directTool))

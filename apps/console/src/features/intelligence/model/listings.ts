@@ -119,7 +119,8 @@ export const budgetList: Listing<DisplayRecord> = {
  * @since 0.0.1
  */
 export const mcpList: Listing<DisplayRecord> = {
-  columns: sharedColumns,
+  // A client's mode for changes follows the apps it reaches.
+  columns: sharedColumns.flatMap((column) => column.id === "app" ? [column, field("changes", "Changes")] : [column]),
   name: (row) => row.section === "Tools" ? humanize(title(row)) : title(row),
   // Every MCP list keeps the actions column, so the lists on the page line up. Clients and sessions fill it.
   actions: () => null,

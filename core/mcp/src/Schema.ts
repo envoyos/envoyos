@@ -7,7 +7,8 @@
 import { epochMillis, generatedId, oneOf } from "@envoyos/database/Columns"
 import { bindings } from "@envoyos/integrations/Schema"
 import { McpRegistration } from "@envoyos/protocol/Mcp"
-import type { BindingId, OwnerId } from "@envoyos/sdk/Identifiers"
+import type { BindingId, OwnerId, RunId } from "@envoyos/sdk/Identifiers"
+import { runs } from "@envoyos/workflows/Schema"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -32,6 +33,9 @@ export const clients = mcp.table("clients", {
   owner: uuid().notNull().$type<OwnerId>(),
   name: text().notNull(),
   scopes: jsonb().$type<typeof McpRegistration.Type.scopes>().notNull(),
+  // Names of EnvoyOS's own read-only tools. They belong to no app, so they are not a scope.
+  system: jsonb().$type<typeof McpRegistration.Type.system>().notNull().default([]),
+  changes: text({ enum: McpRegistration.fields.changes.literals }).notNull().default("ask"),
   discovery: text({ enum: McpRegistration.fields.discovery.literals }).notNull(),
   audience: text().notNull(),
   clientId: text("client_id").notNull(),
@@ -52,6 +56,7 @@ export const clients = mcp.table("clients", {
   requests: integer().notNull().default(0)
 }, (table) => [
   index("mcp_owner").on(table.owner),
+  oneOf("clients_changes", table.changes, McpRegistration.fields.changes.literals),
   oneOf("clients_discovery", table.discovery, McpRegistration.fields.discovery.literals)
 ])
 
@@ -91,7 +96,8 @@ export const sessions = mcp.table("sessions", {
 }, (table) => [index("mcp_session_client").on(table.client)])
 
 /**
- * Audit metadata excludes arguments, bearer tokens and returned content.
+ * Audit metadata excludes arguments, bearer tokens and returned content. `run` is set when the call waited for the
+ * owner. While such a row is `pending`, the client can still collect that run's result, once.
  *
  * @stability unstable
  * @category models
@@ -104,6 +110,7 @@ export const invocations = mcp.table(
     client: uuid().notNull().references(() => clients.id, { onDelete: "cascade" }),
     operation: text().notNull(),
     binding: uuid().references(() => bindings.id, { onDelete: "set null" }).$type<BindingId>(),
+    run: uuid().references(() => runs.id, { onDelete: "set null" }).$type<RunId>(),
     state: text().notNull(),
     trace: text().notNull(),
     started: epochMillis().notNull()
@@ -113,7 +120,8 @@ export const invocations = mcp.table(
   ) => [
     index("mcp_activity_client").on(table.client, table.started),
     index("invocations_started").on(table.started),
-    index("invocations_binding").on(table.binding)
+    index("invocations_binding").on(table.binding),
+    index("invocations_run").on(table.run)
   ]
 )
 

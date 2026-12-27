@@ -13,6 +13,7 @@ import * as Clients from "@envoyos/mcp/Clients"
 import { catalogue } from "@envoyos/mcp/Installed"
 import { callback, pending } from "@envoyos/mcp/OAuth"
 import { server } from "@envoyos/mcp/Server"
+import { systemCatalogue } from "@envoyos/mcp/System"
 import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -21,6 +22,7 @@ import * as Failure from "../../platform/http/Failure.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
 import * as IntegrationsFailure from "../integrations/Failure.ts"
 import { availableApps } from "../integrations/Installed.ts"
+import { systemReads } from "./SystemReads.ts"
 
 const failed = Failure.declare(IntegrationsFailure.integration)
 
@@ -36,7 +38,7 @@ const audience = (config: ServerConfig) => config.branding.origins.mcp + "/mcp"
 export const endpoint = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
   return Layer.merge(
-    server(audience(config), apps, config.branding.origins.console),
+    server(audience(config), apps, config.branding.origins.console).pipe(Layer.provide(systemReads(config))),
     authorizationRoutes(audience(config), config.branding.origins.console)
   )
 }
@@ -73,8 +75,9 @@ export const mcpRoutes = (config: ServerConfig) => {
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(mcp), "mcp", (handlers) => handlers.handleAll({
     catalogue: () =>
       owner(({ tools }) =>
-        Effect.succeed(
-          tools.map(({ name, access, description, kind, app, revision }) => ({
+        Effect.succeed([
+          ...systemCatalogue,
+          ...tools.map(({ name, access, description, kind, app, revision }) => ({
             name,
             access,
             description,
@@ -82,7 +85,7 @@ export const mcpRoutes = (config: ServerConfig) => {
             app,
             revision
           }))
-        )
+        ])
       ),
     clients: () => owner((actor) => Clients.list(actor.owner)),
     request: ({ params }) => owner(({ fresh }) => Effect.gen(function*() {
@@ -97,6 +100,7 @@ export const mcpRoutes = (config: ServerConfig) => {
       const db = yield* Database
       return callback(yield* db.transaction((tx) => pending(tx, audience(config), payload.request, true)))
     })),
+    changes: ({ params, payload }) => owner((actor) => Clients.setChanges(actor, params.id, payload.changes)),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),
     sessions: ({ query }) => owner((actor) => Clients.sessions(actor.owner, query.before)),
     close: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "session")),

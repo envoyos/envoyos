@@ -13,6 +13,7 @@ import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { authority, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
+import { registered } from "@envoyos/integrations/providers/Operations"
 import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { Conflict, FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { type OwnerId, Uuid } from "@envoyos/sdk/Identifiers"
@@ -24,9 +25,15 @@ import { catalogue } from "./Installed.ts"
 import { callback, pending } from "./OAuth.ts"
 import * as Tables from "./Schema.ts"
 
-const summary = (row: typeof Tables.clients.$inferSelect) => ({
+// An operation imported from an account's own API has no registered risk, so it counts as a change.
+const changesSomething = (grant: { readonly operation: string }) => registered.get(grant.operation)?.risk !== "read"
+
+const summary = (row: typeof Tables.clients.$inferSelect, granted: ReadonlyArray<{ readonly operation: string }>) => ({
   id: row.id,
   scopes: row.scopes,
+  system: row.system,
+  changes: row.changes,
+  writes: row.scopes.some((scope) => scope.native === "write") || granted.some(changesSomething),
   discovery: row.discovery,
   name: row.name,
   clientId: row.clientId,
@@ -61,7 +68,10 @@ export const approve = Effect.fn("Mcp.approve")(
 
     const selected = new Set(input.scopes.map((scope) => scope.app))
 
-    if (!selected.size || selected.size !== input.scopes.length || grants.some((g) => !selected.has(g.app))) {
+    if (
+      !(selected.size || input.system.length) || selected.size !== input.scopes.length ||
+      grants.some((g) => !selected.has(g.app))
+    ) {
       return yield* reject("Invalid")
     }
 
@@ -172,6 +182,34 @@ export const revoke = Effect.fn("Mcp.revoke")(function*(principal: Principal, id
 })
 
 /**
+ * Lets a client make changes on its own, or makes it ask the owner again. It applies to the client's next call.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const setChanges = Effect.fn("Mcp.setChanges")(
+  function*(principal: Principal, id: string, changes: typeof McpRegistration.Type["changes"]) {
+    const db = yield* Database
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const { clients } = Tables
+      const now = yield* Clock.currentTimeMillis
+      const [client] = yield* tx.select().from(clients)
+        .where(and(eq(clients.id, id), eq(clients.owner, principal.owner))).for("update")
+
+      if (!client) return yield* reject("Missing")
+      if (client.revoked || client.expires <= now) return yield* reject("Conflict")
+
+      yield* tx.update(clients).set({ changes }).where(eq(clients.id, id))
+      yield* authority(tx, principal, now)(audit("mcp.changes." + changes, id))
+
+      return { id }
+    }))
+  }
+)
+
+/**
  * Lists client metadata without credentials or token hashes.
  *
  * @stability unstable
@@ -184,7 +222,9 @@ export const list = Effect.fn("Mcp.list")(function*(owner: OwnerId) {
     desc(Tables.clients.created)
   )
 
-  return rows.map(summary)
+  const granted = yield* grants(owner)
+
+  return rows.map((row) => summary(row, granted.filter((grant) => grant.client === row.id)))
 })
 
 const pageSize = 100

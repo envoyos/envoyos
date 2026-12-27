@@ -140,6 +140,7 @@
 @source "../../../packages/ui/src/chart-card.tsx";
 @source "../../../packages/ui/src/chart.tsx";
 @source "../../../packages/ui/src/checkbox.tsx";
+@source "../../../packages/ui/src/collapsible.tsx";
 @source "../../../packages/ui/src/copy-button.tsx";
 @source "../../../packages/ui/src/date-picker.tsx";
 @source "../../../packages/ui/src/dialog.tsx";
@@ -188,6 +189,7 @@
 @source "../../../packages/ui/src/project-status.tsx";
 @source "../../../packages/ui/src/provider-mark.tsx";
 @source "../../../packages/ui/src/radial-gauge.tsx";
+@source "../../../packages/ui/src/radio-group.tsx";
 @source "../../../packages/ui/src/reorder-list.tsx";
 @source "../../../packages/ui/src/search-field.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";

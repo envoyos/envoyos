@@ -16,6 +16,7 @@ import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { accountRoutes, ceremonyRoutes, domainRoutes } from "../modules/identity/Ceremony.ts"
+import { identityConfirmRoutes, systemConfirmRoutes } from "../modules/identity/Confirm.ts"
 import { deviceRoutes } from "../modules/identity/Devices.ts"
 import { installedRoutes } from "../modules/identity/Installed.ts"
 import * as BrowserSession from "../modules/identity/Middleware.ts"
@@ -82,6 +83,8 @@ const registry = (config: ServerConfig) => {
     domainRoutes,
     accountRoutes(config),
     ownerCeremonyRoutes(config),
+    identityConfirmRoutes(config),
+    systemConfirmRoutes(config),
     accessManagementRoutes(config),
     deviceRoutes(config),
     shareRoutes(config),

@@ -171,7 +171,11 @@ const allowed = new Set(
     "Display values each application defines": ["dashboardBootstrap.bootstrap success.display.values.*"],
     "WebAuthn options and credentials, checked by the WebAuthn verifier": [
       "identityCeremony.begin success.options",
-      "identityCeremony.finish payload.credential"
+      "identityCeremony.finish payload.credential",
+      "identityConfirm.confirm payload.credential",
+      "identityConfirm.confirm-begin success.options",
+      "systemConfirm.confirm payload.credential",
+      "systemConfirm.confirm-begin success.options"
     ],
     "Webhook event fields the sender defines, decoded after the signature check": [
       "webhookRelay.receive payload.data.*"

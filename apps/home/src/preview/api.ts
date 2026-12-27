@@ -7,6 +7,7 @@
  * @since 0.0.1
  */
 import { activity } from "@envoyos/api/Activity"
+import { identityConfirm } from "@envoyos/api/Confirm"
 import { dashboard } from "@envoyos/api/Dashboard"
 import { identityAccount, identityCeremony, identityOwner } from "@envoyos/api/Identity"
 import { intelligence } from "@envoyos/api/Intelligence"
@@ -26,6 +27,7 @@ import { HttpApi } from "effect/http-api"
  */
 export const HomeApi = HttpApi.make("home").add(
   identityCeremony,
+  identityConfirm,
   identityAccount,
   identityOwner,
   dashboardBootstrap,
@@ -48,6 +50,7 @@ export const HomeApi = HttpApi.make("home").add(
  */
 export const areaLabels = {
   identityCeremony: "Sign-in ceremonies",
+  identityConfirm: "Confirm it’s you",
   identityAccount: "Account actions",
   identityOwner: "Owner settings",
   dashboardBootstrap: "Home startup",

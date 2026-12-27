@@ -13,6 +13,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import { appCookie } from "@envoyos/identity/Sessions"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 import { Forbidden } from "@envoyos/sdk/Errors"
@@ -24,6 +25,7 @@ import { HttpServerRequest } from "effect/http"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
 import { deviceCookie } from "../identity/BrowserSession.ts"
+import { renewCookie } from "../identity/HomeSession.ts"
 import { scopedPrincipal } from "../integrations/Principal.ts"
 import { currentGrant } from "../workspace/Providers.ts"
 import { installedApplications } from "./http.ts"
@@ -124,6 +126,8 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
   const request = yield* HttpServerRequest.HttpServerRequest
   const { csrf, ...actor } = yield* SessionActor
   if (actor.kind !== "owner" && surface === "console") return yield* new Forbidden()
+
+  yield* renewCookie(appCookie("system"), actor)
 
   return yield* transact(
     apps,

@@ -9,7 +9,7 @@ import * as Passkeys from "@envoyos/preview/Passkeys"
 import * as Store from "@envoyos/preview/Store"
 import { unsimulated } from "@envoyos/preview/Transport"
 import type { PasswordRequest } from "@envoyos/protocol/Identity"
-import { Forbidden, FreshSignInRequired, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { Clock, Effect, Option, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { HttpApiBuilder } from "effect/http-api"
@@ -140,9 +140,58 @@ const password = Effect.fnUntraced(function*(request: typeof PasswordRequest.Typ
   }
 })
 
+// The passkey whose signature answers `challenge` on this page's origin.
+const asserted = Effect.fnUntraced(function*(credential: unknown, challenge: string, origin: string) {
+  const assertion = yield* Schema.decodeUnknownEffect(Assertion)(credential)
+  const passkey = (yield* world).account.passkeys.find((candidate) => candidate.id === assertion.id)
+  const verified = passkey && (yield* Passkeys.verify({
+    publicKey: passkey.publicKey,
+    assertion,
+    challenge,
+    origin,
+    rpId: new URL(origin).hostname
+  }))
+
+  return verified ? passkey : undefined
+}, Effect.catchTag("SchemaError", () => Effect.succeed(undefined)))
+
+const confirm = (origin: string) =>
+  HttpApiBuilder.group(HomeApi, "identityConfirm", (handlers) =>
+    handlers.handleAll({
+      "confirm-begin": Effect.fnUntraced(function*() {
+        const { account } = yield* world
+        const challenge = encode(JSON.stringify({ mode: "confirm", at: yield* Clock.currentTimeMillis }))
+        const allowed = account.passkeys.filter((passkey) => passkey.kind === "owner")
+
+        return {
+          challenge,
+          options: {
+            challenge,
+            userVerification: "required",
+            allowCredentials: allowed.map((passkey) => ({ type: "public-key", id: passkey.id }))
+          }
+        }
+      }),
+      confirm: Effect.fnUntraced(function*({ payload }) {
+        if ("password" in payload) {
+          const { account } = yield* world
+          if (account.owner?.password !== payload.password) return yield* new Invalid({ field: "password" })
+        } else {
+          const passkey = yield* asserted(payload.credential, payload.challenge, origin)
+          if (passkey?.kind !== "owner") return yield* new Invalid({ field: "credential" })
+        }
+
+        yield* signIn("owner")
+
+        return { ok: true as const }
+      })
+    }))
+
 const ceremony = (origin: string) =>
   HttpApiBuilder.group(HomeApi, "identityCeremony", (handlers) =>
     handlers.handleAll({
+      // Cookies do not exist in preview, so there is none to renew.
+      renew: () => Effect.succeed({ ok: true as const }),
       password: ({ payload }) => password(payload),
       begin: Effect.fnUntraced(function*({ payload }) {
         const { account } = yield* world
@@ -165,6 +214,7 @@ const ceremony = (origin: string) =>
           }
           case "add": {
             if (!account.owner || session === "signedOut" || session === "guest") return yield* new Unauthorized()
+            if (session === "ownerStale") return yield* new FreshSignInRequired()
 
             return { challenge, options: creation(challenge, account.owner.id, account.owner.username) }
           }
@@ -211,19 +261,8 @@ const ceremony = (origin: string) =>
           return { id: next.account.lastGuest!, kind: "guest" as const }
         }
 
-        const assertion = yield* Schema.decodeUnknownEffect(Assertion)(payload.credential).pipe(
-          Effect.catchTag("SchemaError", () => Effect.fail(new Unauthorized()))
-        )
-        const { account } = yield* world
-        const passkey = account.passkeys.find((candidate) => candidate.id === assertion.id)
-        const verified = passkey && (yield* Passkeys.verify({
-          publicKey: passkey.publicKey,
-          assertion,
-          challenge: payload.challenge,
-          origin,
-          rpId: new URL(origin).hostname
-        }))
-        if (!passkey || !verified || (expect && passkey.kind !== expect)) return yield* new Unauthorized()
+        const passkey = yield* asserted(payload.credential, payload.challenge, origin)
+        if (!passkey || (expect && passkey.kind !== expect)) return yield* new Unauthorized()
 
         if (passkey.kind === "guest") {
           yield* Store.act(signInGuest, passkey.account).pipe(Effect.catchTag("Missing", () => new Unauthorized()))
@@ -295,4 +334,4 @@ const owner = HttpApiBuilder.group(HomeApi, "identityOwner", (handlers) =>
  * @category layers
  * @since 0.0.1
  */
-export const identity = (origin: string) => [ceremony(origin), account, owner] as const
+export const identity = (origin: string) => [ceremony(origin), confirm(origin), account, owner] as const

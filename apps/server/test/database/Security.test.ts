@@ -5,14 +5,17 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import { families, sessions } from "@envoyos/identity/Schema"
-import { appCookie } from "@envoyos/identity/Sessions"
+import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import { GuestId } from "@envoyos/sdk/Identifiers"
+import { eq } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { ownerSession } from "../../src/platform/http/security/Sessions.ts"
+import { asRequest } from "../fixtures/Request.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const api = HttpApi.make("security").add(
@@ -70,5 +73,54 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Session middleware", (it) => {
         assert.strictEqual(refused.status, 403)
         assert.deepStrictEqual(yield* refused.json, { _tag: "Forbidden" })
       }).pipe(Effect.provide(server))
+    }))
+
+  it.effect("renews an owner session with use, at most once a day, and never a guest's or a revoked one", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const token = randomUUID()
+        const day = 86_400_000
+        const visit = Effect.gen(function*() {
+          const now = yield* Clock.currentTimeMillis
+
+          return yield* db.transaction((tx) =>
+            resolve(token).pipe(asRequest({ tx, now, origin: "https://os.localhost", traceId: "renew", apps: [] }))
+          )
+        })
+        const start = Effect.fnUntraced(function*(kind: "owner" | "guest", subject: string, days: number) {
+          const now = yield* Clock.currentTimeMillis
+          yield* db.delete(families).where(eq(families.digest, sha256Base64Url(token)))
+          yield* db.insert(families).values({
+            subject,
+            digest: sha256Base64Url(token),
+            kind,
+            verified: now,
+            expires: now + days * day
+          })
+        })
+
+        yield* TestClock.setTime(0)
+        yield* start("owner", randomUUID(), 90)
+        yield* TestClock.adjust("23 hours")
+        assert.strictEqual((yield* visit)?.expires, 90 * day)
+        yield* TestClock.adjust("2 hours")
+        assert.strictEqual((yield* visit)?.expires, 90 * day + 25 * 3_600_000)
+        yield* TestClock.adjust("89 days")
+        assert.isDefined(yield* visit)
+
+        yield* db.delete(families).where(eq(families.digest, sha256Base64Url(token)))
+        assert.isUndefined(yield* visit)
+
+        const guest = GuestId.make(randomUUID())
+        yield* db.insert(guests).values({ id: guest })
+        yield* start("guest", guest, 7)
+        yield* TestClock.adjust("6 days")
+        assert.isDefined(yield* visit)
+        yield* TestClock.adjust("2 days")
+        assert.isUndefined(yield* visit)
+      }).pipe(Effect.provide(runtime))
     }))
 })

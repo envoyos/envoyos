@@ -313,6 +313,8 @@ it.effect("completes a login only with its flow cookie and keeps the token out o
     const session = yield* request("/auth/session", { cookie })
     assert.strictEqual(session.status, 200)
     assert.notInclude(yield* Effect.promise(() => session.text()), token)
+    // Each visit keeps the owner's cookie for the longest age browsers accept, 400 days.
+    assert.include(session.headers.get("set-cookie")!, cookie + "; Max-Age=34560000")
   }))
 
 it.effect("refuses a write without the CSRF proof", () =>

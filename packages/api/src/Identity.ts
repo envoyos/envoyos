@@ -46,6 +46,9 @@ const empty = Schema.Struct({})
 // A refused sign-in or proof on a public endpoint: the caller presented no valid credential.
 const ceremonyErrors = [...error, Unauthorized] as const
 
+// Adding a passkey and changing the password also need a recent verification.
+const freshErrors = [...ceremonyErrors, FreshSignInRequired] as const
+
 const familyCookie = "Reads the `__Host-workspace` Home session cookie. Send JSON from the Home origin."
 
 /**
@@ -56,15 +59,18 @@ const familyCookie = "Reads the `__Host-workspace` Home session cookie. Send JSO
  * @since 0.0.1
  */
 export const identityCeremony = HttpApiGroup.make("identityCeremony").add(
-  HttpApiEndpoint.post("begin", "/identity/begin", { payload: Begin, success: Challenge, error: ceremonyErrors })
+  HttpApiEndpoint.post("begin", "/identity/begin", { payload: Begin, success: Challenge, error: freshErrors })
     .annotate(OpenApi.Summary, "Start a passkey ceremony"),
   HttpApiEndpoint.post("finish", "/identity/finish", { payload: Finish, success: Enrollment, error: ceremonyErrors })
     .annotate(OpenApi.Summary, "Finish a passkey ceremony and sign in"),
   HttpApiEndpoint.post("password", "/identity/password", {
     payload: PasswordRequest,
     success: Enrollment,
-    error: [...ceremonyErrors, FreshSignInRequired]
+    error: freshErrors
   }).annotate(OpenApi.Summary, "Sign in, set up or change the owner password"),
+  // Home calls this on each load, because no other request there goes to its own origin.
+  HttpApiEndpoint.post("renew", "/identity/renew", { payload: empty, success: Done, error: ceremonyErrors })
+    .annotate(OpenApi.Summary, "Keep the owner's Home session cookie from expiring"),
   HttpApiEndpoint.post("verify-invite", "/identity/verify-invite", {
     payload: VerifyInvite,
     success: VerifyInviteResult,
@@ -113,8 +119,8 @@ export const identityAccount = HttpApiGroup.make("identityAccount").add(
 )
 
 /**
- * The ceremonies the owner runs on Home: replacing recovery codes and reviewing a pairing. Each needs a recent
- * verification. The owner's access lists and every other access change live under `/system/access`.
+ * The ceremonies the owner runs on Home: replacing recovery codes and reviewing a pairing. New
+ * codes need a recent verification. The owner's access lists and every other access change live under `/system/access`.
  *
  * @stability unstable
  * @category groups
@@ -124,9 +130,9 @@ export const identityOwner = HttpApiGroup.make("identityOwner").add(
   HttpApiEndpoint.post("codes", "/identity/codes", { payload: empty, success: RecoveryCodes, error })
     .middleware(FreshSignIn).annotate(OpenApi.Summary, "Replace the recovery codes"),
   HttpApiEndpoint.post("inspect", "/identity/inspect", { payload: PairingCode, success: PairingRequest, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Review a pending pairing"),
+    .annotate(OpenApi.Summary, "Review a pending pairing"),
   HttpApiEndpoint.post("approve", "/identity/approve", { payload: PairingCode, success: PairingRequest, error })
-    .middleware(FreshSignIn).annotate(OpenApi.Summary, "Approve a pending pairing")
+    .annotate(OpenApi.Summary, "Approve a pending pairing")
 ).middleware(OwnerSession).middleware(IdentityGate).annotate(Surface, "family").annotate(
   OpenApi.Description,
   "Owner only. " + familyCookie

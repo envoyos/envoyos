@@ -146,6 +146,9 @@ export function origins(config: ServerConfig, homeCalls: ReadonlyArray<RegExp>) 
   }
 
   return (host: string | undefined, path: string, origin: string | undefined, url = path): CorsMode => {
+    // The browser reads which other origins may use Home's passkeys, without credentials.
+    if (host === home && path === "/.well-known/webauthn") return "public"
+
     // Public branding carries no secrets, so credentials would only widen what a page can read.
     if (host === api && (path === "/public/installation.json" || path.startsWith("/public/branding/"))) {
       return "public"

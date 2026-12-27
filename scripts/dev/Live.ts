@@ -152,7 +152,7 @@ function frontend(service: string) {
 export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
   const routes = system.map((site) => {
     const paths = site === "home"
-      ? "/auth/authorize /identity/*"
+      ? "/auth/authorize /identity/* /.well-known/webauthn"
       : site === "share"
       ? "/identity/* /login /callback /storage/* /search /telemetry/browser"
       : ""

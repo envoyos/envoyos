@@ -35,13 +35,29 @@ export const familyCookie = "__Host-workspace"
 export const appCookie = (app: string) => "__Host-" + app
 
 /**
- * How long after a sign-in the actor counts as fresh, in milliseconds.
+ * How long after a sign-in or a confirmation the actor counts as fresh, in milliseconds.
  *
  * @stability unstable
  * @category constants
  * @since 0.0.1
  */
-export const freshWindow = 300_000
+export const freshWindow = 900_000
+
+const day = 86_400_000
+
+// An owner session ends only when it goes unused for this long. A guest session ends a fixed time after sign-in.
+const lifetimes = { owner: 90 * day, guest: 7 * day } as const
+
+/**
+ * How long the browser keeps a session cookie. The owner's cookie gets the longest age browsers accept, because the
+ * session renews with use on any host while a cookie renews only when its own host answers. The stored session alone
+ * decides when access ends.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export const cookieAge = (kind: Actor["kind"]) => kind === "owner" ? "400 days" : "7 days"
 
 /**
  * Derives the CSRF proof for a specific session token and app.
@@ -73,16 +89,33 @@ export const login = Effect.fn("Sessions.login")(function*(actor: Actor, previou
     subject: actor.id,
     kind: actor.kind,
     verified: now,
-    expires: now + 86400000 * 7
+    expires: now + lifetimes[actor.kind]
   })
   yield* audit("login", actor.id).pipe(Effect.provideService(CurrentActor, actor))
   return token
 })
 
+// Moves an owner session's end forward with use. The condition on the stored end keeps this to one write a day for
+// each session, however many requests race, and a session that was just revoked matches no row and stays gone.
+const renew = Effect.fnUntraced(function*(family: Family) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const expires = now + lifetimes.owner
+  if (family.kind !== "owner" || family.expires > expires - day) return family.expires
+
+  const [row] = yield* tx.update(families).set({ expires })
+    .where(and(eq(families.id, family.id), lte(families.expires, expires - day)))
+    .returning({ expires: families.expires })
+
+  return row?.expires ?? family.expires
+})
+
 /**
- * Resolves a live session, when it was last verified and when it expires, in Unix milliseconds. Supply both app and host for an application token. The read takes
- * no row lock: a request that races a revocation finishes as if it came a moment earlier, and later inserts that
- * reference the deleted family fail on its foreign key.
+ * Resolves a live session, when it was last verified and when it expires, in Unix milliseconds. Supply both app and
+ * host for an application token. An owner session renews with use, at most once a day. Any other read takes no row
+ * lock: a request that races a revocation finishes as if it came a moment earlier, and later inserts that reference
+ * the deleted family fail on its foreign key.
  *
  * @stability unstable
  * @category getters
@@ -127,8 +160,28 @@ export const resolve = Effect.fnUntraced(function*(token: string | undefined, ap
     ...(workspaceGrant ? { workspaceGrant } : {}),
     actor,
     verified: family.verified,
-    expires: family.expires
+    expires: yield* renew(family)
   }
+})
+
+/**
+ * Records that the person behind a live session just proved who they are, so every app session of the same family
+ * counts as fresh again. Fails with `Unauthorized` when the session was revoked in the meantime.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const confirm = Effect.fn("Sessions.confirm")(function*(family: string) {
+  const tx = yield* CurrentTransaction
+  const { now } = yield* RequestContext
+
+  const [row] = yield* tx.update(families).set({ verified: now })
+    .where(and(eq(families.id, family), gt(families.expires, now)))
+    .returning({ id: families.id })
+  if (!row) return yield* new Unauthorized()
+
+  yield* audit("confirm", row.id)
 })
 
 /**

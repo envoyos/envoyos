@@ -52,6 +52,32 @@ const derive = (message: string, nonce: string) =>
     )
   ).pipe(outside("password.derive"))
 
+// A stored password as `version$salt$digest`. Anything else matches no key.
+const matches = (stored: string | null | undefined, key: Buffer) => {
+  const [version, salt, digest] = stored?.split("$") ?? []
+
+  return version === "argon2id-v1" && !!salt && !!digest && /^[a-f0-9]{64}$/.test(digest) &&
+    timingSafeEqual(key, Buffer.from(digest, "hex"))
+}
+
+const saltOf = (stored: string | null | undefined) => stored?.split("$")[1] || undefined
+
+/**
+ * Answers whether `password` is the owner's current one. It reads the owner without a transaction, so no database
+ * connection waits on the hash, and hashes even when no password is stored, so the time taken reveals nothing. Fails
+ * with `PasswordBusy` when no hashing slot frees up within 2 seconds.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const matchesPassword = Effect.fn("Password.matches")(function*(password: string) {
+  const [account] = yield* (yield* Database).select({ passwordHash: owner.passwordHash }).from(owner)
+  const key = yield* derive(password, saltOf(account?.passwordHash) ?? opaqueToken())
+
+  return matches(account?.passwordHash, key)
+})
+
 const fields = {
   id: owner.id,
   bootstrap: owner.bootstrap,
@@ -111,15 +137,12 @@ export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?
     ) return yield* new Unauthorized()
   } else if (before.bootstrap !== null) return yield* new Unauthorized()
 
-  const [version, salt, digest] = before.passwordHash?.split("$") ?? []
-  const nonce = mode === "login" && salt ? salt : opaqueToken()
+  const nonce = (mode === "login" ? saltOf(before.passwordHash) : undefined) ?? opaqueToken()
   const key = yield* derive(password, nonce)
-  if (mode === "login") {
-    if (
-      version !== "argon2id-v1" || !digest || !/^[a-f0-9]{64}$/.test(digest) ||
-      !timingSafeEqual(key, Buffer.from(digest, "hex")) || before.username !== request.username.toLowerCase()
-    ) return yield* new Unauthorized()
-  }
+  if (
+    mode === "login" &&
+    (!matches(before.passwordHash, key) || before.username !== request.username.toLowerCase())
+  ) return yield* new Unauthorized()
 
   return { request, before, nonce, key } satisfies PasswordProof
 })

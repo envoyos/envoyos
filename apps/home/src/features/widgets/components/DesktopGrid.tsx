@@ -25,13 +25,13 @@ interface Props {
 /** @internal */
 export function DesktopGrid({ board, children, visible, covered, thumbnail, power }: Props) {
   const node = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
+  const [{ width, room }, measured] = useState({ width: 0, room: 0 })
   const mobile = useMediaQuery("(max-width: 767px)")
   const [hidden, hide] = useState(document.hidden)
   const backdrop = useBackdrop(thumbnail)
   useLayoutEffect(() => {
     const element = node.current!
-    const measure = () => setWidth(element.clientWidth)
+    const measure = () => measured({ width: element.clientWidth, room: element.parentElement?.clientHeight ?? 0 })
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     measure()
@@ -51,15 +51,16 @@ export function DesktopGrid({ board, children, visible, covered, thumbnail, powe
     document.addEventListener("keydown", exit)
     return () => document.removeEventListener("keydown", exit)
   }, [editing, setEditing])
-  const columns = Math.max(2, Math.floor((width + 14) / 148))
+  const columns = Math.max(2, Math.floor((width + 14) / 140))
   const unit = (width + 14) / columns
+  const row = mobile ? Math.min(unit, 140) : unit
   const stacks = visible ? groups(board.tiles) : []
-  const positions = arrange(stacks, columns, mobile)
+  const positions = arrange(stacks, columns, mobile, Math.floor((room - 2) / unit))
   const reserved = stacks.map(([first]) => positions.get(first.id)!).map(({ x, y, w, h }) => ({
     x: x * unit,
-    y: y * unit,
+    y: y * row,
     w: w * unit - 14,
-    h: h * unit - 14
+    h: h * row - 14
   }))
   const height = Math.max(0, ...reserved.map((r) => r.y + r.h))
   return (
@@ -82,7 +83,7 @@ export function DesktopGrid({ board, children, visible, covered, thumbnail, powe
                   className="absolute inset-0 rounded-[20px] bg-black/10"
                   style={{
                     backgroundImage: "radial-gradient(white 1.5px, transparent 2px)",
-                    backgroundSize: unit + "px " + unit + "px"
+                    backgroundSize: unit + "px " + row + "px"
                   }}
                 />
               )}
@@ -92,7 +93,7 @@ export function DesktopGrid({ board, children, visible, covered, thumbnail, powe
                 return (
                   <Stack
                     key={tiles[0].stack ?? tiles[0].id}
-                    {...{ tiles, board, rect, box, unit, columns, mobile, power }}
+                    {...{ tiles, board, rect, box, unit, row, columns, mobile, power }}
                     paused={hidden || covered}
                     bright={backdrop((box.x + box.w / 2) / width, (box.y + box.h / 2) / window.innerHeight)}
                   />

@@ -12,10 +12,10 @@
 @source not "../../../packages/ui/src/toast.tsx";
 
 @media (max-width: 800px) {
-  #root:has([data-desktop]) button[aria-label="Preview controls"] {
+  #root:has([data-desktop]) button[aria-label^="Preview controls"] {
     bottom: 5rem;
   }
-  #root:has([data-desktop] [role="dialog"]) button[aria-label="Preview controls"] {
+  #root:has([data-desktop] [role="dialog"]) button[aria-label^="Preview controls"] {
     display: none;
   }
 }

@@ -21,7 +21,7 @@ export type Contribution = NonNullable<NonNullable<App["desktop"]>["widgets"]>[n
  * One Summary count. `value` is empty while the count is unknown.
  * @internal
  */
-export type Counter = { id: string; name: string; value: string }
+export type Counter = { id: "inbox" | "approvals" | "runs"; name: string; value: string }
 
 /** @internal */
 export type Widget =

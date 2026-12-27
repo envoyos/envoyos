@@ -26,6 +26,8 @@ interface Props {
   rect: Rect
   box: Rect
   unit: number
+  /** The height of one row in pixels. Phones use rows shorter than their two wide columns. */
+  row: number
   columns: number
   mobile: boolean
   power: boolean
@@ -35,7 +37,7 @@ interface Props {
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max))
 /** @internal */
-export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, power, bright }: Props) {
+export function Stack({ board, tiles, rect, box, unit, row, columns, mobile, paused, power, bright }: Props) {
   const [index, turn] = useState(0)
   const current = index % tiles.length
   const tile = tiles[current]
@@ -84,12 +86,12 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
   function move(e: PointerEvent) {
     if (!gesture.current) return
     const dx = Math.round((e.clientX - gesture.current.x) / unit)
-    const dy = Math.round((e.clientY - gesture.current.y) / unit)
+    const dy = Math.round((e.clientY - gesture.current.y) / row)
     if (!gesture.current.resize) {
       snap({
         ...rect,
         x: clamp(rect.x + dx, columns - rect.w),
-        y: clamp(rect.y + dy, Math.min(512, Math.ceil(window.innerHeight / unit) + rect.y))
+        y: clamp(rect.y + dy, Math.min(512, Math.ceil(window.innerHeight / row) + rect.y))
       })
       return
     }
@@ -136,9 +138,9 @@ export function Stack({ board, tiles, rect, box, unit, columns, mobile, paused, 
           className="pointer-events-none absolute z-10 rounded-[22px] border-2 border-white bg-accent-solid/30 shadow-menu"
           style={{
             left: target.x * unit,
-            top: target.y * unit,
+            top: target.y * row,
             width: target.w * unit - 14,
-            height: target.h * unit - 14
+            height: target.h * row - 14
           }}
         />
       )}

@@ -60,13 +60,13 @@ previewTest("Console shows a focus ring on its icon buttons", async ({ page }) =
   expect(Number.parseFloat(ring.width)).toBeGreaterThan(0)
 })
 
-previewTest("Uploads filters transfers and processing jobs and opens a retry", async ({ page }) => {
+previewTest("Uploads filters uploads and processing jobs and opens a retry", async ({ page }) => {
   await page.goto("/uploads?preview=household")
   const activity = page.getByRole("region", { name: "Upload activity" })
-  const file = activity.getByRole("link", { name: /Archive.zip/ })
+  const file = activity.getByRole("row", { name: /Archive.zip/ })
   await expect(file).toContainText("392.9 MB")
-  await activity.getByRole("button", { name: /Transfers/ }).click()
-  // The household has two pending transfers: Drive's archive and Library's upload.
+  await activity.getByRole("button", { name: /Uploading/ }).click()
+  // The household has two pending uploads: Drive's archive and Library's upload.
   await expect(activity.getByRole("link")).toHaveCount(2)
   await expect(file).toContainText("Expires")
   await activity.getByRole("button", { name: /Processing/ }).click()
@@ -78,10 +78,11 @@ previewTest("Uploads filters transfers and processing jobs and opens a retry", a
   await activity.getByRole("button", { name: /Needs attention/ }).click()
   await expect(activity.getByRole("status")).toHaveText("No matching uploads.")
   await activity.getByRole("button", { name: "Clear search", exact: true }).click()
-  const retry = activity.getByRole("link", { name: /OCR/ })
+  const retry = activity.getByRole("link", { name: /Text recognition/ })
   await expect(retry).toContainText("2 attempts")
   await retry.press("Enter")
   await expect(page).toHaveURL(/uploads\?.*id=00000028-0000-4000-8000-000000000002/)
+  await page.getByRole("button", { name: "More details" }).click()
   await expect(page.getByText("tesseract", { exact: true })).toBeVisible()
 })
 

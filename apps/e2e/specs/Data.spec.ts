@@ -103,7 +103,7 @@ policyTest(
     })
 
     await page.goto(consoleOrigin + "/storage?preview=off")
-    await expect(page.getByText("Capacity by application")).toBeVisible()
+    await expect(page.getByRole("table", { name: "Storage by app" })).toBeVisible()
     await page.getByRole("link", { name: "Next page" }).click()
 
     await expect(page).toHaveURL(/storage\?.*before=tide/)

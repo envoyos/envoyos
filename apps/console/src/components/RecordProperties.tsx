@@ -105,7 +105,7 @@ export function RecordProperties(
             <div
               key={key}
               className={compact
-                ? "grid min-w-0 items-center gap-1.5 bg-bg px-3 py-2.5 @min-[245px]:grid-cols-[4.75rem_minmax(0,1fr)]"
+                ? "grid min-w-0 items-center gap-1.5 bg-bg px-3 py-2.5 @min-[245px]:grid-cols-[4.75rem_minmax(0,1fr)] @min-[580px]:last:odd:col-span-2"
                 : "flex min-w-0 flex-col justify-center gap-2 bg-bg px-4 py-4 @min-[580px]:last:odd:col-span-2"}
             >
               <dt className="flex items-center gap-1.5 text-xs text-fg-muted">

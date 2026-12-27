@@ -1,5 +1,5 @@
 /**
- * Transfers and file activity for one application's storage.
+ * Uploads and file activity for one application's storage.
  * @stability unstable
  * @since 0.0.1
  */
@@ -20,7 +20,7 @@ export function StorageAppScreen() {
   const { appId } = useParams({ from: "/_app/storage/$appId" })
 
   return (
-    <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
+    <div className="grid gap-6">
       <RecentUploads scope={appId} />
       <RelatedActivity
         {...screen}

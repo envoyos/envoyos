@@ -19,8 +19,8 @@ import { find, replace } from "./records.ts"
 type Upload = DataSlice["uploads"][number]
 type Model = DataSlice["models"][number]
 
-const minute = 60_000
 const hour = 3_600_000
+const day = 86_400_000
 
 const withData = (world: World, change: Partial<DataSlice>): World => ({
   ...world,
@@ -379,14 +379,19 @@ export const moveStorage = Store.defineAction(
     const { placement } = world.data
     if (placement.revision !== revision || placement.state === "moving") return Result.fail(new Conflict({}))
 
+    const next = previewId("resource", Number.parseInt(revision.slice(-12), 16) + 1)
+    if (destination === "release") {
+      return Store.change(withData(world, { placement: { ...placement, revision: next, retained: 0, until: null } }))
+    }
+
     return Store.change(withData(world, {
       placement: {
         ...placement,
         destination,
         state: "moving",
-        revision: previewId("resource", Number.parseInt(revision.slice(-12), 16) + 1),
-        pending: placement.files.reduce((total, location) => total + location.files, 0),
-        until: world.now + 20 * minute
+        revision: next,
+        pending: world.data.uploads.filter((upload) => upload.state === "pending").length,
+        until: null
       }
     }))
   }
@@ -409,13 +414,14 @@ export const finishMove = Store.defineAction("data.finishMove", (world: World, f
 
   return Store.change(withData(world, {
     placement: failed
-      ? { ...placement, state: "failed", reason: "The destination refused the write. Check its credentials." }
+      ? { ...placement, state: "failed", reason: "Unavailable" }
       : {
         ...placement,
         state: "ready",
         reason: null,
         pending: 0,
-        until: null,
+        retained: total.files,
+        until: world.now + 7 * day,
         files: [{ location: placement.destination, ...total }]
       }
   }))

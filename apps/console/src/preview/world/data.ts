@@ -198,28 +198,31 @@ export const data = (cast: Cast, now: number): DataSlice => {
     complete: true,
     failure: null
   })
+  const allocations = apps.map((app, index): typeof StorageAllocation.Type => {
+    const bytes = (index + 1) * 1_345_210_900 % (7 * gigabyte)
+    const reserved = uploads
+      .filter((upload) => upload.section === "Transfer" && upload.scope === app.id)
+      .reduce((total, upload) => total + upload.bytes, 0)
+
+    return {
+      id: app.id,
+      app: app.slug,
+      objects: 40 + index * 137,
+      bytes,
+      reserved,
+      limit: defaultQuota,
+      retained: index % 3 === 0 ? 7_812_451 : 0,
+      principals: [
+        { principal: "Owner", used: bytes - (index === 1 ? 52_000_000 : 0), reserved },
+        ...index === 1 ? [{ principal: "Uploader 1", used: 52_000_000, reserved: 0 }] : []
+      ]
+    }
+  })
+  const objects = allocations.reduce((total, allocation) => total + allocation.objects, 0)
+  const stored = allocations.reduce((total, allocation) => total + allocation.bytes, 0)
 
   return {
-    allocations: apps.map((app, index) => {
-      const bytes = (index + 1) * 1_345_210_900 % (7 * gigabyte)
-      const reserved = uploads
-        .filter((upload) => upload.section === "Transfer" && upload.scope === app.id)
-        .reduce((total, upload) => total + upload.bytes, 0)
-
-      return {
-        id: app.id,
-        app: app.slug,
-        objects: 40 + index * 137,
-        bytes,
-        reserved,
-        limit: defaultQuota,
-        retained: index % 3 === 0 ? 7_812_451 : 0,
-        principals: [
-          { principal: "Owner", used: bytes - (index === 1 ? 52_000_000 : 0), reserved },
-          ...index === 1 ? [{ principal: "Uploader 1", used: 52_000_000, reserved: 0 }] : []
-        ]
-      }
-    }),
+    allocations,
     uploads,
     placement: {
       enabled: apps.length > 0,
@@ -232,7 +235,7 @@ export const data = (cast: Cast, now: number): DataSlice => {
       retained: 0,
       until: null,
       files: apps.length === 0 ? [] : [
-        { location: "primary", files: apps.length * 120, bytes: apps.length * 1_200_000_000 },
+        { location: "primary", files: objects - 12, bytes: stored - 48_000_000 },
         { location: "local", files: 12, bytes: 48_000_000 }
       ]
     },

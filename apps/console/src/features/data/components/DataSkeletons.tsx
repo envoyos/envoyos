@@ -11,6 +11,7 @@ import type { ReactNode } from "react"
 
 import { PageColumn } from "../../../components/PageHeader.tsx"
 import { searchModels } from "../atoms/searchModels.ts"
+import { storageUses } from "../model/storageUse.ts"
 import type { Upload } from "../model/uploadActivity.ts"
 import type { BackupHost } from "./ArchiveActions.tsx"
 import { BackupsLayout } from "./BackupsLayout.tsx"
@@ -19,7 +20,8 @@ import { DatabaseReadings } from "./DatabaseReadings.tsx"
 import { RetentionForm } from "./RetentionForm.tsx"
 import { SearchDocuments } from "./SearchDocuments.tsx"
 import { SearchModelsLayout } from "./SearchModels.tsx"
-import { StorageAllocations } from "./StorageAllocations.tsx"
+import { StorageApps } from "./StorageApps.tsx"
+import { StorageOverview } from "./StorageOverview.tsx"
 import { UploadActivityList } from "./UploadActivityList.tsx"
 
 // Each skeleton renders its page's real layout around sample values, inert, so the page keeps its size when the data
@@ -180,7 +182,10 @@ export function DatabaseSkeleton() {
 export function StorageSkeleton() {
   return (
     <Sample name="storage">
-      <StorageAllocations allocations={allocations} />
+      <PageColumn kind="list" className="grid gap-6 pb-16">
+        <StorageOverview uses={storageUses(allocations)} />
+        <StorageApps uses={storageUses(allocations)} />
+      </PageColumn>
     </Sample>
   )
 }

@@ -45,7 +45,13 @@ export interface Service {
   readonly pages: ReadonlyArray<readonly [page: Page, label: string]>
 }
 
-const page = (id: PageId): StepTarget => {
+/**
+ * One page of the setup, to open in a dialog.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const stepTarget = (id: PageId): StepTarget => {
   const { help, title } = setupPages.find((item) => item.id === id)!
 
   return { page: id, title, help }
@@ -92,7 +98,7 @@ export const services: ReadonlyArray<Service> = [
     check: "Models",
     idle: "Not set up",
     working: "Ready",
-    target: page("ai"),
+    target: stepTarget("ai"),
     pages: [["ai-access", "Models and access"], ["usage", "Spending"]]
   },
   {
@@ -101,7 +107,7 @@ export const services: ReadonlyArray<Service> = [
     check: "Telegram",
     idle: "Not set up",
     working: "Your bot is running",
-    target: page("telegram"),
+    target: stepTarget("telegram"),
     pages: [["notifications", "Notifications"]]
   },
   {
@@ -110,7 +116,7 @@ export const services: ReadonlyArray<Service> = [
     check: "Observability",
     idle: "Logs stay on this server",
     working: "Logs go to Axiom",
-    target: page("axiom"),
+    target: stepTarget("axiom"),
     pages: [["logs", "Logs"]]
   }
 ]

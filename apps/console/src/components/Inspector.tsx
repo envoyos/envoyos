@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { AppLabel, AppMark } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
@@ -18,7 +18,6 @@ import { type DisplayRecord, title } from "../lib/displayRecord.ts"
 import type { Href, RecordView } from "../lib/listing.ts"
 import type { View } from "../lib/routeView.ts"
 import { RecordHistory } from "./RecordHistory.tsx"
-import { AppLink } from "./RecordLinks.tsx"
 import { RecordProperties } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
 
@@ -51,8 +50,7 @@ export function Inspector<Row extends DisplayRecord>(
   const activity = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? activity.find((item) => item.trace)?.trace ?? "").split(":")[0]
   const compact = record.layout === "compact"
-  const execution = record.layout === "execution"
-  const { Mark, Identity, History = RecordHistory } = record
+  const { Mark, Identity, Facts, Details, History = RecordHistory } = record
   const name = record.name?.(row) ?? title(row)
   const heading = useRef<HTMLHeadingElement>(null)
   const exit = useRef<HTMLButtonElement>(null)
@@ -85,7 +83,12 @@ export function Inspector<Row extends DisplayRecord>(
           ? "mt-1 mb-3 flex flex-wrap items-center justify-between gap-2"
           : "flex flex-wrap items-center justify-between gap-3 mt-3 mb-4"}
       >
-        <div className={execution ? "grid min-w-0 gap-1.5" : "flex min-w-0 items-center gap-2"}>
+        <div className="flex min-w-0 items-center gap-2">
+          {Facts && typeof row.app === "string" && row.app !== title(row) && (
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-panel shadow-hairline">
+              <AppMark app={row.app} />
+            </span>
+          )}
           <Heading
             ref={heading}
             tabIndex={-1}
@@ -94,18 +97,18 @@ export function Inspector<Row extends DisplayRecord>(
             {Mark && <Mark row={row} />}
             {title(row) === row.app ? <AppLabel app={title(row)} /> : name}
           </Heading>
-          {execution && typeof row.app === "string" && row.app !== title(row) && (
-            <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
-              Application <AppLink app={row.app} />
-            </span>
-          )}
           {Identity && <Identity row={row} />}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {controls}
-          <Status row={row} />
+          {!Facts && <Status row={row} />}
         </div>
       </div>
+      {Facts && (
+        <div className="mb-4">
+          <Facts row={row} />
+        </div>
+      )}
       {row.failure != null && (
         <p
           className={record.alert
@@ -136,13 +139,18 @@ export function Inspector<Row extends DisplayRecord>(
           data={result._tag === "Success" ? activity : undefined}
           sample={["Request received", "Processing", "Completed"].map((name) => ({ name, at: Date.now() }))}
         >
-          {(entries) => <History entries={entries} />}
+          {(entries) => <History entries={entries} row={row} />}
         </Skeleton>
       )}
       {History && result._tag === "Failure" && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 py-3 text-fg-muted">
           Couldn’t load activity.
           <Button variant="secondary" size="sm" onClick={refresh}>Try again</Button>
+        </div>
+      )}
+      {Details && (
+        <div className="mt-4">
+          <Details row={row} trace={trace} />
         </div>
       )}
     </aside>

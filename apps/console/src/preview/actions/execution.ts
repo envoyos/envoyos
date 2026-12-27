@@ -547,10 +547,11 @@ export const triggerSchedule = Store.defineAction(
 )
 
 const replayable = (delivery: Delivery, subscriber: string | null) =>
-  subscriber === null || delivery.subscriber === subscriber
+  (subscriber === null || delivery.subscriber === subscriber) &&
+  (delivery.state === "failed" || delivery.state === "quarantined")
 
 /**
- * Replay an event's deliveries, or one subscriber's, as the owner asked. Each goes back to `pending` at a new
+ * Replay an event's failed deliveries, or one subscriber's, as the owner asked. Each goes back to `pending` at a new
  * generation, and the decision joins the event audit.
  * @stability unstable
  * @category actions

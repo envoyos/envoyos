@@ -1,5 +1,5 @@
 /**
- * Each app's worker policy beside the queue, with an editor per app.
+ * How each app's background jobs run, under the queue, with an editor per app.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,7 +8,9 @@ import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Skeleton } from "@envoyos/ui/skeleton"
+import type { StatusKind } from "@envoyos/ui/status"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
@@ -16,24 +18,34 @@ import { useState } from "react"
 import { RefreshFailed } from "../../../components/RefreshFailed.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { workerPoliciesAtom } from "../atoms/workerPolicies.ts"
+import { workerStateKinds } from "../model/statusKinds.ts"
 import type { WorkerPolicy } from "../model/workerPolicy.ts"
-import { WorkerPoliciesSkeleton, workerRow } from "./WorkerPoliciesSkeleton.tsx"
+import { WorkerPoliciesSkeleton } from "./WorkerPoliciesSkeleton.tsx"
 import { dispatchModes, WorkerPolicyDialog } from "./WorkerPolicyDialog.tsx"
 
 const reasons = {
-  idle: "No pending jobs",
-  running: "Running",
-  approval: "Waiting for approval",
-  permission: "Missing permission",
-  window: "Outside working hours",
-  retry: "Waiting for retry time",
-  capacity: "All workers busy",
-  queued: "Waiting for a worker",
-  unhealthy: "Application unavailable",
-  paused: "Paused by policy",
-  draining: "Finishing active work",
-  stopped: "Stopped by policy"
-} satisfies Record<typeof WorkerStatus.Type["reason"], string>
+  idle: ["On", "success"],
+  running: ["Running", "running"],
+  approval: ["Needs approval", "warning"],
+  permission: ["Missing permission", "warning"],
+  window: ["Outside its hours", "waiting"],
+  retry: ["Waiting to try again", "waiting"],
+  capacity: ["All workers busy", "waiting"],
+  queued: ["Waiting for a worker", "waiting"],
+  unhealthy: ["App unavailable", "failed"],
+  paused: ["Paused", "paused"],
+  draining: ["Finishing up", "warning"],
+  stopped: ["Stopped", "paused"]
+} as const satisfies Record<typeof WorkerStatus.Type["reason"], readonly [string, StatusKind]>
+
+function PolicyStatus({ policy }: { policy: WorkerPolicy }) {
+  // An app that takes jobs shows what its queue is doing now. Any other shows the owner's own setting.
+  const [name, kind] = policy.state === "active" && policy.dispatch
+    ? reasons[policy.dispatch.reason]
+    : [dispatchModes[policy.state][0], workerStateKinds[policy.state]]
+
+  return <StatusValue name={name} kind={kind} />
+}
 
 /**
  * The worker policy of every app that has one. Loading and failure stay inside this section.
@@ -53,9 +65,9 @@ export function WorkerPolicies() {
     return (
       <div
         role="alert"
-        className="mx-3 mt-4 flex min-h-24 flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline p-4 @min-[720px]:mx-[22px]"
+        className="mx-3 flex min-h-20 flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline p-4 @min-[720px]:mx-[22px]"
       >
-        <p>Couldn’t load worker settings.</p>
+        <p>Couldn’t load background jobs.</p>
         <Button size="sm" variant="secondary" onClick={refresh}>Try again</Button>
       </div>
     )
@@ -65,48 +77,38 @@ export function WorkerPolicies() {
   if (!policies.length) return null
 
   return (
-    <section className="mx-3 mt-4 rounded-lg border border-hairline @min-[720px]:mx-[22px]">
-      <h2 className="px-3 py-2 text-xs font-medium text-fg-muted">Application workers</h2>
-      {result._tag === "Failure" && <RefreshFailed retry={refresh} />}
-      <Skeleton id="queue-workers">
-        {policies.map((policy) => (
-          <div key={policy.app} className={workerRow}>
-            <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
-              <AppMark app={policy.app} />
-              <span className="truncate">{policy.name}</span>
-            </span>
-            <StatusValue
-              name={policy.state === "active" && policy.dispatch &&
-                  !["idle", "running"].includes(policy.dispatch.reason)
-                ? reasons[policy.dispatch.reason]
-                : dispatchModes[policy.state][0]}
-            />
-            <span className="flex flex-wrap gap-x-4 gap-y-1 text-fg-muted tabular-nums">
-              {policy.dispatch ?
-                (
-                  <>
-                    <span>{policy.dispatch.active} of {policy.concurrency} active</span>
-                    <span>{policy.dispatch.queued} queued</span>
-                  </>
-                ) :
-                <span>{policy.concurrency} at once</span>}
-              {(policy.startMinute !== 0 || policy.endMinute !== 1440) && (
-                <span>{format.clock(policy.startMinute)} to {format.clock(policy.endMinute)} {policy.timezone}</span>
-              )}
-            </span>
-            <Button
-              className="col-start-2 row-span-3 row-start-1 @min-[620px]:col-auto @min-[620px]:row-auto"
-              variant="secondary"
-              size="sm"
-              aria-label={"Edit " + policy.name + " worker policy"}
-              onClick={() => setEditing(policy)}
-            >
-              Edit
-            </Button>
+    <div className="px-3 pb-6 @min-[720px]:px-[22px]">
+      <SettingsList title="Background jobs by app">
+        {result._tag === "Failure" && <RefreshFailed retry={refresh} />}
+        <Skeleton id="queue-workers">
+          <div className="divide-y divide-divider">
+            {policies.map((policy) => (
+              <SettingsRow
+                key={policy.app}
+                icon={<AppMark app={policy.app} />}
+                title={policy.name}
+                hint={[
+                  format.number(policy.concurrency) + " at once",
+                  policy.startMinute === 0 && policy.endMinute === 1440
+                    ? "any time"
+                    : format.clock(policy.startMinute) + " to " + format.clock(policy.endMinute),
+                  ...policy.dispatch?.queued ? [format.number(policy.dispatch.queued) + " waiting"] : []
+                ].join(", ")}
+              >
+                <PolicyStatus policy={policy} />
+                <Button
+                  variant="secondary"
+                  aria-label={"Edit " + policy.name + " background jobs"}
+                  onClick={() => setEditing(policy)}
+                >
+                  Edit
+                </Button>
+              </SettingsRow>
+            ))}
           </div>
-        ))}
-      </Skeleton>
+        </Skeleton>
+      </SettingsList>
       {editing && <WorkerPolicyDialog policy={editing} close={() => setEditing(undefined)} />}
-    </section>
+    </div>
   )
 }

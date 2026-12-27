@@ -7,9 +7,10 @@ import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import type { Dashboard as Panels } from "@envoyos/sdk/Manifest"
 
 import type { Reading } from "./measurements.ts"
-import { intervals, type MetricChart, metricCharts } from "./metrics.ts"
+import { intervals, type MetricChart, metricCharts, percentile } from "./metrics.ts"
 import { outcome } from "./outcome.ts"
 import type { Signal, Signals } from "./signal.ts"
+import type { ChartWindow } from "./window.ts"
 
 /**
  * The panels an installed app declares in its manifest.
@@ -62,15 +63,15 @@ const defaults: Dashboard = [
   { name: "Traces", metric: "traces", display: "counter" },
   { name: "Failed traces", metric: "failures", display: "counter" },
   { name: "Typical duration", metric: "p50", display: "counter" },
-  { name: "Trace duration, 95th percentile", metric: "p95", display: "counter" },
+  { name: "Slowest 5%", metric: "p95", display: "counter" },
   { name: "Log errors", metric: "errors", display: "counter" }
 ]
 
 const labels = {
   traces: "Traces",
   failures: "Failed",
-  p50: "Median",
-  p95: "P95",
+  p50: "Typical",
+  p95: "Slowest 5%",
   logs: "Log entries",
   warnings: "Warnings",
   errors: "Errors"
@@ -81,11 +82,8 @@ function reading(rows: ReadonlyArray<Signal>, { operation, metric }: Panel) {
 
   switch (metric) {
     case "p50":
-    case "p95": {
-      const values = items.flatMap((row) => row.durationMs === null ? [] : [row.durationMs]).sort((a, b) => a - b)
-
-      return values[Math.ceil(values.length * (metric === "p95" ? .95 : .5)) - 1] ?? null
-    }
+    case "p95":
+      return percentile(items, metric === "p95" ? .95 : .5)
     case "warnings":
       return items.filter((row) => outcome(row.outcome) === "warning").length
     case "errors":
@@ -98,7 +96,8 @@ function reading(rows: ReadonlyArray<Signal>, { operation, metric }: Panel) {
 
 /**
  * Build the dashboard of one or more apps (`app` is a comma list) from sampled traces and logs and the provider's
- * request totals. A missing source is `undefined` and appears in `unavailable`.
+ * request totals. A missing source is `undefined` and appears in `unavailable`. A chart panel stays when the window
+ * holds none of its records, so the page says so in its place.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -108,6 +107,7 @@ export function appMetrics(
   traces: Signals | undefined,
   logs: Signals | undefined,
   totals: Pick<typeof PanelSummary.Type, "values" | "scope" | "freshness"> | undefined,
+  window: ChartWindow,
   dashboard: Dashboard = app === "system" ? systemDashboard : []
 ): AppDashboard {
   const apps = app.split(",")
@@ -126,11 +126,10 @@ export function appMetrics(
     const { metric, name, operation } = panel
     const log = metric === "logs" || metric === "warnings" || metric === "errors"
     const source = log ? logs : traces
-    const range = intervals(source?.rows ?? [])
     const unit = log ? "logs" : metric === "p50" || metric === "p95" ? "ms" : "traces"
     const counters = defaults.includes(panel) ? samples : custom
 
-    if (panel.display === "counter" || !range) {
+    if (panel.display === "counter" || !source) {
       counters.push({
         name,
         operation,
@@ -141,15 +140,20 @@ export function appMetrics(
       continue
     }
 
+    const range = intervals(source, window)
+    const own = range?.samples.filter((row) => !operation || row.operation === operation) ?? []
+
     panels.push({
       name,
       unit,
-      truncated: source?.truncated ?? false,
-      times: range.times,
-      count: range.samples.filter((row) => !operation || row.operation === operation).length,
+      truncated: source.truncated,
+      times: range?.times ?? [],
+      width: range?.width ?? 0,
+      count: own.length,
       series: [{
         name: labels[metric],
-        values: range.buckets.map((items) => items.length ? reading(items, panel) : null)
+        values: range?.buckets.map((items) => reading(items, panel)) ?? [],
+        total: reading(own, panel)
       }]
     })
   }
@@ -159,7 +163,7 @@ export function appMetrics(
     samples,
     custom,
     panels,
-    charts: metricCharts(traces ?? empty, logs ?? empty).filter((chart) =>
+    charts: metricCharts(traces ?? empty, logs ?? empty, window).filter((chart) =>
       apps.length > 1 || !chart.name.endsWith("by application")
     ),
     unavailable: [...traces ? [] : ["Traces"], ...logs ? [] : ["Logs"]],

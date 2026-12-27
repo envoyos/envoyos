@@ -54,11 +54,22 @@ const second = 1000
 const minute = 60 * second
 const hour = 60 * minute
 
-// What each panel's endpoint reports, using the value names the server's gauges and process counters emit.
-const panelValues = (scale: number): Record<typeof Panel.Type, Record<string, number>> => ({
-  overview: { requests: 1240 * scale, server_errors: 3 * scale, p95_ms: 84 },
+// What each panel's endpoint reports, using the value names the server's gauges and process counters emit. `traffic` is zero on a
+// fresh install, which has served nothing yet.
+const panelValues = (
+  scale: number,
+  traffic: number,
+  apps: ReadonlyArray<string>
+): Record<typeof Panel.Type, Record<string, number>> => ({
+  overview: { requests: 1240 * traffic, server_errors: 3 * traffic, ...traffic > 0 && { p95_seconds: .084 } },
   health: { p95_ms: 84, uptime_seconds: 864_000, heartbeat_age_seconds: 4 },
-  applications: { requests: 1180 * scale, server_errors: 3 * scale, p95_ms: 96 },
+  // The server counts each app's requests under the app's own name.
+  applications: Object.fromEntries(
+    apps.flatMap((app, index) => [
+      [app + ".requests", Math.round(420 * traffic / (index + 1))],
+      [app + ".errors", app === "tide" ? 3 * traffic : 0]
+    ])
+  ),
   infrastructure: { cpu_seconds: 412, resident_memory_bytes: 3_972_844_748, heap_used_bytes: 612_368_384 },
   database: {
     database_size_bytes: 13_228_575 * scale,
@@ -69,38 +80,38 @@ const panelValues = (scale: number): Record<typeof Panel.Type, Record<string, nu
     database_migrations_applied: 42,
     database_runtime_owned_tables: 0
   },
-  cache: { platform_cache_requests_total: 8400 * scale, hit_percent: 93.4 },
+  cache: { platform_cache_requests_total: 8400 * traffic, hit_percent: 93.4 },
   storage: { storage_bytes: 13_314_398_618 * scale, storage_objects: 18_420 * scale },
   workflows: {
-    workflows_queued: 1,
-    workflows_oldest_seconds: 12,
-    installed_jobs_running: 2,
+    workflows_queued: traffic > 0 ? 1 : 0,
+    workflows_oldest_seconds: traffic > 0 ? 12 : 0,
+    installed_jobs_running: traffic > 0 ? 2 : 0,
     installed_jobs_capacity: 6,
     machines_slots: 8,
-    machines_busy: 5,
+    machines_busy: traffic > 0 ? 5 : 0,
     machines_stale: 0,
-    machines_utilization_percent: 62.5,
-    waiting_approval: 1,
+    machines_utilization_percent: traffic > 0 ? 62.5 : 0,
+    waiting_approval: traffic > 0 ? 1 : 0,
     waiting_capacity: 0,
     waiting_children: 0
   },
   events: { events_pending: 2, events_oldest_seconds: 6 },
   integrations: { integrations_reauthorize: 1, credentials_expiring: 0 },
   ai: {
-    ai_input_tokens: 182_400 * scale,
-    ai_output_tokens: 61_900 * scale,
-    ai_cached_tokens: 40_200 * scale,
-    ai_spend_microdollars: 1_284_000 * scale,
+    ai_input_tokens: 182_400 * traffic,
+    ai_output_tokens: 61_900 * traffic,
+    ai_cached_tokens: 40_200 * traffic,
+    ai_spend_microdollars: 1_284_000 * traffic,
     ai_reserved_microdollars: 18_000,
     ai_budget_percent: 5.1
   },
   agents: { agents_active: 1 },
   mcp: { mcp_clients: 1 },
-  errors: { errors_reported: 3 * scale, server_errors: 3 * scale },
+  errors: { errors_reported: 3 * traffic, server_errors: 3 * traffic },
   notifications: { notifications_pending: 1 },
-  authentication: { requests: 64 * scale, server_errors: 0 },
-  browser: { platform_browser_events_total: 320 * scale, platform_browser_duration_ms: 412 },
-  telemetry: { platform_telemetry_exported_total: 9200 * scale, platform_telemetry_dropped_total: 0 }
+  authentication: { requests: 64 * traffic, server_errors: 0 },
+  browser: { platform_browser_events_total: 320 * traffic, platform_browser_duration_ms: 412 },
+  telemetry: { platform_telemetry_exported_total: 9200 * traffic, platform_telemetry_dropped_total: 0 }
 })
 
 // A span tree: operation, parent index, start offset and duration in milliseconds. The first is the root.
@@ -284,7 +295,9 @@ export const observability = (cast: Cast, now: number): ObservabilitySlice => {
   })
 
   return {
-    summaries: Object.entries(panelValues(scale)).map(([panel, values]) => ({
+    summaries: Object.entries(panelValues(scale, cast.scenario === "fresh" ? 0 : scale, apps)).map((
+      [panel, values]
+    ) => ({
       panel: panel as typeof Panel.Type,
       scope: "installation",
       from: now - hour,

@@ -19,8 +19,8 @@ import { runRecord } from "../model/listings.ts"
 import { workflowApp, workflowKey } from "../model/workflow.ts"
 
 /**
- * The run's status, the app that called it, actions, related links, activity and, for a journaled run, its saved
- * steps.
+ * The run's facts and actions, its saved steps when it is journaled, links to its logs and trace, then its activity
+ * and details.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -44,21 +44,14 @@ export function RunScreen() {
         >
           {(trace) => (
             <>
-              {run.caller && (
-                <p className="mb-3 text-sm text-fg-muted">
-                  Called by {run.caller.app
-                    ? (
-                      <a
-                        className="focus-ring text-fg hover:underline"
-                        href={screen.href("applications", run.caller.app)}
-                      >
-                        {run.caller.name ?? run.caller.app}
-                      </a>
-                    )
-                    : "an app that was removed"}
-                </p>
+              {run.status === "running" && (
+                <div className="mb-4 flex items-center gap-3 text-xs text-fg-muted tabular-nums">
+                  <Progress className="flex-1" aria-label="Progress" max={100} value={run.progress} />
+                  {run.progress}%
+                </div>
               )}
-              <nav aria-label="Related records" className="flex flex-wrap items-center gap-2">
+              {run.journaled && <RunJournal run={run} />}
+              <nav aria-label="Related records" className="mt-4 flex flex-wrap items-center gap-2 first:mt-0">
                 <a
                   className={link}
                   href={screen.href("workflows", workflowKey({ app: workflowApp(run.app), name: run.job }))}
@@ -67,7 +60,7 @@ export function RunScreen() {
                 </a>
                 {run.parent != null && (
                   <a className={link} href={screen.href("runs", run.parent)}>
-                    Parent run<ArrowUpRight size={12} />
+                    <ArrowUpRight size={14} />Parent run
                   </a>
                 )}
                 {trace && (
@@ -81,13 +74,6 @@ export function RunScreen() {
                   </>
                 )}
               </nav>
-              {run.status === "running" && (
-                <div className="mt-4 text-xs text-fg-muted">
-                  Progress {run.progress}%
-                  <Progress className="mt-2 w-full" aria-label="Progress" max={100} value={run.progress} />
-                </div>
-              )}
-              {run.journaled && <RunJournal run={run} />}
             </>
           )}
         </Inspector>

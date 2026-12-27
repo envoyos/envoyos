@@ -239,7 +239,7 @@ export function Workspace(
                 page={page}
                 title={sectionTitle}
                 parent={parent}
-                heading={heading}
+                heading={heading && route?.title}
                 href={href}
                 titled={!!record}
                 close={close}

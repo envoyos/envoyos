@@ -4,19 +4,20 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { HistoryIcon, PlusIcon, Workflow } from "@envoyos/ui/icons"
-import { Skeleton } from "@envoyos/ui/skeleton"
+import { HistoryIcon, PlusIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
+import { Skeleton, SkeletonBox } from "@envoyos/ui/skeleton"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
 import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 
 /**
- * The automations page header and panels while the inventory loads.
+ * The automations page header, rules and runs while the inventory loads.
  * @internal
  */
 export function AutomationsSkeleton() {
   return (
-    <PageColumn kind="panels" className="grid gap-4 pb-16">
+    <PageColumn kind="panels" className="grid gap-6 pb-16">
       <PageHeader
         actions={
           <Button disabled>
@@ -24,20 +25,20 @@ export function AutomationsSkeleton() {
           </Button>
         }
       />
-      <ApplicationPanel icon={Workflow} title="Rules">
-        <Skeleton loading label="Loading rules">
-          <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="mr-auto">
-              <p className="font-medium">Automation name and status</p>
-            </div>
-            <Button disabled>Pause</Button>
-            <Button disabled>Edit rule</Button>
-          </div>
+      <SettingsList>
+        <Skeleton loading label="Loading automations">
+          <SettingsRow
+            icon={<SkeletonBox width={16} height={16} />}
+            title="The name of an automation"
+            hint="When something happens in an app, do the next thing."
+          >
+            <Button size="sm" variant="secondary" disabled>Edit</Button>
+          </SettingsRow>
         </Skeleton>
-      </ApplicationPanel>
+      </SettingsList>
       <ApplicationPanel icon={HistoryIcon} title="Recent runs">
         <Skeleton loading label="Loading recent runs">
-          <div className="flex h-[52px] items-center px-4">
+          <div className="flex min-h-[52px] items-center px-4 text-[13px]">
             <p>Automation name and outcome</p>
           </div>
         </Skeleton>

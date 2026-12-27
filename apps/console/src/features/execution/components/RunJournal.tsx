@@ -69,9 +69,9 @@ export function RunJournal({ run }: { run: Run }) {
     return (
       <div
         role="alert"
-        className="mt-4 flex min-h-32 flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline p-4"
+        className="flex min-h-20 flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline p-4"
       >
-        <p>Couldn’t load the latest workflow steps.</p>
+        <p>Couldn’t load the steps.</p>
         <Button variant="secondary" size="sm" onClick={refresh}>Try again</Button>
       </div>
     )
@@ -89,50 +89,55 @@ function Steps({ run, journal, pending, updating = false }: {
   updating?: boolean
 }) {
   const format = useFormat()
-  const last = journal.steps.filter((step) => step.state === "completed")
-    .sort((a, b) => b.updated - a.updated)[0]
+  const done = journal.steps.filter((step) => step.state === "completed").length
   const uncertain = journal.steps.find((step) => step.state === "uncertain")
   const decisions = (["confirm", "retry", "cancel"] as const).filter((name) => journalActions[name].available(journal))
 
   return (
-    <section className="mt-4 rounded-lg border border-hairline p-4 text-sm" aria-label="Workflow steps">
-      <h3 className="flex items-center gap-2 font-medium">
-        Workflow steps
+    <section
+      className="min-w-0 overflow-hidden rounded-xl border border-hairline text-[13px]"
+      aria-label="Workflow steps"
+    >
+      <h3 className="flex min-h-11 flex-wrap items-center gap-x-2 border-b border-hairline bg-panel/50 px-4 font-medium">
+        Steps
         {updating && <span role="status" className="text-xs font-normal text-fg-muted">Updating</span>}
+        <span className="ml-auto text-xs font-normal tabular-nums text-fg-muted">
+          {journal.nextRetry !== null
+            ? "Tries again " + display("due", journal.nextRetry, format)
+            : journal.steps.length
+            ? done + " of " + journal.steps.length + " done"
+            : "No saved steps"}
+        </span>
       </h3>
-      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-fg-muted">
-        {last && (
-          <p className="wrap-anywhere">
-            Last completed <span title={last.name} className="text-fg">{humanize(last.name)}</span>
-          </p>
-        )}
-        {journal.nextRetry !== null && <p>Next retry {display("due", journal.nextRetry, format)}</p>}
-        {!journal.steps.length && <p>No saved steps</p>}
-      </div>
-      <ol className="mt-3 divide-y divide-hairline empty:hidden">
+      <ol className="divide-y divide-hairline empty:hidden">
         {journal.steps.map((step) => (
-          <li key={step.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <div className="min-w-0">
-              <p className="wrap-anywhere" title={step.name}>{humanize(step.name)}</p>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-fg-muted">
-                <span>{step.attempts === 1 ? "1 attempt" : step.attempts + " attempts"}</span>
-                <span>Updated {display("updated", step.updated, format)}</span>
-                {step.due !== null && <span>Due {display("due", step.due, format)}</span>}
-              </div>
-            </div>
-            <StatusValue name={step.state} kind={stepStateKinds[step.state]} />
+          <li
+            key={step.name}
+            className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 @min-[480px]:grid-cols-[minmax(0,1fr)_9rem_9rem]"
+          >
+            <span className="wrap-anywhere" title={step.name}>
+              {humanize(step.name)}
+              {step.attempts > 1 && <span className="ml-2 text-xs text-fg-muted">{step.attempts} tries</span>}
+            </span>
+            <StatusValue
+              name={step.state === "uncertain" ? "Needs your check" : step.state}
+              kind={stepStateKinds[step.state]}
+            />
+            <time className="col-start-2 text-xs tabular-nums text-fg-muted @min-[480px]:col-start-auto @min-[480px]:text-right">
+              {display("updated", step.due ?? step.updated, format)}
+            </time>
           </li>
         ))}
       </ol>
       {uncertain && (
-        <div className="mt-3 border-t border-hairline pt-3">
+        <div className="border-t border-hairline bg-warning/5 px-4 py-3">
           <p className="font-medium text-warning-fg">
             Check whether the provider finished the {humanize(uncertain.name)} step.
           </p>
           <p className="mt-1 text-xs text-fg-muted">
             {journal.canResume
-              ? "If you can’t verify the outcome, leave the run paused."
-              : "This run can no longer resume. Check the provider before starting any new work."}
+              ? "If you can’t tell, leave the run as it is."
+              : "This run can’t continue. Check the provider before you start it again."}
           </p>
           <JournalDecisions
             run={run}

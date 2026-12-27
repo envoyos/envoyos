@@ -4,10 +4,12 @@
  * @since 0.0.1
  */
 import type { Signal, Signals } from "./signal.ts"
+import type { ChartWindow } from "./window.ts"
 
 /**
- * Each timestamp starts a bucket. A missing latency is distinct from zero milliseconds. `truncated` marks a chart
- * drawn from a capped read, so `count` is the newest samples rather than a total.
+ * One chart. Each time starts a bucket of `width` milliseconds. A missing duration is `null`, distinct from zero, and
+ * a bucket without records counts zero. `total` is the series over the whole window. `truncated` marks a chart drawn
+ * from a capped read, so `count` is the newest samples rather than a total. A chart with no samples has `count: 0`.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -18,7 +20,26 @@ export interface MetricChart {
   readonly count: number
   readonly truncated: boolean
   readonly times: ReadonlyArray<number>
-  readonly series: ReadonlyArray<{ readonly name: string; readonly values: ReadonlyArray<number | null> }>
+  readonly width: number
+  readonly series: ReadonlyArray<{
+    readonly name: string
+    readonly values: ReadonlyArray<number | null>
+    readonly total: number | null
+  }>
+}
+
+const bucketCount = 30
+
+/**
+ * The duration that `share` of the records stay under, or `null` when none has a duration.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function percentile(records: ReadonlyArray<Signal>, share: number): number | null {
+  const values = records.flatMap((row) => row.durationMs === null ? [] : [row.durationMs]).sort((a, b) => a - b)
+
+  return values[Math.ceil(values.length * share) - 1] ?? null
 }
 
 function counts(buckets: ReadonlyArray<ReadonlyArray<Signal>>, field: "outcome" | "app" | "operation") {
@@ -29,48 +50,48 @@ function counts(buckets: ReadonlyArray<ReadonlyArray<Signal>>, field: "outcome" 
 
   const names = [...totals.keys()].sort((left, right) => (totals.get(right) ?? 0) - (totals.get(left) ?? 0))
   const visible = names.length > 5 ? names.slice(0, 4) : names
-  const series = visible.map((name) => ({
-    name,
-    values: buckets.map((items) => items.length ? items.filter((row) => label(row) === name).length : null)
-  }))
+  const count = (name: string, belongs: (row: Signal) => boolean) => {
+    const values = buckets.map((items) => items.filter(belongs).length)
 
-  if (visible.length < names.length) {
-    series.push({
-      name: "Other",
-      values: buckets.map((items) => items.length ? items.filter((row) => !visible.includes(label(row))).length : null)
-    })
+    return { name, values, total: values.reduce((sum, value) => sum + value, 0) }
   }
 
-  return series
+  return [
+    ...visible.map((name) => count(name, (row) => label(row) === name)),
+    ...visible.length < names.length ? [count("Other", (row) => !visible.includes(label(row)))] : []
+  ]
 }
 
 /**
- * Split records into at most 24 buckets over their observed range.
+ * Split records into 30 equal buckets over the window. A capped read cannot say what happened before its oldest
+ * record, so its buckets start there. Returns `undefined` without records.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function intervals(records: ReadonlyArray<Signal>) {
-  const samples = records.filter((row) => row.at > 0)
+export function intervals({ rows, truncated }: Signals, window: ChartWindow) {
+  const samples = rows.filter((row) => row.at > 0)
   if (!samples.length) return undefined
 
-  const times = samples.map((row) => row.at)
-  const first = Math.min(...times)
-  const span = Math.max(...times) - first + 1
-  const width = Math.ceil(span / Math.min(24, Math.ceil(samples.length / 3)))
-  const buckets = Array.from({ length: Math.ceil(span / width) }, (): Array<Signal> => [])
+  const observed = samples.map((row) => row.at)
+  const oldest = Math.min(...observed)
+  const first = truncated ? oldest : Math.min(oldest, window.from)
+  const width = Math.ceil((Math.max(...observed, window.to) - first + 1) / bucketCount)
+  const buckets = Array.from({ length: bucketCount }, (): Array<Signal> => [])
 
   for (const row of samples) buckets[Math.floor((row.at - first) / width)].push(row)
 
-  return { buckets, samples, times: buckets.map((_, index) => first + index * width) }
+  return { buckets, samples, width, times: buckets.map((_, index) => first + index * width) }
 }
 
-function charts({ rows, truncated }: Signals, unit: "traces" | "logs"): Array<MetricChart> {
-  const range = intervals(rows)
+const percentiles = [["Typical", .5], ["Slowest 5%", .95], ["Slowest 1%", .99]] as const
+
+function charts(signals: Signals, unit: "traces" | "logs", window: ChartWindow): ReadonlyArray<MetricChart> {
+  const range = intervals(signals, window)
   if (!range) return []
 
-  const { samples, buckets, times } = range
-  const base = { times, count: samples.length, truncated, unit }
+  const { samples, buckets, times, width } = range
+  const base = { times, width, count: samples.length, truncated: signals.truncated, unit }
 
   if (unit === "logs") {
     return [
@@ -79,38 +100,33 @@ function charts({ rows, truncated }: Signals, unit: "traces" | "logs"): Array<Me
     ]
   }
 
-  const result: Array<MetricChart> = [
+  const timed = samples.filter((row) => row.durationMs !== null).length
+  const duration: MetricChart = {
+    ...base,
+    name: "Trace duration",
+    unit: "ms",
+    count: timed,
+    series: percentiles.map(([name, share]) => ({
+      name,
+      values: buckets.map((items) => percentile(items, share)),
+      total: percentile(samples, share)
+    }))
+  }
+
+  return [
+    ...timed ? [duration] : [],
     { ...base, name: "Traces by outcome", series: counts(buckets, "outcome") },
     { ...base, name: "Traces by application", series: counts(buckets, "app") },
     { ...base, name: "Traces by operation", series: counts(buckets, "operation") }
   ]
-  const durations = buckets.map((items) =>
-    items.flatMap((row) => row.durationMs === null ? [] : [row.durationMs]).sort((a, b) => a - b)
-  )
-  const count = durations.reduce((total, values) => total + values.length, 0)
-
-  if (count) {
-    result.unshift({
-      ...base,
-      name: "Trace latency",
-      unit: "ms",
-      count,
-      series: [50, 95, 99].map((percentile) => ({
-        name: "P" + percentile,
-        values: durations.map((values) => values[Math.ceil(values.length * percentile / 100) - 1] ?? null)
-      }))
-    })
-  }
-
-  return result
 }
 
 /**
- * Use each signal's observed range. A capped response cannot establish earlier traffic.
+ * The charts of the sampled traces and logs over the window. A signal without records has no chart.
  * @stability unstable
  * @category presentation
  * @since 0.0.1
  */
-export function metricCharts(traces: Signals, logs: Signals) {
-  return [...charts(traces, "traces"), ...charts(logs, "logs")]
+export function metricCharts(traces: Signals, logs: Signals, window: ChartWindow): ReadonlyArray<MetricChart> {
+  return [...charts(traces, "traces", window), ...charts(logs, "logs", window)]
 }

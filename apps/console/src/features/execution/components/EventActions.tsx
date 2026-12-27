@@ -1,105 +1,99 @@
 /**
- * Replay for one event: review the deliveries it would retry, then confirm.
+ * Send one event again to the subscribers that did not get it.
  * @stability unstable
  * @since 0.0.1
  */
+import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
-import { Exit, Schema } from "effect"
+import { Exit, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { replayEvent, reviewReplay } from "../atoms/events.ts"
+import { humanize } from "../../../lib/humanize.ts"
+import { eventDeliveriesAtom, replayEvent } from "../atoms/events.ts"
 import type { Event } from "../model/event.ts"
-import { eventActions } from "../model/eventActions.ts"
+import { eventActions, undelivered } from "../model/eventActions.ts"
 import { executionName } from "../model/recordName.ts"
 import { ReplayForm } from "../model/replayForm.ts"
 
-function ReplayDialog({ event, close }: { event: Event; close: () => void }) {
+function SendAgain({ event, subscribers, close }: {
+  event: Event
+  subscribers: ReadonlyArray<string>
+  close: () => void
+}) {
   const { notify } = useScreen()
-  const review = useWrite(reviewReplay(event.id))
   const replay = useWrite(replayEvent(event.id))
-  const [subscribers, setSubscribers] = useState<ReadonlyArray<string>>()
-  const current = subscribers ? replay : review
-  const result: AsyncResult.AsyncResult<unknown, unknown> = current.result
   const form = useForm({
-    defaultValues: { reason: "" },
+    defaultValues: { reason: "Sent again from Console" },
     validators: { onChange: Schema.toStandardSchemaV1(ReplayForm) },
-    onSubmit: ({ value }) => {
-      const { reason } = Schema.decodeSync(ReplayForm)(value)
-
-      if (!subscribers) {
-        return review.submit({ reason }).then((exit) => {
-          if (Exit.isSuccess(exit)) setSubscribers(exit.value)
-        })
-      }
-
-      return replay.submit({ reason }).then((exit) => {
+    onSubmit: ({ value }) =>
+      replay.submit(Schema.decodeSync(ReplayForm)(value)).then((exit) => {
         if (!Exit.isSuccess(exit)) return
 
         close()
         notify(eventActions.replay.receipt)
       })
-    }
   })
 
   return (
     <Confirm
-      title={eventActions.replay.label + "?"}
-      action={subscribers ? eventActions.replay.label : "Review deliveries"}
+      title={eventActions.replay.question}
+      action={eventActions.replay.label}
       danger={eventActions.replay.danger}
-      pending={current.pending}
-      disabled={subscribers?.length === 0}
-      failure={AsyncResult.isFailure(result) && !current.pending
-        ? failureMessage(result) ?? "Couldn’t complete this action. Check the current state before retrying."
-        : undefined}
+      pending={replay.pending}
+      failure={replay.message()}
       onCancel={close}
       onConfirm={() => void form.handleSubmit()}
     >
       <p>
-        {executionName(event)} <small className="ml-2 text-fg-muted">{event.id}</small>
+        {executionName(event)} goes to {subscribers.map(humanize).join(" and ")}{" "}
+        again. Anything that already got it is left alone.
       </p>
-      {subscribers && (
-        <p>{subscribers.length ? "Retry deliveries for " + subscribers.join(", ") : "No deliveries need a retry."}</p>
-      )}
-      <form.Field name="reason">
-        {(field) => (
-          <Field invalid={!!fieldError(field.state.meta)}>
-            <FieldLabel>Reason for retry</FieldLabel>
-            <Input
-              value={field.state.value}
-              readOnly={!!subscribers || current.pending}
-              onBlur={field.handleBlur}
-              onChange={(change) => field.handleChange(change.currentTarget.value)}
-            />
-            {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
-          </Field>
-        )}
-      </form.Field>
+      <Disclosure label="More options">
+        <form.Field name="reason">
+          {(field) => (
+            <Field invalid={!!fieldError(field.state.meta)}>
+              <FieldLabel>Note for the history</FieldLabel>
+              <Input
+                value={field.state.value}
+                readOnly={replay.pending}
+                onBlur={field.handleBlur}
+                onChange={(change) => field.handleChange(change.currentTarget.value)}
+              />
+              {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
+            </Field>
+          )}
+        </form.Field>
+      </Disclosure>
     </Confirm>
   )
 }
 
 /**
- * The replay button, and its dialog while open.
+ * The send again button, shown only while a delivery of this event failed.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function EventActions({ event }: { event: Event }) {
+  const deliveries = Option.getOrElse(AsyncResult.value(useAtomValue(eventDeliveriesAtom(event.id))), () => [])
   const [open, setOpen] = useState(false)
+  const subscribers = undelivered(deliveries)
+
+  if (!subscribers.length) return null
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>{eventActions.replay.label}</Button>
-      {open && <ReplayDialog event={event} close={() => setOpen(false)} />}
+      <Button onClick={() => setOpen(true)}>{eventActions.replay.label}</Button>
+      {open && <SendAgain event={event} subscribers={subscribers} close={() => setOpen(false)} />}
     </>
   )
 }

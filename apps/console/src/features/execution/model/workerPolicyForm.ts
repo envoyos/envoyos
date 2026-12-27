@@ -4,52 +4,31 @@
  * @since 0.0.1
  */
 import { workerPolicy } from "@envoyos/protocol/Workflows"
-import { clockValue } from "@envoyos/ui/format"
-import { DateTime, Option, Schema, SchemaGetter } from "effect"
+import { Schema, SchemaGetter } from "effect"
 
 import { type WorkerPolicy, WorkerPolicyChange } from "./workerPolicy.ts"
 
-const startPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-const endPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/
+const dayEnd = 1440
 
-// The window's end may be midnight at the end of the day, which the input spells "24:00" and `clockValue` wraps.
-const clock = (minutes: number) => minutes === 1440 ? "24:00" : clockValue(minutes)
-
-const minutes = (value: string) => {
-  const [hours, minute] = value.split(":")
-
-  return Number(hours) * 60 + Number(minute)
-}
-
-const whole = (minimum: number, maximum: number, message: string) =>
-  Schema.String.check(Schema.makeFilter((text) => {
-    const value = Number(text.trim())
-
-    return /^[0-9]+$/.test(text.trim()) && value >= minimum && value <= maximum || message
-  }))
-
-const time = (pattern: RegExp, message: string) =>
-  Schema.String.check(Schema.makeFilter((text) => pattern.test(text) || message))
-
-const timezone = Schema.String.check(
-  Schema.makeFilter((text) =>
-    Option.isSome(DateTime.zoneMakeNamed(text.trim())) || "Enter a time zone such as America/New_York."
+const jobs = (maximum: number, message: string) =>
+  Schema.NullOr(Schema.Number).check(
+    Schema.makeFilter((value) => value !== null && Number.isInteger(value) && value >= 1 && value <= maximum || message)
   )
-)
 
 /**
- * What the dialog's inputs hold. Counts and times are text, as typed.
+ * What the dialog's controls hold. Times are minutes after midnight, and an end of 0 is midnight at the end of the day.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const WorkerPolicyFormValues = Schema.Struct({
   state: workerPolicy.state,
-  concurrency: whole(1, 32, "Enter 1 to 32 jobs."),
-  capacity: whole(1, 10_000, "Enter 1 to 10,000 jobs."),
-  start: time(startPattern, "Enter a time as HH:MM."),
-  end: time(endPattern, "Enter a time as HH:MM, or 24:00 for midnight."),
-  timezone
+  concurrency: jobs(32, "Enter 1 to 32 jobs."),
+  capacity: jobs(10_000, "Enter 1 to 10,000 jobs."),
+  allDay: Schema.Boolean,
+  start: Schema.Number,
+  end: Schema.Number,
+  timezone: Schema.NonEmptyString
 })
 
 /**
@@ -60,11 +39,10 @@ export const WorkerPolicyFormValues = Schema.Struct({
  * import { Schema } from "effect"
  * import { workerPolicyForm } from "./features/execution/model/workerPolicyForm.ts"
  *
- * const form = workerPolicyForm(2)
- * Schema.decodeSync(form)({
- *   state: "active", concurrency: "3", capacity: "1000", start: "09:00", end: "17:30", timezone: "UTC"
+ * Schema.decodeSync(workerPolicyForm(2))({
+ *   state: "active", concurrency: 3, capacity: 1000, allDay: false, start: 540, end: 0, timezone: "UTC"
  * })
- * // { state: "active", revision: 2, concurrency: 3, capacity: 1000, startMinute: 540, endMinute: 1050, timezone: "UTC" }
+ * // { state: "active", revision: 2, concurrency: 3, capacity: 1000, startMinute: 540, endMinute: 1440, timezone: "UTC" }
  * ```
  * @stability unstable
  * @category schemas
@@ -73,7 +51,7 @@ export const WorkerPolicyFormValues = Schema.Struct({
 export const workerPolicyForm = (revision: number) =>
   WorkerPolicyFormValues.check(
     Schema.makeFilter((values) =>
-      values.start !== values.end || { path: ["end"], issue: "Choose an end time different from the start." }
+      values.allDay || values.start !== values.end || { path: ["end"], issue: "Choose an end other than the start." }
     )
   ).pipe(
     Schema.decodeTo(WorkerPolicyChange, {
@@ -82,35 +60,39 @@ export const workerPolicyForm = (revision: number) =>
         revision,
         concurrency: Number(values.concurrency),
         capacity: Number(values.capacity),
-        startMinute: minutes(values.start),
-        endMinute: minutes(values.end),
-        timezone: values.timezone.trim()
+        startMinute: values.allDay ? 0 : values.start,
+        endMinute: values.allDay ? dayEnd : values.end || dayEnd,
+        timezone: values.timezone
       })),
       encode: SchemaGetter.transform((policy) => ({
         state: policy.state,
-        concurrency: String(policy.concurrency),
-        capacity: String(policy.capacity),
-        start: clock(policy.startMinute),
-        end: clock(policy.endMinute),
+        concurrency: policy.concurrency,
+        capacity: policy.capacity,
+        allDay: policy.startMinute === 0 && policy.endMinute === dayEnd,
+        start: policy.startMinute,
+        end: policy.endMinute % dayEnd,
         timezone: policy.timezone
       }))
     })
   )
 
 /**
- * The values the dialog opens with. A policy that was never saved runs in UTC, so its first save offers the owner's
- * own time zone.
+ * The values the dialog opens with. An all-day policy offers 09:00 to 18:00 once the owner sets hours, and a policy
+ * that was never saved offers the owner's own time zone.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
 export function workerPolicyValues(policy: WorkerPolicy, ownZone: string): typeof WorkerPolicyFormValues.Encoded {
+  const allDay = policy.startMinute === 0 && policy.endMinute === dayEnd
+
   return {
     state: policy.state,
-    concurrency: String(policy.concurrency),
-    capacity: String(policy.capacity),
-    start: clock(policy.startMinute),
-    end: clock(policy.endMinute),
+    concurrency: policy.concurrency,
+    capacity: policy.capacity,
+    allDay,
+    start: allDay ? 9 * 60 : policy.startMinute,
+    end: allDay ? 18 * 60 : policy.endMinute % dayEnd,
     timezone: policy.revision === 0 ? ownZone : policy.timezone
   }
 }

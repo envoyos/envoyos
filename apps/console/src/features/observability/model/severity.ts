@@ -15,7 +15,7 @@ import type { StatusKind } from "@envoyos/ui/status"
 export type Severity = typeof Level.Type
 
 /**
- * A log level's kind: errors fail, warnings warn, and information stays neutral.
+ * A log level's kind: errors fail, warnings warn, and information keeps the colour of its bars.
  *
  * ```ts
  * import { severityKind } from "./features/observability/model/severity.ts"
@@ -29,7 +29,7 @@ export type Severity = typeof Level.Type
 export const severityKinds: Readonly<Record<Severity, StatusKind>> = {
   error: "failed",
   warning: "warning",
-  info: "neutral"
+  info: "info"
 }
 
 /**

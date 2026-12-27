@@ -9,6 +9,7 @@ import { type AppDashboard, appMetrics, type Dashboard } from "./dashboard.ts"
 import type { Reading } from "./measurements.ts"
 import { type MetricChart, metricCharts } from "./metrics.ts"
 import type { Signals } from "./signal.ts"
+import type { ChartWindow } from "./window.ts"
 
 type Summary = typeof PanelSummary.Type
 
@@ -40,6 +41,7 @@ export interface WorkspaceSources {
   readonly traces: Signals | undefined
   readonly logs: Signals | undefined
   readonly delivery: typeof Delivery.Type | undefined
+  readonly window: ChartWindow
 }
 
 /**
@@ -53,6 +55,7 @@ export interface AppSources {
   readonly logs: Signals | undefined
   readonly totals: Summary | undefined
   readonly dashboard: Dashboard | undefined
+  readonly window: ChartWindow
 }
 
 const hidden = new Set(["total_seconds", "machines_busy"])
@@ -76,7 +79,7 @@ function traffic(summary: Summary | undefined): Array<Reading> {
   const derived: Array<Reading> = []
 
   if (values.requests >= 0 && to > from) {
-    derived.push({ name: "Throughput", value: values.requests * 1000 / (to - from), scope, freshness })
+    derived.push({ name: "Throughput", value: values.requests * 60_000 / (to - from), scope, freshness })
   }
   if (values.requests > 0 && values.server_errors >= 0) {
     derived.push({ name: "Error ratio", value: 100 * values.server_errors / values.requests, scope, freshness })
@@ -118,8 +121,14 @@ const reader = { axiom: "Axiom", local: "Local" }
  * ```ts
  * import { workspaceMetrics } from "./features/observability/model/metricsPage.ts"
  *
- * workspaceMetrics({ overview: undefined, workflows: undefined, traces: undefined, logs: undefined, delivery: undefined })
- *   .unavailable // ["Overview", "Worker capacity", "Delivery", "Traces", "Logs"]
+ * workspaceMetrics({
+ *   overview: undefined,
+ *   workflows: undefined,
+ *   traces: undefined,
+ *   logs: undefined,
+ *   delivery: undefined,
+ *   window: { from: 0, to: 3_600_000 }
+ * }).unavailable // ["Overview", "Worker capacity", "Delivery", "Traces", "Logs"]
  * ```
  * @stability unstable
  * @category models
@@ -131,7 +140,8 @@ export function workspaceMetrics(sources: WorkspaceSources): MetricsPage {
     signals ? [] : [provider ? name + " from " + provider : name]
   const charts: ReadonlyArray<MetricChart> = metricCharts(
     sources.traces ?? { rows: [], truncated: false },
-    sources.logs ?? { rows: [], truncated: false }
+    sources.logs ?? { rows: [], truncated: false },
+    sources.window
   )
 
   return {
@@ -163,7 +173,7 @@ export function workspaceMetrics(sources: WorkspaceSources): MetricsPage {
  */
 export function appMetricsPage(app: string, sources: AppSources): MetricsPage {
   return {
-    ...appMetrics(app, sources.traces, sources.logs, sources.totals, sources.dashboard),
+    ...appMetrics(app, sources.traces, sources.logs, sources.totals, sources.window, sources.dashboard),
     traffic: [],
     workers: [],
     delivery: undefined,

@@ -13,7 +13,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { keyOf, state } from "../../../lib/displayRecord.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { scheduleRule } from "../model/recordName.ts"
+import { recurrence } from "../model/recurrence.ts"
 
 /**
  * The fields a row of this list reads. Runs, schedules and schedule occurrences all fit.
@@ -29,6 +29,8 @@ export type ExecutionRow = {
   readonly paused?: unknown
   readonly deleted?: unknown
   readonly nextAt?: unknown
+  readonly rule?: unknown
+  readonly timezone?: unknown
   readonly submittedAt?: unknown
   readonly created?: unknown
   readonly updated?: unknown
@@ -58,10 +60,10 @@ export function ExecutionRows({ rows, kind, app }: {
         const at = schedule ? row.nextAt : row.submittedAt ?? row.created ?? row.updated
 
         return (
-          <li key={id || index} className="relative flex items-center gap-3 px-4 py-3 hover:bg-hover">
+          <li key={id || index} className="relative flex min-h-10 items-center gap-3 px-4 py-2 hover:bg-hover">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
               <StatusValue name={state(row) || (schedule ? "" : "Submitted")} />
-              {schedule && <span className="font-medium">{scheduleRule(row, format)}</span>}
+              {schedule && <span className="font-medium">{recurrence(row, format)}</span>}
               {typeof row.app === "string" && row.app !== app && <AppLink app={row.app} />}
               {typeof at === "number" && !(schedule && (row.paused || row.deleted)) && (
                 <time

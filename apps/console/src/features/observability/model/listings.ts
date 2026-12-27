@@ -41,12 +41,12 @@ export const logList: Listing<Row> = {
 }
 
 /**
- * Traces and the spans of one trace. A row opens its trace.
+ * The trace search. A row opens its trace. Search filters the loaded page, and Core reads at most 100 traces a window.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const traceList: Listing<Row> = {
+export const traceSearchList: Listing<Row> = {
   columns: standardColumns<Row>([
     "status",
     "app",
@@ -59,6 +59,7 @@ export const traceList: Listing<Row> = {
     "trace"
   ]),
   link: (row, href) => typeof row.trace === "string" ? href("traces", row.trace) : undefined,
+  placeholder: "Search the newest 100 traces",
   empty: {
     artwork: IllustrationTraces,
     title: "No traces in this time range",
@@ -67,9 +68,17 @@ export const traceList: Listing<Row> = {
 }
 
 /**
- * The trace search. Search filters the loaded page, and Core reads at most 100 traces a window.
+ * The steps of one trace.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const traceSearchList: Listing<Row> = { ...traceList, placeholder: "Search the newest 100 traces" }
+export const stepList: Listing<Row> = {
+  ...traceSearchList,
+  placeholder: "Search steps",
+  empty: {
+    artwork: IllustrationTraces,
+    title: "No steps in this time range",
+    guidance: "Try a longer time range. Old traces are removed after a while."
+  }
+}

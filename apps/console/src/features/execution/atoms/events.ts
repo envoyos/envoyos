@@ -39,25 +39,6 @@ export const eventDeliveriesAtom = Atom.family((id: string) =>
 )
 
 /**
- * List the subscribers a replay would retry, without retrying any.
- * @stability unstable
- * @category mutations
- * @since 0.0.1
- */
-export const reviewReplay = Atom.family((id: string) =>
-  EnvoyosApiClient.runtime.fn<{ readonly reason: string }>()(
-    Effect.fnUntraced(function*({ reason }) {
-      const client = yield* EnvoyosApiClient
-
-      return yield* client.events.replay({ params: { id }, payload: { reason, preview: true, action: "retry" } })
-        .pipe(
-          endpointWrite([])
-        )
-    })
-  ).pipe(Atom.setIdleTTL(0))
-)
-
-/**
  * Retry the event's failed deliveries. Completed effects are skipped. The reason is kept in the replay audit.
  * @stability unstable
  * @category mutations

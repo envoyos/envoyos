@@ -22,6 +22,24 @@ export function SignalCharts() {
 }
 
 /**
+ * One trace's name, facts and steps shown while it loads.
+ * @internal
+ */
+export function TraceSkeleton() {
+  return (
+    <div role="status" className="grid gap-4 px-3 pt-4 @min-[720px]:px-[22px]">
+      <span className="sr-only">Loading trace</span>
+      <SkeletonBox width={220} height={32} />
+      <SkeletonBox width="100%" height={66} />
+      <SkeletonBox width={288} height={32} />
+      <div className="grid gap-4 rounded-xl border border-hairline p-4">
+        {[92, 60, 72, 48, 80, 56, 66, 40].map((width) => <SkeletonBox key={width} width={width + "%"} height={16} />)}
+      </div>
+    </div>
+  )
+}
+
+/**
  * The summary and metric cards shown while the metrics or errors page loads.
  * @internal
  */

@@ -30,7 +30,7 @@ function QueueAge({ runs }: { runs: ReadonlyArray<Run> }) {
       href={href("runs", oldest.id)}
       title={oldest.job}
     >
-      Oldest pending
+      Longest wait
       <span className="font-medium tabular-nums text-fg">
         {format.duration(now - oldest.created)}
       </span>

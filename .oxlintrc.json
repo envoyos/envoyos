@@ -95,6 +95,15 @@
     },
     {
       "files": [
+        "apps/{share,home,console}/src/**/*.tsx",
+        "packages/{react,react-host}/src/**/*.tsx"
+      ],
+      "rules": {
+        "envoyos/no-native-control": "error"
+      }
+    },
+    {
+      "files": [
         "apps/{share,home,console,uikit}/src/*.tsx",
         "apps/home/src/routes/**/*.tsx",
         "apps/home/src/features/*/components/*.tsx"

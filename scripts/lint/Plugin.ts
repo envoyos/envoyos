@@ -8,6 +8,7 @@ import noBareTry from "./NoBareTry.ts"
 import noCallProvide from "./NoCallProvide.ts"
 import noDecorativeSeparator from "./NoDecorativeSeparator.ts"
 import noModuleState from "./NoModuleState.ts"
+import noNativeControl from "./NoNativeControl.ts"
 import noScatteredConfig from "./NoScatteredConfig.ts"
 import noStringFailure from "./NoStringFailure.ts"
 import noTaggedResponse from "./NoTaggedResponse.ts"
@@ -28,6 +29,7 @@ export default {
     "no-call-provide": noCallProvide,
     "no-decorative-separator": noDecorativeSeparator,
     "no-module-state": noModuleState,
+    "no-native-control": noNativeControl,
     "no-scattered-config": noScatteredConfig,
     "no-string-failure": noStringFailure,
     "no-tagged-response": noTaggedResponse,

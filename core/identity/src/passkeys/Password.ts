@@ -7,7 +7,7 @@ import { digestsEqual, sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction, Database } from "@envoyos/database/Database"
 import { outside } from "@envoyos/database/Isolation"
-import { PasswordRequest } from "@envoyos/protocol/Identity"
+import { minimumPasswordLength, PasswordRequest } from "@envoyos/protocol/Identity"
 import { Conflict, Forbidden, FreshSignInRequired, Invalid, Unauthorized } from "@envoyos/sdk/Errors"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema, Semaphore } from "effect"
@@ -118,7 +118,7 @@ export const provePassword = Effect.fnUntraced(function*(input: unknown, expect?
   if (expect === "guest") return yield* new Unauthorized()
 
   // A short password can only be wrong at sign-in, but a new one is invalid input.
-  if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < 12) {
+  if (/[\uD800-\uDFFF]/u.test(password) || [...password].length < minimumPasswordLength) {
     return yield* mode === "login" ? new Unauthorized() : new Invalid({ field: "password" })
   }
 

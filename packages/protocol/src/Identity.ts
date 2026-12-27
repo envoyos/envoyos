@@ -93,6 +93,15 @@ export const Finish = Schema.Struct({
 const name = Schema.String.check(Schema.isMaxLength(64), Schema.isPattern(/^[^\p{Cc}\p{Bidi_Control}]+$/u))
 
 /**
+ * The fewest characters a new owner password may have, counted as Unicode code points.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const minimumPasswordLength = 8
+
+/**
  * Owner password sign-in, setup, change, recovery and restore. `avatar` is a base64 JPEG saved with first setup.
  *
  * @stability unstable

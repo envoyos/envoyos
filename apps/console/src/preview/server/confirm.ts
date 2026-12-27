@@ -6,11 +6,10 @@
  */
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 import { Invalid } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
-
-const shortestPassword = 12
 
 /**
  * The `systemConfirm` handlers.
@@ -23,7 +22,7 @@ export const confirmGroup = HttpApiBuilder.group(EnvoyosApi, "systemConfirm", (h
     "confirm-check": () => Effect.succeed({ ok: true as const }),
     "confirm-begin": () => Effect.succeed({ challenge: "preview", options: { challenge: "preview" } }),
     confirm: Effect.fnUntraced(function*({ payload }) {
-      if ("password" in payload && payload.password.length < shortestPassword) {
+      if ("password" in payload && payload.password.length < minimumPasswordLength) {
         return yield* new Invalid({ field: "password" })
       }
 

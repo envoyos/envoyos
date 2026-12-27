@@ -4,16 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 import { Schema } from "effect"
-
-/**
- * The fewest characters a new owner password may have, counted as Unicode code points.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const minimumPasswordLength = 12
 
 const text = (rule: (value: string) => true | string) => Schema.String.check(Schema.makeFilter(rule))
 
@@ -24,12 +16,15 @@ const text = (rule: (value: string) => true | string) => Schema.String.check(Sch
  * @category schemas
  * @since 0.0.1
  */
-export const Username = text((value) =>
-  value.trim() === "" ?
-    "Enter your username." :
-    /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/.test(value.trim()) ||
-    "Use 3 to 32 letters, numbers, dots, underscores or hyphens. Start with a letter or number."
-)
+export const Username = text((value) => {
+  const name = value.trim()
+
+  if (name === "") return "Enter your username."
+  if (name.length < 3) return "Use at least 3 characters."
+  if (name.length > 32) return "Use at most 32 characters."
+  if (!/^[a-zA-Z0-9]/.test(name)) return "Start with a letter or number."
+  return /^[a-zA-Z0-9._-]+$/.test(name) || "Use only letters, numbers and . _ -"
+})
 
 /**
  * An existing password. Sign-in checks it on the server, so only presence and the length limit apply here.

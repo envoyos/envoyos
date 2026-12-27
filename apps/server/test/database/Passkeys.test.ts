@@ -71,7 +71,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const [expired] = yield* db.select().from(owner)
       assert.strictEqual(expired.expiresAt, 0)
       const now = yield* Clock.currentTimeMillis
-      const password = opaqueToken()
+      const password = opaqueToken().slice(0, 8)
       const setup = { mode: "setup", username: "Casey", password, workspaceName: "Studio", displayName: "Casey" }
       const access = (input: unknown, actor?: Actor) =>
         provePassword(input).pipe(
@@ -91,7 +91,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
 
       yield* access(setup).pipe(expectFailure({ _tag: "Unauthorized" }))
       yield* reopenSetup
-      yield* access({ ...setup, password: "short" }).pipe(expectFailure({ _tag: "Invalid", field: "password" }))
+      yield* access({ ...setup, password: password.slice(0, 7) }).pipe(
+        expectFailure({ _tag: "Invalid", field: "password" })
+      )
       yield* access({ ...setup, username: "bad name" }).pipe(expectFailure({ _tag: "Invalid" }))
       yield* begin({ mode: "bootstrap" }).pipe(expectFailure({ _tag: "Invalid" }))
 

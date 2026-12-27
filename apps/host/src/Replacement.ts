@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 
 import { openKit } from "./BrowserKit.ts"
@@ -55,8 +56,13 @@ export const authorizeRecovery = Effect.fnUntraced(function*(
       message: "Select a point from the current preview and type the exact workspace address."
     })
   }
-  if (input.password !== input.confirm || [...input.password].length < 12 || /[\uD800-\uDFFF]/u.test(input.password)) {
-    return yield* new HostUsage({ message: "Enter the same new password twice. Use 12 to 128 characters." })
+  if (
+    input.password !== input.confirm || [...input.password].length < minimumPasswordLength ||
+    /[\uD800-\uDFFF]/u.test(input.password)
+  ) {
+    return yield* new HostUsage({
+      message: `Enter the same new password twice. Use ${minimumPasswordLength} to 128 characters.`
+    })
   }
 
   return {

@@ -5,6 +5,7 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 import { Cause, Console, Effect, Layer, Option, Redacted, Schema, Stdio, Stream } from "effect"
 import { Prompt } from "effect/cli"
 
@@ -20,7 +21,7 @@ const request = Effect.gen(function*() {
   if (process.argv[2] === "--interactive") {
     if (!process.stdin.isTTY) return yield* new OwnerRecoveryError({ reason: "NotInteractive" })
     const username = yield* Prompt.String({ message: "New owner username" })
-    const password = yield* Prompt.Hidden({ message: "New password, 12 to 128 characters" })
+    const password = yield* Prompt.Hidden({ message: `New password, ${minimumPasswordLength} to 128 characters` })
     const confirm = yield* Prompt.Hidden({ message: "Repeat new password" })
     if (Redacted.value(confirm) !== Redacted.value(password)) {
       return yield* new OwnerRecoveryError({ reason: "PasswordsDiffer" })

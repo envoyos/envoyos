@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 import { Clock, Console, Effect, FileSystem, Path, Redacted } from "effect"
 import { Prompt } from "effect/cli"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -357,7 +358,7 @@ export const recoverOwner = Effect.gen(function*() {
     Effect.mapError(() => unreadable("state/managed/recovered"))
   )
   const username = yield* Prompt.String({ message: "New owner username" })
-  const password = yield* Prompt.Hidden({ message: "New password, 12 to 128 characters" })
+  const password = yield* Prompt.Hidden({ message: `New password, ${minimumPasswordLength} to 128 characters` })
   const confirm = yield* Prompt.Hidden({ message: "Repeat new password" })
   if (Redacted.value(confirm) !== Redacted.value(password)) {
     return yield* new HostUsage({ message: "The passwords differ. Enter the same new password twice." })

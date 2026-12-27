@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 
 /**
  * The recovery page markup.
@@ -39,7 +40,7 @@ export const page = `<!doctype html>
   <h2>Replace owner access</h2>
   <p>Old credentials and sessions will stop working on this host.</p>
   <label>New username<input required id="username" autocomplete="username" pattern="[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,31}" title="Use 3 to 32 letters, digits, dots, underscores or hyphens. Start with a letter or digit."></label>
-  <label>New password, 12 to 128 characters<input required minlength="12" maxlength="128" type="password" id="password" autocomplete="new-password"></label>
+  <label>New password, ${minimumPasswordLength} to 128 characters<input required minlength="${minimumPasswordLength}" maxlength="128" type="password" id="password" autocomplete="new-password"></label>
   <label>Confirm password<input required type="password" id="confirm" autocomplete="new-password"></label>
   <label><span id="address-label"></span><input required id="address" autocapitalize="none" spellcheck="false"></label>
   <label class="choice"><input type="checkbox" required id="fenced">I stopped the old server and workers, or confirmed they can no longer start.</label>

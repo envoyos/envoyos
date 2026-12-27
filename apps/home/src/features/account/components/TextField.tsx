@@ -4,11 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { minimumPasswordLength } from "@envoyos/protocol/Identity"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input, type InputProps } from "@envoyos/ui/input"
 import type { FormEvent, ReactNode } from "react"
 
-import { minimumPasswordLength } from "../model/credentials.ts"
 import { fieldError } from "../model/fieldError.ts"
 
 /**

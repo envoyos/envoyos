@@ -17,6 +17,7 @@ const LABELS: Record<StatusKind, string> = {
   waiting: "Waiting",
   paused: "Paused",
   running: "Running",
+  info: "Information",
   neutral: "Neutral",
   online: "Online",
   away: "Away",

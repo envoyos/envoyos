@@ -1,5 +1,12 @@
 # @envoyos/linked-fixtures
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- @envoyos/runtime@0.1.0-beta.4
+  - @envoyos/sdk@0.1.0-beta.4
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

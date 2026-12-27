@@ -1,5 +1,19 @@
 # @envoyos/share
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- Updated dependencies [299bbf5]
+  - @envoyos/protocol@0.1.0-beta.4
+  - @envoyos/api@0.1.0-beta.4
+  - @envoyos/client@0.1.0-beta.4
+  - @envoyos/telemetry-browser@0.1.0-beta.4
+  - @envoyos/react-host@0.1.0-beta.4
+  - @envoyos/preview@0.1.0-beta.4
+  - @envoyos/sdk@0.1.0-beta.4
+  - @envoyos/ui@0.1.0-beta.4
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

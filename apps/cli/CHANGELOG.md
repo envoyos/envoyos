@@ -1,5 +1,23 @@
 # @envoyos/cli
 
+## 0.1.0-beta.4
+
+### Minor Changes
+
+- 299bbf5: The app catalog offers the newest Tide release, without waiting for an EnvoyOS release. The host looks every six hours, checks the publisher's signature and keeps the bundled release as the offer when it can't reach GitHub or the newest one needs a newer platform. Catalog rows no longer carry `refresh`.
+- 97908a3: Install a catalog app in one step. When an app needs no answers from you, Console shows its permissions beside an Install button, and the host reviews and installs it from that one approval. The host still stops for your review if the plan would replace an app or connect to another one.
+
+### Patch Changes
+
+- 50a1e1e: Console finds app updates on GitHub again. GitHub refused every request because the host didn't name itself.
+- Updated dependencies [299bbf5]
+  - @envoyos/protocol@0.1.0-beta.4
+  - @envoyos/host@0.1.0-beta.4
+  - @envoyos/applications@0.1.0-beta.4
+  - @envoyos/api@0.1.0-beta.4
+  - @envoyos/worker@0.1.0-beta.4
+  - @envoyos/sdk@0.1.0-beta.4
+
 ## 0.1.0-beta.3
 
 ### Minor Changes

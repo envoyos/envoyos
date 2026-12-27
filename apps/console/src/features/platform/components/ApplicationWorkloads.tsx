@@ -4,25 +4,11 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@envoyos/ui/dialog"
 import { Empty } from "@envoyos/ui/empty"
-import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { CalendarIcon, HardDriveIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
-import { Input } from "@envoyos/ui/input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { Switch } from "@envoyos/ui/switch"
-import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
 import { useState } from "react"
 
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
@@ -31,11 +17,10 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
-import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
-import { setCapability, setQuota, setSchedule, workloadAtom } from "../atoms/workloads.ts"
+import { StorageLimitDialog } from "../../data/components/StorageLimitDialog.tsx"
+import { setCapability, setSchedule, workloadAtom } from "../atoms/workloads.ts"
 import { type ApplicationRow, policyId } from "../model/application.ts"
-import { gigabytes, quotaForm } from "../model/quotaForm.ts"
 import type { Workload } from "../model/workload.ts"
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
 
@@ -95,92 +80,6 @@ function AccessControls({ app, workload }: { app: string; workload: Workload }) 
   )
 }
 
-function QuotaDialog({ app, name, usage, close }: {
-  app: string
-  name: string
-  usage: Workload["storage"]
-  close: () => void
-}) {
-  const { notify } = useScreen()
-  const write = useWrite(setQuota(app))
-  const [previous] = useState(usage.limit)
-
-  const minimum = usage.stored + usage.reserved
-  const format = useFormat()
-
-  const schema = quotaForm(minimum, format.bytes(minimum))
-  const form = useForm({
-    defaultValues: { limit: gigabytes(previous) },
-    validators: { onChange: Schema.toStandardSchemaV1(schema) },
-    onSubmit: ({ value }) => {
-      const { limit } = Schema.decodeSync(schema)(value)
-      if (limit === previous) return close()
-
-      return write.submit({ previous, limit }).then((exit) => {
-        if (exit._tag === "Failure") return
-
-        notify("Storage limit updated")
-        close()
-      })
-    }
-  })
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !write.pending) close()
-      }}
-    >
-      <DialogContent className="sm:w-[420px]" showClose={!write.pending}>
-        <DialogHeader>
-          <DialogTitle>Edit storage limit</DialogTitle>
-          <DialogDescription>
-            Limit shared uploads for {name}. Stored files and pending uploads count toward the limit.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          noValidate
-          className="flex min-h-0 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void form.handleSubmit()
-          }}
-        >
-          <DialogBody className="grid grid-cols-1 gap-2">
-            <form.Field name="limit">
-              {(field) => {
-                const error = fieldError(field.state.meta)
-
-                return (
-                  <Field invalid={!!error}>
-                    <FieldLabel>Limit in GB</FieldLabel>
-                    <Input
-                      inputMode="decimal"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.currentTarget.value)}
-                    />
-                    {error && <FieldError role="alert">{error}</FieldError>}
-                  </Field>
-                )
-              }}
-            </form.Field>
-            <p className="text-xs text-fg-muted">Minimum {format.bytes(minimum)}</p>
-            {write.message() && <p role="alert" className="text-xs text-danger">{write.message()}</p>}
-          </DialogBody>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" disabled={write.pending} variant="ghost" />}>
-              Cancel
-            </DialogClose>
-            <Button type="submit" loading={write.pending} disabled={write.pending}>Save limit</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 function StorageUsage({ app, name, usage }: { app: string; name: string; usage: Workload["storage"] }) {
   const format = useFormat()
   const [editing, setEditing] = useState(false)
@@ -211,7 +110,9 @@ function StorageUsage({ app, name, usage }: { app: string; name: string; usage: 
           {reserved > 0 && <span>{format.bytes(reserved)} reserved</span>}
         </div>
       </div>
-      {editing && <QuotaDialog app={app} name={name} usage={usage} close={() => setEditing(false)} />}
+      {editing && (
+        <StorageLimitDialog app={app} name={name} used={used} limit={limit} close={() => setEditing(false)} />
+      )}
     </ApplicationPanel>
   )
 }

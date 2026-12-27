@@ -25,11 +25,25 @@ const format = makeFormat(defaultFormatSettings)
  * @since 0.0.1
  */
 export const categoryNames: Record<RetentionCategory, string> = {
-  activity: "Event and delivery history",
-  runs: "Workflow, automation and agent runs",
-  usage: "AI usage records",
+  activity: "Activity",
+  runs: "Runs",
+  usage: "AI usage",
   audit: "Audit log",
   files: "Deleted files"
+}
+
+/**
+ * What each category holds, in one line.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const categoryHints: Record<RetentionCategory, string> = {
+  activity: "Events, webhooks and notifications",
+  runs: "Workflows, automations and agents",
+  usage: "AI requests and daily totals",
+  audit: "Who changed what",
+  files: "How long you can get a file back"
 }
 
 /**
@@ -90,19 +104,19 @@ export const targetNames: Readonly<Record<string, string>> = {
  * @since 0.0.1
  */
 export const targetSchedules: Readonly<Record<string, string>> = {
-  "storage.sweepOrphans": "Checked once a week.",
-  "storage.checkUsage": "Checked every hour.",
-  "workflows.schedules": "Checked every hour."
+  "storage.sweepOrphans": "Checked weekly",
+  "storage.checkUsage": "Checked hourly",
+  "workflows.schedules": "Checked hourly"
 }
 
 /**
- * The form's values. Days stay as typed so a half-entered number is not rewritten under the cursor.
+ * The form's values. `null` is an empty field.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface RetentionDraft {
-  readonly days: Readonly<Record<RetentionCategory, string>>
+  readonly days: Readonly<Record<RetentionCategory, number | null>>
   readonly forever: boolean
 }
 
@@ -117,24 +131,23 @@ export function draftOf(policy: RetentionPolicy): RetentionDraft {
   const days = Object.fromEntries(
     retentionCategories.map((category) => [
       category,
-      String(policy[category] ?? retentionLimits[category].minimum)
+      policy[category] ?? retentionLimits[category].minimum
     ])
-  ) as Record<RetentionCategory, string>
+  ) as Record<RetentionCategory, number>
 
   return { days, forever: policy.audit === null }
 }
 
 /**
- * Explain why a typed value cannot be saved, or return `undefined` when it can.
+ * Explain why a value cannot be saved, or return `undefined` when it can.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function dayError(category: RetentionCategory, value: string) {
+export function dayError(category: RetentionCategory, days: number | null) {
   const { minimum, maximum } = retentionLimits[category]
-  const days = Number(value)
 
-  if (value.trim() === "") return "Enter a number of days."
+  if (days === null) return "Enter a number of days."
   if (!Number.isInteger(days)) return "Enter whole days."
   if (days < minimum) return "Keep at least " + minimum + (minimum === 1 ? " day." : " days.")
   if (days > maximum) return "Keep at most " + format.number(maximum) + " days."
@@ -143,11 +156,11 @@ export function dayError(category: RetentionCategory, value: string) {
 }
 
 const days = (category: RetentionCategory) =>
-  Schema.String.check(Schema.makeFilter((value) => dayError(category, value) ?? true))
+  Schema.NullOr(Schema.Number).check(Schema.makeFilter((value) => dayError(category, value) ?? true))
 
 /**
  * The form's validator. Audit days are checked only while the audit log is not kept forever, and that issue sits on
- * `days.audit`, so the form shows it on the field.
+ * `days.audit`, so the form shows it on the field. Runs kept for less time than activity are an issue on `days.runs`.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -158,14 +171,20 @@ export const RetentionFormValues = Schema.Struct({
     runs: days("runs"),
     usage: days("usage"),
     files: days("files"),
-    audit: Schema.String
+    audit: Schema.NullOr(Schema.Number)
   }),
   forever: Schema.Boolean
-}).check(Schema.makeFilter((draft) => {
-  const problem = draft.forever ? undefined : dayError("audit", draft.days.audit)
+}).check(
+  Schema.makeFilter((draft) => {
+    const problem = draft.forever ? undefined : dayError("audit", draft.days.audit)
 
-  return problem === undefined || { path: ["days", "audit"], issue: problem }
-}))
+    return problem === undefined || { path: ["days", "audit"], issue: problem }
+  }),
+  Schema.makeFilter(({ days: { activity, runs } }) =>
+    activity === null || runs === null || runs >= activity ||
+    { path: ["days", "runs"], issue: "Keep runs at least as long as activity." }
+  )
+)
 
 /**
  * Build the whole policy from the form, or `undefined` while any field is invalid. Audit is skipped when kept forever.
@@ -174,18 +193,12 @@ export const RetentionFormValues = Schema.Struct({
  * @since 0.0.1
  */
 export function policyOf(draft: RetentionDraft): RetentionPolicy | undefined {
-  const policy = {
-    activity: Number(draft.days.activity),
-    runs: Number(draft.days.runs),
-    usage: Number(draft.days.usage),
-    files: Number(draft.days.files),
-    audit: draft.forever ? null : Number(draft.days.audit)
-  }
   const checked = retentionCategories.filter((category) => category !== "audit" || !draft.forever)
-
   if (checked.some((category) => dayError(category, draft.days[category]))) return undefined
 
-  return Option.getOrUndefined(Schema.decodeUnknownOption(RetentionPolicy)(policy))
+  return Option.getOrUndefined(
+    Schema.decodeUnknownOption(RetentionPolicy)({ ...draft.days, audit: draft.forever ? null : draft.days.audit })
+  )
 }
 
 /**
@@ -201,21 +214,56 @@ export function changeOf(draft: RetentionDraft, revision: number): typeof Retent
 }
 
 /**
- * The last pass for one category: when it last ran, the rows it removed and the targets that did not finish.
+ * The newest cleanup: when it ran and the records it removed. `undefined` before the first one.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function lastPass(runs: Runs, category: Runs[number]["category"]) {
-  const matching = runs.filter((run) => run.category === category)
-
-  if (!matching.length) return undefined
+export function lastCleanup(runs: Runs) {
+  if (!runs.length) return undefined
 
   return {
-    ranAt: Math.max(...matching.map((run) => run.ranAt)),
-    deleted: matching.reduce((total, run) => total + run.deleted, 0),
-    unfinished: matching.filter((run) => !run.complete || run.failure !== null)
+    ranAt: Math.max(...runs.map((run) => run.ranAt)),
+    deleted: runs.reduce((total, run) => total + run.deleted, 0)
   }
+}
+
+/**
+ * One kind of record in the full cleanup list.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface CleanupEntry {
+  readonly target: string
+  readonly name: string
+  /** Days the records are kept, or `null` for ever. */
+  readonly days: number | null
+  readonly run: Runs[number] | undefined
+}
+
+/**
+ * Everything the workspace cleans up: the kinds the policy covers, then the ones with a window that cannot change.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function cleanupEntries({ policy, fixed, runs }: typeof RetentionStatus.Type): ReadonlyArray<CleanupEntry> {
+  const name = (target: string) => targetNames[target] ?? target
+
+  return [
+    ...runs.flatMap((run) =>
+      run.category === "fixed"
+        ? []
+        : [{ target: run.target, name: name(run.target), days: policy[run.category], run }]
+    ),
+    ...fixed.map(({ target, days }) => ({
+      target,
+      name: name(target),
+      days,
+      run: runs.find((run) => run.target === target)
+    }))
+  ]
 }
 
 /**

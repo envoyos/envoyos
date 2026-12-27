@@ -4,99 +4,111 @@
  * @since 0.0.1
  */
 import { downloadWindow } from "@envoyos/protocol/RecoveryKit"
-import { useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
+import { Button, buttonVariants } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { Skeleton } from "@envoyos/ui/skeleton"
+import { DownloadIcon, KeyRoundIcon } from "@envoyos/ui/icons"
+import { InfoTip } from "@envoyos/ui/info-tip"
+import { SettingsRow } from "@envoyos/ui/settings-list"
 import { useRouteContext } from "@tanstack/react-router"
-import { Exit, Option } from "effect"
-import { AsyncResult } from "effect/reactivity"
+import { Exit } from "effect"
 import { useState } from "react"
 
 import { confirmRecent } from "../../../atoms/confirm.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
+import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { kitRequest } from "../atoms/kit.ts"
+import { whenPhrase } from "../model/whenPhrase.ts"
+import type { BackupHost } from "./ArchiveActions.tsx"
 import { KitDialog } from "./KitDialog.tsx"
 
 /**
- * Create a recovery kit, download it once, and verify a saved copy.
+ * The recovery kit row of the Backups card: whether a kit is saved, and its create, one-time download and check.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function RecoveryKit() {
+export function RecoveryKit({ host, kit, stale }: {
+  host: BackupHost
+  kit: NonNullable<BackupHost["kit"]>
+  /** The host report could not be refreshed. */
+  stale: boolean
+}) {
   const { origin } = useRouteContext({ from: "__root__" })
   const format = useFormat()
-  const result = useAtomValue(hostStatusAtom)
-  const host = Option.getOrUndefined(AsyncResult.value(result))
   const request = useWrite(kitRequest)
   const recent = useWrite(confirmRecent)
   const [mode, show] = useState<"create" | "verify">()
   const [pending, wait] = useState<{ readonly id: string; readonly checkedAt: number }>()
   // The server marks a kit claimed on the next host read; hide the link at once after the click.
   const [clicked, click] = useState<string>()
-  const receipt = pending && host?.history.find((item) => item.id === pending.id)
-  const latest = host?.history.find((item) => item.action === "kit" || item.action === "confirmKit")
-  const claimed = latest?.action === "kit" && (latest.claimed || latest.id === clicked)
-  const ready = !!host && latest?.action === "kit" && latest.phase === "complete" && !claimed &&
-    host.checkedAt - latest.at < downloadWindow
+
+  const receipt = pending && host.history.find((item) => item.id === pending.id)
+  const latest = host.history.find((item) => item.action === "kit" || item.action === "confirmKit")
+  const fresh = latest?.action === "kit" && latest.phase === "complete" && host.checkedAt - latest.at < downloadWindow
+  const claimed = !!latest && fresh && (latest.claimed || latest.id === clicked)
+  const ready = !!latest && fresh && !claimed
   const running = !!pending && (!receipt || receipt.phase === "running")
   // The server clock bounds the wait, so a host that never records the request releases the controls.
-  const waiting = running && !!host && host.checkedAt - pending.checkedAt < hostPickupMillis
+  const waiting = running && host.checkedAt - pending.checkedAt < hostPickupMillis
   const stalled = running && !waiting
-  const busy = request.pending || waiting || host?.history[0]?.phase === "running"
-
-  if (result._tag === "Initial") {
-    return (
-      <Skeleton loading label="Loading recovery kit">
-        <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
-          <h3 className="font-medium">Recovery kit</h3>
-          <p>
-            Keep the kit away from this host and store its passphrase separately. Keep previous kits with their matching
-            backups.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button disabled variant="secondary">Create kit</Button>
-            <Button disabled variant="secondary">Verify saved kit</Button>
-          </div>
-        </section>
-      </Skeleton>
-    )
-  }
-  if (!host?.kit) return null
-
-  const disabled = busy || result._tag === "Failure" || host.offline
+  const disabled = request.pending || waiting || host.history[0]?.phase === "running" || stale || host.offline
   const checkedAt = host.checkedAt
 
+  const hint = waiting
+    ? "Waiting for the host…"
+    : ready
+    ? "Download it within 10 minutes. The link works once."
+    : claimed
+    ? "Now verify the file you downloaded."
+    : !kit.required
+    ? "Saved " + (kit.savedAt > 0 ? whenPhrase(kit.savedAt, format) : "")
+    : kit.savedAt > 0
+    ? "Your setup changed. Save a new kit."
+    : "Not saved. You need it to restore the workspace."
+
   return (
-    <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
-      <h3 className="font-medium">Recovery kit</h3>
-      <p className="text-fg-muted">
-        {host.kit.required ? "Save a new kit for this configuration." : "Kit saved for this configuration."}{" "}
-        {host.kit.savedAt > 0 && "Last saved " + format.when(host.kit.savedAt, Date.now()) + "."}{" "}
-        Keep the kit away from this host and store its passphrase separately. Keep previous kits with their matching
-        backups.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          disabled={disabled}
-          onClick={() => show("create")}
-        >
-          Create kit
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={disabled}
-          onClick={() => show("verify")}
-        >
-          Verify saved kit
-        </Button>
-        {ready && !disabled && (
+    <SettingsRow
+      icon={<KeyRoundIcon />}
+      title={
+        <>
+          Recovery kit
+          <InfoTip label="About the recovery kit">
+            <p>
+              The kit opens your backups on a new server. Keep it away from this one, and keep its passphrase elsewhere.
+            </p>
+            <p>Keep older kits too. Each one opens the backups made with it.</p>
+          </InfoTip>
+        </>
+      }
+      hint={
+        <>
+          <span role="status" className={kit.required && !waiting && !ready ? "text-warning-fg" : undefined}>
+            {receipt?.phase === "complete" && receipt.action === "confirmKit" ? "Saved kit verified." : hint}
+          </span>
+          {stalled && (
+            <span role="alert" className="block text-warning-fg">
+              The host hasn’t answered yet. Wait before you try again.
+            </span>
+          )}
+          {!waiting && receipt?.phase === "failed" && (
+            <span role="alert" className="block text-danger-fg">{receipt.message}</span>
+          )}
+          {recent.message() && <span role="alert" className="block text-danger-fg">{recent.message()}</span>}
+        </>
+      }
+    >
+      <Button
+        variant={claimed ? "primary" : "ghost"}
+        disabled={disabled}
+        onClick={() => show("verify")}
+      >
+        Verify saved kit
+      </Button>
+      {ready && !disabled ?
+        (
           <a
-            className="underline"
+            className={buttonVariants({ variant: "primary" })}
             href={origin + "/system/application-host/kit/" + latest.id}
             onClick={(event) => {
               event.preventDefault()
@@ -109,19 +121,11 @@ export function RecoveryKit() {
               })
             }}
           >
-            Download once within 10 minutes
+            <DownloadIcon />Download kit
           </a>
-        )}
-      </div>
-      {recent.message() && <p role="alert">{recent.message()}</p>}
+        ) :
+        <Button variant="secondary" disabled={disabled} onClick={() => show("create")}>Create kit</Button>}
       {waiting && <HostRequestPolling />}
-      {waiting && <p role="status">Waiting for the host…</p>}
-      {stalled && <p role="alert">Still waiting for the host. Check its activity before trying again.</p>}
-      {claimed && latest && host.checkedAt - latest.at < downloadWindow && (
-        <p>Choose Verify saved kit to check the downloaded file.</p>
-      )}
-      {!waiting && receipt?.phase === "failed" && <p role="alert">{receipt.message}</p>}
-      {receipt?.phase === "complete" && receipt.action === "confirmKit" && <p role="status">Saved kit verified.</p>}
       {mode && (
         <KitDialog
           mode={mode}
@@ -137,6 +141,6 @@ export function RecoveryKit() {
             })}
         />
       )}
-    </section>
+    </SettingsRow>
   )
 }

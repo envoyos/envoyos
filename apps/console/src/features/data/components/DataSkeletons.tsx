@@ -9,15 +9,20 @@ import type { PanelSummary } from "@envoyos/protocol/Telemetry"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
 
+import { PageColumn } from "../../../components/PageHeader.tsx"
 import { searchModels } from "../atoms/searchModels.ts"
+import { storageUses } from "../model/storageUse.ts"
 import type { Upload } from "../model/uploadActivity.ts"
-import { BackupReports } from "./BackupReports.tsx"
+import { ApplicationDatabases } from "./ApplicationDatabases.tsx"
+import type { BackupHost } from "./ArchiveActions.tsx"
+import { BackupsLayout } from "./BackupsLayout.tsx"
 import { CacheReadings } from "./CacheReadings.tsx"
 import { DatabaseReadings } from "./DatabaseReadings.tsx"
 import { RetentionForm } from "./RetentionForm.tsx"
 import { SearchDocuments } from "./SearchDocuments.tsx"
 import { SearchModelsLayout } from "./SearchModels.tsx"
-import { StorageAllocations } from "./StorageAllocations.tsx"
+import { StorageApps } from "./StorageApps.tsx"
+import { StorageOverview } from "./StorageOverview.tsx"
 import { UploadActivityList } from "./UploadActivityList.tsx"
 
 // Each skeleton renders its page's real layout around sample values, inert, so the page keeps its size when the data
@@ -60,9 +65,22 @@ const checkpoints = Object.fromEntries(
     check_ms: 1700000000000,
     check_status: 1,
     restore_ms: 1700000000000,
-    restore_status: 1
+    restore_status: 1,
+    kit_ms: 1700000000000,
+    kit_status: 1,
+    objects_ms: 1700000000000,
+    objects_status: 1,
+    listed: 1,
+    next_backup_ms: 1700000000000
   }).map(([name, value]) => ["external_core_" + name, value])
 )
+
+const host: BackupHost = {
+  kit: { required: false, savedAt: 1700000000000 },
+  history: [],
+  offline: false,
+  checkedAt: 1700000000000
+}
 
 const retention = {
   policy: defaultRetention,
@@ -147,14 +165,27 @@ function Sample({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /**
- * The database page while it loads.
+ * The database server's readings while they load.
  * @internal
  */
-export function DatabaseSkeleton() {
+export function DatabaseReadingsSkeleton() {
   return (
     <Sample name="database">
       <DatabaseReadings summary={database} />
     </Sample>
+  )
+}
+
+/**
+ * The database page while it loads. The app databases load on their own.
+ * @internal
+ */
+export function DatabaseSkeleton() {
+  return (
+    <PageColumn kind="list" className="grid max-w-[860px] gap-6 pb-16">
+      <ApplicationDatabases />
+      <DatabaseReadingsSkeleton />
+    </PageColumn>
   )
 }
 
@@ -165,7 +196,10 @@ export function DatabaseSkeleton() {
 export function StorageSkeleton() {
   return (
     <Sample name="storage">
-      <StorageAllocations allocations={allocations} />
+      <PageColumn kind="list" className="grid gap-6 pb-16">
+        <StorageOverview uses={storageUses(allocations)} />
+        <StorageApps uses={storageUses(allocations)} />
+      </PageColumn>
     </Sample>
   )
 }
@@ -177,7 +211,9 @@ export function StorageSkeleton() {
 export function BackupsSkeleton() {
   return (
     <Sample name="backups">
-      <BackupReports summary={checkpoints} />
+      <PageColumn kind="list" className="grid max-w-[860px] gap-6 pb-16">
+        <BackupsLayout host={host} summary={checkpoints} stale={false} />
+      </PageColumn>
     </Sample>
   )
 }
@@ -195,7 +231,7 @@ export function CacheSkeleton() {
 }
 
 /**
- * The search documents list while it loads.
+ * The search documents while it loads.
  * @internal
  */
 export function SearchDocumentsSkeleton() {
@@ -207,15 +243,13 @@ export function SearchDocumentsSkeleton() {
 }
 
 /**
- * The embedding models while they load. The sample is inert, so its actions cannot be used.
+ * Smart search while it loads. The sample is inert, so its actions cannot be used.
  * @internal
  */
 export function SearchModelsSkeleton() {
   return (
-    <Sample name="embedding models">
-      <div className="grid gap-5">
-        <SearchModelsLayout models={models} source={searchModels} />
-      </div>
+    <Sample name="smart search">
+      <SearchModelsLayout models={models} source={searchModels} />
     </Sample>
   )
 }
@@ -226,10 +260,10 @@ export function SearchModelsSkeleton() {
  */
 export function SearchSkeleton() {
   return (
-    <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
-      <SearchModelsSkeleton />
+    <PageColumn kind="list" className="grid max-w-[860px] gap-6 pb-16">
       <SearchDocumentsSkeleton />
-    </div>
+      <SearchModelsSkeleton />
+    </PageColumn>
   )
 }
 

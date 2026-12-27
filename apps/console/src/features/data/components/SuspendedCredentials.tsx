@@ -6,6 +6,8 @@
 import type { ResumableService } from "@envoyos/protocol/Recovery"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { KeyRoundIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
@@ -42,25 +44,25 @@ export function SuspendedCredentials() {
   if (!services.length) return null
 
   return (
-    <section aria-label="Suspended credentials" className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
-      <h3 className="font-medium">Suspended after restore</h3>
-      <p className="text-fg-muted">
-        A restore suspends every credential, because any of them could have been revoked after the backup. Resume a
-        service once you have checked that its credentials are still yours to use.
-      </p>
-      <ul className="divide-y divide-hairline rounded-lg border border-hairline">
-        {services.map(({ service, suspended }) => (
-          <li key={service} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <span className="grid gap-0.5">
-              <span className="font-medium">{serviceNames[service]}</span>
-              <span className="text-xs text-fg-muted">{records(suspended)} suspended</span>
-            </span>
-            <Button variant="secondary" onClick={() => setReview({ service, count: suspended })}>Resume</Button>
-          </li>
-        ))}
-      </ul>
+    <SettingsList
+      aria-label="Suspended credentials"
+      title="Turned off after the restore"
+      description="Some of these may have been revoked since the backup. Turn on only what you still use."
+    >
+      {services.map(({ service, suspended }) => (
+        <SettingsRow
+          key={service}
+          role="group"
+          aria-label={serviceNames[service]}
+          icon={<KeyRoundIcon />}
+          title={serviceNames[service]}
+          hint={records(suspended) + " suspended"}
+        >
+          <Button variant="secondary" onClick={() => setReview({ service, count: suspended })}>Resume</Button>
+        </SettingsRow>
+      ))}
       {review && <ResumeService {...review} close={() => setReview(undefined)} />}
-    </section>
+    </SettingsList>
   )
 }
 
@@ -75,7 +77,7 @@ function ResumeService({ service, count, close }: { service: Service; count: num
       pending={resume.pending}
       failure={resume.failure &&
         (resume.failure._tag === "Conflict"
-          ? "The suspended credentials changed since you opened this. Close it and review them again."
+          ? "These credentials changed since you opened this. Close it and look again."
           : failureMessage(resume.result))}
       onCancel={close}
       onConfirm={() =>
@@ -84,7 +86,7 @@ function ResumeService({ service, count, close }: { service: Service; count: num
         })}
     >
       <p>
-        This resumes {records(count)} of the <code>{service}</code> service. Other services stay suspended.
+        {count === 1 ? "1 credential works" : count + " credentials work"} again. The other services stay suspended.
       </p>
     </Confirm>
   )

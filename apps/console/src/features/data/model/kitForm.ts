@@ -49,7 +49,7 @@ export const KitVerifyForm = Schema.Struct({
   file: Schema.UndefinedOr(Schema.instanceOf(File)).check(
     Schema.makeFilter((file) =>
       file === undefined
-        ? "Choose your saved recovery kit."
+        ? "Choose your recovery kit file."
         : file.size <= kitLimit || "Choose a kit up to " + kitSize + "."
     )
   ),
@@ -57,6 +57,6 @@ export const KitVerifyForm = Schema.Struct({
     Schema.String.check(Schema.makeFilter((text) => text.length > 0 || "Enter the kit’s passphrase."))
   ),
   saved: Schema.Boolean.check(
-    Schema.makeFilter((saved) => saved || "Confirm the kit and its passphrase are stored away from this host.")
+    Schema.makeFilter((saved) => saved || "Confirm that both are stored away from this server.")
   )
 })

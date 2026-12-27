@@ -8,16 +8,19 @@ const consoleOrigin = origins.console
 previewTest("Console keeps a changed deleted-files window in the preview", async ({ page }) => {
   await page.goto(consoleOrigin + "/retention?preview=household")
   const files = page.getByLabel("Deleted files", { exact: true })
-  const range = page.locator("#retention-files-range")
+  const problem = page.locator("#retention-files-problem")
 
   await expect(files).toHaveValue("7")
-  await expect(range).toHaveText("1 to 90 days. Default 7.")
-  await expect(page.getByText("Space is freed after this many days.")).toBeVisible()
-  await expect(page.getByText("Leftover files in storage reached its time limit.")).toBeVisible()
-  await expect(page.getByText("Checked once a week.")).toBeVisible()
+  await expect(problem).toHaveCount(0)
+  await page.getByRole("button", { name: "Everything that gets cleaned up" }).click()
+  const leftovers = page.getByRole("table", { name: "Cleanups" }).getByRole("row", {
+    name: /Leftover files in storage/
+  })
+  await expect(leftovers).toContainText("Checked weekly")
+  await expect(leftovers).toContainText("Continues next hour")
 
   await files.fill("0")
-  await expect(range).toHaveText("Keep at least 1 day.")
+  await expect(problem).toHaveText("Keep at least 1 day.")
   await page.getByRole("button", { name: "Save changes" }).click()
   await expect(files).toHaveAttribute("aria-invalid", "true")
   await expect(page.getByText("Retention saved")).toHaveCount(0)

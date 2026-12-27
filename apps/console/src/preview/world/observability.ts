@@ -67,7 +67,7 @@ const panelValues = (scale: number): Record<typeof Panel.Type, Record<string, nu
     database_pool_utilization_percent: 12.5,
     database_waiting_locks: 0,
     database_migrations_applied: 42,
-    database_runtime_owned_tables: 118
+    database_runtime_owned_tables: 0
   },
   cache: { platform_cache_requests_total: 8400 * scale, hit_percent: 93.4 },
   storage: { storage_bytes: 13_314_398_618 * scale, storage_objects: 18_420 * scale },

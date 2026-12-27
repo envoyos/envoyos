@@ -1,5 +1,5 @@
 /**
- * How the Uploads page names and groups transfers and processing jobs.
+ * How the data pages name and group uploads and the work done on them.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,25 +8,38 @@ import type { UploadActivity } from "@envoyos/api/Dashboard"
 import { humanize } from "../../../lib/humanize.ts"
 
 /**
- * One transfer or processing job.
+ * One upload in progress, or one processing job.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export type Upload = typeof UploadActivity.Type
 
+const jobNames: Readonly<Record<string, string>> = {
+  ocr: "Text recognition",
+  pdf: "PDF pages",
+  scan: "Virus scan",
+  thumbnail: "Thumbnail"
+}
+
 /**
- * The name a row shows: the file for a transfer, the processing kind for a job.
+ * The name a row shows: the file for an upload, the kind of work for a job.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export function activityName(row: Upload) {
-  if (row.section === "Transfer") return row.name
-  if (row.kind === "ocr") return "OCR"
-  if (row.kind === "pdf") return "PDF rendering"
+  return row.section === "Transfer" ? row.name : jobNames[row.kind] ?? humanize(row.kind)
+}
 
-  return humanize(row.kind)
+/**
+ * When the row last changed, in Unix milliseconds: an upload's start or a job's last attempt.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function activityTime(row: Upload) {
+  return row.section === "Transfer" ? row.created : row.updated
 }
 
 /**
@@ -40,11 +53,14 @@ export function needsAttention(row: Upload) {
 }
 
 /**
- * The second line of a row: the expiry of a transfer, the processor and version of a job.
+ * Whether the row's name, app, state, or a job's kind or engine contains `query`, which is lower case.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export function activityDetail(row: Upload) {
-  return row.section === "Transfer" ? "File upload" : row.implementation + " v" + row.version
+export function matchesUpload(row: Upload, query: string) {
+  const words = [activityName(row), row.app, row.state]
+  if (row.section === "Processing") words.push(row.kind, row.implementation)
+
+  return words.join(" ").toLowerCase().includes(query)
 }

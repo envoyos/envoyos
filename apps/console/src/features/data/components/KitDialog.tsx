@@ -6,8 +6,9 @@
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
-import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
-import { Input } from "@envoyos/ui/input"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { FileInput } from "@envoyos/ui/file-input"
+import { PasswordInput } from "@envoyos/ui/password-input"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import type { AsyncResult, Atom } from "effect/reactivity"
@@ -48,7 +49,7 @@ export function KitDialog({ mode, disabled, write, close, submit }: {
         if (!open && !write.pending) close()
       }}
     >
-      <DialogContent>
+      <DialogContent className="sm:w-[420px]">
         {mode === "create" ?
           <CreateKit disabled={disabled} write={write} close={close} submit={submit} /> :
           <VerifyKit disabled={disabled} write={write} close={close} submit={submit} />}
@@ -73,30 +74,30 @@ function CreateKit({ disabled, write, close, submit }: FormProps) {
 
   return (
     <KitForm
-      title="Create a recovery kit"
+      title="Create recovery kit"
       action="Create kit"
       disabled={disabled}
       write={write}
       close={close}
       submit={() => void form.handleSubmit()}
     >
-      <p>
-        Choose a unique passphrase with at least 16 characters. You will need it to recover the workspace. Creating a
-        kit replaces any pending download.
+      <p className="text-fg-muted">
+        You need this passphrase to restore. EnvoyOS can’t recover it.
       </p>
       {(["passphrase", "repeat"] as const).map((name) => (
         <form.Field key={name} name={name}>
           {(field) => (
             <Field invalid={!!fieldError(field.state.meta)}>
-              <FieldLabel>{name === "passphrase" ? "Recovery passphrase" : "Repeat passphrase"}</FieldLabel>
-              <Input
-                type="password"
+              <FieldLabel>{name === "passphrase" ? "Passphrase" : "Repeat passphrase"}</FieldLabel>
+              <PasswordInput
                 autoComplete="off"
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.currentTarget.value)}
+                onValueChange={(value) => field.handleChange(value)}
               />
-              {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
+              {fieldError(field.state.meta) ?
+                <FieldError role="alert">{fieldError(field.state.meta)}</FieldError> :
+                name === "passphrase" && <FieldDescription>At least 16 characters.</FieldDescription>}
             </Field>
           )}
         </form.Field>
@@ -118,8 +119,8 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
 
   return (
     <KitForm
-      title="Verify your saved kit"
-      action="Verify kit"
+      title="Verify saved kit"
+      action="Verify"
       disabled={disabled}
       write={write}
       close={close}
@@ -128,9 +129,9 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
       <form.Field name="file">
         {(field) => (
           <Field invalid={!!fieldError(field.state.meta)}>
-            <FieldLabel>Saved recovery kit</FieldLabel>
-            <Input
-              type="file"
+            <FieldLabel>Recovery kit file</FieldLabel>
+            <FileInput
+              className="h-8 w-full rounded-md bg-field ps-1 text-xs text-fg-muted file:h-6 file:rounded-sm file:bg-field-2 file:py-0"
               accept=".envoyos"
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.currentTarget.files?.[0])}
@@ -142,13 +143,12 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
       <form.Field name="passphrase">
         {(field) => (
           <Field invalid={!!fieldError(field.state.meta)}>
-            <FieldLabel>Recovery passphrase</FieldLabel>
-            <Input
-              type="password"
+            <FieldLabel>Passphrase</FieldLabel>
+            <PasswordInput
               autoComplete="off"
               value={field.state.value}
               onBlur={field.handleBlur}
-              onChange={(event) => field.handleChange(event.currentTarget.value)}
+              onValueChange={(value) => field.handleChange(value)}
             />
             {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
@@ -165,7 +165,7 @@ function VerifyKit({ disabled, write, close, submit }: FormProps) {
                   field.handleBlur()
                 }}
               />
-              I saved this kit outside the server and stored its passphrase separately.
+              The kit and its passphrase are stored apart, away from this server.
             </label>
             {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
           </Field>
@@ -198,7 +198,7 @@ function KitForm({ title, action, disabled, write, close, submit, children }: {
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
       <DialogBody>
-        <div className="grid gap-3 text-sm">
+        <div className="grid gap-4 text-[13px]">
           {children}
           {failure && (
             <p role="alert">

@@ -1,58 +1,93 @@
 /**
- * Follow host receipts after navigation or refresh. Backup data stays on the host.
+ * Whether the workspace is backed up, and the controls that back it up, test it and copy it off-site. Progress follows
+ * the host's receipts, so it survives navigation and refresh.
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import type { HostStatus } from "@envoyos/protocol/Agent"
+import { useAtomRefresh } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { Skeleton } from "@envoyos/ui/skeleton"
-import { Exit, Option } from "effect"
-import { AsyncResult } from "effect/reactivity"
+import {
+  CircleAlertIcon,
+  CloudUpload,
+  EllipsisIcon,
+  FileCheckIcon,
+  RotateCcwIcon,
+  ShieldCheckIcon
+} from "@envoyos/ui/icons"
+import { Exit } from "effect"
 import { useEffect, useRef, useState } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
+import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { archiveRequest } from "../atoms/archive.ts"
 import { recoveryStatusAtom } from "../atoms/recovery.ts"
-
-const recoveryTests =
-  "Recovery tests check databases, permissions and files on a private copy. Your workspace stays online."
-const actions = [
-  ["now", "Back up now"],
-  ["drill", "Test recovery"],
-  ["check", "Check archive"],
-  ["replicate", "Retry off-site copy"]
-] as const
+import type { BackupHealth } from "../model/backupReports.ts"
+import { whenPhrase } from "../model/whenPhrase.ts"
 
 /**
- * Back up, test recovery, check the archive or retry the off-site copy.
+ * The part of the host report the Backups page reads.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type BackupHost = Pick<typeof HostStatus.Type, "kit" | "history" | "providers" | "offline" | "checkedAt">
+
+const steps = {
+  now: "Back up now",
+  drill: "Test recovery",
+  check: "Check backup",
+  replicate: "Copy off-site again"
+} as const
+
+type Step = keyof typeof steps
+
+const tones = {
+  success: "bg-valid-tint text-valid",
+  warning: "bg-warning-tint text-warning",
+  failed: "bg-danger-tint text-danger",
+  neutral: "bg-field text-icon"
+} as const
+
+function tone(kind: BackupHealth["kind"]) {
+  return kind === "success" || kind === "warning" || kind === "failed" ? tones[kind] : tones.neutral
+}
+
+/**
+ * The first row of the Backups card. `host` is `undefined` while the host cannot be reached, and it has no `kit` when it
+ * does not run the backup service. Both leave the answer and hide the controls.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function ArchiveActions() {
+export function ArchiveActions({ host, health, next, stale }: {
+  host: BackupHost | undefined
+  health: BackupHealth
+  /** When the next daily backup starts, in Unix milliseconds. */
+  next: number | undefined
+  /** The host report could not be refreshed. */
+  stale: boolean
+}) {
   const { href } = useScreen()
   const format = useFormat()
-  const result = useAtomValue(hostStatusAtom)
-  const refreshHost = useAtomRefresh(hostStatusAtom)
   const refreshReports = useAtomRefresh(recoveryStatusAtom)
-  const next = Option.getOrUndefined(AsyncResult.value(useAtomValue(recoveryStatusAtom)))?.external_core_next_backup_ms
-  const recoveryDescription =
-    (next ? "Backups run daily. The next starts " + format.dateTime(next) + ". " : "Backups run daily. ") +
-    recoveryTests
-  const host = Option.getOrUndefined(AsyncResult.value(result))
   const request = useWrite(archiveRequest)
   const [pending, setPending] = useState<{ readonly id: string; readonly checkedAt: number }>()
+  const [visited, visit] = useState("")
+
   const receipt = host?.history.find((entry) => pending ? entry.id === pending.id : entry.action.startsWith("archive "))
   // The server clock bounds the wait for the host to record the request.
   const unacknowledged = !!pending && !receipt && !!host && host.checkedAt - pending.checkedAt >= hostPickupMillis
   const waiting = !!pending && !receipt && !unacknowledged
-  const busy = waiting || (!!pending && receipt?.phase === "running") || host?.history[0]?.phase === "running"
+  const running = waiting || receipt?.phase === "running"
+  const offline = stale || !!host?.offline
+  const disabled = offline || running || host?.history[0]?.phase === "running"
   const refreshed = useRef<string | undefined>(undefined)
 
   // A finished host step writes new backup readings, so read them once per receipt.
@@ -64,103 +99,89 @@ export function ArchiveActions() {
     refreshReports()
   }, [receipt, refreshReports])
 
-  if (result._tag === "Initial") {
-    return (
-      <Skeleton loading label="Loading workspace recovery">
-        <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
-          <h3 className="font-medium">Workspace recovery</h3>
-          <p>{recoveryDescription}</p>
-          <span>Configure an off-site copy in Services</span>
-          <div className="flex flex-wrap gap-2">
-            {actions.filter(([step]) => step !== "replicate").map(([step, label]) => (
-              <Button key={step} disabled variant={step === "now" ? "primary" : "secondary"}>{label}</Button>
-            ))}
-          </div>
-        </section>
-      </Skeleton>
-    )
-  }
-  if (!host) {
-    return (
-      <section role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-hairline p-4 text-sm">
-        <span className="mr-auto">Couldn’t reach the host, so backups can’t start from here.</span>
-        <Button size="sm" variant="secondary" onClick={refreshHost}>Try again</Button>
-      </section>
-    )
-  }
-  if (!host.kit) {
-    return (
-      <p className="rounded-lg border border-hairline p-4 text-sm text-fg-muted">
-        This host doesn’t run the backup service, so Console can’t start backups or recovery tests.
-      </p>
-    )
+  function start(step: Step) {
+    if (!host) return
+
+    setPending({ id: "", checkedAt: host.checkedAt })
+    void request.submit(step).then((exit) => {
+      if (Exit.isSuccess(exit)) visit(exit.value.id)
+      setPending(Exit.isSuccess(exit) ? { id: exit.value.id, checkedAt: host.checkedAt } : undefined)
+    })
   }
 
-  const remote = host.providers?.archive
-  const offline = result._tag === "Failure" || host.offline
+  // A finished step shows in the history below. Only the one started here, or a failure, also reports up here.
+  const reported = receipt && (receipt.phase !== "complete" || receipt.id === visited) ? receipt : undefined
+  const alert = health.kind === "warning" || health.kind === "failed"
 
   return (
-    <section className="grid gap-3 rounded-lg border border-hairline p-4 text-sm">
-      <h3 className="font-medium">Workspace recovery</h3>
-      <p className="text-fg-muted">{recoveryDescription}</p>
-      {remote ?
-        (
-          <p className="wrap-anywhere">
-            Backups in <code>{remote.bucket}/{remote.prefix}</code> expire after {remote.retentionDays}{" "}
-            days. The two newest copies stay available.
+    <div className="grid gap-3 px-4 py-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span className={"grid size-10 shrink-0 place-items-center rounded-lg " + tone(health.kind)}>
+          {alert ? <CircleAlertIcon size={20} /> : <ShieldCheckIcon size={20} />}
+        </span>
+        <div className="grid min-w-0 flex-[1_1_14rem] gap-0.5">
+          <h2 className="text-[15px] leading-5 font-medium text-ink">{health.title}</h2>
+          <p className="text-xs leading-4 text-pretty text-fg-muted">
+            {health.last > 0 && "Last good backup " + whenPhrase(health.last, format) + ". "}
+            {next !== undefined && next > 0 && "Next " + whenPhrase(next, format) + "."}
+            {!health.last && !next && health.action}
           </p>
-        ) :
-        <a className="underline" href={href("services")}>Configure an off-site copy in Services</a>}
-      <div className="flex flex-wrap gap-2">
-        {actions.map(([step, label]) =>
-          step === "replicate" && !remote ?
-            null :
-            (
-              <Button
-                key={step}
-                variant={step === "now" ? "primary" : "secondary"}
-                disabled={offline || busy}
-                onClick={() => {
-                  setPending({ id: "", checkedAt: host.checkedAt })
-                  void request.submit(step).then((exit) => {
-                    setPending(Exit.isSuccess(exit) ? { id: exit.value.id, checkedAt: host.checkedAt } : undefined)
-                  })
-                }}
+        </div>
+        {host?.kit && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button disabled={disabled} loading={running} onClick={() => start("now")}>{steps.now}</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                bare
+                aria-label="More backup actions"
+                className="focus-ring inline-grid size-7 place-items-center rounded-md text-fg-muted hover:bg-hover hover:text-fg pointer-coarse:size-11"
               >
-                {label}
-              </Button>
-            )
+                <EllipsisIcon size={16} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem icon={<RotateCcwIcon />} disabled={disabled} onSelect={() => start("drill")}>
+                  {steps.drill}
+                </DropdownMenuItem>
+                <DropdownMenuItem icon={<FileCheckIcon />} disabled={disabled} onSelect={() => start("check")}>
+                  {steps.check}
+                </DropdownMenuItem>
+                {host.providers?.archive && (
+                  <DropdownMenuItem icon={<CloudUpload />} disabled={disabled} onSelect={() => start("replicate")}>
+                    {steps.replicate}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
       </div>
-      {offline && <p role="alert">The host is offline. Check the last successful backup below.</p>}
+      {alert && health.action && (
+        <p className={"text-xs leading-4 " + (health.kind === "failed" ? "text-danger-fg" : "text-warning-fg")}>
+          {health.action} {health.services && <a className="underline" href={href("services")}>Open Services</a>}
+        </p>
+      )}
       {waiting && <HostRequestPolling />}
+      {offline && host && <p role="alert" className="text-xs text-warning-fg">The server’s host is offline.</p>}
       {request.failure && (
-        <p role="alert">
-          {failureMessage(request.result) ?? "Could not start the operation. Check the host and try again."}
+        <p role="alert" className="text-xs text-danger-fg">
+          {failureMessage(request.result) ?? "Couldn’t start. Check the host and try again."}
         </p>
       )}
       {unacknowledged && (
-        <p role="alert">The host did not acknowledge this request. Check its activity before retrying.</p>
+        <p role="alert" className="text-xs text-warning-fg">The host hasn’t answered yet. Wait before you try again.</p>
       )}
-      {receipt && (
+      {reported && (
         <div
-          role={receipt.phase === "failed" ? "alert" : "status"}
-          className="grid gap-1 text-xs text-fg-muted"
+          role={reported.phase === "failed" ? "alert" : "status"}
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted"
         >
-          <p className="flex flex-wrap items-center gap-3">
-            <span className="font-medium text-fg">
-              {actions.find(([step]) => receipt.action === "archive " + step)?.[1] ?? "Backup"}
-            </span>
-            <StatusValue name={receipt.phase === "complete" ? "Completed" : receipt.phase} />
-            <time dateTime={new Date(receipt.at).toISOString()}>{format.when(receipt.at, Date.now())}</time>
-          </p>
-          <p className={receipt.phase === "failed" ? "text-danger-fg" : undefined}>{receipt.message}</p>
+          <span className="font-medium text-fg">
+            {Object.entries(steps).find(([step]) => reported.action === "archive " + step)?.[1] ?? "Backup"}
+          </span>
+          <StatusValue name={reported.phase === "complete" ? "Completed" : reported.phase} />
+          <span className={reported.phase === "failed" ? "text-danger-fg" : undefined}>{reported.message}</span>
         </div>
       )}
-      <p className="text-xs text-fg-muted">
-        To roll back one app, open it in <a className="underline" href={href("applications")}>Applications</a>{" "}
-        and restore one of its recovery points.
-      </p>
-    </section>
+    </div>
   )
 }

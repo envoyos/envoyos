@@ -245,7 +245,7 @@ export function Workspace(
             {!detailRoute && <SectionTabs page={page} href={href} params={params} />}
             <div className="relative flex min-h-0 flex-1">
               <section
-                className="console-page @container isolate min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable]"
+                className="console-page @container isolate min-w-0 flex-1 overflow-auto [scrollbar-gutter:stable_both-edges]"
                 key={page + (view.inbox ?? "") + view.before + since + (view.level ?? "") + mode + scopedApp +
                   (replacesList ? id : "")}
               >

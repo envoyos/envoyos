@@ -58,7 +58,7 @@ function Links({ label, tabs, compact = false }: {
       data-overflow-end={edges.end || undefined}
       className={compact
         ? "flex w-fit gap-0.5 rounded-lg bg-field p-0.5 text-xs"
-        : "flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-hairline px-3 py-1.5 text-xs [scrollbar-width:thin] data-overflow-start:[--fade-l:32px] data-overflow-end:[--fade-r:32px] [mask-image:linear-gradient(to_right,transparent,#000_var(--fade-l,0px),#000_calc(100%-var(--fade-r,0px)),transparent)]"}
+        : "flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-hairline px-3 md:px-[22px] py-1.5 text-xs [scrollbar-width:thin] data-overflow-start:[--fade-l:32px] data-overflow-end:[--fade-r:32px] [mask-image:linear-gradient(to_right,transparent,#000_var(--fade-l,0px),#000_calc(100%-var(--fade-r,0px)),transparent)]"}
     >
       {tabs.map(([name, href, active]) => (
         <a

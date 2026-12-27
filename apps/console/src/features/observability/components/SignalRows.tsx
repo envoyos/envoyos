@@ -39,7 +39,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
     <Table
       containerClassName="mx-3 w-auto @min-[720px]:mx-[22px]"
       aria-label={reports ? "Internal reports" : traces ? "Trace results" : "Log entries"}
-      className="@max-[820px]:block @max-[820px]:[&_thead]:sr-only @max-[820px]:[&_tbody]:block @max-[820px]:[&_tbody_tr]:grid @max-[820px]:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] @max-[820px]:[&_tbody_tr]:py-2 @max-[820px]:[&_td]:py-1! @max-[820px]:[&_td:first-child]:col-span-2 @max-[820px]:[&_td:last-child]:w-auto @max-[820px]:[&_td:last-child_a]:block @max-[820px]:[&_td:last-child_a]:max-w-32 text-left text-xs tabular-nums [&_td]:h-auto [&_td]:px-3 [&_td]:py-2.5 [&_td]:min-w-0 [&_td]:whitespace-normal"
+      className="@max-[820px]:block @max-[820px]:[&_thead]:sr-only @max-[820px]:[&_tbody]:block @max-[820px]:[&_tbody_tr]:grid @max-[820px]:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] @max-[820px]:[&_tbody_tr]:py-2 @max-[820px]:[&_td]:py-1! @max-[820px]:[&_td:first-child]:col-span-2 @max-[820px]:[&_td:last-child]:w-auto @max-[820px]:[&_td:last-child_a]:block @max-[820px]:[&_td:last-child_a]:max-w-32 text-left text-xs tabular-nums [&_td]:h-auto [&_td]:py-2.5 [&_td]:min-w-0 [&_td]:whitespace-normal"
     >
       <TableHeader>
         <TableRow>

@@ -13,7 +13,9 @@ const providerMarks = new Map([
   ["cloudflare", new URL("./providers/cloudflare.svg", import.meta.url).href],
   ["github", new URL("./providers/github.svg", import.meta.url).href],
   ["google", new URL("./providers/google.svg", import.meta.url).href],
+  ["ollama", new URL("./providers/ollama.svg", import.meta.url).href],
   ["openai", new URL("./providers/openai.svg", import.meta.url).href],
+  ["openrouter", new URL("./providers/openrouter.svg", import.meta.url).href],
   ["posthog", new URL("./providers/posthog.svg", import.meta.url).href],
   ["vercel", new URL("./providers/vercel.svg", import.meta.url).href]
 ])
@@ -43,7 +45,7 @@ export function ProviderMark({ provider }: { readonly provider: string }) {
 
   const tone = ["vercel", "anthropic"].includes(id)
     ? "invert dark:invert-0"
-    : ["github", "openai"].includes(id)
+    : ["github", "ollama", "openai", "openrouter"].includes(id)
     ? "dark:invert"
     : ""
 

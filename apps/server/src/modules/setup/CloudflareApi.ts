@@ -30,7 +30,12 @@ const owned = 10004
 
 type Token = Redacted.Redacted<string>
 
-/** An S3 key: Cloudflare accepts the ID of an API token as access key, and the SHA-256 of its value as secret. */
+/**
+ * An S3 key: Cloudflare accepts the ID of an API token as access key, and the SHA-256 of its value as secret.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface StorageKey {
   readonly access: string
   readonly secret: Redacted.Redacted<string>

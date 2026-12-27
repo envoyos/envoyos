@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { type Installed, Simulation } from "@envoyos/api/Installations"
+import { type Permission, permissionLabel, permissionsOf } from "@envoyos/react-host/Permissions"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
@@ -25,7 +26,6 @@ import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
-import { type Permission, permissionLabel, permissionsOf } from "@envoyos/react-host/Permissions"
 import { Choice } from "../../../components/Choice.tsx"
 import { Confirm } from "../../../components/Confirm.tsx"
 import { StatusValue } from "../../../components/Status.tsx"

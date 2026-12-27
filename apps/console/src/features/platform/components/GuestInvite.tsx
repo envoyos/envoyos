@@ -39,7 +39,12 @@ import { guestInviteForm, type GuestInviteValues, readsRecords } from "../model/
 
 type App = typeof Installed.Type
 
-/** An installed app that takes guests. */
+/**
+ * An installed app that takes guests.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type GuestApp = App & { readonly guestAccess: NonNullable<App["guestAccess"]> }
 
 const roles = [

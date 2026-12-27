@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import type { Setup } from "@envoyos/react-host/setup/preview/World"
-import type { Cast } from "../cast.ts"
 
+import type { Cast } from "../cast.ts"
 import { access, type AccessSlice } from "./access.ts"
 import { activity, type ActivitySlice } from "./activity.ts"
 import { connections, type ConnectionsSlice } from "./connections.ts"

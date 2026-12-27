@@ -7,6 +7,7 @@
 import type { CatalogApp, HostStatus } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { AppMark } from "@envoyos/react-host/AppLabel"
+import { permissionSummary } from "@envoyos/react-host/Permissions"
 import { Button, buttonVariants } from "@envoyos/ui/button"
 import { Disclosure } from "@envoyos/ui/collapsible"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
@@ -14,7 +15,6 @@ import { FileInput } from "@envoyos/ui/file-input"
 import { Input } from "@envoyos/ui/input"
 import { useState } from "react"
 
-import { permissionSummary } from "@envoyos/react-host/Permissions"
 import type { HostRequests } from "../hooks/useHostRequests.ts"
 import { InstallProgress } from "./InstallProgress.tsx"
 

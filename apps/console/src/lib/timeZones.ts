@@ -36,3 +36,16 @@ export function isTimeZone(zone: string) {
     return false
   }
 }
+
+/**
+ * This browser's own name for `zone`, or for the zone of the device without one. One zone can have two names, such as
+ * `Asia/Calcutta` and `Asia/Kolkata`, so compare two zones by this name.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export function canonicalZone(zone: string | undefined) {
+  const known = zone && isTimeZone(zone) ? zone : undefined
+
+  return Intl.DateTimeFormat("en", { timeZone: known }).resolvedOptions().timeZone
+}

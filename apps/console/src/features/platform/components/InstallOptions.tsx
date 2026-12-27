@@ -4,13 +4,13 @@
  * @since 0.0.1
  */
 import type { Review } from "@envoyos/protocol/Agent"
+import { permissionsOf } from "@envoyos/react-host/Permissions"
 import { Alert } from "@envoyos/ui/alert"
 import { Disclosure } from "@envoyos/ui/collapsible"
 import { CheckIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
 import type { ReactNode } from "react"
 
-import { permissionsOf } from "@envoyos/react-host/Permissions"
 import { type InstallChoices, useKey } from "../model/installChoices.ts"
 import { linkPhrase, linkTerms } from "../model/links.ts"
 

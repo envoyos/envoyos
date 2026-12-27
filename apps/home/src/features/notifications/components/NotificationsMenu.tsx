@@ -10,6 +10,7 @@ import { BellIcon } from "@envoyos/ui/icons"
 import { Popover, PopoverContent, PopoverTrigger } from "@envoyos/ui/popover"
 import type { Atom } from "effect/reactivity"
 import { use } from "react"
+
 import type { homeAtom } from "../../../atoms/home.ts"
 
 type Summary = Extract<Atom.Type<typeof homeAtom>, { _tag: "Success" }>["value"]

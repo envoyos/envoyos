@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { History } from "@envoyos/api/Installations"
+import { permissionsOf } from "@envoyos/react-host/Permissions"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
 import { Button, buttonVariants } from "@envoyos/ui/button"
 import { Disclosure } from "@envoyos/ui/collapsible"
@@ -15,7 +16,6 @@ import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
-import { permissionsOf } from "@envoyos/react-host/Permissions"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"

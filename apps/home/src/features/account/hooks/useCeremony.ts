@@ -23,7 +23,8 @@ export interface Status {
 
 /**
  * Where the account flow sends the browser once a ceremony finishes. Live, `leave` replaces the page and `renew`
- * asks Home to exchange the new cookie for its API grant. A preview stays on its page.
+ * asks Home to exchange the new cookie for its API grant. A preview stays on its page. `openSetup` goes on to the rest
+ * of the setup in the same window.
  *
  * @stability unstable
  * @category models
@@ -32,6 +33,7 @@ export interface Status {
 export interface AccountHost {
   readonly leave: (url: string) => void
   readonly renew: (required: boolean) => void
+  readonly openSetup: () => Promise<void>
 }
 
 /**

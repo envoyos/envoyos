@@ -1,5 +1,5 @@
 /**
- * Everything a new owner sets up once: storage, AI, Telegram, Axiom and a first app, each of which can wait.
+ * Everything a new owner sets up once: storage, AI, Telegram, telemetry and a first app, each of which can wait.
  * @stability unstable
  * @since 0.0.1
  */
@@ -10,6 +10,7 @@ import { type PageId, pageStatus, setupPages, stepOf } from "@envoyos/react-host
 import { useSetupWrite } from "@envoyos/react-host/setup/SetupRequests"
 import { PageMark, SetupStep } from "@envoyos/react-host/setup/SetupStep"
 import { type StepPlace, StepPlaceProvider } from "@envoyos/react-host/setup/StepParts"
+import { origins } from "@envoyos/react/Branding"
 import { useAtomMount, useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Spinner } from "@envoyos/ui/spinner"
@@ -24,10 +25,13 @@ import { pageOf, type ScreenId, screens } from "../model/steps.ts"
 
 type State = NonNullable<ReturnType<typeof useSetup>["state"]>
 
-const account: RailStep = { id: "you", name: "You", status: "done" }
+const account: ReadonlyArray<RailStep> = [
+  { id: "details", name: "Details", status: "done" },
+  { id: "recovery", name: "Recovery", status: "done" }
+]
 
 const railOf = (state: State | undefined, open: (screen: ScreenId) => void): ReadonlyArray<RailStep> => [
-  account,
+  ...account,
   ...setupPages.map((page): RailStep => ({
     id: page.id,
     name: page.name,
@@ -49,7 +53,7 @@ function Loading({ failed, retry }: { readonly failed: boolean; readonly retry: 
         <Button type="button" variant="secondary" size="lg" onClick={retry}>Try again</Button>
       </div>
     )
-    : <Spinner aria-label="Loading" className="text-fg-muted" />
+    : <Spinner data-setup-loading aria-label="Loading" className="text-fg-muted" />
 }
 
 /**
@@ -58,11 +62,7 @@ function Loading({ failed, retry }: { readonly failed: boolean; readonly retry: 
  * @category components
  * @since 0.0.1
  */
-export function SetupWizard({ onDone, backups }: {
-  readonly onDone: () => void
-  /** Where Console makes a recovery kit. */
-  readonly backups: string
-}) {
+export function SetupWizard({ onDone }: { readonly onDone: () => void }) {
   const setup = useSetup()
   const { state } = setup
   const { screen: asked, open } = useScreen()
@@ -117,7 +117,7 @@ export function SetupWizard({ onDone, backups }: {
           setup={{ ...setup, state }}
           steps={steps}
           back={back}
-          backups={backups}
+          backups={origins("home").console + "/backups"}
           leaving={leave.pending}
           onOpen={open}
           onDone={() =>
@@ -154,7 +154,7 @@ export function SetupWizard({ onDone, backups }: {
     ),
     start: back,
     later: <Button type="button" variant="ghost" size="lg" onClick={() => later(page.id)}>Maybe later</Button>,
-    next: <Button type="button" size="lg" onClick={() => open(move(1))}>Continue</Button>
+    next: <Button type="button" size="lg" onClick={() => open(move(1))}>Next</Button>
   }
 
   return (

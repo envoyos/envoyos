@@ -112,12 +112,9 @@ function Segments({ steps, current }: { readonly steps: ReadonlyArray<RailStep>;
  * @category components
  * @since 0.0.1
  */
-export function SetupFrame({ steps, current, active = current, title, help, mark, footer, children }: {
+export function SetupFrame({ steps, current, title, help, mark, footer, children }: {
   readonly steps: ReadonlyArray<RailStep>
-  /** Names what the window shows. */
   readonly current: string
-  /** The step of the rail it belongs to, when one step shows two things. */
-  readonly active?: string
   readonly title: string
   readonly help?: string | undefined
   readonly mark?: ReactNode
@@ -137,8 +134,8 @@ export function SetupFrame({ steps, current, active = current, title, help, mark
   return (
     <main data-setup className="grid min-h-dvh place-items-center p-3 sm:p-6">
       <div className="panel-surface grid min-h-[calc(100dvh-1.5rem)] w-full max-w-[53rem] min-w-0 grid-rows-[auto_1fr] overflow-hidden rounded-[20px] border border-hairline bg-panel text-[13px] text-fg shadow-[0_1px_2px_#0001,0_6px_20px_#0002,0_22px_70px_#080b2540] sm:h-[min(41rem,calc(100dvh-3rem))] sm:min-h-0 sm:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-1">
-        <Rail steps={steps} current={active} />
-        <Segments steps={steps} current={active} />
+        <Rail steps={steps} current={current} />
+        <Segments steps={steps} current={current} />
         <div className="flex min-h-0 min-w-0 flex-col">
           <div
             key={current}

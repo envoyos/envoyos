@@ -25,9 +25,8 @@ try {
   await page.locator("#setup-options [name=password]").fill(password)
   await page.locator("#setup-options [name=repeat]").fill(password)
   await page.getByLabel("Display name").fill("Casey")
-  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
+  await page.getByRole("button", { name: "Next", exact: true }).click()
   await page.locator("#codes").waitFor()
-  await page.getByLabel("I saved these codes").check()
   await page.locator("#continue").click()
   await finishSetup(page)
   // One session answers Home and Console.

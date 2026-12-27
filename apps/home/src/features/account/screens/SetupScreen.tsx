@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { rememberReturn } from "@envoyos/client/ReturnPath"
 import { setupPages } from "@envoyos/react-host/setup/SetupModel"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -30,7 +29,8 @@ const RecoveryCodeList = lazy(() =>
 
 // The other steps wait for the account.
 const steps: ReadonlyArray<RailStep> = [
-  { id: "you", name: "You", status: "open" },
+  { id: "details", name: "Details", status: "open" },
+  { id: "recovery", name: "Recovery", status: "open" },
   ...setupPages.map((page): RailStep => ({ id: page.id, name: page.name, status: "open" })),
   { id: "finish", name: "Finish", status: "open" }
 ]
@@ -133,11 +133,9 @@ export function SetupScreen({ mode, host }: {
           codes={codes}
           onContinue={() => {
             const target = resumeTarget(location.search, true)
-            if (!target) return
-            // The rest of the setup lives on a page of its own, which sign-in then opens instead of the desktop.
-            if (!continuesAuthorization(location.search)) rememberReturn("login", "/setup")
+            if (target && continuesAuthorization(location.search)) return host.leave(target)
 
-            host.leave(target)
+            return host.openSetup()
           }}
         />
       </Suspense>
@@ -148,7 +146,7 @@ export function SetupScreen({ mode, host }: {
     <form id="setup-options" noValidate onSubmit={(event) => submitForm(event, () => form.handleSubmit())}>
       <SetupFrame
         steps={steps}
-        current="you"
+        current="details"
         title="Make it yours"
         help="This account owns the workspace and signs in to every app."
         footer={
@@ -162,7 +160,7 @@ export function SetupScreen({ mode, host }: {
               {expired ? setupClosed.text : status.text}
             </p>
             <Button type="submit" size="lg" data-mode="bootstrap" loading={busy} disabled={expired}>
-              Set up workspace
+              Next
             </Button>
           </div>
         }
@@ -221,25 +219,35 @@ export function SetupScreen({ mode, host }: {
 
 function SavedCodes({ codes, onContinue }: {
   readonly codes: ReadonlyArray<string>
-  readonly onContinue: () => void
+  readonly onContinue: () => void | Promise<void>
 }) {
-  const [saved, setSaved] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   return (
     <SetupFrame
       steps={steps}
-      current="codes"
-      active="you"
+      current="recovery"
       title="Save your recovery codes"
       help="Each one lets you back in once if you lose your password. Keep them somewhere safe."
       footer={
         <div className="flex justify-end">
-          <Button type="button" size="lg" id="continue" disabled={!saved} onClick={onContinue}>Continue</Button>
+          <Button
+            type="button"
+            size="lg"
+            id="continue"
+            loading={leaving}
+            onClick={() => {
+              setLeaving(true)
+              void onContinue()
+            }}
+          >
+            Next
+          </Button>
         </div>
       }
     >
       <section id="backup" className="grid gap-3">
-        <RecoveryCodeList codes={codes} saved={saved} onSaved={setSaved} />
+        <RecoveryCodeList codes={codes} />
       </section>
     </SetupFrame>
   )

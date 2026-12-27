@@ -9,6 +9,7 @@ import { useCallback } from "react"
 
 import { RouteMessage } from "../../components/RouteMessage.tsx"
 import { SetupPage } from "../../features/setup/screens/SetupPage.tsx"
+import { SetupWizard } from "../../features/setup/screens/SetupWizard.tsx"
 import { Session } from "../../lib/session.tsx"
 
 /**
@@ -28,13 +29,15 @@ function OwnerSetup() {
     return <RouteMessage title="Owner access required" text="Only the workspace owner can set it up." />
   }
 
-  return <SetupPage preview={false} onDone={done} />
+  return <SetupWizard onDone={done} />
 }
 
 function SetupRoute() {
   return (
-    <Session signedOut={<RouteMessage title="Sign in to continue" text="Sign in to Home to set it up." signIn />}>
-      <OwnerSetup />
-    </Session>
+    <SetupPage preview={false}>
+      <Session signedOut={<RouteMessage title="Sign in to continue" text="Sign in to Home to set it up." signIn />}>
+        <OwnerSetup />
+      </Session>
+    </SetupPage>
   )
 }

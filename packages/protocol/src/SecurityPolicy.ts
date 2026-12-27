@@ -66,8 +66,9 @@ export const contentSecurityPolicy = (surface: Surface, input: PolicyInput): str
       "frame-src 'self'",
       manifest
     ] :
+    // The first setup starts on the account page and goes on to its other steps, which call the API, without a load.
     surface === "auth" ?
-    [script, "connect-src 'self'", images, styles, fonts, "media-src 'self'", manifest] :
+    [script, sources("connect-src", ["'self'", input.api]), images, styles, fonts, "media-src 'self'", manifest] :
     surface === "console" ?
     [script, sources("connect-src", ["'self'", input.api]), images, styles, fonts, manifest] :
     surface === "share" ?

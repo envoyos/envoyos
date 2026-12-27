@@ -5,10 +5,8 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { Checkbox } from "@envoyos/ui/checkbox"
 import { CopyButton } from "@envoyos/ui/copy-button"
 import { DownloadIcon, KeyRound } from "@envoyos/ui/icons"
-import { Label } from "@envoyos/ui/label"
 import { useState } from "react"
 
 function download(codes: ReadonlyArray<string>) {
@@ -20,17 +18,12 @@ function download(codes: ReadonlyArray<string>) {
 }
 
 /**
- * The codes with their copy and download buttons, and the box that confirms they are saved. A screen puts its own
- * heading and its own way on around them.
+ * The codes with their copy and download buttons. A screen puts its own heading and its own way on around them.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function RecoveryCodeList({ codes, saved, onSaved }: {
-  readonly codes: ReadonlyArray<string>
-  readonly saved: boolean
-  readonly onSaved: (saved: boolean) => void
-}) {
+export function RecoveryCodeList({ codes }: { readonly codes: ReadonlyArray<string> }) {
   // The button's own "Couldn't copy" fades after a moment; this hint stays so the owner can still save the codes.
   const [copyFailed, setCopyFailed] = useState(false)
 
@@ -57,16 +50,12 @@ export function RecoveryCodeList({ codes, saved, onSaved }: {
         </Button>
       </div>
       {copyFailed && <p role="alert">Couldn’t copy. Select the codes and copy them manually.</p>}
-      <Label className="flex items-center gap-2 text-left">
-        <Checkbox checked={saved} onCheckedChange={(checked) => onSaved(checked === true)} />
-        I saved these codes
-      </Label>
     </>
   )
 }
 
 /**
- * The codes, how to keep them, Copy and Download, and the next step once the owner confirms they saved them.
+ * The codes, how to keep them, Copy and Download, and the next step.
  * Restore ends with "Sign in again", because the recovery server signs no one in. The screens load it only once
  * there are codes, so sign-in never downloads it.
  *
@@ -79,8 +68,6 @@ export function RecoveryCodes({ codes, signInAgain, onContinue }: {
   readonly signInAgain: boolean
   readonly onContinue: () => void
 }) {
-  const [saved, setSaved] = useState(false)
-
   return (
     <section id="backup">
       <KeyRound />
@@ -89,15 +76,15 @@ export function RecoveryCodes({ codes, signInAgain, onContinue }: {
         Each code works once. Store them somewhere safe, like a password manager or a printed copy. Anyone with a code
         can get into your workspace.
       </p>
-      <RecoveryCodeList codes={codes} saved={saved} onSaved={setSaved} />
+      <RecoveryCodeList codes={codes} />
       {signInAgain ?
         (
-          <Button variant="primary" id="continue" disabled={!saved} onClick={() => location.assign("/auth")}>
+          <Button variant="primary" id="continue" onClick={() => location.assign("/auth")}>
             Sign in again
           </Button>
         ) :
         (
-          <Button variant="primary" id="continue" disabled={!saved} onClick={onContinue}>
+          <Button variant="primary" id="continue" onClick={onContinue}>
             Continue
           </Button>
         )}

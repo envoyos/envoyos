@@ -7,6 +7,16 @@
 import { origins } from "@envoyos/react/Branding"
 
 /**
+ * The address that exchanges the Home cookie for an API grant and ends on the desktop, or on Console.
+ *
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
+export const homeSignIn = (destination: "home" | "console" = "home") =>
+  origins("home").api + "/system/login?destination=" + destination
+
+/**
  * The page to open next, or `undefined` to stay. An authorization request (`?continue=`) resumes first. Otherwise a
  * direct sign-in exchanges the Home cookie for an API grant at `/system/login`, for Console when
  * `?destination=console` and for Home otherwise.
@@ -21,9 +31,7 @@ export function resumeTarget(search: string, openHome: boolean) {
   if (state) return "/auth/authorize?state=" + encodeURIComponent(state)
   if (!openHome) return undefined
 
-  const destination = parameters.get("destination") === "console" ? "console" : "home"
-
-  return origins("home").api + "/system/login?destination=" + destination
+  return homeSignIn(parameters.get("destination") === "console" ? "console" : "home")
 }
 
 /**

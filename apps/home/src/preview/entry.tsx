@@ -30,7 +30,9 @@ import { SessionEnded } from "../features/home/components/SessionEnded.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { IntentScreen } from "../features/intents/screens/IntentScreen.tsx"
+import { enterSetup } from "../features/setup/model/enterSetup.ts"
 import { SetupPage } from "../features/setup/screens/SetupPage.tsx"
+import { SetupWizard } from "../features/setup/screens/SetupWizard.tsx"
 import { markSignedIn, wasSignedIn } from "../lib/sessionMarker.ts"
 import { HomeApi } from "./api.ts"
 import { install, preview } from "./install.ts"
@@ -180,7 +182,11 @@ export function DesktopPreview({ scenario }: { readonly scenario: Scenario }) {
 }
 
 // A finished ceremony leaves for Home live. In preview it opens the desktop, which keeps the scenario for the tab.
-const host: AccountHost = { leave: () => location.assign("/"), renew: () => {} }
+const host: AccountHost = {
+  leave: () => location.assign("/"),
+  renew: () => {},
+  openSetup: () => Promise.resolve(enterSetup())
+}
 
 const profileOf = ({ account }: World): OwnerProfile => ({
   name: account.workspace,
@@ -287,7 +293,9 @@ export function SetupPreview({ scenario }: { readonly scenario: Scenario }) {
       <tab.runtime.Boundary>
         <Preferences surface="home" preview theme={bindTheme}>
           <ClockFormat>
-            <SetupPage preview onDone={() => host.leave("/")} />
+            <SetupPage preview>
+              <SetupWizard onDone={() => host.leave("/")} />
+            </SetupPage>
           </ClockFormat>
         </Preferences>
       </tab.runtime.Boundary>

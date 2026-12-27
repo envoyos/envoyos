@@ -101,9 +101,8 @@ test("the owner sets up the workspace", async () => {
   await alpha.locator("#setup-options [name=password]").fill(password)
   await alpha.locator("#setup-options [name=repeat]").fill(password)
   await alpha.getByLabel("Display name").fill("Casey")
-  await alpha.getByRole("button", { name: "Set up workspace", exact: true }).click()
+  await alpha.getByRole("button", { name: "Next", exact: true }).click()
   await expect(alpha.locator("#codes")).not.toBeEmpty()
-  await alpha.getByLabel("I saved these codes").check()
   await alpha.locator("#continue").click()
   await finishSetup(alpha)
 

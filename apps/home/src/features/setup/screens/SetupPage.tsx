@@ -3,27 +3,26 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { origins } from "@envoyos/react/Branding"
-import { useEffect } from "react"
+import { type ReactNode, useEffect } from "react"
 
 import { SetupBackdrop } from "../components/SetupBackdrop.tsx"
-import { SetupWizard } from "./SetupWizard.tsx"
 
 /**
- * `onDone` opens the desktop.
+ * The page around the setup. The wallpaper shows at once, before the session is read. A message in the setup's place
+ * covers it, so its text stays readable.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function SetupPage({ preview, onDone }: { readonly preview: boolean; readonly onDone: () => void }) {
+export function SetupPage({ preview, children }: { readonly preview: boolean; readonly children: ReactNode }) {
   useEffect(() => {
     document.title = "Set up"
   }, [])
 
   return (
-    <div className="relative isolate min-h-dvh">
+    <div className="relative isolate min-h-dvh [&>main:not([data-setup])]:bg-bg">
       <SetupBackdrop preview={preview} />
-      <SetupWizard onDone={onDone} backups={origins("home").console + "/backups"} />
+      {children}
     </div>
   )
 }

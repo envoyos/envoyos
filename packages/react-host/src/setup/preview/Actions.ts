@@ -36,17 +36,18 @@ const withStep = ({ state, ...setup }: Setup, next: typeof StepState.Type): Setu
 })
 
 const finished = (setup: Setup): Setup => {
-  const { failing, state } = setup
+  const { failing, saving, state } = setup
   const staged = state.steps.flatMap(({ step, status }) =>
-    status === "staged" && step !== "ai" && step !== "app" ? [step] : []
+    status === "staged" && step !== "ai" && step !== "app" && (!saving || saving.includes(step)) ? [step] : []
   )
   const saved = staged.filter((step) => !failing.includes(step))
   const results = resultsOf(staged, failing)
 
   return {
     ...setup,
-    failing: [],
+    failing: failing.filter((step) => !staged.includes(step)),
     applying: null,
+    saving: null,
     state: {
       ...state,
       steps: withResults(state.steps, results),
@@ -122,18 +123,27 @@ export const makeSetupActions = <World extends SetupWorld>(effects: SetupEffects
         changed(world, { ...world.setup, state: { ...world.setup.state, dismissed } }, "setup.dismissed")
     ),
 
-    /** Start saving the staged steps. The apply finishes a few reads later. */
-    startApply: Store.defineAction("setup.apply", (world: World, id: string): Outcome => {
-      const { state } = world.setup
-      if (state.apply?.phase === "running") return Result.fail(new Conflict())
-      if (!state.steps.some((item) => item.status === "staged")) {
-        return Result.fail(new Invalid({ field: "steps", detail: "Nothing waits to be saved. Set up a step first." }))
+    /** Start saving the staged steps, or only `steps` of them. The apply finishes a few reads later. */
+    startApply: Store.defineAction(
+      "setup.apply",
+      (world: World, id: string, steps: ReadonlyArray<Staged> | null): Outcome => {
+        const { state } = world.setup
+        const asked = (step: Step) => !steps || steps.some((item) => item === step)
+        if (state.apply?.phase === "running") return Result.fail(new Conflict())
+        if (!state.steps.some((item) => item.status === "staged" && asked(item.step))) {
+          return Result.fail(new Invalid({ field: "steps", detail: "Nothing waits to be saved. Set up a step first." }))
+        }
+
+        const apply = { id, at: world.now, phase: "running" as const, message: "Testing the settings", results: [] }
+
+        return changed(world, {
+          ...world.setup,
+          applying: applyReads,
+          saving: steps,
+          state: { ...state, apply }
+        }, "setup.applying")
       }
-
-      const apply = { id, at: world.now, phase: "running" as const, message: "Testing the settings", results: [] }
-
-      return changed(world, { ...world.setup, applying: applyReads, state: { ...state, apply } }, "setup.applying")
-    }),
+    ),
 
     /** Bring the running apply one read closer to its end, where failing steps stay staged and the others are done. */
     advanceApply: Store.defineAction("setup.advanceApply", (world: World): Outcome => {

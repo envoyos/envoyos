@@ -36,6 +36,7 @@ import { previewId } from "../ids.ts"
 import { withLimits } from "../world/diagnostics.ts"
 import { catalogApps, catalogCapabilities, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
 import { reviewedUses } from "../world/links.ts"
+import { withProviderStep } from "../world/setup.ts"
 import type { World } from "../world/World.ts"
 import {
   change,
@@ -417,7 +418,11 @@ const configuration = (world: World, request: typeof ConfigurationRequest.Type):
     : undefined
   const message = results ? "Completed" : plan.changes.join(". ") + "."
 
-  return Store.change(withReceipt(next, "configuration " + edit, message, "complete", request.operation, results))
+  const synced = request.edit.action === "provider" && request.edit.mode !== "test"
+    ? withProviderStep(next, request.edit.provider, request.edit.mode === "apply")
+    : next
+
+  return Store.change(withReceipt(synced, "configuration " + edit, message, "complete", request.operation, results))
 }
 
 const stageMessages: Record<DomainStage, string> = {

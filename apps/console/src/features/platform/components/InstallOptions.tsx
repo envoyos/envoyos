@@ -10,9 +10,9 @@ import { CheckIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
 import type { ReactNode } from "react"
 
+import { permissionsOf } from "@envoyos/react-host/Permissions"
 import { type InstallChoices, useKey } from "../model/installChoices.ts"
 import { linkPhrase, linkTerms } from "../model/links.ts"
-import { permissionsOf } from "../model/permissions.ts"
 
 type Plan = typeof Review.Type
 type Use = Plan["uses"][number]

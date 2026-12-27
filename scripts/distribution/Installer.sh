@@ -293,7 +293,7 @@ Recovery: --recover [--check] [--dir /absolute/path] [--port 28443] [--install-d
       secret=$("$cli" bootstrap </dev/null) || fail 'Unable to create the private link. Run envoyos bootstrap privately.'
       case "$secret" in *[!A-Za-z0-9_-]*) fail 'Unexpected enrollment response. Run envoyos bootstrap privately.' ;; esac
       [ "${#secret}" -eq 43 ] || fail 'Verify enrollment with envoyos bootstrap.'
-      printf 'Private owner setup link (15 minutes, do not share):\nhttps://%s/auth?setup&destination=console#setup=%s\n' "$home" "$secret"
+      printf 'Private owner setup link (15 minutes, do not share):\nhttps://%s/auth?setup#setup=%s\n' "$home" "$secret"
     else
       echo 'Run envoyos bootstrap in a private terminal. Setup links are never printed to redirected output.'
     fi

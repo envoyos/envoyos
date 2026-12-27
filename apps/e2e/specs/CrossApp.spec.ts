@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto"
 import { environment } from "../fixtures/Environment.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { type PolicyViolations, recordPolicyViolations } from "../fixtures/Policy.ts"
+import { finishSetup } from "../fixtures/Setup.ts"
 
 const { bootstrap, linkedApps } = environment
 
@@ -91,7 +92,7 @@ test.afterAll(async () => {
 })
 
 test("the owner sets up the workspace", async () => {
-  const setup = origins.home + "/auth?setup&destination=console"
+  const setup = origins.home + "/auth?setup"
   const password = randomUUID()
 
   await alpha.goto(setup + "#setup=" + Redacted.value(Option.getOrThrow(bootstrap)))
@@ -104,8 +105,9 @@ test("the owner sets up the workspace", async () => {
   await expect(alpha.locator("#codes")).not.toBeEmpty()
   await alpha.getByLabel("I saved these codes").check()
   await alpha.locator("#continue").click()
+  await finishSetup(alpha)
 
-  await expect(alpha).toHaveURL(origins.console + "/")
+  await expect(alpha).toHaveURL(origins.home + "/")
 })
 
 test("1. Console shows each use Linked Beta declares of Linked Alpha", async () => {

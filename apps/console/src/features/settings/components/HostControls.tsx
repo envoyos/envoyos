@@ -13,23 +13,31 @@ import type {
 import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
 import { Disclosure } from "@envoyos/ui/collapsible"
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 
-import { ProviderSettings } from "../../platform/components/ProviderSettings.tsx"
-import type { ServiceCheck } from "../atoms/services.ts"
 import { ChangeHistory } from "./ChangeHistory.tsx"
 import { RuntimeForm } from "./RuntimeForm.tsx"
 import { ServiceLimits } from "./ServiceLimits.tsx"
-import { type Reviewing, SettingsReview } from "./SettingsReview.tsx"
+import { type Reviewing, type ReviewWords, SettingsReview } from "./SettingsReview.tsx"
 
 type Edit = typeof ConfigurationEdit.Type
 type Plan = typeof ConfigurationPlan.Type
 type Request = typeof ConfigurationRequest.Type
+
+/**
+ * What a screen needs to change the server's settings through the review.
+ * @internal
+ */
+export interface HostChanges {
+  readonly status: typeof HostProviders.Type
+  readonly disabled: boolean
+  readonly inspect: (edit: Edit, words?: ReviewWords) => void
+}
+
 type Props = {
   status: typeof HostProviders.Type
-  /** Show the provider and service limit forms instead of the runtime form. */
-  services: boolean
-  checks: ReadonlyArray<ServiceCheck>
+  /** Draws the services and places Advanced, which then holds the service limits instead of the runtime form. */
+  services: ((changes: HostChanges, advanced: ReactNode) => ReactNode) | undefined
   host: typeof Agent.Type
   offline: boolean
   refresh: () => void
@@ -55,7 +63,7 @@ const confirmMillis = 90_000
  * Edits the host's settings as drafts, reviews them against the applied revision and tracks the host receipt.
  * @internal
  */
-export function HostControls({ status, services, checks, host, offline, refresh, plan, submit }: Props) {
+export function HostControls({ status, services, host, offline, refresh, plan, submit }: Props) {
   const { revision, history = [] } = status
 
   const [drafts, setDrafts] = useState<Drafts>({})
@@ -67,7 +75,10 @@ export function HostControls({ status, services, checks, host, offline, refresh,
   const [opened] = useState(host.at)
 
   const receipt = host.history.find((item) =>
-    pending ? item.id === pending.id : item.action.startsWith("configuration ") && item.at >= opened
+    pending
+      ? item.id === pending.id
+      // The setup saves in batches and shows the outcome in its own step.
+      : item.action.startsWith("configuration ") && item.action !== "configuration batch" && item.at >= opened
   )
   const running = host.history[0]?.phase === "running"
   const missing = pending && !receipt && host.at - pending.at > confirmMillis
@@ -90,10 +101,10 @@ export function HostControls({ status, services, checks, host, offline, refresh,
     return () => window.removeEventListener("pagehide", clear)
   }, [])
 
-  function inspect(edit: Edit, operation: string = crypto.randomUUID()) {
+  function inspect(edit: Edit, words: ReviewWords = {}, operation: string = crypto.randomUUID()) {
     wait(true)
     report("")
-    show({ edit, operation })
+    show({ ...words, edit, operation })
 
     plan(edit, (proposal) => {
       wait(false)
@@ -112,7 +123,13 @@ export function HostControls({ status, services, checks, host, offline, refresh,
       wait(false)
       if (!accepted) {
         report("The server didn’t confirm this change. Check the change history before you try again.")
-        show((open) => open?.operation === operation ? { edit, operation } : open)
+        show((open) => {
+          if (open?.operation !== operation) return open
+
+          const { proposal: _stale, ...asked } = open
+
+          return asked
+        })
 
         return
       }
@@ -173,53 +190,41 @@ export function HostControls({ status, services, checks, host, offline, refresh,
     />
   )
 
+  const advanced = (
+    <Disclosure label="Advanced">
+      <div className="grid gap-6">
+        {!status.drift && (services ?
+          (
+            <ServiceLimits
+              status={status}
+              disabled={disabled}
+              draft={drafts.services}
+              edited={() => edited("services")}
+              discard={() => discard("services")}
+              compare={() => setDrafts({ ...drafts, services: revision })}
+              review={(edit) => inspect(edit)}
+            />
+          ) :
+          (
+            <RuntimeForm
+              status={status}
+              disabled={disabled}
+              draft={drafts.runtime}
+              edited={() => edited("runtime")}
+              discard={() => discard("runtime")}
+              compare={() => setDrafts({ ...drafts, runtime: revision })}
+              review={(edit) => inspect(edit)}
+            />
+          ))}
+        {changes}
+      </div>
+    </Disclosure>
+  )
+
   return (
-    <section className="grid min-w-0 gap-4 wrap-anywhere">
+    <section className="grid min-w-0 gap-6 wrap-anywhere">
       {notices}
-      {services ?
-        (
-          <>
-            {!status.drift && (
-              <>
-                <ProviderSettings
-                  status={status}
-                  history={host.history}
-                  rows={checks}
-                  disabled={disabled}
-                  send={(edit) => inspect(edit)}
-                />
-                <ServiceLimits
-                  status={status}
-                  disabled={disabled}
-                  draft={drafts.services}
-                  edited={() => edited("services")}
-                  discard={() => discard("services")}
-                  compare={() => setDrafts({ ...drafts, services: revision })}
-                  review={(edit) => inspect(edit)}
-                />
-              </>
-            )}
-            {changes}
-          </>
-        ) :
-        (
-          <Disclosure label="Advanced">
-            <div className="grid gap-6">
-              {!status.drift && (
-                <RuntimeForm
-                  status={status}
-                  disabled={disabled}
-                  draft={drafts.runtime}
-                  edited={() => edited("runtime")}
-                  discard={() => discard("runtime")}
-                  compare={() => setDrafts({ ...drafts, runtime: revision })}
-                  review={(edit) => inspect(edit)}
-                />
-              )}
-              {changes}
-            </div>
-          </Disclosure>
-        )}
+      {services ? services({ status, disabled: disabled || !!status.drift, inspect }, advanced) : advanced}
       {reviewing && (
         <SettingsReview
           reviewing={reviewing}
@@ -229,7 +234,10 @@ export function HostControls({ status, services, checks, host, offline, refresh,
           offline={offline}
           error={error}
           close={() => show(undefined)}
-          retry={() => inspect({ ...reviewing.edit, revision }, reviewing.operation)}
+          retry={() => {
+            const { edit, operation, proposal: _stale, ...words } = reviewing
+            inspect({ ...edit, revision }, words, operation)
+          }}
           confirm={confirm}
         />
       )}

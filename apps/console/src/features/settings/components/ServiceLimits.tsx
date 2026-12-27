@@ -11,9 +11,11 @@ import {
 } from "@envoyos/protocol/HostProviders"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { Field, FieldError } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
+import { InfoTip } from "@envoyos/ui/info-tip"
 import { NumberInput } from "@envoyos/ui/number-input"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
@@ -26,9 +28,9 @@ import { ServiceLimitsForm } from "../model/hostSettingsForm.ts"
 import { StaleDraft } from "./StaleDraft.tsx"
 
 const caches = [
-  { id: "environment", name: "Deployment default" },
+  { id: "environment", name: "Server default" },
   { id: "disabled", name: "In memory" },
-  { id: "managed", name: "Private Valkey" }
+  { id: "managed", name: "Its own Valkey" }
 ]
 
 function ExportStatus() {
@@ -38,29 +40,29 @@ function ExportStatus() {
   if (result._tag === "Initial") {
     return (
       <Skeleton loading label="Checking delivery">
-        <p>Since startup, 1,000 exported and 0 dropped.</p>
+        <span>1,000 sent since the last start, 0 dropped.</span>
       </Skeleton>
     )
   }
   if (result._tag === "Failure") {
     return (
-      <p>
-        Delivery unavailable. <Button type="button" variant="ghost" onClick={refresh}>Retry</Button>
-      </p>
+      <span>
+        Couldn’t read how much was sent. <Button type="button" variant="link" onClick={refresh}>Try again</Button>
+      </span>
     )
   }
   const { counts, provider } = result.value
-  if (provider === "local") return <p>Local diagnostics only. Nothing goes to a collector.</p>
+  if (provider === "local") return "Nothing is sent. Logs stay on this server."
 
   const exported = (counts.logs_exported ?? 0) + (counts.traces_exported ?? 0) + (counts.metrics_exported ?? 0)
   const dropped = (counts.logs_dropped ?? 0) + (counts.traces_dropped ?? 0) + (counts.metrics_dropped ?? 0)
 
   return (
-    <p>
-      Since startup, {format.number(exported)} exported and{" "}
+    <span>
+      {format.number(exported)} sent since the last start,{" "}
       <span className={dropped ? "text-warning-fg" : undefined}>{format.number(dropped)} dropped.</span>
-      {dropped > 0 && " Check the connection, permissions and export limit."}
-    </p>
+      {dropped > 0 && " Raise the limit, or check Monitoring."}
+    </span>
   )
 }
 
@@ -104,9 +106,10 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
         const error = fieldError(field.state.meta)
 
         return (
-          <Field className="grid gap-1" invalid={!!error}>
-            <FieldLabel>{label}</FieldLabel>
+          <Field className="grid justify-items-end gap-1" invalid={!!error}>
             <NumberInput
+              className="w-36"
+              aria-label={label}
               value={field.state.value === "" ? null : Number(field.state.value)}
               disabled={disabled}
               onBlur={field.handleBlur}
@@ -128,56 +131,68 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
   return (
     <form
       noValidate
-      className="grid gap-3 border-t border-hairline pt-4 text-sm"
+      className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         void form.handleSubmit()
       }}
     >
-      <h3 className="font-medium text-ink">Cache and telemetry</h3>
-      <form.Field name="cache">
-        {(field) => (
-          <Choice
-            label="Read cache"
-            options={caches}
-            value={field.state.value}
-            disabled={disabled}
-            change={(cache) => {
-              if (!Schema.is(ServiceLimitsForm.fields.cache)(cache)) return
+      <SettingsList level={3} title="Cache and logs">
+        <SettingsRow
+          className="flex-nowrap [&>div:first-child]:basis-24"
+          title={
+            <>
+              Cache
+              <InfoTip label="About the cache">
+                A cache answers repeated reads faster. Its own Valkey uses up to 128 MB of memory. Changing this empties
+                the cache.
+              </InfoTip>
+            </>
+          }
+          hint="Speeds up repeated reads"
+        >
+          <form.Field name="cache">
+            {(field) => (
+              <div className="w-36">
+                <Choice
+                  labelHidden
+                  label="Cache"
+                  options={caches}
+                  value={field.state.value}
+                  disabled={disabled}
+                  change={(cache) => {
+                    if (!Schema.is(ServiceLimitsForm.fields.cache)(cache)) return
 
-              field.handleChange(cache)
-              edited()
-            }}
-          />
-        )}
-      </form.Field>
-      <form.Subscribe selector={(state) => state.values.cache}>
-        {(cache) => (
-          <p className="text-xs text-fg-muted">
-            {cache === "managed" ?
-              "EnvoyOS starts Valkey on a private network with a 128 MB memory limit and generates its password." :
-              "A fresh installation caches reads in memory. Switching away from private Valkey discards its cache."}
-          </p>
-        )}
-      </form.Subscribe>
-      <div className="grid gap-3 @min-[520px]:grid-cols-2">
-        {limit("historySize", "Local records per signal")}
-        {limit("exportPerMinute", "Export limit per minute")}
-      </div>
-      <div className="grid gap-1 text-xs text-fg-muted">
-        <p>
-          Local history keeps the newest entries until restart. Each process shares its export limit across logs, spans
-          and metric points. Excess records are dropped.
-        </p>
-        <ExportStatus />
-      </div>
+                    field.handleChange(cache)
+                    edited()
+                  }}
+                />
+              </div>
+            )}
+          </form.Field>
+        </SettingsRow>
+        <SettingsRow
+          className="flex-nowrap [&>div:first-child]:basis-24"
+          title="Kept in memory"
+          hint="Newest log entries of each kind, until a restart"
+        >
+          {limit("historySize", "Kept in memory")}
+        </SettingsRow>
+        <SettingsRow
+          className="flex-nowrap [&>div:first-child]:basis-24"
+          title="Sent each minute"
+          hint={<ExportStatus />}
+        >
+          {limit("exportPerMinute", "Sent each minute")}
+        </SettingsRow>
+      </SettingsList>
       {stale && <StaleDraft compare={compare} />}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="secondary" disabled={disabled || stale}>
-          Review service settings
-        </Button>
-        {draft !== undefined && <Button type="button" variant="ghost" onClick={discard}>Discard draft</Button>}
-      </div>
+      {draft !== undefined && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={discard}>Discard changes</Button>
+          <Button type="submit" disabled={disabled || stale}>Review changes</Button>
+        </div>
+      )}
     </form>
   )
 }

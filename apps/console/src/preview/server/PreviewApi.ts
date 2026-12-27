@@ -1,13 +1,13 @@
 /**
- * Console's simulated server: `HttpApiBuilder.layer(EnvoyosApi)` with one handler layer per API group, over the
+ * Console's simulated server: `HttpApiBuilder.layer(ConsoleApi)` with one handler layer per API group, over the
  * preview store, behind the same session middleware contracts production declares.
  * @stability unstable
  * @since 0.0.1
  */
-import { EnvoyosApi } from "@envoyos/client/Atoms"
 import { Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { ConsoleApi } from "../api.ts"
 import { agentsGroup } from "./agents.ts"
 import { confirmGroup } from "./confirm.ts"
 import { dashboardGroup, overviewGroup } from "./dashboard.ts"
@@ -22,6 +22,7 @@ import { notificationsGroup } from "./notifications.ts"
 import { recoveryGroup } from "./recovery.ts"
 import { schedulesGroup } from "./schedules.ts"
 import { sessionLayer } from "./session.ts"
+import { setupGroup } from "./setup.ts"
 import { systemGroup } from "./system.ts"
 import { telemetryGroup } from "./telemetry.ts"
 import { webhooksGroup } from "./webhooks.ts"
@@ -33,7 +34,7 @@ import { workspaceMaintenanceGroup } from "./workspaceMaintenance.ts"
  * @category layers
  * @since 0.0.1
  */
-export const server = HttpApiBuilder.layer(EnvoyosApi).pipe(
+export const server = HttpApiBuilder.layer(ConsoleApi).pipe(
   Layer.provide([
     systemGroup,
     confirmGroup,
@@ -52,7 +53,8 @@ export const server = HttpApiBuilder.layer(EnvoyosApi).pipe(
     workspaceMaintenanceGroup,
     recoveryGroup,
     webhooksGroup,
-    telemetryGroup
+    telemetryGroup,
+    setupGroup
   ]),
   Layer.provide(sessionLayer)
 )

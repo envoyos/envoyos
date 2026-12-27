@@ -25,6 +25,7 @@ import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { type Permission, permissionLabel, permissionsOf } from "@envoyos/react-host/Permissions"
 import { Choice } from "../../../components/Choice.tsx"
 import { Confirm } from "../../../components/Confirm.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
@@ -33,7 +34,6 @@ import { useWrite } from "../../../hooks/useWrite.ts"
 import { changeInstallation, simulateAccess } from "../atoms/installations.ts"
 import { appLinksAtom } from "../atoms/links.ts"
 import { linkPhrase, stoppedLinks } from "../model/links.ts"
-import { type Permission, permissionLabel, permissionsOf } from "../model/permissions.ts"
 
 type App = typeof Installed.Type
 

@@ -380,11 +380,14 @@ export function configurationPlan(
       expected.some((key) => !keep.includes(key) && (!Object.hasOwn(fields, key) || !fields[key]?.trim()))
     ) return
   } else if (keep.length || Object.keys(fields).length) return
+  const label = providerLabels[provider]
+  // Telegram and Axiom are names. The other two are plain words, which stay lower case inside a sentence.
+  const name = provider === "r2" || provider === "backup" ? label.toLowerCase() : label
   const description = {
-    test: "Test connection",
-    apply: "Save credentials",
-    disable: "Clear credentials and disable",
-    environment: "Restore deployment defaults"
+    test: "Test " + name,
+    apply: "Save " + name,
+    disable: "Turn off " + name,
+    environment: "Use the server’s own settings for " + name
   }[mode]
   return {
     revision: mode === "test" ? current.revision : revision,
@@ -392,8 +395,8 @@ export function configurationPlan(
     edge: provider === "r2" && mode !== "test",
     provider,
     changes: [
-      providerLabels[provider] + " (" + description + ")",
-      ...replace ? secrets.map((key) => (keep.includes(key) ? "Keep " : "Replace ") + key) : []
+      description,
+      ...keep.map((key) => "Keep the saved " + key + " key")
     ]
   }
 }

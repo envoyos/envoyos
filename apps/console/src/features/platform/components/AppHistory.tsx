@@ -15,6 +15,7 @@ import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useState } from "react"
 
+import { permissionsOf } from "@envoyos/react-host/Permissions"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -22,7 +23,6 @@ import { humanize } from "../../../lib/humanize.ts"
 import { deploymentsAtom } from "../atoms/deployments.ts"
 import { installationHistoryAtom } from "../atoms/installations.ts"
 import type { ListedApplication } from "../model/application.ts"
-import { permissionsOf } from "../model/permissions.ts"
 
 type Event = typeof History.Type["events"][number]
 

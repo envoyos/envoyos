@@ -18,6 +18,7 @@ import * as observability from "../../src/preview/actions/observability.ts"
 import * as Platform from "../../src/preview/actions/platform.ts"
 import * as Release from "../../src/preview/actions/release.ts"
 import * as Settings from "../../src/preview/actions/settings.ts"
+import { setup } from "../../src/preview/actions/setup.ts"
 import * as spend from "../../src/preview/actions/spend.ts"
 import * as tools from "../../src/preview/actions/tools.ts"
 import * as webhooks from "../../src/preview/actions/webhooks.ts"
@@ -89,6 +90,26 @@ const entries: ReadonlyArray<Store.Entry> = [
   Settings.disableChannel(channel),
   Settings.setTelegram("chat"),
   Settings.setVerification(false),
+  setup.showSituation("fresh"),
+  setup.openSetup(false),
+  setup.stageStep("files", "photos", false),
+  setup.stageStep("telegram", "@preview_home_bot", true),
+  setup.startApply("00000000-0000-4000-8000-000000000501", ["files"]),
+  setup.advanceApply(),
+  setup.advanceApply(),
+  setup.advanceApply(),
+  setup.skipStep("axiom", true),
+  setup.setUpModels("claude-opus-5-5, claude-haiku-5-5"),
+  setup.refuseInstall(true),
+  setup.startInstall("00000000-0000-4000-8000-000000000502", "library"),
+  setup.advanceInstall(),
+  setup.advanceInstall(),
+  setup.advanceInstall(),
+  setup.showSituation("unlinked"),
+  setup.openTelegramLink(),
+  setup.awaitTelegram(),
+  setup.awaitTelegram(),
+  setup.dismissSetup(true),
 
   // Domain B: execution, activity, access and data. Runs 0 to 6 are running, failed, completed, waiting for
   // approval, reconciling, queued and waiting for capacity.

@@ -6,20 +6,22 @@
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { planConfiguration, submitConfiguration } from "../atoms/host.ts"
-import type { ServiceCheck } from "../atoms/services.ts"
 import { DomainSettings } from "./DomainSettings.tsx"
-import { HostControls } from "./HostControls.tsx"
+import { type HostChanges, HostControls } from "./HostControls.tsx"
 import { ReadOnlySettings } from "./ReadOnlySettings.tsx"
-import { DomainsSkeleton, ServiceSettingsSkeleton } from "./SettingsSkeleton.tsx"
+import { DomainsSkeleton, ServiceRowsSkeleton } from "./SettingsSkeleton.tsx"
 
-type Props = { readonly services: boolean; readonly checks: ReadonlyArray<ServiceCheck> }
+type Props = {
+  /** Draws the services and places the advanced settings. A server without a host agent, or one that does not answer, gives it no way to change them. */
+  readonly services?: (changes: HostChanges | undefined, advanced: ReactNode) => ReactNode
+}
 
 /**
  * Host settings, or the service settings when `services` is set, or the domain card when the URL asks for
@@ -28,7 +30,7 @@ type Props = { readonly services: boolean; readonly checks: ReadonlyArray<Servic
  * @category components
  * @since 0.0.1
  */
-export function HostSettings({ services = false, checks = [] }: Partial<Props>) {
+export function HostSettings({ services }: Props) {
   const { view } = useScreen()
   const planning = useWrite(planConfiguration)
   const applying = useWrite(submitConfiguration)
@@ -43,7 +45,7 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
   const offline = result._tag === "Failure" || !!host?.offline
 
   if (result._tag === "Initial") {
-    return view.area === "domains" ? <DomainsSkeleton /> : services ? <ServiceSettingsSkeleton /> : null
+    return view.area === "domains" ? <DomainsSkeleton /> : services ? <ServiceRowsSkeleton /> : null
   }
 
   if (view.area === "domains" && host?.setup) {
@@ -57,7 +59,12 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
   }
 
   if (!host?.providers || view.area === "domains") {
-    return <ReadOnlySettings refresh={refresh} failed={result._tag === "Failure"} />
+    return (
+      <>
+        <ReadOnlySettings refresh={refresh} failed={result._tag === "Failure"} />
+        {services?.(undefined, null)}
+      </>
+    )
   }
 
   return (
@@ -67,7 +74,6 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
         host={host}
         status={host.providers}
         services={services}
-        checks={checks}
         refresh={refresh}
         offline={offline}
         plan={(payload, receive) => {

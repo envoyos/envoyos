@@ -11,7 +11,7 @@ import type { Cast } from "../cast.ts"
 import type { World } from "./World.ts"
 
 const catalog = [
-  { slug: "tide", name: "Tide", description: "Tasks, habits and trackers that work together." },
+  { slug: "tide", name: "Tide", description: "Your X accounts: posts, people and drafts in one place." },
   { slug: "recipes", name: "Recipes", description: "Recipes, meal plans and shopping lists." }
 ]
 

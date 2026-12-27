@@ -1,8 +1,9 @@
 /**
- * Register incoming relays and outgoing subscriptions, or rotate one key.
+ * Add a webhook: receive events from a connected service, or send an app's events elsewhere.
  * @stability unstable
  * @since 0.0.1
  */
+import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import {
@@ -17,61 +18,24 @@ import {
 } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
+import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import type { ComponentProps, ReactNode } from "react"
+import { type ComponentProps, useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
 import { serviceAppsAtom } from "../atoms/apps.ts"
-import { addWebhook, rotateWebhookKey } from "../atoms/webhooks.ts"
-import type { Webhook } from "../model/webhook.ts"
-import { SigningKeyForm, WebhookForm, type WebhookFormValues } from "../model/webhookForm.ts"
-
-function Frame({ title, description, pending, close, submit, children, footer }: {
-  title: string
-  description: string
-  pending: boolean
-  close: () => void
-  submit: () => void
-  children: ReactNode
-  footer: ReactNode
-}) {
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !pending) close()
-      }}
-    >
-      <DialogContent className="sm:w-[460px]" showClose={!pending}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <form
-          noValidate
-          className="flex min-h-0 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault()
-            submit()
-          }}
-        >
-          <DialogBody className="grid grid-cols-1 gap-3">{children}</DialogBody>
-          <DialogFooter>
-            <DialogClose disabled={pending}>Cancel</DialogClose>
-            {footer}
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
+import { addWebhook } from "../atoms/webhooks.ts"
+import { WebhookForm, type WebhookFormValues } from "../model/webhookForm.ts"
+import { AccountMark } from "./AccountMark.tsx"
+import { WebhookAddress } from "./WebhookAddress.tsx"
+import { WebhookKeyField } from "./WebhookKeyField.tsx"
 
 function TextField({ label, value, error, change, blur, ...props }: {
   label: string
@@ -89,52 +53,26 @@ function TextField({ label, value, error, change, blur, ...props }: {
   )
 }
 
-function RotateKey({ webhook, close }: { webhook: Webhook; close: () => void }) {
-  const { notify } = useScreen()
-  const rotate = useWrite(rotateWebhookKey(webhook.id))
-  const form = useForm({
-    defaultValues: { key: "" },
-    validators: { onChange: Schema.toStandardSchemaV1(SigningKeyForm) },
-    onSubmit: ({ value }) =>
-      rotate.submit(Schema.decodeSync(SigningKeyForm)(value)).then((exit) => {
-        if (Exit.isFailure(exit)) return
-
-        notify("Signing key rotated")
-        close()
-      })
-  })
-
+function Ready({ provider, id }: { provider: string; id: string }) {
   return (
-    <Frame
-      title="Rotate signing key"
-      description="Update the other endpoint to use the new signing key."
-      pending={rotate.pending}
-      close={close}
-      submit={() => void form.handleSubmit()}
-      footer={<Button type="submit" loading={rotate.pending} disabled={rotate.pending}>Rotate key</Button>}
-    >
-      <form.Field name="key">
-        {(field) => (
-          <TextField
-            label="Signing key"
-            type="password"
-            placeholder="e.g. whsec_…"
-            autoComplete="new-password"
-            value={field.state.value}
-            error={fieldError(field.state.meta)}
-            change={field.handleChange}
-            blur={field.handleBlur}
-          />
-        )}
-      </form.Field>
-      {rotate.result._tag === "Failure" && (
-        <p role="alert">{failureMessage(rotate.result) ?? "Couldn’t rotate the key. Try again."}</p>
-      )}
-    </Frame>
+    <>
+      <DialogHeader>
+        <DialogTitle>Webhook added</DialogTitle>
+        <DialogDescription>
+          Paste this address into {providerLabel("account", provider)}’s webhook settings.
+        </DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <WebhookAddress provider={provider} id={id} />
+      </DialogBody>
+      <DialogFooter>
+        <DialogClose size="md" variant="primary">Done</DialogClose>
+      </DialogFooter>
+    </>
   )
 }
 
-function AddWebhook({ close }: { close: () => void }) {
+function Form({ close, added }: { close: () => void; added: (provider: string, id: string) => void }) {
   const { notify } = useScreen()
   const add = useWrite(addWebhook)
   const apps = useAtomValue(serviceAppsAtom)
@@ -142,6 +80,10 @@ function AddWebhook({ close }: { close: () => void }) {
   const accounts = useAtomValue(accountsAtom)
   const refreshAccounts = useAtomRefresh(accountsAtom)
 
+  const connected = AsyncResult.isSuccess(accounts) ? accounts.value.filter((item) => item.state === "active") : []
+  const running = AsyncResult.isSuccess(apps)
+    ? apps.value.filter(({ installation }) => !installation || installation.status === "active")
+    : []
   const defaultValues: WebhookFormValues = {
     label: "",
     direction: "incoming",
@@ -157,7 +99,11 @@ function AddWebhook({ close }: { close: () => void }) {
       add.submit(Schema.decodeSync(WebhookForm)(value)).then((exit) => {
         if (Exit.isFailure(exit)) return
 
-        notify("Webhook created")
+        const account = value.direction === "incoming" && connected.find(({ id }) => id === value.scope)
+        // The other service needs the address, so an incoming webhook shows it before the dialog closes.
+        if (account) return added(account.provider, exit.value)
+
+        notify("Webhook added")
         close()
       })
   })
@@ -168,125 +114,135 @@ function AddWebhook({ close }: { close: () => void }) {
         const incoming = direction === "incoming"
         const source: AsyncResult.AsyncResult<unknown, unknown> = incoming ? accounts : apps
         const choices = incoming
-          ? AsyncResult.isSuccess(accounts)
-            ? accounts.value.filter((item) => item.state === "active").map(({ id, label }) => ({ id, name: label }))
-            : []
-          : AsyncResult.isSuccess(apps)
-          ? apps.value.filter(({ installation }) => !installation || installation.status === "active")
-          : []
+          ? connected.map(({ id, label, provider }) => ({ id, name: label, icon: <AccountMark provider={provider} /> }))
+          : running.map(({ id, name, slug }) => ({ id, name, icon: <AppMark app={slug ?? id} /> }))
 
         return (
-          <Frame
-            title="Add webhook"
-            description="Choose which events to receive or send."
-            pending={add.pending}
-            close={close}
-            submit={() => void form.handleSubmit()}
-            footer={
-              <Button type="submit" loading={add.pending} disabled={add.pending}>
-                Create webhook
-              </Button>
-            }
-          >
-            <form.Field name="label">
-              {(field) => (
-                <TextField
-                  label="Name"
-                  maxLength={80}
-                  value={field.state.value}
-                  error={fieldError(field.state.meta)}
-                  change={field.handleChange}
-                  blur={field.handleBlur}
-                />
-              )}
-            </form.Field>
-            <form.Field name="direction">
-              {(field) => (
-                <Choice
-                  label="Direction"
-                  options={["incoming", "outgoing"]}
-                  value={field.state.value}
-                  change={(value) => {
-                    form.setFieldValue("scope", "")
-                    field.handleChange(value === "outgoing" ? "outgoing" : "incoming")
-                  }}
-                />
-              )}
-            </form.Field>
-            <form.Field name="scope">
-              {(field) => (
-                <Choice
-                  label={incoming ? "Account" : "Application"}
-                  options={choices}
-                  loading={AsyncResult.isInitial(source)}
-                  value={field.state.value}
-                  change={field.handleChange}
-                  error={fieldError(field.state.meta)}
-                />
-              )}
-            </form.Field>
-            {!AsyncResult.isInitial(source) && !choices.length && (
-              <div
-                className="flex min-h-8 flex-wrap items-center gap-2 text-xs text-fg-muted"
-                role={AsyncResult.isFailure(source) ? "alert" : "status"}
-              >
-                {AsyncResult.isFailure(source)
-                  ? incoming ? "Couldn’t load accounts." : "Couldn’t load apps."
-                  : incoming
-                  ? "Connect an account to receive events."
-                  : "Activate an app to send events."}
-                {AsyncResult.isFailure(source) && (
-                  <Button type="button" size="sm" onClick={incoming ? refreshAccounts : refreshApps}>Retry</Button>
+          <>
+            <DialogHeader>
+              <DialogTitle>Add webhook</DialogTitle>
+              <DialogDescription>
+                {incoming
+                  ? "A service tells your apps when something happens."
+                  : "An app tells another service when something happens."}
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              noValidate
+              className="flex min-h-0 flex-col"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void form.handleSubmit()
+              }}
+            >
+              <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
+                <form.Field name="direction">
+                  {(field) => (
+                    <SegmentedControl
+                      aria-label="Direction"
+                      value={field.state.value}
+                      onValueChange={(value) => {
+                        form.setFieldValue("scope", "", { dontUpdateMeta: true, dontValidate: true })
+                        field.handleChange(value === "outgoing" ? "outgoing" : "incoming")
+                      }}
+                    >
+                      <SegmentedControlItem value="incoming">Receive</SegmentedControlItem>
+                      <SegmentedControlItem value="outgoing">Send</SegmentedControlItem>
+                    </SegmentedControl>
+                  )}
+                </form.Field>
+                <form.Field name="scope">
+                  {(field) => (
+                    <Choice
+                      label={incoming ? "From" : "App"}
+                      options={choices}
+                      loading={AsyncResult.isInitial(source)}
+                      value={field.state.value}
+                      change={field.handleChange}
+                      error={fieldError(field.state.meta)}
+                    />
+                  )}
+                </form.Field>
+                {!AsyncResult.isInitial(source) && !choices.length && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"
+                    role={AsyncResult.isFailure(source) ? "alert" : "status"}
+                  >
+                    {AsyncResult.isFailure(source)
+                      ? "Couldn’t load these."
+                      : incoming
+                      ? "Connect an account first."
+                      : "Install an app first."}
+                    {AsyncResult.isFailure(source) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={incoming ? refreshAccounts : refreshApps}
+                      >
+                        Try again
+                      </Button>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
-            {!incoming && (
-              <form.Field name="destination">
-                {(field) => (
-                  <TextField
-                    label="Destination"
-                    type="url"
-                    placeholder="e.g. https://hooks.example.com/events"
-                    value={field.state.value}
-                    error={fieldError(field.state.meta)}
-                    change={field.handleChange}
-                    blur={field.handleBlur}
-                  />
+                {!incoming && (
+                  <form.Field name="destination">
+                    {(field) => (
+                      <TextField
+                        label="Send to"
+                        type="url"
+                        placeholder="https://hooks.example.com/events"
+                        value={field.state.value}
+                        error={fieldError(field.state.meta)}
+                        change={field.handleChange}
+                        blur={field.handleBlur}
+                      />
+                    )}
+                  </form.Field>
                 )}
-              </form.Field>
-            )}
-            <form.Field name="events">
-              {(field) => (
-                <TextField
-                  label="Events"
-                  placeholder="e.g. issue.created, issue.updated"
-                  value={field.state.value}
-                  error={fieldError(field.state.meta)}
-                  change={field.handleChange}
-                  blur={field.handleBlur}
-                />
-              )}
-            </form.Field>
-            <form.Field name="key">
-              {(field) => (
-                <TextField
-                  label="Signing key"
-                  type="password"
-                  placeholder="e.g. whsec_…"
-                  autoComplete="new-password"
-                  value={field.state.value}
-                  error={fieldError(field.state.meta)}
-                  change={field.handleChange}
-                  blur={field.handleBlur}
-                />
-              )}
-            </form.Field>
-            {add.result._tag === "Failure" && (
-              <p role="alert">
-                {failureMessage(add.result) ?? "Couldn’t save the webhook. Check the details and try again."}
-              </p>
-            )}
-          </Frame>
+                <form.Field name="label">
+                  {(field) => (
+                    <TextField
+                      label="Name"
+                      placeholder="New issues"
+                      maxLength={80}
+                      value={field.state.value}
+                      error={fieldError(field.state.meta)}
+                      change={field.handleChange}
+                      blur={field.handleBlur}
+                    />
+                  )}
+                </form.Field>
+                <form.Field name="events">
+                  {(field) => (
+                    <TextField
+                      label="Events"
+                      placeholder="issue.created, issue.updated"
+                      value={field.state.value}
+                      error={fieldError(field.state.meta)}
+                      change={field.handleChange}
+                      blur={field.handleBlur}
+                    />
+                  )}
+                </form.Field>
+                <form.Field name="key">
+                  {(field) => (
+                    <WebhookKeyField
+                      value={field.state.value}
+                      error={fieldError(field.state.meta)}
+                      change={field.handleChange}
+                      blur={field.handleBlur}
+                    />
+                  )}
+                </form.Field>
+                {add.message() && <p role="alert" className="text-danger-fg">{add.message()}</p>}
+              </DialogBody>
+              <DialogFooter>
+                <DialogClose size="md" disabled={add.pending}>Cancel</DialogClose>
+                <Button type="submit" loading={add.pending} disabled={add.pending}>Add webhook</Button>
+              </DialogFooter>
+            </form>
+          </>
         )
       }}
     </form.Subscribe>
@@ -294,11 +250,27 @@ function AddWebhook({ close }: { close: () => void }) {
 }
 
 /**
- * Add a webhook, or rotate the signing key of `current`.
+ * The form, then the address to paste into the other service.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function WebhookDialog({ current, close }: { current?: Webhook | undefined; close: () => void }) {
-  return current ? <RotateKey webhook={current} close={close} /> : <AddWebhook close={close} />
+export function WebhookDialog({ close }: { close: () => void }) {
+  const busy = useAtomValue(addWebhook).waiting
+  const [ready, setReady] = useState<{ provider: string; id: string }>()
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close()
+      }}
+    >
+      <DialogContent className="sm:w-[440px]" showClose={!busy}>
+        {ready
+          ? <Ready {...ready} />
+          : <Form close={close} added={(provider, id) => setReady({ provider, id })} />}
+      </DialogContent>
+    </Dialog>
+  )
 }

@@ -73,11 +73,8 @@ export const logsOf = (current: World, query: {
     )
   )
 
-const failedTraces = (spans: ReadonlyArray<Row>) =>
-  new Set(spans.filter((span) => span.outcome === "failed").map((span) => span.trace))
-
 /**
- * The root span of each trace one search finds: every trace, the slow ones (a second or more) or the failed ones.
+ * What one search finds: the root span of every trace, every span of a second or more, or every span that failed.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
@@ -87,14 +84,17 @@ export const tracesOf = (current: World, query: {
   readonly mode: typeof Search.Type
   readonly app?: string | undefined
 }) => {
-  const { spans } = current.observability
-  const failed = failedTraces(spans)
-  const roots = spans.filter((span) =>
-    span.parent === null && (!query.app || span.app === query.app) &&
-    (query.mode === "all" || (query.mode === "slow" ? (span.durationMs ?? 0) >= 1000 : failed.has(span.trace)))
-  )
+  const matches = {
+    all: (span: Row) => span.parent === null,
+    slow: (span: Row) => (span.durationMs ?? 0) >= 1000,
+    failures: (span: Row) => span.outcome === "failed"
+  }[query.mode]
 
-  return readRows(current, query.since ?? "15m", roots)
+  return readRows(
+    current,
+    query.since ?? "15m",
+    current.observability.spans.filter((span) => (!query.app || span.app === query.app) && matches(span))
+  )
 }
 
 /**

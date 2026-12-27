@@ -1,5 +1,5 @@
 /**
- * Resolve signed requests against the current owner's saved accounts.
+ * The accounts one installed app asks for, answered in place.
  * @stability unstable
  * @since 0.0.1
  */
@@ -7,31 +7,37 @@ import type { Installed } from "@envoyos/api/Installations"
 import type { Requirement, Setup } from "@envoyos/protocol/Integrations"
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
+import { InfoTip } from "@envoyos/ui/info-tip"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { useRouter } from "@tanstack/react-router"
-import { Exit } from "effect"
+import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
 import { bindingsAtom, denySetup, setupAccount } from "../atoms/bindings.ts"
+import { operationsAtom } from "../atoms/tools.ts"
+import { accessLabel } from "../model/access.ts"
 import type { Account } from "../model/account.ts"
 import type { Binding } from "../model/binding.ts"
-import { AccountDialog } from "./AccountDialog.tsx"
 import { AccountMark } from "./AccountMark.tsx"
 import { BindingDialog } from "./BindingDialog.tsx"
+import { ConnectDialog } from "./ConnectDialog.tsx"
 import { RevokeBinding } from "./RevokeBinding.tsx"
 
 function Ticket({ ticket, review, settle }: { ticket: string; review: () => void; settle: () => void }) {
   const deny = useWrite(denySetup(ticket))
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <SettingsRow title="This app asks to use an account" hint={deny.message()}>
       <Button
         size="sm"
-        variant="ghost"
+        variant="secondary"
         loading={deny.pending}
         disabled={deny.pending}
         onClick={() =>
@@ -39,20 +45,15 @@ function Ticket({ ticket, review, settle }: { ticket: string; review: () => void
             if (Exit.isSuccess(exit)) settle()
           })}
       >
-        Deny request
+        Deny
       </Button>
-      <Button size="sm" disabled={deny.pending} onClick={review}>Review request</Button>
-      {deny.result._tag === "Failure" && (
-        <p role="alert" className="w-full text-danger">
-          {failureMessage(deny.result) ?? "Couldn’t deny this request. Try again."}
-        </p>
-      )}
-    </div>
+      <Button size="sm" disabled={deny.pending} onClick={review}>Review</Button>
+    </SettingsRow>
   )
 }
 
 /**
- * The accounts an installed app asks for, the grants it holds, and the setup request in the URL hash.
+ * One row for each account the app asks for, with the account it uses now, and the setup request in the URL hash.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -61,17 +62,20 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   const router = useRouter()
   const bindings = useAtomValue(bindingsAtom)
   const accounts = useAtomValue(accountsAtom)
+  const operations = Option.getOrElse(AsyncResult.value(useAtomValue(operationsAtom)), () => [])
   const request = useWrite(setupAccount(app.id))
   const [connect, setConnect] = useState<{ item: typeof Requirement.Type; current?: Account }>()
-  const [revoke, setRevoke] = useState<Binding>()
+  const [open, setOpen] = useState<{ action: "edit" | "revoke"; row: Binding }>()
   const [setup, setSetup] = useState<typeof Setup.Type>()
-  const [imported, setImported] = useState<string>()
+  const [added, setAdded] = useState<string>()
   const [ticket, setTicket] = useState(new URLSearchParams(location.hash.slice(1)).get("setup"))
 
   const items = app.connections ?? []
   const item = items.find((row) => row.slot === setup?.slot)
   const rows = AsyncResult.isSuccess(bindings) ? bindings.value.filter((row) => row.app === app.id) : []
   const saved = AsyncResult.isSuccess(accounts) ? accounts.value : []
+  const describe = (name: string) =>
+    operations.find((operation) => operation.name === name)?.description ?? humanize(name)
 
   // A settled request must not offer its buttons again after a reload.
   function settle() {
@@ -80,7 +84,7 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   }
 
   function start(slot?: string, account?: string) {
-    setImported(account)
+    setAdded(account)
     setSetup(undefined)
     void request.submit(slot ? { setup: slot } : { status: ticket ?? "" }).then((exit) => {
       if (Exit.isFailure(exit)) return
@@ -92,47 +96,79 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
   }
 
   return (
-    <section aria-label="Accounts" className="grid gap-3 rounded-xl border border-hairline p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium">Accounts</h3>
-        {ticket && <Ticket key={ticket} ticket={ticket} review={() => start()} settle={settle} />}
-      </div>
+    <SettingsList aria-label="Accounts" title="Accounts" level={3}>
+      {ticket && <Ticket key={ticket} ticket={ticket} review={() => start()} settle={settle} />}
       {items.map((requirement) => {
         const linked = rows.filter((row) =>
           row.slot === requirement.slot || requirement.multiple && row.slot.startsWith(requirement.slot + ".")
         )
+        const usable = saved.some((account) => account.provider === requirement.provider && account.state === "active")
+        const service = providerLabel("account", requirement.provider)
+        // One slot holds one account, unless the app takes several.
+        const free = requirement.multiple || !linked.some((row) => row.active)
 
         return (
-          <div key={requirement.slot} className="grid gap-2 border-t border-hairline pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <AccountMark provider={requirement.provider} />
-              <strong>{requirement.slot}</strong>
-              <span className="text-xs text-fg-muted">
-                {requirement.required ? "Required" : "Optional"} for{" "}
-                {requirement.scope === "app" ? "this app" : "your account"}
-              </span>
-            </div>
-            <p>{requirement.purpose}</p>
-            <details className="text-xs text-fg-muted">
-              <summary className="cursor-pointer">Requested permissions</summary>
-              {requirement.operations.map((name) => <p key={name} title={name} className="mt-1">{humanize(name)}</p>)}
-              {requirement.optionalOperations?.map((name) => (
-                <p key={name} title={name} className="mt-1">{humanize(name)} (optional)</p>
-              ))}
-            </details>
+          <div key={requirement.slot}>
+            <SettingsRow
+              icon={<AccountMark provider={requirement.provider} />}
+              title={
+                <>
+                  {service}
+                  <InfoTip label={"What it does with " + service}>
+                    <ul className="grid gap-1">
+                      {requirement.operations.map((name) => <li key={name}>{describe(name)}</li>)}
+                      {requirement.optionalOperations?.map((name) => <li key={name}>{describe(name)} (optional)</li>)}
+                    </ul>
+                  </InfoTip>
+                </>
+              }
+              hint={requirement.purpose + (requirement.required ? "" : " Optional.")}
+            >
+              {free && (
+                <>
+                  {usable && (
+                    <Button size="sm" variant="ghost" onClick={() => setConnect({ item: requirement })}>
+                      Connect new
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={request.pending}
+                    disabled={request.pending || !AsyncResult.isSuccess(bindings)}
+                    onClick={() => usable ? start(requirement.slot) : setConnect({ item: requirement })}
+                  >
+                    {usable ? "Choose account" : "Connect"}
+                  </Button>
+                </>
+              )}
+            </SettingsRow>
             {linked.map((row) => {
               const account = saved.find((entry) => entry.id === row.connection)
+              const name = account?.label ?? service
 
               return (
-                <div className="flex flex-wrap items-center gap-2" key={row.id}>
-                  <span>{account?.label ?? row.connection}</span>
-                  <span className="text-fg-muted">{row.target}</span>
-                  {row.operations.length > 0 && (
-                    <span className="text-xs text-fg-muted">{row.operations.map(humanize).join(", ")}</span>
-                  )}
+                <SettingsRow
+                  key={row.id}
+                  className="pt-0 pl-12"
+                  title={<span className="font-normal wrap-anywhere">{name}</span>}
+                  hint={row.active
+                    ? accessLabel(row.operations, operations) +
+                      (row.kind === "account" ? "" : " in " + (row.targetLabel ?? row.target))
+                    : "Off"}
+                >
                   {row.active
-                    ? <Button size="sm" variant="ghost" onClick={() => setRevoke(row)}>Unlink</Button>
-                    : account && (
+                    ? (
+                      <RowMenu label={name}>
+                        <DropdownMenuItem onSelect={() => setOpen({ action: "edit", row })}>
+                          Change access
+                        </DropdownMenuItem>
+                        <DropdownMenuItem destructive onSelect={() => setOpen({ action: "revoke", row })}>
+                          Remove access
+                        </DropdownMenuItem>
+                      </RowMenu>
+                    )
+                    : account && account.state !== "active" && account.state !== "disconnected" && (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -141,51 +177,43 @@ export function ApplicationAccounts({ app }: { app: typeof Installed.Type }) {
                         Reconnect
                       </Button>
                     )}
-                </div>
+                </SettingsRow>
               )
             })}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={request.pending || !AsyncResult.isSuccess(bindings)}
-                onClick={() => start(requirement.slot)}
-              >
-                Choose account
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConnect({ item: requirement })}>
-                Connect new account
-              </Button>
-            </div>
           </div>
         )
       })}
-      {revoke && <RevokeBinding binding={revoke} close={() => setRevoke(undefined)} />}
+      {setup && setup.state !== "pending" && (
+        <p role="status" className="px-4 py-3 text-[13px] text-fg-muted">
+          This request is already {setup.state}. Choose an account to start again.
+        </p>
+      )}
+      {[bindings, accounts, request.result].some((entry) => entry._tag === "Failure") && (
+        <p role="alert" className="px-4 py-3 text-[13px] text-danger-fg">
+          {request.message() ?? "Couldn’t load the accounts. Reload the page to try again."}
+        </p>
+      )}
+      {open?.action === "revoke" && <RevokeBinding binding={open.row} close={() => setOpen(undefined)} />}
+      {open?.action === "edit" && <BindingDialog current={open.row} close={() => setOpen(undefined)} />}
       {connect && (
-        <AccountDialog
+        <ConnectDialog
           requirement={connect.item}
-          grantImported={(account) => start(connect.item.slot, account)}
-          {...connect.current && { current: connect.current }}
+          current={connect.current}
+          granted={(account) => start(connect.item.slot, account)}
           close={() => setConnect(undefined)}
         />
       )}
       {item && setup?.state === "pending" && (
         <BindingDialog
-          request={{ rows, app: app.id, id: setup.id, requirement: item }}
-          {...imported && { initialAccount: imported }}
-          {...!item.multiple && { current: rows.find((row) => row.slot === item.slot) }}
+          request={{ app: app.id, id: setup.id, requirement: item }}
+          account={added}
+          current={item.multiple ? undefined : rows.find((row) => row.slot === item.slot)}
           close={(done) => {
             setSetup(undefined)
             if (done && ticket) settle()
           }}
         />
       )}
-      {setup && setup.state !== "pending" && (
-        <p role="status">Request {setup.state}. Choose an account to start again.</p>
-      )}
-      {[bindings, accounts, request.result].some((entry) => entry._tag === "Failure") && (
-        <p role="alert">Couldn’t load this request. Check access and try again.</p>
-      )}
-    </section>
+    </SettingsList>
   )
 }

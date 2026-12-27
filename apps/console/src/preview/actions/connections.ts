@@ -11,7 +11,13 @@ import { BindingId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
-import { type Account, type Binding, importedOperations, type ImportedRoute } from "../world/connections.ts"
+import {
+  type Account,
+  type Binding,
+  importedOperations,
+  type ImportedRoute,
+  targetLabelOf
+} from "../world/connections.ts"
 import { localId } from "../world/localIds.ts"
 import type { World } from "../world/World.ts"
 import { type JsonObject, next, type Outcome, replace, update } from "./connectionsChange.ts"
@@ -176,7 +182,9 @@ export const disconnectAccount = Store.defineAction(
             health: "disconnected",
             revocation: "owner"
           })),
-          bindings: bindings.map((binding) => binding.connection === id ? { ...binding, active: false } : binding)
+          bindings: bindings.map((binding) =>
+            binding.connection === id ? { ...binding, active: false, operations: [] } : binding
+          )
         })),
         { resource: "connection", id, name: "connection.disconnected" }
       ))
@@ -208,9 +216,7 @@ export const createBinding = Store.defineAction(
     }
   ): Result.Result<Store.Change<World>, Missing | Conflict> =>
     Result.flatMap(findAccount(world, request.connection), (account) => {
-      const current = world.connections.bindings.find((item) =>
-        item.app === request.app && item.slot === request.slot && item.active
-      )
+      const current = world.connections.bindings.find((item) => item.app === request.app && item.slot === request.slot)
       if (request.revision !== undefined && current?.revision !== request.revision) {
         return Result.fail(new Conflict({}))
       }
@@ -224,6 +230,7 @@ export const createBinding = Store.defineAction(
         connectionRevision: account.revision,
         kind: request.kind,
         target: request.target,
+        targetLabel: targetLabelOf(account, request.kind, Math.max(0, Number(request.target) - 12_345_678) || 0),
         revision: (current?.revision ?? 0) + 1,
         ...request.policy ? { policy: request.policy as Binding["policy"] & object } : {},
         active: true,
@@ -256,7 +263,8 @@ export const removeBinding = Store.defineAction(
     if (!binding) return Result.fail(new Missing({}))
     if (binding.revision !== revision) return Result.fail(new Conflict({}))
 
-    const operations = operation === null ? binding.operations : binding.operations.filter((item) => item !== operation)
+    // A grant that is off keeps what it reached, not what it could do, as the server does.
+    const operations = operation === null ? [] : binding.operations.filter((item) => item !== operation)
 
     return Store.change(
       update(world, ({ bindings }) => ({
@@ -264,7 +272,7 @@ export const removeBinding = Store.defineAction(
           ...item,
           operations,
           revision: item.revision + 1,
-          active: operation !== null && operations.length > 0
+          active: operations.length > 0
         }))
       })),
       { resource: "binding", id, name: "binding.revoked" }

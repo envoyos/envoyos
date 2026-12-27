@@ -87,8 +87,12 @@ export interface RecordView<Row> {
   readonly Mark?: ComponentType<{ row: Row }> | undefined
   /** Identity controls after the heading, such as a machine's name and icon. */
   readonly Identity?: ComponentType<{ row: Row }> | undefined
-  /** `execution` stacks the heading over the record's application. `compact` tightens the header and details. */
-  readonly layout?: "execution" | "compact" | undefined
+  /** `compact` tightens the header and details. */
+  readonly layout?: "compact" | undefined
+  /** What the page says first: status, app, start and duration. The header then shows the app's mark, not the status. */
+  readonly Facts?: ComponentType<{ row: Row }> | undefined
+  /** What the page folds away at the end: IDs, versions and rare links. */
+  readonly Details?: ComponentType<{ row: Row; trace: string }> | undefined
   /** The record's failure shows as an alert, not as a note. */
   readonly alert?: boolean | undefined
   /** The record's failure in words. Defaults to the text as the server sent it. */
@@ -98,5 +102,5 @@ export interface RecordView<Row> {
   /** Numeric fields the details show as bytes or US dollars. */
   readonly units?: Readonly<Record<string, "bytes" | "usd">> | undefined
   /** The history's rendering. `false` shows no history. */
-  readonly History?: false | ComponentType<{ entries: ReadonlyArray<DisplayRecord> }> | undefined
+  readonly History?: false | ComponentType<{ entries: ReadonlyArray<DisplayRecord>; row: Row }> | undefined
 }

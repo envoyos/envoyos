@@ -143,7 +143,8 @@ const STACK = cn(
   "@max-lg/table:[&_tbody>tr+tr]:shadow-[inset_0_1px_0_var(--color-hairline)]",
   "@max-lg/table:[&_td]:flex @max-lg/table:[&_td]:h-auto @max-lg/table:[&_td]:min-h-8 @max-lg/table:[&_td]:items-center @max-lg/table:[&_td]:justify-between @max-lg/table:[&_td]:gap-4 @max-lg/table:[&_td]:border-0 @max-lg/table:[&_td]:py-1 @max-lg/table:[&_td]:text-right",
   "@max-lg/table:[&_td]:before:text-[13px] @max-lg/table:[&_td]:before:font-normal @max-lg/table:[&_td]:before:text-fg-subtle @max-lg/table:[&_td]:before:content-[attr(data-label)]",
-  "@max-lg/table:[&_td:not([data-label])]:before:hidden @max-lg/table:[&_td:not([data-label])]:justify-start @max-lg/table:[&_td:not([data-label])]:pb-1.5 @max-lg/table:[&_td:not([data-label])]:text-left"
+  "@max-lg/table:[&_td:not([data-label])]:before:hidden @max-lg/table:[&_td:not([data-label])]:justify-start @max-lg/table:[&_td:not([data-label])]:pb-1.5 @max-lg/table:[&_td:not([data-label])]:text-left",
+  "@max-lg/table:[&_td:empty]:hidden"
 )
 
 /**

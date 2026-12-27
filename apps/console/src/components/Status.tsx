@@ -35,7 +35,9 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "success",
         "current",
         "acknowledged",
-        "accepted"
+        "accepted",
+        "working",
+        "on"
       ]
     ],
     [
@@ -47,6 +49,7 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "missing",
         "not_ready",
         "awaiting_approval",
+        "needs_approval",
         "limited",
         "needs_attention",
         "needs_your_check",
@@ -54,6 +57,8 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "retry",
         "reconnect",
         "needs_reconnecting",
+        "having_trouble",
+        "waiting_for_you",
         "finishing_up"
       ]
     ],
@@ -74,10 +79,10 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
     ],
     ["canceled", ["canceled", "cancelled"]],
     ["running", ["validating", "building"]],
-    ["waiting", ["waiting"]],
+    ["waiting", ["waiting", "waiting_for_a_worker", "waiting_for_an_event"]],
     ["planned", ["scheduled"]],
     ["backlog", ["queued"]],
-    ["paused", ["archived", "inactive"]]
+    ["paused", ["archived", "inactive", "off"]]
   ] as const).flatMap(([kind, names]) => names.map((name): readonly [string, StatusKind] => [name, kind])).concat(
     [runStatusKinds, stepStateKinds, workerStateKinds, backupOutcomeKinds].flatMap((kinds) =>
       Object.entries(kinds).map(([name, kind]): readonly [string, StatusKind] => [
@@ -108,7 +113,10 @@ export function Status({ row }: { row: DisplayRecord }) {
 
 const aliases = new Map([
   ["allow", "Allowed"],
-  ["approval", "Awaiting approval"],
+  ["approval", "Needs approval"],
+  ["waiting_approval", "Needs approval"],
+  ["waiting_capacity", "Waiting for a worker"],
+  ["waiting_signal", "Waiting for an event"],
   ["reconciling", "Needs your check"],
   ["deny", "Denied"],
   ["warn", "Warning"],

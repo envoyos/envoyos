@@ -131,7 +131,7 @@ const drafting = (agent: string | null): Workload => ({
   agent,
   provider: "anthropic",
   model: "claude-sonnet-5-5",
-  profile: "tide-draft"
+  profile: "smart"
 })
 
 const small = (app: string, role: string, agent: string | null): Workload => ({
@@ -140,7 +140,7 @@ const small = (app: string, role: string, agent: string | null): Workload => ({
   agent,
   provider: "anthropic",
   model: "claude-haiku-5-5",
-  profile: "tide-small"
+  profile: "fast"
 })
 
 // What spends in each scenario: Tide drafts, the household's workers classify and tag, heavy adds every web app.
@@ -174,8 +174,8 @@ const costRows = (workloads: ReadonlyArray<Workload>, days: number, now: number)
   return Array.from({ length: days }, (_, offset) =>
     workloads.map((work, index): typeof CostRow.Type => {
       const requests = 8 + Math.round(6 * Math.cos(offset / 2 + index)) + ((offset * 13 + index * 5) % 7)
-      const input = requests * (298 + index * 50)
-      const output = requests * (109 + index * 2)
+      const input = requests * (5960 + index * 1000)
+      const output = requests * (2180 + index * 40)
       const heavy = work.model === "claude-sonnet-5-5"
 
       return {
@@ -188,7 +188,7 @@ const costRows = (workloads: ReadonlyArray<Workload>, days: number, now: number)
         requests,
         input,
         output,
-        cached: requests * 68,
+        cached: requests * 1360,
         cost: heavy ? input * 2 + output * 10 : Math.round(input * 0.1 + output * 0.5),
         outstanding: offset === 0 && index === 0 ? 18000 : 0
       }

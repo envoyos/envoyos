@@ -4,45 +4,17 @@
  * @since 0.0.1
  */
 import { ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
-import { Schema, SchemaGetter } from "effect"
+import { Schema } from "effect"
 
-const number = (message: string) =>
-  Schema.String.check(Schema.makeFilter((text) => text.trim() !== "" && Number.isFinite(Number(text)) || message))
+const { cpu, memoryMiB, connections } = ResourceLimits.fields
 
-/**
- * What the inputs hold: each limit as text.
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const ConnectionLimitsValues = Schema.Struct({
-  cpu: number("Enter 0.25 to 32 CPU cores in steps of 0.25."),
-  memoryMiB: number("Enter 128 to 65,536 MB."),
-  connections: number("Enter 1 to 64 connections.")
-})
+const limit = (field: Schema.Codec<number>, message: string) =>
+  Schema.NullOr(Schema.Number).check(Schema.makeFilter((value) => Schema.is(field)(value) || message))
 
 /**
- * The form values of the limits an app has now.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export function connectionLimitsValues(limits: typeof ResourceLimits.Type): typeof ConnectionLimitsValues.Type {
-  return { cpu: String(limits.cpu), memoryMiB: String(limits.memoryMiB), connections: String(limits.connections) }
-}
-
-/**
- * Decode the form to the limits the host applies. `minimum` is the fewest connections this app version needs.
- * `allowance` is how many connections the app may hold without taking capacity from another app, so a raise beyond
- * it fails on `connections` and names the highest limit the server can give.
- *
- * ```ts
- * import { Schema } from "effect"
- * import { connectionLimitsForm } from "./features/platform/model/connectionLimitsForm.ts"
- *
- * const form = connectionLimitsForm({ minimum: 1, allowance: 4, current: { cpu: 1, memoryMiB: 512, connections: 2 } })
- * Schema.decodeSync(form)({ cpu: "1", memoryMiB: "512", connections: "3" }) // { cpu: 1, memoryMiB: 512, connections: 3 }
- * ```
+ * The limits form. `minimum` is the fewest connections this app version needs. `allowance` is how many connections the
+ * app may hold without taking capacity from another app, so a raise beyond it fails on `connections` and names the
+ * highest limit the server can give. An empty input is `null` and fails.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -52,24 +24,16 @@ export const connectionLimitsForm = ({ minimum, allowance, current }: {
   readonly allowance: number
   readonly current: typeof ResourceLimits.Type
 }) =>
-  ConnectionLimitsValues.check(Schema.makeFilter(({ connections: text }) => {
-    const connections = Number(text)
+  Schema.Struct({
+    cpu: limit(cpu, "Enter 0.25 to 32 CPU cores in steps of 0.25."),
+    memoryMiB: limit(memoryMiB, "Enter 128 to 65,536 MB."),
+    connections: limit(connections, "Enter 1 to 64 connections.").check(
+      Schema.makeFilter((value) => {
+        const wanted = value ?? 0
+        if (wanted < minimum) return "This version needs at least " + minimum + " connections."
 
-    if (connections < minimum) {
-      return { path: ["connections"], issue: "This version requires at least " + minimum + " connections." }
-    }
-
-    return connections <= current.connections || connections <= allowance || {
-      path: ["connections"],
-      issue: "This limit is more than the server can give. Lower it to " + allowance + " or free capacity first."
-    }
-  })).pipe(
-    Schema.decodeTo(ResourceLimits, {
-      decode: SchemaGetter.transform((values) => ({
-        cpu: Number(values.cpu),
-        memoryMiB: Number(values.memoryMiB),
-        connections: Number(values.connections)
-      })),
-      encode: SchemaGetter.transform(connectionLimitsValues)
-    })
-  )
+        return wanted <= current.connections || wanted <= allowance ||
+          "Your server can give this app at most " + allowance + "."
+      })
+    )
+  })

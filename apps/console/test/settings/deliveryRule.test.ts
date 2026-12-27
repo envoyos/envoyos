@@ -4,7 +4,11 @@
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 
-import { deliveryRuleForm, deliveryRuleValues } from "../../src/features/settings/model/deliveryRuleForm.ts"
+import {
+  deliveryRuleForm,
+  deliveryRuleValues,
+  newRuleValues
+} from "../../src/features/settings/model/deliveryRuleForm.ts"
 
 const values = { ...deliveryRuleValues(undefined, false, "UTC"), category: "activity", channels: ["email" as const] }
 
@@ -29,4 +33,14 @@ it("decodes quiet hours that end before they start, across midnight", () => {
     category: "activity",
     rule: { channels: ["email"], timezone: "UTC", urgentBypass: false, quiet: { start: 1320, end: 420 } }
   })
+})
+
+it("starts a new rule with the quiet hours of the default rule, which would not apply to it otherwise", () => {
+  const rule = { channels: [], timezone: "Asia/Kolkata", urgentBypass: true, quiet: { start: 1320, end: 420 } }
+  const inherited = newRuleValues({ app: "*", category: "*", rule }, "UTC")
+
+  assert.deepStrictEqual(
+    Schema.decodeSync(deliveryRuleForm())({ ...inherited, app: "journal", category: "activity", channels: ["email"] }),
+    { app: "journal", category: "activity", rule: { ...rule, channels: ["email"] } }
+  )
 })

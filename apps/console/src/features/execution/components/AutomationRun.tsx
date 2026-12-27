@@ -4,8 +4,10 @@
  * @since 0.0.1
  */
 import type { Inventory, Step } from "@envoyos/protocol/Automation"
+import { AppLabel, AppMark } from "@envoyos/react-host/AppLabel"
 import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
 import { ArrowUpRight, ChevronRightIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 
@@ -13,6 +15,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { TimelineStep } from "../../../components/TimelineStep.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
+import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { changeRule } from "../atoms/automations.ts"
 import { automationActions, type AutomationRun as Run } from "../model/automationActions.ts"
@@ -27,10 +30,10 @@ function stepName(step: typeof Step.Type) {
   return {
     scan: "Scan file",
     ocr: "Extract text",
-    approval: "Request approval",
+    approval: "Ask me first",
     wait: "Wait",
-    generate: "Generate text",
-    notify: "Notify owner"
+    generate: "Write with AI",
+    notify: "Notify me"
   }[step._tag]
 }
 
@@ -43,7 +46,9 @@ function StepDigest({ step, label }: { step: typeof Step.Type; label: string }) 
       {step._tag === "operation" && (
         <>
           <dt>App</dt>
-          <dd>{step.app}</dd>
+          <dd>
+            <AppLabel app={step.app} />
+          </dd>
         </>
       )}
       <dt>{label}</dt>
@@ -71,6 +76,7 @@ export function AutomationRun({ run, rule, trace }: {
   trace: string | undefined
 }) {
   const { notify } = useScreen()
+  const format = useFormat()
   const decide = useWrite(changeRule(run.id))
   const [open, setOpen] = useState(false)
   const [confirming, confirm] = useState<"approve" | "reject" | "replay">()
@@ -85,8 +91,8 @@ export function AutomationRun({ run, rule, trace }: {
   const close = () => confirm(undefined)
 
   return (
-    <li className="px-4 py-3">
-      <div className="flex flex-wrap items-center gap-3">
+    <li className="px-4 py-2.5 text-[13px]">
+      <div className="flex min-h-8 flex-wrap items-center gap-3">
         <button
           type="button"
           aria-expanded={open}
@@ -94,18 +100,27 @@ export function AutomationRun({ run, rule, trace }: {
           className="focus-ring group flex min-w-0 grow items-center gap-2 rounded-md text-left"
         >
           <ChevronRightIcon size={14} className="shrink-0 text-icon-muted group-aria-expanded:rotate-90" />
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
+          {rule && <AppMark app={rule.definition.source} />}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium wrap-anywhere group-hover:underline">
               {rule?.definition.name ?? "Removed automation"}
             </span>
             <StatusValue name={expired ? "Expired" : run.state} />
           </span>
         </button>
+        <time
+          className="text-xs text-fg-muted tabular"
+          dateTime={new Date(run.created).toISOString()}
+          title={format.dateTime(run.created, { seconds: true })}
+        >
+          {display("created", run.created, format)}
+        </time>
         {automationActions.approve.available(run) && !expired && (
           <div className="flex gap-2">
             {(["reject", "approve"] as const).map((name) => (
               <Button
                 key={name}
+                size="sm"
                 variant={name === "approve" ? "primary" : "secondary"}
                 disabled={disabled}
                 onClick={() => {
@@ -120,6 +135,7 @@ export function AutomationRun({ run, rule, trace }: {
         )}
         {automationActions.replay.available(run) && (
           <Button
+            size="sm"
             disabled={disabled}
             variant="secondary"
             onClick={() => {
@@ -164,7 +180,7 @@ export function AutomationRun({ run, rule, trace }: {
                 <TimelineStep
                   key={position}
                   name={step ? stepName(step) : "Step " + (item.step + 1)}
-                  outcome={item.outcome === "approval" ? "Awaiting approval" : humanize(item.outcome)}
+                  outcome={item.outcome === "approval" ? "Needs approval" : humanize(item.outcome)}
                   at={item.at}
                 />
               )
@@ -172,7 +188,7 @@ export function AutomationRun({ run, rule, trace }: {
           </ol>
           {trace && (
             <a className="focus-ring inline-flex w-fit items-center gap-1 text-fg-muted hover:text-fg" href={trace}>
-              View trace <ArrowUpRight size={11} />
+              View trace <ArrowUpRight size={14} />
             </a>
           )}
         </div>

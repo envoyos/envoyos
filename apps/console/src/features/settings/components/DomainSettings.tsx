@@ -5,9 +5,10 @@
  */
 import { type DomainRequest, hostsFor, pendingDomain } from "@envoyos/protocol/Domains"
 import { origins } from "@envoyos/react/Branding"
-import { Button } from "@envoyos/ui/button"
-import { useFormat } from "@envoyos/ui/format-provider"
+import { Alert } from "@envoyos/ui/alert"
+import { Button, buttonVariants } from "@envoyos/ui/button"
 import { GlobeIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
@@ -16,20 +17,10 @@ import { failureMessage } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { domainLink, submitDomainStep } from "../atoms/host.ts"
-import { type DomainHost, workspaceAddress } from "../model/domain.ts"
+import { type DomainHost, workspaceAddresses } from "../model/domain.ts"
 import { DomainAddresses } from "./DomainAddresses.tsx"
-import { DomainDraft, Records } from "./DomainDraft.tsx"
-
-const stages = {
-  requested: "Review routes",
-  dns: "Connect DNS",
-  tls: "Verify HTTPS",
-  ready: "Verify owner",
-  switching: "Connecting",
-  verify: "Confirm this Console",
-  confirmed: "Connected",
-  rolledBack: "Restored"
-}
+import { DomainDraft } from "./DomainDraft.tsx"
+import { DomainMove } from "./DomainMove.tsx"
 
 /**
  * The host's current domain and the progress of a domain move, with the next step the owner can take.
@@ -38,7 +29,6 @@ const stages = {
 export function DomainSettings(
   { host, refresh, offline }: { host: DomainHost; refresh: () => void; offline: boolean }
 ) {
-  const format = useFormat()
   const change = useWrite(submitDomainStep)
   const link = useWrite(domainLink)
   const [editing, edit] = useState(false)
@@ -64,7 +54,7 @@ export function DomainSettings(
       refresh()
       if (exit._tag !== "Success") {
         report(
-          failureMessage(AsyncResult.fromExit(exit)) ?? "Couldn’t start this step. Refresh the plan and try again."
+          failureMessage(AsyncResult.fromExit(exit)) ?? "Couldn’t start this step. Reload the page, then try again."
         )
 
         return false
@@ -89,7 +79,7 @@ export function DomainSettings(
       }
       const { host, proof } = exit.value
       if (host !== hostsFor(pending.address)[0]) {
-        return report("The new address doesn’t match this move. Refresh the plan and try again.")
+        return report("The new address doesn’t match this move. Check the domain, then try again.")
       }
       location.assign("https://" + host + "/_envoyos/move#" + proof)
     })
@@ -97,90 +87,71 @@ export function DomainSettings(
 
   if (!host.setup) return null
 
-  const decision = (step: "approve" | "cancel" | "check" | "confirm") => {
-    if (pending) void submit({ action: "domain", operation: pending.operation, revision: pending.revision, step })
-  }
-
-  const approval = pending?.automatic && !pending.approved && pending.changes.length > 0
+  const notice = failure && <Alert announce tone="danger">{failure}</Alert>
 
   return (
-    <section className="grid min-w-0 gap-5 wrap-anywhere">
+    <section className="grid min-w-0 gap-6 wrap-anywhere">
       {waiting && <HostRequestPolling />}
-      <div className="grid gap-4 rounded-xl border border-hairline bg-panel/40 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-solid/10 text-accent">
-              <GlobeIcon size={23} />
-            </span>
-            <div>
-              <h2 className="text-lg font-medium text-ink">{host.domain}</h2>
-              <p className="text-xs text-fg-muted">
-                {host.setup.routing === "wildcard" ? "Wildcard routing" : "Individual DNS records"}
-              </p>
-            </div>
-          </div>
+      {offline && (
+        <Alert announce tone="warning">The server is not answering. These are its last known addresses.</Alert>
+      )}
+      <SettingsList>
+        <SettingsRow
+          className="flex-nowrap"
+          icon={<GlobeIcon />}
+          title={<span className="text-sm text-ink">{host.domain}</span>}
+          hint={host.setup.routing === "wildcard"
+            ? "One DNS record covers every app"
+            : "Each app has its own DNS record"}
+        >
           {!pending && (
-            <Button variant="secondary" disabled={busy} onClick={() => edit(!editing)}>
-              {editing ? "Close" : host.domain === "workspace.localhost" ? "Connect domain" : "Change domain"}
+            <Button variant="secondary" disabled={busy} onClick={() => edit(true)}>
+              {host.domain === "workspace.localhost" ? "Connect domain" : "Change domain"}
             </Button>
           )}
-        </div>
-        {offline && (
-          <p role="status" className="text-warning-fg">The host is offline. These are the last known addresses.</p>
-        )}
-        {pending ?
-          (
-            <>
-              <h3 className="font-medium">{stages[pending.stage]}</h3>
-              <Records address={pending.address} labels={pending.labels} />
-              <p role="status">{pending.message}</p>
-              <p className="text-xs text-fg-muted">
-                <span className="block">Expires {format.dateTime(pending.expires)}</span>
-                Previous address <code className="select-all">{hostsFor(pending.before)[0]}</code>
-              </p>
-              {approval && <ul>{pending.changes.map((item) => <li key={item} className="break-all">{item}</li>)}</ul>}
-              {(pending.stage === "ready" || pending.stage === "verify") && (
-                <p>
-                  Confirming signs everyone out and revokes old passkeys, device access and guest invitations. Keep your
-                  recovery codes. Reconnect devices and invite guests again after the change.
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {pending.stage === "ready" && <Button disabled={busy} onClick={open}>Open new Home</Button>}
-                {pending.stage === "verify" ?
-                  <Button disabled={busy} onClick={() => decision("confirm")}>Confirm new address</Button> :
-                  (
-                    <Button
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => decision(approval ? "approve" : "check")}
-                    >
-                      {approval ? "Approve DNS changes" : "Check again"}
-                    </Button>
-                  )}
-                <Button variant="secondary" disabled={busy} onClick={() => decision("cancel")}>
-                  Cancel and restore
-                </Button>
-              </div>
-            </>
-          ) :
-          editing ?
-          <DomainDraft host={host} setup={host.setup} busy={busy} submit={submit} /> :
-          status && (
-            <>
-              <p>{status.message}</p>
-              {status.stage === "confirmed" && (
-                <a className="underline" href={origins("app").account + "?passkeys"}>Add a passkey for this Home</a>
-              )}
-            </>
+        </SettingsRow>
+      </SettingsList>
+      {pending && (
+        <DomainMove
+          move={pending}
+          busy={busy}
+          notice={notice}
+          open={open}
+          decide={(step) =>
+            void submit({ action: "domain", operation: pending.operation, revision: pending.revision, step })}
+        />
+      )}
+      {!pending && status && (
+        <Alert
+          tone={status.stage === "confirmed" ? "success" : "neutral"}
+          action={status.stage === "confirmed" && (
+            <a
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+              href={origins("app").account + "?passkeys"}
+            >
+              Add a passkey
+            </a>
           )}
-        {failure && <p role="alert" className="text-warning-fg">{failure}</p>}
-        {waiting && <p role="status">Waiting for the installation agent…</p>}
-      </div>
+        >
+          {status.message}
+        </Alert>
+      )}
+      {!pending && !editing && notice}
+      {waiting && !pending && <p role="status" className="px-1 text-xs text-fg-muted">Waiting for the server…</p>}
       <DomainAddresses
-        workspace={host.setup.hosts.map(workspaceAddress)}
+        workspace={workspaceAddresses(host)}
         apps={host.managed.map((app) => new URL(app.origin).hostname)}
       />
+      {editing && !pending && (
+        <DomainDraft
+          host={host}
+          setup={host.setup}
+          busy={busy}
+          notice={notice}
+          submit={submit}
+          close={() => edit(false)}
+        />
+      )}
     </section>
   )
 }

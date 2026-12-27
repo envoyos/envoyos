@@ -445,7 +445,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           .filter((summary) => summary.includes("blocked by the spending limit"))
           .map((summary) => summary.split(". Requests are blocked")[0])
 
-        assert.sameMembers(blocked, ["All applications", "alpha"])
+        assert.sameMembers(blocked, ["All apps", "alpha"])
       }).pipe(Effect.provide([runtime, services]))
     }))
 

@@ -71,7 +71,7 @@ const columns = [
         ? row.ready ? "Ready" : "Unavailable"
         : "")
   },
-  field("app", "Application", {
+  field("app", "App", {
     render: (row) => typeof row.app === "string" ? <AppLink app={row.app} /> : undefined
   }),
   field("provider", "Provider"),
@@ -217,7 +217,7 @@ const columns = [
   field("maxTokens", "Output"),
   {
     id: "apps",
-    label: "Applications",
+    label: "Apps",
     value: (row) => Array.isArray(row.apps) ? row.apps.join(", ") : "",
     render: (row) =>
       Array.isArray(row.apps) && row.apps.length

@@ -1,26 +1,57 @@
 /**
- * Counter rows on the metrics and app dashboards.
+ * The labelled numbers at the top of the observability pages.
  * @stability unstable
  * @since 0.0.1
  */
 import { useFormat } from "@envoyos/ui/format-provider"
 import { Status } from "@envoyos/ui/status"
+import type { ReactNode } from "react"
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { display } from "../../../lib/displayValue.ts"
 import { measurement, metricLabel, type Reading } from "../model/measurements.ts"
 
 /**
- * One labelled value. `null` shows as a dash.
+ * A row of `MetricReading`s. Its columns have one width on every page, so the numbers line up from page to page.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function MetricReading({ name, value }: { name: string; value: string | null }) {
+export function ReadingRow({ bare = false, children }: { bare?: boolean; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 gap-1 wrap-anywhere">
-      <span className="text-xs text-fg-muted">{name}</span>
-      <strong className="text-lg font-medium tracking-tight tabular-nums">{value ?? "—"}</strong>
+    <dl
+      className={"grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-x-4 gap-y-3 px-4 py-3 empty:hidden" +
+        (bare ? "" : " rounded-xl border border-hairline bg-panel/40")}
+    >
+      {children}
+    </dl>
+  )
+}
+
+const tones = { danger: "text-danger-fg", warning: "text-warning-fg", plain: "" } as const
+
+/**
+ * One labelled value. `null` shows as a dash. A `tone` colours a count that asks for attention, never a zero.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function MetricReading({ name, value, tone = "plain", note, title }: {
+  name: string
+  value: ReactNode
+  tone?: keyof typeof tones
+  note?: string | undefined
+  title?: string | undefined
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-0.5 wrap-anywhere" title={title}>
+      <dt className="text-xs text-fg-muted">{name}</dt>
+      <dd className={"text-lg leading-7 font-medium tracking-tight tabular-nums " + tones[tone]}>
+        {value ?? "—"}
+        {note && (
+          <small className="block text-[11px] leading-4 font-normal tracking-normal text-fg-muted">{note}</small>
+        )}
+      </dd>
     </div>
   )
 }
@@ -52,40 +83,28 @@ export function MetricCounters({ readings, sampled = false, truncated = false, u
   const format = useFormat()
   if (!readings.length && !unavailable.length) return null
 
-  return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-x-4 gap-y-3 rounded-xl border border-hairline bg-panel/40 px-4 py-3">
-      {readings.map((row) => {
-        const label = sampled ? row.name : metricLabel(row.name)
-        const value = row.value === null
-          ? null
-          : row.unit === "ms"
-          ? display("durationMs", row.value, format)
-          : sampled
-          ? display("", row.value, format)
-          : measurement(row.name, row.value, format)
+  const text = ({ name, unit, value }: Reading) => {
+    if (value === null) return null
+    if (unit === "ms") return display("durationMs", value, format)
 
-        return (
-          <div key={row.name + (row.operation ?? "")} className="min-w-0" title={row.operation}>
-            {row.freshness === "unavailable"
-              ? (
-                <>
-                  <p className="mb-1 text-xs text-fg-muted">{label}</p>
-                  <NotReported />
-                </>
-              )
-              : <MetricReading name={label} value={value} />}
-            {sampled && truncated && row.unit !== "ms" && row.freshness !== "unavailable" && (
-              <small className="text-fg-muted">From the newest records</small>
-            )}
-          </div>
-        )
-      })}
-      {unavailable.map((name) => (
-        <div key={name} className="min-w-0">
-          <p className="mb-1 text-xs text-fg-muted">{name}</p>
-          <StatusValue name="Unavailable" />
-        </div>
+    return sampled ? display("", value, format) : measurement(name, value, format)
+  }
+
+  return (
+    <ReadingRow>
+      {readings.map((row) => (
+        <MetricReading
+          key={row.name + (row.operation ?? "")}
+          name={sampled ? row.name : metricLabel(row.name)}
+          title={row.operation}
+          tone={row.name === "server_errors" && row.value ? "danger" : "plain"}
+          value={row.freshness === "unavailable" ? <NotReported /> : text(row)}
+          note={sampled && truncated && row.unit !== "ms" && row.freshness !== "unavailable"
+            ? "From the newest records"
+            : undefined}
+        />
       ))}
-    </div>
+      {unavailable.map((name) => <MetricReading key={name} name={name} value={<StatusValue name="Unavailable" />} />)}
+    </ReadingRow>
   )
 }

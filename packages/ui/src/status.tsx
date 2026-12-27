@@ -22,6 +22,7 @@ const states = {
   warning: ["yellow", "paused", "warning", "text-(--status-warning)", "M10 5.5v5m0 3.5v.1"],
   waiting: ["yellow", "paused", "waiting", "text-(--status-waiting)", "M10 5.5V10l3 2"],
   paused: ["yellow", "paused", "paused", "text-(--status-paused)", "M8 7v6m4-6v6"],
+  info: ["blue", "accent", "info", "text-(--status-info)", "M10 6v.1m0 3V14"],
   running: ["blue", "accent", "running", "text-(--status-running) motion-reduce:animate-none", ""],
   neutral: ["grey", "neutral", "neutral", "text-(--status-neutral)", "M10 6v.1m0 3V14"],
   online: ["green", "live", "success", "text-(--status-success)", ""],
@@ -104,6 +105,7 @@ const known: Readonly<Record<string, StatusKind>> = Object.fromEntries(
       ]
     ],
     ["failed", ["failed", "timed_out", "denied", "rejected", "revoked", "expired", "disconnected"]],
+    ["info", ["info"]],
     // The same grey dot as `<Status kind="offline">`: something that is off is not a failure.
     ["offline", ["offline"]],
     ["canceled", ["canceled", "cancelled"]],

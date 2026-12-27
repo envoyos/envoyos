@@ -1,13 +1,13 @@
 /**
- * Only discovered targets can receive grants. An edit uses the last observed revision.
+ * Give an app access to an account, or change what it has.
  * @stability unstable
  * @since 0.0.1
  */
 import type { Requirement } from "@envoyos/protocol/Integrations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
-import { Checkbox } from "@envoyos/ui/checkbox"
 import {
   Dialog,
   DialogBody,
@@ -18,10 +18,8 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
-import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
-import { CodeXmlIcon, GlobeIcon, SearchIcon, ServerIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
-import { Input } from "@envoyos/ui/input"
-import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Field, FieldError } from "@envoyos/ui/field"
+import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -30,204 +28,114 @@ import { useState } from "react"
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/humanize.ts"
+import { providerLabel } from "../../../lib/providers.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
-import { canUseAccounts, serviceAppsAtom } from "../atoms/apps.ts"
-import { assignBinding, discoverTargets } from "../atoms/bindings.ts"
+import { serviceAppsAtom } from "../atoms/apps.ts"
+import { assignBinding, bindingsAtom } from "../atoms/bindings.ts"
 import { operationsAtom } from "../atoms/tools.ts"
-import type { Binding } from "../model/binding.ts"
 import {
-  bindingFields,
-  bindingForm,
-  type BindingFormValues,
-  type BindingSelection,
-  listText
-} from "../model/bindingForm.ts"
+  type AccessAsk,
+  accessLabels,
+  type AccessLevel,
+  accessLevels,
+  asksFor,
+  levelOf,
+  slotOf,
+  targetName
+} from "../model/access.ts"
+import type { Binding } from "../model/binding.ts"
+import { bindingFields, bindingForm, type BindingFormValues, listText } from "../model/bindingForm.ts"
+import { type AccessField, AccessOptions } from "./AccessOptions.tsx"
 import { AccountMark } from "./AccountMark.tsx"
-import { BindingLimits } from "./BindingLimits.tsx"
+import { TargetSelect } from "./TargetSelect.tsx"
 
-function Target(
-  { account, kind, value, change }: {
-    account: string
-    kind: string
-    value: string
-    change: (id: string, allowed?: ReadonlyArray<string>) => void
-  }
-) {
-  const discover = useWrite(discoverTargets(account))
-
-  const [options, setOptions] = useState<
-    Array<{ id: string; name: string; allowedOperations?: ReadonlyArray<string> }>
-  >([])
-  const [cursor, setCursor] = useState<string | null>()
-
-  function more() {
-    void discover.submit({ kind, ...cursor && { cursor } }).then((exit) => {
-      if (Exit.isFailure(exit)) return
-
-      const rows = exit.value.targets.map(({ label, ...item }) => ({ ...item, name: label }))
-      const selected = rows.find((item) => item.id === value)
-      if (selected) change(selected.id, selected.allowedOperations)
-      setOptions((previous) => [...new Map([...previous, ...rows].map((item) => [item.id, item])).values()])
-      setCursor(exit.value.next)
-    })
-  }
-
-  return (
-    <div className="grid gap-1.5">
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <Choice
-            label="Target"
-            options={value && !options.some((item) => item.id === value) ? [value, ...options] : options}
-            value={value}
-            change={(id) => change(id, options.find((item) => item.id === id)?.allowedOperations)}
-          />
-        </div>
-        {cursor !== null && (
-          <Button
-            type="button"
-            variant="secondary"
-            className="h-8"
-            loading={discover.pending}
-            disabled={!account || !kind || discover.pending}
-            onClick={more}
-          >
-            <SearchIcon />
-            {cursor ? "More" : "Discover"}
-          </Button>
-        )}
-      </div>
-      {AsyncResult.isFailure(discover.result) && (
-        <p role="alert" className="text-danger">
-          {failureMessage(discover.result) ?? "Could not discover targets. Check account access."}
-        </p>
-      )}
-      {cursor === null && !options.length && <p className="text-fg-muted">No accessible targets found.</p>}
-    </div>
-  )
+/**
+ * An app's request for an account, from its setup link.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface AccessRequest {
+  readonly app: string
+  readonly id: string
+  readonly requirement: typeof Requirement.Type
 }
 
 /**
- * Grant an app access to one account target, or edit the grant `current`. A `request` is an app's setup ticket: it
- * fixes the app, slot and provider, and `rows` are the app's grants, so a slot keeps its revision.
+ * Choose an account, an app and whether it may change things. `current` edits a grant or turns it back on. A `request`
+ * fixes the app and answers its setup link. `account` starts with an account chosen.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function BindingDialog(
-  { current, close, request, initialAccount }: {
-    initialAccount?: string
-    request?: {
-      rows: ReadonlyArray<Binding>
-      app: string
-      id: string
-      requirement: typeof Requirement.Type
-    }
-    current?: Binding | undefined
-    close: (saved?: boolean) => void
-  }
-) {
+export function BindingDialog({ current, request, account, close }: {
+  current?: Binding | undefined
+  request?: AccessRequest
+  account?: string | undefined
+  close: (saved?: boolean) => void
+}) {
   const { notify } = useScreen()
   const apps = useAtomValue(serviceAppsAtom)
-  const refreshApps = useAtomRefresh(serviceAppsAtom)
   const accounts = useAtomValue(accountsAtom)
-  const refreshAccounts = useAtomRefresh(accountsAtom)
+  const bindings = useAtomValue(bindingsAtom)
   const catalog = useAtomValue(operationsAtom)
-  const refreshCatalog = useAtomRefresh(operationsAtom)
+  const refreshes = [
+    useAtomRefresh(serviceAppsAtom),
+    useAtomRefresh(accountsAtom),
+    useAtomRefresh(bindingsAtom),
+    useAtomRefresh(operationsAtom)
+  ]
   const write = useWrite(assignBinding)
-  const [app, setApp] = useState(request?.app ?? current?.app ?? "")
-  const [account, setAccount] = useState(initialAccount ?? current?.connection ?? "")
-  const [kind, setKind] = useState(request?.requirement.kind ?? current?.kind ?? (initialAccount ? "server" : ""))
-  const [target, setTarget] = useState(initialAccount ? "" : current?.target ?? "")
-  const [allowed, setAllowed] = useState<ReadonlyArray<string> | undefined>(
-    initialAccount ? undefined : current?.allowedOperations
-  )
-  const [operations, setOperations] = useState<ReadonlyArray<string>>(
-    initialAccount ? [] : current?.operations ?? []
-  )
-  // Selections live outside the form, so their errors show once the owner tries to save.
-  const [attempted, attempt] = useState(false)
+  // What the chosen target permits, once the owner picks one in this dialog.
+  const [allowed, setAllowed] = useState<ReadonlyArray<string>>()
 
-  const choices = AsyncResult.isSuccess(apps) ? apps.value.filter(canUseAccounts) : []
-  const active = AsyncResult.isSuccess(accounts)
-    ? accounts.value.filter((item) =>
-      item.state === "active" && (!request || item.provider === request.requirement.provider)
-    )
-    : []
-  const chosen = active.find((item) => item.id === account)
-  const provider = chosen?.provider
-  // The environment is the deployment's, which every account row carries.
-  const stage = current?.environment ?? chosen?.environment ?? active[0]?.environment
-  const available = AsyncResult.isSuccess(catalog) ? catalog.value.filter((item) => item.provider === provider) : []
-  const kinds = [...new Set(available.map((item) => item.target))]
-  const needed = request?.requirement
-  const matching = available.filter((item) =>
-    item.target === kind &&
-    (!needed || needed.operations.includes(item.name) || needed.optionalOperations?.includes(item.name))
+  const loaded = AsyncResult.all([apps, accounts, bindings, catalog])
+  const failed = AsyncResult.isFailure(loaded)
+  const [appRows, accountRows, grants, operations] = AsyncResult.isSuccess(loaded)
+    ? loaded.value
+    : [[], [], [], []] as const
+  const usable = accountRows.filter((item) =>
+    item.state === "active" && (!request || item.provider === request.requirement.provider)
   )
-  const insufficient = needed?.operations.some((name) => allowed && !allowed.includes(name))
-  const grantable = allowed ? matching.filter((item) => allowed.includes(item.name)) : matching
-  const sources: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown>> = [apps, accounts, catalog]
-  const pending = sources.some((source) => AsyncResult.isInitial(source))
-  const unavailable = sources.some((source) => AsyncResult.isFailure(source))
-  const blocked = unavailable ?
-    "Couldn’t load apps, accounts or operations. Try again."
-    : pending ?
-    undefined
-    : !choices.length ?
-    "Activate an app with permission to use connected accounts."
-    : !active.length ?
-    "Connect an account before granting access."
-    : app && !choices.some((item) => item.id === app) ?
-    "This app no longer has permission to use connected accounts."
-    : account && !provider ?
-    "This account is no longer active. Choose another account."
-    : provider && !available.length ?
-    "This account has no available operations."
-    : undefined
   const policy = current?.policy
-  const destinations = operations.some((name) =>
-    ["google.gmail.messages.send", "google.gmail.drafts.create", "resend.emails.send"].includes(name)
-  )
-
-  function selection(slot: string): BindingSelection | undefined {
-    if (!stage) return undefined
-
-    const prior = request?.rows.find((row) => row.slot === slot && row.environment === stage) ?? current
-
-    return {
-      app,
-      environment: stage,
-      connection: account,
-      kind,
-      target,
-      operations,
-      setup: request?.id,
-      revision: prior?.revision
-    }
+  const defaultValues: BindingFormValues = {
+    connection: account ?? current?.connection ?? "",
+    app: request?.app ?? current?.app ?? "",
+    slot: request?.requirement.slot ?? current?.slot ?? "",
+    kind: request?.requirement.kind ?? current?.kind ?? "",
+    target: current?.target ?? "",
+    operations: current?.operations.length ? current.operations : request?.requirement.operations ?? [],
+    daily: policy?.dailyCalls ?? null,
+    inputFields: listText(policy?.inputFields),
+    outputFields: listText(policy?.outputFields),
+    destinations: listText(policy?.destinations),
+    expiresAt: policy?.expiresAt === undefined ? "" : String(policy.expiresAt)
   }
 
-  // A setup ticket fixes the slot; a slot that takes several accounts gets one per account.
-  const slotOf = (typed: string) => needed ? needed.slot + (needed.multiple ? "." + account : "") : typed
+  const asksOf = (connection: string, kind = "") => {
+    const provider = accountRows.find((item) => item.id === connection)?.provider
+    return provider ? asksFor(appRows, provider, operations, kind) : []
+  }
+  const askOfValues = (values: BindingFormValues) =>
+    asksOf(values.connection, values.kind).find((ask) =>
+      ask.app.id === values.app &&
+      (!ask.fixed || ask.slot === values.slot || slotOf(ask, values.connection) === values.slot)
+    )
+
   const form = useForm({
-    defaultValues: {
-      slot: needed?.slot ?? current?.slot ?? "",
-      daily: policy?.dailyCalls === undefined ? "" : String(policy.dailyCalls),
-      inputFields: listText(policy?.inputFields),
-      outputFields: listText(policy?.outputFields),
-      destinations: listText(policy?.destinations),
-      expiresAt: policy?.expiresAt === undefined ? "" : String(policy.expiresAt)
-    } satisfies BindingFormValues,
+    defaultValues,
     validators: { onChange: Schema.toStandardSchemaV1(bindingFields(Date.now())) },
     onSubmit: ({ value }) => {
-      const values = { ...value, slot: slotOf(value.slot) }
-      const chosen = selection(values.slot)
-      if (write.pending || pending || blocked || !chosen || !app || !target || !operations.length) return
+      const ask = askOfValues(value)
+      const environment = accountRows.find((item) => item.id === value.connection)?.environment
+      if (!ask || !environment || write.pending) return
 
-      return write.submit(Schema.decodeSync(bindingForm(chosen, Date.now()))(values)).then((exit) => {
+      const slot = ask.fixed ? slotOf(ask, value.connection) : value.slot
+      const prior = grants.find((row) => row.app === value.app && row.slot === slot)
+      const context = { environment, setup: request?.id, revision: prior?.revision }
+
+      return write.submit(Schema.decodeSync(bindingForm(context, Date.now()))({ ...value, slot })).then((exit) => {
         if (Exit.isFailure(exit)) return
 
         notify("Access saved")
@@ -236,6 +144,37 @@ export function BindingDialog(
     }
   })
 
+  const field: AccessField = (name, render) => (
+    <form.Field name={name}>
+      {(item) =>
+        render({
+          value: item.state.value as never,
+          error: fieldError(item.state.meta),
+          change: (value) => item.handleChange(value as never),
+          blur: item.handleBlur
+        })}
+    </form.Field>
+  )
+
+  function chooseAsk(ask: AccessAsk | undefined) {
+    const levels = ask ? accessLevels(ask, operations) : {}
+    // A field the dialog fills by itself must not show its error before the owner tries to save.
+    const quiet = { dontUpdateMeta: true }
+    setAllowed(undefined)
+    form.setFieldValue("app", ask?.app.id ?? (current || request ? form.state.values.app : ""), quiet)
+    form.setFieldValue("slot", ask?.slot ?? form.state.values.slot, quiet)
+    form.setFieldValue("kind", ask?.kind ?? "", quiet)
+    form.setFieldValue("target", "", quiet)
+    form.setFieldValue("operations", levels.read ?? levels.change ?? [], quiet)
+  }
+
+  function chooseAccount(connection: string) {
+    const asks = asksOf(connection)
+    const kept = asks.find((ask) => ask.app.id === form.state.values.app)
+    form.setFieldValue("connection", connection)
+    chooseAsk(kept ?? (asks.length === 1 ? asks[0] : undefined))
+  }
+
   return (
     <Dialog
       open
@@ -243,220 +182,179 @@ export function BindingDialog(
         if (!open && !write.pending) close()
       }}
     >
-      <DialogContent className="sm:w-[580px]" showClose={!write.pending}>
+      <DialogContent className="sm:w-[480px]" showClose={!write.pending}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ShieldCheckIcon size={17} className="text-icon" />
-            {current ? "Edit app access" : "Grant app access"}
+          <DialogTitle>
+            {current?.active ? "Change access" : current ? "Turn access back on" : "Give an app access"}
           </DialogTitle>
-          <DialogDescription>
-            {needed?.purpose ?? "Allow only the operations this app needs. Direct network access is separate."}
-          </DialogDescription>
+          {request && <DialogDescription>{request.requirement.purpose}</DialogDescription>}
         </DialogHeader>
         <form
           noValidate
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
-            attempt(true)
             void form.handleSubmit()
           }}
         >
-          <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
-            {blocked && (
-              <div
-                role={unavailable ? "alert" : "status"}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-field p-3 text-xs"
-              >
-                {blocked}
-                {unavailable && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      if (AsyncResult.isFailure(apps)) refreshApps()
-                      if (AsyncResult.isFailure(accounts)) refreshAccounts()
-                      if (AsyncResult.isFailure(catalog)) refreshCatalog()
-                    }}
-                  >
-                    Retry
-                  </Button>
-                )}
-              </div>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Choice
-                label="Application"
-                loading={AsyncResult.isInitial(apps)}
-                options={choices.map((item) => ({ ...item, icon: <AppMark app={item.slug} /> }))}
-                value={app}
-                change={setApp}
-                disabled={!!current || !!request}
-                error={attempted && !app ? "Choose an application." : undefined}
-              />
-              <Choice
-                label="Account"
-                loading={AsyncResult.isInitial(accounts)}
-                options={active.map((item) => ({
-                  id: item.id,
-                  name: item.label,
-                  icon: <AccountMark provider={item.provider} />
-                }))}
-                value={account}
-                error={attempted && !account ? "Choose an account." : undefined}
-                change={(id) => {
-                  setAccount(id)
-                  setKind(needed?.kind ?? "")
-                  setTarget("")
-                  setAllowed(undefined)
-                  setOperations([])
-                }}
-              />
-              <div className="grid gap-1.5">
-                <span>Environment</span>
-                <span className="flex h-8 items-center gap-2 text-fg-muted">
-                  {stage === "production"
-                    ? <GlobeIcon size={16} />
-                    : stage === "development"
-                    ? <CodeXmlIcon size={16} />
-                    : <ServerIcon size={16} />}
-                  {stage ? humanize(stage) : "Loading…"}
-                </span>
-              </div>
-              <form.Field name="slot">
-                {(field) => (
-                  <Field invalid={!!fieldError(field.state.meta)}>
-                    <FieldLabel>Slot</FieldLabel>
-                    <Input
-                      placeholder="e.g. research"
-                      value={field.state.value}
-                      readOnly={!!current || !!request}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.currentTarget.value)}
-                    />
-                    {fieldError(field.state.meta) && (
-                      <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
-                    )}
-                  </Field>
-                )}
-              </form.Field>
-            </div>
-            {account && (
-              <div className="grid gap-3 border-t border-hairline pt-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-                <Choice
-                  label="Target type"
-                  loading={AsyncResult.isInitial(catalog) || AsyncResult.isInitial(accounts)}
-                  options={kinds}
-                  disabled={!!needed}
-                  value={kind}
-                  change={(value) => {
-                    setKind(value)
-                    setTarget("")
-                    setAllowed(undefined)
-                    setOperations([])
-                  }}
-                />
-                <Target
-                  key={JSON.stringify([account, kind])}
-                  account={account}
-                  kind={kind}
-                  value={target}
-                  change={(id, names) => {
-                    setTarget(id)
-                    setAllowed(names)
-                    if (id !== target) setOperations([...(needed?.operations ?? [])])
-                    else if (names) setOperations((previous) => previous.filter((name) => names.includes(name)))
-                  }}
-                />
-                {attempted && !target && (
-                  <p role="alert" className="text-xs font-medium text-danger-fg sm:col-span-2">Choose a target.</p>
-                )}
-              </div>
-            )}
-            {target && (
-              <fieldset className="grid min-w-0 gap-1 rounded-lg border border-hairline p-2">
-                <legend className="px-1.5 text-xs font-medium text-fg-muted">Operations</legend>
-                {provider === "google" && grantable.length < matching.length &&
-                  (
-                    <p className="text-xs text-fg-muted">
-                      {kind === "file"
-                        ? "Google limits edits to files this app opened or created. To refresh permissions, choose Discover, then More until you see the file."
-                        : "Google account permissions limit the operations available for this target."}
-                    </p>
-                  )}
-                {pending && !grantable.length && (
-                  <div role="status" className="grid gap-2">
-                    <span className="sr-only">Loading operations</span>
-                    {operations.map((operation) => <SkeletonBox key={operation} width="75%" height={16} />)}
-                  </div>
-                )}
-                {attempted && !operations.length && (
-                  <p role="alert" className="px-1.5 text-xs font-medium text-danger-fg">
-                    Choose at least one operation.
-                  </p>
-                )}
-                {grantable.map((item) => {
-                  const name = item.name
+          <form.Subscribe selector={(state) => state.values}>
+            {(values) => {
+              const ask = askOfValues(values)
+              const asks = asksOf(values.connection)
+              const chosen = accountRows.find((item) => item.id === values.connection)
+              const levels = ask ? accessLevels(ask, operations, allowed) : {}
+              const level = levelOf(levels, values.operations)
+              const short = ask?.required.some((name) => allowed && !allowed.includes(name))
+              const twice = (id: string) => asks.filter((item) => item.app.id === id).length > 1
 
-                  return (
-                    <label
-                      key={name}
-                      className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-xs hover:bg-hover"
+              return (
+                <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
+                  {failed && (
+                    <Alert
+                      tone="danger"
+                      announce
+                      action={
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            for (const refresh of refreshes) refresh()
+                          }}
+                        >
+                          Try again
+                        </Button>
+                      }
                     >
-                      <Checkbox
-                        disabled={!!needed?.operations.includes(name)}
-                        checked={operations.includes(name)}
-                        onCheckedChange={(checked) =>
-                          setOperations(checked ? [...operations, name] : operations.filter((value) => value !== name))}
+                      Couldn’t load your apps and accounts.
+                    </Alert>
+                  )}
+                  <form.Field name="connection">
+                    {(field) => (
+                      <Choice
+                        label="Account"
+                        loading={!failed && !AsyncResult.isSuccess(loaded)}
+                        options={usable.map((item) => ({
+                          id: item.id,
+                          name: item.label,
+                          icon: <AccountMark provider={item.provider} />
+                        }))}
+                        value={values.connection}
+                        error={fieldError(field.state.meta) ??
+                          (AsyncResult.isSuccess(loaded) && !usable.length ? "Connect an account first." : undefined)}
+                        change={chooseAccount}
                       />
-                      <span className="flex-1 wrap-anywhere">{item.description || name}</span>
-                      <span className="text-fg-muted">
-                        {item.approval ? "Approval required" : humanize(item.risk)}
-                      </span>
-                    </label>
-                  )
-                })}
-              </fieldset>
-            )}
-            {insufficient && (
-              <p role="alert" className="text-danger">Reconnect this account to grant the required operations.</p>
-            )}
-            <form.Field name="expiresAt">
-              {(expiry) => (
-                <BindingLimits
-                  policy={policy}
-                  destinations={destinations}
-                  onExpiry={(value) => expiry.handleChange(value)}
-                  expiryError={fieldError(expiry.state.meta)}
-                  field={(name, render) => (
-                    <form.Field name={name}>
-                      {(field) =>
-                        render({
-                          value: field.state.value,
-                          error: fieldError(field.state.meta),
-                          change: field.handleChange,
-                          blur: field.handleBlur
-                        })}
+                    )}
+                  </form.Field>
+                  {chosen && (
+                    <form.Field name="app">
+                      {(field) => (
+                        <Choice
+                          label="App"
+                          disabled={!!current || !!request}
+                          options={asks.map((item) => ({
+                            id: item.id,
+                            name: item.app.name + (twice(item.app.id) ? ", " + item.slot : ""),
+                            icon: <AppMark app={item.app.slug} />
+                          }))}
+                          value={ask?.id ?? ""}
+                          error={fieldError(field.state.meta) ?? (!asks.length
+                            ? "None of your apps can use " + providerLabel("account", chosen.provider) + " yet."
+                            : (current || request) && !ask
+                            ? "This app no longer asks for this account."
+                            : undefined)}
+                          change={(id) => chooseAsk(asks.find((item) => item.id === id))}
+                        />
+                      )}
                     </form.Field>
                   )}
-                />
-              )}
-            </form.Field>
-            {write.result._tag === "Failure" && (
-              <p role="alert" className="text-danger">
-                {failureMessage(write.result) ??
-                  "Check the selected account and target. Refresh if this grant changed."}
-              </p>
-            )}
-          </DialogBody>
+                  {ask && (
+                    <>
+                      <form.Field name="target">
+                        {(field) => (
+                          <Field className="grid min-w-0 gap-1.5" invalid={!!fieldError(field.state.meta)}>
+                            {ask.kind !== "account" && <span>{targetName(ask.kind)}</span>}
+                            <TargetSelect
+                              key={values.connection + ask.kind}
+                              account={values.connection}
+                              kind={ask.kind}
+                              value={values.target}
+                              current={current?.targetLabel ?? undefined}
+                              invalid={!!fieldError(field.state.meta)}
+                              settle={(target) => {
+                                if (!field.state.value) field.handleChange(target.id)
+                                setAllowed(target.allowedOperations)
+                              }}
+                              change={(target) => {
+                                const next = accessLevels(ask, operations, target.allowedOperations)
+                                field.handleChange(target.id)
+                                setAllowed(target.allowedOperations)
+                                form.setFieldValue(
+                                  "operations",
+                                  (level && next[level]) ?? next.read ?? next.change ?? []
+                                )
+                              }}
+                            />
+                            {fieldError(field.state.meta) && (
+                              <FieldError role="alert">
+                                {"Choose a " + targetName(ask.kind).toLowerCase() + "."}
+                              </FieldError>
+                            )}
+                          </Field>
+                        )}
+                      </form.Field>
+                      <form.Field name="operations">
+                        {(field) => (
+                          <div className="grid gap-1.5">
+                            <span id="access-level">What it can do</span>
+                            <SegmentedControl
+                              block
+                              aria-labelledby="access-level"
+                              value={level ?? ""}
+                              onValueChange={(next) =>
+                                field.handleChange(levels[next as AccessLevel] ?? field.state.value)}
+                            >
+                              {(["read", "change"] as const).map((name) => (
+                                <SegmentedControlItem key={name} value={name} disabled={!levels[name]}>
+                                  {accessLabels[name]}
+                                </SegmentedControlItem>
+                              ))}
+                            </SegmentedControl>
+                            {fieldError(field.state.meta) && (
+                              <p role="alert" className="text-xs font-medium text-danger-fg">
+                                {fieldError(field.state.meta)}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </form.Field>
+                      {short && (
+                        <Alert tone="warning" announce>
+                          This sign-in doesn’t allow everything the app needs. Reconnect the account and allow it.
+                        </Alert>
+                      )}
+                      <AccessOptions
+                        ask={ask}
+                        allowed={allowed}
+                        operations={operations}
+                        policy={policy}
+                        values={values}
+                        locked={!!current || !!request}
+                        changeKind={(kind) =>
+                          chooseAsk(asksOf(values.connection, kind).find((item) => item.id === ask.id))}
+                        field={field}
+                      />
+                    </>
+                  )}
+                  {write.message() && <p role="alert" className="text-danger-fg">{write.message()}</p>}
+                </DialogBody>
+              )
+            }}
+          </form.Subscribe>
           <DialogFooter>
-            <DialogClose disabled={write.pending}>Cancel</DialogClose>
-            <Button
-              type="submit"
-              loading={write.pending}
-              disabled={insufficient || write.pending || !stage || pending || !!blocked}
-            >
-              Save access
+            <DialogClose size="md" disabled={write.pending}>Cancel</DialogClose>
+            <Button type="submit" loading={write.pending} disabled={write.pending || !AsyncResult.isSuccess(loaded)}>
+              {current?.active ? "Save" : current ? "Turn on" : "Give access"}
             </Button>
           </DialogFooter>
         </form>

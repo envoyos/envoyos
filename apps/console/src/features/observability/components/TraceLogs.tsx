@@ -1,5 +1,5 @@
 /**
- * The logs of the selected span.
+ * The logs of the selected step.
  * @stability unstable
  * @since 0.0.1
  */
@@ -74,9 +74,9 @@ export function TraceLogs({ current }: { current: Signal }) {
       {(logs) => (
         <div className="grid gap-2 text-xs">
           <a className="inline-flex items-center gap-1 font-medium text-accent hover:underline" href={link()}>
-            All logs in trace ({loaded?.truncated ? "newest " : ""}
+            All logs of this trace ({loaded?.truncated ? "newest " : ""}
             {loaded?.rows.length ?? logs.length})
-            <ChevronRightIcon size={13} />
+            <ChevronRightIcon size={14} />
           </a>
           {logs.length
             ? logs.map((row) => (
@@ -92,7 +92,7 @@ export function TraceLogs({ current }: { current: Signal }) {
                 {row.operation}
               </a>
             ))
-            : <span className="text-fg-muted">No logs for this span in the selected time range.</span>}
+            : <span className="text-fg-muted">No logs for this step in this time range.</span>}
         </div>
       )}
     </Skeleton>

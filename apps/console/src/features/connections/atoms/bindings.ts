@@ -5,9 +5,9 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { Bind, SetupRequest, TargetPage as TargetPageRequest } from "@envoyos/protocol/Integrations"
+import type { Bind, SetupRequest } from "@envoyos/protocol/Integrations"
 import { BindingId } from "@envoyos/sdk/Identifiers"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
@@ -28,22 +28,28 @@ export const bindingsAtom = Atom.mapResult(
 )
 
 /**
- * Read one page of the targets an account can reach. Keyed by account, so two open pickers never share a page.
+ * The pages of targets an account can reach for one kind, such as its repositories. Writing the atom reads the next
+ * page. The server accepts a grant only for a target it listed since the account last signed in, so a picker that
+ * opens again reads again.
  * @stability unstable
- * @category writes
+ * @category queries
  * @since 0.0.1
  */
-export const discoverTargets = Atom.family((account: string) =>
-  EnvoyosApiClient.runtime.fn<typeof TargetPageRequest.Type>()(
-    Effect.fnUntraced(function*(payload) {
-      const client = yield* EnvoyosApiClient
-      const page: TargetPage = yield* client.integrations.targets({ params: { id: account }, payload }).pipe(
-        endpointWrite([])
-      )
+export const targetsAtom = Atom.family((account: string) =>
+  Atom.family((kind: string) =>
+    EnvoyosApiClient.runtime.pull(
+      Stream.paginate(undefined as string | undefined, (cursor) =>
+        Effect.gen(function*() {
+          const client = yield* EnvoyosApiClient
+          const page: TargetPage = yield* client.integrations.targets({
+            params: { id: account },
+            payload: { kind, ...cursor !== undefined && { cursor } }
+          })
 
-      return page
-    })
-  ).pipe(Atom.setIdleTTL(0))
+          return [[page], Option.fromNullOr(page.next)] as const
+        }))
+    ).pipe(Atom.setIdleTTL(0))
+  )
 )
 
 /**
@@ -62,6 +68,47 @@ export const assignBinding = EnvoyosApiClient.runtime.fn<typeof Bind.Type>()(
     )
   })
 ).pipe(Atom.setIdleTTL(0))
+
+/**
+ * What {@link switchOn} grants. `prefer` is the target to use when the account still reaches it. `operations` picks
+ * from what a target allows.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface SwitchOn {
+  readonly grant: Omit<typeof Bind.Type, "target" | "operations">
+  readonly prefer?: string | undefined
+  readonly operations: (allowed: ReadonlyArray<string> | undefined) => ReadonlyArray<string>
+}
+
+/**
+ * Grant access without asking which target, when only one fits. Succeeds with `false` when the owner must choose.
+ * Keyed by account and slot, so each switch has its own state.
+ * @stability unstable
+ * @category writes
+ * @since 0.0.1
+ */
+export const switchOn = Atom.family((_key: string) =>
+  EnvoyosApiClient.runtime.fn<SwitchOn>()(
+    Effect.fnUntraced(function*({ grant, prefer, operations }) {
+      const client = yield* EnvoyosApiClient
+      const page: TargetPage = yield* client.integrations.targets({
+        params: { id: grant.connection },
+        payload: { kind: grant.kind }
+      }).pipe(endpointWrite([]))
+      const target = page.targets.find((item) => item.id === prefer) ??
+        (page.targets.length === 1 && page.next === null ? page.targets[0] : undefined)
+      if (!target) return false
+
+      yield* client.integrations.assign({
+        payload: { ...grant, target: target.id, operations: operations(target.allowedOperations) }
+      }).pipe(endpointWrite(queryKeys.bindings.list))
+
+      return true
+    })
+  ).pipe(Atom.setIdleTTL(0))
+)
 
 /**
  * Revoke one binding at the revision the owner reviewed.

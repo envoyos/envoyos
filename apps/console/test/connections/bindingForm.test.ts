@@ -4,22 +4,25 @@
 import { assert, it } from "@effect/vitest"
 import { Schema } from "effect"
 
-import { bindingForm } from "../../src/features/connections/model/bindingForm.ts"
+import { bindingForm, type BindingFormValues } from "../../src/features/connections/model/bindingForm.ts"
 
-const selection = {
-  app: "notes",
-  environment: "production" as const,
+const values: BindingFormValues = {
   connection: "0b0f6b52-8d1f-4a8e-9c1e-2d6f1b7a9c30",
+  app: "notes",
+  slot: "mail",
   kind: "mailbox",
   target: "inbox",
-  operations: ["resend.emails.send"]
+  operations: ["resend.emails.send"],
+  daily: null,
+  inputFields: "",
+  outputFields: "",
+  destinations: "",
+  expiresAt: ""
 }
 
-const values = { slot: "mail", daily: "", inputFields: "", outputFields: "", destinations: "", expiresAt: "" }
+const form = bindingForm({ environment: "production" }, 1_000)
 
-const form = bindingForm(selection, 1_000)
-
-const issues = (input: typeof values) => {
+const issues = (input: BindingFormValues) => {
   const result = Schema.toStandardSchemaV1(form)["~standard"].validate(input)
   if (result instanceof Promise || !result.issues) return []
 

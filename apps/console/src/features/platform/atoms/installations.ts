@@ -39,8 +39,13 @@ export const changeInstallation = Atom.family((id: InstallationId) =>
     Effect.fnUntraced(function*(payload) {
       const client = yield* EnvoyosApiClient
 
+      // The host report repeats each app's status and revision, so it refetches with the app.
       return yield* client.installations.change({ params: { id }, payload }).pipe(
-        endpointWrite([...queryKeys.platform.changed(id), ...queryKeys.platform.list])
+        endpointWrite([
+          ...queryKeys.platform.changed(id),
+          ...queryKeys.platform.list,
+          ...queryKeys.host.invalidate
+        ])
       )
     })
   ).pipe(Atom.setIdleTTL(0))

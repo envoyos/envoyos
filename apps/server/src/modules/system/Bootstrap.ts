@@ -13,6 +13,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import { recordUse } from "@envoyos/identity/SessionActivity"
 import { appCookie } from "@envoyos/identity/Sessions"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
@@ -133,6 +134,8 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
   return yield* transact(
     apps,
     Effect.gen(function*() {
+      yield* recordUse(request.cookies[appCookie("system")], request.headers["user-agent"] ?? "")
+
       const launch = {
         version: 1 as const,
         actor,

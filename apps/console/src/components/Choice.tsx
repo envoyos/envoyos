@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Field, FieldError } from "@envoyos/ui/field"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import type { ReactNode } from "react"
@@ -71,7 +71,7 @@ export function Choice(
 
   return (
     <Field className="grid min-w-0 gap-1.5" invalid={!!error}>
-      <span>{label}</span>
+      <FieldLabel>{label}</FieldLabel>
       {select}
       {error && <FieldError role="alert">{error}</FieldError>}
     </Field>

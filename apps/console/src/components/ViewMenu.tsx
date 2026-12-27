@@ -33,7 +33,7 @@ function useFilterText() {
   return useCallback((field: FilterField, value: string) => {
     const { label } = field
     if (statusFields.includes(label)) return statusLabel(value)
-    if (label === "Application") return apps.get(value)?.name ?? appName(value)
+    if (label === "App") return apps.get(value)?.name ?? appName(value)
     if (label === "Provider") return providerLabel(providerKind(field), value)
 
     return categoryFields.includes(label) ? humanize(value) : value
@@ -64,7 +64,7 @@ export function FilterValue({ field, value }: { field: FilterField; value: strin
   const text = useFilterText()
   if (!value) return null
   if (statusFields.includes(field.label)) return <StatusValue name={value} />
-  if (field.label === "Application") return <AppLabel app={value} />
+  if (field.label === "App") return <AppLabel app={value} />
   if (field.label === "Provider") {
     return (
       <>

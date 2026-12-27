@@ -24,7 +24,7 @@ declare module "@tanstack/react-router" {
     page?: Page
     /** The route shows one record, named by the URL's record ID. */
     detailPage?: boolean
-    /** A detail route's header shows the record ID itself, for records without a name such as a trace. */
+    /** A detail route's header shows its title after the page name, and a pin of it keeps the record ID. */
     recordHeading?: boolean
     /** A detail route's document title, in place of the page name. */
     title?: string

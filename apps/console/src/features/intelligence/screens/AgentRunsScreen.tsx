@@ -1,5 +1,5 @@
 /**
- * Agent runs, newest first, with the open run beside the list.
+ * What the agents did, newest first, and the page of one run.
  * @stability unstable
  * @since 0.0.1
  */
@@ -10,41 +10,42 @@ import { AsyncResult } from "effect/reactivity"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { humanize } from "../../../lib/humanize.ts"
 import { agentRunsAtom, agentsAtom } from "../atoms/agents.ts"
 import { IntelligenceSkeleton } from "../components/IntelligenceSkeleton.tsx"
-import { RunActions } from "../components/StopRun.tsx"
-import { agentRunList, agentRunRecord } from "../model/listings.ts"
+import { isActive, RunActions, StopRun } from "../components/StopRun.tsx"
+import { agentRunList, agentRunRecord, type AgentRunRow } from "../model/agentListings.tsx"
 
 /**
- * List agent runs. Each row names its agent once the agent list loads and shows the agent ID until then.
+ * List agent runs. A run of an agent that was removed is called "Removed agent".
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function AgentRunsScreen() {
   const { runId } = useParams({ strict: false })
-  const agents = Option.getOrElse(AsyncResult.value(useAtomValue(agentsAtom)), () => [])
-  const names = new Map(agents.map((agent) => [agent.id, agent.name]))
+  const agents = useAtomValue(agentsAtom)
+
+  const loaded = Option.getOrUndefined(AsyncResult.value(agents))
+  const names = new Map(loaded?.map((agent) => [agent.id, humanize(agent.name)]))
 
   return (
     <QueryState atom={agentRunsAtom} name="agent runs" pending={<IntelligenceSkeleton />}>
       {(runs) => {
-        const rows = runs.map((run) => ({ ...run, name: names.get(run.agent) ?? run.agent }))
-        const byId = new Map(rows.map((row) => [String(row.id), row]))
+        const rows = runs.map((run): AgentRunRow => ({
+          ...run,
+          name: names.get(run.agent) ?? (loaded ? "Removed agent" : "Agent"),
+          ...!isActive(run) && { durationMs: run.updated - run.created }
+        }))
+        const selected = rows.find(({ id }) => id === runId)
 
         return (
           <ResourceList
-            listing={{
-              ...agentRunList,
-              actions: (row) => {
-                const run = byId.get(String(row.id))
-
-                return run && <RunActions run={run} label={run.name} />
-              }
-            }}
+            listing={{ ...agentRunList, actions: (row) => <RunActions run={row} label={row.name} /> }}
             record={agentRunRecord}
+            controls={selected && <StopRun run={selected} />}
             rows={rows}
-            selected={rows.find(({ id }) => id === runId)}
+            selected={selected}
           />
         )
       }}

@@ -1,5 +1,5 @@
 /**
- * The Models page: model access and token limits.
+ * The Models page: the smart and fast models, and every other one.
  * @stability unstable
  * @since 0.0.1
  */

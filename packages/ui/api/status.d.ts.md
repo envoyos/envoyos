@@ -46,6 +46,7 @@ declare const states: {
     readonly warning: readonly ["yellow", "paused", "warning", "text-(--status-warning)", "M10 5.5v5m0 3.5v.1"];
     readonly waiting: readonly ["yellow", "paused", "waiting", "text-(--status-waiting)", "M10 5.5V10l3 2"];
     readonly paused: readonly ["yellow", "paused", "paused", "text-(--status-paused)", "M8 7v6m4-6v6"];
+    readonly info: readonly ["blue", "accent", "info", "text-(--status-info)", "M10 6v.1m0 3V14"];
     readonly running: readonly ["blue", "accent", "running", "text-(--status-running) motion-reduce:animate-none", ""];
     readonly neutral: readonly ["grey", "neutral", "neutral", "text-(--status-neutral)", "M10 6v.1m0 3V14"];
     readonly online: readonly ["green", "live", "success", "text-(--status-success)", ""];

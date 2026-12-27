@@ -13,13 +13,16 @@ import { traceAtom, tracesAtom } from "../atoms/traces.ts"
 import { ObservabilitySkeleton } from "../components/ObservabilitySkeleton.tsx"
 import { SignalChart } from "../components/SignalChart.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
+import { TraceHeader } from "../components/TraceHeader.tsx"
 import { Waterfall } from "../components/Waterfall.tsx"
-import { traceList, traceSearchList } from "../model/listings.ts"
+import { WaterfallControls } from "../components/WaterfallControls.tsx"
+import { useWaterfallView } from "../hooks/useWaterfallView.ts"
+import { stepList, traceSearchList } from "../model/listings.ts"
 import { type Signals, visibleRows } from "../model/signal.ts"
 
 /**
- * The trace search, or the waterfall of the trace in the URL. Search filters the waterfall; timing always uses the
- * full span set.
+ * The trace search, or the trace in the URL: what it was, then its steps. Search filters the steps. Timing always
+ * uses all of them.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -32,11 +35,7 @@ export function TracesScreen() {
   if (traceId) {
     return (
       <QueryState atom={traceAtom(traceId)(view.since)} name="trace" pending={<ObservabilitySkeleton />}>
-        {(trace) => (
-          <Collection listing={traceList} rows={trace.rows} spans>
-            {(visible) => <Waterfall trace={trace} visible={visibleRows(trace.rows, visible)} />}
-          </Collection>
-        )}
+        {(trace) => <Trace key={traceId} trace={trace} />}
       </QueryState>
     )
   }
@@ -45,6 +44,24 @@ export function TracesScreen() {
     <QueryState atom={tracesAtom(view)} name="traces" pending={<ObservabilitySkeleton />}>
       {(traces) => <TraceList key={[view.since, view.app, view.mode].join("|")} traces={traces} />}
     </QueryState>
+  )
+}
+
+function Trace({ trace }: { trace: Signals }) {
+  const view = useWaterfallView()
+
+  return (
+    <>
+      <TraceHeader rows={trace.rows} />
+      <Collection
+        listing={stepList}
+        rows={trace.rows}
+        toolbar={trace.rows.length > 0 && <WaterfallControls rows={trace.rows} view={view} />}
+        spans
+      >
+        {(visible) => <Waterfall trace={trace} visible={visibleRows(trace.rows, visible)} view={view} />}
+      </Collection>
+    </>
   )
 }
 

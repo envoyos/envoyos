@@ -4,10 +4,11 @@
  * @since 0.0.1
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
+import { Button, buttonVariants } from "@envoyos/ui/button"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ArrowUpRightIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
+import { SettingsList } from "@envoyos/ui/settings-list"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useParams } from "@tanstack/react-router"
 import { Option } from "effect"
@@ -15,6 +16,7 @@ import { AsyncResult } from "effect/reactivity"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { failureTag } from "../../../lib/failureMessage.ts"
@@ -22,7 +24,8 @@ import { humanize } from "../../../lib/humanize.ts"
 import { machineAtom } from "../../platform/atoms/machines.ts"
 import { MachineActivity } from "../../platform/components/MachineActivity.tsx"
 import { devicesAtom } from "../atoms/access.ts"
-import { RevokeDeviceButton } from "../components/AccessActions.tsx"
+import { FactRow } from "../components/FactRow.tsx"
+import { deviceState } from "../model/access.ts"
 
 function WorkerActivity({ id }: { id: string }) {
   const { href } = useScreen()
@@ -31,7 +34,7 @@ function WorkerActivity({ id }: { id: string }) {
   const refresh = useAtomRefresh(machine)
   const failure = failureTag(result)
 
-  if (failure === "Missing") return <p className="text-fg-muted">No machine has reported capacity for this device.</p>
+  if (failure === "Missing") return <p className="text-fg-muted">This worker hasn’t connected yet.</p>
   if (AsyncResult.isFailure(result)) {
     return (
       <p role="alert">
@@ -50,13 +53,8 @@ function WorkerActivity({ id }: { id: string }) {
   return (
     <section className="grid gap-3">
       <header className="flex items-center justify-between">
-        <h3 className="font-medium text-ink">Worker capacity</h3>
-        <a
-          className="focus-ring inline-flex items-center gap-1 text-xs text-fg-muted hover:text-ink"
-          href={href("machines", id)}
-        >
-          View machine <ArrowUpRightIcon size={14} />
-        </a>
+        <h3 className="text-[13px] font-medium text-ink">Worker</h3>
+        <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={href("machines", id)}>Open machine</a>
       </header>
       <MachineActivity machine={result.value} />
     </section>
@@ -64,7 +62,7 @@ function WorkerActivity({ id }: { id: string }) {
 }
 
 /**
- * Review device permissions before revoking access.
+ * One paired client: what it can do, when it was last used and how to remove it.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -78,69 +76,53 @@ export function DeviceScreen() {
 
   if (!row) return null
 
-  const worker = row.kind === "worker"
+  const state = deviceState(row, Date.now())
+  const permissions = [
+    ...row.actions.map(humanize),
+    ...row.scopes.map((scope) => scope.label + (scope.risk === "write" ? " (can change data)" : ""))
+  ]
 
   return (
-    <div className="@container grid gap-6">
-      <section className="divide-y divide-hairline rounded-xl border border-hairline">
-        <dl className="grid gap-5 p-4 @min-[410px]:grid-cols-2 @min-[760px]:grid-cols-4 [&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:mt-1.5">
-          <div>
-            <dt>Device ID</dt>
-            <dd>
-              <Identifier value={row.id} />
-            </dd>
-          </div>
-          <div>
-            <dt>Device type</dt>
-            <dd>{row.kind === "app" ? "App client" : humanize(row.kind)}</dd>
-          </div>
-          <div>
-            <dt>Last used</dt>
-            <dd>{row.lastUse ? display("lastUse", row.lastUse, format) : "Never"}</dd>
-          </div>
-          <div>
-            <dt>Access ends</dt>
-            <dd>
-              {row.revoked
-                ? "Revoked"
-                : row.expires === null
-                ? "Starts when the device connects"
-                : display("expires", row.expires, format)}
-            </dd>
-          </div>
-        </dl>
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-fg-muted">
-            <ShieldCheckIcon size={15} />
-            {row.revoked ? "Previous permissions" : "Permissions"}
-          </span>
+    <div className="grid gap-6">
+      <SettingsList>
+        <FactRow label="Status">
+          <StatusValue name={state || "Active"} />
+        </FactRow>
+        <FactRow label="App">
           <AppLink app={row.app} />
-          {row.actions.map((action) => (
-            <span key={action} className="rounded-md bg-field px-2 py-1" title={action}>
-              {humanize(action)}
-            </span>
-          ))}
-          {row.scopes.map((scope) => (
-            <span key={scope.name} className="rounded-md bg-field px-2 py-1" title={scope.name}>
-              {scope.label}
-              {scope.risk === "write" ? <span className="text-fg-muted">, can change data</span> : null}
-            </span>
-          ))}
-          <span className="ml-auto">
-            <RevokeDeviceButton device={row} />
-          </span>
-        </div>
-      </section>
-      {worker
+        </FactRow>
+        <FactRow label="Last used">
+          {row.lastUse ? display("lastUse", row.lastUse, format) : "Never"}
+        </FactRow>
+        {!row.revoked && row.expires !== null && (
+          <FactRow label={state ? "Access ended" : "Access ends"}>
+            {display("expires", row.expires, format)}
+          </FactRow>
+        )}
+        {permissions.length > 0 && (
+          <FactRow label={row.revoked ? "It could" : "It can"}>
+            <ul className="grid justify-items-end gap-1 text-right">
+              {permissions.map((permission) => <li key={permission}>{permission}</li>)}
+            </ul>
+          </FactRow>
+        )}
+      </SettingsList>
+      {row.kind === "worker"
         ? <WorkerActivity id={row.id} />
         : (
           <RelatedActivity
             {...screen}
             page="events"
-            label="Recent application events"
+            label="Recent activity in this app"
             match={(event) => event.app === row.app}
           />
         )}
+      <Disclosure label="Details">
+        <div className="flex items-center gap-4 text-xs">
+          <span className="text-fg-muted">Device ID</span>
+          <Identifier value={row.id} />
+        </div>
+      </Disclosure>
     </div>
   )
 }

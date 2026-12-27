@@ -143,10 +143,12 @@ export const modelProfileForm = (context: ModelProfileContext) =>
         dimension: saved.dimension === undefined ? "" : String(saved.dimension)
       }))
     })
-  ).check(Schema.makeFilter((saved) =>
-    !saved.roles?.some((item) => !supports(saved, item.app, item.role)) ||
-    {
-      path: ["modes"],
-      issue: "This configuration doesn’t support all assigned roles. Reassign them before changing capabilities."
-    }
-  ))
+  ).check(
+    Schema.makeFilter((saved) =>
+      !saved.roles?.some((item) => !item.derived && !supports(saved, item.app, item.role)) ||
+      {
+        path: ["modes"],
+        issue: "This configuration doesn’t support all assigned roles. Reassign them before changing capabilities."
+      }
+    )
+  )

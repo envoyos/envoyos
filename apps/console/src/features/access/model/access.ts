@@ -13,8 +13,10 @@ import type {
 } from "@envoyos/api/Access"
 import { ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
 
+import { humanize } from "../../../lib/humanize.ts"
+
 /**
- * A signed-in session family.
+ * A browser the owner is signed in with.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -101,16 +103,38 @@ export function needsReview(guest: Guest, now: number) {
 }
 
 /**
- * A device's access state. A device the owner approved that has not collected its token yet has no expiry, and it
- * disappears if it never connects. An approved, connected device without revocation shows its last use instead.
+ * A device's access state, or `""` while it works. A device the owner approved that has not collected its token yet
+ * has no expiry, and it disappears if it never connects.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export function deviceState(device: Device, now: number) {
-  if (device.revoked) return "Revoked"
-  if (device.expires === null) return "Approved, not connected yet"
-  if (device.expires !== null && device.expires < now) return "Expired"
+  if (device.revoked) return "Removed"
+  if (device.expires === null) return "Not connected yet"
+  if (device.expires < now) return "Expired"
 
   return ""
+}
+
+const deviceKinds = new Map([["app", "Browser extension"], ["terminal", "Command line"]])
+
+/**
+ * What kind of client a device is, in the owner's words. An installed app's client is its browser extension.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
+export function deviceKind(device: Device) {
+  return deviceKinds.get(device.kind) ?? humanize(device.kind)
+}
+
+/**
+ * The browser a session runs in, such as "Chrome on Mac".
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
+export function sessionName(session: Session) {
+  return session.browser ?? "Unknown browser"
 }

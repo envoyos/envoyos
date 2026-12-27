@@ -45,7 +45,7 @@ function Property<Row>({ row, column }: { row: Row; column: Column<Row> }) {
   if (value === "—") return <span>—</span>
 
   return (
-    <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate" title={value}>
+    <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate align-middle" title={value}>
       <FilterValue field={column} value={value} />
     </span>
   )
@@ -170,11 +170,11 @@ export function RecordLayouts<Row extends DisplayRecord>(
                 <TableBody>
                   {keyedRows(items).map(({ row, key }) => (
                     <TableRow key={key} className="relative focus-within:bg-hover">
-                      <TableCell>
+                      <TableCell className={actions && "@max-lg/table:pr-14"}>
                         {inline ? label(row) : (
                           <a
                             data-record=""
-                            className="block max-w-80 truncate font-medium after:absolute after:inset-0"
+                            className="block min-w-0 max-w-80 truncate font-medium after:absolute after:inset-0"
                             href={link(row)}
                           >
                             {label(row)}
@@ -183,11 +183,13 @@ export function RecordLayouts<Row extends DisplayRecord>(
                       </TableCell>
                       {properties.map((column) => (
                         <TableCell label={column.label} className="text-fg-muted" key={column.id}>
-                          <Property row={row} column={column} />
+                          <div className="flex min-w-0 items-center">
+                            <Property row={row} column={column} />
+                          </div>
                         </TableCell>
                       ))}
                       {actions && (
-                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)]">
+                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)] @max-lg/table:absolute @max-lg/table:top-1.5 @max-lg/table:right-1.5 @max-lg/table:shadow-none">
                           {actions(row)}
                         </TableCell>
                       )}

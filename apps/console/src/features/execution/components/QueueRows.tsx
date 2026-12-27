@@ -30,10 +30,10 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
       <Table layout="stack" className="text-left">
         <TableHeader>
           <TableRow>
-            <TableHead>Job</TableHead>
-            <TableHead>Application</TableHead>
+            <TableHead>Name</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead>Updated</TableHead>
+            <TableHead>App</TableHead>
+            <TableHead>Added</TableHead>
             <TableHead>
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -47,14 +47,14 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
                   {executionName(run)}
                 </a>
               </TableCell>
-              <TableCell label="Application">
-                <AppLink app={run.app} />
-              </TableCell>
               <TableCell label="Status">
                 <StatusValue name={run.status} kind={runStatusKinds[run.status]} />
               </TableCell>
-              <TableCell label="Updated" className="tabular-nums text-fg-muted">
-                {display("updated", run.updated, format)}
+              <TableCell label="App">
+                <AppLink app={run.app} />
+              </TableCell>
+              <TableCell label="Added" className="tabular-nums text-fg-muted">
+                {display("created", run.created, format)}
               </TableCell>
               <TableCell className="text-right">
                 <RunActions run={run} size="sm" />

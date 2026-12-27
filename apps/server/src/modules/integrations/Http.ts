@@ -39,7 +39,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import * as Failure from "../../platform/http/Failure.ts"
 import * as WorkflowsFailure from "../workflows/Failure.ts"
 import * as IntegrationsFailure from "./Failure.ts"
-import { type CallbackOutcome, callbackOutcome } from "./Outcomes.ts"
+import { callbackOutcome } from "./Outcomes.ts"
 import { ownerPrincipal, scopedPrincipal } from "./Principal.ts"
 
 const failed = Failure.declare((error) => IntegrationsFailure.integration(error) ?? WorkflowsFailure.job(error))
@@ -94,7 +94,7 @@ export const integrationRoutes = (config: ServerConfig) => {
           query.error ? undefined : query.code,
           query.iss
         ).pipe(
-          Effect.map((account) => "connected&imported=" + account.id),
+          Effect.map((account) => "connected&account=" + account.id),
           Effect.catch((error) => Effect.succeed(callbackOutcome(error, query.error !== undefined)))
         )
 
@@ -110,7 +110,7 @@ export const integrationRoutes = (config: ServerConfig) => {
           query.error ? undefined : query.code,
           params.provider
         ).pipe(
-          Effect.as<CallbackOutcome>("connected"),
+          Effect.map((account) => "connected&account=" + account.id),
           Effect.catch((error) => Effect.succeed(callbackOutcome(error, query.error !== undefined)))
         )
 

@@ -66,11 +66,12 @@ const catalog: ReadonlyArray<typeof CatalogEntry.Type> = [
 ]
 
 const draftProfile = (connection: string): typeof Profile.Type => ({
-  name: "tide-draft",
+  name: "smart",
   model: "claude-sonnet-5-5",
   provider: "anthropic",
   enabled: true,
   revision: 3,
+  default: "smart",
   roles: [{ app: "tide", role: "drafting", allowExternal: true }],
   apps: [],
   connection,
@@ -85,11 +86,12 @@ const draftProfile = (connection: string): typeof Profile.Type => ({
 })
 
 const smallProfile = (connection: string): typeof Profile.Type => ({
-  name: "tide-small",
+  name: "fast",
   model: "claude-haiku-5-5",
   provider: "anthropic",
   enabled: true,
   revision: 2,
+  default: "fast",
   roles: [
     { app: "tide", role: "classification", allowExternal: true },
     { app: "drive", role: "tagging", allowExternal: true },
@@ -195,6 +197,7 @@ const profilesBySlug = (cast: Cast): ReadonlyArray<typeof Profile.Type> => {
     ...Array.from({ length: 15 }, (_, index): typeof Profile.Type => ({
       ...smallProfile(anthropic.id),
       name: "assist-" + (index + 1),
+      default: null,
       revision: 1,
       roles: [{ app: "app-" + (index + 1), role: "assist" }]
     }))
@@ -232,7 +235,7 @@ const evaluationsOf = (cast: Cast, now: number): ReadonlyArray<typeof Evaluation
       app: "tide",
       report: [
         {
-          profile: "tide-draft",
+          profile: "smart",
           name: "Draft a reply",
           duration: 1840,
           success: true,
@@ -245,7 +248,7 @@ const evaluationsOf = (cast: Cast, now: number): ReadonlyArray<typeof Evaluation
           cost: 2282,
           tools: []
         },
-        { profile: "tide-small", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }
+        { profile: "fast", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }
       ]
     }]
     : []

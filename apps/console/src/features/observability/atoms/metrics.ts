@@ -4,11 +4,12 @@
  * @since 0.0.1
  */
 import type { TimeWindow } from "@envoyos/protocol/Telemetry"
-import { Effect, Result } from "effect"
+import { Clock, Effect, Result } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { installedAtom } from "../../platform/atoms/applications.ts"
 import { appMetricsPage, workspaceMetrics } from "../model/metricsPage.ts"
+import { chartWindow } from "../model/window.ts"
 import { deliveryAtom } from "./delivery.ts"
 import { logsAtom } from "./logs.ts"
 import { sampleAtom } from "./samples.ts"
@@ -44,7 +45,8 @@ function workspaceAtom(since: typeof TimeWindow.Type) {
         workflows: Result.getOrUndefined(capacity),
         traces: Result.getOrUndefined(sampled),
         logs: Result.getOrUndefined(logged),
-        delivery: Result.getOrUndefined(delivered)
+        delivery: Result.getOrUndefined(delivered),
+        window: chartWindow(since, yield* Clock.currentTimeMillis)
       })
     })
   )
@@ -72,7 +74,8 @@ function appAtom(since: typeof TimeWindow.Type, app: string) {
         traces: Result.getOrUndefined(sampled),
         logs: Result.getOrUndefined(logged),
         totals: Result.getOrUndefined(counted),
-        dashboard: Result.getOrUndefined(installed)?.find((item) => item.slug === app)?.dashboard
+        dashboard: Result.getOrUndefined(installed)?.find((item) => item.slug === app)?.dashboard,
+        window: chartWindow(since, yield* Clock.currentTimeMillis)
       })
     })
   )

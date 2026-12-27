@@ -237,7 +237,7 @@ export function ProviderSettings({ status, send, disabled, rows, history }: Prop
 
   const selected = edit?.choice.id
   const target = selected === "backup" ? status.archive : selected === "r2" ? status.files : undefined
-  const service = { r2: "Object storage", backup: "Backups", telegram: "Telegram", axiom: "Observability" }
+  const service = { r2: "Object storage", backup: "Backups", telegram: "Telegram", axiom: "Monitoring" }
   const apps = selected && rows.find((row) => row.name === service[selected])?.apps
 
   return (

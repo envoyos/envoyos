@@ -99,15 +99,15 @@ export const inspectApp = Effect.fnUntraced(function*(
         "app." + app.slug,
         app.slug +
           (retry.count >= 3
-            ? " exhausted automatic restarts. Check logs and repair."
-            : " stopped unexpectedly. Automatic restart pending.")
+            ? " keeps stopping. Repair it from its page."
+            : " stopped. It restarts by itself.")
       )
     } else if (reason) {
-      issues.set("app." + app.slug, app.slug + " (" + reason + ")")
+      issues.set("app." + app.slug, app.slug + ": " + reason)
     } else if (!app.healthy) {
       issues.set(
         "app." + app.slug,
-        app.slug + " is running but its public health check failed. Check routes and logs."
+        app.slug + " runs, but its web address doesn’t answer. Check DNS."
       )
     } else if (retry.count > 0 && now >= retry.next) {
       yield* fs.remove(file, { force: true }).pipe(

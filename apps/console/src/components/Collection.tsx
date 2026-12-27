@@ -37,10 +37,12 @@ function RecordIdentifier<Row extends DisplayRecord>({ row, link }: { row: Row; 
  * @since 0.0.1
  */
 export function Collection<Row extends DisplayRecord>(
-  { listing, rows, children, range, clearRange, toolbar, search, next, summary, spans = false }: {
+  { listing, rows, children, range, clearRange, toolbar, action, search, next, summary, spans = false }: {
     listing: Listing<Row>
     rows: ReadonlyArray<Row>
     toolbar?: ReactNode
+    /** The page's main button. It ends the toolbar row, and the empty state offers it while there is nothing to list. */
+    action?: ReactNode
     /** A chart above the list that filters it, such as runs by status. */
     summary?: (filters: { conditions: Conditions; change: (next: Conditions) => void }) => ReactNode
     /** The server's cursor for the following page. Without it, the list shows no next page link. */
@@ -172,6 +174,7 @@ export function Collection<Row extends DisplayRecord>(
               />
             )}
           </div>
+          {(rows.length > 0 || filtered) && action}
         </div>
       )}
       {asking && <AiFilter columns={filters} close={() => setAsking(false)} change={change} />}
@@ -204,7 +207,7 @@ export function Collection<Row extends DisplayRecord>(
               ) :
               view.before ?
               <a href={href(page, "", "")} className="text-xs text-accent hover:underline">Return to latest</a> :
-              undefined}
+              action}
           />
         ) :
         (

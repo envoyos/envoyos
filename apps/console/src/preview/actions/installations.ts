@@ -11,6 +11,7 @@ import { Conflict, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
+import { withDiagnostics } from "../world/diagnostics.ts"
 import { candidateOf, catalogApps, catalogOf, digestOf, type Host, managedOf, receiptOf } from "../world/host.ts"
 import { linksOf } from "../world/links.ts"
 import { auditOf, installedOf, type PlatformSlice } from "../world/platform.ts"
@@ -36,7 +37,7 @@ export const withPlatform = (world: World, patch: Partial<PlatformSlice>): World
  * @since 0.0.1
  */
 export const withHost = (world: World, update: (host: Host) => Host): World =>
-  world.platform.host ? withPlatform(world, { host: update(world.platform.host) }) : world
+  world.platform.host ? withPlatform(world, { host: withDiagnostics(update(world.platform.host), world.now) }) : world
 
 /**
  * The index of the next receipt the host writes. It counts every receipt the host ever wrote, so replay gives the
@@ -140,7 +141,21 @@ export const withManaged = (
   withHost(world, (host) => ({ ...host, managed: host.managed.map((app) => app.id === id ? update(app) : app) }))
 
 /**
- * Install the catalog app `slug` with its requested grants, recorded as the host request `action`. `Missing` when the
+ * `app` with the optional grants an approved review chose. The grants it needs, and those its links need, stay.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withChosenGrants = (app: App, chosen: ReadonlyArray<string>): App => ({
+  ...app,
+  grants: [
+    ...app.grants.filter((grant) => !app.optional.includes(grant)),
+    ...app.optional.filter((grant) => chosen.includes(grant))
+  ]
+})
+
+/**
+ * Install the catalog app `slug` with the optional grants in `chosen`, or its usual ones, recorded as the host request `action`. `Missing` when the
  * catalog has no such app, `Conflict` when it is installed already.
  * @stability unstable
  * @category transitions
@@ -149,7 +164,8 @@ export const withManaged = (
 export const install = (
   world: World,
   slug: string,
-  action = "apply"
+  action = "apply",
+  chosen?: ReadonlyArray<string>
 ): Result.Result<Store.Change<World>, Missing | Conflict> => {
   const index = catalogApps.findIndex((app) => app.slug === slug)
   const entry = catalogApps[index]
@@ -157,8 +173,12 @@ export const install = (
   if (!entry) return Result.fail(new Missing({}))
   if (world.platform.installed.some((app) => app.slug === slug)) return Result.fail(new Conflict({}))
 
-  const cast = { id: previewId("app", 200 + index), ...entry, publisher: "Studio North", web: true }
-  const app = installedOf({ ...cast, status: "active", healthy: true }, null)
+  // An app the owner uninstalled keeps its id and its data on the host, so a reinstall takes both back.
+  const kept = world.platform.host?.managed.find((item) => item.slug === slug)
+  const id = kept?.id ?? previewId("app", 200 + index)
+  const cast = { id, ...entry, publisher: "Studio North", web: true }
+  const usual = installedOf({ ...cast, status: "active", healthy: true }, null)
+  const app = chosen ? withChosenGrants(usual, chosen) : usual
   const installed = [...world.platform.installed, app]
   const next = withPlatform(world, {
     installed,
@@ -175,11 +195,36 @@ export const install = (
   const hosted = withHost(next, (host) => ({
     ...host,
     review: null,
-    managed: [...host.managed, managedOf({ ...cast, status: "active", healthy: true }, "1.0.0", host.managed.length)],
+    managed: [
+      ...host.managed.filter((item) => item !== kept),
+      managedOf({ ...cast, status: "active", healthy: true }, "1.0.0", host.managed.length)
+    ],
     catalog: catalogOf(installed.map((item) => item.slug))
   }))
 
   return Store.change(withReceipt(hosted, action, "Installed " + app.name + "."), appEvent(app.id, "installed"))
+}
+
+/**
+ * Uninstall `id` as the host does: the app leaves the installations and returns to the catalog, and the host keeps its
+ * database until a purge.
+ * @stability unstable
+ * @category transitions
+ * @since 0.0.1
+ */
+export const remove = (world: World, id: string): Result.Result<Store.Change<World>, Missing> => {
+  const managed = world.platform.host?.managed.find((item) => item.id === id)
+
+  return Result.map(uninstall(world, id), (change) => ({
+    ...change,
+    world: withHost(change.world, (host) => ({
+      ...host,
+      managed: [
+        ...host.managed,
+        ...managed ? [{ ...managed, revision: managed.revision + 1, status: "removed", running: false }] : []
+      ]
+    }))
+  }))
 }
 
 /**
@@ -220,7 +265,11 @@ export const uninstall = (world: World, id: string): Result.Result<Store.Change<
  * @category transitions
  * @since 0.0.1
  */
-export const update = (world: World, id: string): Result.Result<Store.Change<World>, Missing> => {
+export const update = (
+  world: World,
+  id: string,
+  chosen?: ReadonlyArray<string>
+): Result.Result<Store.Change<World>, Missing> => {
   const managed = world.platform.host?.managed.find((app) => app.id === id)
   const app = world.platform.installed.find((item) => item.id === id)
 
@@ -239,7 +288,11 @@ export const update = (world: World, id: string): Result.Result<Store.Change<Wor
     return Store.change(withReceipt(failed, "update", message, "failed"), appEvent(id, "updateFailed"))
   }
 
-  const next = { ...app, version: candidate.version, revision: app.revision + 1 }
+  const next = {
+    ...chosen ? withChosenGrants(app, chosen) : app,
+    version: candidate.version,
+    revision: app.revision + 1
+  }
   const updated = withHost(
     withManaged(replaceApp(world, next, "update", "Updated to " + candidate.version, app.revision), id, (item) => ({
       ...item,
@@ -316,16 +369,13 @@ export const change = (
         ? { status: "disabled" as const, canEnable: true }
         : { status: "active" as const, canEnable: false }
     }
-    const paused = request.action === "disable" ? true : request.action === "enable" ? false : undefined
     const changed = replaceApp(world, next, request.action, "Changed in Console", app.revision)
-    const hosted = paused === undefined
-      ? changed
-      : withManaged(changed, id, (item) => ({
-        ...item,
-        paused,
-        running: !paused,
-        status: paused ? "disabled" : "running"
-      }))
+    const hosted = withManaged(changed, id, (item) => ({
+      ...item,
+      revision: next.revision,
+      status: next.status,
+      running: next.status === "active" && !item.paused
+    }))
 
     return Store.change(hosted, appEvent(id, request.action))
   })

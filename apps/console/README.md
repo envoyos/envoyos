@@ -2,21 +2,22 @@
 
 `@envoyos/console` is the owner's admin app for one installation, on `console.<domain>`. The package is private. The edge serves its static build, and every request goes to the API on `api.<domain>`.
 
-The navigation groups its pages by area:
+The sidebar lists what the owner uses daily and folds the rest under Advanced. Settings has its own sidebar.
 
-| Area                 | Pages                                                                      | Feature                                                          |
-| -------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Console and Inbox    | Overview, Activity, Inbox, Approvals                                       | [home](src/features/home), [activity](src/features/activity)     |
-| Applications         | Applications, Deployments, Machines, Resources                             | [platform](src/features/platform)                                |
-| Automations          | Automations, Workflows, Runs, Schedules, Queues, Events                    | [execution](src/features/execution)                              |
-| Data                 | PostgreSQL, Storage, Uploads, Cache, Search index, Backups, Retention      | [data](src/features/data)                                        |
-| Intelligence         | Usage, Profiles, Providers, Model access, Agents, Agent runs, Budgets, MCP | [intelligence](src/features/intelligence)                        |
-| Connections          | Accounts, App access, Tools, Requests, Webhooks                            | [connections](src/features/connections)                          |
-| Observability        | Logs, Traces, Metrics, Errors                                              | [observability](src/features/observability)                      |
-| Access               | Members, Sharing, Sessions, Devices, Credentials                           | [access](src/features/access)                                    |
-| Workspace and System | General, Notifications, Services, Updates, Audit log                       | [settings](src/features/settings), [access](src/features/access) |
+| Section           | Pages                                                                 | Feature                                                          |
+| ----------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Workspace         | Overview, Inbox, Approvals, Activity                                  | [home](src/features/home), [activity](src/features/activity)     |
+| Apps              | Apps, and one page per app                                            | [platform](src/features/platform)                                |
+| AI                | Usage, Models, App tasks, Providers, Agents, Budgets, MCP             | [intelligence](src/features/intelligence)                        |
+| Connections       | Accounts, App access, Tools, Requests, Webhooks                       | [connections](src/features/connections)                          |
+| Files and backups | Files, Uploads, Backups, Retention                                    | [data](src/features/data)                                        |
+| Automations       | Automations, Workflows, Runs, Schedules, Queues, Events               | [execution](src/features/execution)                              |
+| Monitoring        | Logs, Traces, Metrics, Errors                                         | [observability](src/features/observability)                      |
+| Database          | PostgreSQL, Cache, Search index                                       | [data](src/features/data)                                        |
+| Server            | Deployments, Machines, Resources                                      | [platform](src/features/platform)                                |
+| Settings          | General, Domains, Notifications, Access, Services, Updates, Audit log | [settings](src/features/settings), [access](src/features/access) |
 
-Each application has its own tabs as child routes: `/applications/<slug>` for the overview, then `/connections`, `/deployments`, `/intelligence`, `/resources` and `/settings`. Ctrl+K or Cmd+K searches every page. Ctrl+B or Cmd+B toggles the navigation.
+Each app has its own tabs as child routes: `/applications/<slug>` for the overview, then `/connections`, `/deployments`, `/intelligence`, `/resources` and `/settings`. Ctrl+K or Cmd+K searches every page. Ctrl+B or Cmd+B toggles the navigation.
 
 ## Preview
 
@@ -29,7 +30,7 @@ This runs Vite on [localhost:4004](http://localhost:4004/?preview=household). Th
 The preview serves the real `EnvoyosApi` inside the page from [src/preview](src/preview) and never calls a live service. Its limits:
 
 - Time is fixed per tab, so nothing expires while you watch.
-- Recent sign-in is a session you pick in the panel, "Owner, verify again", not an age. A live workspace asks for a recent sign-in before release changes, recovering a workflow step and other sensitive actions.
+- Recent sign-in is a session you pick in the panel, "Owner, verify again", not an age. A live workspace asks the owner to confirm before a few sensitive changes, then sends the change again by itself.
 - The panel sets each API area to `normal`, `slow` (2.5 seconds), `loading`, `error`, `offline` or `denied`, so you can check every state without a server.
 
 Release builds leave the preview out unless `WEB_PREVIEW=1`. To check persistence, authorization or a real provider, use a disposable `pnpm dev` stack.

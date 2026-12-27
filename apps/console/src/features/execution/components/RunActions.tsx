@@ -31,11 +31,7 @@ export function RunActions({ run, size }: { run: Run; size?: "sm" }) {
   const pending = { retry: retry.pending, cancel: cancel.pending }
   const available = (["retry", "cancel"] as const).filter((name) => runActions[name].available(run))
   const close = () => confirm(undefined)
-  const body = (
-    <p>
-      {executionName(run)} <small className="ml-2 text-fg-muted">{run.id}</small>
-    </p>
-  )
+  const body = <p>{executionName(run)}</p>
 
   return (
     <>

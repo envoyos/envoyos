@@ -58,8 +58,9 @@ const changeGuest = (world: World, guest: Guest, change: typeof AccessChange.Typ
     case "disable":
     case "cancel":
       return setGuest(world, { ...guest, revoked: true, revision: guest.revision + 1 }, "identity.invitation.revoked")
-    // `changeAccess` routes these to devices and shares.
+    // `changeAccess` routes these to devices, sessions and shares.
     case "revoke":
+    case "signOut":
     case "unpublish":
       return Result.fail(new Missing({}))
   }
@@ -67,7 +68,7 @@ const changeGuest = (world: World, guest: Guest, change: typeof AccessChange.Typ
 
 /**
  * Apply an owner change to the access record `id`, routed by the action as production routes it. `revoke` revokes a
- * device or signs a session out, and a device already revoked stays revoked. `unpublish` revokes a share, and a share
+ * device, and a device already revoked stays revoked. `signOut` ends a session. `unpublish` revokes a share, and a share
  * already revoked is `Missing`. Every other action changes a guest invitation, where a change that no longer applies
  * fails `Conflict`. An id the action cannot name fails `Missing`.
  * @stability unstable
@@ -89,12 +90,14 @@ export const changeAccess = Store.defineAction(
         )
       }
 
-      // Production announces no live event for a session; the change refreshes every list.
-      if (world.access.sessions.some((each) => each.id === id)) {
-        return Store.change(withAccess(world, { sessions: world.access.sessions.filter((each) => each.id !== id) }))
-      }
-
       return Result.fail(new Missing({}))
+    }
+
+    if (change.action === "signOut") {
+      if (!world.access.sessions.some((each) => each.id === id)) return Result.fail(new Missing({}))
+
+      // Production announces no live event for a session; the change refreshes every list.
+      return Store.change(withAccess(world, { sessions: world.access.sessions.filter((each) => each.id !== id) }))
     }
 
     if (change.action === "unpublish") {
@@ -235,14 +238,14 @@ export const revokeDevice = Store.defineAction(
 )
 
 /**
- * Sign a session out everywhere. It leaves the sessions list.
+ * Sign a session out. It leaves the sessions list.
  * @stability unstable
  * @category actions
  * @since 0.0.1
  */
 export const revokeSession = Store.defineAction(
   "access.revokeSession",
-  (world: World, id: string) => changeAccess.apply(world, id, { action: "revoke" })
+  (world: World, id: string) => changeAccess.apply(world, id, { action: "signOut" })
 )
 
 /**

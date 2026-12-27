@@ -29,3 +29,19 @@ export type CollapsibleTriggerProps = WithNode<ComponentProps<typeof Collapsible
     readonly chevron?: boolean;
 };
 ```
+
+## function Disclosure (unstable)
+
+```ts
+export declare function Disclosure({ label, trailing, children, ...props }: DisclosureProps): import("react").JSX.Element;
+```
+
+## type DisclosureProps (unstable)
+
+```ts
+export type DisclosureProps = Omit<ClassNameProp<ComponentProps<typeof CollapsibleRoot>>, "children"> & {
+    readonly label: ReactNode;
+    readonly trailing?: ReactNode;
+    readonly children: ReactNode;
+};
+```

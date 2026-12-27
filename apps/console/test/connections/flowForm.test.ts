@@ -11,8 +11,7 @@ const values: FlowFormValues = {
   app: "notes",
   receipts: ["receipt-1", "receipt-2"],
   schedule: "manual",
-  onFailure: "pause",
-  background: true
+  onFailure: "pause"
 }
 
 const issues = (input: FlowFormValues) => {

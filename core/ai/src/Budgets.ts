@@ -315,7 +315,7 @@ export const check = Effect.fnUntraced(
           title: "AI spending threshold reached",
           summary: `${
             [config.app, config.agent, config.role, config.provider, config.model].filter(Boolean).join(" / ") ||
-            "All applications"
+            "All apps"
           }. ${status}. ${dollars(usage.settled)} was charged and ${dollars(held)} reserved against the ${
             dollars(config.limit)
           } limit per ${config.period}. Reservations are not final charges.`

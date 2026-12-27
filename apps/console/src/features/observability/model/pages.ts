@@ -19,7 +19,7 @@ export const observabilityPages = {
     icon: TerminalIcon,
     section: "Monitoring",
     description:
-      "Filter server logs by application, severity and time range. Inspect individual entries and open related request traces.",
+      "Filter server logs by app, severity and time range. Inspect individual entries and open related request traces.",
     timeRange: true,
     signals: "records",
     apps: "telemetry",

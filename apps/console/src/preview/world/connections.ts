@@ -152,6 +152,21 @@ const grants: Record<
  */
 export const grantOf = (provider: string) => grants[provider] ?? { kind: "account", target: "me", operations: [] }
 
+/**
+ * How the owner reads a target of `account`: the account's own address, a repository, or a project name.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const targetLabelOf = (account: Account, kind: string, index = 0) =>
+  kind === "server"
+    ? account.origin
+    : kind === "account"
+    ? account.subject
+    : (account.provider === "github" ? "alex/" : account.label + " ") + ["notes", "site", "tools"][index]
+
+const googleScopes = ["gmail.readonly", "calendar.readonly"].map((name) => "https://www.googleapis.com/auth/" + name)
+
 const accountOf = (cast: CastAccount, index: number, now: number, household: boolean): Account => {
   // The household's Google account needs consent again and its GitHub account is backing off; the rest are healthy.
   const reauthorize = household && index === 0
@@ -166,7 +181,7 @@ const accountOf = (cast: CastAccount, index: number, now: number, household: boo
     label: cast.label,
     description: "",
     revision: 1 + (index % 3),
-    scopes: ["read"],
+    scopes: cast.provider === "google" ? googleScopes : ["read"],
     state: reauthorize ? "reauthorize" : "active",
     health: reauthorize ? "consent" : degraded ? "degraded" : "healthy",
     expires: null,
@@ -202,6 +217,7 @@ const bindingOf = (
     connectionRevision: account?.revision ?? 1,
     kind: grant.kind,
     target: grant.target,
+    targetLabel: account ? targetLabelOf(account, grant.kind) : null,
     revision: 1 + (index % 2),
     ...provider === "github"
       ? { policy: { dailyCalls: 25, outputFields: ["id", "title"] } }

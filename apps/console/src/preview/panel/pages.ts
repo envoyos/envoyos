@@ -20,7 +20,7 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
   // Domain A: platform, settings and overview
   applications: (world) =>
     world.platform.installed.slice(0, 1).flatMap((app) =>
-      ["", "/deployments", "/intelligence", "/resources", "/settings"].map((tab) => ({
+      ["", "/deployments", "/intelligence", "/connections", "/settings"].map((tab) => ({
         label: app.name + (tab ? ": " + tab.slice(1) : ""),
         path: "/applications/" + app.slug + tab
       }))
@@ -126,16 +126,16 @@ const hints: Partial<Record<Page, string>> = {
 
   // Domain C: observability, intelligence and connections
   // Observability
-  logs: "Write log lines from the Observability section; they arrive through the live stream.",
-  metrics: "Set delivery to degraded or failing in the Observability section to see lost exports.",
-  errors: "Report an error, then acknowledge it, from the Observability section.",
+  logs: "Write log lines from the Monitoring section; they arrive through the live stream.",
+  metrics: "Set delivery to degraded or failing in the Monitoring section to see lost exports.",
+  errors: "Report an error, then acknowledge it, from the Monitoring section.",
   traces: "Every fifth trace is an account sync whose Google call times out.",
   // Intelligence
   usage: "Typical household shows 90 days of spend. Heavy shows 500 requests across every app.",
-  providers: "Mark a key as failing in the Intelligence section, then test it here.",
-  budgets: "Breach a budget in the Intelligence section to see it blocked.",
-  agents: "Pause every agent from the Intelligence section.",
-  "agent-runs": "Start a run in the Intelligence section and step it to watch it stream.",
+  providers: "Mark a key as failing in the AI section, then test it here.",
+  budgets: "Breach a budget in the AI section to see it blocked.",
+  agents: "Pause every agent from the AI section.",
+  "agent-runs": "Start a run in the AI section and step it to watch it stream.",
   mcp: "Typical household has a pending consent request and one revoked client.",
   // Connections
   accounts: "Typical household has one account to sign in again and one failing calls. Heavy lists 30.",

@@ -1,37 +1,30 @@
 /**
- * Owner review of individual grants. Resource content stays with the source app.
+ * Items shared from apps, who can open each one and how to stop it.
  * @stability unstable
  * @since 0.0.1
  */
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { useFormat } from "@envoyos/ui/format-provider"
-import {
-  ArrowUpRightIcon,
-  FileTextIcon,
-  FolderIcon,
-  GlobeIcon,
-  LinkIcon,
-  LockIcon,
-  UploadIcon,
-  UserRoundIcon
-} from "@envoyos/ui/icons"
+import { Identifier } from "@envoyos/ui/identifier"
+import { SettingsList } from "@envoyos/ui/settings-list"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ActivityPanel } from "../../../components/RelatedActivity.tsx"
-import { StatusValue } from "../../../components/Status.tsx"
+import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { auditAtom, sharesAtom } from "../atoms/access.ts"
-import { RevokeShareButton, ShareMenu } from "../components/AccessActions.tsx"
-import { AccessList } from "../components/AccessList.tsx"
+import { StopSharingButton } from "../components/AccessActions.tsx"
+import { shareList, shareRecord } from "../components/accessListings.tsx"
 import { AccessSkeleton } from "../components/AccessSkeleton.tsx"
+import { FactRow } from "../components/FactRow.tsx"
 import type { Share } from "../model/access.ts"
-import { shareList, shareRecord } from "../model/listings.ts"
-import { shareTerms } from "../model/shares.ts"
+import { contents, recipient, visits } from "../model/shares.ts"
 
 function ShareActivity({ share }: { share: Share }) {
   const { href } = useScreen()
@@ -53,47 +46,86 @@ function ShareActivity({ share }: { share: Share }) {
   )
 }
 
-function ShareReview({ row }: { row: Share }) {
+const advice: Partial<Record<Share["status"], string>> = {
+  Unavailable: "This link doesn’t work right now. Check the app, or stop sharing and share the item again.",
+  "Limit reached": "Nobody new can open it. Stop sharing to close it for people who already have it open."
+}
+
+function ShareDetails({ share }: { share: Share }) {
   const format = useFormat()
-  const { scope, recipient } = shareTerms(row, format)
-  const status = row.status
+  const rows = [
+    ["App", share.app === "*" ? "All apps" : <AppLabel app={share.app} />],
+    ["Shared with", recipient(share)],
+    ["They see", contents(share)],
+    ["They can", humanize(share.actions.join(", "))],
+    ["Visits", share.limit === null ? visits(share) + ", no limit" : visits(share)],
+    ["Shared", display("createdAt", share.createdAt, format)],
+    share.revoked === null
+      ? ["Ends", display("expires", share.expires, format)]
+      : ["Stopped", display("revoked", share.revoked, format)]
+  ] as const
 
   return (
-    <section className="grid gap-3 text-sm">
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 wrap-anywhere">
-        <dt className="text-fg-muted">Shared with</dt>
-        <dd>{recipient}</dd>
-        <dt className="text-fg-muted">Scope</dt>
-        <dd>{scope}</dd>
-      </dl>
-      {status === "Unavailable" && (
-        <p className="text-warning-fg">
-          Check the guest’s access and the app. If the app changed, revoke the share and create a new one in the app.
-        </p>
-      )}
-      {status === "Limit reached" && (
-        <p className="text-warning-fg">
-          No more recipients can open this link. Revoke the share to end existing viewer sessions.
-        </p>
-      )}
-      {status === "Active" && row.live && <p className="text-fg-muted">Recipients can see later edits to this item.</p>}
-      <div>
-        <RevokeShareButton share={row} />
-      </div>
-      <ShareActivity share={row} />
-    </section>
+    <div className="grid gap-6">
+      {advice[share.status] && <p className="text-[13px] text-warning-fg">{advice[share.status]}</p>}
+      <SettingsList>
+        {rows.map(([label, value]) => (
+          <FactRow key={label} label={label}>
+            {value}
+          </FactRow>
+        ))}
+      </SettingsList>
+      <ShareActivity share={share} />
+      <Disclosure label="Details">
+        <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs [&_dt]:text-fg-muted">
+          <dt>Share ID</dt>
+          <dd>
+            <Identifier value={share.id} />
+          </dd>
+          <dt>Item ID</dt>
+          <dd>
+            <Identifier value={share.resourceId} />
+          </dd>
+          {share.guest !== null && (
+            <>
+              <dt>Member ID</dt>
+              <dd>
+                <Identifier value={share.guest} />
+              </dd>
+            </>
+          )}
+          {share.publishedRevision !== null && (
+            <>
+              <dt>Version</dt>
+              <dd className="font-mono">{share.publishedRevision}</dd>
+            </>
+          )}
+          {share.maxFiles !== null && (
+            <>
+              <dt>Most files</dt>
+              <dd>{format.number(share.maxFiles)}</dd>
+            </>
+          )}
+          {share.maxBytes !== null && (
+            <>
+              <dt>Largest upload</dt>
+              <dd>{format.bytes(share.maxBytes)}</dd>
+            </>
+          )}
+        </dl>
+      </Disclosure>
+    </div>
   )
 }
 
 /**
- * Show grant status separately from the content check performed at redemption.
+ * Lists the shares and opens one as a page with its terms.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function SharesScreen() {
-  const format = useFormat()
-  const { view, href } = useScreen()
+  const { view } = useScreen()
 
   return (
     <QueryState atom={sharesAtom(view.before)} name="shares" pending={<AccessSkeleton />}>
@@ -101,102 +133,15 @@ export function SharesScreen() {
         const selected = page.items.find(({ id }) => id === view.id)
 
         return (
-          <AccessList
-            label="Shared items"
+          <ResourceList
+            listing={shareList}
+            record={shareRecord}
             rows={page.items}
             next={page.next}
             selected={selected}
-            listing={shareList}
-            record={shareRecord}
-            group={(row) => row.status}
-            inspector={selected && <ShareReview row={selected} />}
-            toolbar={
-              <a className="focus-ring inline-flex items-center gap-1 hover:text-ink" href={href("guests")}>
-                Members <ArrowUpRightIcon size={14} />
-              </a>
-            }
-          >
-            {(row) => {
-              const { access, recipient } = shareTerms(row, format)
-              const Icon = row.resource === "drop"
-                ? UploadIcon
-                : row.resource === "document"
-                ? FileTextIcon
-                : FolderIcon
-              const Audience = row.audience === "guest"
-                ? UserRoundIcon
-                : row.audience === "public"
-                ? GlobeIcon
-                : row.passphraseRequired
-                ? LockIcon
-                : LinkIcon
-
-              return (
-                <div className="flex items-start gap-2 px-3 py-4 hover:bg-hover focus-within:bg-hover @min-[720px]:px-5">
-                  <a
-                    className="focus-ring grid min-w-0 flex-1 items-center gap-3 rounded-md @min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7rem_10rem]"
-                    data-record=""
-                    href={href("shares", row.id)}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-field text-icon">
-                        <Icon size={18} />
-                      </span>
-                      <span className="grid gap-1">
-                        <span className="font-medium text-ink">{row.name}</span>
-                        <span className="text-xs text-fg-muted">
-                          <AppLabel app={row.app} />
-                        </span>
-                      </span>
-                    </span>
-                    <span className="grid gap-1 text-xs">
-                      <span className="flex items-center gap-1.5">
-                        <Audience size={14} />
-                        {row.audience === "guest" ? "Invited guest" : recipient}
-                      </span>
-                      <span className="text-fg-muted">{humanize(access)}</span>
-                    </span>
-                    <span className="grid gap-1 text-xs tabular-nums">
-                      {row.limit !== null ?
-                        (
-                          <>
-                            <span>{format.number(row.uses)} of {format.number(row.limit)} visits</span>
-                            <span
-                              aria-hidden="true"
-                              className="block h-1.5 w-24 overflow-hidden rounded-full bg-field-2"
-                            >
-                              <span
-                                className={row.uses >= row.limit
-                                  ? "block h-full bg-warning-solid"
-                                  : "block h-full bg-accent-solid"}
-                                style={{ width: Math.min(100, row.uses / row.limit * 100) + "%" }}
-                              />
-                            </span>
-                          </>
-                        ) :
-                        (
-                          <>
-                            <span>{format.number(row.uses)} {row.uses === 1 ? "visit" : "visits"}</span>
-                            <span className="text-fg-muted">No visit limit</span>
-                          </>
-                        )}
-                    </span>
-                    <span className="grid gap-1 text-xs">
-                      <StatusValue name={row.status} />
-                      <span className="text-fg-muted">
-                        {row.revoked !== null
-                          ? "Revoked " + display("revoked", row.revoked, format)
-                          : "Ends " + display("expires", row.expires, format)}
-                      </span>
-                    </span>
-                  </a>
-                  <span className="mt-1.5 w-6 shrink-0">
-                    <ShareMenu share={row} />
-                  </span>
-                </div>
-              )
-            }}
-          </AccessList>
+            controls={selected && <StopSharingButton share={selected} />}
+            inspector={selected && <ShareDetails share={selected} />}
+          />
         )
       }}
     </QueryState>

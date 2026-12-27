@@ -7,7 +7,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
 import { budgetsAtom } from "../../features/intelligence/atoms/budgets.ts"
-import { BudgetCardsSkeleton } from "../../features/intelligence/components/BudgetCardsSkeleton.tsx"
+import { IntelligenceSkeleton } from "../../features/intelligence/components/IntelligenceSkeleton.tsx"
 import { BudgetsScreen } from "../../features/intelligence/screens/BudgetsScreen.tsx"
 import { preload } from "../../lib/preload.ts"
 
@@ -20,7 +20,7 @@ import { preload } from "../../lib/preload.ts"
 export const Route = createFileRoute("/_app/budgets")({
   staticData: { page: "budgets" },
   loader: ({ context }) => preload(context.registry, budgetsAtom),
-  pendingComponent: BudgetCardsSkeleton,
+  pendingComponent: IntelligenceSkeleton,
   errorComponent: RouteFailure,
   component: BudgetsScreen
 })

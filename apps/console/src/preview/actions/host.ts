@@ -33,12 +33,15 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
+import { withLimits } from "../world/diagnostics.ts"
 import { catalogApps, catalogCapabilities, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
 import { reviewedUses } from "../world/links.ts"
 import type { World } from "../world/World.ts"
 import {
+  change,
   install,
-  uninstall,
+  remove,
+  rollback,
   update,
   withHost,
   withManaged,
@@ -61,19 +64,27 @@ const reviewOf = (
   world: World,
   request: Extract<typeof DeploymentRequest.Type, { action: "review" }>
 ): typeof Review.Type | undefined => {
-  const current = world.platform.host?.review
+  const { host } = world.platform
   // A second review of the same plan, with other choices, names it by its approval.
-  const slug = current && request.source === "review:" + current.approval ? current.slug : request.source
+  const current = host?.review && request.source === "review:" + host.review.approval ? host.review : undefined
+  const release = host?.updates?.items.find((item) => request.source === "update:" + item.digest)
+  const earlier = host?.managed.find((app) => app.rollback && request.source === "review:" + app.rollback.digest)
+  const slug = current?.slug ?? release?.slug ?? earlier?.slug ?? request.source
   const label = request.label
   const requests = world.platform.links.filter((link) => link.provider.slug === slug && link.status === "pending")
   const installed = world.platform.installed.find((app) => app.slug === slug)
-  const candidate = world.platform.host?.updates?.items.find((item) => item.slug === slug)
+  const candidate = host?.updates?.items.find((item) => item.slug === slug)
+  const kept = host?.managed.find((app) => app.slug === slug && app.status === "removed")
   const index = catalogApps.findIndex((app) => app.slug === slug)
   const entry = catalogApps[index]
 
-  if (!entry || (installed && !candidate)) return
+  const version = current?.version ?? earlier?.rollback?.version ?? candidate?.version ??
+    (installed ? undefined : "1.0.0")
+  const name = installed?.name ?? entry?.name
 
-  const version = candidate?.version ?? "1.0.0"
+  if (!version || !name) return
+
+  const chosen = catalogCapabilities.optional.filter((grant) => request.grants.includes(grant))
   // As Core's `Uses.carry`: an update that names no links keeps the links and modes the owner holds now.
   const held = world.platform.links.flatMap((link) =>
     link.caller.slug === slug && link.status !== "revoked"
@@ -83,7 +94,7 @@ const reviewOf = (
 
   return {
     // A new app gets the id `install` gives it.
-    id: installed?.id ?? InstallationId.make(previewId("app", 200 + index)),
+    id: installed?.id ?? kept?.id ?? InstallationId.make(previewId("app", 200 + index)),
     slug,
     revision: installed?.revision ?? 0,
     approval: digestOf("review:" + slug + "@" + version),
@@ -92,7 +103,7 @@ const reviewOf = (
     version,
     image: "ghcr.io/studio-north/" + slug + ":" + version,
     ...catalogCapabilities,
-    grants: ["storage.objects.read", "search.documents.write"],
+    grants: [...catalogCapabilities.required, ...chosen],
     previous: installed?.grants ?? [],
     digest: digestOf(slug + "@" + version),
     cpu: 0.5,
@@ -104,11 +115,11 @@ const reviewOf = (
     minimumPool: 2,
     recommendedPool: 3,
     resources: [],
-    reinstall: false,
+    reinstall: !!kept,
     fields: [],
     official: true,
-    description: entry.description,
-    name: label || entry.name,
+    description: entry?.description ?? "",
+    name: label && label !== slug ? label : name,
     expires: world.now + hour,
     update: !!installed,
     uses: reviewedUses(slug, world.platform.installed, request.links ?? (installed ? held : [])),
@@ -131,8 +142,15 @@ const reviewOf = (
   }
 }
 
+// A paused app answers no health check, so Core lists it as not healthy.
+const withHealth = (world: World, id: string, healthy: boolean): World =>
+  withPlatform(world, {
+    installed: world.platform.installed.map((app) => app.id === id ? { ...app, healthy } : app)
+  })
+
 const deployment = (world: World, request: typeof DeploymentRequest.Type, id: string): Outcome => {
-  const { faults } = world.platform
+  const { faults, host } = world.platform
+  const managed = "id" in request ? host?.managed.find((app) => app.id === request.id) : undefined
 
   switch (request.action) {
     case "review": {
@@ -156,9 +174,13 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
       if (faults.install) {
         return failed(world, "apply", "Install of " + review.name + " failed. The app did not start.", id)
       }
+      const answered = withHost(world, (host) => ({ ...host, review: null }))
+      const managedBefore = host?.managed.find((app) => app.id === review.id)
       const applied = review.update
-        ? update(withHost(world, (host) => ({ ...host, review: null })), review.id)
-        : install(world, review.slug)
+        ? review.version === managedBefore?.rollback?.version
+          ? rollback(answered, review.id)
+          : update(answered, review.id, review.grants)
+        : install(world, review.slug, "apply", review.grants)
 
       return Result.map(applied, (change) => ({ ...change, world: withReviewedLinks(change.world, review) }))
     }
@@ -184,11 +206,23 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
         )
       }
 
-      return install(world, request.slug, action)
+      return install(world, request.slug, action, review.grants)
     }
     case "remove":
-    case "purge":
-      return uninstall(world, request.id)
+      if (managed?.status !== "disabled") return failed(world, "remove", "Turn off the app first.", id)
+
+      return remove(world, request.id)
+    case "purge": {
+      if (managed?.status !== "removed" || request.confirm !== request.slug) {
+        return failed(world, "purge", "Uninstall the app first.", id)
+      }
+      const erased = withHost(world, (host) => ({
+        ...host,
+        managed: host.managed.filter((app) => app.id !== request.id)
+      }))
+
+      return done(erased, "purge", "Deleted " + request.slug + ".", id)
+    }
     case "export":
       return done(
         withManaged(world, request.id, (app) => ({ ...app, exportUntil: world.now + hour })),
@@ -204,26 +238,48 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
         id
       )
     case "stop":
-    case "disable":
       return done(
-        withManaged(world, request.id, (app) => ({ ...app, running: false, paused: true, status: "stopped" })),
-        request.action,
+        withHealth(
+          withManaged(world, request.id, (app) => ({ ...app, running: false, paused: true })),
+          request.id,
+          false
+        ),
+        "stop",
         "Stopped " + request.slug + ".",
         id
       )
+    case "disable":
+    case "enable": {
+      const { action } = request
+      const installed = world.platform.installed.find((app) => app.id === request.id)
+      if (!installed) return failed(world, action, "This app is not installed.", id)
+
+      return Result.map(change(world, request.id, { action, revision: installed.revision }), (next) => ({
+        ...next,
+        world: withReceipt(
+          next.world,
+          action,
+          (action === "disable" ? "Turned off " : "Turned on ") + request.slug + ".",
+          "complete",
+          id
+        )
+      }))
+    }
     case "start":
-    case "enable":
     case "restart":
     case "repair":
       return done(
-        withManaged(world, request.id, (app) => ({
-          ...app,
-          running: true,
-          healthy: true,
-          paused: false,
-          sleeping: false,
-          status: "running"
-        })),
+        withHealth(
+          withManaged(world, request.id, (app) => ({
+            ...app,
+            running: true,
+            healthy: true,
+            paused: false,
+            sleeping: false
+          })),
+          request.id,
+          true
+        ),
         request.action,
         (request.action === "repair" ? "Repaired " : "Started ") + request.slug + ".",
         id
@@ -513,17 +569,16 @@ export const hostRequest = (world: World, id: string, request: typeof Request.Ty
       return configuration(world, request)
     case "domain":
       return domain(world, request)
-    case "resources":
+    case "resources": {
+      const { cpu, memoryMiB, connections } = request
+
       return done(
-        withManaged(world, request.id, (app) => ({
-          ...app,
-          cpu: request.cpu + " CPU",
-          memory: request.memoryMiB + "MiB"
-        })),
+        withHost(world, (host) => withLimits(host, request.id, { cpu, memoryMiB, connections })),
         "resources",
         "Resource limits saved.",
         id
       )
+    }
     default:
       // Recovery kits, archives and restore points belong to the data domain's world. The host records them.
       return done(world, request.action, "Request complete.", id)

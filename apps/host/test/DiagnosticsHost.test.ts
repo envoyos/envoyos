@@ -110,9 +110,9 @@ it("strips private fields and distinguishes stale, saturated and optional failur
   assert.equal(sample.poolPending, 1)
   assert.equal(sample.poolCheckoutMs, 8)
   assert.isUndefined(diagnosis(sample, 12))
-  assert.match(diagnosis({ ...sample, ready: false, issuer: "unavailable" }, 12)!, /edge network/)
-  assert.match(diagnosis(sample, 26000)!, /stale/)
-  assert.match(diagnosis({ ...sample, database: "saturated", ready: false }, 12)!, /raise the connection limit/)
+  assert.match(diagnosis({ ...sample, ready: false, issuer: "unavailable" }, 12)!, /can’t reach EnvoyOS sign-in/)
+  assert.match(diagnosis(sample, 26000)!, /stopped reporting/)
+  assert.match(diagnosis({ ...sample, database: "saturated", ready: false }, 12)!, /Raise its limit/)
 })
 
 it("only reports connection pressure for exhausted sessions or overcommitted limits", () => {

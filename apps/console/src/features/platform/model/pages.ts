@@ -20,7 +20,7 @@ export const platformPages = {
     icon: LayoutGridIcon,
     section: "Apps",
     description:
-      "Browse installed applications, check registered capabilities and open the logs, traces and workflows associated with each app.",
+      "Browse installed apps, check registered capabilities and open the logs, traces and workflows associated with each app.",
     recordPath: true,
     appRecord: true
   },

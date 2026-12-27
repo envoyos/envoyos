@@ -14,7 +14,7 @@ const dollarPattern = /^(?:[0-9]+(?:\.[0-9]{1,6})?|\.[0-9]{1,6})$/
 
 const dollars = (optional: boolean) =>
   Schema.String.check(Schema.makeFilter((text) => {
-    if (optional && text.trim() === "") return true
+    if (text.trim() === "") return optional || "Enter an amount."
 
     return dollarPattern.test(text.trim()) && microdollars(text) <= maximum ||
       "Enter $0 to $1,000,000 with up to six decimals."
@@ -116,5 +116,5 @@ export const budgetForm = (duplicate?: (row: typeof Budget.Type) => boolean) =>
     })
   ).check(Schema.makeFilter((row) =>
     !duplicate?.(row) ||
-    { path: ["period"], issue: "A budget already exists for this scope and period. Edit it from the table." }
+    { path: ["period"], issue: "There is already a budget for this. Change that one instead." }
   ))

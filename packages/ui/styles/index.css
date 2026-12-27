@@ -111,6 +111,7 @@
   --status-warning: var(--color-warning-solid);
   --status-danger: var(--color-danger-solid);
   --status-paused: light-dark(#c25a12, #d96a2b);
+  --status-info: var(--color-accent-solid);
   --status-neutral: var(--color-icon);
   --status-planned: light-dark(#737780, #d7d8db);
   --status-progress: light-dark(#ac7200, lch(80% 90 85));

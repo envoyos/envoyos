@@ -24,12 +24,12 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { archiveRequest } from "../atoms/archive.ts"
 import { recoveryStatusAtom } from "../atoms/recovery.ts"
 import type { BackupHealth } from "../model/backupReports.ts"
-import { whenPhrase } from "../model/whenPhrase.ts"
 
 /**
  * The part of the host report the Backups page reads.

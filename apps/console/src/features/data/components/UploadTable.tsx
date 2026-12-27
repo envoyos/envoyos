@@ -9,8 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { activityName, activityTime, type Upload } from "../model/uploadActivity.ts"
-import { whenPhrase } from "../model/whenPhrase.ts"
 import { FileMark } from "./FileMark.tsx"
 
 /**

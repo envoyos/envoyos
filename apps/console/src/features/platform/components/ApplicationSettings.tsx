@@ -5,17 +5,19 @@
  */
 import type { Managed } from "@envoyos/protocol/Agent"
 import { Checkbox } from "@envoyos/ui/checkbox"
-import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
-import { NativeSelect } from "@envoyos/ui/native-select"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import type { ReactNode } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { applicationSettingsForm, applicationSettingsValues } from "../model/applicationSettings.ts"
 
 type Fields = typeof Managed.Type["fields"]
+
+const names: Readonly<Record<string, string>> = { true: "On", false: "Off" }
 
 /**
  * A form for an app's settings. `children` places the rendered inputs and the footer inside the form, so a dialog
@@ -49,13 +51,15 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
 
             return (
               <Field invalid={!!error}>
-                <FieldLabel>Verify the publisher independently and enter its fingerprint</FieldLabel>
+                <FieldLabel>Publisher fingerprint</FieldLabel>
                 <Input
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                 />
-                {error && <FieldError role="alert">{error}</FieldError>}
+                {error
+                  ? <FieldError role="alert">{error}</FieldError>
+                  : <FieldDescription>Copy it from the publisher’s own site, not from this file.</FieldDescription>}
               </Field>
             )
           }}
@@ -66,30 +70,28 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
 
         if (setting.generated) {
           return (
-            <p key={setting.key}>
-              <span className="block font-medium">{setting.label}</span>
-              {set ? "Keep the existing secret" : "Generated at installation"}
+            <p key={setting.key} className="text-xs text-fg-muted">
+              {setting.label}: {set ? "keeps its saved value" : "made for you"}
             </p>
           )
         }
 
         if (setting.kind === "extension-origin") {
           return (
-            <div key={setting.key} className="grid gap-1">
-              <p>
-                <span className="block font-medium">{setting.label}</span>
-                <code className="break-all">chrome-extension://{setting.extensionId}</code>
-              </p>
-            </div>
+            <p key={setting.key} className="text-xs text-fg-muted">
+              {setting.label} <code className="block break-all">chrome-extension://{setting.extensionId}</code>
+            </p>
           )
         }
 
         const options = setting.kind === "boolean" ? ["true", "false"] : setting.choices
         const placeholder = set
-          ? "Leave blank to keep current value"
+          ? "Leave empty to keep the saved value"
           : setting.kind === "duration"
           ? "30s"
-          : setting.kind
+          : setting.kind === "url"
+          ? "https://"
+          : ""
 
         return (
           <div className="grid gap-1" key={setting.key}>
@@ -97,30 +99,35 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
               {(field) => {
                 const error = fieldError(field.state.meta)
 
+                const label = setting.label + (setting.required ? "" : " (optional)")
+                if (options) {
+                  return (
+                    <Choice
+                      label={label}
+                      // An empty choice leaves the saved value as it is.
+                      options={[
+                        { id: "", name: set ? "Keep the saved value" : "Not set" },
+                        ...options.map((option) => ({ id: option, name: names[option] ?? option }))
+                      ]}
+                      value={field.state.value ?? ""}
+                      change={field.handleChange}
+                      error={error}
+                    />
+                  )
+                }
+
                 return (
                   <Field invalid={!!error}>
-                    <FieldLabel>{setting.label}{setting.required ? " (required)" : ""}</FieldLabel>
-                    {options ?
-                      (
-                        <NativeSelect
-                          value={field.state.value ?? ""}
-                          onChange={(event) => field.handleChange(event.currentTarget.value)}
-                        >
-                          <option value="">{placeholder}</option>
-                          {options.map((choice) => <option key={choice}>{choice}</option>)}
-                        </NativeSelect>
-                      ) :
-                      (
-                        <Input
-                          type={setting.kind === "secret" ? "password" : setting.kind === "url" ? "url" : "text"}
-                          autoComplete="off"
-                          maxLength={4096}
-                          placeholder={placeholder}
-                          value={field.state.value ?? ""}
-                          onBlur={field.handleBlur}
-                          onChange={(event) => field.handleChange(event.currentTarget.value)}
-                        />
-                      )}
+                    <FieldLabel>{label}</FieldLabel>
+                    <Input
+                      type={setting.kind === "secret" ? "password" : setting.kind === "url" ? "url" : "text"}
+                      autoComplete="off"
+                      maxLength={4096}
+                      placeholder={placeholder}
+                      value={field.state.value ?? ""}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    />
                     {error && <FieldError role="alert">{error}</FieldError>}
                   </Field>
                 )
@@ -129,7 +136,7 @@ export function SettingsForm({ fields, configured, publisher, className, onSubmi
             {set && !setting.required && (
               <form.Field name={`clear.${setting.key}`}>
                 {(field) => (
-                  <label className="flex items-center gap-2">
+                  <label className="mt-1 flex items-center gap-2 text-xs">
                     <Checkbox
                       checked={field.state.value ?? false}
                       onCheckedChange={(checked) => field.handleChange(checked === true)}

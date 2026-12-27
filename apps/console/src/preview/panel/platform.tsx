@@ -36,6 +36,7 @@ const appStates: ReadonlyArray<ChoiceOption<AppState>> = [
   { value: "unhealthy", label: "Unhealthy" },
   { value: "sleeping", label: "Sleeping" },
   { value: "paused", label: "Paused" },
+  { value: "disabled", label: "Turned off" },
   { value: "updating", label: "Updating" },
   { value: "failed", label: "Failed" }
 ]
@@ -88,22 +89,25 @@ function AppControls() {
   const app = apps.find((item) => item.id === chosen) ?? apps[0]
   const managed = world.platform.host?.managed.find((item) => item.id === app?.id)
   const waiting = world.platform.host?.updates?.items.some((item) => item.id === app?.id) ?? false
-  const state: AppState = !managed
+  const running = world.platform.host?.history[0]
+  const state: AppState = !managed || !app
     ? "running"
     : managed.sleeping
     ? "sleeping"
     : managed.paused
     ? "paused"
-    : managed.status === "updating"
+    : running?.phase === "running" && running.message === "Updating " + app.name + "."
     ? "updating"
     : managed.status === "failed"
     ? "failed"
+    : managed.status === "disabled"
+    ? "disabled"
     : managed.healthy
     ? "running"
     : "unhealthy"
 
   return (
-    <Group title="Apps" hint="Applications, Updates and each app's tabs follow the app you change here.">
+    <Group title="Apps" hint="Apps, Updates and each app's tabs follow the app you change here.">
       <RecordPicker
         label="App"
         records={apps}
@@ -157,7 +161,7 @@ function InstallControls() {
   const slug = available.find((app) => app.slug === chosen)?.slug ?? available[0]?.slug
 
   return (
-    <Group title="Install" hint="Installs at once, without the host review the Applications screen runs.">
+    <Group title="Install" hint="Installs at once, without the host review the Apps page runs.">
       <RecordPicker
         label="Catalog app"
         records={available}

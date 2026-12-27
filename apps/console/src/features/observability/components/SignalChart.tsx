@@ -9,6 +9,7 @@ import { useState } from "react"
 import { display } from "../../../lib/displayValue.ts"
 import { distribution } from "../model/distribution.ts"
 import type { Signals } from "../model/signal.ts"
+import { MetricReading, ReadingRow } from "./MetricCounters.tsx"
 
 type Range = readonly [number, number]
 
@@ -35,28 +36,7 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
   const { warnings, samples, first, last, width, buckets, durations, peak, errors } = summary
   const tabStop = stop !== undefined && buckets[stop]?.count ? stop : buckets.findIndex((item) => item.count > 0)
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
-  const stats = [
-    [
-      truncated ? (traces ? "Newest traces" : "Newest log entries") : traces ? "Traces" : "Log entries",
-      samples.length
-    ],
-    [traces ? "Failed" : "Errors", errors],
-    ...traces
-      ? []
-      : [
-        ["Warnings", warnings],
-        ["Apps", new Set(samples.map((row) => row.app).filter(Boolean)).size]
-      ],
-    ...(traces && durations.length
-      ? [
-        ["Typical duration", display("durationMs", durations[Math.ceil(durations.length / 2) - 1], format)],
-        [
-          "Trace duration, 95th percentile",
-          display("durationMs", durations[Math.ceil(durations.length * .95) - 1], format)
-        ]
-      ]
-      : [])
-  ]
+  const time = (share: number) => display("durationMs", durations[Math.ceil(durations.length * share) - 1], format)
 
   return (
     <div className="mx-3 mt-4 mb-2 @min-[720px]:mx-[22px]">
@@ -64,50 +44,28 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
         aria-label="Signal distribution"
         className="@container min-w-0 rounded-xl border border-hairline bg-panel/40 tabular-nums"
       >
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 px-4 pt-3">
-          {stats.map(([label, value]) => (
-            <div key={label} className="flex items-baseline gap-1.5">
-              <dt className="text-xs text-fg-muted">{label}</dt>
-              <dd
-                className={value && (label === "Errors" || label === "Failed")
-                  ? "font-semibold text-danger-fg"
-                  : value && label === "Warnings"
-                  ? "font-semibold text-warning-fg"
-                  : "font-semibold text-fg"}
-              >
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex h-12 items-center justify-between gap-2 px-4 text-xs text-fg-muted @min-[460px]:h-9">
-          {active ?
-            (
-              <span className="flex flex-wrap gap-x-2 gap-y-0.5">
-                <time>{clock(active.start)}</time>
-                <span>{active.count} {active.count === 1 ? "record" : "records"}</span>
-                {!!active.errors && (
-                  <span className="text-danger-fg">{active.errors} {active.errors === 1 ? "error" : "errors"}</span>
-                )}
-                {!!active.warnings && (
-                  <span className="text-warning-fg">
-                    {active.warnings} {active.warnings === 1 ? "warning" : "warnings"}
-                  </span>
-                )}
-              </span>
-            ) :
-            <span>Select a bar to filter by time</span>}
-          {range && (
-            <button
-              className="focus-ring rounded-md px-1.5 py-1 shrink-0 text-fg hover:bg-hover active:bg-pressed"
-              onClick={() => select(undefined)}
-            >
-              Clear range
-            </button>
+        <ReadingRow bare>
+          <MetricReading
+            name={truncated ? (traces ? "Newest traces" : "Newest entries") : traces ? "Traces" : "Entries"}
+            value={format.number(samples.length)}
+          />
+          <MetricReading
+            name={traces ? "Failed" : "Errors"}
+            tone={errors ? "danger" : "plain"}
+            value={format.number(errors)}
+          />
+          {!traces && (
+            <MetricReading name="Warnings" tone={warnings ? "warning" : "plain"} value={format.number(warnings)} />
           )}
-        </div>
+          {traces && durations.length > 0 && (
+            <>
+              <MetricReading name="Typical" value={time(.5)} />
+              <MetricReading name="Slowest 5%" value={time(.95)} />
+            </>
+          )}
+        </ReadingRow>
         <div
-          className="relative mx-4 flex h-16 items-stretch gap-px border-b border-hairline bg-[linear-gradient(to_bottom,var(--color-hairline)_1px,transparent_1px)] bg-size-[100%_33%]"
+          className="relative mx-4 mt-1 flex h-16 items-stretch gap-px border-b border-hairline bg-[linear-gradient(to_bottom,var(--color-hairline)_1px,transparent_1px)] bg-size-[100%_33%]"
           onMouseLeave={() => setHover(undefined)}
         >
           {buckets.map(({ start, count, errors, warnings, slowest }, index) => {
@@ -147,11 +105,11 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
                   (range && !selected ? "opacity-40" : "")}
               >
                 <span
-                  className="w-full max-w-10 rounded-t-[2px] bg-danger/85"
+                  className="w-full max-w-10 rounded-t-[2px] bg-danger-solid"
                   style={{ height: errors / peak * 95 + "%" }}
                 />
                 <span
-                  className="w-full max-w-10 bg-warning"
+                  className="w-full max-w-10 bg-warning-solid"
                   style={{ height: warnings / peak * 95 + "%" }}
                 />
                 <span
@@ -162,8 +120,34 @@ export function SignalChart({ signals: { rows, truncated }, traces, range, selec
             )
           })}
         </div>
-        <div className="flex justify-between px-4 py-2 text-[11px] text-fg-muted">
+        <div className="flex min-h-10 items-center justify-between gap-3 px-4 py-1.5 text-[11px] text-fg-muted">
           <time>{clock(first)}</time>
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2">
+            {active ?
+              (
+                <>
+                  <time className="text-fg">{clock(active.start)}</time>
+                  <span>{active.count} {active.count === 1 ? "record" : "records"}</span>
+                  {!!active.errors && (
+                    <span className="text-danger-fg">{active.errors} {active.errors === 1 ? "error" : "errors"}</span>
+                  )}
+                  {!!active.warnings && (
+                    <span className="text-warning-fg">
+                      {active.warnings} {active.warnings === 1 ? "warning" : "warnings"}
+                    </span>
+                  )}
+                </>
+              ) :
+              <span>Select a bar to filter by time</span>}
+            {range && (
+              <button
+                className="focus-ring min-h-6 shrink-0 rounded-md px-1.5 text-fg hover:bg-hover active:bg-pressed"
+                onClick={() => select(undefined)}
+              >
+                Clear range
+              </button>
+            )}
+          </div>
           <time>{clock(last)}</time>
         </div>
       </section>

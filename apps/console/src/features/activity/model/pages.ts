@@ -19,14 +19,14 @@ export const activityPages = {
     icon: ActivityIcon,
     section: "Console",
     description:
-      "Follow workspace changes by date and application. Open individual events to inspect their source, resource and related request trace.",
+      "Follow workspace changes by date and app. Open individual events to inspect their source, resource and related request trace.",
     records: false
   },
   inbox: {
     label: "Inbox",
     icon: InboxIcon,
     section: "Inbox",
-    description: "Read notifications from your applications and mark messages as read in your private workspace inbox.",
+    description: "Read notifications from your apps and mark messages as read in your private workspace inbox.",
     records: false,
     views: [["All", ""], ["Unread", "unread"]]
   }

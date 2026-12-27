@@ -1,61 +1,78 @@
 /**
- * The operations connected accounts offer, signed tool releases, and a check of one call.
+ * What apps can do in connected services, one row for each tool.
  * @stability unstable
  * @since 0.0.1
  */
 import { useAtomValue } from "@envoyos/react/Runtime"
+import { Alert } from "@envoyos/ui/alert"
+import { Button } from "@envoyos/ui/button"
+import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
+import { PlusIcon } from "@envoyos/ui/icons"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
-import { Choice } from "../../../components/Choice.tsx"
 import { Collection } from "../../../components/Collection.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
-import { useScreen } from "../../../hooks/useScreen.ts"
-import { bindingsAtom } from "../atoms/bindings.ts"
-import { operationsAtom } from "../atoms/tools.ts"
-import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
+import { RowMenu } from "../../../components/RowMenu.tsx"
+import { operationsAtom, toolPackagesAtom } from "../atoms/tools.ts"
+import { ConnectDialog } from "../components/ConnectDialog.tsx"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
-import { OpenApiDialog } from "../components/OpenApiDialog.tsx"
-import { OperationPreview } from "../components/OperationPreview.tsx"
+import { ToolDialog } from "../components/ToolDialog.tsx"
 import { ToolReleases } from "../components/ToolReleases.tsx"
-import { operationList } from "../model/listings.ts"
-import type { ToolOperation } from "../model/toolOperation.ts"
+import { operationList, type OperationRow } from "../model/listings.tsx"
+import { operationRow, type ToolOperation } from "../model/toolOperation.ts"
 
 function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation> }) {
-  const screen = useScreen()
+  const [open, setOpen] = useState<"api" | "try" | "releases" | OperationRow>()
+  const packages = useAtomValue(toolPackagesAtom)
+  const rows = useMemo(() => operations.map(operationRow), [operations])
+  const listing = useMemo(() => ({
+    ...operationList,
+    Label: ({ row }: { row: OperationRow }) => (
+      <button
+        type="button"
+        className="focus-ring block max-w-[28rem] cursor-pointer truncate rounded-sm text-left text-[13px] font-medium after:absolute after:inset-0"
+        onClick={() => setOpen(row)}
+      >
+        {row.description || row.name}
+      </button>
+    )
+  }), [])
 
-  const items = operations.map((item) => ({
-    ...item,
-    access: item.approval ? "Approval required" : "Runs without approval"
-  }))
-  const [binding, setBinding] = useState("")
-  const bindings = useAtomValue(bindingsAtom)
-
-  const slots = AsyncResult.isSuccess(bindings) ? bindings.value.filter((row) => row.active) : []
-  const selected = slots.find((row) => row.id === binding)
+  const waiting = AsyncResult.isSuccess(packages) ? packages.value.filter((row) => row.state === "draft").length : 0
+  const close = () => setOpen(undefined)
 
   return (
     <>
-      <ConnectionHeader title="Tools" label="Import OpenAPI">
-        {(close) => <OpenApiDialog close={close} />}
-      </ConnectionHeader>
-      <section className="mx-3 my-4 grid min-w-0 gap-3 @min-[720px]:mx-[22px]">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="w-full max-w-md">
-            <Choice
-              label="Run a connected tool"
-              options={slots.map((row) => ({ id: row.id, name: [row.slot, row.provider, row.target].join(" / ") }))}
-              value={binding}
-              change={setBinding}
-            />
-          </div>
-          <a href={screen.href("bindings")} className="py-2 text-accent-700">Manage app access</a>
-          <a href={screen.href("executions")} className="py-2 text-accent-700">History</a>
+      {waiting > 0 && (
+        <div className="px-3 pt-3 @min-[720px]:px-[22px]">
+          <Alert
+            action={<Button size="sm" variant="secondary" onClick={() => setOpen("releases")}>Review</Button>}
+          >
+            {waiting === 1 ? "A signed tool release needs your OK." : waiting + " signed tool releases need your OK."}
+          </Alert>
         </div>
-        <ToolReleases />
-        {selected && <OperationPreview key={selected.id + selected.revision} binding={selected} />}
-      </section>
-      <Collection listing={operationList} rows={items} />
+      )}
+      <Collection
+        listing={listing}
+        rows={rows}
+        action={
+          <>
+            <RowMenu label="tools">
+              <DropdownMenuItem onSelect={() => setOpen("try")}>Try a tool</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setOpen("releases")}>Signed tools</DropdownMenuItem>
+            </RowMenu>
+            <Button size="sm" onClick={() => setOpen("api")}>
+              <PlusIcon size={14} />
+              Add an API
+            </Button>
+          </>
+        }
+      />
+      {open === "api" && <ConnectDialog provider="openapi" close={close} />}
+      {open === "try" && <ToolDialog close={close} />}
+      {open === "releases" && <ToolReleases close={close} />}
+      {typeof open === "object" && <ToolDialog operation={open} close={close} />}
     </>
   )
 }

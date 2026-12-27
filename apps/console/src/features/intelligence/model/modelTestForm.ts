@@ -9,6 +9,9 @@ import { Schema, SchemaGetter } from "effect"
 
 import { isMoney, microdollars } from "./spend.ts"
 
+// The answer only has to show that the model works.
+const testTokens = 32
+
 /**
  * The request modes a role test can send.
  * @stability unstable
@@ -30,7 +33,7 @@ export const examplePrompts: Record<TestMode, string> = {
 }
 
 /**
- * What the dialog holds: the prompt, the charge ceiling in dollars and the owner's consent to a paid test.
+ * What the dialog holds: the prompt and the most the test may cost, in dollars. Running the test is the consent.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -40,12 +43,11 @@ export const ModelTestValues = Schema.Struct({
     Schema.makeFilter((text) => text.trim() !== "" || "Enter a prompt to send."),
     Schema.makeFilter((text) => text.length <= 2000 || "Use 2,000 characters or fewer.")
   ),
-  amount: Schema.String,
-  consent: Schema.Boolean
+  amount: Schema.String
 })
 
 /**
- * The saved role being tested. A local model costs nothing, so it needs neither a ceiling nor consent.
+ * The saved role being tested. A local model costs nothing, so it needs no ceiling.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -60,6 +62,23 @@ export interface ModelTestContext {
 }
 
 /**
+ * The most a test of this model may cost, in dollars. The gateway holds the price of a full context before it asks the
+ * model, so a lower amount would refuse the test, although the test itself costs a fraction of it.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function testCeiling({ context, pricing }: typeof Profile.Type) {
+  if (!pricing) return "0.50"
+
+  const output = Math.max(pricing.output, pricing.reasoning ?? 0) * testTokens / 1_000_000
+  const input = Math.max(pricing.input, ...pricing.tiers?.map((tier) => tier.input) ?? []) * context / 1_000_000
+  const held = (input + output + (pricing.fixed ?? 0)) / 1_000_000
+
+  return Math.max(0.5, Math.ceil(held * 100) / 100).toFixed(2)
+}
+
+/**
  * Decode the dialog's values to an evaluation that sends one case to the pinned profile.
  *
  * ```ts
@@ -70,7 +89,7 @@ export interface ModelTestContext {
  * const decode = Schema.decodeUnknownOption(
  *   modelTestForm({ app: "tide", role: "drafting", model, mode: "text", key: crypto.randomUUID() })
  * )
- * Option.isNone(decode({ prompt: " ", amount: "0.50", consent: true })) // true: the prompt is empty
+ * Option.isNone(decode({ prompt: " ", amount: "0.50" })) // true: the prompt is empty
  * ```
  * @stability unstable
  * @category schemas
@@ -82,10 +101,7 @@ export const modelTestForm = ({ app, role, model, mode, key }: ModelTestContext)
   return ModelTestValues.check(
     Schema.makeFilter(({ amount }) =>
       !remote || isMoney(amount) && microdollars(amount) > 0 && microdollars(amount) <= 1_000_000_000 ||
-      { path: ["amount"], issue: "Enter a ceiling above $0 and up to $1,000 with up to six decimals." }
-    ),
-    Schema.makeFilter(({ consent }) =>
-      !remote || consent || { path: ["consent"], issue: "Authorize the paid test to run it." }
+      { path: ["amount"], issue: "Enter an amount above $0 and up to $1,000." }
     )
   ).pipe(
     Schema.decodeTo(EvaluationRequest, {
@@ -104,7 +120,7 @@ export const modelTestForm = ({ app, role, model, mode, key }: ModelTestContext)
             prompt: prompt.trim(),
             ...(model.privacy[0] && { privacy: model.privacy[0] }),
             ...(model.revision !== undefined && { revision: model.revision }),
-            maxTokens: Math.min(model.maxTokens, 32),
+            maxTokens: Math.min(model.maxTokens, testTokens),
             ...(mode === "structured" && {
               schema: {
                 type: "object",
@@ -120,8 +136,7 @@ export const modelTestForm = ({ app, role, model, mode, key }: ModelTestContext)
       })),
       encode: SchemaGetter.transform((request) => ({
         prompt: request.cases[0]?.input.prompt ?? "",
-        amount: String(request.maxCost / 1_000_000),
-        consent: false
+        amount: String(request.maxCost / 1_000_000)
       }))
     })
   )

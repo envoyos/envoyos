@@ -1,12 +1,16 @@
 /**
- * One webhook endpoint: its admission switch, signing key and recent deliveries.
+ * One webhook: whether it is on, its address and signing key, and what went through it.
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Identifier } from "@envoyos/ui/identifier"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
+import { Switch } from "@envoyos/ui/switch"
 import { useParams } from "@tanstack/react-router"
 import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -15,19 +19,23 @@ import { useState } from "react"
 import { NotFound } from "../../../components/NotFound.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
-import { humanize } from "../../../lib/humanize.ts"
-import { configureWebhook, redeliver, webhookDeliveriesAtom, webhooksAtom } from "../atoms/webhooks.ts"
-import { WebhookDialog } from "../components/WebhookDialog.tsx"
-import { type Delivery, deliverySummary, type Webhook } from "../model/webhook.ts"
-import { deliveryActions, webhookActions } from "../model/webhookActions.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
+import { providerLabel } from "../../../lib/providers.ts"
+import { accountsAtom } from "../atoms/accounts.ts"
+import { configureWebhook, webhooksAtom } from "../atoms/webhooks.ts"
+import { AccountName } from "../components/RecordCells.tsx"
+import { RecordDetails } from "../components/RecordDetails.tsx"
+import { ReplaceKeyDialog } from "../components/ReplaceKeyDialog.tsx"
+import { WebhookAddress } from "../components/WebhookAddress.tsx"
+import { WebhookDeliveries } from "../components/WebhookDeliveries.tsx"
+import { refusalReason, refusedLately, type Webhook } from "../model/webhook.ts"
+import { webhookActions } from "../model/webhookActions.ts"
 
-// Disabling is undone from its toast, so neither direction asks first.
-function Admission({ webhook }: { webhook: Webhook }) {
+// Turning it off is undone from its toast, so neither direction asks first.
+function Power({ webhook }: { webhook: Webhook }) {
   const { notify } = useScreen()
   const configure = useWrite(configureWebhook(webhook.id))
 
-  const action = webhook.enabled ? webhookActions.disable : webhookActions.enable
   // Undo runs before the list refreshes, so it sends the version this write returned.
   const change = (enabled: boolean, version: number): Promise<void> =>
     configure.submit({ enabled, version }).then((exit) => {
@@ -40,137 +48,92 @@ function Admission({ webhook }: { webhook: Webhook }) {
     })
 
   return (
-    <>
-      <Button
-        size="sm"
-        variant="secondary"
-        loading={configure.pending}
+    <SettingsRow
+      title="On"
+      hint={failureTag(configure.result) === "Conflict"
+        ? "This webhook changed since you opened it. Try again."
+        : configure.message()}
+    >
+      <Switch
+        aria-label="On"
+        checked={configure.pending ? !webhook.enabled : webhook.enabled}
         disabled={configure.pending}
-        onClick={() => void change(!webhook.enabled, webhook.version)}
-      >
-        {action.label}
-      </Button>
-      {configure.result._tag === "Failure" && !configure.pending && (
-        <p role="alert" className="w-full text-xs text-danger-fg">
-          {failureTag(configure.result) === "Conflict"
-            ? "The signing key changed since you opened this webhook. Review it again before changing it."
-            : failureMessage(configure.result) ?? "Couldn’t update the webhook. Try again."}
-        </p>
-      )}
-    </>
-  )
-}
-
-function Redeliver({ delivery, webhook }: { delivery: Delivery; webhook: string }) {
-  const { notify } = useScreen()
-  const format = useFormat()
-  const retry = useWrite(redeliver(delivery.id))
-
-  const { label, receipt } = deliveryActions.redeliver
-
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-      <span className="text-fg-muted">{format.when(delivery.created, Date.now())}</span>
-      <Button
-        size="sm"
-        variant="secondary"
-        loading={retry.pending}
-        disabled={retry.pending}
-        onClick={() =>
-          void retry.submit({ webhook }).then((exit) => {
-            if (Exit.isSuccess(exit)) notify(receipt)
-          })}
-      >
-        {label}
-      </Button>
-      {retry.result._tag === "Failure" && (
-        <p role="alert" className="w-full">{failureMessage(retry.result) ?? "Couldn’t retry this delivery."}</p>
-      )}
-    </li>
-  )
-}
-
-function Deliveries({ webhook }: { webhook: string }) {
-  const result = useAtomValue(webhookDeliveriesAtom(webhook))
-  const refresh = useAtomRefresh(webhookDeliveriesAtom(webhook))
-
-  const deliveries = AsyncResult.isSuccess(result) ? result.value : undefined
-  const summary = deliveries && deliverySummary(deliveries)
-  const counts = summary && [
-    summary.total > 0 &&
-    summary.failed + " failed out of " + summary.total + (summary.total === 1 ? " delivery." : " deliveries."),
-    summary.received > 0 && summary.received + " received."
-  ].filter(Boolean).join(" ")
-  const retryable = deliveries?.filter(deliveryActions.redeliver.available).slice(0, 5) ?? []
-
-  return (
-    <section className="min-h-28 rounded-lg border border-hairline p-4">
-      <h3 className="font-medium">Recent deliveries</h3>
-      {AsyncResult.isInitial(result) && (
-        <div role="status" className="mt-1 grid gap-3">
-          <span className="sr-only">Loading deliveries</span>
-          <div className="flex h-4 items-center">
-            <SkeletonBox height={12} width={104} />
-          </div>
-          <div className="flex gap-1">
-            {Array.from({ length: 6 }, (_, index) => <SkeletonBox key={index} width={12} height={24} radius={3} />)}
-          </div>
-        </div>
-      )}
-      {AsyncResult.isFailure(result) && (
-        <div role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          Couldn’t load deliveries.
-          <Button size="sm" onClick={refresh}>Retry</Button>
-        </div>
-      )}
-      {deliveries && (
-        <>
-          <p className="mt-1 text-xs text-fg-muted">
-            {counts || "No deliveries yet"}
-          </p>
-          {/* The count above names the outcomes, so the strip only repeats them for sighted owners. */}
-          <div aria-hidden className="mt-3 flex gap-1 empty:hidden">
-            {deliveries.slice(0, 48).map((delivery) => (
-              <span
-                key={delivery.id}
-                title={humanize(delivery.state)}
-                className={"h-6 max-w-3 flex-1 rounded-sm " + (delivery.state === "failed"
-                  ? "bg-danger"
-                  : delivery.state === "delivered"
-                  ? "bg-valid-solid"
-                  : "bg-icon-muted")}
-              />
-            ))}
-          </div>
-          {retryable.length > 0 && (
-            <ul className="mt-3 divide-y divide-hairline border-t border-hairline">
-              {retryable.map((delivery) => <Redeliver key={delivery.id} delivery={delivery} webhook={webhook} />)}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
+        onCheckedChange={(enabled) => void change(enabled, webhook.version)}
+      />
+    </SettingsRow>
   )
 }
 
 function Details({ webhook }: { webhook: Webhook }) {
-  const [rotating, setRotating] = useState(false)
+  const { href } = useScreen()
+  const format = useFormat()
+  const [replacing, setReplacing] = useState(false)
+  const accounts = Option.getOrElse(AsyncResult.value(useAtomValue(accountsAtom)), () => [])
+
+  const account = accounts.find(({ id }) => id === webhook.connection)
+  const { provider } = webhook
 
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setRotating(true)}>{webhookActions.rotate.label}</Button>
-        <Admission webhook={webhook} />
-        {rotating && <WebhookDialog current={webhook} close={() => setRotating(false)} />}
-      </div>
-      {(webhook.rejected ?? 0) > 0 && (
-        <p className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-xs wrap-anywhere text-warning-fg">
-          <span>{webhook.rejected} rejected</span>
-          <span>{webhook.lastFailure ? humanize(webhook.lastFailure) : "Check the signing key."}</span>
-        </p>
+    <div className="grid gap-6">
+      {webhook.enabled && refusedLately(webhook, Date.now()) && (
+        <Alert
+          tone="warning"
+          action={<Button size="sm" variant="secondary" onClick={() => setReplacing(true)}>Replace key</Button>}
+        >
+          Refused a call {webhook.lastRejected && format.ago(webhook.lastRejected, Date.now())}.{" "}
+          {refusalReason(webhook)}
+        </Alert>
       )}
-      <Deliveries webhook={webhook.id} />
-    </>
+      <SettingsList>
+        <Power webhook={webhook} />
+        {webhook.app && (
+          <SettingsRow title="Sends events from">
+            <AppLabel app={webhook.app} />
+          </SettingsRow>
+        )}
+        {webhook.destination && (
+          <SettingsRow title="Sends to">
+            <span className="wrap-anywhere">{webhook.destination}</span>
+          </SettingsRow>
+        )}
+        {provider && webhook.connection && (
+          <>
+            <SettingsRow title="Receives events from">
+              <a
+                className="inline-flex min-w-0 underline-offset-2 hover:underline"
+                href={href("accounts", webhook.connection)}
+              >
+                <AccountName provider={provider}>{account?.label ?? providerLabel("account", provider)}</AccountName>
+              </a>
+            </SettingsRow>
+            <SettingsRow
+              stacked
+              title="Address"
+              hint={"Paste it into " + providerLabel("account", provider) + "’s webhook settings."}
+            >
+              <WebhookAddress provider={provider} id={webhook.id} />
+            </SettingsRow>
+          </>
+        )}
+        <SettingsRow title="Events">
+          <span className="wrap-anywhere">{webhook.events.join(", ")}</span>
+        </SettingsRow>
+        <SettingsRow title="Signing key">
+          <Button size="sm" variant="secondary" onClick={() => setReplacing(true)}>
+            {webhookActions.rotate.label}
+          </Button>
+        </SettingsRow>
+      </SettingsList>
+      <WebhookDeliveries webhook={webhook.id} />
+      <RecordDetails
+        rows={[
+          ["Calls refused", webhook.rejected ? format.number(webhook.rejected) : undefined],
+          ["Last refused", webhook.lastRejected ? format.dateTime(webhook.lastRejected) : undefined],
+          ["ID", <Identifier key="id" value={webhook.id} />]
+        ]}
+      />
+      {replacing && <ReplaceKeyDialog webhook={webhook} close={() => setReplacing(false)} />}
+    </div>
   )
 }
 

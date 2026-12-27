@@ -17,26 +17,23 @@ export function GuestActions({ available, selected, update }: {
   update: (values: ReadonlyArray<string>) => void
 }) {
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1">Permissions</legend>
+    <fieldset className="grid">
+      <legend className="mb-1 font-medium">Permissions</legend>
       {available.map((action) => (
         <label
           key={action}
-          className="flex! min-w-0 min-h-9 items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-hover wrap-anywhere"
+          className="flex! min-w-0 min-h-8 items-center gap-2 rounded-md px-2 text-[13px] hover:bg-hover wrap-anywhere"
         >
           <Checkbox
             checked={selected.includes(action)}
             onCheckedChange={(checked) =>
               update(checked ? [...selected, action] : selected.filter((item) => item !== action))}
           />
-          <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-            {humanize(action)}
-            <code className="text-fg-muted">{action}</code>
-          </span>
+          {humanize(action)}
         </label>
       ))}
       {!selected.some((action) => /\.(read|list)$/.test(action)) && (
-        <p role="alert" className="text-xs text-danger">Keep at least one read or list permission.</p>
+        <p role="alert" className="text-xs text-danger">Keep at least one permission to view.</p>
       )}
     </fieldset>
   )

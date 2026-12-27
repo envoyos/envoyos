@@ -15,10 +15,10 @@ import { useState } from "react"
 
 import { confirmRecent } from "../../../atoms/confirm.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { kitRequest } from "../atoms/kit.ts"
-import { whenPhrase } from "../model/whenPhrase.ts"
 import type { BackupHost } from "./ArchiveActions.tsx"
 import { KitDialog } from "./KitDialog.tsx"
 

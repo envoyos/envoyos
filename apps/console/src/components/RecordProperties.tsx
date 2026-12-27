@@ -35,7 +35,7 @@ export const destinations = new Map<string, Page>([
 ])
 
 const propertyNames = new Map([
-  ["app", "Application"],
+  ["app", "App"],
   ["at", "Time"],
   ["id", "ID"],
   ["journaled", "Step history recorded"],

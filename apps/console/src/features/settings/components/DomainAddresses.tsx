@@ -1,85 +1,60 @@
 /**
- * Copy the configured hostnames for system services and installed apps.
+ * Copy the web addresses of the workspace and its installed apps.
  * @stability unstable
  * @since 0.0.1
  */
-import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { CopyButton } from "@envoyos/ui/copy-button"
 import { CodeXmlIcon, HouseIcon, LayoutDashboardIcon, PlugIcon, Share2Icon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import type { ReactNode } from "react"
 
 import type { WorkspaceAddress } from "../model/domain.ts"
 
-const icons = {
-  Home: HouseIcon,
-  API: CodeXmlIcon,
-  Console: LayoutDashboardIcon,
-  Sharing: Share2Icon,
-  MCP: PlugIcon
-} satisfies Record<WorkspaceAddress["label"], unknown>
+const services = {
+  Home: [HouseIcon, "Home"],
+  Console: [LayoutDashboardIcon, "Console"],
+  Sharing: [Share2Icon, "Shared links"],
+  MCP: [PlugIcon, "AI tools"],
+  API: [CodeXmlIcon, "API"]
+} as const satisfies Record<WorkspaceAddress["label"], unknown>
 
-function Address({ host, name }: { host: string; name: ReactNode }) {
+function Address({ icon, name, host }: { icon: ReactNode; name: string; host: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-4 py-3">
-      <div className="grid min-w-0 gap-1">
-        <span className="flex items-center gap-1.5 font-medium">{name}</span>
-        <code className="select-all pl-[22px] text-xs text-fg-muted wrap-anywhere">{host}</code>
-      </div>
-      <CopyButton
-        iconOnly
-        size="icon"
-        shape="rounded"
-        className="shrink-0 text-fg-muted hover:text-ink"
-        value={host}
-        label={"Copy " + host}
-      />
-    </div>
-  )
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="grid min-w-0 gap-3 only:col-span-full">
-      <h3 className="text-sm font-medium text-ink">{title}</h3>
-      <div className="divide-y divide-hairline rounded-xl border border-hairline">{children}</div>
-    </section>
+    <SettingsRow icon={icon} title={name} className="flex-nowrap [&>div:first-child]:basis-24">
+      <code className="min-w-0 text-right font-sans text-fg-muted select-all wrap-anywhere">{host}</code>
+      <CopyButton iconOnly size="sm" variant="ghost" className="shrink-0" value={host} label={"Copy " + host} />
+    </SettingsRow>
   )
 }
 
 /**
- * Lists the hostnames of the system services and installed apps, each with a copy button.
+ * Lists the workspace and app hostnames with a copy button each.
  * @internal
  */
 export function DomainAddresses(
   { workspace, apps }: { workspace: ReadonlyArray<WorkspaceAddress>; apps: ReadonlyArray<string> }
 ) {
   return (
-    <div className="grid items-start gap-5 @min-[820px]:grid-cols-2">
+    <>
       {workspace.length > 0 && (
-        <Group title="Workspace addresses">
+        <SettingsList title="Workspace addresses">
           {workspace.map(({ label, host }) => {
-            const Icon = icons[label]
+            const [Icon, name] = services[label]
 
-            return (
-              <Address
-                key={host}
-                host={host}
-                name={
-                  <>
-                    <Icon size={16} className="text-fg-muted" />
-                    {label}
-                  </>
-                }
-              />
-            )
+            return <Address key={host} host={host} name={name} icon={<Icon size={16} />} />
           })}
-        </Group>
+        </SettingsList>
       )}
       {apps.length > 0 && (
-        <Group title="App addresses">
-          {apps.map((host) => <Address key={host} host={host} name={<AppLabel app={host.split(".")[0]!} />} />)}
-        </Group>
+        <SettingsList title="App addresses">
+          {apps.map((host) => {
+            const app = host.split(".")[0] ?? host
+
+            return <Address key={host} host={host} name={appName(app)} icon={<AppMark app={app} />} />
+          })}
+        </SettingsList>
       )}
-    </div>
+    </>
   )
 }

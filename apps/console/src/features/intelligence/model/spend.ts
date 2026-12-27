@@ -73,8 +73,8 @@ export const dimensions = ["app", "role", "provider", "model", "agent"] as const
  * @since 0.0.1
  */
 export const dimensionLabels = {
-  app: "Application",
-  role: "Role",
+  app: "App",
+  role: "Task",
   provider: "Provider",
   model: "Model",
   agent: "Agent"
@@ -104,14 +104,19 @@ export function usageLabel(dimension: string, value: string) {
 }
 
 /**
- * Distinguish a role from an agent or model with the same identifier. `app` is the app's display name, if known.
+ * What a budget covers. The app names it, or the agent when it covers no app. `detail` names what narrows it further.
+ * `names` holds the display names of apps and agents.
  * @stability unstable
  * @category presentation
  * @since 0.0.1
  */
-export function budgetScope(policy: typeof Budget.Type, app = policy.app) {
-  return [
-    app ?? "All applications",
-    ...dimensions.slice(1).flatMap((key) => policy[key] ? [key + " " + usageLabel(key, String(policy[key]))] : [])
-  ].join(", ")
+export function budgetScope(policy: typeof Budget.Type, names: (id: string) => string) {
+  const lead = policy.app ?? policy.agent
+  const detail = [
+    policy.app && policy.agent && names(policy.agent),
+    policy.role && usageLabel("role", policy.role),
+    policy.model ?? (policy.provider && usageLabel("provider", policy.provider))
+  ].filter(Boolean).join(", ")
+
+  return { name: lead ? names(lead) : "Everything", detail }
 }

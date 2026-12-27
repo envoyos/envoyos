@@ -40,6 +40,10 @@ policyTest("Home preserves codes across failed requests and ignores revoke links
   await page.getByText("Pair a device").click()
   const pairing = page.locator("#pairing")
   await pairing.fill("ABCD-EF01-2345-6789")
+  await page.route("**/identity/inspect", (route) => route.fulfill({
+    status: 401,
+    json: { _tag: "Unauthorized", requestId: "test" }
+  }))
   await page.locator("#inspect").click()
   await expect(page.locator("#status")).toContainText("Sign in as the owner first")
   await expect(pairing).toHaveValue("ABCD-EF01-2345-6789")

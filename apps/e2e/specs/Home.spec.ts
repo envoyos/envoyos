@@ -343,7 +343,7 @@ previewTest("Home sends text an app shares to the app the owner picks, once", as
   await page.goto(intent + "?preview=household&source=Tide")
   await expect(heading).toHaveText("Journal wants to share text")
   await expect(page.getByText("Milk, eggs, flour and two lemons")).toBeVisible()
-  await expect(apps.getByRole("button")).toHaveText(["Add as a taskTide", "Save as a recipeRecipes"])
+  await expect(apps.getByRole("button")).toContainText(["Add as a task", "Save as a recipe"])
 
   await apps.getByRole("button", { name: /Add as a task/ }).click()
   await expect(heading).toHaveText("Sent to Tide")

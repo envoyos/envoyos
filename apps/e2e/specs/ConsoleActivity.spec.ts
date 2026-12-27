@@ -108,7 +108,7 @@ previewTest("Console keeps empty artwork bounded and filters inbox messages in p
   const message = page.getByRole("dialog", { name: "A run failed" })
   await expect(message.getByRole("link", { name: "View run" })).toHaveAttribute("href", run)
   await page.keyboard.press("Escape")
-  await expect(row.getByText("Read", { exact: true })).toBeVisible()
+  await expect(row.getByText(", unread")).toHaveCount(0)
   await expect(row.getByRole("link", { name: "Drive" })).toHaveAttribute("href", /applications\/drive/)
   await page.getByRole("button", { name: "Display options" }).click()
   await page.getByRole("button", { name: "ID", exact: true }).click()

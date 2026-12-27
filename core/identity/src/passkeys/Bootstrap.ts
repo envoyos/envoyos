@@ -35,7 +35,7 @@ export class BootstrapError extends Schema.TaggedError<BootstrapError>()("Bootst
  */
 export const printBootstrap = Effect.gen(function*() {
   const terminal = yield* Terminal.Terminal
-  const token = yield* issueBootstrap.pipe(
+  const token = yield* issueBootstrap().pipe(
     Effect.mapError((error) => new BootstrapError({ reason: error instanceof Conflict ? "Enrolled" : "Unavailable" }))
   )
 

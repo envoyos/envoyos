@@ -7,6 +7,7 @@ import type { HostStatus, Managed, Request, Review } from "@envoyos/protocol/Age
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
@@ -33,7 +34,6 @@ import { AppCatalog } from "./AppCatalog.tsx"
 import { SettingsForm } from "./ApplicationSettings.tsx"
 import { linkLabel } from "./AppLinks.tsx"
 import { AppPoints } from "./AppPoints.tsx"
-import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
 import { HostRequestPolling } from "./HostRequestPolling.tsx"
 import { linkTerms, TrustReview } from "./TrustReview.tsx"
@@ -388,9 +388,8 @@ function Approval(
 }
 
 function Host(
-  { host, refresh, updatesOnly, stale, installationId }: {
+  { host, refresh, stale, installationId }: {
     installationId?: string | undefined
-    updatesOnly: boolean
     host: typeof HostStatus.Type
     refresh: () => void
     stale: boolean
@@ -475,7 +474,7 @@ function Host(
     <section className="mx-3 my-4 grid min-w-0 gap-3 rounded-lg border border-hairline p-4 text-sm wrap-anywhere @min-[720px]:mx-[22px]">
       {pending && <HostRequestPolling />}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
+        <h2 className="font-semibold">Application host</h2>
         <span className="text-xs text-fg-muted">
           {host.diagnostics
             ? host.capacity + " PostgreSQL connections available. Two reserved for migrations."
@@ -490,39 +489,34 @@ function Host(
         </div>
       )}
       {offline && <p role="alert">The host stopped responding. Check the host agent.</p>}
-      {updatesOnly ? <AppUpdates host={host} send={send} disabled={disabled} /> : (
-        <>
-          {host.kit && (
-            <p role="status">
-              {host.kit.required
-                ? "Save a new encrypted recovery kit and matching database backup."
-                : "Kit generated " + format.when(host.kit.savedAt, now) + ". Keep a copy off this server."}
-            </p>
-          )}
-          {host.diagnostics && (
-            <details className="border-y border-hairline">
-              <summary className="cursor-pointer py-3 font-medium">
-                Host diagnostics and limits
-                {host.diagnostics.incidents.some((item) => item.resolved === null) && (
-                  <span className="ml-3 text-xs text-warning-fg">Open incidents</span>
-                )}
-              </summary>
-              <HostHealth host={host} send={send} disabled={disabled} />
-            </details>
-          )}
-          <AppPoints host={host} send={send} disabled={disabled} />
-          <a className="underline" href={href("settings")}>Manage host settings and provider credentials</a>
-          {host.managed.map((app) => (
-            <Controls
-              key={app.id + ":" + app.revision + ":" + app.paused}
-              app={app}
-              send={send}
-              disabled={disabled || restoring(host, app.id)}
-            />
-          ))}
-          <AppCatalog host={host} send={send} disabled={disabled} fail={setError} />
-        </>
+      {host.kit && (
+        <p role="status">
+          {host.kit.required
+            ? "Save a new encrypted recovery kit and matching database backup."
+            : "Kit generated " + format.when(host.kit.savedAt, now) + ". Keep a copy off this server."}
+        </p>
       )}
+      {host.diagnostics && (
+        <Disclosure
+          label="Host diagnostics and limits"
+          trailing={host.diagnostics.incidents.some((item) => item.resolved === null) && (
+            <span className="text-warning-fg">Open incidents</span>
+          )}
+        >
+          <HostHealth host={host} send={send} disabled={disabled} />
+        </Disclosure>
+      )}
+      <AppPoints host={host} send={send} disabled={disabled} />
+      <a className="underline" href={href("settings")}>Manage host settings and provider credentials</a>
+      {host.managed.map((app) => (
+        <Controls
+          key={app.id + ":" + app.revision + ":" + app.paused}
+          app={app}
+          send={send}
+          disabled={disabled || restoring(host, app.id)}
+        />
+      ))}
+      <AppCatalog host={host} send={send} disabled={disabled} fail={setError} />
       {error && <p role="alert">{error}</p>}
       {latest && (
         <p role={latest.phase === "failed" ? "alert" : "status"}>
@@ -540,8 +534,7 @@ function Host(
         />
       )}
       {!!host.history.length && (
-        <details>
-          <summary className="cursor-pointer">Operation history</summary>
+        <Disclosure label="Operation history">
           {host.history.map((row) => (
             <div key={row.id} className="mt-2 grid gap-1 border-t border-hairline pt-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
@@ -552,7 +545,7 @@ function Host(
               <p>{row.message}</p>
             </div>
           ))}
-        </details>
+        </Disclosure>
       )}
     </section>
   )
@@ -565,10 +558,7 @@ function Host(
  * @category components
  * @since 0.0.1
  */
-export function ApplicationHost({ updatesOnly = false, installationId }: {
-  updatesOnly?: boolean
-  installationId?: string
-} = {}) {
+export function ApplicationHost({ installationId }: { installationId?: string } = {}) {
   const result = useAtomValue(hostStatusAtom)
   const refresh = useAtomRefresh(hostStatusAtom)
 
@@ -577,7 +567,6 @@ export function ApplicationHost({ updatesOnly = false, installationId }: {
     return (
       <Host
         installationId={installationId}
-        updatesOnly={updatesOnly}
         host={host}
         refresh={refresh}
         stale={result._tag === "Failure"}
@@ -600,7 +589,7 @@ export function ApplicationHost({ updatesOnly = false, installationId }: {
           (installationId ? "" : "mx-3 my-4 text-sm @min-[720px]:mx-[22px]")}
       >
         <h3 className="font-medium">
-          {installationId ? "Runtime" : updatesOnly ? "Application updates" : "Application host"}
+          {installationId ? "Runtime" : "Application host"}
         </h3>
         <div className="grid gap-2 border-t pt-3">
           <p>Application version and current status</p>

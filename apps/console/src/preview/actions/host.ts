@@ -36,6 +36,7 @@ import { reviewedUses } from "../world/links.ts"
 import type { World } from "../world/World.ts"
 import {
   install,
+  rollback,
   uninstall,
   update,
   withHost,
@@ -60,8 +61,13 @@ const reviewOf = (
   request: Extract<typeof DeploymentRequest.Type, { action: "review" }>
 ): typeof Review.Type | undefined => {
   const current = world.platform.host?.review
+  const { host } = world.platform
+  const previous = host?.managed.find((app) => app.rollback && request.source === "review:" + app.rollback.digest)
+  const offered = host?.updates?.items.find((item) => request.source === "update:" + item.digest)
   // A second review of the same plan, with other choices, names it by its approval.
-  const slug = current && request.source === "review:" + current.approval ? current.slug : request.source
+  const slug = current && request.source === "review:" + current.approval
+    ? current.slug
+    : previous?.slug ?? offered?.slug ?? request.source
   const label = request.label
   const requests = world.platform.links.filter((link) => link.provider.slug === slug && link.status === "pending")
   const installed = world.platform.installed.find((app) => app.slug === slug)
@@ -69,9 +75,9 @@ const reviewOf = (
   const index = catalogApps.findIndex((app) => app.slug === slug)
   const entry = catalogApps[index]
 
-  if (!entry || (installed && !candidate)) return
+  if (!entry || (installed && !candidate && !previous)) return
 
-  const version = candidate?.version ?? "1.0.0"
+  const version = previous?.rollback?.version ?? candidate?.version ?? "1.0.0"
   // As Core's `Uses.carry`: an update that names no links keeps the links and modes the owner holds now.
   const held = world.platform.links.flatMap((link) =>
     link.caller.slug === slug && link.status !== "revoked"
@@ -154,8 +160,11 @@ const deployment = (world: World, request: typeof DeploymentRequest.Type, id: st
       if (faults.install) {
         return failed(world, "apply", "Install of " + review.name + " failed. The app did not start.", id)
       }
+      const back = world.platform.host?.managed.some((app) =>
+        app.id === review.id && app.rollback?.digest === review.digest
+      )
       const applied = review.update
-        ? update(withHost(world, (host) => ({ ...host, review: null })), review.id)
+        ? (back ? rollback : update)(withHost(world, (host) => ({ ...host, review: null })), review.id)
         : install(world, review.slug)
 
       return Result.map(applied, (change) => ({ ...change, world: withReviewedLinks(change.world, review) }))

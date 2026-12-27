@@ -104,6 +104,7 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   const customize = page.getByRole("dialog")
   await customize.getByRole("button", { name: /^Tools/ }).click()
   await customize.getByRole("button", { name: "Hide Files and backups" }).click()
+  await expect(customize.getByRole("button", { name: "Show Files and backups" })).toBeVisible()
   await page.getByRole("button", { name: "Done" }).click()
   await page.reload()
 

@@ -386,7 +386,7 @@ previewTest.describe("Home's palette", () => {
     await page.keyboard.type("Sync notebooks")
     await page.keyboard.press("Enter")
 
-    await expect(page.getByText("Sync notebooks finished.")).toBeVisible()
+    await expect(page.getByText("Sync notebooks finished.", { exact: true })).toBeVisible()
     await expect(page.getByRole("dialog", { name: "Search Home" })).toHaveCount(0)
   })
 

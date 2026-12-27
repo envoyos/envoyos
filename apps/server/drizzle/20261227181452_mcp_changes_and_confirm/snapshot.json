@@ -1,0 +1,255 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ed1467b3-d8f6-48ff-a6e8-23c4649e66b9",
+  "prevIds": [
+    "56c2ecd0-48fd-4a09-ad60-3be58672de52"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "mcp",
+        "clients",
+        "system"
+      ],
+      "writes": [
+        "s|col|mcp.clients.system",
+        "n|col|mcp.clients.system",
+        "e|col|mcp.clients.system"
+      ],
+      "reads": [
+        "n|tbl|mcp.clients",
+        "n|sch|mcp"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "mcp",
+        "clients",
+        "changes"
+      ],
+      "writes": [
+        "s|col|mcp.clients.changes",
+        "n|col|mcp.clients.changes",
+        "e|col|mcp.clients.changes"
+      ],
+      "reads": [
+        "n|tbl|mcp.clients",
+        "n|sch|mcp"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "mcp",
+        "invocations",
+        "run"
+      ],
+      "writes": [
+        "s|col|mcp.invocations.run",
+        "n|col|mcp.invocations.run",
+        "e|col|mcp.invocations.run"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "mcp",
+        "invocations",
+        "invocations_run"
+      ],
+      "writes": [
+        "s|idx|mcp.invocations_run",
+        "n|idx|mcp.invocations_run",
+        "e|idx|mcp.invocations_run",
+        "n|rel|mcp.invocations_run"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp",
+        "n|col|mcp.invocations.run"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "mcp",
+        "invocations"
+      ],
+      "writes": [
+        "s|fk|mcp.invocations.invocations_run_runs_id_fkey",
+        "n|fk|mcp.invocations.invocations_run_runs_id_fkey",
+        "e|fk|mcp.invocations.invocations_run_runs_id_fkey",
+        "n|con|mcp.invocations.invocations_run_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|mcp.invocations",
+        "n|sch|mcp",
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|mcp.invocations.run",
+        "n|col|workflows.runs.id",
+        "e|uniqueness|workflows.runs.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "mcp",
+        "clients"
+      ],
+      "writes": [
+        "s|ck|mcp.clients.clients_changes",
+        "n|ck|mcp.clients.clients_changes",
+        "e|ck|mcp.clients.clients_changes",
+        "n|con|mcp.clients.clients_changes"
+      ],
+      "reads": [
+        "n|tbl|mcp.clients",
+        "n|sch|mcp",
+        "n|col|mcp.clients.changes"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "core",
+        "passkey_challenges"
+      ],
+      "writes": [
+        "s|ck|core.passkey_challenges.passkey_challenges_mode"
+      ],
+      "reads": [
+        "n|tbl|core.passkey_challenges",
+        "n|sch|core",
+        "n|col|core.passkey_challenges.mode",
+        "e|col|core.passkey_challenges.mode"
+      ],
+      "sqlHash": "81261fcea10ceb8f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "clients",
+        "name": "system",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "clients",
+        "name": "changes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ask'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "invocations",
+        "name": "run",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "invocations",
+        "name": "invocations_run",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "run",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "invocations",
+        "name": "invocations_run_runs_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "run"
+        ],
+        "schemaTo": "workflows",
+        "tableTo": "runs",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "mcp",
+        "table": "clients",
+        "name": "clients_changes",
+        "value": "\"changes\" IN ('allow', 'ask')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"core\",\"passkey_challenges\",\"passkey_challenges_mode\"]",
+      "set": {
+        "value": "\"mode\" IN ('recover', 'add', 'login', 'guest', 'confirm')"
+      }
+    }
+  ]
+}

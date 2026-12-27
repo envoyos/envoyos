@@ -201,7 +201,12 @@ export class Trends extends Context.Service<Trends, {
         while (samples[0].at < now - keepMs) samples.shift()
       })
 
-      yield* sample.pipe(Effect.repeat(Schedule.spaced(everyMs)), Effect.forkScoped)
+      // The samples run all day, so tracing them would only fill the export.
+      yield* sample.pipe(
+        Effect.repeat(Schedule.spaced(everyMs)),
+        Effect.withTracerEnabled(false),
+        Effect.forkScoped
+      )
 
       return {
         read: Effect.fnUntraced(function*(window = "1h") {

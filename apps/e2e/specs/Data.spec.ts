@@ -30,7 +30,7 @@ previewTest("Console resumes one suspended service after the owner reviews it", 
 previewTest("Console rebuilds search documents only after confirming", async ({ page }) => {
   await page.goto(consoleOrigin + "/cache?preview=household")
   // The recorder treats a document load of /search as Core search, so open the screen inside the app.
-  await page.getByRole("navigation", { name: "Data pages" }).getByRole("link", { name: "Search index" }).click()
+  await page.getByRole("navigation", { name: "Database pages" }).getByRole("link", { name: "Search index" }).click()
   // One line per rebuild, each with its processed count.
   const rebuilds = page.getByText(/^[\d,]+ processed$/)
   await expect(rebuilds).toHaveCount(1)

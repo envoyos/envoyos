@@ -27,7 +27,7 @@ previewTest("Console keeps a changed deleted-files window in the preview", async
   await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Retention saved")
 
   // The preview world lives in this tab, so leave and return inside the app instead of reloading.
-  const pages = page.getByRole("navigation", { name: "Data pages" })
+  const pages = page.getByRole("navigation", { name: "Files and backups pages" })
   await pages.getByRole("link", { name: "Uploads" }).click()
   await expect(files).toHaveCount(0)
   await pages.getByRole("link", { name: "Retention" }).click()

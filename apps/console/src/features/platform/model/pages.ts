@@ -16,9 +16,9 @@ import type { PageDefinition } from "../../shell/model/pageDefinition.ts"
 export const platformPages = {
   applications: {
     recordReplacesList: true,
-    label: "Applications",
+    label: "Apps",
     icon: LayoutGridIcon,
-    section: "Applications",
+    section: "Apps",
     description:
       "Browse installed applications, check registered capabilities and open the logs, traces and workflows associated with each app.",
     recordPath: true,
@@ -27,7 +27,7 @@ export const platformPages = {
   deployments: {
     label: "Deployments",
     icon: RocketIcon,
-    section: "Applications",
+    section: "Server",
     description:
       "Inspect the running workspace release, confirm its revision and readiness and review which capabilities the server reports.",
     recordPath: true
@@ -35,7 +35,7 @@ export const platformPages = {
   machines: {
     label: "Machines",
     icon: MonitorIcon,
-    section: "Applications",
+    section: "Server",
     description:
       "Review worker heartbeats, compare reported and approved capacity and investigate the recent jobs assigned to each machine.",
     recordPath: true
@@ -43,7 +43,7 @@ export const platformPages = {
   infrastructure: {
     label: "Resources",
     icon: GaugeIcon,
-    section: "Applications",
+    section: "Server",
     description:
       "Check server resources and inspect the latest infrastructure samples to identify capacity limits in your workspace.",
     records: false,

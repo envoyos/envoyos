@@ -13,13 +13,15 @@ import type { SystemIcon } from "@envoyos/ui/icons"
  */
 export const sections = [
   "Console",
-  "Applications",
-  "Automations",
   "Inbox",
-  "Data",
-  "Intelligence",
+  "Apps",
+  "AI",
   "Connections",
-  "Observability",
+  "Files and backups",
+  "Automations",
+  "Database",
+  "Monitoring",
+  "Server",
   "Access",
   "Workspace",
   "System"

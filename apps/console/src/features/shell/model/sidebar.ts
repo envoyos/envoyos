@@ -59,11 +59,17 @@ export const settingsPages = new Set<string>(settingsLinks.flatMap(([, links]) =
 
 const main = [
   pageInfo("applications"),
-  pageInfo("automations"),
-  ["usage", "Intelligence", Icons.SparklesIcon],
-  ["database", "Data", Icons.DatabaseIcon],
+  ["usage", "AI", Icons.SparklesIcon],
   ["accounts", "Connections", Icons.PlugIcon],
-  ["logs", "Observability", Icons.ChartSplineIcon]
+  ["storage", "Files and backups", Icons.FolderIcon]
+] as const
+
+// How the server works inside. Day to day nobody needs these, so the sidebar folds them away.
+const advanced = [
+  pageInfo("automations"),
+  ["logs", "Monitoring", Icons.ChartSplineIcon],
+  ["database", "Database", Icons.DatabaseIcon],
+  ["infrastructure", "Server", Icons.ServerIcon]
 ] as const
 
 /**
@@ -74,7 +80,7 @@ export function parentOf(page: Page) {
   const [section] = sectionOf(page)
   if (section === "Inbox") return pageInfo("inbox")
 
-  return main.find(([, name]) => name === section) ?? pageInfo(page)
+  return [...main, ...advanced].find(([, name]) => name === section) ?? pageInfo(page)
 }
 
 /**
@@ -98,7 +104,7 @@ export function destination(key: string, href: (page: Page) => string) {
   if (key === "domains") return href("settings") + "&area=" + key
 
   const entry = pages.find(([id]) => id === key)
-  // Sidebar entries come from `workspaceLinks`, `main` and `primary`, which name pages or `domains`.
+  // Sidebar entries come from `workspaceLinks`, `main`, `advanced` and `primary`, which name pages or `domains`.
   if (!entry) throw new Error("No page for sidebar entry " + key)
 
   return href(entry[0])
@@ -110,7 +116,7 @@ const primary = [pageInfo("overview"), pageInfo("inbox"), pageInfo("activity")]
  * The default sidebar order.
  * @internal
  */
-export const defaults = [...primary, ...main].map(([key]) => key)
+export const defaults = [...primary, ...main, ...advanced].map(([key]) => key)
 
 /**
  * The sidebar groups in the saved section and item order, with favorites last unless the order places them.
@@ -122,7 +128,8 @@ export function sidebarLayout(sections: string, items: string, favorites: Readon
   const rank = (keys: Array<string>, id: string) => keys.includes(id) ? keys.indexOf(id) : keys.length
   const layout: Array<{ name: string; entries: Array<Destination> }> = [
     { name: "Console", entries: primary.slice() },
-    { name: "Tools", entries: main.slice() }
+    { name: "Tools", entries: main.slice() },
+    { name: "Advanced", entries: advanced.slice() }
   ]
 
   for (const group of layout) {

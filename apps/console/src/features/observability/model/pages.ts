@@ -17,7 +17,7 @@ export const observabilityPages = {
   logs: {
     label: "Logs",
     icon: TerminalIcon,
-    section: "Observability",
+    section: "Monitoring",
     description:
       "Filter server logs by application, severity and time range. Inspect individual entries and open related request traces.",
     timeRange: true,
@@ -30,7 +30,7 @@ export const observabilityPages = {
     recordReplacesList: true,
     label: "Traces",
     icon: GitMergeIcon,
-    section: "Observability",
+    section: "Monitoring",
     description:
       "Find slow or failed requests and compare span timings, database activity and work that continued after the HTTP response.",
     recordPath: true,
@@ -41,7 +41,7 @@ export const observabilityPages = {
   metrics: {
     label: "Metrics",
     icon: ChartSplineIcon,
-    section: "Observability",
+    section: "Monitoring",
     description:
       "Explore service metrics over time and inspect recent samples to investigate performance or availability changes.",
     records: false,
@@ -52,7 +52,7 @@ export const observabilityPages = {
   errors: {
     label: "Errors",
     icon: CircleAlert,
-    section: "Observability",
+    section: "Monitoring",
     description:
       "Investigate recorded errors, review when they occurred and follow related requests to identify affected operations.",
     records: false,

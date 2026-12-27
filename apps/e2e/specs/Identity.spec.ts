@@ -264,7 +264,7 @@ test("Console shows the workspace profile and refuses equal quiet hours", async 
   const operator = await owner.context().newPage()
   await operator.goto(origins.console + "/applications")
   await expect(operator.locator("[data-record]").first()).toBeVisible()
-  await expect(operator).toHaveTitle("Applications")
+  await expect(operator).toHaveTitle("Apps")
   await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Studio")
   await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", origins.home + "/public/owner.png")
   await operator.getByRole("link", { name: "Settings", exact: true }).click()

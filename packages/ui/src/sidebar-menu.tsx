@@ -123,9 +123,9 @@ export function SidebarMenuAction({
       type={type}
       data-slot="sidebar-menu-action"
       className={cn(
-        "absolute top-1 right-1 group-data-[mobile]/sidebar:top-2 grid size-7 place-items-center rounded-sm text-icon outline-none transition-[background-color,color,opacity,scale] duration-150",
+        "absolute top-0 right-1 group-data-[mobile]/sidebar:top-2 grid size-7 place-items-center rounded-sm text-icon outline-none transition-[background-color,color,opacity,scale] duration-150",
         "hover:bg-hover hover:text-ink focus-ring [&>svg]:size-4",
-        "peer-data-[size=sm]/menu-button:top-0.5 peer-data-[size=lg]/menu-button:top-2.5 group-data-[collapsible=icon]/sidebar:hidden",
+        "peer-data-[size=sm]/menu-button:top-0 peer-data-[size=lg]/menu-button:top-2.5 group-data-[collapsible=icon]/sidebar:hidden",
         showOnHover &&
           "pointer-fine:opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-open:opacity-100",
         className
@@ -157,8 +157,8 @@ export function SidebarMenuBadge({ variant = "count", className, ...props }: Sid
       {...props}
       data-slot="sidebar-menu-badge"
       className={cn(
-        "pointer-events-none absolute top-2 group-data-[mobile]/sidebar:top-3 right-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[12px] font-medium tabular select-none",
-        "peer-data-[size=sm]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-3.5 group-has-[[data-slot=sidebar-menu-action]]/menu-item:right-9 group-data-[collapsible=icon]/sidebar:hidden",
+        "pointer-events-none absolute top-1 group-data-[mobile]/sidebar:top-3 right-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[12px] font-medium tabular select-none",
+        "peer-data-[size=sm]/menu-button:top-1 peer-data-[size=lg]/menu-button:top-3.5 group-has-[[data-slot=sidebar-menu-action]]/menu-item:right-9 group-data-[collapsible=icon]/sidebar:hidden",
         variant === "accent" ? "bg-accent-solid text-white" : "text-fg-subtle",
         className
       )}

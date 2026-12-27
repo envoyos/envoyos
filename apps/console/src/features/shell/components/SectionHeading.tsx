@@ -11,7 +11,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator
 } from "@envoyos/ui/breadcrumb"
-import type { ReactNode } from "react"
+import { IconButton } from "@envoyos/ui/icon-button"
+import { ArrowLeftIcon } from "@envoyos/ui/icons"
 
 import type { Screen } from "../../../providers/ScreenContext.tsx"
 import type { Page } from "../model/pages.ts"
@@ -21,19 +22,29 @@ import { pageInfo, parentOf } from "../model/sidebar.ts"
  * The page heading with a breadcrumb back to the sidebar destination it belongs to.
  * @internal
  */
-export function SectionHeading({ page, parent, title, heading, href }: {
+export function SectionHeading({ page, parent, title, heading, titled, href, close }: {
   page: Page
   parent: Page
   title: string
-  heading: ReactNode
+  /** The open record's name. */
+  heading: string | undefined
+  /** The page draws the record's name as its own heading, so the breadcrumb adds none. */
+  titled: boolean
   href: Screen["href"]
+  close: () => void
 }) {
   const [, , Icon] = parentOf(page)
   const [, label] = pageInfo(page)
 
   return (
     <>
-      <Icon size={16} />
+      {heading
+        ? (
+          <IconButton aria-label="Back" onClick={close}>
+            <ArrowLeftIcon size={16} />
+          </IconButton>
+        )
+        : <Icon size={16} />}
       {heading ?
         (
           <Breadcrumb className="min-w-0 flex-1">
@@ -51,9 +62,13 @@ export function SectionHeading({ page, parent, title, heading, href }: {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <h1 tabIndex={-1} className="outline-none">
-                  <BreadcrumbPage className="block max-w-none">{heading}</BreadcrumbPage>
-                </h1>
+                {titled ?
+                  <BreadcrumbPage className="block max-w-none truncate">{heading}</BreadcrumbPage> :
+                  (
+                    <h1 tabIndex={-1} className="outline-none">
+                      <BreadcrumbPage className="block max-w-none truncate">{heading}</BreadcrumbPage>
+                    </h1>
+                  )}
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>

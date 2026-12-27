@@ -105,6 +105,8 @@ export function SectionTabs({ page, href, params }: {
       tabs.push([label, link(key) + (value && "&folder=" + value), key === page && open === value])
     }
   }
+  if (tabs.length < 2) return null
+
   const secondary = group.flatMap(([key]) => pageDefinitions[key].tab === main ? [key] : [])
 
   return (

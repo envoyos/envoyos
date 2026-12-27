@@ -80,6 +80,7 @@ export function Workspace(
   )
   const collapsed = rail === "closed"
   const [toasting, setToasting] = useState(false)
+  const [record, nameRecord] = useState<string>()
   const launcher = useRef<LauncherHandle>(null)
   const intent = useRef<{ anchor: HTMLAnchorElement; timer: ReturnType<typeof setTimeout> }>(undefined)
   const prior = useRef<HTMLElement | null>(null)
@@ -111,7 +112,7 @@ export function Workspace(
   // Most details open over their inert list, which stays mounted so Escape returns focus to the record and the grid
   // keeps its layout.
   const replacesList = !!pageDefinitions[page].recordReplacesList
-  const heading = detailRoute && route?.recordHeading ? id : undefined
+  const heading = detailRoute ? record ?? (route?.recordHeading ? id : undefined) : undefined
   const area = workspaceArea(page, params)
   const currentPin = favorite(view, params, heading)
   const [parent, sectionName] = parentOf(page)
@@ -158,6 +159,7 @@ export function Workspace(
         href,
         name,
         close,
+        nameRecord,
         notify
       }}
     >
@@ -239,6 +241,8 @@ export function Workspace(
                 parent={parent}
                 heading={heading}
                 href={href}
+                titled={!!record}
+                close={close}
               />
               <PageActions collapsed={collapsed} search={search} refresh={refresh} update={update} />
             </header>

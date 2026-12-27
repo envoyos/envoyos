@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Preview route check for the traces pages of Observability. */
+/** Preview route check for the traces pages of Monitoring. */
 import { checkSection } from "../../fixtures/PreviewRoutes.ts"
 
-checkSection("Observability", { only: ["traces"] })
+checkSection("Monitoring", { only: ["traces"] })

@@ -21,6 +21,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -108,6 +109,8 @@ export function Navigation(
   const [customizing, setCustomizing] = useState(false)
   // Stays mounted after the first open, so the dialog can animate closed.
   const [customized, setCustomized] = useState(false)
+  // A folded group opens for the page inside it, until the owner folds it on that page.
+  const [folded, setFolded] = useState("")
   const pinned = favorites.includes(current.key)
   const active = settings ? area : parentOf(page)[0]
   const close = () => setOpenMobile(false)
@@ -196,14 +199,36 @@ export function Navigation(
           <div ref={rail}>
             {settings && <h2 className="px-2 mb-3 text-sm font-semibold">Settings</h2>}
             <div className="divide-y divide-hairline">
-              {destinations.map(({ name, links }) => (
-                <SidebarGroup key={name} className="py-3 first:pt-0">
-                  {((settings && name !== "Workspace") || name === "Favorites") && (
-                    <SidebarGroupLabel role="heading" aria-level={2}>{name}</SidebarGroupLabel>
-                  )}
-                  <SidebarMenu>{links.map(link)}</SidebarMenu>
-                </SidebarGroup>
-              ))}
+              {destinations.map(({ name, links }) =>
+                name === "Advanced" ?
+                  (
+                    <SidebarGroup
+                      key={name}
+                      className="py-2"
+                      collapsible
+                      open={links.some(([key]) => key === active) ? folded !== active : sidebar.advanced}
+                      onOpenChange={(open) => {
+                        sidebar.setAdvanced(open)
+                        setFolded(open ? "" : active)
+                      }}
+                    >
+                      <SidebarGroupLabel className="px-2">
+                        <span>{name}</span>
+                      </SidebarGroupLabel>
+                      <SidebarGroupContent>
+                        <SidebarMenu>{links.map(link)}</SidebarMenu>
+                      </SidebarGroupContent>
+                    </SidebarGroup>
+                  ) :
+                  (
+                    <SidebarGroup key={name} className="py-3 first:pt-0">
+                      {((settings && name !== "Workspace") || name === "Favorites") && (
+                        <SidebarGroupLabel role="heading" aria-level={2}>{name}</SidebarGroupLabel>
+                      )}
+                      <SidebarMenu>{links.map(link)}</SidebarMenu>
+                    </SidebarGroup>
+                  )
+              )}
             </div>
           </div>
         </SidebarContent>
@@ -213,7 +238,7 @@ export function Navigation(
             href={href("settings")}
             onClick={close}
           >
-            <SettingsIcon size={14} />Settings
+            <SettingsIcon size={15} />Settings
           </a>
         )}
         <SidebarFooter className="mx-3 mt-0 flex-row items-center justify-between px-1 pt-2 pb-0">

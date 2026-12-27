@@ -91,20 +91,20 @@ test("Scalar renders the central contract", async ({ page }) => {
 
 previewTest("Console loads a sidebar destination while the pointer rests on it", async ({ page }) => {
   await page.goto(consoleOrigin + "/?preview")
-  const data = page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link", {
-    name: "Data",
+  const files = page.getByRole("navigation", { name: "Console", exact: true }).getByRole("link", {
+    name: "Files and backups",
     exact: true
   })
-  await expect(data).toBeVisible()
+  await expect(files).toBeVisible()
 
   // Vite serves the split route module in development and a hashed chunk in a build, under `preview-` in preview.
   const chunk = page.waitForRequest((request) =>
-    /\/(preview-)?database(\.tsx\?tsr-split|-[\w-]+\.js$)/.test(request.url())
+    /\/(preview-)?storage(\.tsx\?tsr-split|-[\w-]+\.js$)/.test(request.url())
   )
-  await data.hover()
+  await files.hover()
   await chunk
 
-  await expect(data).not.toHaveAttribute("aria-current", "page")
+  await expect(files).not.toHaveAttribute("aria-current", "page")
 })
 
 previewTest("Console gives the overview one URL", async ({ page }) => {

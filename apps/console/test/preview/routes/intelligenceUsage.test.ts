@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Preview route check for the usage, models, providers and budgets pages of Intelligence. */
+/** Preview route check for the usage, models, providers and budgets pages of AI. */
 import { checkSection } from "../../fixtures/PreviewRoutes.ts"
 
-checkSection("Intelligence", { only: ["usage", "models", "providers", "budgets"] })
+checkSection("AI", { only: ["usage", "models", "providers", "budgets"] })

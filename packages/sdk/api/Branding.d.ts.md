@@ -45,7 +45,7 @@ export declare const Branding: Schema.Struct<{
     readonly passkeys: Schema.Boolean;
     readonly defaultApp: Schema.optionalKey<Schema.String>;
     readonly defaults: Schema.optionalKey<Schema.Struct<{
-        readonly wallpaper: Schema.optionalKey<Schema.Literals<readonly ["lake", "still", "garden", "orbit", "horizon"]>>;
+        readonly wallpaper: Schema.optionalKey<Schema.Literals<readonly ["still", "garden", "orbit", "horizon"]>>;
         readonly wallpaperMode: Schema.optionalKey<Schema.Literals<readonly ["fixed", "daily", "adaptive"]>>;
         readonly wallpaperMotion: Schema.optionalKey<Schema.Boolean>;
         readonly dockPosition: Schema.optionalKey<Schema.Literals<readonly ["bottom", "left", "right"]>>;
@@ -106,7 +106,7 @@ export type Branding = typeof Branding.Type;
 
 ```ts
 export declare const BrowserDefaults: Schema.Struct<{
-    readonly wallpaper: Schema.optionalKey<Schema.Literals<readonly ["lake", "still", "garden", "orbit", "horizon"]>>;
+    readonly wallpaper: Schema.optionalKey<Schema.Literals<readonly ["still", "garden", "orbit", "horizon"]>>;
     readonly wallpaperMode: Schema.optionalKey<Schema.Literals<readonly ["fixed", "daily", "adaptive"]>>;
     readonly wallpaperMotion: Schema.optionalKey<Schema.Boolean>;
     readonly dockPosition: Schema.optionalKey<Schema.Literals<readonly ["bottom", "left", "right"]>>;

@@ -29,7 +29,7 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const gargantua = settings.getByRole("button", { name: "Gargantua" })
 
-  await expect(settings.getByRole("button", { name: "Alpine lake" })).toHaveAttribute("aria-pressed", "true")
+  await expect(settings.getByRole("button", { name: "Dusk" })).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("[data-scene] canvas")).toHaveCount(0)
 
   await gargantua.click()
@@ -59,7 +59,7 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
   expect(downloads).toHaveLength(1)
 
   await page.goto(origins.home + "/auth?preview")
-  await expect(page.locator("[data-scene='lake'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='still'] img")).toBeVisible()
 })
 
 previewTest("Home drops shortcuts into the visible scrolled column", async ({ page }) => {

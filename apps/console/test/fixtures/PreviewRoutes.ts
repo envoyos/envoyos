@@ -28,6 +28,9 @@ const quiet = 30
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
 
+// One test opens every page of a section. A timed-out render keeps running into the next file and fails that one too.
+const sectionTimeout = 60_000
+
 // A skeleton or busy region in the page.
 const loadingMark = "main [role=status][aria-label^=\"Loading\"], main [aria-busy=\"true\"]"
 
@@ -146,7 +149,8 @@ export const checkSection = (
   for (const scenario of scenarioIds) {
     it.effect(
       scenario + ": " + section + part + " pages render without a defect or an unsimulated read",
-      () => check(scenario, list)
+      () => check(scenario, list),
+      sectionTimeout
     )
   }
 }

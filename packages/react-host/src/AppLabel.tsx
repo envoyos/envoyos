@@ -68,7 +68,7 @@ export function AppMark({ app, large = false }: { app: string; large?: boolean }
  */
 export function AppLabel({ app }: { app: string }) {
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 align-top">
       <AppMark app={app} />
       <span className="truncate">{use(AppIdentities).get(app)?.name ?? appName(app)}</span>
     </span>

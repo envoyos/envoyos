@@ -129,7 +129,7 @@ const columns = [
         ? "accent"
         : "neutral"
       return (
-        <span className="inline-flex items-center gap-2">
+        <span className="flex items-center gap-2 tabular-nums">
           <Progress className="w-16" aria-label="Progress" size="sm" value={row.progress} tone={tone} />
           {caption}
         </span>

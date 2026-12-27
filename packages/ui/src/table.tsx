@@ -187,7 +187,7 @@ export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
     <thead
       role="rowgroup"
       {...props}
-      className={cn("sticky top-0 z-10 bg-panel/90 backdrop-blur-md", className)}
+      className={cn("sticky top-0 z-10 bg-panel", className)}
     />
   )
 }
@@ -314,7 +314,7 @@ export function TableCell({ className, numeric = false, label, ...props }: Table
       {...props}
       data-label={label}
       className={cn(
-        "h-10 pointer-coarse:h-12 border-b border-divider px-4 align-middle whitespace-nowrap",
+        "h-10 pointer-coarse:h-12 border-b border-divider px-4 align-middle whitespace-nowrap [&_[data-status]]:text-[length:inherit]",
         numeric && "text-right tabular",
         className
       )}

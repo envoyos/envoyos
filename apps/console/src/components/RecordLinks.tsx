@@ -30,7 +30,7 @@ export function AppLink({ app }: { app: string }) {
 
   return (
     <a
-      className="relative z-10 inline-flex min-w-0 max-w-full align-middle hover:text-fg hover:underline underline-offset-2"
+      className="relative z-10 inline-flex min-w-0 max-w-full align-top hover:text-fg hover:underline underline-offset-2"
       href={href("applications", slug)}
     >
       <AppLabel app={app} />

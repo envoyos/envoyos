@@ -103,8 +103,11 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   await page.getByRole("button", { name: "Customize sidebar" }).click()
   const customize = page.getByRole("dialog")
   await customize.getByRole("button", { name: /^Tools/ }).click()
-  await customize.getByRole("button", { name: "Hide Files and backups" }).click()
-  await expect(customize.getByRole("button", { name: "Show Files and backups" })).toBeVisible()
+  // The section below still slides over this row for a moment after it opens, and can take the press.
+  await expect(async () => {
+    await customize.getByRole("button", { name: "Hide Files and backups" }).click({ timeout: 1000 })
+    await expect(customize.getByRole("button", { name: "Show Files and backups" })).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await page.getByRole("button", { name: "Done" }).click()
   await page.reload()
 

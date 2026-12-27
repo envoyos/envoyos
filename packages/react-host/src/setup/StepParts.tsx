@@ -177,7 +177,7 @@ export function ProviderLink({ href, children }: {
     <Button
       variant="secondary"
       size="lg"
-      className="justify-self-start"
+      className="justify-self-start gap-1 [&_svg]:size-3.5"
       render={<a href={href} target="_blank" rel="noreferrer" />}
     >
       {children}

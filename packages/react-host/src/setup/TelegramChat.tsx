@@ -87,12 +87,24 @@ export function TelegramChat({ bot }: { readonly bot: typeof TelegramState.Type 
         )
         : waiting
         ? (
-          <Button variant="secondary" size="lg" render={<a href={url} target="_blank" rel="noreferrer" />}>
+          <Button
+            variant="secondary"
+            size="lg"
+            className="gap-1 [&_svg]:size-3.5"
+            render={<a href={url} target="_blank" rel="noreferrer" />}
+          >
             Open again<ArrowUpRight aria-hidden="true" />
           </Button>
         )
         : (
-          <Button type="button" variant="secondary" size="lg" loading={link.pending} onClick={() => void open()}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="gap-1 [&_svg]:size-3.5"
+            loading={link.pending}
+            onClick={() => void open()}
+          >
             Open Telegram<ArrowUpRight aria-hidden="true" />
           </Button>
         )}

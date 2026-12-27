@@ -132,8 +132,8 @@ function Illustration({ id, name }: { id: string; name: string }) {
       )
     case "tide":
       return (
-        <Tile colors={["#3cb2ff", "#096fcc", "#0050a5"]}>
-          <g transform="scale(2.66667)">
+        <Tile colors={["#2b2b2e", "#19191b", "#0f0f10"]}>
+          <g transform="translate(11 10.8) scale(1.75)">
             <path
               d="M12 3.25S5.5 9.6 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.6 12 3.25 12 3.25Z"
               stroke="#fff"

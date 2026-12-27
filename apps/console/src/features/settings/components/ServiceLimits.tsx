@@ -13,17 +13,23 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { Input } from "@envoyos/ui/input"
-import { NativeSelect } from "@envoyos/ui/native-select"
+import { NumberInput } from "@envoyos/ui/number-input"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useEffect } from "react"
 
+import { Choice } from "../../../components/Choice.tsx"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { deliveryStatusAtom } from "../../observability/atoms/delivery.ts"
 import { ServiceLimitsForm } from "../model/hostSettingsForm.ts"
 import { StaleDraft } from "./StaleDraft.tsx"
+
+const caches = [
+  { id: "environment", name: "Deployment default" },
+  { id: "disabled", name: "In memory" },
+  { id: "managed", name: "Private Valkey" }
+]
 
 function ExportStatus() {
   const result = useAtomValue(deliveryStatusAtom)
@@ -100,13 +106,15 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
         return (
           <Field className="grid gap-1" invalid={!!error}>
             <FieldLabel>{label}</FieldLabel>
-            <Input
-              type="number"
-              value={field.state.value}
+            <NumberInput
+              value={field.state.value === "" ? null : Number(field.state.value)}
               disabled={disabled}
               onBlur={field.handleBlur}
-              onChange={(event) => {
-                field.handleChange(event.target.value)
+              onValueChange={(value) => {
+                const next = value === null ? "" : String(value)
+                if (next === field.state.value) return
+
+                field.handleChange(next)
                 edited()
               }}
             />
@@ -129,24 +137,18 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
       <h3 className="font-medium text-ink">Cache and telemetry</h3>
       <form.Field name="cache">
         {(field) => (
-          <label className="grid gap-1">
-            Read cache
-            <NativeSelect
-              value={field.state.value}
-              disabled={disabled}
-              onChange={(event) => {
-                const cache = event.target.value
-                if (!Schema.is(ServiceLimitsForm.fields.cache)(cache)) return
+          <Choice
+            label="Read cache"
+            options={caches}
+            value={field.state.value}
+            disabled={disabled}
+            change={(cache) => {
+              if (!Schema.is(ServiceLimitsForm.fields.cache)(cache)) return
 
-                field.handleChange(cache)
-                edited()
-              }}
-            >
-              <option value="environment">Deployment default</option>
-              <option value="disabled">In memory</option>
-              <option value="managed">Private Valkey</option>
-            </NativeSelect>
-          </label>
+              field.handleChange(cache)
+              edited()
+            }}
+          />
         )}
       </form.Field>
       <form.Subscribe selector={(state) => state.values.cache}>
@@ -169,7 +171,7 @@ export function ServiceLimits({ status, disabled, draft, edited, discard, compar
         </p>
         <ExportStatus />
       </div>
-      {stale && <StaleDraft revision={status.revision} compare={compare} />}
+      {stale && <StaleDraft compare={compare} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" variant="secondary" disabled={disabled || stale}>
           Review service settings

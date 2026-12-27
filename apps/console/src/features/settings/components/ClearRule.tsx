@@ -23,8 +23,8 @@ export function ClearRule({ rule, name, close }: { rule: Preference; name: strin
 
   return (
     <Confirm
-      title={ruleActions.clear.label + "?"}
-      action={ruleActions.clear.label}
+      title={defaults ? "Reset this rule?" : "Remove the rule for " + name + "?"}
+      action={defaults ? "Reset" : ruleActions.clear.label}
       danger={ruleActions.clear.danger}
       pending={clear.pending}
       failure={clear.result._tag === "Failure" && !clear.pending
@@ -39,11 +39,10 @@ export function ClearRule({ rule, name, close }: { rule: Preference; name: strin
           close()
         })}
     >
-      <p className="wrap-anywhere">{name}</p>
       <p>
         {defaults
-          ? "This removes your default delivery schedule and limits."
-          : "Notifications will follow the next matching rule."}
+          ? "Alerts go to your inbox only, and quiet hours turn off."
+          : "These alerts follow the rule for everything again."}
       </p>
     </Confirm>
   )

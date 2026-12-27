@@ -3,10 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { runtimeDefaults } from "@envoyos/protocol/HostProviders"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
-import { Skeleton } from "@envoyos/ui/skeleton"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
@@ -20,7 +17,7 @@ import type { ServiceCheck } from "../atoms/services.ts"
 import { DomainSettings } from "./DomainSettings.tsx"
 import { HostControls } from "./HostControls.tsx"
 import { ReadOnlySettings } from "./ReadOnlySettings.tsx"
-import { RuntimeFields } from "./RuntimeFields.tsx"
+import { DomainsSkeleton, ServiceSettingsSkeleton } from "./SettingsSkeleton.tsx"
 
 type Props = { readonly services: boolean; readonly checks: ReadonlyArray<ServiceCheck> }
 
@@ -46,32 +43,7 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
   const offline = result._tag === "Failure" || !!host?.offline
 
   if (result._tag === "Initial") {
-    if (view.area === "domains") {
-      return (
-        <Skeleton loading label="Loading workspace domain">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline p-4 text-sm">
-            <div>
-              <h2 className="font-medium">Workspace domain</h2>
-              <p className="text-xs">Workspace address</p>
-            </div>
-            <Button disabled variant="secondary">Change domain</Button>
-          </section>
-        </Skeleton>
-      )
-    }
-
-    return (
-      <Skeleton loading label="Loading host settings">
-        <section className="grid min-w-0 gap-3 rounded-lg border border-hairline p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-medium">{services ? "Service settings" : "Host settings"}</h2>
-            <span className="text-xs">Applied revision</span>
-          </div>
-          <RuntimeFields current={runtimeDefaults} />
-          <Button className="justify-self-end" disabled>Review changes</Button>
-        </section>
-      </Skeleton>
-    )
+    return view.area === "domains" ? <DomainsSkeleton /> : services ? <ServiceSettingsSkeleton /> : null
   }
 
   if (view.area === "domains" && host?.setup) {
@@ -85,7 +57,7 @@ export function HostSettings({ services = false, checks = [] }: Partial<Props>) 
   }
 
   if (!host?.providers || view.area === "domains") {
-    return <ReadOnlySettings services={services} refresh={refresh} failed={result._tag === "Failure"} />
+    return <ReadOnlySettings refresh={refresh} failed={result._tag === "Failure"} />
   }
 
   return (

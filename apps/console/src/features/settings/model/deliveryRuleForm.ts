@@ -103,6 +103,22 @@ export function deliveryRuleValues(
   }
 }
 
+/**
+ * The starting values of a new rule. The most specific rule decides alone, so a new one starts with the quiet hours of
+ * the default rule and the owner's nights stay quiet.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function newRuleValues(defaults: Preference | undefined, zone: string): typeof DeliveryRuleValues.Type {
+  const blank = deliveryRuleValues(undefined, false, zone)
+  if (!defaults?.rule) return blank
+
+  const { quiet, start, end, timezone, urgent } = deliveryRuleValues(defaults, false, zone)
+
+  return { ...blank, quiet, start, end, timezone, urgent }
+}
+
 function weekdayValue(day: number): typeof DeliveryRuleValues.Type["weekday"] {
   return Schema.decodeUnknownSync(DeliveryRuleValues.fields.weekday)(String(day))
 }

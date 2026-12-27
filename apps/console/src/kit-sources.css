@@ -133,6 +133,7 @@
 @source "../../../packages/telemetry-browser/src/Histogram.ts";
 @source "../../../packages/telemetry-browser/src/Performance.ts";
 @source "../../../packages/telemetry-browser/src/Requests.ts";
+@source "../../../packages/ui/src/alert.tsx";
 @source "../../../packages/ui/src/badge.tsx";
 @source "../../../packages/ui/src/breadcrumb.tsx";
 @source "../../../packages/ui/src/button.tsx";
@@ -165,6 +166,7 @@
 @source "../../../packages/ui/src/illustrations/lifecycle.tsx";
 @source "../../../packages/ui/src/illustrations/operations.tsx";
 @source "../../../packages/ui/src/illustrations/workspace.tsx";
+@source "../../../packages/ui/src/info-tip.tsx";
 @source "../../../packages/ui/src/input.tsx";
 @source "../../../packages/ui/src/kbd.tsx";
 @source "../../../packages/ui/src/labels.tsx";

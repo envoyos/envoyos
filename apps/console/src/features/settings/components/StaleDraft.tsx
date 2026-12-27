@@ -1,20 +1,23 @@
 /**
- * The notice a draft shows once another settings revision was applied.
+ * Shown when newer settings were applied while a draft was open.
  * @stability unstable
  * @since 0.0.1
  */
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
 
 /**
- * Tells the owner that another settings revision was applied while they edited. `compare` rebases the draft onto
- * that revision and keeps the edited values.
+ * Says that another change was applied and offers to keep the edited values on top of it.
  * @internal
  */
-export function StaleDraft({ revision, compare }: { revision: number; compare: () => void }) {
+export function StaleDraft({ compare }: { compare: () => void }) {
   return (
-    <p role="alert">
-      Another change was applied. Your edited values are still here.
-      <Button type="button" variant="secondary" onClick={compare}>Keep my values on revision {revision}</Button>
-    </p>
+    <Alert
+      announce
+      tone="warning"
+      action={<Button type="button" size="sm" variant="secondary" onClick={compare}>Keep my values</Button>}
+    >
+      These settings changed while you were editing. Your values are still here.
+    </Alert>
   )
 }

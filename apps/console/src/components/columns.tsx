@@ -187,6 +187,7 @@ const columns = [
   field("guestId", "Guest ID", { render: identifier }),
   field("purpose", "Purpose"),
   field("access", "Access"),
+  field("changes", "Changes"),
   field("clientName", "Client"),
   field("preference", "Preference"),
   field("capacity", "Slots"),

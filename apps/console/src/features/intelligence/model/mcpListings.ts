@@ -20,8 +20,8 @@ const pick = (...ids: ReadonlyArray<string>) => ids.flatMap((id) => sharedColumn
  * @since 0.0.1
  */
 export const mcpClientList: Listing<DisplayRecord> = {
-  columns: pick("status", "app", "access", "lastUse", "expires", "created", "audience"),
-  hidden: ["created", "audience"],
+  columns: pick("status", "app", "access", "changes", "lastUse", "expires", "created", "audience"),
+  hidden: ["expires", "created", "audience"],
   placeholder: "Search connected apps",
   empty: {
     artwork: IllustrationTerminal,

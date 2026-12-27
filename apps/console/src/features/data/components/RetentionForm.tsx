@@ -20,6 +20,7 @@ import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { changeRetention, retentionAtom } from "../atoms/retention.ts"
 import {
   changeOf,
@@ -30,7 +31,6 @@ import {
   RetentionFormValues,
   saveFailure
 } from "../model/retention.ts"
-import { whenPhrase } from "../model/whenPhrase.ts"
 import { CleanupTable } from "./CleanupTable.tsx"
 import { RetentionRow } from "./RetentionRow.tsx"
 

@@ -22,6 +22,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { appLinksAtom, changeAppLink, retryDelivery } from "../atoms/links.ts"
 import { linkPhrase, linkTerms } from "../model/links.ts"
 
@@ -143,7 +144,7 @@ function LinkRow({ installation, link, side }: { installation: InstallationId; l
     link.purpose,
     linkTerms(link),
     events && delivered > 0 ? delivered + (delivered === 1 ? " update received" : " updates received") : "",
-    !live && link.revokedAt !== null ? "Revoked " + format.when(link.revokedAt, Date.now()) : ""
+    !live && link.revokedAt !== null ? "Revoked " + whenPhrase(link.revokedAt, format) : ""
   ].filter(Boolean).join(". ")
 
   return (

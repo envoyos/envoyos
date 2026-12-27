@@ -32,7 +32,7 @@ export function ApprovalFacts({ row: approval }: { row: Approval }) {
       <Fact label="Status">
         <StatusValue name={late ? "Expired" : approval.status} />
       </Fact>
-      <Fact label="Application">
+      <Fact label="App">
         <AppLink app={approval.app} />
       </Fact>
       <Fact label={late ? "Expired" : "Answer by"}>

@@ -107,7 +107,7 @@ function AppControls() {
     : "unhealthy"
 
   return (
-    <Group title="Apps" hint="Applications, Updates and each app's tabs follow the app you change here.">
+    <Group title="Apps" hint="Apps, Updates and each app's tabs follow the app you change here.">
       <RecordPicker
         label="App"
         records={apps}
@@ -161,7 +161,7 @@ function InstallControls() {
   const slug = available.find((app) => app.slug === chosen)?.slug ?? available[0]?.slug
 
   return (
-    <Group title="Install" hint="Installs at once, without the host review the Applications screen runs.">
+    <Group title="Install" hint="Installs at once, without the host review the Apps page runs.">
       <RecordPicker
         label="Catalog app"
         records={available}

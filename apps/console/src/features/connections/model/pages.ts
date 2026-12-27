@@ -18,15 +18,14 @@ export const connectionsPages = {
     label: "Accounts",
     icon: UserRound,
     section: "Connections",
-    description:
-      "Manage connected provider accounts, check connection status and inspect which applications have access.",
+    description: "Manage connected provider accounts, check connection status and inspect which apps have access.",
     recordPath: true
   },
   bindings: {
     label: "App access",
     icon: LinkIcon,
     section: "Connections",
-    description: "Review which applications can use each connected account and manage the permissions granted to them.",
+    description: "Review which apps can use each connected account and manage the permissions granted to them.",
     recordPath: true
   },
   integrations: {

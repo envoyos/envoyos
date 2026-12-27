@@ -20,7 +20,7 @@ export function WorkflowFacts({ row: job }: { row: typeof Job.Type }) {
 
   return (
     <Facts>
-      <Fact label="Application">
+      <Fact label="App">
         <AppLink app={job.app} />
       </Fact>
       <Fact label="Runs at once">{format.number(job.concurrency)}</Fact>

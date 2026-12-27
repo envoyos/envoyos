@@ -7,8 +7,8 @@ import { useFormat } from "@envoyos/ui/format-provider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
 
 import { StatusValue } from "../../../components/Status.tsx"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import type { BackupEntry } from "../model/backupHistory.ts"
-import { whenPhrase } from "../model/whenPhrase.ts"
 
 /**
  * One row per check, newest first.

@@ -45,7 +45,7 @@ function StepDigest({ step, label }: { step: typeof Step.Type; label: string }) 
     <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs [&_dt]:text-fg-muted [&_dd]:wrap-anywhere">
       {step._tag === "operation" && (
         <>
-          <dt>Application</dt>
+          <dt>App</dt>
           <dd>
             <AppLabel app={step.app} />
           </dd>

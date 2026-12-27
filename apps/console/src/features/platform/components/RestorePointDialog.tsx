@@ -25,6 +25,7 @@ import { Schema } from "effect"
 
 import { fieldError } from "../../../lib/fieldError.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import type { HostRequests } from "../hooks/useHostRequests.ts"
 import { restoring } from "../model/installation.ts"
 import { slugConfirmForm } from "../model/slugConfirmForm.ts"
@@ -108,7 +109,7 @@ export function RestorePointDialog({ host, choice, requests, close }: {
           <DialogDescription>
             {repair
               ? "EnvoyOS tries again, and goes back to its safety copy if the chosen point does not work."
-              : "The app goes back to its data from " + format.when(choice.point.at, Date.now()) + "."}
+              : "The app goes back to its data from " + whenPhrase(choice.point.at, format) + "."}
           </DialogDescription>
         </DialogHeader>
         <form

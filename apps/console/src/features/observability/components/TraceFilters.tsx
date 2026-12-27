@@ -10,7 +10,7 @@ import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import type { View } from "../../../lib/routeView.ts"
 
 const modes = { slow: "Slow", failures: "Failed" }
-const allApps = "All applications"
+const allApps = "All apps"
 const appField = { id: "app", label: "Application" }
 
 /**

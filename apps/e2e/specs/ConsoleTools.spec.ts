@@ -217,7 +217,7 @@ previewTest("an automation reads as a sentence, saves in one step and turns off 
   await event.click()
   await page.getByRole("option", { name: "an entry is created" }).click()
   await expect(event).toHaveAttribute("aria-expanded", "false")
-  await expect(page.getByRole("combobox", { name: "Application" })).toContainText("Journal")
+  await expect(page.getByRole("combobox", { name: "App" })).toContainText("Journal")
   await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("An entry is created in Journal")
   await page.getByRole("button", { name: "Save automation" }).click()
 

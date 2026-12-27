@@ -103,7 +103,7 @@ function Applications({ rows }: { rows: ReadonlyArray<ApplicationRow> }) {
  */
 export function ApplicationsScreen() {
   return (
-    <QueryState atom={applicationsAtom} name="applications" pending={<ApplicationsSkeleton />}>
+    <QueryState atom={applicationsAtom} name="apps" pending={<ApplicationsSkeleton />}>
       {(rows) => <Applications rows={rows} />}
     </QueryState>
   )

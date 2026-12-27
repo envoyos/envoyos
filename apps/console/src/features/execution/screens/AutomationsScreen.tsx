@@ -109,7 +109,7 @@ function Start({ apps, start }: { apps: RuleApps; start: (draft: typeof Rule.Typ
         icon={<ZapIcon />}
         title="No automations yet"
         description="Add an app that reports events, such as Drive, then choose what happens next."
-        actions={<Button variant="secondary" render={<a href={href("applications")}>View applications</a>} />}
+        actions={<Button variant="secondary" render={<a href={href("applications")}>View apps</a>} />}
       />
     )
   }

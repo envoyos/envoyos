@@ -27,7 +27,7 @@ export function EventFacts({ row: event }: { row: Event }) {
 
   return (
     <Facts>
-      <Fact label="Application">
+      <Fact label="App">
         <AppLink app={event.app} />
       </Fact>
       <Fact label="Happened">

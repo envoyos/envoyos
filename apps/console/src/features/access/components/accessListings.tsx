@@ -126,7 +126,7 @@ export const shareRecord: RecordView<Share> = { properties: false }
 export const guestList: Listing<Guest> = {
   columns: [
     {
-      ...field("app", "Application"),
+      ...field("app", "App"),
       value: (row) => row.app,
       render: (row) => row.app === "*" ? "All apps" : <AppLabel app={row.app} />
     },

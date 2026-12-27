@@ -34,7 +34,7 @@ previewTest(
     await next.click()
     await expect(guide).toContainText("optional")
     await next.click()
-    await expect(guide.getByRole("link", { name: "Applications" })).toBeVisible()
+    await expect(guide.getByRole("link", { name: "Apps" })).toBeVisible()
     await guide.getByRole("button", { name: "Finish" }).click()
     await expect(guide).toBeHidden()
   }

@@ -18,6 +18,7 @@ import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { installationAtom, requestRelease } from "../atoms/installation.ts"
 import { SystemRollbackDialog, SystemUpdateDialog } from "./SystemUpdateDialog.tsx"
 
@@ -63,7 +64,7 @@ export function SystemUpdate({ status, check }: { status: Status; check: () => v
   const state = available
     ? available + " is ready. You have " + version + "."
     : "Version " + version + ". " +
-      (checkedAt ? "Up to date, checked " + format.when(checkedAt, Date.now()) + "." : "Not checked yet.")
+      (checkedAt ? "Up to date, checked " + whenPhrase(checkedAt, format) + "." : "Not checked yet.")
 
   return (
     <>

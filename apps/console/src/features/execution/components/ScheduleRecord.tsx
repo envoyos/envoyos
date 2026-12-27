@@ -28,7 +28,7 @@ export function ScheduleFacts({ row: schedule }: { row: Schedule }) {
       <Fact label="Status">
         <Status row={schedule} />
       </Fact>
-      <Fact label="Application">
+      <Fact label="App">
         <AppLink app={schedule.app} />
       </Fact>
       <Fact label="Repeats">{recurrence(schedule, format) || "—"}</Fact>

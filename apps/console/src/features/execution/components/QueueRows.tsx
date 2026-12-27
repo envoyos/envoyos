@@ -32,7 +32,7 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead>Application</TableHead>
+            <TableHead>App</TableHead>
             <TableHead>Added</TableHead>
             <TableHead>
               <span className="sr-only">Actions</span>
@@ -50,7 +50,7 @@ export function QueueRows({ runs }: { runs: ReadonlyArray<Run> }) {
               <TableCell label="Status">
                 <StatusValue name={run.status} kind={runStatusKinds[run.status]} />
               </TableCell>
-              <TableCell label="Application">
+              <TableCell label="App">
                 <AppLink app={run.app} />
               </TableCell>
               <TableCell label="Added" className="tabular-nums text-fg-muted">

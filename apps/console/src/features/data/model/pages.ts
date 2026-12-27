@@ -36,7 +36,7 @@ export const dataPages = {
     icon: HardDriveIcon,
     section: "Files and backups",
     description:
-      "Browse stored objects, review file sizes and inspect storage ownership and metadata across your applications.",
+      "Browse stored objects, review file sizes and inspect storage ownership and metadata across your apps.",
     recordPath: true
   },
   uploads: {

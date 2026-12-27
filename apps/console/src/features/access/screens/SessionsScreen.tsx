@@ -10,7 +10,7 @@ import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { PageColumn } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { display } from "../../../lib/displayValue.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { sessionsAtom } from "../atoms/access.ts"
 import { SignOutButton } from "../components/AccessActions.tsx"
 import { SessionsSkeleton } from "../components/AccessSkeleton.tsx"
@@ -26,7 +26,7 @@ function SessionRow({ session }: { session: Session }) {
       title={sessionName(session)}
       hint={session.current
         ? "Signed in until " + format.date(session.expires)
-        : "Last used " + display("lastUse", session.lastUse, format)}
+        : "Last used " + whenPhrase(session.lastUse, format)}
     >
       <SignOutButton session={session} />
     </SettingsRow>

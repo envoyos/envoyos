@@ -225,7 +225,7 @@ previewTest("Console saves a permission at once and respects a locked name", asy
 
 previewTest("Console opens an app's settings tab directly and after a reload", async ({ page }) => {
   await page.goto(origins.console + "/applications/journal/settings?preview=household")
-  const tab = page.getByRole("navigation", { name: "Application views" }).getByRole("link", { name: "Settings" })
+  const tab = page.getByRole("navigation", { name: "App views" }).getByRole("link", { name: "Settings" })
   await expect(tab).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("button", { name: "Invite guest" })).toBeVisible()
 

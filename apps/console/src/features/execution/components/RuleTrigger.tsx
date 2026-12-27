@@ -50,7 +50,7 @@ export function RuleTrigger({ apps, rule, trigger, change }: {
         />
         <span className="text-fg-muted">in</span>
         <RuleChoice
-          label="Application"
+          label="App"
           value={trigger ? rule.source : ""}
           invalid={!trigger}
           groups={[{ options: sources.map((app) => ({ id: app.id, name: app.name, icon: <AppMark app={app.id} /> })) }]}

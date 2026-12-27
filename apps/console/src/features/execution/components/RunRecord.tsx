@@ -33,7 +33,7 @@ export function RunFacts({ row: run }: { row: Run }) {
       <Fact label="Status">
         <StatusValue name={run.status} kind={runStatusKinds[run.status]} />
       </Fact>
-      <Fact label="Application">
+      <Fact label="App">
         <AppLink app={run.app} />
       </Fact>
       <Fact label={waiting ? "Added" : "Started"}>

@@ -13,6 +13,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
 import { setSchedule } from "../atoms/workloads.ts"
 import type { Workload } from "../model/workload.ts"
 import { WorkloadHistory } from "./WorkloadHistory.tsx"
@@ -48,7 +49,7 @@ export function BackgroundJobs({ app, workload }: { app: string; workload: Workl
                   {job.nextRun === null
                     ? "Scheduled"
                     : "Next run " +
-                      format.when(job.nextRun, Date.now()).replace(/^(Today|Tomorrow)/, (day) => day.toLowerCase())}
+                      whenPhrase(job.nextRun, format)}
                 </span>
               )}
             </div>

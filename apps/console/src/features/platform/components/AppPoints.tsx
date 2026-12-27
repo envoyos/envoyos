@@ -11,6 +11,8 @@ import { InfoTip } from "@envoyos/ui/info-tip"
 import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { useState } from "react"
 
+import { whenPhrase } from "../../../lib/whenPhrase.ts"
+
 import type { HostRequests } from "../hooks/useHostRequests.ts"
 import { restoring } from "../model/installation.ts"
 import { RestorePointDialog } from "./RestorePointDialog.tsx"
@@ -69,7 +71,7 @@ export function AppPoints({ host, app, requests }: {
           <Button
             variant="ghost"
             disabled={disabled}
-            aria-label={"Restore " + format.when(point.at, Date.now())}
+            aria-label={"Restore " + whenPhrase(point.at, format)}
             onClick={() => choose(point)}
           >
             Restore

@@ -40,7 +40,7 @@ export const accessPages = {
     icon: Laptop,
     section: "Access",
     description:
-      "Review paired devices and manage the connections that allow extensions and clients to access your applications.",
+      "Review paired devices and manage the connections that allow extensions and clients to access your apps.",
     recordPath: true
   },
   credentials: {

@@ -16,7 +16,7 @@ export function WorkerPoliciesSkeleton() {
       <SettingsList title="Background jobs by app">
         <Skeleton id="queue-workers" loading label="Loading background jobs">
           <div className="divide-y divide-divider">
-            {["Application", "Workspace"].map((name) => (
+            {["App", "Workspace"].map((name) => (
               <SettingsRow key={name} title={name} hint="2 at once, any time">
                 <span className="h-7 text-xs">Edit</span>
               </SettingsRow>

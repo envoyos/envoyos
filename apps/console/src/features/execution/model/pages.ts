@@ -18,7 +18,7 @@ export const executionPages = {
     label: "Automations",
     icon: ZapIcon,
     section: "Automations",
-    description: "Connect application events to approved jobs, processing and notifications.",
+    description: "Connect app events to approved jobs, processing and notifications.",
     records: false
   },
   workflows: {
@@ -26,7 +26,7 @@ export const executionPages = {
     icon: Workflow,
     section: "Automations",
     description:
-      "Browse registered workflows, inspect concurrency limits and retry policies and review recent runs for each application.",
+      "Browse registered workflows, inspect concurrency limits and retry policies and review recent runs for each app.",
     recordPath: true
   },
   runs: {
@@ -42,7 +42,7 @@ export const executionPages = {
     icon: CalendarIcon,
     section: "Automations",
     description:
-      "Check upcoming jobs in local time, inspect recurrence rules and review paused schedules across your applications.",
+      "Check upcoming jobs in local time, inspect recurrence rules and review paused schedules across your apps.",
     recordPath: true
   },
   queues: {
@@ -57,7 +57,7 @@ export const executionPages = {
     icon: ZapIcon,
     section: "Automations",
     description:
-      "Compare event frequency, inspect resource revisions and follow correlated traces from your application event stream."
+      "Compare event frequency, inspect resource revisions and follow correlated traces from your app event stream."
   },
   approvals: {
     label: "Approvals",

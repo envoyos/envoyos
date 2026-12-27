@@ -36,7 +36,7 @@ export function ApplicationScreen() {
   const { appId } = useParams({ from: "/_app/applications/$appId" })
 
   return (
-    <QueryState atom={applicationAtom(appId)} name="application" pending={<ApplicationsSkeleton />}>
+    <QueryState atom={applicationAtom(appId)} name="app" pending={<ApplicationsSkeleton />}>
       {(app) => <Known key={appId} app={app} />}
     </QueryState>
   )
@@ -75,7 +75,7 @@ function Tabs({ app }: { app: ApplicationRow }) {
 
   return (
     <nav
-      aria-label="Application views"
+      aria-label="App views"
       className="relative flex gap-1 overflow-x-auto border-b border-hairline pb-2 text-xs [scrollbar-width:thin]"
     >
       {applicationTabs.map(([label, path]) => (

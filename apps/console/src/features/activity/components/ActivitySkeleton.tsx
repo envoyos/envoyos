@@ -7,13 +7,13 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
 
 /**
- * The activity timeline skeleton.
+ * The activity list skeleton.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ActivitySkeleton() {
-  return <ListSkeleton layout="timeline" />
+  return <ListSkeleton />
 }
 
 /**

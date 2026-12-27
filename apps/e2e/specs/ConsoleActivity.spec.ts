@@ -25,8 +25,7 @@ previewTest("Console reaches older audit records and events after local expansio
   await expect(page.locator("[data-record]")).toHaveCount(50)
   await expect(next).toBeHidden()
 
-  const timeline = page.getByRole("region", { name: "Timeline" })
-  const events = timeline.getByRole("button", { name: / \d+,/, expanded: false })
+  const events = page.locator("[data-record]")
   await page.goto(origins.console + "/activity?preview=heavy")
   await page.getByRole("button", { name: "Show more" }).click()
   await next.click()
@@ -45,7 +44,6 @@ previewTest("reviewing event deliveries does not replay the event until confirme
   await page.getByRole("button", { name: "Display options" }).click()
   await page.getByRole("button", { name: "ID", exact: true }).click()
   await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: /^Storage upload completed, /, expanded: false }).first().click()
   await page.getByRole("link", { name: "00000020-0000-4000-8000-00000000000b", exact: true }).click()
   await expect(page).toHaveURL(new RegExp("before=" + before))
   await page.getByRole("button", { name: "Replay event" }).click()

@@ -16,7 +16,7 @@ import { NoticeLabel } from "../components/Notification.tsx"
 import type { Notice } from "./notice.ts"
 
 /**
- * The event stream as a timeline. `before` is the server cursor the page shows, which event links keep.
+ * The event stream, newest first. `before` is the server cursor the page shows, which event links keep.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -26,8 +26,7 @@ export function activityList(before: string): Listing<Event> {
     columns: [...sharedColumns, ...eventColumns],
     title: eventTitle,
     heading: eventList.heading,
-    hidden: ["revision", ...eventColumns.map(({ id }) => id)],
-    timeline: "occurred",
+    hidden: ["revision", "version", ...eventColumns.map(({ id }) => id)],
     link: (row, href) => href("events", keyOf(row), before),
     inline: true,
     Label: ActivityLabel,
@@ -46,7 +45,8 @@ export const inboxList = (unread: boolean): Listing<Notice> => unread ? unreadIn
 function inbox(unread: boolean): Listing<Notice> {
   return {
     columns: sharedColumns,
-    heading: "Notification",
+    heading: "Message",
+    hidden: ["status", "urgency", "count"],
     link: (row, href) => {
       const target = notificationTarget(row.resource)
       return target && href(target.page, target.id)

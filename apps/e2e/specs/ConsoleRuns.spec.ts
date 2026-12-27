@@ -31,10 +31,10 @@ previewTest(
     await expect(properties).toContainText(/queued/i)
     await expect(properties.getByRole("link", { name: "Parent run" })).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
-    await properties.getByRole("button", { name: "Back" }).click()
+    await page.getByRole("button", { name: "Back" }).click()
     await page.getByRole("button", { name: "Open navigation" }).click()
-    await page.getByRole("link", { name: "Applications", exact: true }).click()
-    await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
+    await page.getByRole("link", { name: "Apps", exact: true }).click()
+    await expect(page.getByRole("heading", { name: "Apps", exact: true })).toBeVisible()
   }
 )
 
@@ -103,14 +103,14 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   await page.getByRole("button", { name: "Customize sidebar" }).click()
   const customize = page.getByRole("dialog")
   await customize.getByRole("button", { name: /^Tools/ }).click()
-  await customize.getByRole("button", { name: "Hide Data" }).click()
+  await customize.getByRole("button", { name: "Hide Files and backups" }).click()
   await page.getByRole("button", { name: "Done" }).click()
   await page.reload()
 
   const rail = page.getByRole("navigation", { name: "Console", exact: true })
   await expect(rail).toBeVisible()
-  await expect(rail.getByRole("link", { name: "Applications" })).toBeVisible()
-  await expect(rail.getByRole("link", { name: "Data", exact: true })).toHaveCount(0)
+  await expect(rail.getByRole("link", { name: "Apps", exact: true })).toBeVisible()
+  await expect(rail.getByRole("link", { name: "Files and backups", exact: true })).toHaveCount(0)
   await rail.getByRole("link", { name: "Connections" }).click()
   await page.getByRole("navigation", { name: "Connections pages" }).getByRole("link", { name: "Webhooks" }).click()
   await expect(page).toHaveURL(/webhooks\?/)
@@ -124,7 +124,7 @@ previewTest("sidebar preferences survive reload and workflow details preserve th
   await expect(page).toHaveURL(/area=domains/)
   await page.getByRole("link", { name: "Back to Console" }).click()
   await expect(page).toHaveURL(/workflows\?/)
-  await expect(rail.getByRole("link", { name: "Applications" })).toBeVisible()
+  await expect(rail.getByRole("link", { name: "Apps", exact: true })).toBeVisible()
 
   const cards = page.locator("[data-record]")
   await expect(cards.last()).toBeVisible()
@@ -172,8 +172,8 @@ previewTest("returns focus after retrying a run", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 
-  // The retry starts a new run and opens it, so focus lands on the new run's way back rather than the page.
+  // The retry starts a new run and opens it, so focus lands on the new run's name rather than the page.
   const properties = page.getByLabel("Properties", { exact: true })
   await expect(properties.getByRole("link", { name: "Parent run" })).toBeVisible()
-  await expect(properties.getByRole("button", { name: "Back", exact: true })).toBeFocused()
+  await expect(properties.getByRole("heading", { level: 1 })).toBeFocused()
 })

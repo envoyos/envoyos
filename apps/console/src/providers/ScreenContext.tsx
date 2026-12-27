@@ -30,6 +30,8 @@ export interface Screen {
   /** Show a toast that says what changed. `action`, such as Undo, reverses it while the toast shows. */
   notify: (message: string, action?: ToastAction) => void
   close: () => void
+  /** Name the open record in the page header. Pass `undefined` when it closes. */
+  nameRecord: (name: string | undefined) => void
   operator: ReturnType<typeof bind>
   view: View
   name: string

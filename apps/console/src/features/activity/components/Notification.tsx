@@ -79,12 +79,14 @@ export function Notification(
       type="button"
       data-record=""
       aria-haspopup="dialog"
-      className={"block w-full max-w-96 min-w-0 truncate text-[13px] text-left focus-ring hover:text-ink after:absolute after:inset-0 " +
+      className={"flex w-full max-w-96 min-w-0 items-center gap-2 text-[13px] text-left focus-ring hover:text-ink after:absolute after:inset-0 " +
         (unread ? "font-semibold text-ink" : "font-medium text-fg-muted")}
       title={name}
       onClick={() => open?.(String(item.id))}
     >
-      {name}
+      <span aria-hidden="true" className={"size-1.5 shrink-0 rounded-full " + (unread ? "bg-accent" : "")} />
+      <span className="truncate">{name}</span>
+      {unread && <span className="sr-only">, unread</span>}
     </button>
   )
 }

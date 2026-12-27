@@ -7,12 +7,13 @@ import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
-import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
+import { X } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Skeleton } from "@envoyos/ui/skeleton"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { type ReactNode, useEffect, useRef } from "react"
 
+import { useRecordName } from "../hooks/useRecordName.ts"
 import { type DisplayRecord, title } from "../lib/displayRecord.ts"
 import type { Href, RecordView } from "../lib/listing.ts"
 import type { View } from "../lib/routeView.ts"
@@ -52,11 +53,17 @@ export function Inspector<Row extends DisplayRecord>(
   const compact = record.layout === "compact"
   const execution = record.layout === "execution"
   const { Mark, Identity, History = RecordHistory } = record
+  const name = record.name?.(row) ?? title(row)
+  const heading = useRef<HTMLHeadingElement>(null)
   const exit = useRef<HTMLButtonElement>(null)
+  // A record with its own page is that page's heading, and the header links back to its list.
+  const Heading = fullPage ? "h1" : "h2"
+  useRecordName(fullPage ? name : undefined)
 
   useEffect(() => {
-    exit.current?.focus({ preventScroll: true })
-  }, [view.id])
+    const target = fullPage ? heading.current : exit.current
+    target?.focus({ preventScroll: true })
+  }, [fullPage, view.id])
 
   return (
     <aside
@@ -65,21 +72,13 @@ export function Inspector<Row extends DisplayRecord>(
         : "console-inspector"}
       aria-label="Properties"
     >
-      <header className="flex items-center justify-between h-11 text-xs text-fg-muted">
-        {fullPage ?
-          (
-            <Button variant="ghost" size="sm" className="-ml-2" ref={exit} onClick={close}>
-              <ArrowLeftIcon size={14} />Back
-            </Button>
-          ) :
-          (
-            <>
-              Properties<IconButton ref={exit} aria-label="Close properties" onClick={close}>
-                <X size={16} />
-              </IconButton>
-            </>
-          )}
-      </header>
+      {!fullPage && (
+        <header className="flex items-center justify-between h-11 text-xs text-fg-muted">
+          Properties<IconButton ref={exit} aria-label="Close properties" onClick={close}>
+            <X size={16} />
+          </IconButton>
+        </header>
+      )}
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
       <div
         className={compact
@@ -87,10 +86,14 @@ export function Inspector<Row extends DisplayRecord>(
           : "flex flex-wrap items-center justify-between gap-3 mt-3 mb-4"}
       >
         <div className={execution ? "grid min-w-0 gap-1.5" : "flex min-w-0 items-center gap-2"}>
-          <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere">
+          <Heading
+            ref={heading}
+            tabIndex={-1}
+            className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere outline-none"
+          >
             {Mark && <Mark row={row} />}
-            {title(row) === row.app ? <AppLabel app={title(row)} /> : record.name?.(row) ?? title(row)}
-          </h2>
+            {title(row) === row.app ? <AppLabel app={title(row)} /> : name}
+          </Heading>
           {execution && typeof row.app === "string" && row.app !== title(row) && (
             <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
               Application <AppLink app={row.app} />

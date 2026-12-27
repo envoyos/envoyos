@@ -248,7 +248,12 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }).annotate(OpenApi.Summary, "List one page of targets an account can reach"),
   HttpApiEndpoint.get("bindings", "/system/bindings", {
     error,
-    success: Schema.Array(Schema.Struct({ ...slot, allowedOperations: Schema.optionalKey(names) }))
+    success: Schema.Array(Schema.Struct({
+      ...slot,
+      /** The provider's own name for the target. Null once the account signed in again since. */
+      targetLabel: nullable,
+      allowedOperations: Schema.optionalKey(names)
+    }))
   }).annotate(OpenApi.Summary, "List application bindings and their granted operations"),
   HttpApiEndpoint.post("setupAccount", "/system/bindings/setup", {
     error,

@@ -91,7 +91,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Integration bindings", (it) =>
         )
         assert.deepStrictEqual((yield* Bindings.list(owner, "alpha")).map((row) => row.operations), [[metadata]])
         const ownerSlots = yield* Bindings.list(owner)
-        assert.notInclude(ownerSlots.find((row) => row.id === file.id)?.allowedOperations ?? [], rename)
+        const opened = ownerSlots.find((row) => row.id === file.id)
+        assert.notInclude(opened?.allowedOperations ?? [], rename)
+        assert.strictEqual(opened?.targetLabel, "Opened")
 
         yield* grant(yield* connect("full-drive"), "other")
       }).pipe(Effect.provide([runtime, services]))

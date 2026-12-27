@@ -112,7 +112,7 @@ export function usePersonalization(preview: boolean) {
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
 
   const [poster] = useState(() => lastPoster(preview))
-  // A bundled scene without its pack on this device paints Dusk. Personalization says so.
+  // A bundled scene without its pack on this device paints the default. Personalization says so.
   const missingPack = !scenePending && !artwork && scene.id !== "photo" && scene.id !== defaultScene.id &&
       !scene.files
     ? scene.name

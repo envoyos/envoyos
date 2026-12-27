@@ -127,7 +127,7 @@ export function Personalization(
           </div>
           {p.missingPack && (
             <p role="status" className="mb-3 text-xs text-fg-muted">
-              {p.missingPack} isn’t downloaded on this device, so Home shows Dusk. Download it in the wallpaper library.
+              {p.missingPack} isn’t downloaded on this device, so Home shows {defaultScene.name}.
             </p>
           )}
           <WallpaperPicker prefs={p} openLibrary={openLibrary} />

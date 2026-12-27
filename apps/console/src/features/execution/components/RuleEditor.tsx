@@ -77,7 +77,11 @@ export function RuleEditor({ apps, draft, saved, cancel, checked, act, error, bu
 
   // A long rule can hide the step that lacks an answer, so each refused try brings the first one into view.
   useEffect(() => {
-    if (tries) editor.current?.querySelector("[role=alert]")?.scrollIntoView({ block: "nearest" })
+    if (tries) {
+      editor.current?.querySelector("[role=alert]")?.closest("li, section, div.grid")?.scrollIntoView({
+        block: "nearest"
+      })
+    }
   }, [tries])
 
   const retrigger = (next: Trigger) => {

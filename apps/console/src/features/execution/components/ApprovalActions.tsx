@@ -36,6 +36,8 @@ export function ApprovalActions({ approval, size }: { approval: Approval; size?:
     return size ? null : <p className="text-xs text-fg-muted">The app can ask again.</p>
   }
 
+  if (!available.length && !confirming) return null
+
   return (
     <span className={size ? "relative z-10 flex justify-end gap-1.5" : "contents"}>
       {available.map((name) => (

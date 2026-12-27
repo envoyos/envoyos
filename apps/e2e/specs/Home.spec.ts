@@ -311,13 +311,13 @@ previewTest("Home restores desktop preferences and launches registered actions",
     "https://journal.example.com/favorites"
   )
 
-  await dock.getByRole("button", { name: "Applications" }).click()
+  await dock.getByRole("button", { name: "Apps" }).click()
   await page.getByRole("button", { name: "New folder", exact: true }).click()
   const folder = page.getByRole("dialog", { name: "New folder" })
   await folder.getByLabel("Name").fill("Reading")
   await folder.getByRole("button", { name: "Create" }).click()
   await expect(page.getByRole("listbox", { name: "Desktop shortcuts" }).getByText("Reading")).toBeVisible()
-  const library = page.getByRole("dialog", { name: "Applications", exact: true })
+  const library = page.getByRole("dialog", { name: "Apps", exact: true })
   await expect(library.getByRole("link", { name: /Write an entry/ }))
     .toHaveAttribute("href", "https://journal.example.com/new")
   await library.getByRole("button", { name: /Reading Folder/ }).click()

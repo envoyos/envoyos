@@ -352,7 +352,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
               </Suspense>
             )}
             {(id === "launcher" || id === "folder") && (
-              <Suspense fallback={<div className="p-5">Opening applications…</div>}>
+              <Suspense fallback={<div className="p-5">Opening apps…</div>}>
                 <Library
                   desktop={desktop}
                   preview={preview}

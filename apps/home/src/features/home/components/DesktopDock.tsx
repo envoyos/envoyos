@@ -85,7 +85,7 @@ export function DesktopDock({ apps, show, active, autoHide, position, reorder }:
           className={"panel-surface flex items-center rounded-2xl bg-panel p-1 text-fg shadow-overlay outline-[0.5px] -outline-offset-[0.5px] outline-border sm:p-1.5 " +
             (side ? "sm:flex-col sm:overflow-y-auto sm:[scrollbar-width:none]" : "")}
         >
-          {control("launcher", "Applications")}
+          {control("launcher", "Apps")}
           {pinned.length > 0 && separator}
           {pinned.map((app, i) => {
             const { id, name, href, src } = app

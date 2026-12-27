@@ -42,7 +42,7 @@ export function PairingReview({ code, environment, request }: {
     ["Type", labelOf(request.kind)],
     ["Environment", environment],
     ["Pair before", format.dateTime(request.pairUntil)],
-    ["Application", application?.name ?? labelOf(request.app)],
+    ["App", application?.name ?? labelOf(request.app)],
     ...(application
       ? [
         [
@@ -62,7 +62,7 @@ export function PairingReview({ code, environment, request }: {
       ? [
         [
           "Access",
-          "Read operational logs, jobs, backup status, machines, applications and grants for 30 days."
+          "Read operational logs, jobs, backup status, machines, apps and grants for 30 days."
         ] as const
       ]
       : [])

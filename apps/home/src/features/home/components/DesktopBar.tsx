@@ -113,7 +113,7 @@ export function DesktopBar(
   const places = (
     <>
       {!local && <MenubarItem value="search" icon={<SearchIcon />} shortcut="mod+k">Search…</MenubarItem>}
-      <MenubarItem value="launcher" icon={<LayoutGridIcon />}>Applications</MenubarItem>
+      <MenubarItem value="launcher" icon={<LayoutGridIcon />}>Apps</MenubarItem>
       <MenubarSeparator />
       <MenubarItem value="console" icon={<TerminalIcon />}>Console</MenubarItem>
       {!local && <MenubarItem value="inbox" icon={<InboxIcon />}>Inbox</MenubarItem>}

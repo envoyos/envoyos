@@ -9,7 +9,7 @@ import { useEffect, useState } from "react"
 const titles = new Map([
   ["gallery", "Widget gallery"],
   ["wallpapers", "Wallpapers"],
-  ["launcher", "Applications"],
+  ["launcher", "Apps"],
   ["settings", "Personalization"],
   ["about", "About this workspace"],
   ["folder", "Folder"],

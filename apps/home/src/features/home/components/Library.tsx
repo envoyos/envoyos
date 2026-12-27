@@ -128,8 +128,8 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
             <>
               <SearchField
                 className="min-w-40 flex-1"
-                aria-label="Search applications"
-                placeholder="Search applications"
+                aria-label="Search apps"
+                placeholder="Search apps"
                 value={query}
                 onChange={(event) => search(event.target.value)}
               />
@@ -265,7 +265,7 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
       {!contents.length && !(query && quick.length) && (
         <p className="py-8 text-center text-fg-muted">
           {query
-            ? "No application matches “" + query.trim() + "”."
+            ? "No app matches “" + query.trim() + "”."
             : "Create a shortcut or move an app here from All apps."}
         </p>
       )}

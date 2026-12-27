@@ -143,7 +143,7 @@ test("Home saves a new folder to the owner's layout", async () => {
   const page = owner
   await page.goto(origins.home + "/")
   const dock = page.getByRole("navigation", { name: "Dock" })
-  await dock.getByRole("button", { name: "Applications" }).click()
+  await dock.getByRole("button", { name: "Apps" }).click()
   await page.getByRole("button", { name: "New folder", exact: true }).click()
   const folder = page.getByRole("dialog", { name: "New folder" })
   await folder.getByLabel("Name").fill("Reading")

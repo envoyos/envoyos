@@ -170,11 +170,11 @@ export function RecordLayouts<Row extends DisplayRecord>(
                 <TableBody>
                   {keyedRows(items).map(({ row, key }) => (
                     <TableRow key={key} className="relative focus-within:bg-hover">
-                      <TableCell>
+                      <TableCell className={actions && "@max-lg/table:pr-14"}>
                         {inline ? label(row) : (
                           <a
                             data-record=""
-                            className="block max-w-80 truncate font-medium after:absolute after:inset-0"
+                            className="block min-w-0 max-w-80 truncate font-medium after:absolute after:inset-0"
                             href={link(row)}
                           >
                             {label(row)}
@@ -187,7 +187,7 @@ export function RecordLayouts<Row extends DisplayRecord>(
                         </TableCell>
                       ))}
                       {actions && (
-                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)]">
+                        <TableCell className="sticky right-0 bg-panel whitespace-normal shadow-[-1px_0_var(--color-hairline)] @max-lg/table:absolute @max-lg/table:top-1.5 @max-lg/table:right-1.5 @max-lg/table:shadow-none">
                           {actions(row)}
                         </TableCell>
                       )}

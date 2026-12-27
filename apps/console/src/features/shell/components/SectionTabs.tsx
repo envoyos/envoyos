@@ -113,7 +113,8 @@ export function SectionTabs({ page, href, params }: {
     <>
       <Links label={section === "Inbox" ? "Inbox views" : section + " pages"} tabs={tabs} />
       {!!secondary.length && (
-        <div className="mx-3 mt-3 shrink-0 md:mx-[22px]">
+        // The page below reserves room for its scrollbar on both sides, so this row does too and their edges line up.
+        <div className="shrink-0 overflow-hidden px-3 pt-3 pb-px [scrollbar-gutter:stable_both-edges] md:px-[22px]">
           <Links
             label={pageInfo(main)[1] + " views"}
             compact

@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Disclosure } from "@envoyos/ui/collapsible"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
+import type { ReactNode } from "react"
 
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
@@ -14,9 +14,11 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import type { View } from "../../../lib/routeView.ts"
 import { measurementName, measurementScope, measurementValue } from "../../observability/model/measurements.ts"
 import { infrastructureAtom } from "../atoms/infrastructure.ts"
-import { HostHealth } from "../components/HostHealth.tsx"
 import { HostNotices } from "../components/HostNotices.tsx"
 import { InfrastructureSkeleton } from "../components/InfrastructureSkeleton.tsx"
+import { ServerApps } from "../components/ServerApps.tsx"
+import { ServerCapacity } from "../components/ServerCapacity.tsx"
+import { ServerInternals } from "../components/ServerInternals.tsx"
 import { useHostRequests } from "../hooks/useHostRequests.ts"
 import type { ResourceReading } from "../model/resourceReading.ts"
 
@@ -44,28 +46,26 @@ export function InfrastructureScreen() {
       pending={<InfrastructureSkeleton />}
     >
       {(rows) => (
-        <>
+        <Server>
           <Readings rows={rows} since={view.since} />
-          <Server />
-        </>
+        </Server>
       )}
     </QueryState>
   )
 }
 
-function Server() {
+function Server({ children }: { children: ReactNode }) {
   const requests = useHostRequests()
   const { host, send, disabled } = requests
-  if (!host) return null
+  const diagnostics = host?.diagnostics
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-3 px-3 pb-16 @min-[720px]:px-[22px]">
-      <HostNotices requests={requests} />
-      {host.diagnostics && (
-        <Disclosure label="Server details and limits">
-          <HostHealth host={host} send={send} disabled={disabled} />
-        </Disclosure>
-      )}
+    <div className="mx-auto grid max-w-6xl gap-6 px-3 pt-3 pb-16 @min-[720px]:px-[22px] @min-[720px]:pt-[22px]">
+      {host && <HostNotices requests={requests} />}
+      {diagnostics && <ServerCapacity diagnostics={diagnostics} />}
+      {host && diagnostics && <ServerApps host={host} diagnostics={diagnostics} send={send} disabled={disabled} />}
+      {children}
+      {diagnostics && <ServerInternals diagnostics={diagnostics} />}
     </div>
   )
 }
@@ -87,7 +87,7 @@ function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since
   return (
     <section
       aria-label="Resource metrics"
-      className="mx-auto grid max-w-6xl gap-3 p-3 @min-[510px]:grid-cols-2 @min-[720px]:p-[22px] @min-[820px]:grid-cols-3"
+      className="grid gap-3 @min-[510px]:grid-cols-2 @min-[820px]:grid-cols-3"
     >
       {rows.map((row) => {
         const values = Object.entries(row.values ?? {})

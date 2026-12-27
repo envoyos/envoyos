@@ -33,6 +33,7 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
+import { withLimits } from "../world/diagnostics.ts"
 import { catalogApps, catalogCapabilities, digestOf, homeAddress, type Host, publisherDigest } from "../world/host.ts"
 import { reviewedUses } from "../world/links.ts"
 import type { World } from "../world/World.ts"
@@ -568,17 +569,16 @@ export const hostRequest = (world: World, id: string, request: typeof Request.Ty
       return configuration(world, request)
     case "domain":
       return domain(world, request)
-    case "resources":
+    case "resources": {
+      const { cpu, memoryMiB, connections } = request
+
       return done(
-        withManaged(world, request.id, (app) => ({
-          ...app,
-          cpu: request.cpu + " CPU",
-          memory: request.memoryMiB + "MiB"
-        })),
+        withHost(world, (host) => withLimits(host, request.id, { cpu, memoryMiB, connections })),
         "resources",
         "Resource limits saved.",
         id
       )
+    }
     default:
       // Recovery kits, archives and restore points belong to the data domain's world. The host records them.
       return done(world, request.action, "Request complete.", id)

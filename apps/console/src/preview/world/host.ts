@@ -13,6 +13,7 @@ import { InstallationId, OwnerId } from "@envoyos/sdk/Identifiers"
 
 import type { Cast, CastApp } from "../cast.ts"
 import { previewId } from "../ids.ts"
+import { withDiagnostics } from "./diagnostics.ts"
 import { usesOf } from "./uses.ts"
 
 /**
@@ -312,7 +313,7 @@ export const hostOf = (cast: Cast, now: number): Host => {
   const managed = cast.platform.apps.map((app, index) => managedOf(app, "1.0.0", index))
   const slugs = cast.platform.apps.map((app) => app.slug)
 
-  return {
+  return withDiagnostics({
     at: now,
     offline: false,
     checkedAt: now,
@@ -331,5 +332,5 @@ export const hostOf = (cast: Cast, now: number): Host => {
       kit: { required: false, savedAt: now - 3 * day },
       updates: updatesOf(managed, waiting[cast.scenario], now - 40 * minute)
     }
-  }
+  }, now)
 }

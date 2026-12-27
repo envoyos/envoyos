@@ -179,22 +179,22 @@ export const AppSample = Schema.Struct({
  */
 export function diagnosis(sample: typeof AppSample.Type | undefined, now: number) {
   if (!sample || now - sample.sampledAt > 25000 || sample.sampledAt > now + 2000) {
-    return "Diagnostics stale. Check the app process and host clock."
+    return "It stopped reporting. Restart it."
   }
   switch (sample.database) {
     case "migration":
-      return "Migration mismatch. Restore a matching database point or run the signed migrator."
+      return "Its database doesn’t match this version. Restore a backup from before the update."
     case "saturated":
-      return "Pool saturated. Shorten transactions or raise the connection limit if the budget allows."
+      return "It uses every database connection it may open. Raise its limit."
     case "undersized":
-      return "Pool too small. Raise the limit to the signed minimum."
+      return "It needs more database connections. Raise its limit."
     case "unavailable":
-      return "Database unavailable. Check PostgreSQL and the runtime role."
+      return "It can’t reach its database. Check that PostgreSQL is running."
   }
   if (!sample.ready && sample.transport === "private") {
-    return "Private issuer unavailable. Check Core readiness and the app’s edge network."
+    return "It can’t reach EnvoyOS sign-in. Restart it."
   }
-  if (!sample.ready) return "Required issuer unavailable. Check Core readiness, DNS and TLS."
+  if (!sample.ready) return "It can’t reach EnvoyOS sign-in at its web address. Check DNS and HTTPS."
 }
 
 /**

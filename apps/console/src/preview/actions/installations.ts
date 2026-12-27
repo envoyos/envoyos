@@ -11,6 +11,7 @@ import { Conflict, Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
 import { previewId } from "../ids.ts"
+import { withDiagnostics } from "../world/diagnostics.ts"
 import { candidateOf, catalogApps, catalogOf, digestOf, type Host, managedOf, receiptOf } from "../world/host.ts"
 import { linksOf } from "../world/links.ts"
 import { auditOf, installedOf, type PlatformSlice } from "../world/platform.ts"
@@ -36,7 +37,7 @@ export const withPlatform = (world: World, patch: Partial<PlatformSlice>): World
  * @since 0.0.1
  */
 export const withHost = (world: World, update: (host: Host) => Host): World =>
-  world.platform.host ? withPlatform(world, { host: update(world.platform.host) }) : world
+  world.platform.host ? withPlatform(world, { host: withDiagnostics(update(world.platform.host), world.now) }) : world
 
 /**
  * The index of the next receipt the host writes. It counts every receipt the host ever wrote, so replay gives the

@@ -117,7 +117,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
         history: [{
           id: operation,
           owner: owner.id,
-          at: now,
+          at: now + 1,
           action: "configuration batch",
           phase: "complete",
           message: "Saved 1 of 2 settings.",
@@ -130,7 +130,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
 
       const saved = yield* get()
       assert.strictEqual(statusOf(saved.body, "files")?.status, "done")
-      assert.strictEqual(statusOf(saved.body, "backups")?.status, "staged")
+      assert.containsSubset(statusOf(saved.body, "backups"), { status: "staged", failure: "Refused." })
       assert.containsSubset(saved.body.apply, { id: operation, phase: "complete" })
       const sealed = db.select().from(vault).where(and(eq(vault.owner, owner.id), eq(vault.service, "setup")))
       assert.deepStrictEqual((yield* sealed).map((row) => row.purpose), ["backups"])

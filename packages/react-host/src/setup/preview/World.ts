@@ -146,6 +146,23 @@ export const resultsOf = (steps: ReadonlyArray<Staged>, failing: ReadonlyArray<S
       : { provider, status: "applied" as const, message: label + " is saved." }
   })
 
+/**
+ * The steps after an apply: a saved one is done, and a failed one keeps waiting with the reason.
+ * @stability unstable
+ * @category combinators
+ * @since 0.0.1
+ */
+export const withResults = (steps: State["steps"], results: ReturnType<typeof resultsOf>): State["steps"] =>
+  steps.map((item) => {
+    if (item.step === "ai" || item.step === "app") return item
+
+    const provider = stepProviders[item.step]
+    const result = results.find((entry) => entry.provider === provider)
+    if (!result) return item
+
+    return result.status === "failed" ? { ...item, failure: result.message } : { ...item, status: "done" }
+  })
+
 const applyId = "00000000-0000-4000-8000-000000000600"
 
 /**
@@ -193,18 +210,15 @@ export const setupIn = (situation: Situation, now: number): Setup => {
       return setupWith(staged, {
         apply: { ...apply, phase: "running", message: "Restarting the server", results: [] }
       })
-    case "failed":
-      return setupWith(
+    case "failed": {
+      const results = resultsOf(["files", "backups", "telegram"], ["backups"])
+      const setup = setupWith(
         { ...saved, backups: "staged", axiom: "skipped" },
-        {
-          apply: {
-            ...apply,
-            phase: "complete",
-            message: "Saved 2 of 3 settings.",
-            results: resultsOf(["files", "backups", "telegram"], ["backups"])
-          }
-        }
+        { apply: { ...apply, phase: "complete", message: "Saved 2 of 3 settings.", results } }
       )
+
+      return { ...setup, state: { ...setup.state, steps: withResults(setup.state.steps, results) } }
+    }
     case "unlinked":
       return setupWith(
         { ...saved, axiom: "skipped", app: "skipped" },

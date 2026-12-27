@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from "./routes/_app"
 import { Route as AuthRouteImport } from "./routes/auth"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
 import { Route as AppActivityRouteImport } from "./routes/_app/activity"
+import { Route as AppSetupRouteImport } from "./routes/_app/setup"
 import { Route as AppIntentIntentIdRouteImport } from "./routes/_app/intent/$intentId"
 
 const AppRoute = AppRouteImport.update({
@@ -34,6 +35,11 @@ const AppActivityRoute = AppActivityRouteImport.update({
   path: "/activity",
   getParentRoute: () => AppRoute,
 } as any)
+const AppSetupRoute = AppSetupRouteImport.update({
+  id: "/setup",
+  path: "/setup",
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIntentIntentIdRoute = AppIntentIntentIdRouteImport.update({
   id: "/intent/$intentId",
   path: "/intent/$intentId",
@@ -44,11 +50,13 @@ export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
   "/auth": typeof AuthRoute
   "/activity": typeof AppActivityRoute
+  "/setup": typeof AppSetupRoute
   "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRoutesByTo {
   "/auth": typeof AuthRoute
   "/activity": typeof AppActivityRoute
+  "/setup": typeof AppSetupRoute
   "/": typeof AppIndexRoute
   "/intent/$intentId": typeof AppIntentIntentIdRoute
 }
@@ -57,19 +65,21 @@ export interface FileRoutesById {
   "/_app": typeof AppRouteWithChildren
   "/auth": typeof AuthRoute
   "/_app/activity": typeof AppActivityRoute
+  "/_app/setup": typeof AppSetupRoute
   "/_app/": typeof AppIndexRoute
   "/_app/intent/$intentId": typeof AppIntentIntentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/auth" | "/activity" | "/intent/$intentId"
+  fullPaths: "/" | "/auth" | "/activity" | "/setup" | "/intent/$intentId"
   fileRoutesByTo: FileRoutesByTo
-  to: "/auth" | "/activity" | "/" | "/intent/$intentId"
+  to: "/auth" | "/activity" | "/setup" | "/" | "/intent/$intentId"
   id:
     | "__root__"
     | "/_app"
     | "/auth"
     | "/_app/activity"
+    | "/_app/setup"
     | "/_app/"
     | "/_app/intent/$intentId"
   fileRoutesById: FileRoutesById
@@ -109,6 +119,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppActivityRouteImport
       parentRoute: typeof AppRoute
     }
+    "/_app/setup": {
+      id: "/_app/setup"
+      path: "/setup"
+      fullPath: "/setup"
+      preLoaderRoute: typeof AppSetupRouteImport
+      parentRoute: typeof AppRoute
+    }
     "/_app/intent/$intentId": {
       id: "/_app/intent/$intentId"
       path: "/intent/$intentId"
@@ -121,12 +138,14 @@ declare module "@tanstack/react-router" {
 
 interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
+  AppSetupRoute: typeof AppSetupRoute
   AppIndexRoute: typeof AppIndexRoute
   AppIntentIntentIdRoute: typeof AppIntentIntentIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppActivityRoute: AppActivityRoute,
+  AppSetupRoute: AppSetupRoute,
   AppIndexRoute: AppIndexRoute,
   AppIntentIntentIdRoute: AppIntentIntentIdRoute,
 }

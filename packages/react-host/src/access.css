@@ -123,8 +123,5 @@
     & pre:not(:empty) {
       @apply p-4 bg-bg-2 border border-hairline rounded-md text-[0.8125rem] leading-[1.8] whitespace-pre-wrap wrap-anywhere;
     }
-    & #codes {
-      @apply text-center select-all;
-    }
   }
 }

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     "./*": "./src/*.tsx",
+    "./setup/SetupAtoms": "./src/setup/SetupAtoms.ts",
+    "./setup/SetupModel": "./src/setup/SetupModel.ts",
+    "./setup/SetupRequests": "./src/setup/SetupRequests.ts",
     "./setup/preview/Actions": "./src/setup/preview/Actions.ts",
     "./setup/preview/Handlers": "./src/setup/preview/Handlers.ts",
     "./setup/preview/World": "./src/setup/preview/World.ts",

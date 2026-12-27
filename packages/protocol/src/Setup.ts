@@ -63,7 +63,7 @@ export const StepStatus = Schema.Literals(["notStarted", "staged", "done", "skip
 
 /**
  * One step for the screen. `summary` is a short public value such as a bucket name, `@bot` or model names. It is
- * missing when there is nothing to show.
+ * missing when there is nothing to show. `failure` says why the last apply could not save the staged values.
  *
  * @stability unstable
  * @category schemas
@@ -72,7 +72,8 @@ export const StepStatus = Schema.Literals(["notStarted", "staged", "done", "skip
 export const StepState = Schema.Struct({
   step: SetupStep,
   status: StepStatus,
-  summary: Schema.optionalKey(Schema.String)
+  summary: Schema.optionalKey(Schema.String),
+  failure: Schema.optionalKey(Schema.String)
 })
 
 /**

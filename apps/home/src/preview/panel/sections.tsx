@@ -23,7 +23,7 @@ export const sections: ReadonlyArray<Section> = [
   { id: "scenario", label: "Scenario", Component: ScenarioSection },
   { id: "pages", label: "Go to", Component: () => <Pages pages={pages} /> },
   { id: "account", label: "Account", Component: AccountSection },
-  { id: "setup", label: "First-run setup", Component: SetupSection },
+  { id: "setup", label: "Setup", Component: SetupSection },
   { id: "desktop", label: "Desktop", Component: DesktopSection },
   { id: "activity", label: "Activity", Component: ActivitySection },
   { id: "session", label: "Session", Component: SessionSection },

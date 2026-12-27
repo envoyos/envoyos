@@ -96,10 +96,22 @@ export const readState = Effect.gen(function*() {
     app: listed(apps, "apps")
   }
 
+  const receipt = status?.history.find((item) => item.action === "configuration batch" && item.owner === owner)
+  // Why the last save could not keep these values. Values entered since then have not failed yet.
+  const failure = (item: typeof record.staged[number]) =>
+    receipt && receipt.phase !== "running" && item.at <= receipt.at
+      ? receipt.results?.find((result) => result.status === "failed" && result.provider === stepProviders[item.step])
+        ?.message
+      : undefined
+
   const steps = SetupStep.literals.map((step): typeof StepState.Type => {
     // New values for a finished step wait for the apply too, so the screen must offer it.
     const waiting = record.staged.find((item) => item.step === step)
-    if (waiting) return { step, status: "staged", summary: waiting.summary }
+    if (waiting) {
+      const failed = failure(waiting)
+
+      return { step, status: "staged", summary: waiting.summary, ...failed && { failure: failed } }
+    }
 
     if (done[step]) {
       const summary = summaries[step]
@@ -110,7 +122,6 @@ export const readState = Effect.gen(function*() {
     return { step, status: record.skipped.includes(step) ? "skipped" : "notStarted" }
   })
 
-  const receipt = status?.history.find((item) => item.action === "configuration batch" && item.owner === owner)
   const { agent } = yield* HostDirectories
 
   return {

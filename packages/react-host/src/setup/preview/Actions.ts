@@ -9,7 +9,7 @@ import type { SetupStep, StagedStep, StepState } from "@envoyos/protocol/Setup"
 import { Conflict, Invalid } from "@envoyos/sdk/Errors"
 import { Result } from "effect"
 
-import { resultsOf, type Setup, setupIn, type SetupWorld, type Situation, summaries } from "./World.ts"
+import { resultsOf, type Setup, setupIn, type SetupWorld, type Situation, summaries, withResults } from "./World.ts"
 
 type Step = typeof SetupStep.Type
 type Staged = typeof StagedStep.Type
@@ -41,6 +41,7 @@ const finished = (setup: Setup): Setup => {
     status === "staged" && step !== "ai" && step !== "app" ? [step] : []
   )
   const saved = staged.filter((step) => !failing.includes(step))
+  const results = resultsOf(staged, failing)
 
   return {
     ...setup,
@@ -48,7 +49,7 @@ const finished = (setup: Setup): Setup => {
     applying: null,
     state: {
       ...state,
-      steps: state.steps.map((item) => saved.some((step) => step === item.step) ? { ...item, status: "done" } : item),
+      steps: withResults(state.steps, results),
       telegram: saved.includes("telegram")
         ? { ...state.telegram, configured: true, username: summaries.telegram.slice(1) }
         : state.telegram,
@@ -56,7 +57,7 @@ const finished = (setup: Setup): Setup => {
         ...state.apply,
         phase: saved.length ? "complete" : "failed",
         message: "Saved " + saved.length + " of " + staged.length + (staged.length === 1 ? " setting." : " settings."),
-        results: resultsOf(staged, failing)
+        results
       }
     }
   }

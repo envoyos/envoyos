@@ -41,9 +41,9 @@ policyTest("Home preserves codes across failed requests and ignores revoke links
   const pairing = page.locator("#pairing")
   await pairing.fill("ABCD-EF01-2345-6789")
   await page.locator("#inspect").click()
-  await expect(page.locator("#status")).toContainText("Check the pairing code")
+  await expect(page.locator("#status")).toContainText("Sign in as the owner first")
   await expect(pairing).toHaveValue("ABCD-EF01-2345-6789")
-  await expect(page.locator("#verify-pairing")).toBeVisible()
+  await expect(page.locator("#owner-sign-in")).toBeVisible()
   await page.route("**/identity/inspect", (route) => route.fulfill({
     json: {
       label: "Test",

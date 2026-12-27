@@ -8,7 +8,9 @@
  * @since 0.0.1
  */
 import { identityAccount, identityCeremony, identityOwner } from "@envoyos/api/Identity"
+import { confirming } from "@envoyos/client/Confirmation"
 import * as Endpoint from "@envoyos/client/Endpoint"
+import { type Credentials, credentialsAtom } from "@envoyos/client/Passkeys"
 import type { PasswordRequest } from "@envoyos/protocol/Identity"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
@@ -17,7 +19,6 @@ import { Atom } from "effect/reactivity"
 import { forgetSignedIn } from "../../../lib/sessionMarker.ts"
 import { pushDeviceAtom } from "../../notifications/atoms/device.ts"
 import { WrongCode } from "../model/accountErrors.ts"
-import { browserCredentials, type Credentials } from "./passkeys.ts"
 
 /**
  * The HTTP client the identity atoms send through. Live it is `fetch`. A preview sets an in-memory client on its own
@@ -32,24 +33,24 @@ export const identityTransportAtom = Atom.make<Layer.Layer<HttpClient.HttpClient
 )
 
 /**
- * The passkey prompt the ceremonies use. A preview replaces the browser's prompt the same way.
+ * Sends to the Home origin through `identityTransportAtom`. A refusal that needs a recent sign-in asks the owner and
+ * sends the request again.
  *
  * @stability unstable
- * @category transport
+ * @category runtimes
  * @since 0.0.1
  */
-export const credentialsAtom = Atom.make<Credentials>(browserCredentials).pipe(Atom.keepAlive)
-
-// Same-origin requests carry the Home cookie. A redirect would leave the origin, so it fails instead.
-const identityRuntime = Atom.runtime((get) =>
+export const identityRuntime = Atom.runtime((get) =>
   Layer.effect(
     HttpClient.HttpClient,
     Effect.map(HttpClient.HttpClient, (client) =>
       client.pipe(
+        // Same-origin requests carry the Home cookie. A redirect would leave the origin, so it fails instead.
         HttpClient.mapRequest(HttpClientRequest.prependUrl(location.origin)),
         HttpClient.transform((response) =>
           Effect.provideService(response, FetchHttpClient.RequestInit, { redirect: "error" })
-        )
+        ),
+        confirming(get.registry)
       ))
   ).pipe(Layer.provide(get(identityTransportAtom)))
 )
@@ -105,6 +106,15 @@ export const passwordAtom = identityRuntime.fn<typeof PasswordRequest.Type>()((p
 export const passkeyAtom = identityRuntime.fn<PasskeyInput>()((input, get) =>
   passkeyCeremony(get(credentialsAtom), input).pipe(Endpoint.declared)
 ).pipe(Atom.setIdleTTL(0))
+
+/**
+ * Keep the owner's Home cookie from expiring (`POST /identity/renew`). Reading it sends the request once.
+ *
+ * @stability unstable
+ * @category writes
+ * @since 0.0.1
+ */
+export const renewAtom = identityRuntime.atom(ceremony.renew({ payload: {} })).pipe(Atom.setIdleTTL(0))
 
 /**
  * Email a code for a mailed invitation, or check one (`POST /identity/verify-invite`). A wrong code fails with
@@ -174,7 +184,7 @@ export const codesAtom = identityRuntime.fn<void>()(() => owner.codes({ payload:
 )
 
 /**
- * Read the request behind a pairing code (`POST /identity/inspect`). Needs a recent verification.
+ * Read the request behind a pairing code (`POST /identity/inspect`).
  *
  * @stability unstable
  * @category writes
@@ -186,7 +196,7 @@ export const inspectAtom = identityRuntime.fn<string>()((code) =>
   .pipe(Atom.setIdleTTL(0))
 
 /**
- * Approve a reviewed pairing (`POST /identity/approve`). Needs a recent verification.
+ * Approve a reviewed pairing (`POST /identity/approve`).
  *
  * @stability unstable
  * @category writes

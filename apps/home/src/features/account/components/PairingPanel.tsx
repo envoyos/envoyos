@@ -1,5 +1,5 @@
 /**
- * Pairing a device: verify as the owner, review the request behind the code, then approve it.
+ * Pairing a device: review the request behind the code, then approve it.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,16 +7,15 @@
 import type { PairingRequest } from "@envoyos/protocol/IdentityDevices"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Fingerprint } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
-import { Cause, Option, Predicate, Schema } from "effect"
+import { Schema } from "effect"
 import { lazy, Suspense, useRef, useState } from "react"
 
-import { approveAtom, inspectAtom, passkeyAtom } from "../atoms/identity.ts"
+import { approveAtom, inspectAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
-import { passwordRefused } from "../model/failureCopy.ts"
+import { useSignInFirst } from "../hooks/useSignInFirst.ts"
 import { PairingForm } from "../model/pairingForm.ts"
-import { PasswordForm } from "./PasswordForm.tsx"
+import { OwnerSignIn } from "./OwnerSignIn.tsx"
 import { submitForm, TextField } from "./TextField.tsx"
 
 // A request opens for review only after a code checks out, so the review loads then.
@@ -28,24 +27,22 @@ interface Review {
 }
 
 /**
- * The pairing panel's content. `onVerified` runs after the owner verifies here; the code they typed stays.
+ * The pairing panel's content. `onSignedIn` runs after the owner signs in here; the code they typed stays.
  * `onReview` runs once a request opens for review, and the code field is cleared then.
  *
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function PairingPanel({ onVerified, onReview }: {
-  readonly onVerified: () => void
+export function PairingPanel({ onSignedIn, onReview }: {
+  readonly onSignedIn: () => void
   readonly onReview: () => void
 }) {
-  const { busy, run, passkeys, setStatus } = useCeremonyContext()
-  const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
+  const { busy, run, setStatus } = useCeremonyContext()
+  const signIn = useSignInFirst()
   const inspect = useAtomSet(inspectAtom, { mode: "promiseExit" })
   const approve = useAtomSet(approveAtom, { mode: "promiseExit" })
   const [review, setReview] = useState<Review>()
-  // The verification can lapse while the owner reads the review. Verifying again returns to the same review.
-  const [reverify, setReverify] = useState(false)
   const approveButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const form = useForm({
@@ -56,29 +53,29 @@ export function PairingPanel({ onVerified, onReview }: {
 
       run(
         () => inspect(code),
-        "Check the pairing code and verify your identity before trying again.",
+        "Check the pairing code and try again.",
         (request) => {
           setReview({ code, request })
           form.reset({ code: "" })
           onReview()
           setStatus({ text: "Review the pairing request." })
-        }
+        },
+        signIn.refused
       )
     }
   })
 
-  function verified() {
-    onVerified()
+  function signedIn() {
+    signIn.done()
+    onSignedIn()
 
-    if (!reverify) return input.current?.focus()
-
-    setReverify(false)
-    approveButton.current?.focus()
+    if (review) approveButton.current?.focus()
+    else input.current?.focus()
   }
 
   function cancel() {
     setReview(undefined)
-    setReverify(false)
+    signIn.done()
     form.reset({ code: "" })
     setStatus({ text: "" })
     input.current?.focus()
@@ -105,32 +102,7 @@ export function PairingPanel({ onVerified, onReview }: {
         </form.Field>
         {!review && <Button type="submit" variant="primary" id="inspect" disabled={busy}>Review request</Button>}
       </form>
-      {(!review || reverify) && (
-        <>
-          <PasswordForm
-            action="verify-pairing"
-            label="Verify with password"
-            expect="owner"
-            fallback={passwordRefused}
-            onSignedIn={verified}
-          />
-          {passkeys && (
-            <Button
-              variant="secondary"
-              id="verify-pairing"
-              disabled={busy}
-              onClick={() =>
-                run(
-                  () => passkey({ mode: "login", expect: "owner" }),
-                  "Verify with an owner passkey to pair this device.",
-                  verified
-                )}
-            >
-              <Fingerprint />Verify with passkey
-            </Button>
-          )}
-        </>
-      )}
+      {signIn.needed && <OwnerSignIn onSignedIn={signedIn} />}
       {review && (
         <>
           <Suspense fallback={null}>
@@ -140,25 +112,17 @@ export function PairingPanel({ onVerified, onReview }: {
             ref={approveButton}
             variant="primary"
             id="approve"
-            disabled={busy || reverify}
+            disabled={busy}
             onClick={() =>
               run(
                 () => approve(review.code),
-                "Could not approve this device. Verify your identity and review the pairing again.",
+                "Couldn’t approve this device. Review the pairing again.",
                 () => {
                   setReview(undefined)
                   form.reset({ code: "" })
                   setStatus({ text: "Device approved." })
                 },
-                (cause) => {
-                  if (
-                    Cause.findErrorOption(cause).pipe(
-                      Option.exists((error) => Predicate.isTagged(error, "FreshSignInRequired"))
-                    )
-                  ) {
-                    setReverify(true)
-                  }
-                }
+                signIn.refused
               )}
           >
             Approve device

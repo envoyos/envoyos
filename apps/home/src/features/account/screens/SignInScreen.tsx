@@ -4,18 +4,18 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { passkeysSupported } from "@envoyos/client/Passkeys"
 import type { Enrollment } from "@envoyos/protocol/Identity"
 import { guestCode } from "@envoyos/protocol/IdentityInvitations"
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { origins } from "@envoyos/react/Branding"
+import { installation, origins } from "@envoyos/react/Branding"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { Fingerprint, KeyRound, Laptop, LogOut, ShieldCheck, Ticket } from "@envoyos/ui/icons"
 import { lazy, Suspense, useRef, useState } from "react"
 
 import { logoutAtom, passkeyAtom } from "../atoms/identity.ts"
-import { passkeysSupported } from "../atoms/passkeys.ts"
 import { AccessOption } from "../components/AccessOption.tsx"
 import { InvitationProof } from "../components/InvitationProof.tsx"
 import { JoinPanel } from "../components/JoinPanel.tsx"
@@ -58,7 +58,7 @@ export function SignInScreen({ mode, owner, host }: {
     mode._tag === "Claim" ? { text: "Accept with a new passkey or verify your existing guest passkey." } : undefined
   )
   const { busy, run, setStatus } = ceremony
-  const [passkeys] = useState(passkeysSupported)
+  const [passkeys] = useState(() => installation?.passkeys !== false && passkeysSupported())
   const [page, setPage] = useState<AccessPage | undefined>(() => startPage(mode))
   const [link, setLink] = useState(mode._tag === "Invitation" ? mode.link : undefined)
   const [invitation, setInvitation] = useState(mode._tag === "Claim" ? mode.invitation : "")
@@ -98,17 +98,17 @@ export function SignInScreen({ mode, owner, host }: {
     else resume()
   }
 
-  function verifiedOwner() {
+  function signedInHere() {
     host.renew(true)
     setSignedIn(true)
     setPage("passkeys")
-    setStatus({ text: "Identity verified. You can now change your sign-in details." })
+    setStatus({ text: "Signed in. You can now change your sign-in details." })
   }
 
-  function verifiedForPairing() {
+  function signedInForPairing() {
     host.renew(true)
     setSignedIn(true)
-    setStatus({ text: "Identity verified. Review the pairing request." })
+    setStatus({ text: "Signed in. Continue with the pairing." })
   }
 
   // A request under review needs no other code, so the invitation and recovery codes typed here are dropped.
@@ -223,7 +223,7 @@ export function SignInScreen({ mode, owner, host }: {
             subtitle="Password, passkeys and recovery codes"
           >
             <ManageAccessPanel
-              onVerified={verifiedOwner}
+              onSignedIn={signedInHere}
               onChanged={(result, text) => signedInAs(result, text, false)}
               onCodes={(replaced) => {
                 openHome.current = false
@@ -241,7 +241,7 @@ export function SignInScreen({ mode, owner, host }: {
             heading="Pair a device"
             subtitle="Review device permissions"
           >
-            <PairingPanel onVerified={verifiedForPairing} onReview={reviewing} />
+            <PairingPanel onSignedIn={signedInForPairing} onReview={reviewing} />
           </AccessOption>
         </div>
         {codes && (

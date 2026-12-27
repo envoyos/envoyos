@@ -10,10 +10,15 @@ import { useOwner } from "@envoyos/react-host/Owner"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import { origins } from "@envoyos/react/Branding"
 import { bindTheme } from "@envoyos/ui/theme"
-import { type ReactNode, useEffect, useState } from "react"
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react"
 
 import { ClockFormat } from "../components/ClockFormat.tsx"
 import { homeRuntime } from "./atomRegistry.ts"
+
+// It runs after the page is up, so the identity endpoints stay out of the first download.
+const RenewSession = lazy(() =>
+  import("../features/account/components/RenewSession.tsx").then((module) => ({ default: module.RenewSession }))
+)
 
 function Scope({ session, children }: { readonly session?: SystemBootstrap; readonly children: ReactNode }) {
   const [runtime] = useState(() => homeRuntime(session))
@@ -23,6 +28,11 @@ function Scope({ session, children }: { readonly session?: SystemBootstrap; read
     <runtime.Boundary>
       <Preferences surface="home" preview={false} theme={bindTheme}>
         <ClockFormat>{children}</ClockFormat>
+        {session?.actor.kind === "owner" && (
+          <Suspense fallback={null}>
+            <RenewSession />
+          </Suspense>
+        )}
       </Preferences>
     </runtime.Boundary>
   )

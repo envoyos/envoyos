@@ -13,6 +13,7 @@ import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
+import { confirmRecent } from "../../../atoms/confirm.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { hostPickupMillis, hostStatusAtom } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
@@ -31,6 +32,7 @@ export function RecoveryKit() {
   const result = useAtomValue(hostStatusAtom)
   const host = Option.getOrUndefined(AsyncResult.value(result))
   const request = useWrite(kitRequest)
+  const recent = useWrite(confirmRecent)
   const [mode, show] = useState<"create" | "verify">()
   const [pending, wait] = useState<{ readonly id: string; readonly checkedAt: number }>()
   // The server marks a kit claimed on the next host read; hide the link at once after the click.
@@ -96,12 +98,22 @@ export function RecoveryKit() {
           <a
             className="underline"
             href={origin + "/system/application-host/kit/" + latest.id}
-            onClick={() => click(latest.id)}
+            onClick={(event) => {
+              event.preventDefault()
+              const { href } = event.currentTarget
+              void recent.submit().then((exit) => {
+                if (Exit.isFailure(exit)) return
+
+                click(latest.id)
+                location.assign(href)
+              })
+            }}
           >
             Download once within 10 minutes
           </a>
         )}
       </div>
+      {recent.message() && <p role="alert">{recent.message()}</p>}
       {waiting && <HostRequestPolling />}
       {waiting && <p role="status">Waiting for the host…</p>}
       {stalled && <p role="alert">Still waiting for the host. Check its activity before trying again.</p>}

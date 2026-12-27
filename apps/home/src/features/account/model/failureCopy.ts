@@ -13,7 +13,7 @@ const messages: Readonly<Record<string, string>> = {
   CeremonyCancelled: "Passkey verification was cancelled. Try again when you’re ready.",
   PasskeyRequired: "Passkey verification didn’t finish. If no prompt appeared, open this page in Chrome or Safari.",
   WrongCode: "That code doesn’t match. Check the latest email and try again.",
-  FreshSignInRequired: "Verify it’s you again, then try once more."
+  FreshSignInRequired: "Nothing changed. Confirm it’s you to finish."
 }
 
 /**
@@ -41,7 +41,7 @@ export const passwordRefused = "Check your username and password and try again."
  *
  * ```ts
  * import { Cause } from "effect"
- * import { CeremonyCancelled } from "./features/account/model/accountErrors.ts"
+ * import { CeremonyCancelled } from "@envoyos/client/Passkeys"
  * import { failureCopy } from "./features/account/model/failureCopy.ts"
  *
  * failureCopy(Cause.fail(new CeremonyCancelled()), "Check your passkey.")

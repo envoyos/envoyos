@@ -5,10 +5,30 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation } from "@envoyos/react/Branding"
 import { Effect, Predicate, Schema } from "effect"
+import { Atom } from "effect/reactivity"
 
-import { CeremonyCancelled, PasskeyRequired } from "../model/accountErrors.ts"
+/**
+ * The person closed or timed out the browser's passkey prompt (`NotAllowedError` or `AbortError`).
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class CeremonyCancelled extends Schema.TaggedError<CeremonyCancelled>(
+  "@envoyos/client/Passkeys/CeremonyCancelled"
+)("CeremonyCancelled", {}) {}
+
+/**
+ * The browser returned no passkey, or could not read the server's WebAuthn options.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class PasskeyRequired extends Schema.TaggedError<PasskeyRequired>(
+  "@envoyos/client/Passkeys/PasskeyRequired"
+)("PasskeyRequired", {}) {}
 
 /**
  * Create or read a passkey for one challenge. Each function takes the WebAuthn options JSON from `begin` and
@@ -95,14 +115,22 @@ export const getAssertion = (options: Schema.Json) =>
 export const browserCredentials: Credentials = { create: createCredential, get: getAssertion }
 
 /**
- * Whether this installation allows passkeys and this browser can run the JSON ceremony.
+ * The passkey prompt the ceremonies use. A preview replaces the browser's prompt on its own registry.
+ *
+ * @stability unstable
+ * @category transport
+ * @since 0.0.1
+ */
+export const credentialsAtom = Atom.make<Credentials>(browserCredentials).pipe(Atom.keepAlive)
+
+/**
+ * Whether this browser can run the JSON ceremony. The installation may still turn passkeys off.
  *
  * @stability unstable
  * @category ceremonies
  * @since 0.0.1
  */
 export const passkeysSupported = () =>
-  installation?.passkeys !== false &&
   typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON === "function" &&
   typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON === "function" &&
   typeof navigator.credentials?.create === "function" &&

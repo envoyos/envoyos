@@ -1,5 +1,5 @@
 /**
- * How API connection atoms treat 401, 403 and preview transports.
+ * How API connection atoms treat 401, 403, a refusal that asks to confirm, and preview transports.
  */
 import { assert, it } from "@effect/vitest"
 import { expectFailure } from "@envoyos/testing/Failures"
@@ -8,6 +8,7 @@ import { FetchHttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
 
 import { EnvoyosApiClient } from "../src/Atoms.ts"
+import { confirmationAtom, settle } from "../src/Confirmation.ts"
 import { apiConnectionAtom, previewOrigin } from "../src/Connection.ts"
 
 // The atom runtime builds its own client, so a global layer is the only way to answer its requests.
@@ -63,4 +64,54 @@ it.effect("sends a preview connection's requests through its own fetch", () =>
     )
 
     assert.deepStrictEqual(urls.map((url) => new URL(url).origin), [previewOrigin])
+  }))
+
+it.effect("asks the owner to confirm and sends a refused request again, once, when they do", () =>
+  Effect.gen(function*() {
+    let confirmed = false
+    let sent = 0
+    const registry = AtomRegistry.make()
+    registry.set(apiConnectionAtom, {
+      _tag: "Preview",
+      fetch: () => {
+        sent++
+
+        return Promise.resolve(
+          confirmed ? Response.json({ ok: true }) : Response.json({ _tag: "FreshSignInRequired" }, { status: 403 })
+        )
+      }
+    })
+    const check = EnvoyosApiClient.query("systemConfirm", "confirm-check", {})
+    const read = () =>
+      Effect.suspend(() => {
+        registry.refresh(check)
+
+        return AtomRegistry.getResult(registry, check, { suspendOnWaiting: true })
+      })
+    const refused = () => read().pipe(expectFailure({ _tag: "FreshSignInRequired" }))
+    const state = registry.get(confirmationAtom)
+    // Answer the question once the page shows it.
+    const answer = (confirms: boolean) =>
+      Effect.callback<void>((resume) => {
+        const stop = state.subscribe(({ question }) => {
+          if (!question) return
+
+          stop()
+          confirmed = confirms
+          settle(state, confirms)
+          resume(Effect.void)
+        })
+      })
+
+    // A page without the dialog cannot ask, so the refusal passes.
+    yield* refused()
+    assert.strictEqual(sent, 1)
+
+    state.set({ mounted: true, question: null })
+    yield* Effect.all([refused(), answer(false)], { concurrency: "unbounded" })
+    assert.strictEqual(sent, 2)
+
+    const [checked] = yield* Effect.all([read(), answer(true)], { concurrency: "unbounded" })
+    assert.deepStrictEqual(checked, { ok: true })
+    assert.strictEqual(sent, 4)
   }))

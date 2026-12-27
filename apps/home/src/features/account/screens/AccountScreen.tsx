@@ -5,8 +5,10 @@
  * @since 0.0.1
  */
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
+import { ConfirmIdentity } from "@envoyos/react-host/ConfirmIdentity"
 import { useLayoutEffect, useState } from "react"
 
+import { homeConfirm } from "../atoms/confirm.ts"
 import type { AccountHost } from "../hooks/useCeremony.ts"
 import { AccountMode, isSetupLink, modeOf, type OwnerProfile } from "../model/accountMode.ts"
 import { RestoreScreen } from "./RestoreScreen.tsx"
@@ -74,7 +76,7 @@ export function AccountScreen({ profile, host, opened }: {
     history.replaceState(history.state, "", next.pathname + next.search)
   }, [profile, url])
 
-  return AccountMode.$match(mode, {
+  const screen = AccountMode.$match(mode, {
     Opening: () => (
       <AccessPanel showHeader={false}>
         <p role="status">Opening workspace…</p>
@@ -97,4 +99,11 @@ export function AccountScreen({ profile, host, opened }: {
     Claim: (claim) => <SignInScreen mode={claim} owner={profile ?? undefined} host={host} />,
     Invitation: (invitation) => <SignInScreen mode={invitation} owner={profile ?? undefined} host={host} />
   })
+
+  return (
+    <>
+      {screen}
+      <ConfirmIdentity atoms={homeConfirm} />
+    </>
+  )
 }

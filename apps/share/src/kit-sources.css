@@ -6,6 +6,7 @@
 @source "../../../packages/api/src/Storage.ts";
 @source "../../../packages/api/src/Transfers.ts";
 @source "../../../packages/client/src/Client.ts";
+@source "../../../packages/client/src/Confirmation.ts";
 @source "../../../packages/client/src/Connection.ts";
 @source "../../../packages/client/src/Endpoint.ts";
 @source "../../../packages/client/src/UploadDigest.ts";

@@ -8,28 +8,6 @@
 import { Schema } from "effect"
 
 /**
- * The person closed or timed out the browser's passkey prompt (`NotAllowedError` or `AbortError`).
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export class CeremonyCancelled extends Schema.TaggedError<CeremonyCancelled>(
-  "@envoyos/home/account/CeremonyCancelled"
-)("CeremonyCancelled", {}) {}
-
-/**
- * The browser returned no passkey, or could not read the server's WebAuthn options.
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export class PasskeyRequired extends Schema.TaggedError<PasskeyRequired>(
-  "@envoyos/home/account/PasskeyRequired"
-)("PasskeyRequired", {}) {}
-
-/**
  * The emailed invitation code did not match. The server answers `verified: false` instead of failing.
  *
  * @stability unstable

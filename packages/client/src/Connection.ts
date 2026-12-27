@@ -6,9 +6,10 @@
  */
 import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { Atom } from "effect/reactivity"
+import { Atom, type AtomRegistry } from "effect/reactivity"
 
 import { authenticated, credentials } from "./Client.ts"
+import { confirming } from "./Confirmation.ts"
 import { layerFetch } from "./Endpoint.ts"
 
 /**
@@ -90,12 +91,16 @@ export class ApiConnectionError extends Schema.TaggedError<ApiConnectionError>(
 
 /**
  * The transport for a connection. Requests carry the connection's origin and credentials, and a 401 runs its
- * `onUnauthorized` first. Without a connection every request dies with `ApiConnectionError`.
+ * `onUnauthorized` first. A refusal that needs a recent sign-in asks the owner through `registry` and sends the
+ * request again. Without a connection every request dies with `ApiConnectionError`.
  * @stability unstable
  * @category layers
  * @since 0.0.1
  */
-export const layer = (connection: ApiConnection | null): Layer.Layer<HttpClient.HttpClient> => {
+export const layer = (
+  connection: ApiConnection | null,
+  registry: AtomRegistry.AtomRegistry
+): Layer.Layer<HttpClient.HttpClient> => {
   if (!connection) {
     return Layer.effect(HttpClient.HttpClient, Effect.die(new ApiConnectionError({ reason: "Missing" })))
   }
@@ -112,7 +117,8 @@ export const layer = (connection: ApiConnection | null): Layer.Layer<HttpClient.
       HttpClient.HttpClient,
       Effect.map(
         HttpClient.HttpClient,
-        (client) => signOut(HttpClient.mapRequest(client, HttpClientRequest.prependUrl(previewOrigin)))
+        (client) =>
+          confirming(registry)(signOut(HttpClient.mapRequest(client, HttpClientRequest.prependUrl(previewOrigin))))
       )
     ).pipe(Layer.provide(layerFetch(connection.fetch)))
   }
@@ -123,9 +129,9 @@ export const layer = (connection: ApiConnection | null): Layer.Layer<HttpClient.
   return Layer.effect(
     HttpClient.HttpClient,
     Effect.map(HttpClient.HttpClient, (client) =>
-      observe(
+      confirming(registry)(observe(
         signOut(authenticate(client).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(connection.origin))))
-      ))
+      )))
   ).pipe(Layer.provide(FetchHttpClient.layer))
 }
 
@@ -135,4 +141,4 @@ export const layer = (connection: ApiConnection | null): Layer.Layer<HttpClient.
  * @category runtimes
  * @since 0.0.1
  */
-export const runtime = Atom.runtime((get) => layer(get(apiConnectionAtom)))
+export const runtime = Atom.runtime((get) => layer(get(apiConnectionAtom), get.registry))

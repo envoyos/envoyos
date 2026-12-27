@@ -4,7 +4,7 @@
 import { afterEach, assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { getAssertion } from "../../src/features/account/atoms/passkeys.ts"
+import { getAssertion } from "../src/Passkeys.ts"
 
 const original = {
   navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),

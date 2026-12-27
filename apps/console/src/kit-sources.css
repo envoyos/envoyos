@@ -3,6 +3,7 @@
 @source "../../../packages/api/src/Agents.ts";
 @source "../../../packages/api/src/Api.ts";
 @source "../../../packages/api/src/Bootstrap.ts";
+@source "../../../packages/api/src/Confirm.ts";
 @source "../../../packages/api/src/Contract.ts";
 @source "../../../packages/api/src/Dashboard.ts";
 @source "../../../packages/api/src/Events.ts";
@@ -23,9 +24,13 @@
 @source "../../../packages/api/src/Workspace.ts";
 @source "../../../packages/client/src/Atoms.ts";
 @source "../../../packages/client/src/Client.ts";
+@source "../../../packages/client/src/ConfirmAtoms.ts";
+@source "../../../packages/client/src/Confirmation.ts";
 @source "../../../packages/client/src/Connection.ts";
 @source "../../../packages/client/src/Endpoint.ts";
+@source "../../../packages/client/src/Passkeys.ts";
 @source "../../../packages/client/src/QueryKeys.ts";
+@source "../../../packages/client/src/ReturnPath.ts";
 @source "../../../packages/preview/src/Activation.ts";
 @source "../../../packages/preview/src/Live.ts";
 @source "../../../packages/preview/src/Network.ts";
@@ -83,6 +88,8 @@
 @source "../../../packages/protocol/src/ai/Profiles.ts";
 @source "../../../packages/react-host/src/AppLabel.tsx";
 @source "../../../packages/react-host/src/BrowserTelemetry.tsx";
+@source "../../../packages/react-host/src/ConfirmDialog.tsx";
+@source "../../../packages/react-host/src/ConfirmIdentity.tsx";
 @source "../../../packages/react-host/src/HomeChanges.ts";
 @source "../../../packages/react-host/src/IdentityMark.tsx";
 @source "../../../packages/react-host/src/Launch.tsx";
@@ -183,6 +190,7 @@
 @source "../../../packages/ui/src/morph.tsx";
 @source "../../../packages/ui/src/native-select.tsx";
 @source "../../../packages/ui/src/otp-input.tsx";
+@source "../../../packages/ui/src/password-input.tsx";
 @source "../../../packages/ui/src/popover.tsx";
 @source "../../../packages/ui/src/progress.tsx";
 @source "../../../packages/ui/src/project-status.tsx";

@@ -14,8 +14,25 @@ import { type Installed, type Offer, releaseKey } from "./packCatalog.ts"
 const envelope = Schema.fromJsonString(Schema.Struct({ payload: Schema.String, signature: Schema.String }))
 const catalog = Schema.fromJsonString(WallpaperCatalog)
 const invalid = "Couldn’t verify this wallpaper download. Check for updates and retry."
-const connection = "Couldn’t reach the wallpaper library. Check your connection and retry."
 const idle = "30 seconds"
+
+/**
+ * Why a download failed, in words that say what to do: the server's status, or no status when no answer arrived.
+ * @internal
+ */
+export function downloadFailure(status: number | undefined, online: boolean, subject: "wallpaper" | "catalog") {
+  if (status === 404 || status === 410) {
+    return subject === "catalog"
+      ? "The wallpaper list isn’t available yet. Try again later."
+      : "This wallpaper isn’t available yet. Try again later."
+  }
+
+  if (status !== undefined) return "The wallpaper library isn’t answering. Try again in a few minutes."
+
+  return online
+    ? "Couldn’t open the wallpaper library. An ad blocker or your network may be blocking it."
+    : "You’re offline. Connect to the internet and try again."
+}
 
 function base64(value: string) {
   return Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
@@ -43,6 +60,8 @@ const receive = Effect.fnUntraced(function*(
   limit: number,
   report?: (received: number) => void
 ) {
+  const subject = report ? "wallpaper" : "catalog"
+  const lost = () => downloadFailure(undefined, navigator.onLine, subject)
   const local = location.hostname === "localhost" || location.hostname.endsWith(".localhost")
   if (preview && !local) return yield* Effect.fail("Use the local preview to try wallpaper downloads.")
 
@@ -52,10 +71,14 @@ const receive = Effect.fnUntraced(function*(
   const response = yield* Effect.tryPromise({
     try: (signal) =>
       fetch(base + path, { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" }),
-    catch: () => connection
+    catch: lost
   }).pipe(Effect.timeout(idle))
 
-  if (!response.ok || !response.body) return yield* Effect.fail(connection)
+  // A development server answers a missing file with the app's page.
+  const missing = response.headers.get("content-type")?.startsWith("text/html")
+  if (missing || !response.ok || !response.body) {
+    return yield* Effect.fail(downloadFailure(missing ? 404 : response.status, navigator.onLine, subject))
+  }
 
   const reader = response.body.getReader()
   const bytes = new Uint8Array(limit)
@@ -64,7 +87,7 @@ const receive = Effect.fnUntraced(function*(
 
   return yield* Effect.gen(function*() {
     while (true) {
-      const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: () => connection }).pipe(
+      const chunk = yield* Effect.tryPromise({ try: () => reader.read(), catch: lost }).pipe(
         Effect.timeout(idle)
       )
 

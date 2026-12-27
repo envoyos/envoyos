@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import lake from "../../../wallpapers/alpine-lake.webp"
 import dusk from "../../../wallpapers/thumb/dusk.webp"
 import gargantua from "../../../wallpapers/thumb/gargantua.webp"
 import crossing from "../../../wallpapers/thumb/kamakura.webp"
@@ -21,10 +22,11 @@ export interface Wallpaper {
 }
 
 /** @internal */
-export const defaultScene = { id: "still", name: "Dusk", thumbnail: dusk, layers: [] } as const
+export const defaultScene = { id: "lake", name: "Alpine lake", thumbnail: lake, focus: 82, layers: [] } as const
 
 /** @internal */
 export const gallery = [
+  defaultScene,
   {
     id: "garden",
     name: "Kamakura crossing",
@@ -46,7 +48,7 @@ export const gallery = [
     focus: 87.7,
     layers: ["Disk", "Stars", "Glow", "Moon"]
   },
-  defaultScene
+  { id: "still", name: "Dusk", thumbnail: dusk, layers: [] }
 ] as const satisfies ReadonlyArray<Wallpaper>
 
 const signInKey = "home.signInScene"

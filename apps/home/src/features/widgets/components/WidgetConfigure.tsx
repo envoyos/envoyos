@@ -6,33 +6,29 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
-import { CopyIcon, LayersIcon, PencilIcon, Trash2Icon } from "@envoyos/ui/icons"
+import { CopyIcon, PencilIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Slider } from "@envoyos/ui/slider"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { Choices } from "../../home/components/Choices.tsx"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import { finishes, type Tile } from "../model/board.ts"
 import { TileSettings } from "./TileSettings.tsx"
-import { WidgetPreview } from "./WidgetPreview.tsx"
+import { mat, WidgetPreview } from "./WidgetPreview.tsx"
 
 /** @internal */
 export function SizePicker({ board, tile, change }: { board: DesktopBoard; tile: Tile; change: (t: Tile) => void }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Widget size">
-      {board.allowed(tile).map((size) => (
-        <Button
-          key={size}
-          size="sm"
-          variant={tile.size === size && !tile.width ? "primary" : "secondary"}
-          aria-pressed={tile.size === size && !tile.width}
-          onClick={() => change({ ...tile, size, width: undefined, height: undefined })}
-        >
-          {size.replace("x", " × ")}
-        </Button>
-      ))}
-    </div>
+    <Choices
+      name="Widget size"
+      // A size the owner dragged is none of the fixed ones.
+      value={tile.width ? "" : tile.size}
+      options={board.allowed(tile).map((size) => ({ value: size, label: size.replace("x", " × ") }))}
+      change={(size) => change({ ...tile, size, width: undefined, height: undefined })}
+    />
   )
 }
 
@@ -79,7 +75,7 @@ export function Configure({ board, initial }: { board: DesktopBoard; initial: Ti
         if (!open) close()
       }}
     >
-      <DialogContent className="max-w-[440px]">
+      <DialogContent className="sm:w-[480px]">
         <DialogHeader>
           <DialogTitle>{removing ? "Remove " + board.title(tile) + "?" : "Widget settings"}</DialogTitle>
         </DialogHeader>
@@ -97,7 +93,7 @@ export function Configure({ board, initial }: { board: DesktopBoard; initial: Ti
             <>
               <DialogBody className="grid grid-cols-1 gap-4 overscroll-contain text-[13px]">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="mr-auto min-w-0 truncate font-medium">{board.title(initial)}</div>
+                  <div className="me-auto min-w-0 truncate font-medium text-ink">{board.title(initial)}</div>
                   {(original?.source === "personal" || tile.template === "custom") && (
                     <Button
                       size="sm"
@@ -124,83 +120,93 @@ export function Configure({ board, initial }: { board: DesktopBoard; initial: Ti
                 </div>
                 <div
                   aria-hidden
-                  className="grid min-h-32 place-items-center overflow-hidden rounded-2xl bg-linear-to-br from-sky-300 via-indigo-400 to-orange-200 p-3 dark:from-sky-800 dark:via-indigo-900 dark:to-orange-700"
+                  className={"grid min-h-40 place-items-center overflow-hidden rounded-xl p-3 " + mat}
                 >
                   <WidgetPreview tile={tile} board={board} live />
                 </div>
-                <TileSettings tile={tile} board={board} configure={(settings) => change({ ...tile, settings })} />
-                {tile.template === "custom" && (
-                  <Input
-                    aria-label="Widget title"
-                    value={tile.title ?? ""}
-                    maxLength={64}
-                    onChange={(e) => change({ ...tile, title: e.target.value })}
-                  />
-                )}
-                {!locked && (
-                  <div className="grid gap-2">
-                    <span>Size</span>
-                    <SizePicker board={board} tile={tile} change={change} />
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-4">
-                  Appearance<Choice
-                    label="Appearance"
-                    value={tile.finish}
-                    options={finishes.map((value) => ({ value, label: value }))}
-                    onValueChange={(finish) => change({ ...tile, finish })}
-                  />
-                </div>
-                {["Glass", "Tinted", "Monochrome"].includes(tile.finish) && (
-                  <div className="grid grid-cols-[auto_1fr_42px] items-center gap-x-4 gap-y-2 text-xs text-fg-muted">
-                    Opacity<Slider
-                      thumbLabels={["Opacity"]}
-                      value={tile.opacity}
-                      onValueChange={(n) => change({ ...tile, opacity: Number(n) })}
-                    />
-                    <span>{tile.opacity}%</span>
-                    Blur<Slider
-                      thumbLabels={["Blur"]}
-                      max={40}
-                      value={tile.blur}
-                      onValueChange={(n) => change({ ...tile, blur: Number(n) })}
-                    />
-                    <span>{tile.blur}px</span>
-                  </div>
-                )}
-                {!locked && (stacked || others.length > 0) && (
-                  <div className="grid gap-2 border-t border-hairline pt-3">
-                    <span className="flex items-center gap-2">
-                      <LayersIcon size={14} />Stack
-                    </span>
+                <SettingsList aria-label="Widget settings">
+                  {tile.template === "custom" && (
+                    <SettingsRow title="Title">
+                      <Input
+                        className="w-52"
+                        aria-label="Widget title"
+                        value={tile.title ?? ""}
+                        maxLength={64}
+                        onChange={(e) => change({ ...tile, title: e.target.value })}
+                      />
+                    </SettingsRow>
+                  )}
+                  <TileSettings tile={tile} board={board} configure={(settings) => change({ ...tile, settings })} />
+                  {!locked && (
+                    <SettingsRow title="Size">
+                      <SizePicker board={board} tile={tile} change={change} />
+                    </SettingsRow>
+                  )}
+                  <SettingsRow title="Appearance">
                     <Choice
-                      label="Stack with"
-                      value={join}
-                      onValueChange={choose}
-                      options={[
-                        { value: "", label: stacked ? "Keep stack" : "Standalone" },
-                        ...stacked ? [{ value: "split", label: "Remove from stack" }] : [],
-                        ...others.map((t) => ({ value: t.id, label: "Stack with " + board.title(t) }))
-                      ]}
+                      label="Appearance"
+                      value={tile.finish}
+                      options={finishes.map((value) => ({ value, label: value }))}
+                      onValueChange={(finish) => change({ ...tile, finish })}
                     />
-                    {stacked && join === "" && (
+                  </SettingsRow>
+                  {["Glass", "Tinted", "Monochrome"].includes(tile.finish) && (
+                    <>
+                      <SettingsRow title="Opacity">
+                        <Slider
+                          className="w-32"
+                          thumbLabels={["Opacity"]}
+                          value={tile.opacity}
+                          onValueChange={(n) => change({ ...tile, opacity: Number(n) })}
+                        />
+                        <span className="w-10 text-end text-xs text-fg-muted tabular-nums">{tile.opacity}%</span>
+                      </SettingsRow>
+                      <SettingsRow title="Blur">
+                        <Slider
+                          className="w-32"
+                          thumbLabels={["Blur"]}
+                          max={40}
+                          value={tile.blur}
+                          onValueChange={(n) => change({ ...tile, blur: Number(n) })}
+                        />
+                        <span className="w-10 text-end text-xs text-fg-muted tabular-nums">{tile.blur}px</span>
+                      </SettingsRow>
+                    </>
+                  )}
+                  {!locked && (stacked || others.length > 0) && (
+                    <SettingsRow title="Stack">
+                      <Choice
+                        label="Stack with"
+                        className="max-w-56"
+                        value={join}
+                        onValueChange={choose}
+                        options={[
+                          { value: "", label: stacked ? "Keep stack" : "On its own" },
+                          ...stacked ? [{ value: "split", label: "Remove from stack" }] : [],
+                          ...others.map((t) => ({ value: t.id, label: "Stack with " + board.title(t) }))
+                        ]}
+                      />
+                    </SettingsRow>
+                  )}
+                  {!locked && stacked && join === "" && (
+                    <SettingsRow title="Show the next widget">
                       <Choice
                         label="Stack rotation"
                         value={tile.rotate ?? "Manual"}
                         onValueChange={(rotate) => change({ ...tile, rotate })}
                         options={[
-                          { value: "Manual", label: "Swipe manually" },
+                          { value: "Manual", label: "When I swipe" },
                           { value: "Minute", label: "Every minute" },
                           { value: "Hourly", label: "Every hour" },
                           { value: "Activity", label: "When activity changes" }
                         ] as const}
                       />
-                    )}
-                  </div>
-                )}
+                    </SettingsRow>
+                  )}
+                </SettingsList>
               </DialogBody>
               <DialogFooter>
-                <Button variant="ghost" className="mr-auto text-danger" onClick={() => confirm(true)}>
+                <Button variant="ghost" className="me-auto text-danger-fg" onClick={() => confirm(true)}>
                   <Trash2Icon size={14} />Remove…
                 </Button>
                 <Button variant="secondary" onClick={close}>Cancel</Button>

@@ -8,7 +8,7 @@ import { Button } from "@envoyos/ui/button"
 import { Calendar as Month } from "@envoyos/ui/calendar"
 import { makeFormat } from "@envoyos/ui/format"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ActivityIcon, ArrowUpRight, CircleCheckIcon, InboxIcon, ZapIcon } from "@envoyos/ui/icons"
+import { ArrowUpRight, CircleCheckIcon, InboxIcon, ZapIcon } from "@envoyos/ui/icons"
 import { Sparkline } from "@envoyos/ui/sparkline"
 import { useMemo, useState } from "react"
 
@@ -119,24 +119,38 @@ function DateCard({ small }: { small: boolean }) {
   )
 }
 
-function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boolean }) {
+// Where each count leads: unread messages open the bell, the rest open the page that lists them.
+const summaryRows = {
+  inbox: { icon: InboxIcon, tone: "text-sky-500", place: "notifications" },
+  approvals: { icon: CircleCheckIcon, tone: "text-emerald-500", place: "approvals" },
+  runs: { icon: ZapIcon, tone: "text-orange-500", place: "activity" }
+}
+
+function Summary({ items, small, show }: {
+  items: ReadonlyArray<Counter>
+  small: boolean
+  show: (id: string) => void
+}) {
   return (
-    <div className="flex h-full flex-col justify-between gap-1.5 text-[13px]">
-      {!small && <span className="font-medium">Summary</span>}
-      {items.map(({ id, name, value }, index) => {
-        const Icon = [InboxIcon, CircleCheckIcon, ZapIcon][index] ?? ActivityIcon
+    <div className={"flex h-full flex-col text-[13px] " + (small ? "justify-between" : "gap-1")}>
+      {!small && <span className="mb-1 px-1.5 font-medium">Summary</span>}
+      {items.map(({ id, name, value }) => {
+        const { icon: Icon, tone, place } = summaryRows[id]
 
         return (
-          <span key={id} className="flex min-h-6 flex-1 items-center gap-2.5 border-b border-current/10 last:border-0">
-            <Icon
-              size={16}
-              className={["shrink-0 text-sky-500", "shrink-0 text-emerald-500", "shrink-0 text-orange-500"][index]}
-            />
+          <Button
+            key={id}
+            variant="unstyled"
+            size="custom"
+            className="-mx-1 flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-left transition-colors hover:bg-current/5 active:bg-current/10"
+            onClick={() => show(place)}
+          >
+            <Icon size={16} className={"shrink-0 " + tone} />
             <span className="min-w-0 truncate text-fg-muted">{name}</span>
             {value ?
-              <span className="ml-auto text-sm font-semibold tabular-nums">{value}</span> :
+              <span className="ml-auto font-semibold tabular-nums">{value}</span> :
               <span aria-hidden="true" className="ml-auto h-3.5 w-5 animate-pulse rounded bg-current/10" />}
-          </span>
+          </Button>
         )
       })}
     </div>
@@ -151,7 +165,7 @@ export function ClassicCard(
     "group/card flex min-h-full w-full flex-col items-start justify-center rounded-xl text-left text-[13px] whitespace-normal transition-colors hover:bg-current/5 active:bg-current/10"
   if (item.source === "app") return <AppCard item={item} small={small} card={card} />
   if (item.source === "personal") return <PersonalCard widget={item.widget} small={small} card={card} edit={edit} />
-  if (item.counters) return <Summary items={item.counters} small={small} />
+  if (item.counters) return <Summary items={item.counters} small={small} show={show} />
 
   return (
     <Button

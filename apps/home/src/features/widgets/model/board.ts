@@ -85,9 +85,13 @@ export function groups(tiles: ReadonlyArray<Tile>) {
   return [...result.values()]
 }
 
-// Reserve explicit cells before placing automatic cards. Width changes never rewrite saved positions.
-/** @internal */
-export function arrange(cards: Array<Array<Tile>>, columns: number, mobile: boolean) {
+/**
+ * The cells each card takes. Cards the owner placed keep their cells, and width changes never rewrite them. On a wide
+ * desktop the others stack down the right edge while they fit in `rows`, so icons keep the rest of the screen. On a
+ * phone, and once the screen is full, they fill row by row.
+ * @internal
+ */
+export function arrange(cards: Array<Array<Tile>>, columns: number, mobile: boolean, rows = 0) {
   const placed = new Map<string, Rect>()
   const occupied: Array<Rect> = []
   const x = (t: Tile) => mobile ? t.phoneX : t.x
@@ -98,7 +102,18 @@ export function arrange(cards: Array<Array<Tile>>, columns: number, mobile: bool
     const h = Math.max(1, Math.min(6, t.height ?? high))
     const space = { w, h, x: Math.min(columns - w, x(t) ?? 0), y: (mobile ? t.phoneY : t.y) ?? 0 }
     const free = () => !occupied.some((other) => intersects(space, other))
-    if (x(t) === undefined || !free()) {
+    const stack = () => {
+      if (mobile) return false
+
+      for (space.x = columns - w; space.x >= 0; space.x--) {
+        for (space.y = 0; space.y + h <= rows; space.y++) {
+          if (free()) return true
+        }
+      }
+
+      return false
+    }
+    if ((x(t) === undefined || !free()) && !stack()) {
       for (let i = 0;; i++) {
         space.y = Math.floor(i / (columns - w + 1))
         const offset = i % (columns - w + 1)

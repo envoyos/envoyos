@@ -29,7 +29,7 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
   const settings = page.getByRole("dialog", { name: "Personalization" })
   const gargantua = settings.getByRole("button", { name: "Gargantua" })
 
-  await expect(settings.getByRole("button", { name: "Dusk" })).toHaveAttribute("aria-pressed", "true")
+  await expect(settings.getByRole("button", { name: "Alpine lake" })).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("[data-scene] canvas")).toHaveCount(0)
 
   await gargantua.click()
@@ -59,7 +59,7 @@ policyTest("signed-out Home restores browser preferences and opens apps from the
   expect(downloads).toHaveLength(1)
 
   await page.goto(origins.home + "/auth?preview")
-  await expect(page.locator("[data-scene='still'] img")).toBeVisible()
+  await expect(page.locator("[data-scene='lake'] img")).toBeVisible()
 })
 
 previewTest("Home drops shortcuts into the visible scrolled column", async ({ page }) => {
@@ -109,10 +109,10 @@ previewTest("Home widgets isolate app actions, restore stacks and save personal 
   await button("Add widget").click()
 
   await button("Create widget").click()
-  await button("JSON").click()
+  await page.getByRole("radio", { name: "JSON" }).click()
   await page.getByLabel("Layout JSON").fill("[{\"kind\":\"text\",\"id\":\"bad\",\"parent\":\"missing\"}]")
   await expect(button("Add to desktop")).toBeDisabled()
-  await button("AI draft").click()
+  await page.getByRole("radio", { name: "AI draft" }).click()
   await page.getByLabel("Describe a widget").fill("Show my inbox and checklist")
   await button("Generate draft").click()
   await button("Use draft").click()
@@ -209,7 +209,7 @@ previewTest(
     await expect(wallpaper).toHaveAttribute("aria-pressed", "true")
     await expect(library.getByRole("button", { name: "Favorite", exact: true })).toHaveAttribute("aria-pressed", "true")
     await library.getByRole("button", { name: "Rotation", exact: true }).click()
-    await library.getByRole("button", { name: "Schedule", exact: true }).click()
+    await library.getByRole("radio", { name: "Schedule", exact: true }).click()
     await library.getByRole("combobox", { name: "Scheduled wallpaper" }).click()
     await page.getByRole("option", { name: "Kamakura crossing" }).click()
     await library.getByRole("combobox", { name: "Local time minute" }).click()

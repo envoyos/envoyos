@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Label } from "@envoyos/ui/label"
+import { SettingsRow } from "@envoyos/ui/settings-list"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 
@@ -28,23 +28,29 @@ export function Level({ label, value, change }: {
   )
 }
 
-/** @internal */
-export function Volume({ prefs: p }: { prefs: Preferences }) {
+/**
+ * The rows that turn wallpaper sound on and set its volume, inside a `SettingsList`.
+ * @internal
+ */
+export function VolumeRows({ prefs: p }: { prefs: Preferences }) {
   const { sound } = p
 
   return (
-    <div className="space-y-3 text-xs">
-      <Label className="flex items-center justify-between gap-3">
-        Wallpaper sound
-        <Switch checked={sound.enabled} onCheckedChange={sound.enable} />
-      </Label>
+    <>
+      <SettingsRow title="Wallpaper sound" hint={sound.enabled ? "Plays until you reload this tab." : undefined}>
+        <Switch aria-label="Wallpaper sound" checked={sound.enabled} onCheckedChange={sound.enable} />
+      </SettingsRow>
       {sound.enabled && (
-        <>
-          <Level label="Master volume" value={sound.volume} change={sound.change} />
-          <p className="text-fg-muted">Plays on the desktop until you reload this tab.</p>
-          {sound.error && <p role="alert">{sound.error}</p>}
-        </>
+        <SettingsRow title="Volume" hint={sound.error && <span role="alert">{sound.error}</span>}>
+          <Slider
+            className="w-52"
+            thumbLabels={["Master volume"]}
+            max={100}
+            value={Math.round(100 * sound.volume)}
+            onValueChange={(next) => sound.change(Number(next) / 100)}
+          />
+        </SettingsRow>
       )}
-    </div>
+    </>
   )
 }

@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
-import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
@@ -18,10 +17,12 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 
 import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { resumeHome } from "../../../lib/homeGrant.ts"
+import { NotificationsMenu } from "../../notifications/components/NotificationsMenu.tsx"
 import { Soundtrack, useTimeline } from "../../wallpapers/sound/Playback.tsx"
 import { DesktopGrid } from "../../widgets/components/DesktopGrid.tsx"
 import { WidgetDialogs } from "../../widgets/components/WidgetDialogs.tsx"
 import { useBoard } from "../../widgets/hooks/useBoard.ts"
+import { About } from "../components/About.tsx"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
 import { DesktopWindow } from "../components/DesktopWindow.tsx"
@@ -87,7 +88,10 @@ export function Home({ preview }: { readonly preview: boolean }) {
   useEffect(() => {
     if (refused) relaunch?.()
   }, [refused, relaunch])
-  const identities = useMemo(() => new Map(summary?.apps.map((app) => [app.id, app])), [summary])
+  const identities = useMemo(
+    () => new Map(summary?.apps.map((app) => [app.id, { ...app, slug: app.manifest ?? app.id }])),
+    [summary]
+  )
   const apps = useMemo(() => {
     const products = new Map(
       Object.values(scope === "local" ? {} : installation?.apps ?? {}).map((
@@ -145,7 +149,8 @@ export function Home({ preview }: { readonly preview: boolean }) {
         id,
         name,
         href,
-        src: registered || customMark(id) || (id === "auth" ? owner?.image : undefined) || undefined
+        slug: item?.slug ?? id,
+        src: registered || customMark(item?.slug ?? id) || (id === "auth" ? owner?.image : undefined) || undefined
       }
     })
   )
@@ -153,11 +158,24 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const panels = usePanels(preview, folders)
   const { visible, close, editing } = panels
   const [calendar, setCalendar] = useState(false)
+  const [notices, setNotices] = useState(false)
   // Unset until the owner first searches. The palette then stays mounted, so a run's toast outlives the dialog.
   const [palette, setPalette] = useState<boolean>()
 
+  // Places outside the desktop. In preview the suffix keeps the next page in preview too.
+  const places = {
+    console: consoleUrl + suffix,
+    // The owner is signed in here, so the link opens their sign-in details, not the sign-in form.
+    account: hosts.account + (suffix ? suffix + "&passkeys" : "?passkeys"),
+    inbox: consoleUrl + "inbox" + suffix,
+    approvals: consoleUrl + "approvals" + suffix,
+    activity: "/activity" + suffix
+  }
+
   function show(id: string) {
     if (id === "search") return setPalette(true)
+    if (id === "notifications") return setNotices(true)
+    if (Object.hasOwn(places, id)) return location.assign(places[id as keyof typeof places])
 
     if (id === "calendar") {
       if (window.matchMedia("(max-width: 639px)").matches) panels.hide()
@@ -179,6 +197,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const unread = summary?.inbox.filter((n) => n.status.toLowerCase() === "unread").length ?? 0
   const links = [...identities.values()].flatMap((app) =>
     [...app.desktop?.shortcuts ?? [], ...app.desktop?.commands ?? []].map((link) => ({
+      id: app.id,
       section: app.name,
       name: link.name,
       href: new URL(link.path, app.origin ?? "https://" + app.host).href
@@ -230,6 +249,17 @@ export function Home({ preview }: { readonly preview: boolean }) {
             brand={brand}
             image={owner?.image}
             show={show}
+            windows={windows}
+            hideWindows={panels.hide}
+            notifications={scope !== "local" && (
+              <NotificationsMenu
+                summary={summary}
+                unreachable={unreachable}
+                open={notices}
+                onOpenChange={setNotices}
+                links={places}
+              />
+            )}
             icons={personal.icons}
             widgets={personal.widgets}
             toggleIcons={personal.toggleIcons}
@@ -281,7 +311,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
               open={palette}
               onOpenChange={setPalette}
               destinations={[...apps, ...links]}
-              activity={"/activity" + suffix}
+              activity={places.activity}
             />
           </Suspense>
         )}
@@ -345,27 +375,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
               </Suspense>
             )}
             {id === "about" && (
-              <section className="grid justify-items-center gap-3 p-7 text-center">
-                <IdentityMark app="home" size={56} fallback={owner?.image} />
-                <h2 className="text-lg font-semibold">{brand}</h2>
-                <p className="text-fg-muted">{home?.description ?? "Your personal workspace"}</p>
-                <a href={apps.at(-1)?.href} className="text-accent">Manage account ↗</a>
-                <dl className="mt-3 grid w-full gap-3 text-xs">
-                  {[
-                    ["Search", "⌘ / Ctrl K"],
-                    ["Widget gallery", "⌘ / Ctrl Shift U"],
-                    ["Personalization", "⌘ / Ctrl ,"],
-                    ["Move selected icon", "Alt + arrow keys"],
-                    ["Rename", "F2"],
-                    ["Close window", "Esc"]
-                  ].map(([label, key]) => (
-                    <div key={key} className="flex justify-between">
-                      <dt>{label}</dt>
-                      <dd className="text-fg-muted">{key}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
+              <About brand={brand} description={home?.description} image={owner?.image} account={places.account} />
             )}
           </DesktopWindow>
         ))}

@@ -10,6 +10,7 @@ import { Button } from "@envoyos/ui/button"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { lazy, Suspense, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { approveAtom, inspectAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
@@ -70,11 +71,12 @@ export function PairingPanel({ onSignedIn, onReview }: {
     onSignedIn()
 
     if (review) approveButton.current?.focus()
-    else input.current?.focus()
+    else void form.handleSubmit()
   }
 
   function cancel() {
-    setReview(undefined)
+    // The code form is hidden during a review, so it has to be back before it can take focus.
+    flushSync(() => setReview(undefined))
     signIn.done()
     form.reset({ code: "" })
     setStatus({ text: "" })
@@ -85,6 +87,7 @@ export function PairingPanel({ onSignedIn, onReview }: {
     <>
       <form
         noValidate
+        hidden={!!review}
         className="grid gap-2.5 text-left"
         onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
       >
@@ -100,7 +103,7 @@ export function PairingPanel({ onSignedIn, onReview }: {
             />
           )}
         </form.Field>
-        {!review && <Button type="submit" variant="primary" id="inspect" disabled={busy}>Review request</Button>}
+        <Button type="submit" variant="primary" id="inspect" disabled={busy}>Review request</Button>
       </form>
       {signIn.needed && <OwnerSignIn onSignedIn={signedIn} />}
       {review && (
@@ -129,7 +132,9 @@ export function PairingPanel({ onSignedIn, onReview }: {
           </Button>
         </>
       )}
-      <Button id="cancel-review" variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+      {(review || signIn.needed) && (
+        <Button id="cancel-review" variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+      )}
     </>
   )
 }

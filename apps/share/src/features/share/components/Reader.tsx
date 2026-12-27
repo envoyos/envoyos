@@ -4,15 +4,16 @@
  * @since 0.0.1
  */
 import { Button, buttonVariants } from "@envoyos/ui/button"
+import { Empty } from "@envoyos/ui/empty"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { ArrowUpRight, Download, FileText, FolderIcon, FolderOpenIcon, InfoIcon } from "@envoyos/ui/icons"
+import { ArrowUpRight, Download, FileText, FolderIcon, FolderOpenIcon } from "@envoyos/ui/icons"
 import { type ReactNode, useEffect, useRef } from "react"
 
 import { previewsAsText, textPreviewBytes } from "../model/presentation.ts"
 import { type Grant, Item } from "../model/shareState.ts"
 import { Media } from "./Media.tsx"
 
-const titles = { File: "", Collection: "Shared collection", Document: "Shared document", Text: "Shared text" }
+const titles = { File: "", Collection: "Shared files", Document: "Shared document", Text: "Shared text" }
 
 /**
  * The opened item with its download, inline preview and comment form.
@@ -56,8 +57,8 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
       <header className="flex flex-wrap items-center gap-4 px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-3.5">
           <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-            <FileText size={23} className="group-data-collection/reader:hidden" />
-            <FolderIcon size={23} className="hidden group-data-collection/reader:block" />
+            <FileText size={20} className="group-data-collection/reader:hidden" />
+            <FolderIcon size={20} className="hidden group-data-collection/reader:block" />
           </div>
           <div className="min-w-0 space-y-1">
             <h1
@@ -123,11 +124,14 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
       <div
         id="empty"
         hidden={entries?.length !== 0}
-        className="grid justify-items-center gap-2 border-t border-hairline px-5 py-12 text-center"
+        className="border-t border-hairline"
       >
-        <FolderOpenIcon className="mb-2 text-fg-muted" size={32} />
-        <h2 className="text-base font-medium">This collection is empty.</h2>
-        <p className="text-fg-muted">Ask the owner to add files to this collection.</p>
+        <Empty
+          level={2}
+          icon={<FolderOpenIcon />}
+          title="Nothing in here yet"
+          description="Ask the owner to add files."
+        />
       </div>
       <ul id="collection" hidden={!entries?.length} className="border-t border-hairline p-2">
         {entries?.map(({ name, href }, index) => (
@@ -140,7 +144,7 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
               rel={download ? undefined : "noopener noreferrer"}
               className="focus-ring flex items-center gap-3 rounded-lg px-3 py-3 font-medium transition-colors hover:bg-hover active:bg-pressed motion-reduce:transition-none sm:px-5"
             >
-              <FileText size={18} className="shrink-0 text-fg-muted" />
+              <FileText size={16} className="shrink-0 text-fg-muted" />
               <span dir="auto" className="min-w-0 flex-1 wrap-anywhere">{name}</span>
               <Download size={16} className="shrink-0 text-fg-muted group-data-open/reader:hidden" />
               <ArrowUpRight size={16} className="hidden shrink-0 text-fg-muted group-data-open/reader:block" />
@@ -148,12 +152,6 @@ export function Reader({ grant, item = Item.Text({}), hidden, fileHref, conceale
           </li>
         ))}
       </ul>
-      {file && download && (
-        <p className="flex items-start gap-2 border-t border-hairline bg-bg-2/50 px-5 py-4 text-xs leading-5 text-fg-muted sm:px-7">
-          <InfoIcon size={15} className="mt-0.5 shrink-0" />
-          Downloaded files stay on your device after access ends.
-        </p>
-      )}
       {children}
     </section>
   )

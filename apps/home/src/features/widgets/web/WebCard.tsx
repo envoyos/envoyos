@@ -54,9 +54,9 @@ export function WebSettings({ library, id, settings, save }: Props) {
   if (!fields || !Object.keys(fields).length) return null
 
   return (
-    <div className="space-y-3 text-xs">
+    <div className="grid gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
-        <span>Widget settings</span>
+        <span className="font-medium">Widget settings</span>
         <Button size="sm" variant="ghost" onClick={() => save({})}>Reset values</Button>
       </div>
       <Suspense fallback={<p>Loading controls…</p>}>

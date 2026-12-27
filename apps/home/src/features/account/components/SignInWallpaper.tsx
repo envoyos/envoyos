@@ -19,7 +19,7 @@ export function SignInWallpaper({ preview }: { preview: boolean }) {
   const selected = signInScene(preview)
   const pack = useAtomValue((preview ? previewPack : devicePack)(selected.id))
 
-  if (selected.id === "still") return <Wallpaper scene={selected} />
+  if (!selected.layers.length) return <Wallpaper scene={selected} />
   if (AsyncResult.isInitial(pack)) return null
 
   const item = AsyncResult.isSuccess(pack) ? pack.value : undefined

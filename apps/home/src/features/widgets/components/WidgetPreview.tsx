@@ -8,6 +8,13 @@ import type { Tile } from "../model/board.ts"
 import { Surface } from "./Surface.tsx"
 import { TileContent } from "./TileContent.tsx"
 
+/**
+ * What a preview sits on: the colours of the default wallpaper, so a glass finish shows as it will on the desktop.
+ * @internal
+ */
+export const mat =
+  "bg-linear-to-br from-[#5b6fd6]/45 via-[#8a7bd0]/35 to-[#f0a08a]/40 dark:from-[#3a4aa8]/60 dark:via-[#54408a]/50 dark:to-[#b0604f]/45"
+
 /** @internal */
 export function WidgetPreview(
   { board, tile, large = false, live = false }: { board: DesktopBoard; tile: Tile; large?: boolean; live?: boolean }

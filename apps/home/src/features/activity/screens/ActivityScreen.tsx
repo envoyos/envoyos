@@ -3,53 +3,117 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useNow } from "@envoyos/react/Browser"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Empty } from "@envoyos/ui/empty"
+import { useFormat } from "@envoyos/ui/format-provider"
+import { ActivityIcon, ChevronLeftIcon, RefreshCwIcon } from "@envoyos/ui/icons"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { AsyncResult } from "effect/reactivity"
 import { useCallback, useEffect, useState } from "react"
 
 import { activityPageAtom } from "../atoms/activity.ts"
 import { ActivityRow } from "../components/ActivityRow.tsx"
+import { byDay } from "../model/days.ts"
 
-// Each page reports the cursor of the page after it: `undefined` while it loads, `null` when it is the last or failed.
-function Page({ cursor, first, report }: {
+// What a page tells the timeline once it loaded or failed: where the next page starts, if there is one, and the day its
+// last event fell on.
+interface PageEnd {
+  readonly next: string | null
+  readonly day: string | undefined
+}
+
+const card = "panel-surface divide-y divide-divider overflow-hidden rounded-xl bg-panel shadow-card"
+
+// `after` is the day the page before ended on, so a day that runs over a page keeps one heading.
+function Page({ cursor, first, after, report }: {
   readonly cursor: string
   readonly first: boolean
-  readonly report: (cursor: string, next: string | null) => void
+  readonly after: string | undefined
+  readonly report: (cursor: string, end: PageEnd) => void
 }) {
   const atom = activityPageAtom(cursor)
   const result = useAtomValue(atom)
   const retry = useAtomRefresh(atom)
-  const next = AsyncResult.isSuccess(result)
-    ? result.value.next ?? null
-    : AsyncResult.isFailure(result)
-    ? null
-    : undefined
+  const format = useFormat()
+  const now = useNow(60000).getTime()
+  const loaded = AsyncResult.isSuccess(result) ? result.value : undefined
+  const last = loaded?.rows.at(-1)
+  const day = last && format.dayKey(last.event.occurred)
+  const next = loaded ? loaded.next ?? null : AsyncResult.isFailure(result) ? null : undefined
 
   useEffect(() => {
-    if (next !== undefined) report(cursor, next)
-  }, [cursor, next, report])
+    if (next !== undefined) report(cursor, { next, day })
+  }, [cursor, next, day, report])
 
-  if (AsyncResult.isInitial(result)) {
-    return first ? <p role="status" className="py-6 text-sm text-fg-muted">Loading activity…</p> : null
-  }
-  if (AsyncResult.isFailure(result)) {
+  if (AsyncResult.isInitial(result)) return first ? <Loading /> : null
+  if (!loaded) {
     return (
-      <div role="alert" className="flex items-center gap-3 py-6 text-sm">
-        Couldn’t load activity.<Button size="sm" onClick={retry}>Retry</Button>
+      <div role="alert">
+        <Empty
+          level={2}
+          icon={<RefreshCwIcon />}
+          title="Couldn’t load activity"
+          description="Check your connection and try again."
+          actions={<Button variant="secondary" onClick={retry}>Try again</Button>}
+        />
+      </div>
+    )
+  }
+  if (first && loaded.rows.length === 0) {
+    return (
+      <div className={card}>
+        <Empty
+          level={2}
+          icon={<ActivityIcon />}
+          title="Nothing yet"
+          description="What you do in your apps shows up here."
+        />
       </div>
     )
   }
 
-  const { rows } = result.value
-  if (first && rows.length === 0) {
-    return <p className="py-6 text-sm text-fg-muted">Nothing yet. What your apps record shows here as it happens.</p>
-  }
+  const today = format.dayKey(now)
+  const yesterday = format.dayKey(now - 86_400_000)
 
+  return byDay(loaded.rows, (at) => format.dayKey(at)).map((group) => (
+    <section key={group.day} className="grid gap-2.5">
+      {group.day !== after && (
+        <h2 className="px-1 text-[13px] leading-5 font-medium text-ink">
+          {group.day === today
+            ? "Today"
+            : group.day === yesterday
+            ? "Yesterday"
+            : format.weekday(group.at, "long") + ", " + format.date(group.at)}
+        </h2>
+      )}
+      <ul className={card}>
+        {group.rows.map(({ event, resolution }) => (
+          <ActivityRow key={event.id} event={event} resolution={resolution} />
+        ))}
+      </ul>
+    </section>
+  ))
+}
+
+function Loading() {
   return (
-    <ul className="divide-y divide-hairline">
-      {rows.map(({ event, resolution }) => <ActivityRow key={event.id} event={event} resolution={resolution} />)}
-    </ul>
+    <div role="status" className="grid gap-2.5">
+      <span className="sr-only">Loading activity…</span>
+      <SkeletonBox height={12} width={56} className="mx-1 my-1" />
+      <div className={card}>
+        {["45%", "60%", "38%", "52%"].map((width) => (
+          <div key={width} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+            <SkeletonBox height={28} width={28} radius={8} />
+            <div className="grid flex-1 gap-2">
+              <SkeletonBox height={11} width={width} />
+              <SkeletonBox height={9} width="28%" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -61,26 +125,45 @@ function Page({ cursor, first, report }: {
  */
 export function ActivityScreen({ desktop }: { readonly desktop: string }) {
   const [cursors, setCursors] = useState<ReadonlyArray<string>>([""])
-  const [ends, setEnds] = useState<ReadonlyMap<string, string | null>>(new Map())
-  const report = useCallback((cursor: string, next: string | null) => {
-    setEnds((current) => current.get(cursor) === next ? current : new Map(current).set(cursor, next))
+  const [ends, setEnds] = useState<ReadonlyMap<string, PageEnd>>(new Map())
+  const report = useCallback((cursor: string, end: PageEnd) => {
+    setEnds((current) => {
+      const known = current.get(cursor)
+
+      return known?.next === end.next && known.day === end.day ? current : new Map(current).set(cursor, end)
+    })
   }, [])
-  const last = cursors.at(-1) ?? ""
-  const next = ends.get(last)
+  const next = ends.get(cursors.at(-1) ?? "")?.next
   // One button follows the list and stays while the next page loads, so it keeps keyboard focus.
   const loading = cursors.length > 1 && next === undefined
 
   return (
-    <main data-shell="" className="mx-auto grid min-h-dvh w-full max-w-3xl content-start gap-4 px-4 py-8 sm:px-6">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold tracking-tight">Activity</h1>
-        <a href={desktop} className="text-sm text-accent underline-offset-2 hover:underline">Back to the desktop</a>
-      </header>
-      <div>
-        {cursors.map((cursor, index) => <Page key={cursor} cursor={cursor} first={index === 0} report={report} />)}
+    // The timeline's utilities apply inside `data-shell`, not on the element that carries it.
+    <main data-shell="">
+      <div className="mx-auto grid min-h-dvh w-full max-w-2xl content-start gap-6 px-4 py-6 text-[13px] sm:px-6 sm:py-10">
+        <header className="grid justify-items-start gap-2">
+          <a
+            href={desktop}
+            className="focus-ring -ms-1 inline-flex h-7 items-center gap-1 rounded-md pe-2 text-fg-muted transition-colors hover:text-ink"
+          >
+            <ChevronLeftIcon size={16} />Desktop
+          </a>
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Activity</h1>
+        </header>
+        {cursors.map((cursor, index) => (
+          <Page
+            key={cursor}
+            cursor={cursor}
+            first={index === 0}
+            after={index === 0 ? undefined : ends.get(cursors[index - 1] ?? "")?.day}
+            report={report}
+          />
+        ))}
         {(typeof next === "string" || loading) && (
-          <div className="flex justify-center py-4">
-            <Button loading={loading} onClick={() => next && setCursors([...cursors, next])}>Show older</Button>
+          <div className="flex justify-center">
+            <Button variant="secondary" loading={loading} onClick={() => next && setCursors([...cursors, next])}>
+              Show older
+            </Button>
           </div>
         )}
       </div>

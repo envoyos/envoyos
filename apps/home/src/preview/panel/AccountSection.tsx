@@ -18,7 +18,7 @@ const flows: ReadonlyArray<ChoiceOption<Flow>> = [
   { value: "signIn", label: "Sign in" },
   { value: "recover", label: "Recover access" },
   { value: "invite", label: "Join a workspace" },
-  { value: "passkeys", label: "Manage owner access" },
+  { value: "passkeys", label: "Manage sign-in" },
   { value: "pairing", label: "Pair a device" },
   { value: "claim", label: "Invitation link" },
   { value: "invitation", label: "Mailed invitation" },

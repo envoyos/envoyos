@@ -19,6 +19,8 @@ export interface App {
   id: string
   name: string
   href: string
+  /** The application behind an installed app, which picks its tile. An installation may use another `id`. */
+  slug?: string | undefined
   src?: string | undefined
   folder?: boolean
 }
@@ -35,6 +37,12 @@ const layout = Schema.Struct({
 })
 
 const initial = { items: [], parents: {}, names: {}, cells: {}, dock: [], hidden: [] }
+
+/**
+ * What `AppArtwork` draws the app's tile for.
+ * @internal
+ */
+export const tileOf = (app: App) => app.folder ? "folder" : app.slug ?? app.id
 
 /**
  * The link as an `http:` or `https:` URL without credentials, or `""` when it is anything else.

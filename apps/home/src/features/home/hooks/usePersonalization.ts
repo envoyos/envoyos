@@ -21,7 +21,11 @@ import { defaultScene, gallery, lastPoster, rememberPoster, rememberScene, type 
 import { useMotion } from "./useMotion.ts"
 
 /** @internal */
-export const wallpaperModes = ["Fixed", "Adaptive", "Daily"]
+export const wallpaperModes = [
+  { value: "Fixed", label: "Never" },
+  { value: "Adaptive", label: "Theme" },
+  { value: "Daily", label: "Daily" }
+]
 
 /** @internal */
 export const iconSizes = ["Small", "Medium", "Large"]
@@ -36,7 +40,7 @@ export function usePersonalization(preview: boolean) {
   const [photo, setPhoto] = useState(() => picture("background", preview, scope))
   const [mode, setMode] = usePreference(
     "home.wallpaperMode",
-    wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
+    wallpaperModes.find(({ value }) => value.toLowerCase() === defaults?.wallpaperMode)?.value ?? "Fixed"
   )
 
   const [fit, setFit] = usePreference("home.fit", "Fill")
@@ -112,7 +116,7 @@ export function usePersonalization(preview: boolean) {
   const fps = rate === "15" || rate === "60" ? Number(rate) : 30
 
   const [poster] = useState(() => lastPoster(preview))
-  // A bundled scene without its pack on this device paints Dusk. Personalization says so.
+  // A bundled scene without its pack on this device paints the default. Personalization says so.
   const missingPack = !scenePending && !artwork && scene.id !== "photo" && scene.id !== defaultScene.id &&
       !scene.files
     ? scene.name

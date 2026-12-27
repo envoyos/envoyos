@@ -96,7 +96,7 @@ previewTest("screen previews are linkable and cannot submit live operations", as
   await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent activity\s*1\b/, { useInnerText: true })
 
   await page.goto(origins.home + "/auth?preview")
-  await expect(page.getByText("Manage owner access")).toBeHidden()
+  await expect(page.getByText("Manage sign-in")).toBeHidden()
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toHaveCount(0)
   await expect(page.locator("#welcome [name=username]")).toBeVisible()
 

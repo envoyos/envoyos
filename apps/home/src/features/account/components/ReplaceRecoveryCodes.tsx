@@ -20,9 +20,7 @@ import { KeyRound } from "@envoyos/ui/icons"
 export function ReplaceRecoveryCodes({ onReplace }: { onReplace: () => void }) {
   return (
     <AlertDialog>
-      <AlertDialogTrigger variant="secondary">
-        <KeyRound />Replace recovery codes
-      </AlertDialogTrigger>
+      <AlertDialogTrigger variant="secondary" size="sm" aria-label="Replace recovery codes">Replace</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader icon={<KeyRound />}>
           <AlertDialogTitle>Replace recovery codes?</AlertDialogTitle>

@@ -9,6 +9,7 @@ import { FileInput } from "@envoyos/ui/file-input"
 import { PlusIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { NumberInput } from "@envoyos/ui/number-input"
+import { SettingsList } from "@envoyos/ui/settings-list"
 import { Effect } from "effect"
 import { useRef, useState } from "react"
 
@@ -17,7 +18,7 @@ import { soundtrack } from "../../home/model/soundtrack.ts"
 import type { Card, Preferences } from "../model/catalog.ts"
 import { archive } from "../model/packages.ts"
 import type { Artwork } from "../model/storage.ts"
-import { Level, Volume } from "./Volume.tsx"
+import { Level, VolumeRows } from "./Volume.tsx"
 
 const modes = ["Once", "Loop", "Repeat"].map((value) => ({ label: value, value }))
 
@@ -182,8 +183,10 @@ export function SoundEditor({ card, prefs: p }: { card: Card; prefs: Preferences
   if (!item && (!card.original?.files || !tracks.length)) return null
 
   return (
-    <section className="space-y-3 border-t border-hairline pt-4 text-xs">
-      <Volume prefs={p} />
+    <section aria-label="Sound" className="space-y-3 text-xs">
+      <SettingsList>
+        <VolumeRows prefs={p} />
+      </SettingsList>
       {item && !item.remote ? <Tracks item={item} library={p.library} /> : (
         <>
           {tracks.map((track, index) => {

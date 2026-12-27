@@ -163,7 +163,7 @@ test("the owner signs back in with a password and adds a passkey", async () => {
   const page = owner
   await page.goto(origins.home + "/auth")
   await page.getByRole("button", { name: "More options" }).click()
-  await page.getByRole("button", { name: /Manage owner access/ }).click()
+  await page.getByRole("button", { name: /Manage sign-in/ }).click()
   await page.locator("#logout").click()
   await expect(page.locator("#status")).toHaveText("Signed out.")
   await expect(page.locator("#login")).toBeHidden()
@@ -176,9 +176,9 @@ test("the owner signs back in with a password and adds a passkey", async () => {
   await authenticator(page)
   await page.goto(origins.home + "/auth")
   await page.getByRole("button", { name: "More options" }).click()
-  await page.getByRole("button", { name: /Manage owner access/ }).click()
+  await page.getByRole("button", { name: /Manage sign-in/ }).click()
   const added = page.waitForResponse(origins.home + "/identity/finish")
-  await page.getByText("Add passkey", { exact: true }).click()
+  await page.getByRole("button", { name: "Add passkey", exact: true }).click()
   expect((await added).status()).toBe(200)
 
   await page.locator("#logout").click()
@@ -433,7 +433,7 @@ test("an invited guest waits for approval, then opens only the app they joined",
   // The guest is signed in to Home but not yet admitted to the app, so its sign-in refuses with 403.
   expect((await guest.request.get(api + "/login")).status()).toBe(403)
   await guest.getByRole("button", { name: "Open Home" }).click()
-  await expect(guest.getByText("No active invitations.", { exact: false })).toBeVisible()
+  await expect(guest.getByText("Nothing is shared with you right now.", { exact: false })).toBeVisible()
   expect((await guest.request.get(system + "/bootstrap/console")).status()).toBe(403)
   // A guest's session stays valid on owner-only routes, so they refuse with 403 instead of signing the guest out.
   expect((await guest.request.get(system + "/home")).status()).toBe(403)
@@ -654,7 +654,7 @@ test("recovery invalidates previous sessions, grants and links", async ({ browse
   await expect(restored).toBeVisible()
   await replacement.goto(origins.home + "/auth")
   await replacement.getByRole("button", { name: "More options" }).click()
-  await replacement.getByRole("button", { name: /Manage owner access/ }).click()
+  await replacement.getByRole("button", { name: /Manage sign-in/ }).click()
   await replacement.locator("#logout").click()
   await expect(replacement.locator("#status")).toHaveText("Signed out.")
   await replacement.locator("#login").click()

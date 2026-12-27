@@ -8,14 +8,17 @@ import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowUpIcon, ChevronLeftIcon, PlusIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { NumberInput } from "@envoyos/ui/number-input"
 import { Textarea } from "@envoyos/ui/textarea"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { Choices } from "../../home/components/Choices.tsx"
 import { LayoutView } from "../app/LayoutView.tsx"
 import { Surface } from "../components/Surface.tsx"
 import { SizePicker } from "../components/WidgetConfigure.tsx"
+import { mat } from "../components/WidgetPreview.tsx"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import { Assistant } from "./Assistant.tsx"
 import { Composition, readLayout } from "./Composition.tsx"
@@ -65,20 +68,20 @@ function Blocks({ layout, update }: { layout: Layout; update: (layout: Layout) =
         const numeric = ["ring", "progress", "slider", "gauge"].includes(block.kind)
 
         return (
-          <div className="grid gap-2 rounded-xl border border-hairline p-3" key={block.id}>
+          <div className="panel-surface grid gap-2 rounded-xl bg-panel p-3 shadow-card" key={block.id}>
             <div className="flex items-center gap-1">
               {simple
                 ? (
                   <Choice
                     label={label + " type"}
-                    className="mr-auto w-32"
+                    className="me-auto w-32"
                     value={block.kind}
                     options={kinds.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
                     onValueChange={(kind) =>
                       change(i, { kind, ...kind === "chart" && !block.points ? { points: [2, 4, 3, 8, 6, 9] } : {} })}
                   />
                 )
-                : <span className="mr-auto">{block.kind}</span>}
+                : <span className="me-auto">{block.kind}</span>}
               <IconButton aria-label={label + " up"} disabled={i === 0} onClick={() => move(i, -1)}>
                 <ArrowUpIcon size={14} />
               </IconButton>
@@ -102,13 +105,13 @@ function Blocks({ layout, update }: { layout: Layout; update: (layout: Layout) =
               />
             )}
             {numeric && (
-              <Input
+              <NumberInput
                 aria-label={label + " percentage"}
-                type="number"
+                unit="%"
                 min={0}
                 max={100}
-                value={String(block.value ?? 0)}
-                onChange={(e) => change(i, { value: Math.max(0, Math.min(100, Number(e.target.value))) })}
+                value={block.value ?? 0}
+                onValueChange={(value) => change(i, { value: value ?? 0 })}
               />
             )}
             {block.kind === "chart" && (
@@ -173,13 +176,13 @@ export function Builder({ board }: { board: DesktopBoard }) {
         <Button variant="ghost" size="sm" onClick={back}>
           <ChevronLeftIcon size={14} />Gallery
         </Button>
-        <h2 className="font-semibold max-@lg:hidden">Widget builder</h2>
+        <h2 className="font-semibold text-ink max-@lg:hidden">Widget builder</h2>
         <Button size="sm" disabled={!title.trim() || !layout} onClick={save}>
           {original ? "Save design" : "Add to desktop"}
         </Button>
       </div>
       <div className="grid min-h-0 flex-1 overflow-auto @2xl:grid-cols-[minmax(320px,1fr)_1fr]">
-        <div className="grid min-w-0 place-content-center justify-items-center gap-5 bg-gradient-to-br from-sky-300/40 via-indigo-400/25 to-orange-200/50 p-4 @2xl:overflow-auto">
+        <div className={"grid min-w-0 place-content-center justify-items-center gap-5 p-4 @2xl:overflow-auto " + mat}>
           <div style={{ width: (w * 150 - 14) * ratio, height: (h * 150 - 14) * ratio }}>
             <div
               style={{
@@ -219,27 +222,21 @@ export function Builder({ board }: { board: DesktopBoard }) {
         </div>
         <div className="flex min-w-0 flex-col gap-4 p-4 @2xl:min-h-0">
           <Input aria-label="Widget name" value={title} maxLength={64} onChange={(e) => name(e.target.value)} />
-          <div className="flex gap-1">
-            {modes.map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={mode === value ? "secondary" : "ghost"}
-                aria-pressed={mode === value}
-                onClick={() => switchTo(value)}
-              >
-                {value}
-              </Button>
-            ))}
-          </div>
+          <Choices
+            name="Edit as"
+            value={mode}
+            options={modes.map((value) => ({ value, label: value }))}
+            change={switchTo}
+          />
           <div className="min-h-0 space-y-3 pb-2 @2xl:flex-1 @2xl:overflow-y-auto @2xl:pr-1">
             {mode !== "AI draft" && (
               <p className="text-xs leading-relaxed text-fg-muted">
-                Live fields <span className="font-mono">{tokens.map((t) => "{" + t + "}").join(" ")}</span>
+                Type these to show live values:{" "}
+                <span className="font-mono">{tokens.map((t) => "{" + t + "}").join(" ")}</span>
               </p>
             )}
             {!layout && (
-              <p role="alert" className="text-danger">
+              <p role="alert" className="text-danger-fg">
                 Invalid layout. Check the JSON, block IDs, parent order and size.
               </p>
             )}
@@ -288,7 +285,7 @@ export function Builder({ board }: { board: DesktopBoard }) {
                     onChange={(e) => setMock(e.target.value)}
                   />
                   {!snapshot && (
-                    <p role="alert" className="text-danger">
+                    <p role="alert" className="text-danger-fg">
                       Invalid snapshot. Provide a values object keyed by block ID.
                     </p>
                   )}

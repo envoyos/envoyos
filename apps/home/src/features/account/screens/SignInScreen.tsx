@@ -12,21 +12,21 @@ import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { installation, origins } from "@envoyos/react/Branding"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Fingerprint, KeyRound, Laptop, LogOut, ShieldCheck, Ticket } from "@envoyos/ui/icons"
+import { KeyRound, Laptop, LogOut, ShieldCheck, Ticket } from "@envoyos/ui/icons"
 import { lazy, Suspense, useRef, useState } from "react"
 
-import { logoutAtom, passkeyAtom } from "../atoms/identity.ts"
+import { logoutAtom } from "../atoms/identity.ts"
 import { AccessOption } from "../components/AccessOption.tsx"
 import { InvitationProof } from "../components/InvitationProof.tsx"
 import { JoinPanel } from "../components/JoinPanel.tsx"
 import { ManageAccessPanel } from "../components/ManageAccessPanel.tsx"
 import { PairingPanel } from "../components/PairingPanel.tsx"
-import { PasswordForm } from "../components/PasswordForm.tsx"
 import { RecoverPanel } from "../components/RecoverPanel.tsx"
 import { StatusLine } from "../components/StatusLine.tsx"
+import { VerifyIdentity } from "../components/VerifyIdentity.tsx"
 import { type AccountHost, CeremonyContext, useCeremony } from "../hooks/useCeremony.ts"
 import type { AccessPage, AccountMode } from "../model/accountMode.ts"
-import { passwordRefused, verificationFailed } from "../model/failureCopy.ts"
+import { verificationFailed } from "../model/failureCopy.ts"
 import { continuesAuthorization, resumeTarget } from "../model/resumeTarget.ts"
 
 // The codes appear only after a ceremony succeeds, so their screen loads then.
@@ -67,7 +67,6 @@ export function SignInScreen({ mode, owner, host }: {
   const [guest, setGuest] = useState(false)
   const [cleared, setCleared] = useState(0)
   const openHome = useRef(false)
-  const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
   const logout = useAtomSet(logoutAtom, { mode: "promiseExit" })
 
   const brand = identity?.apps.auth
@@ -152,31 +151,11 @@ export function SignInScreen({ mode, owner, host }: {
             </div>
             <h1>{brand?.title ?? (workspace ? "Sign in to " + workspace : "Sign in")}</h1>
             {brand?.description && <p>{brand.description}</p>}
-            <PasswordForm
+            <VerifyIdentity
+              id="login"
               action="login"
-              label="Sign in"
-              primary
-              fallback={passwordRefused}
-              onSignedIn={(result) => signedInAs(result, "Signed in.", true)}
+              onVerified={(result) => signedInAs(result, "Signed in.", true)}
             />
-            {passkeys && (
-              <Button
-                block
-                shape="rounded"
-                variant="secondary"
-                id="login"
-                data-mode="login"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => passkey({ mode: "login" }),
-                    verificationFailed,
-                    (result) => signedInAs(result, "Signed in.", true)
-                  )}
-              >
-                <Fingerprint />Sign in with passkey
-              </Button>
-            )}
             <MoreOptions
               expanded={!!page}
               onToggle={() => {
@@ -195,7 +174,7 @@ export function SignInScreen({ mode, owner, host }: {
             page={page}
             onPageChange={changePage}
             name="recover"
-            icon={<KeyRound size={17} />}
+            icon={<KeyRound />}
             title="Recover access"
             heading="Recover access"
             subtitle="Use a recovery code"
@@ -206,7 +185,7 @@ export function SignInScreen({ mode, owner, host }: {
             page={page}
             onPageChange={changePage}
             name="invite"
-            icon={<Ticket size={17} />}
+            icon={<Ticket />}
             title="Join a workspace"
             heading="Join with an invitation"
             subtitle="Use a guest invitation"
@@ -217,9 +196,9 @@ export function SignInScreen({ mode, owner, host }: {
             page={page}
             onPageChange={changePage}
             name="passkeys"
-            icon={<ShieldCheck size={17} />}
-            title="Manage owner access"
-            heading="Manage passkeys"
+            icon={<ShieldCheck />}
+            title="Manage sign-in"
+            heading="Manage sign-in"
             subtitle="Password, passkeys and recovery codes"
           >
             <ManageAccessPanel
@@ -236,7 +215,7 @@ export function SignInScreen({ mode, owner, host }: {
             page={page}
             onPageChange={changePage}
             name="pairing"
-            icon={<Laptop size={17} />}
+            icon={<Laptop />}
             title="Pair a device"
             heading="Pair a device"
             subtitle="Review device permissions"

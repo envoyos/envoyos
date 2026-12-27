@@ -7,13 +7,14 @@
 import { Button } from "@envoyos/ui/button"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@envoyos/ui/collapsible"
 import { ChevronLeftIcon, ChevronRight } from "@envoyos/ui/icons"
-import { type ReactNode, useEffect, useRef } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import type { AccessPage } from "../model/accountMode.ts"
 
 /**
- * A collapsible option. Its panel stays mounted while closed, so a draft survives switching panels. Open, it shows
- * `heading` as the panel's title with a Back button, and focus moves to the heading.
+ * A collapsible option. Its panel mounts when it first opens, so the page starts with one form for a password manager
+ * to fill, and then stays mounted, so a draft survives switching panels. Open, it shows `heading` as the panel's title
+ * with a Back button, and focus moves to the heading.
  *
  * @stability unstable
  * @category components
@@ -30,6 +31,9 @@ export function AccessOption({ children, heading, icon, name, page, onPageChange
   readonly title: string
 }) {
   const open = page === name
+  const [opened, setOpened] = useState(open)
+  if (open && !opened) setOpened(true)
+
   const headingElement = useRef<HTMLHeadingElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const returning = useRef(false)
@@ -73,11 +77,11 @@ export function AccessOption({ children, heading, icon, name, page, onPageChange
               {label}
               <small>{subtitle}</small>
             </span>
-            <ChevronRight size={15} />
+            <ChevronRight size={16} />
           </CollapsibleTrigger>
         )}
       <CollapsiblePanel keepMounted panelClassName="grid min-w-0 gap-2.5">
-        {children}
+        {opened && children}
       </CollapsiblePanel>
     </Collapsible>
   )

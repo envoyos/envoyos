@@ -5,7 +5,7 @@
  */
 import { Effect } from "effect"
 
-import type { Wallpaper } from "../../home/model/gallery.ts"
+import { gallery, type Wallpaper } from "../../home/model/gallery.ts"
 import { soundtrack } from "../../home/model/soundtrack.ts"
 import { illustration } from "../../home/paint/illustration.ts"
 import { canvasScene } from "../inline/canvasScene.ts"
@@ -47,9 +47,10 @@ const asset = Effect.fnUntraced(function*(url: string) {
 export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: ReadonlyArray<string>) {
   const id = "wall-" + crypto.randomUUID()
 
-  if (!scene.id || scene.id === "still") {
+  if (!scene.layers.length) {
+    const bundled = gallery.some((entry) => entry.id === scene.id)
     const poster = yield* asset(scene.thumbnail)
-    const entry = scene.id === "still" ? "wallpaper.webp" : "photo.jpg"
+    const entry = bundled ? "wallpaper.webp" : "photo.jpg"
 
     return {
       id,
@@ -57,7 +58,7 @@ export const portable = Effect.fnUntraced(function*(scene: Wallpaper, enabled: R
         id,
         name: scene.name,
         format: 1,
-        author: scene.id === "still" ? "EnvoyOS" : "You",
+        author: bundled ? "EnvoyOS" : "You",
         version: "1.0.0",
         type: "image",
         entry

@@ -22,6 +22,16 @@ it("keeps a widget no wider than the board", () => {
   assert.deepStrictEqual(arrange([[wide]], 2, true).get("wide"), { x: 0, y: 0, w: 2, h: 2 })
 })
 
+it("stacks automatic widgets down the right edge until the screen is full", () => {
+  const cards = ["calendar", "summary", "clock"].map((id) => [createTile(id, "2x2", id)])
+
+  const placed = arrange(cards, 6, false, 4)
+
+  assert.deepStrictEqual(placed.get("calendar"), { x: 4, y: 0, w: 2, h: 2 })
+  assert.deepStrictEqual(placed.get("summary"), { x: 4, y: 2, w: 2, h: 2 })
+  assert.deepStrictEqual(placed.get("clock"), { x: 2, y: 0, w: 2, h: 2 })
+})
+
 it("reads a board saved before its format field as format 1 and refuses an unknown format", () => {
   const tiles = [createTile("native/clock", "2x2", "clock")]
   const saved = decodeBoard(JSON.stringify({ locked: false, favorites: [], tiles }))

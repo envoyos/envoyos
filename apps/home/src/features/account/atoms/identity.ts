@@ -16,6 +16,7 @@ import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Atom } from "effect/reactivity"
 
+import { markPasskey } from "../../../lib/passkeyMarker.ts"
 import { forgetSignedIn } from "../../../lib/sessionMarker.ts"
 import { pushDeviceAtom } from "../../notifications/atoms/device.ts"
 import { WrongCode } from "../model/accountErrors.ts"
@@ -81,7 +82,10 @@ const passkeyCeremony = Effect.fnUntraced(function*(credentials: Credentials, in
 
   const credential = yield* (input.mode === "login" ? credentials.get : credentials.create)(start.options)
 
-  return yield* ceremony.finish({ payload: { challenge: start.challenge, credential, ...expect } })
+  const result = yield* ceremony.finish({ payload: { challenge: start.challenge, credential, ...expect } })
+  yield* Effect.sync(markPasskey)
+
+  return result
 })
 
 /**

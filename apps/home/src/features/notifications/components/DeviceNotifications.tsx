@@ -3,8 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { origins } from "@envoyos/react/Branding"
 import { useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
+import { Switch } from "@envoyos/ui/switch"
 import { Cause, Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 
@@ -54,58 +57,51 @@ export function DeviceNotifications() {
   const failure = failureOf(enabled) ?? failureOf(disabled) ?? failureOf(tested) ?? failureOf(state)
 
   return (
-    <section className="grid gap-3" aria-labelledby="device-notifications">
-      <div className="grid gap-1">
-        <h3 id="device-notifications" className="font-semibold">Notifications on this device</h3>
-        <p className="text-xs text-fg-muted" role="status">
-          {current?._tag === "Unsupported"
-            ? "This browser can’t receive notifications from Home. Your inbox still gets every alert."
-            : on
-            ? "This device receives alerts your delivery rules send to push, even when Home is closed."
-            : "Get alerts on this device, even when Home is closed. Your delivery rules decide which alerts arrive."}
-        </p>
-      </div>
-      {current?._tag !== "Unsupported" && (
-        <div className="flex flex-wrap gap-2">
-          {on ?
-            (
-              <>
-                <Button
-                  variant="secondary"
-                  loading={tested.waiting}
-                  disabled={busy || tested.waiting}
-                  onClick={() => test()}
-                >
-                  Send test notification
-                </Button>
-                <Button
-                  variant="ghost"
-                  loading={disabled.waiting}
-                  disabled={busy}
-                  onClick={() => disable({ channel: current.channel.id })}
-                >
-                  Turn off
-                </Button>
-              </>
-            ) :
-            (
-              <Button
-                variant="secondary"
-                loading={enabled.waiting}
-                disabled={busy || current === undefined}
-                onClick={() => enable()}
-              >
-                Turn on notifications
-              </Button>
-            )}
-        </div>
-      )}
-      {on && tested._tag === "Success" && !tested.waiting && (
-        <p className="text-xs text-fg-muted" role="status">
-          Test sent to your inbox. It reaches this device if a delivery rule includes push.
-        </p>
-      )}
-      {failure && <p className="text-xs text-danger-fg" role="alert">{failure}</p>}
-    </section>
+    <div className="grid gap-3">
+      <SettingsList>
+        <SettingsRow
+          title="Notifications on this device"
+          hint={current?._tag === "Unsupported"
+            ? "This browser can’t receive them. Your inbox still gets every alert."
+            : "Alerts arrive here even when Home is closed."}
+        >
+          {current?._tag !== "Unsupported" && (
+            <Switch
+              aria-label="Notifications on this device"
+              checked={on}
+              disabled={busy || current === undefined}
+              onCheckedChange={(checked) => {
+                if (checked) enable()
+                else if (on) disable({ channel: current.channel.id })
+              }}
+            />
+          )}
+        </SettingsRow>
+        {on && (
+          <SettingsRow
+            title="Test notification"
+            hint={tested._tag === "Success" && !tested.waiting
+              ? <span role="status">Sent. It arrives here if your delivery rules include push.</span>
+              : undefined}
+          >
+            <Button
+              variant="secondary"
+              loading={tested.waiting}
+              disabled={busy || tested.waiting}
+              onClick={() => test()}
+            >
+              Send
+            </Button>
+          </SettingsRow>
+        )}
+      </SettingsList>
+      {failure && <p className="px-1 text-xs text-danger-fg" role="alert">{failure}</p>}
+      <a
+        className="focus-ring justify-self-start rounded px-1 text-xs text-fg-muted underline-offset-2 hover:text-fg hover:underline"
+        href={origins("home").console + "/notifications"}
+      >
+        Choose which alerts you get in Console
+      </a>
+    </div>
   )
 }

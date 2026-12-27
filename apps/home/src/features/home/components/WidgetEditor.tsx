@@ -78,7 +78,7 @@ export function WidgetEditor({ draft, save, close, remove }: Props) {
         if (!open) close()
       }}
     >
-      <DialogContent className="max-w-[440px]">
+      <DialogContent className="sm:w-[440px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <template.icon size={17} className={template.color} />

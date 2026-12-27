@@ -7,10 +7,11 @@
 import type { Enrollment } from "@envoyos/protocol/Identity"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { KeyRound, PlusIcon } from "@envoyos/ui/icons"
+import { Fingerprint, KeyRound, LockIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useState } from "react"
 
 import { codesAtom, passkeyAtom, passwordAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
@@ -42,7 +43,8 @@ export function ManageAccessPanel({ onSignedIn, onChanged, onCodes }: {
   const password = useAtomSet(passwordAtom, { mode: "promiseExit" })
   const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
   const replaceCodes = useAtomSet(codesAtom, { mode: "promiseExit" })
-  const change = useForm({
+  const [changing, setChanging] = useState(false)
+  const form = useForm({
     defaultValues: { username: "", password: "", repeat: "" },
     validators: { onChange: Schema.toStandardSchemaV1(ChangeForm) },
     onSubmit: ({ value }) =>
@@ -50,7 +52,8 @@ export function ManageAccessPanel({ onSignedIn, onChanged, onCodes }: {
         () => password({ mode: "change", username: value.username.trim(), password: value.password }),
         "Couldn’t save the new sign-in details. Check them and try again.",
         (result) => {
-          change.reset()
+          form.reset()
+          setChanging(false)
           onChanged(result, "Sign-in updated. Other owner sessions ended.")
         },
         signIn.refused
@@ -67,52 +70,60 @@ export function ManageAccessPanel({ onSignedIn, onChanged, onCodes }: {
           }}
         />
       )}
-      <section className="access-group" aria-labelledby="sign-in-heading">
-        <h3 id="sign-in-heading">Sign-in details</h3>
-        <form
-          noValidate
-          className="grid gap-2.5 text-left"
-          data-password="change"
-          onSubmit={(event) => submitForm(event, () => change.handleSubmit())}
-        >
-          <p>Save a new username and password to sign out other owner sessions.</p>
-          <change.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</change.Field>
-          <change.Field name="password">{(field) => <TextField field={field} {...newPasswordInput} />}</change.Field>
-          <change.Field name="repeat">{(field) => <TextField field={field} {...repeatInput} />}</change.Field>
-          <Button type="submit" variant="primary" disabled={busy}>Save new sign-in</Button>
-        </form>
-        {passkeys && (
+      <SettingsList className="text-left">
+        <SettingsRow icon={<LockIcon />} title="Password" hint="Username and password.">
           <Button
+            size="sm"
             variant="secondary"
-            data-mode="add"
-            disabled={busy}
-            onClick={() =>
-              run(
-                () => passkey({ mode: "add" }),
-                verificationFailed,
-                (result) => onChanged(result, "Passkey added."),
-                signIn.refused
-              )}
+            aria-expanded={changing}
+            onClick={() => setChanging(!changing)}
           >
-            <PlusIcon />Add passkey
+            {changing ? "Cancel" : "Change"}
           </Button>
+        </SettingsRow>
+        {changing && (
+          <form
+            noValidate
+            className="grid gap-3 p-4 text-left"
+            data-password="change"
+            onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
+          >
+            <form.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</form.Field>
+            <form.Field name="password">{(field) => <TextField field={field} {...newPasswordInput} />}</form.Field>
+            <form.Field name="repeat">{(field) => <TextField field={field} {...repeatInput} />}</form.Field>
+            <p className="text-xs">Saving signs you out everywhere else.</p>
+            <Button type="submit" variant="primary" disabled={busy}>Save new sign-in</Button>
+          </form>
         )}
-      </section>
-      <section className="access-group" aria-labelledby="recovery-heading">
-        <h3 id="recovery-heading">Recovery codes</h3>
-        <Suspense
-          fallback={
-            <Button variant="secondary" disabled>
-              <KeyRound />Replace recovery codes
+        {passkeys && (
+          <SettingsRow icon={<Fingerprint />} title="Passkey" hint="Fingerprint, face or PIN.">
+            <Button
+              size="sm"
+              variant="secondary"
+              data-mode="add"
+              aria-label="Add passkey"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () => passkey({ mode: "add" }),
+                  verificationFailed,
+                  (result) => onChanged(result, "Passkey added."),
+                  signIn.refused
+                )}
+            >
+              Add
             </Button>
-          }
-        >
-          <ReplaceRecoveryCodes
-            onReplace={() =>
-              run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes), signIn.refused)}
-          />
-        </Suspense>
-      </section>
+          </SettingsRow>
+        )}
+        <SettingsRow icon={<KeyRound />} title="Recovery codes" hint="For when you’re locked out.">
+          <Suspense fallback={<Button size="sm" variant="secondary" disabled>Replace</Button>}>
+            <ReplaceRecoveryCodes
+              onReplace={() =>
+                run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes), signIn.refused)}
+            />
+          </Suspense>
+        </SettingsRow>
+      </SettingsList>
     </>
   )
 }

@@ -15,7 +15,7 @@ import {
 import { useLayoutEffect, useRef, useState } from "react"
 
 import { intersects, type Rect } from "../../widgets/model/board.ts"
-import type { App, Desktop } from "../model/desktop.ts"
+import { type App, type Desktop, tileOf } from "../model/desktop.ts"
 
 /** @internal */
 export function Shortcuts(
@@ -265,7 +265,7 @@ export function Shortcuts(
                     className="pointer-events-none block max-w-full drop-shadow-md"
                     style={{ width: size, height: size }}
                   >
-                    <AppArtwork id={app.folder ? "folder" : app.id} name={app.name} src={app.src} />
+                    <AppArtwork id={tileOf(app)} name={app.name} src={app.src} />
                   </span>
                   <span
                     className="max-w-full truncate rounded px-1.5 py-0.5 text-xs font-semibold [text-shadow:0_1px_3px_#000,0_0_8px_#0009] data-[selected=true]:bg-accent-solid"
@@ -298,13 +298,16 @@ export function Shortcuts(
             <Button
               variant="unstyled"
               size="custom"
-              className="grid size-7 place-items-center rounded-full bg-black/20 text-white"
+              className="grid size-7 place-items-center rounded-full"
               key={i}
               aria-label={"Desktop page " + (i + 1)}
               aria-current={i === current ? "page" : undefined}
               onClick={() => turn(i)}
             >
-              {i === current ? "●" : "○"}
+              <span
+                className={"size-2 rounded-full shadow-sm transition-colors " +
+                  (i === current ? "bg-white" : "bg-white/45")}
+              />
             </Button>
           ))}
         </div>

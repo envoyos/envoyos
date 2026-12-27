@@ -7,28 +7,17 @@ import type { AgentSummary } from "@envoyos/api/Agents"
 import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@envoyos/ui/dialog"
-import { ChevronRightIcon, OrbitIcon, PlusIcon } from "@envoyos/ui/icons"
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import { ChevronRightIcon, PlusIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { bindingsAtom } from "../../connections/atoms/bindings.ts"
-import { agentSetupAtom, revokeAgent } from "../atoms/agents.ts"
+import { agentSetupAtom } from "../atoms/agents.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { AgentForm } from "./AgentForm.tsx"
 
@@ -64,25 +53,20 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
         if (!open && !saving) close()
       }}
     >
-      <DialogContent className="sm:w-[580px]" showClose={!saving}>
+      <DialogContent className="sm:w-[520px]" showClose={!saving}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <OrbitIcon size={17} />
-            {current ? "Edit agent" : "New agent"}
+          <DialogTitle className="wrap-anywhere">
+            {current ? "Edit " + humanize(current.name) : "New agent"}
           </DialogTitle>
-          {editing && app && (
-            <DialogDescription>
-              {app.installed ? app.name : appName(app.id)}
-              {template ? " / " + humanize(template.name) : ""}
-            </DialogDescription>
-          )}
         </DialogHeader>
         {AsyncResult.isFailure(apps) || AsyncResult.isFailure(models) || AsyncResult.isFailure(bindings) ?
           (
             <DialogBody>
-              <p role="alert">Couldn’t load agent settings.</p>
+              <p role="alert">Couldn’t load what an agent needs.</p>
               <Button
                 className="mt-3"
+                size="sm"
+                variant="secondary"
                 onClick={() => {
                   refreshApps()
                   refreshModels()
@@ -103,7 +87,7 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
           (
             <DialogBody className="grid gap-4">
               <Choice
-                label="Application"
+                label="App"
                 value={app?.id ?? ""}
                 change={setSelected}
                 options={choices.map((item) => ({
@@ -115,32 +99,36 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
               {app ?
                 (
                   <div className="grid gap-2">
-                    {app.templates.length > 0 && <h3 className="text-xs text-fg-muted">Templates from {app.name}</h3>}
+                    {app.templates.length > 0 && <h3 className="text-[13px] text-fg-muted">Start from</h3>}
                     {app.templates.map((item) => (
                       <button
                         type="button"
                         key={item.name}
-                        className="focus-ring flex items-center gap-3 rounded-xl border border-hairline p-3 text-left hover:bg-hover"
+                        className="focus-ring flex items-center gap-3 rounded-xl bg-field px-3 py-2.5 text-left hover:bg-hover"
                         onClick={() => setStart(item.name)}
                       >
-                        <AppMark app={app.id} />
-                        <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
+                        <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
                           <span className="font-medium">{humanize(item.name)}</span>
                           <span className="text-xs text-fg-muted">{item.description}</span>
                         </span>
                         <ChevronRightIcon size={16} className="text-fg-muted" />
                       </button>
                     ))}
-                    <Button variant="secondary" className="mt-2" onClick={() => setStart("")}>
-                      <PlusIcon />Create custom agent
-                    </Button>
+                    <button
+                      type="button"
+                      className="focus-ring flex min-h-11 items-center gap-3 rounded-xl bg-field px-3 py-2.5 text-left hover:bg-hover"
+                      onClick={() => setStart("")}
+                    >
+                      <span className="flex-1 font-medium">Your own idea</span>
+                      <PlusIcon size={16} className="text-fg-muted" />
+                    </button>
                   </div>
                 ) :
-                <p>Enable agent runs and model access for an app first.</p>}
+                <p>None of your apps can run agents yet.</p>}
             </DialogBody>
           ) :
           !app || (start && !template) ?
-          <DialogBody>This app or template is no longer available.</DialogBody>
+          <DialogBody>This app is no longer here. Close this and start again.</DialogBody>
           : !AsyncResult.isSuccess(models) || !AsyncResult.isSuccess(bindings) ?
           (
             <DialogBody>
@@ -160,52 +148,6 @@ export function AgentSetup({ current, close }: { current?: Agent; close: () => v
               saving={setSaving}
             />
           )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * Confirms and revokes an agent, which stops its future runs.
- * @internal
- */
-export function RevokeAgent({ agent, close }: { agent: Agent; close: () => void }) {
-  const { notify } = useScreen()
-  const revoke = useWrite(revokeAgent(agent.id))
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !revoke.pending) close()
-      }}
-    >
-      <DialogContent showClose={!revoke.pending}>
-        <DialogHeader>
-          <DialogTitle>Revoke {agent.name}?</DialogTitle>
-          <DialogDescription>The app will lose access to this agent. Run history stays available.</DialogDescription>
-        </DialogHeader>
-        {revoke.message() && (
-          <DialogBody role="alert">
-            {revoke.message()}
-          </DialogBody>
-        )}
-        <DialogFooter>
-          <DialogClose disabled={revoke.pending}>Cancel</DialogClose>
-          <Button
-            variant="danger"
-            loading={revoke.pending}
-            onClick={() =>
-              void revoke.submit({ revision: agent.revision }).then((exit) => {
-                if (Exit.isFailure(exit)) return
-
-                notify("Agent revoked")
-                close()
-              })}
-          >
-            Revoke agent
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

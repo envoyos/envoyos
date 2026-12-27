@@ -93,7 +93,7 @@ export function ApplicationIntelligence({ app }: { app: string }) {
             className="focus-ring inline-flex items-center gap-1 justify-self-start text-xs text-fg-muted hover:text-fg"
             href={href("budgets") + query}
           >
-            Manage budgets <ArrowUpRight size={11} />
+            Manage budgets <ArrowUpRight size={14} />
           </a>
         </div>
       </ApplicationPanel>

@@ -14,24 +14,22 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
-import { SlidersHorizontalIcon, X } from "@envoyos/ui/icons"
+import { FilterIcon, X } from "@envoyos/ui/icons"
 import { useMediaQuery } from "@envoyos/ui/media-query"
 
-import { dimensionLabels, dimensions, usageLabel } from "../model/spend.ts"
+import { dimensionLabels, dimensions } from "../model/spend.ts"
 
 /**
  * The chips for active usage filters and the menu that picks a value for each dimension.
  * @internal
  */
-export function UsageFilters({ rows, names, filters, change }: {
+export function UsageFilters({ rows, nameOf, filters, change }: {
   rows: ReadonlyArray<{ readonly [Key in typeof dimensions[number]]?: string | null }>
-  names: ReadonlyMap<string, string>
+  nameOf: (dimension: typeof dimensions[number], id: string) => string
   filters: Record<string, string | null | undefined>
   change: (key: string, value: string) => void
 }) {
   const compact = useMediaQuery("(max-width: 639px)")
-
-  const label = (key: string, value: string) => key === "app" ? names.get(value) ?? value : usageLabel(key, value)
 
   return (
     <>
@@ -39,7 +37,7 @@ export function UsageFilters({ rows, names, filters, change }: {
         const value = filters[key]
         if (!value) return null
 
-        const name = label(key, value)
+        const name = nameOf(key, value)
 
         return (
           <Button
@@ -57,7 +55,7 @@ export function UsageFilters({ rows, names, filters, change }: {
       })}
       <DropdownMenu presentation={compact ? "sheet" : "auto"}>
         <DropdownMenuTrigger size="sm" disabled={!rows.some((row) => dimensions.some((key) => row[key]))}>
-          <SlidersHorizontalIcon />Filters
+          <FilterIcon />Filter
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-40">
           {dimensions.map((key) => {
@@ -78,7 +76,7 @@ export function UsageFilters({ rows, names, filters, change }: {
                     </DropdownMenuRadioItem>
                     {[...options].map((value) => (
                       <DropdownMenuRadioItem key={value} value={value} closeOnSelect>
-                        <span className="truncate">{label(key, value)}</span>
+                        <span className="truncate">{nameOf(key, value)}</span>
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>

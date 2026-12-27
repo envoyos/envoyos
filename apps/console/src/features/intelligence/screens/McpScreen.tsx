@@ -8,9 +8,8 @@ import type { Client } from "@envoyos/protocol/Mcp"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { installation } from "@envoyos/react/Branding"
 import { useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
 import { CopyButton } from "@envoyos/ui/copy-button"
-import { PlugIcon } from "@envoyos/ui/icons"
+import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { useRouterState } from "@tanstack/react-router"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -23,7 +22,7 @@ import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { mcpCatalogueAtom, mcpClientsAtom, mcpGrantsAtom, mcpHistoryAtom, mcpSessionsAtom } from "../atoms/mcp.ts"
 import { ClientActions, SessionActions } from "../components/McpActions.tsx"
 import { McpClientSetup } from "../components/McpClientSetup.tsx"
-import { mcpList } from "../model/listings.ts"
+import { mcpActivityList, mcpCatalogueList, mcpClientList, mcpSessionList } from "../model/mcpListings.ts"
 
 /**
  * The MCP dashboard, or the consent screen when the URL carries an authorization request.
@@ -96,7 +95,7 @@ function Clients() {
         return (
           <Collection
             listing={{
-              ...mcpList,
+              ...mcpClientList,
               actions: (row) => {
                 const item = byId.get(String(row.id))
 
@@ -124,24 +123,24 @@ function Sessions() {
         }))
         const byId = new Map(rows.map((row) => [String(row.id), row]))
 
-        return (
-          <Collection
-            listing={{
-              ...mcpList,
-              key: "sessions",
-              empty: {
-                ...mcpList.empty,
-                title: "No MCP sessions yet",
-                guidance: "Sessions appear when a client connects."
-              },
-              actions: (row) => {
-                const item = byId.get(String(row.id))
+        // Without a session, the clients above already say what to do.
+        if (!rows.length) return null
 
-                return item && <SessionActions session={item} label={item.name + " session"} />
-              }
-            }}
-            rows={rows}
-          />
+        return (
+          <section aria-labelledby="mcp-sessions" className="pt-4">
+            <h2 id="mcp-sessions" className="px-3 text-[13px] font-medium text-ink @min-[720px]:px-[22px]">Sessions</h2>
+            <Collection
+              listing={{
+                ...mcpSessionList,
+                actions: (row) => {
+                  const item = byId.get(String(row.id))
+
+                  return item && <SessionActions session={item} label={item.name + " session"} />
+                }
+              }}
+              rows={rows}
+            />
+          </section>
         )
       }}
     </QueryState>
@@ -153,14 +152,7 @@ function Catalogue() {
     <QueryState atom={mcpCatalogueAtom} name="app catalog" pending={<CollectionSkeleton />}>
       {(items) => (
         <Collection
-          listing={{
-            ...catalogueList,
-            empty: {
-              ...mcpList.empty,
-              title: "No app actions to offer",
-              guidance: "Installed apps list the actions an MCP client may use here."
-            }
-          }}
+          listing={mcpCatalogueList}
           rows={items.map((item) => ({ ...item, id: item.name, section: item.kind + "s" }))}
         />
       )}
@@ -175,19 +167,13 @@ function Activity() {
     <QueryState atom={mcpHistoryAtom} name="MCP activity" pending={<CollectionSkeleton />}>
       {(history) => (
         <Collection
-          listing={{
-            ...activityList,
-            empty: { ...mcpList.empty, title: "No MCP activity yet", guidance: "Tool calls from clients appear here." }
-          }}
+          listing={mcpActivityList}
           rows={history.map((item) => ({ ...item, clientName: names.get(item.client) ?? item.client }))}
         />
       )}
     </QueryState>
   )
 }
-
-const catalogueList = { ...mcpList, key: "catalogue" }
-const activityList = { ...mcpList, key: "activity" }
 
 const sections = ["Connections", "App catalog", "Activity"] as const
 
@@ -207,28 +193,23 @@ function McpDashboard() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-3 px-3 pt-4 @min-[720px]:px-[22px]">
+      <div className="panel-surface mx-3 mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-panel px-4 py-3 shadow-card @min-[720px]:mx-[22px]">
         <div className="mr-auto grid min-w-0 gap-1">
-          <h2 className="flex items-center gap-2 font-medium">
-            <PlugIcon size={16} className="text-icon" />Connect with OAuth
-          </h2>
-          <code className="wrap-anywhere text-xs text-fg-muted">{url}</code>
+          <h2 className="text-xs text-fg-muted">Server URL</h2>
+          <code className="text-[13px] wrap-anywhere">{url}</code>
         </div>
         <CopyButton variant="primary" value={url} label="Copy server URL" />
       </div>
       {groups.length > 1 && (
-        <div role="group" aria-label="MCP records" className="flex flex-wrap gap-1 px-3 pt-4 @min-[720px]:px-[22px]">
-          {groups.map((label) => (
-            <Button
-              key={label}
-              size="sm"
-              aria-pressed={label === current}
-              variant={label === current ? "secondary" : "ghost"}
-              onClick={() => setSection(label)}
-            >
-              {label}
-            </Button>
-          ))}
+        <div className="flex px-3 pt-4 @min-[720px]:px-[22px]">
+          <SegmentedControl
+            size="sm"
+            aria-label="MCP records"
+            value={current}
+            onValueChange={(value) => setSection(groups.find((label) => label === value) ?? "Connections")}
+          >
+            {groups.map((label) => <SegmentedControlItem key={label} value={label}>{label}</SegmentedControlItem>)}
+          </SegmentedControl>
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto">

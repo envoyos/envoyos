@@ -1,93 +1,87 @@
 /**
- * One group's share of a usage total.
+ * How usage divides over apps, models or another group.
  * @stability unstable
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@envoyos/ui/table"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 
 import { AppLink } from "../../../components/RecordLinks.tsx"
-import type { Metric } from "./UsageChart.tsx"
+import { dimensionLabels } from "../model/spend.ts"
+import { type CostLine, type Dimension, groupUsage, type Metric, metrics } from "../model/usage.ts"
+import { ProviderName } from "./ProviderName.tsx"
+
+const shown = 6
 
 /**
- * The totals for one app, role, provider, model or agent.
+ * A card that ranks the values of `dimension`, each with its share as a bar. `control` replaces the title with a menu
+ * that changes the dimension.
  * @stability unstable
- * @category models
+ * @category components
  * @since 0.0.1
  */
-export type UsageShare =
-  & { readonly id: string; readonly title: string; readonly app?: string }
-  & Readonly<Record<Metric | "outstanding", number>>
-
-/**
- * Ranks each group's share of the selected metric as a bar list.
- * @internal
- */
-export function UsageBreakdown({ rows, group, metric, label }: {
-  rows: ReadonlyArray<UsageShare>
-  group: string
+export function UsageBreakdown({ rows, dimension, metric, nameOf, control }: {
+  rows: ReadonlyArray<CostLine>
+  dimension: Dimension
   metric: Metric
-  label: string
+  nameOf: (dimension: Dimension, id: string) => string
+  control?: ReactNode
 }) {
   const format = useFormat()
   const [expanded, setExpanded] = useState(false)
 
-  const total = rows.reduce((sum, row) => sum + row[metric], 0)
-  if (!rows.length) return null
-  return (
-    <div>
-      <Table aria-label={label + " by " + group.toLowerCase()} className="table-fixed text-left text-xs tabular-nums">
-        <TableHeader>
-          <TableRow>
-            <TableHead>{group}</TableHead>
-            <TableHead numeric className="w-16 px-0 @min-[520px]:w-2/5">Share</TableHead>
-            <TableHead numeric className="w-28 @min-[520px]:w-40">{label}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {(expanded ? rows : rows.slice(0, 8)).map((row) => {
-            const value = row[metric]
-            const share = total ? value / total : 0
+  const shares = groupUsage(rows, dimension, metric)
+  const total = shares.reduce((sum, share) => sum + share[metric], 0)
+  const title = metrics[metric] + " by " + dimensionLabels[dimension].toLowerCase()
+  const providers = new Map(rows.map((row) => [row.model, row.provider]))
 
-            return (
-              <TableRow key={row.id}>
-                <th
-                  scope="row"
-                  className="h-10 border-b border-divider px-4 text-[13px] font-medium wrap-anywhere"
-                >
-                  {row.app ? <AppLink app={row.app} /> : row.title}
-                </th>
-                <TableCell className="px-0">
-                  <div className="flex items-center justify-end gap-3 text-fg-muted">
-                    <div className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-field-2 @min-[520px]:block">
-                      <div className="h-full rounded-full bg-accent" style={{ width: share * 100 + "%" }} />
-                    </div>
-                    <span className="w-14 text-right">
-                      {total
-                        ? share > 0 && share < 0.001 ? "Under " + format.percent(0.001) : format.percent(share)
-                        : "—"}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell
-                  numeric
-                  className="whitespace-normal wrap-anywhere"
-                  title={metric === "cost" ? format.money(value, { exact: true }) : undefined}
-                >
-                  {metric === "cost" ? format.money(value) : format.number(value)}
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-      {rows.length > 8 && (
-        <Button size="sm" variant="ghost" className="m-2" onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Show fewer" : "Show all " + rows.length}
+  function name(id: string) {
+    if (dimension === "app" && id) return <AppLink app={id} />
+
+    const provider = dimension === "model" ? providers.get(id) : dimension === "provider" ? id : undefined
+
+    const label = nameOf(dimension, id)
+
+    return provider
+      ? <ProviderName provider={provider}>{label}</ProviderName>
+      : <span className="block truncate" title={label}>{label}</span>
+  }
+
+  return (
+    <section className="panel-surface min-w-0 rounded-xl bg-panel p-4 shadow-card">
+      <header className="mb-3 flex min-h-6 items-center justify-between gap-2">
+        <h2 className="text-[13px] font-medium text-ink">{control ? metrics[metric] : title}</h2>
+        {control}
+      </header>
+      <ul aria-label={title} className="grid gap-3 text-[13px]">
+        {(expanded ? shares : shares.slice(0, shown)).map((share) => {
+          const value = share[metric]
+          const part = total ? value / total : 0
+
+          return (
+            <li key={share.id} className="grid gap-1.5">
+              <div className="flex h-5 min-w-0 items-center justify-between gap-4">
+                <span className="flex min-w-0 font-medium">{name(share.id)}</span>
+                <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+                  <span className="text-xs text-fg-muted">{format.percent(Math.round(part * 100) / 100)}</span>
+                  <span title={metric === "cost" ? format.money(value, { exact: true }) : undefined}>
+                    {metric === "cost" ? format.money(value) : format.number(value)}
+                  </span>
+                </span>
+              </div>
+              <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-field-2">
+                <div className="h-full rounded-full bg-accent" style={{ width: part * 100 + "%" }} />
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {shares.length > shown && (
+        <Button size="sm" variant="ghost" className="mt-2 -ml-2" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show fewer" : "Show all " + shares.length}
         </Button>
       )}
-    </div>
+    </section>
   )
 }

@@ -89,7 +89,7 @@ const grantsOf = (cast: Cast, app: string) =>
 const definitionOf = (cast: Cast, agent: CastAgent, index: number): typeof Definition.Type => ({
   name: index === 0 ? "research" : index === 1 ? "curator" : "assistant-" + index,
   instructions: index === 0 ? "Summarize recent activity" : "Help with " + agent.app,
-  profile: index === 0 ? "tide-draft" : "tide-small",
+  profile: index === 0 ? "smart" : "fast",
   privacy: "internal",
   skills: index === 0 ? ["summarize"] : [],
   grants: grantsOf(cast, agent.app),
@@ -123,15 +123,13 @@ export const makeRun = (
   created: number,
   now: number
 ): AgentRun => {
-  const finished = status === "completed" || status === "failed" || status === "cancelled" ||
-    status === "timed_out"
   const operation = agent.definition?.grants[0]?.operation ?? null
   const steps = [
-    { kind: "start", operation: null, offset: 0 },
-    { kind: "tool_call", operation, offset: 20_000 },
-    { kind: "generation", operation: "Summarize results", offset: 40_000 },
-    ...status === "waiting_approval" ? [{ kind: "approval", operation, offset: 50_000 }] : [],
-    ...finished ? [{ kind: status === "completed" ? "answer" : status, operation: null, offset: 60_000 }] : []
+    { kind: "model", operation, offset: 10_000 },
+    { kind: "tool", operation, offset: 20_000 },
+    ...status === "waiting_approval" ? [{ kind: "approval", operation, offset: 40_000 }] : [],
+    ...status === "completed" ? [{ kind: "model", operation: null, offset: 60_000 }] : [],
+    ...status === "failed" ? [{ kind: "failure", operation: null, offset: 60_000 }] : []
   ].filter((step) => created + step.offset <= now)
   const budget = agent.definition?.maxCost ?? 100000
 
@@ -142,11 +140,11 @@ export const makeRun = (
     revision: agent.revision,
     parent: null,
     status,
-    turn: steps.length,
-    calls: steps.filter((step) => step.kind === "tool_call").length,
-    cost: status === "queued" ? 0 : Math.round(budget * (status === "failed" ? 1 : 0.13 * steps.length)),
+    turn: steps.filter((step) => step.kind === "model").length,
+    calls: steps.filter((step) => step.kind === "tool").length,
+    cost: status === "queued" ? 0 : Math.round(budget * (status === "failed" ? 1 : 0.17 * steps.length)),
     budget,
-    reason: status === "failed" ? "Budget" : status === "cancelled" ? "Cancelled by the owner" : null,
+    reason: status === "failed" ? "Limited" : status === "cancelled" ? "Cancelled" : null,
     receipt: null,
     call: null,
     created,

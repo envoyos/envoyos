@@ -90,6 +90,21 @@ export function modelChoices(app: Application, profiles: ReadonlyArray<typeof Pr
 }
 
 /**
+ * A model an agent may use, by the name its definition stores.
+ * @internal
+ */
+export type ModelChoice = ReturnType<typeof modelChoices>[number]
+
+/**
+ * The privacy level an agent keeps or gets when it takes this model: `current` when the model allows it, then
+ * `internal`, then the first one it allows.
+ * @internal
+ */
+export function defaultPrivacy({ privacy }: ModelChoice, current?: string) {
+  return privacy.find((level) => level === current) ?? privacy.find((level) => level === "internal") ?? privacy[0] ?? ""
+}
+
+/**
  * The tool grants an agent of `app` may pin: every operation of the app's active bindings. Grants that fail to decode are left out.
  * @internal
  */

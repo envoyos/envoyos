@@ -8,9 +8,10 @@ import { useParams } from "@tanstack/react-router"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { InspectorSkeleton, ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
 import type { Page } from "../../shell/model/pages.ts"
+import { ModelsSkeleton } from "./ModelsSkeleton.tsx"
 
 // Pages with an add button above the list.
-const headed = new Set<Page>(["agents", "mcp", "providers"])
+const headed = new Set<Page>(["mcp"])
 
 /**
  * The list or detail skeleton, whichever the URL opens.
@@ -23,6 +24,7 @@ export function IntelligenceSkeleton() {
   const { view } = useScreen()
 
   if (runId) return <InspectorSkeleton fullPage />
+  if (view.page === "models") return <ModelsSkeleton />
 
   return <ListSkeleton heading={headed.has(view.page)} />
 }

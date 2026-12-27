@@ -66,7 +66,7 @@ const catalog: ReadonlyArray<typeof CatalogEntry.Type> = [
 ]
 
 const draftProfile = (connection: string): typeof Profile.Type => ({
-  name: "tide-draft",
+  name: "smart",
   model: "claude-sonnet-5-5",
   provider: "anthropic",
   enabled: true,
@@ -85,7 +85,7 @@ const draftProfile = (connection: string): typeof Profile.Type => ({
 })
 
 const smallProfile = (connection: string): typeof Profile.Type => ({
-  name: "tide-small",
+  name: "fast",
   model: "claude-haiku-5-5",
   provider: "anthropic",
   enabled: true,
@@ -232,7 +232,7 @@ const evaluationsOf = (cast: Cast, now: number): ReadonlyArray<typeof Evaluation
       app: "tide",
       report: [
         {
-          profile: "tide-draft",
+          profile: "smart",
           name: "Draft a reply",
           duration: 1840,
           success: true,
@@ -245,7 +245,7 @@ const evaluationsOf = (cast: Cast, now: number): ReadonlyArray<typeof Evaluation
           cost: 2282,
           tools: []
         },
-        { profile: "tide-small", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }
+        { profile: "fast", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }
       ]
     }]
     : []

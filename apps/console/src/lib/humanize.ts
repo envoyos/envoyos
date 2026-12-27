@@ -52,6 +52,7 @@ export const operationNames = new Map([
   ["journal.entry.created", "Entry created"],
   ["storage.object.created", "File added"],
   ["google.gmail.messages.list", "List Gmail messages"],
+  ["google.gmail.messages.get", "Read a Gmail message"],
   ["google.gmail.messages.send", "Send a Gmail message"],
   ["google.gmail.drafts.create", "Create a Gmail draft"],
   ["github.issues.list", "List GitHub issues"],

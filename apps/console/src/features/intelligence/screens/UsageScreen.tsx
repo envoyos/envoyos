@@ -1,131 +1,66 @@
 /**
- * AI usage over a date range: daily totals, their breakdown, the server's request summary and recent requests.
+ * What AI costs: this month, day by day, and for each app and model.
  * @stability unstable
  * @since 0.0.1
  */
-import type { RequestRecord } from "@envoyos/protocol/AIBudgets"
+import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
 import { useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
-import { plainOptions, ViewMenu } from "@envoyos/ui/filter-menu"
-import { useFormat } from "@envoyos/ui/format-provider"
-import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Disclosure } from "@envoyos/ui/collapsible"
+import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { IllustrationAnalytics } from "@envoyos/ui/illustrations/workspace"
+import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { useRouter, useRouterState } from "@tanstack/react-router"
-import { useState } from "react"
+import { AsyncResult } from "effect/reactivity"
+import { use, useState } from "react"
 
-import { Collection } from "../../../components/Collection.tsx"
-import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
+import { EmptyState } from "../../../components/EmptyState.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
-import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { serviceApp } from "../../platform/model/serviceApp.ts"
-import {
-  costsAtom,
-  rangeStart,
-  requestLimit,
-  requestsAtom,
-  type UsageRange,
-  usageSummaryAtom,
-  utcDayAtom
-} from "../atoms/usage.ts"
+import { agentsAtom } from "../atoms/agents.ts"
+import { costsAtom, rangeStart, requestsAtom, usageFrom, utcDayAtom } from "../atoms/usage.ts"
 import { ChargeReview } from "../components/ChargeReview.tsx"
-import { UsageBreakdown, type UsageShare } from "../components/UsageBreakdown.tsx"
-import { type CostLine, type Metric, UsageChart } from "../components/UsageChart.tsx"
+import { MonthSpend } from "../components/MonthSpend.tsx"
+import { RecentRequests } from "../components/RecentRequests.tsx"
+import { UsageBreakdown } from "../components/UsageBreakdown.tsx"
+import { UsageChart, type UsageView } from "../components/UsageChart.tsx"
+import { UsageDetails } from "../components/UsageDetails.tsx"
 import { UsageFilters } from "../components/UsageFilters.tsx"
 import { UsageSkeleton } from "../components/UsageSkeleton.tsx"
-import { requestList, usageList } from "../model/listings.ts"
 import { dimensionLabels, dimensions, usageLabel } from "../model/spend.ts"
+import { type Dimension, matchesUsage, type UsageFilter } from "../model/usage.ts"
 
-type Filters = { readonly [Key in typeof dimensions[number]]?: string | null | undefined }
-
-type Decorate = <Row extends { readonly app?: string }>(row: Row) => Row | Row & { readonly title: string | undefined }
-
-const counted = ["tokens", "input", "output", "cached", "requests", "cost", "outstanding"] as const
-
-const matches = (filters: Filters) => (row: { readonly [Key in typeof dimensions[number]]: string | null }) =>
-  dimensions.every((key) => !filters[key] || row[key] === filters[key])
-
-function breakdown(rows: ReadonlyArray<CostLine>, group: string, metric: Metric): Array<UsageShare> {
-  const key = dimensions.find((dimension) => dimensionLabels[dimension] === group) ?? "app"
-  const totals = new Map<string, Record<typeof counted[number], number>>()
-
-  for (const row of rows) {
-    const name = row[key] ?? "Unassigned"
-    const item = totals.get(name) ?? { tokens: 0, input: 0, output: 0, cached: 0, requests: 0, cost: 0, outstanding: 0 }
-    for (const field of counted) item[field] += row[field]
-    totals.set(name, item)
-  }
-
-  return [...totals].sort(([, left], [, right]) => right[metric] - left[metric]).map(([title, counts]) => ({
-    title: usageLabel(key, title),
-    id: title,
-    ...(key === "app" ? { app: title } : {}),
-    ...counts
-  }))
-}
-
-function requestRow(request: typeof RequestRecord.Type) {
-  return {
-    ...request,
-    title: request.app,
-    ...(request.finished !== null && request.state !== "reconciled" &&
-      { durationMs: request.finished - request.started }),
-    ...(request.cost === null && { outstanding: request.reserved }),
-    tokens: (request.input ?? 0) + (request.output ?? 0)
-  }
-}
-
-function Performance({ days }: { days: UsageRange }) {
-  const format = useFormat()
-  const today = useAtomValue(utcDayAtom)
-
-  return (
-    <QueryState
-      atom={usageSummaryAtom(rangeStart(days, today))}
-      name="request summary"
-      pending={<SkeletonBox height={60} />}
-    >
-      {(summary) => (
-        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-fg-muted [&_dd]:text-right [&_dd]:tabular-nums [&_dd]:text-fg">
-          <dt>Requests</dt>
-          <dd>{format.number(summary.requests)}</dd>
-          <dt>Failure rate</dt>
-          <dd>{summary.failureRate === null ? "—" : format.percent(summary.failureRate)}</dd>
-          <dt>P95 latency</dt>
-          <dd>{summary.p95 === null ? "—" : format.duration(summary.p95)}</dd>
-        </dl>
-      )}
-    </QueryState>
-  )
-}
+// The second list groups by anything but the app, which has its own list.
+const groups = dimensions.filter((key) => key !== "app").map((key) => ({
+  value: key,
+  label: "By " + dimensionLabels[key].toLowerCase()
+}))
 
 /**
- * Filter the chart and table together, with recent requests kept separate from daily totals. The daily totals, the
- * request summary and the request list load on their own, so each section shows its own state.
+ * Lead with the month's spend, then the days, the apps and the models. One set of filters narrows all of them.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function UsageScreen() {
   const screen = useScreen()
-  const { applications: apps } = useInstalledApps()
-
-  const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
-  const names = new Map(applications.map(({ id, name }) => [id, name]))
-  const slug = new Map(applications.map(({ id, slug }) => [id, slug]))
-
-  const [days, setDays] = useState<UsageRange>(30)
-  const today = useAtomValue(utcDayAtom)
-  const [group, setGroup] = useState("Application")
-  const [recent, setRecent] = useState(false)
-
   const router = useRouter()
   const current = useRouterState({ select: (state) => state.location.href })
+  const identities = use(AppIdentities)
+  const agents = useAtomValue(agentsAtom)
+  const today = useAtomValue(utcDayAtom)
+
+  const [view, setView] = useState<UsageView>({ metric: "cost", split: undefined, days: 30 })
+  const [group, setGroup] = useState<Dimension>("model")
+  const [listing, setListing] = useState("overview")
 
   const params = new URL(current, location.origin).searchParams
-  const filters: Filters = Object.fromEntries(dimensions.map((key) => [
-    key,
-    key === "app" ? screen.view.app : params.get(key)
-  ]))
+  // A link can name the app by its slug, and usage names it by its ID.
+  const app = screen.view.app
+  const appId = [...identities].find(([id, item]) => item.slug === app && id !== app)?.[0] ?? app
+  const filters: UsageFilter = Object.fromEntries(
+    dimensions.map((key) => [key, key === "app" ? appId : params.get(key)])
+  )
+  const filtered = Object.values(filters).some(Boolean)
 
   function changeFilter(key: string, value: string) {
     const url = new URL(current, location.origin)
@@ -136,121 +71,87 @@ export function UsageScreen() {
     router.history.push(url.pathname + url.search)
   }
 
-  // Rows name their app by ID until the app list loads, then by its slug and name.
-  const decorate: Decorate = (row) => {
-    const app = row.app && slug.get(row.app)
+  // Rows name apps and agents by ID. Their names load separately.
+  const agentNames = new Map(
+    AsyncResult.isSuccess(agents) ? agents.value.map((agent) => [String(agent.id), agent.name]) : []
+  )
+  function nameOf(dimension: Dimension, id: string) {
+    if (!id) return "No " + dimensionLabels[dimension].toLowerCase()
+    if (dimension === "app") return identities.get(id)?.name ?? appName(id)
+    if (dimension === "agent") return agentNames.get(id) ?? id
 
-    return row.app && app && app !== row.app ? { ...row, title: names.get(row.app), app } : row
+    return usageLabel(dimension, id)
   }
 
   return (
-    <div className="grid w-full min-w-0 gap-5 p-3 pb-16 @min-[720px]:p-[22px]">
-      <QueryState atom={costsAtom(rangeStart(days, today))} name="usage" pending={<UsageSkeleton />}>
-        {(costs) => {
-          const lines = costs.map((row) => ({ ...row, tokens: row.input + row.output }))
-          const rows = lines.filter(matches(filters))
+    <QueryState atom={costsAtom(usageFrom(view.days, today))} name="usage" pending={<UsageSkeleton />}>
+      {(costs) => {
+        const lines = costs.map((row) => ({ ...row, tokens: row.input + row.output }))
+        const matching = lines.filter(matchesUsage(filters))
+        const rows = matching.filter((row) => row.day >= rangeStart(view.days, today))
 
+        if (!lines.length && !filtered) {
           return (
-            <UsageChart
-              rows={rows}
-              days={days}
-              changeDays={setDays}
-              names={names}
-              dimension={dimensions.find((key) => dimensionLabels[key] === group) ?? "app"}
-              performance={<Performance days={days} />}
-              filtered={Object.values(filters).some(Boolean)}
-              filters={(lines.length > 0 || Object.values(filters).some(Boolean)) && (
-                <UsageFilters filters={filters} rows={lines} names={names} change={changeFilter} />
-              )}
-            >
-              {({ metric, label, details }) => (
-                <div className="grid min-w-0 gap-2">
-                  <div className="flex flex-wrap items-center gap-1 text-xs">
-                    <Button
-                      size="sm"
-                      aria-pressed={!recent}
-                      variant={recent ? "ghost" : "secondary"}
-                      onClick={() => setRecent(false)}
-                    >
-                      Breakdown
-                    </Button>
-                    <Button
-                      size="sm"
-                      aria-pressed={recent}
-                      variant={recent ? "secondary" : "ghost"}
-                      onClick={() => setRecent(true)}
-                    >
-                      Recent requests
-                    </Button>
-                    {!recent && (
-                      <div className="ml-auto flex items-center gap-2 text-fg-muted">
-                        <span className="hidden @min-[520px]:inline">Group by</span>
-                        <ViewMenu
-                          raised
-                          label="Group by"
-                          value={group}
-                          options={plainOptions(Object.values(dimensionLabels))}
-                          onValueChange={setGroup}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  {recent
-                    ? <RecentRequests days={days} filters={filters} decorate={decorate} />
-                    : details
-                    ? (
-                      <div className="-mx-3 @min-[720px]:-mx-[22px]">
-                        <Collection
-                          key={group}
-                          listing={usageList}
-                          rows={breakdown(rows, group, metric).map(decorate)}
-                        />
-                      </div>
-                    )
-                    : (
-                      <UsageBreakdown
-                        key={group}
-                        rows={breakdown(rows, group, metric)}
-                        metric={metric}
-                        label={label}
-                        group={group}
-                      />
-                    )}
-                </div>
-              )}
-            </UsageChart>
+            <EmptyState
+              illustration={<IllustrationAnalytics />}
+              title="No AI spend yet"
+              body="Costs show up here after an app first uses AI."
+              action={{ label: "Add a provider", href: screen.href("providers") }}
+            />
           )
-        }}
-      </QueryState>
-      <QueryState atom={requestsAtom} name="requests" pending={null}>
-        {(requests) => <ChargeReview requests={requests} />}
-      </QueryState>
-    </div>
-  )
-}
-
-function RecentRequests({ days, filters, decorate }: {
-  days: UsageRange
-  filters: Filters
-  decorate: Decorate
-}) {
-  return (
-    <QueryState atom={requestsAtom} name="recent requests" pending={<CollectionSkeleton />}>
-      {(requests) => {
-        const start = rangeStart(days)
-        const rows = requests.filter((row) => row.started >= start).filter(matches(filters))
+        }
 
         return (
-          <>
-            {requests.length >= requestLimit && (
-              <p className="text-xs text-fg-muted">
-                Showing the newest {requestLimit} requests. The totals above count every request in the range.
-              </p>
-            )}
-            <div className="-mx-3 @min-[720px]:-mx-[22px]">
-              <Collection key="recent" listing={requestList} rows={rows.map(requestRow).map(decorate)} />
+          <div className="grid w-full min-w-0 gap-3 px-3 pt-3 pb-16 @min-[720px]:px-[22px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                size="sm"
+                className="mr-auto"
+                aria-label="View"
+                value={listing}
+                onValueChange={(value) => setListing(String(value))}
+              >
+                <SegmentedControlItem value="overview">Overview</SegmentedControlItem>
+                <SegmentedControlItem value="requests">Requests</SegmentedControlItem>
+              </SegmentedControl>
+              <UsageFilters filters={filters} rows={lines} nameOf={nameOf} change={changeFilter} />
             </div>
-          </>
+            {listing === "requests" ? <RecentRequests filters={filters} nameOf={nameOf} /> : (
+              <>
+                <MonthSpend rows={matching} filters={filters} />
+                <QueryState atom={requestsAtom} name="requests" pending={null}>
+                  {(requests) => <ChargeReview requests={requests} />}
+                </QueryState>
+                <UsageChart rows={rows} view={view} change={setView} nameOf={nameOf} />
+                {rows.length > 0 && (
+                  <>
+                    <div className="grid min-w-0 gap-3 @min-[720px]:grid-cols-2">
+                      <UsageBreakdown rows={rows} dimension="app" metric={view.metric} nameOf={nameOf} />
+                      <UsageBreakdown
+                        key={group}
+                        rows={rows}
+                        dimension={group}
+                        metric={view.metric}
+                        nameOf={nameOf}
+                        control={
+                          <ViewMenu
+                            raised
+                            label="Group"
+                            value={group}
+                            options={groups}
+                            onValueChange={(value) => setGroup(dimensions.find((key) => key === value) ?? "model")}
+                          />
+                        }
+                      />
+                    </div>
+                    <Disclosure label="More details" className="mt-2">
+                      <UsageDetails rows={rows} days={view.days} dimension={group} nameOf={nameOf} />
+                    </Disclosure>
+                  </>
+                )}
+              </>
+            )}
+          </div>
         )
       }}
     </QueryState>

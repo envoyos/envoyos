@@ -16,14 +16,13 @@ const issues = (schema: Schema.Codec<unknown, any>, input: unknown) => {
   return result.issues.map((issue) => [issue.path?.join("."), issue.message])
 }
 
-it("a new provider needs a name and a key, each reported on its field", () => {
-  assert.deepStrictEqual(issues(addProviderForm, { provider: "openai", name: " ", key: "" }), [
-    ["name", "Enter a connection name."],
-    ["key", "Paste an API key."]
-  ])
+it("a new provider needs only a key, and a second one of the same provider gets a free name", () => {
+  const form = addProviderForm(["OpenAI"])
+  assert.deepStrictEqual(issues(form, { provider: "openai", name: " ", key: "" }), [["key", "Paste an API key."]])
 
-  const connection = Schema.decodeSync(addProviderForm)({ provider: "openai", name: " Research ", key: " sk-1 " })
+  const connection = Schema.decodeSync(form)({ provider: "openai", name: " Research ", key: " sk-1 " })
   assert.strictEqual(connection.name, "Research")
+  assert.strictEqual(Schema.decodeSync(form)({ provider: "openai", name: "", key: "sk-1" }).name, "OpenAI 2")
   assert.strictEqual(Redacted.value(connection.key), "sk-1")
 })
 
@@ -45,16 +44,16 @@ const model = Schema.decodeUnknownSync(Profile)({
 it("a model test rejects an empty prompt and caps a paid test at the entered ceiling", () => {
   const form = modelTestForm({ app: "tide", role: "drafting", model, mode: "text", key: "retry-key" })
 
-  assert.deepStrictEqual(issues(form, { prompt: "  ", amount: "0.50", consent: true }), [
+  assert.deepStrictEqual(issues(form, { prompt: "  ", amount: "0.50" }), [
     ["prompt", "Enter a prompt to send."]
   ])
 
-  const request = Schema.decodeSync(form)({ prompt: " Reply with OK. ", amount: "0.50", consent: true })
+  const request = Schema.decodeSync(form)({ prompt: " Reply with OK. ", amount: "0.50" })
   assert.strictEqual(request.maxCost, 500_000)
   assert.strictEqual(request.pinnedProfile, "tide-small")
   assert.strictEqual(request.cases[0]?.input.prompt, "Reply with OK.")
   assert.strictEqual(
-    Schema.decodeSync(form)({ prompt: "Again", amount: "0.50", consent: true }).cases[0]?.input.key,
+    Schema.decodeSync(form)({ prompt: "Again", amount: "0.50" }).cases[0]?.input.key,
     "retry-key"
   )
 })

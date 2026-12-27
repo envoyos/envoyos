@@ -48,6 +48,6 @@ it("puts each problem on the field that caused it", () => {
     ["notifyAt", "Enter a percentage from 1 to 100, or leave it empty."]
   ])
   assert.deepStrictEqual(issues(duplicate, values), [
-    ["period", "A budget already exists for this scope and period. Edit it from the table."]
+    ["period", "There is already a budget for this. Change that one instead."]
   ])
 })

@@ -181,7 +181,7 @@ const entries: ReadonlyArray<Store.Entry> = [
     definition: {
       name: "describer",
       instructions: "Describe new photos",
-      profile: "tide-small",
+      profile: "fast",
       privacy: "internal",
       skills: [],
       grants: [],
@@ -229,7 +229,7 @@ const entries: ReadonlyArray<Store.Entry> = [
     streaming: true
   }),
   intelligence.enableModel("research", true),
-  intelligence.assignRole({ app: "photos", role: "classification", previous: null, profile: "tide-small" }),
+  intelligence.assignRole({ app: "photos", role: "classification", previous: null, profile: "fast" }),
   spend.setBudget(previewId("budget", 1000), { period: "day", limit: 1_000_000 }),
   spend.breachBudget(previewId("budget", 2)),
   spend.removeBudget(previewId("budget", 1000)),
@@ -238,7 +238,7 @@ const entries: ReadonlyArray<Store.Entry> = [
     id: previewId("aiRequest", 9500),
     created: now,
     app: "tide",
-    report: [{ profile: "tide-small", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }]
+    report: [{ profile: "fast", name: "Draft a reply", duration: 640, success: false, reason: "Too short" }]
   }),
   intelligence.publishInstruction({
     kind: "skill",

@@ -1,5 +1,5 @@
 /**
- * Cancel an agent run that has not finished.
+ * Stop an agent run that has not finished.
  * @stability unstable
  * @since 0.0.1
  */
@@ -33,8 +33,8 @@ function StopConfirm({ run, close }: { run: Run; close: () => void }) {
 
   return (
     <Confirm
-      title="Cancel agent run?"
-      action="Cancel run"
+      title="Stop this run?"
+      action="Stop run"
       danger
       pending={stop.pending}
       failure={stop.message()}
@@ -43,7 +43,7 @@ function StopConfirm({ run, close }: { run: Run; close: () => void }) {
         void stop.submit().then((exit) => {
           if (Exit.isFailure(exit)) return
 
-          notify("Cancellation requested")
+          notify("Stopping the run")
           close()
         })}
     >
@@ -66,7 +66,7 @@ export function RunActions({ run, label }: { run: Run; label: string }) {
   return (
     <>
       <RowMenu label={label}>
-        <DropdownMenuItem onSelect={() => setOpen(true)}>Cancel run</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setOpen(true)}>Stop run</DropdownMenuItem>
       </RowMenu>
       {open && <StopConfirm run={run} close={() => setOpen(false)} />}
     </>
@@ -74,7 +74,7 @@ export function RunActions({ run, label }: { run: Run; label: string }) {
 }
 
 /**
- * The cancel button on the run page.
+ * The stop button on the run page.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -86,7 +86,7 @@ export function StopRun({ run }: { run: Run }) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Cancel run</Button>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Stop run</Button>
       {open && <StopConfirm run={run} close={() => setOpen(false)} />}
     </>
   )

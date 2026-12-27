@@ -1,29 +1,55 @@
 /**
- * Model access and token limits.
+ * The owner's models: a smart one, a fast one and every other.
  * @stability unstable
  * @since 0.0.1
  */
+import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { useFormat } from "@envoyos/ui/format-provider"
+import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
+import { AsyncResult } from "effect/reactivity"
+import { use } from "react"
+
 import { Collection } from "../../../components/Collection.tsx"
-import { CollectionSkeleton } from "../../../components/CollectionSkeleton.tsx"
-import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
+import { EmptyState } from "../../../components/EmptyState.tsx"
+import { PageColumn } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { catalogAtom } from "../atoms/catalog.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
+import { providersAtom } from "../atoms/providers.ts"
+import { DefaultModels } from "../components/DefaultModels.tsx"
 import { ModelSetup } from "../components/ModelSetup.tsx"
-import { profileList } from "../model/listings.ts"
+import { ModelsSkeleton } from "../components/ModelsSkeleton.tsx"
+import { modelListOrder } from "../model/defaultModels.ts"
+import { profileList } from "../model/modelListings.tsx"
+import { priceLabel, profilePrice } from "../model/modelPrice.ts"
 
 /**
- * List model profiles with whether their rates are current.
+ * Choose the default models, then list every model with its price and the apps that use it.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ModelsScreen() {
+  const format = useFormat()
+  const identities = use(AppIdentities)
+  const { href } = useScreen()
+  const catalog = useAtomValue(catalogAtom)
+  const providers = useAtomValue(providersAtom)
+  const entries = AsyncResult.isSuccess(catalog) ? catalog.value : []
+
   return (
-    <QueryState atom={profilesAtom} name="model profiles" pending={<CollectionSkeleton />}>
+    <QueryState atom={profilesAtom} name="models" pending={<ModelsSkeleton />}>
       {(profiles) => {
         const now = Date.now()
-        const rows = profiles.map((profile) => ({
+        const rows = [...profiles].sort(modelListOrder).map((profile) => ({
           ...profile,
+          price: priceLabel(profile.provider, profilePrice(profile, entries), format),
+          usedBy: [...new Set(profile.roles?.map(({ app }) => app))].map((app) => ({
+            app,
+            name: identities.get(app)?.name ?? appName(app)
+          })),
           rates: profile.provider === "ollama"
             ? "Local"
             : !profile.pricing
@@ -32,24 +58,31 @@ export function ModelsScreen() {
             ? "Expired"
             : "Available"
         }))
+        if (!profiles.length && AsyncResult.isSuccess(providers) && !providers.value.length) {
+          return (
+            <EmptyState
+              illustration={<IllustrationCompute />}
+              title="Add a provider first"
+              body="Then choose which of its models is smart and which is fast."
+              action={{ label: "Add a provider", href: href("providers") }}
+            />
+          )
+        }
+
         const byName = new Map(profiles.map((profile) => [profile.name, profile]))
 
         return (
           <>
-            <PageColumn kind="list">
-              <PageHeader actions={<ModelSetup />} />
+            <PageColumn kind="list" className="pb-3">
+              <DefaultModels profiles={profiles} />
             </PageColumn>
-            <Collection
-              listing={{
-                ...profileList,
-                actions: (row) => {
-                  const profile = byName.get(String(row.name))
-
-                  return profile && <ModelSetup profile={profile} />
-                }
-              }}
-              rows={rows}
-            />
+            {rows.length > 0 && (
+              <Collection
+                toolbar={<ModelSetup />}
+                listing={{ ...profileList, actions: (row) => <ModelSetup profile={byName.get(row.name)} /> }}
+                rows={rows}
+              />
+            )}
           </>
         )
       }}

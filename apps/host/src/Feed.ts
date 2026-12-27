@@ -83,7 +83,11 @@ const read = Effect.fnUntraced(function*(url: string, limit: number) {
 // request sees the redirect and checks its destination.
 const fetchAsset = Effect.fnUntraced(function*(url: string, limit: number, asset = false) {
   const response = yield* HttpClient.get(url, {
-    headers: { Accept: asset ? "application/octet-stream" : "application/vnd.github+json" }
+    headers: {
+      Accept: asset ? "application/octet-stream" : "application/vnd.github+json",
+      // GitHub's API answers 403 to a request without one, and the client adds none.
+      "User-Agent": "envoyos"
+    }
   }).pipe(within(url, "Release service unavailable."))
   if (asset && response.status === 302) {
     const next = URL.parse(response.headers.location ?? "")

@@ -48,6 +48,11 @@ const setup = Effect.gen(function*() {
             return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("", { status: 503 })))
           }
 
+          // As GitHub's API does.
+          if (!request.headers["user-agent"]) {
+            return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("", { status: 403 })))
+          }
+
           const versions = Object.keys(releases)
           const asset = url.pathname.match(/\/assets\/(\d+)$/)?.[1]
           const body = asset === undefined

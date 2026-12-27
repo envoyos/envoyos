@@ -1,5 +1,5 @@
 /**
- * Owner access: verify again, then change the password, add a passkey or replace the recovery codes.
+ * Owner access: change the password, add a passkey or replace the recovery codes.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,17 +7,18 @@
 import type { Enrollment } from "@envoyos/protocol/Identity"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Fingerprint, KeyRound, PlusIcon } from "@envoyos/ui/icons"
+import { Fingerprint, KeyRound, LockIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
-import { lazy, Suspense } from "react"
+import { type Exit, Schema } from "effect"
+import { lazy, Suspense, useState } from "react"
 
 import { codesAtom, passkeyAtom, passwordAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
 import { ChangeForm } from "../model/changeForm.ts"
-import { passwordRefused, verificationFailed } from "../model/failureCopy.ts"
-import { PasswordForm } from "./PasswordForm.tsx"
+import { needsVerification, verificationFailed } from "../model/failureCopy.ts"
 import { newPasswordInput, repeatInput, submitForm, TextField, usernameInput } from "./TextField.tsx"
+import { VerifyIdentity } from "./VerifyIdentity.tsx"
 
 // Only a signed-in owner replaces codes, so the dialog stays off the sign-in path.
 const ReplaceRecoveryCodes = lazy(() =>
@@ -25,7 +26,8 @@ const ReplaceRecoveryCodes = lazy(() =>
 )
 
 /**
- * The owner access panel's content. A change needs a recent verification, which the server checks.
+ * The owner access panel's content. The server wants a recent verification for every change. When it refuses one, the
+ * panel asks the owner to confirm who they are and then runs that change again.
  *
  * @stability unstable
  * @category components
@@ -36,89 +38,122 @@ export function ManageAccessPanel({ onVerified, onChanged, onCodes }: {
   readonly onChanged: (result: typeof Enrollment.Type, text: string) => void
   readonly onCodes: (codes: ReadonlyArray<string>) => void
 }) {
-  const { busy, run, passkeys } = useCeremonyContext()
+  const { busy, run, passkeys, setStatus } = useCeremonyContext()
   const password = useAtomSet(passwordAtom, { mode: "promiseExit" })
   const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
   const replaceCodes = useAtomSet(codesAtom, { mode: "promiseExit" })
-  const change = useForm({
+  const [changing, setChanging] = useState(false)
+  // The change the server refused, kept to run again once the owner confirms who they are.
+  const [refused, setRefused] = useState<{ readonly again: () => void }>()
+  const form = useForm({
     defaultValues: { username: "", password: "", repeat: "" },
     validators: { onChange: Schema.toStandardSchemaV1(ChangeForm) },
     onSubmit: ({ value }) =>
-      run(
+      change(
         () => password({ mode: "change", username: value.username.trim(), password: value.password }),
-        "Verify your identity again before saving new sign-in details.",
+        "Couldn’t save your new sign-in. Check the username and password and try again.",
         (result) => {
-          change.reset()
+          form.reset()
+          setChanging(false)
           onChanged(result, "Sign-in updated. Other owner sessions ended.")
         }
       )
   })
 
-  return (
-    <>
-      <section className="access-group" aria-labelledby="verify-heading">
-        <h3 id="verify-heading">Confirm it’s you</h3>
-        <p>Verify your identity before changing your sign-in details.</p>
-        <PasswordForm
+  function change<A, E>(
+    start: () => Promise<Exit.Exit<A, E>>,
+    fallback: string,
+    onSuccess: (value: A) => void
+  ) {
+    run(start, fallback, onSuccess, (cause) => {
+      if (!needsVerification(cause)) return
+
+      setStatus({ text: "" })
+      setRefused({ again: () => change(start, fallback, onSuccess) })
+    })
+  }
+
+  if (refused) {
+    return (
+      <section aria-labelledby="verify-heading">
+        <h3 id="verify-heading" className="text-[13px] font-medium text-ink">Confirm it’s you</h3>
+        <VerifyIdentity
+          id="verify-owner"
           action="verify-owner"
-          label="Verify with password"
+          verb="Confirm"
           expect="owner"
-          primary
-          fallback={passwordRefused}
-          onSignedIn={onVerified}
+          onVerified={(result) => {
+            setRefused(undefined)
+            onVerified(result)
+            refused.again()
+          }}
         />
-        {passkeys && (
-          <Button
-            variant="secondary"
-            id="verify-owner"
-            data-mode="login"
-            disabled={busy}
-            onClick={() => run(() => passkey({ mode: "login", expect: "owner" }), verificationFailed, onVerified)}
-          >
-            <Fingerprint />Verify with passkey
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setRefused(undefined)
+            setStatus({ text: "" })
+          }}
+        >
+          Cancel
+        </Button>
       </section>
-      <section className="access-group" aria-labelledby="sign-in-heading">
-        <h3 id="sign-in-heading">Sign-in details</h3>
+    )
+  }
+
+  return (
+    <SettingsList className="text-left">
+      <SettingsRow icon={<LockIcon />} title="Password" hint="Username and password.">
+        <Button
+          size="sm"
+          variant="secondary"
+          aria-expanded={changing}
+          onClick={() => setChanging(!changing)}
+        >
+          {changing ? "Cancel" : "Change"}
+        </Button>
+      </SettingsRow>
+      {changing && (
         <form
           noValidate
-          className="grid gap-2.5 text-left"
+          className="grid gap-3 p-4 text-left"
           data-password="change"
-          onSubmit={(event) => submitForm(event, () => change.handleSubmit())}
+          onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
         >
-          <p>Save a new username and password to sign out other owner sessions.</p>
-          <change.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</change.Field>
-          <change.Field name="password">{(field) => <TextField field={field} {...newPasswordInput} />}</change.Field>
-          <change.Field name="repeat">{(field) => <TextField field={field} {...repeatInput} />}</change.Field>
+          <form.Field name="username">{(field) => <TextField field={field} {...usernameInput} />}</form.Field>
+          <form.Field name="password">{(field) => <TextField field={field} {...newPasswordInput} />}</form.Field>
+          <form.Field name="repeat">{(field) => <TextField field={field} {...repeatInput} />}</form.Field>
+          <p className="text-xs">Saving signs you out everywhere else.</p>
           <Button type="submit" variant="primary" disabled={busy}>Save new sign-in</Button>
         </form>
-        {passkeys && (
+      )}
+      {passkeys && (
+        <SettingsRow icon={<Fingerprint />} title="Passkey" hint="Fingerprint, face or PIN.">
           <Button
+            size="sm"
             variant="secondary"
             data-mode="add"
+            aria-label="Add passkey"
             disabled={busy}
             onClick={() =>
-              run(() => passkey({ mode: "add" }), verificationFailed, (result) => onChanged(result, "Signed in."))}
+              change(
+                () => passkey({ mode: "add" }),
+                verificationFailed,
+                (result) => onChanged(result, "Passkey added.")
+              )}
           >
-            <PlusIcon />Add passkey
+            Add
           </Button>
-        )}
-      </section>
-      <section className="access-group" aria-labelledby="recovery-heading">
-        <h3 id="recovery-heading">Recovery codes</h3>
-        <Suspense
-          fallback={
-            <Button variant="secondary" disabled>
-              <KeyRound />Replace recovery codes
-            </Button>
-          }
-        >
+        </SettingsRow>
+      )}
+      <SettingsRow icon={<KeyRound />} title="Recovery codes" hint="For when you’re locked out.">
+        <Suspense fallback={<Button size="sm" variant="secondary" disabled>Replace</Button>}>
           <ReplaceRecoveryCodes
-            onReplace={() => run(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes))}
+            onReplace={() => change(() => replaceCodes(), verificationFailed, (result) => onCodes(result.codes))}
           />
         </Suspense>
-      </section>
-    </>
+      </SettingsRow>
+    </SettingsList>
   )
 }

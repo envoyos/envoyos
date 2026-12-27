@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { AccessPanel } from "@envoyos/react-host/AccessPanel"
+import { Button } from "@envoyos/ui/button"
 import { useLayoutEffect, useState } from "react"
 
 import type { AccountHost } from "../hooks/useCeremony.ts"
@@ -35,9 +36,7 @@ function SetupClosed() {
               On Dokploy, run <code>node /opt/agent.mjs setup --reopen</code> inside the agent.
             </p>
           )}
-        <p>
-          <a href={location.href}>Check again</a>
-        </p>
+        <Button variant="primary" onClick={() => location.reload()}>Check again</Button>
       </section>
     </AccessPanel>
   )
@@ -84,9 +83,8 @@ export function AccountScreen({ profile, host, opened }: {
       <AccessPanel showHeader={false}>
         <section>
           <h1>Couldn’t reach the workspace</h1>
-          <p>
-            <a href={location.href}>Try again</a>
-          </p>
+          <p>Check your connection. The server may still be starting.</p>
+          <Button variant="primary" onClick={() => location.reload()}>Try again</Button>
         </section>
       </AccessPanel>
     ),

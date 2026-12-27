@@ -107,12 +107,6 @@
     & #request dd:first-of-type {
       @apply font-mono tracking-[0.04em];
     }
-    & #request:empty ~ #cancel-review {
-      @apply hidden!;
-    }
-    & #pairing-options:has(#request:not(:empty)) :is(label, #inspect) {
-      @apply hidden!;
-    }
     & #pairing,
     & #proof {
       @apply font-mono tracking-[0.075em];

@@ -58,3 +58,18 @@ export function failureCopy(cause: Cause.Cause<unknown>, fallback: string) {
 
   return tag !== undefined && Object.hasOwn(messages, tag) ? messages[tag]! : fallback
 }
+
+const verificationRefusals: ReadonlyArray<string> = ["FreshSignInRequired", "Unauthorized", "Forbidden"]
+
+/**
+ * Whether the server refused an owner action because it wants to see who is asking: no session, a guest's session, or
+ * a sign-in that is too old.
+ *
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
+export const needsVerification = (cause: Cause.Cause<unknown>) =>
+  Cause.findErrorOption(cause).pipe(
+    Option.exists((error) => verificationRefusals.some((tag) => Predicate.isTagged(error, tag)))
+  )

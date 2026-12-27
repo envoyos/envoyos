@@ -42,24 +42,16 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) {
+  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace, [data-slot="settings-row"] button) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace) svg {
+  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace, [data-slot="settings-row"] button) svg {
     @apply size-4;
   }
 
   & #welcome #login {
-    @apply mt-0 min-h-10 text-sm;
-  }
-
-  & #welcome form {
-    @apply mt-2;
-  }
-
-  & #welcome #login svg {
-    @apply size-4.5;
+    @apply mt-0;
   }
 
   & .access-options {
@@ -113,14 +105,6 @@
 
   & .access-trigger small {
     @apply block mt-0.5 text-xs font-normal text-fg-muted;
-  }
-
-  & .access-group {
-    @apply grid gap-2.5 border-t border-hairline pt-3 first:border-0 first:pt-0;
-  }
-
-  & .access-group h3 {
-    @apply text-left text-[13px] font-semibold text-ink;
   }
 
   & .access-heading {
@@ -207,7 +191,7 @@
   }
 
   & #codes li {
-    @apply py-2 whitespace-nowrap tabular-nums;
+    @apply py-2 break-all tabular-nums sm:whitespace-nowrap;
   }
 }
 

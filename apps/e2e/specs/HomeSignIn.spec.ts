@@ -43,7 +43,6 @@ policyTest("Home preserves codes across failed requests and ignores revoke links
   await page.locator("#inspect").click()
   await expect(page.locator("#status")).toContainText("Check the pairing code")
   await expect(pairing).toHaveValue("ABCD-EF01-2345-6789")
-  await expect(page.locator("#verify-pairing")).toBeVisible()
   await page.route("**/identity/inspect", (route) => route.fulfill({
     json: {
       label: "Test",
@@ -96,7 +95,7 @@ previewTest("screen previews are linkable and cannot submit live operations", as
   await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent activity\s*1\b/, { useInnerText: true })
 
   await page.goto(origins.home + "/auth?preview")
-  await expect(page.getByText("Manage owner access")).toBeHidden()
+  await expect(page.getByText("Manage sign-in")).toBeHidden()
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toHaveCount(0)
   await expect(page.locator("#welcome [name=username]")).toBeVisible()
 

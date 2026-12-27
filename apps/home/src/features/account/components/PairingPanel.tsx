@@ -7,17 +7,17 @@
 import type { PairingRequest } from "@envoyos/protocol/IdentityDevices"
 import { useAtomSet } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { Fingerprint } from "@envoyos/ui/icons"
 import { useForm } from "@tanstack/react-form"
-import { Cause, Option, Predicate, Schema } from "effect"
+import { Schema } from "effect"
 import { lazy, Suspense, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
-import { approveAtom, inspectAtom, passkeyAtom } from "../atoms/identity.ts"
+import { approveAtom, inspectAtom } from "../atoms/identity.ts"
 import { useCeremonyContext } from "../hooks/useCeremony.ts"
-import { passwordRefused } from "../model/failureCopy.ts"
+import { needsVerification } from "../model/failureCopy.ts"
 import { PairingForm } from "../model/pairingForm.ts"
-import { PasswordForm } from "./PasswordForm.tsx"
 import { submitForm, TextField } from "./TextField.tsx"
+import { VerifyIdentity } from "./VerifyIdentity.tsx"
 
 // A request opens for review only after a code checks out, so the review loads then.
 const PairingReview = lazy(() => import("./PairingReview.tsx").then((module) => ({ default: module.PairingReview })))
@@ -39,12 +39,11 @@ export function PairingPanel({ onVerified, onReview }: {
   readonly onVerified: () => void
   readonly onReview: () => void
 }) {
-  const { busy, run, passkeys, setStatus } = useCeremonyContext()
-  const passkey = useAtomSet(passkeyAtom, { mode: "promiseExit" })
+  const { busy, run, setStatus } = useCeremonyContext()
   const inspect = useAtomSet(inspectAtom, { mode: "promiseExit" })
   const approve = useAtomSet(approveAtom, { mode: "promiseExit" })
   const [review, setReview] = useState<Review>()
-  // The verification can lapse while the owner reads the review. Verifying again returns to the same review.
+  // The server refused for want of a recent sign-in. Confirming returns to the same code or review.
   const [reverify, setReverify] = useState(false)
   const approveButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -59,9 +58,13 @@ export function PairingPanel({ onVerified, onReview }: {
         "Check the pairing code and verify your identity before trying again.",
         (request) => {
           setReview({ code, request })
+          setReverify(false)
           form.reset({ code: "" })
           onReview()
           setStatus({ text: "Review the pairing request." })
+        },
+        (cause) => {
+          if (needsVerification(cause)) setReverify(true)
         }
       )
     }
@@ -70,14 +73,15 @@ export function PairingPanel({ onVerified, onReview }: {
   function verified() {
     onVerified()
 
-    if (!reverify) return input.current?.focus()
-
     setReverify(false)
-    approveButton.current?.focus()
+
+    if (review) approveButton.current?.focus()
+    else void form.handleSubmit()
   }
 
   function cancel() {
-    setReview(undefined)
+    // The code form is hidden during a review, so it has to be back before it can take focus.
+    flushSync(() => setReview(undefined))
     setReverify(false)
     form.reset({ code: "" })
     setStatus({ text: "" })
@@ -88,6 +92,7 @@ export function PairingPanel({ onVerified, onReview }: {
     <>
       <form
         noValidate
+        hidden={!!review}
         className="grid gap-2.5 text-left"
         onSubmit={(event) => submitForm(event, () => form.handleSubmit())}
       >
@@ -103,33 +108,20 @@ export function PairingPanel({ onVerified, onReview }: {
             />
           )}
         </form.Field>
-        {!review && <Button type="submit" variant="primary" id="inspect" disabled={busy}>Review request</Button>}
+        <Button type="submit" variant="primary" id="inspect" disabled={busy}>Review request</Button>
       </form>
-      {(!review || reverify) && (
-        <>
-          <PasswordForm
+      {reverify && (
+        <section aria-labelledby="pairing-verify">
+          <h3 id="pairing-verify" className="text-[13px] font-medium text-ink">Confirm it’s you</h3>
+          <VerifyIdentity
+            id="verify-pairing"
             action="verify-pairing"
-            label="Verify with password"
+            verb="Confirm"
             expect="owner"
-            fallback={passwordRefused}
-            onSignedIn={verified}
+            passkeyFallback="Use an owner passkey to pair this device."
+            onVerified={verified}
           />
-          {passkeys && (
-            <Button
-              variant="secondary"
-              id="verify-pairing"
-              disabled={busy}
-              onClick={() =>
-                run(
-                  () => passkey({ mode: "login", expect: "owner" }),
-                  "Verify with an owner passkey to pair this device.",
-                  verified
-                )}
-            >
-              <Fingerprint />Verify with passkey
-            </Button>
-          )}
-        </>
+        </section>
       )}
       {review && (
         <>
@@ -151,13 +143,7 @@ export function PairingPanel({ onVerified, onReview }: {
                   setStatus({ text: "Device approved." })
                 },
                 (cause) => {
-                  if (
-                    Cause.findErrorOption(cause).pipe(
-                      Option.exists((error) => Predicate.isTagged(error, "FreshSignInRequired"))
-                    )
-                  ) {
-                    setReverify(true)
-                  }
+                  if (needsVerification(cause)) setReverify(true)
                 }
               )}
           >
@@ -165,7 +151,9 @@ export function PairingPanel({ onVerified, onReview }: {
           </Button>
         </>
       )}
-      <Button id="cancel-review" variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+      {(review || reverify) && (
+        <Button id="cancel-review" variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+      )}
     </>
   )
 }

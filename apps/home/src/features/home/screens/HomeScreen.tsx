@@ -165,7 +165,8 @@ export function Home({ preview }: { readonly preview: boolean }) {
   // Places outside the desktop. In preview the suffix keeps the next page in preview too.
   const places = {
     console: consoleUrl + suffix,
-    account: hosts.account + suffix,
+    // The owner is signed in here, so the link opens their sign-in details, not the sign-in form.
+    account: hosts.account + (suffix ? suffix + "&passkeys" : "?passkeys"),
     inbox: consoleUrl + "inbox" + suffix,
     approvals: consoleUrl + "approvals" + suffix,
     activity: "/activity" + suffix

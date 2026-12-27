@@ -1,5 +1,21 @@
 # @envoyos/home
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- 96e4caf: The "I saved these codes" checkbox on the recovery codes page is a checkbox again, not a full-width box that pushed its label out of the card.
+- Updated dependencies [299bbf5]
+  - @envoyos/protocol@0.1.0-beta.4
+  - @envoyos/api@0.1.0-beta.4
+  - @envoyos/client@0.1.0-beta.4
+  - @envoyos/telemetry-browser@0.1.0-beta.4
+  - @envoyos/react-host@0.1.0-beta.4
+  - @envoyos/preview@0.1.0-beta.4
+  - @envoyos/react@0.1.0-beta.4
+  - @envoyos/sdk@0.1.0-beta.4
+  - @envoyos/ui@0.1.0-beta.4
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

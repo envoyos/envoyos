@@ -1,5 +1,14 @@
 # @envoyos/events
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- Updated dependencies [299bbf5]
+  - @envoyos/protocol@0.1.0-beta.4
+  - @envoyos/database@0.1.0-beta.4
+  - @envoyos/sdk@0.1.0-beta.4
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

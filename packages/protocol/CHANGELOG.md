@@ -1,5 +1,15 @@
 # @envoyos/protocol
 
+## 0.1.0-beta.4
+
+### Minor Changes
+
+- 299bbf5: The app catalog offers the newest Tide release, without waiting for an EnvoyOS release. The host looks every six hours, checks the publisher's signature and keeps the bundled release as the offer when it can't reach GitHub or the newest one needs a newer platform. Catalog rows no longer carry `refresh`.
+
+### Patch Changes
+
+- @envoyos/sdk@0.1.0-beta.4
+
 ## 0.1.0-beta.3
 
 ### Minor Changes

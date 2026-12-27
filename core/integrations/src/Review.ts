@@ -28,8 +28,17 @@ export const review = Effect.fn("Integrations.review")(function*(principal: Prin
 })
 
 /**
- * Decrypts the arguments of a pending execution for the owner, within 15 minutes of its last change. With `match`, it
- * reads an approved execution of that app, binding and source instead.
+ * How long the owner has to answer a pending request, and how long an approved one then waits to be resumed.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const approvalWindow = 3600000
+
+/**
+ * Decrypts the arguments of a pending execution for the owner, within {@link approvalWindow} of its last change. With
+ * `match`, it reads an approved execution of that app, binding and source instead.
  *
  * @internal
  */
@@ -59,7 +68,7 @@ export const stored = Effect.fnUntraced(
           : undefined
       )).for("share")
 
-      if (!row || row.updated + 900000 <= now) return yield* reject("Missing")
+      if (!row || row.updated + approvalWindow <= now) return yield* reject("Missing")
 
       const [key] = yield* tx.select({ id: vault.id }).from(vault).where(and(
         eq(vault.owner, principal.owner),

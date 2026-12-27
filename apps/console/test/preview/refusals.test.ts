@@ -135,7 +135,7 @@ describe("tool requests, as core/integrations executions/Approvals.decide", () =
   const lost = worldOf(loseTool.apply(world, completed!.id))
   const stateOf = (current: World, id: string) => current.connections.executions.find((each) => each.id === id)?.state
 
-  it("approves or rejects only a pending request, and only within 15 minutes", () => {
+  it("approves or rejects only a pending request, and only within an hour", () => {
     assert.strictEqual(
       stateOf(worldOf(decideTool.apply(world, pendingWrite!.id, digest, "approve")), pendingWrite!.id),
       "approved"
@@ -146,7 +146,7 @@ describe("tool requests, as core/integrations executions/Approvals.decide", () =
     )
     assert.strictEqual(refusal(decideTool.apply(lost, completed!.id, digest, "approve")), "Conflict")
     assert.strictEqual(
-      refusal(decideTool.apply({ ...world, now: now + 15 * 60_000 }, pendingWrite!.id, digest, "approve")),
+      refusal(decideTool.apply({ ...world, now: now + 60 * 60_000 }, pendingWrite!.id, digest, "approve")),
       "Conflict"
     )
   })

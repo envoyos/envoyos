@@ -42,7 +42,16 @@ export const current = Effect.fnUntraced(function*(tx: Transaction, id: RunId) {
 type RunChange = Partial<
   Pick<
     Run,
-    "status" | "progress" | "generation" | "failure" | "failures" | "output" | "checkpoint" | "due" | "dispatched"
+    | "status"
+    | "progress"
+    | "generation"
+    | "failure"
+    | "failures"
+    | "output"
+    | "checkpoint"
+    | "due"
+    | "deadline"
+    | "dispatched"
   >
 >
 

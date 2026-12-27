@@ -21,6 +21,7 @@ import { classify, connectionPatch } from "../Failures.ts"
 import { dailyRemaining, permittedInput, project } from "../Policy.ts"
 import { execute, validate } from "../providers/Operations.ts"
 import { LocalTools } from "../providers/workspace/Provider.ts"
+import { approvalWindow } from "../Review.ts"
 import { connections, executions, type executionSources } from "../Schema.ts"
 
 type Receipt = typeof executions.$inferSelect
@@ -148,7 +149,7 @@ const reserve = Effect.fnUntraced(
 
       const pending = !previous && operation.risk !== "read"
 
-      if (previous && previous.updated + 900000 <= now) return yield* reject("Denied")
+      if (previous && previous.updated + approvalWindow <= now) return yield* reject("Denied")
       if (!pending) {
         yield* admit(tx, account, app, operation.name, now)
         yield* dailyRemaining(tx, binding, now, true)

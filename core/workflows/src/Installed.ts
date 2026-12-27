@@ -16,7 +16,7 @@ import { and, count, eq, inArray, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 import { isDeepStrictEqual } from "node:util"
 
-import { request as approval } from "./Approvals.ts"
+import { approvalWindow, request as approval } from "./Approvals.ts"
 import { conflict, invalid, JobError } from "./Jobs.ts"
 import * as RecentlyUsed from "./RecentlyUsed.ts"
 import { approvals, history, nonTerminal, runs, terminal } from "./Schema.ts"
@@ -387,7 +387,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     created: now,
     updated: now,
     due: now,
-    deadline: Math.min(now + definition.timeout, expiresAt ?? Infinity)
+    deadline: Math.min(now + (asks ? approvalWindow : definition.timeout), expiresAt ?? Infinity)
   }).returning()
 
   yield* tx.insert(history).values({

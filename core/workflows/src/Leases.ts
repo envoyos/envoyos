@@ -15,6 +15,7 @@ import type { Command, Lease } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import { Clock, Context, Effect, Metric, Schema } from "effect"
 
+import { justReleased } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
 import { proofOf, submitIn, type ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, JobError } from "./Jobs.ts"
@@ -199,14 +200,17 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         names.splice(names.indexOf(row.job), 1)
       }
 
+      // The time an approved run spent waiting for the owner does not count against its job's timeout.
+      const deadline = (yield* justReleased(tx, row)) ? now + definition.timeout : row.deadline
+
       yield* tx.insert(attempts).values({
         run: row.id,
         generation: row.generation,
         machine: worker,
         started: now,
-        lease: Math.min(now + leaseMs, row.deadline)
+        lease: Math.min(now + leaseMs, deadline)
       })
-      yield* transition(tx, row, worker, "claimed", { status: "running" })
+      yield* transition(tx, row, worker, "claimed", { status: "running", deadline })
 
       const proof = proofOf(row.checkpoint)
       const caller = proof?._tag === "AppCallProof" || proof?._tag === "AgentProof" ? proof : undefined
@@ -251,7 +255,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
         version: row.version,
         input: row.input,
         generation: row.generation,
-        deadline: row.deadline,
+        deadline,
         traceId: traceId ?? null,
         parentSpanId: parentSpanId ?? null
       })

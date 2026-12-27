@@ -11,6 +11,7 @@ import { Clock, Duration, Effect } from "effect"
 
 import { compileRoute } from "../providers/OpenApi.ts"
 import { registered } from "../providers/Operations.ts"
+import { approvalWindow } from "../Review.ts"
 import { connections, executions } from "../Schema.ts"
 
 /**
@@ -30,7 +31,7 @@ export const sweep = Effect.gen(function*() {
     yield* tx.delete(vault).where(and(eq(vault.service, "program"), lt(vault.createdAt, now - 1800000)))
     const expired = yield* tx.update(executions).set({ state: "expired", updated: now }).where(and(
       inArray(executions.state, ["pending", "approved"]),
-      lt(executions.updated, now - 900000)
+      lt(executions.updated, now - approvalWindow)
     )).returning({ id: executions.id })
 
     if (expired.length) {

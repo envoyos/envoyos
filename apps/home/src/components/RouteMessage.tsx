@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { buttonVariants } from "@envoyos/ui/button"
 
 /**
  * A plain heading keeps the page's `h1` for heading navigation. The text is announced as a status, never as an alert,
@@ -17,10 +18,10 @@ export function RouteMessage({ title, text, signIn = false }: {
   readonly signIn?: boolean
 }) {
   return (
-    <main className="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
-      <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-      <p role="status" className="max-w-xs text-sm text-pretty text-fg-muted">{text}</p>
-      {signIn && <a className="text-sm text-accent underline" href="/auth">Sign in</a>}
+    <main className="grid min-h-dvh content-center justify-items-center gap-1.5 p-6 text-center text-[13px]">
+      <h1 className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
+      <p role="status" className="max-w-xs text-pretty text-fg-muted">{text}</p>
+      {signIn && <a className={buttonVariants({ className: "mt-3" })} href="/auth">Sign in</a>}
     </main>
   )
 }

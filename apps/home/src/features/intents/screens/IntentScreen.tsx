@@ -4,8 +4,12 @@
  * @since 0.0.1
  */
 import type { IntentHandler } from "@envoyos/api/Intents"
+import { AppArtwork } from "@envoyos/react-host/AppArtwork"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
+import { Button, buttonVariants } from "@envoyos/ui/button"
+import { ChevronRight } from "@envoyos/ui/icons"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Spinner } from "@envoyos/ui/spinner"
 import { Cause, Exit, Option, Predicate } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { type ReactNode, useState } from "react"
@@ -20,18 +24,27 @@ type Outcome =
   | { readonly _tag: "Sent"; readonly app: string }
   | { readonly _tag: "Failed"; readonly message: string }
 
-function Page({ title, children }: { readonly title: string; readonly children?: ReactNode }) {
+function Page({ title, text, children }: {
+  readonly title: string
+  readonly text?: string | undefined
+  readonly children?: ReactNode
+}) {
   return (
-    <main className="flex min-h-dvh items-start justify-center px-4 py-[10vh] text-fg">
-      <section className="grid w-full max-w-md gap-5 rounded-3xl bg-panel p-6 shadow-menu">
-        <h1 className="text-xl font-semibold text-balance">{title}</h1>
+    <main className="grid min-h-dvh content-center justify-items-center px-4 py-10 text-[13px] text-fg">
+      <section className="grid w-full max-w-md gap-4 rounded-2xl bg-panel p-5 shadow-menu">
+        <header className="grid gap-1">
+          <h1 className="text-lg font-semibold tracking-tight text-balance text-ink">{title}</h1>
+          {text && <p className="text-pretty text-fg-muted">{text}</p>}
+        </header>
         {children}
       </section>
     </main>
   )
 }
 
-const home = <a className="text-sm text-accent underline" href="/">Back to Home</a>
+const home = <a className={buttonVariants({ variant: "secondary", className: "justify-self-start" })} href="/">
+  Back to Home
+</a>
 
 /**
  * Intent `id`. Picking an open or edit handler goes to that app. Picking a share or capture handler sends the item and
@@ -49,7 +62,11 @@ export function IntentScreen({ id }: { readonly id: string }) {
   if (result._tag === "Initial") {
     return (
       <Page title="Opening the request">
-        <p role="status" className="text-sm text-fg-muted">Loading…</p>
+        <div role="status" className="grid gap-2">
+          <span className="sr-only">Loading…</span>
+          <SkeletonBox height={64} radius={12} />
+          <SkeletonBox height={52} radius={12} />
+        </div>
       </Page>
     )
   }
@@ -58,24 +75,21 @@ export function IntentScreen({ id }: { readonly id: string }) {
   const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
   if (!view && Predicate.isTagged(error, "Forbidden")) {
     return (
-      <Page title="Owner access required">
-        <p className="text-sm text-fg-muted">Only the workspace owner can send items between apps.</p>
+      <Page title="Owner access required" text="Only the workspace owner can send items between apps.">
         {home}
       </Page>
     )
   }
   if (!view && !Predicate.isTagged(error, "Missing")) {
     return (
-      <Page title="Couldn’t load the request">
-        <p className="text-sm text-fg-muted">Check the connection and try again.</p>
-        <Button variant="secondary" onClick={reload}>Retry</Button>
+      <Page title="Couldn’t load the request" text="Check your connection and try again.">
+        <Button variant="secondary" className="justify-self-start" onClick={reload}>Try again</Button>
       </Page>
     )
   }
   if (!view) {
     return (
-      <Page title="This request isn’t available">
-        <p className="text-sm text-fg-muted">It may have been removed. Go back to the app and try again.</p>
+      <Page title="This request isn’t available" text="It may have been removed. Go back to the app and try again.">
         {home}
       </Page>
     )
@@ -83,8 +97,7 @@ export function IntentScreen({ id }: { readonly id: string }) {
 
   if (outcome._tag === "Sent") {
     return (
-      <Page title={"Sent to " + outcome.app}>
-        <p className="text-sm text-fg-muted">{outcome.app} has it now. You can close this page.</p>
+      <Page title={"Sent to " + outcome.app} text="You can close this page.">
         {home}
       </Page>
     )
@@ -92,10 +105,12 @@ export function IntentScreen({ id }: { readonly id: string }) {
 
   if (view.state !== "open") {
     return (
-      <Page title={view.state === "expired" ? "This request expired" : "This request was already sent"}>
-        <p className="text-sm text-fg-muted">
-          {view.state === "expired" ? "Go back to " + view.source.name + " and try again." : "You can close this page."}
-        </p>
+      <Page
+        title={view.state === "expired" ? "This request expired" : "This request was already sent"}
+        text={view.state === "expired"
+          ? "Go back to " + view.source.name + " and try again."
+          : "You can close this page."}
+      >
         {home}
       </Page>
     )
@@ -123,27 +138,38 @@ export function IntentScreen({ id }: { readonly id: string }) {
     <Page title={heading(view)}>
       <IntentSubject subject={view.subject} />
       {view.handlers.length === 0 ?
-        <p className="text-sm text-fg-muted">{unhandled(view)}</p> :
+        <p className="text-pretty text-fg-muted">{unhandled(view)}</p> :
         (
-          <ul aria-label="Apps" className="grid gap-2">
-            {view.handlers.map((item) => (
-              <li key={item.installation + item.handler}>
-                <Button
-                  variant="secondary"
-                  className="w-full justify-between"
-                  disabled={outcome._tag === "Sending" && outcome.key !== item.installation + item.handler}
-                  loading={outcome._tag === "Sending" && outcome.key === item.installation + item.handler}
-                  onClick={() => pick(item)}
-                >
-                  <span>{item.title}</span>
-                  <span className="text-xs font-normal text-fg-muted">{item.name}</span>
-                </Button>
-              </li>
-            ))}
+          <ul aria-label="Apps" className="divide-y divide-divider overflow-hidden rounded-xl shadow-hairline">
+            {view.handlers.map((item) => {
+              const sending = outcome._tag === "Sending" && outcome.key === item.installation + item.handler
+
+              return (
+                <li key={item.installation + item.handler}>
+                  <Button
+                    variant="unstyled"
+                    size="custom"
+                    className="flex min-h-13 w-full cursor-pointer items-center gap-3 px-3 py-2 text-start transition-colors hover:bg-hover active:bg-pressed disabled:pointer-events-none"
+                    disabled={outcome._tag === "Sending" && !sending}
+                    loading={sending}
+                    onClick={() => pick(item)}
+                  >
+                    <span aria-hidden="true" className="grid size-8 shrink-0 overflow-hidden rounded-[9px]">
+                      <AppArtwork id={item.app} name={item.name} src={item.icon} />
+                    </span>
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate font-medium text-ink">{item.title}</span>
+                      <span className="truncate text-xs text-fg-muted">{item.name}</span>
+                    </span>
+                    {sending ? <Spinner /> : <ChevronRight size={16} className="shrink-0 text-icon" />}
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
         )}
-      {outcome._tag === "Sending" && <p role="status" className="text-sm text-fg-muted">Sending to {outcome.app}…</p>}
-      {outcome._tag === "Failed" && <p role="alert" className="text-sm text-danger">{outcome.message}</p>}
+      {outcome._tag === "Sending" && <p role="status" className="text-fg-muted">Sending to {outcome.app}…</p>}
+      {outcome._tag === "Failed" && <p role="alert" className="text-danger-fg">{outcome.message}</p>}
       {home}
     </Page>
   )

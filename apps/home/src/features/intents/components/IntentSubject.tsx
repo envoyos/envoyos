@@ -18,19 +18,17 @@ export function IntentSubject({ subject }: { readonly subject: Described }) {
   return (
     <div className="grid gap-2">
       {subject.text !== undefined && (
-        <blockquote className="max-h-48 overflow-auto rounded-xl p-3 shadow-hairline text-sm whitespace-pre-wrap">
+        <blockquote className="max-h-48 overflow-auto rounded-xl bg-bg-2 p-3 leading-5 wrap-anywhere whitespace-pre-wrap">
           {subject.text}
         </blockquote>
       )}
       {subject.file && (
-        <div className="rounded-xl p-3 shadow-hairline">
-          <p className="truncate text-sm font-medium">{subject.file.name}</p>
+        <div className="grid gap-0.5 rounded-xl bg-bg-2 p-3">
+          <p className="truncate font-medium text-ink">{subject.file.name}</p>
           <p className="text-xs text-fg-muted">{format.bytes(subject.file.bytes)}, {subject.file.mediaType}</p>
         </div>
       )}
-      {subject.reference && (
-        <code className="truncate rounded-xl p-3 shadow-hairline text-xs">{subject.reference}</code>
-      )}
+      {subject.reference && <code className="truncate rounded-xl bg-bg-2 p-3 text-xs">{subject.reference}</code>}
     </div>
   )
 }

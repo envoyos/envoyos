@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { currentPath, rememberReturn } from "@envoyos/client/ReturnPath"
 import type { Requirement } from "@envoyos/protocol/Integrations"
 import { OAuthProvider, TokenProvider } from "@envoyos/protocol/Integrations"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
@@ -36,7 +37,6 @@ import { connectPosthog, connectWorkspace, oauthConsent, registrationsAtom, save
 import { operationsAtom } from "../atoms/tools.ts"
 import type { Account } from "../model/account.ts"
 import { AccountFormValues, oauthAccountForm, posthogForm, tokenAccountForm } from "../model/accountForm.ts"
-import { rememberSetup } from "../model/setupReturn.ts"
 import { AccountMark } from "./AccountMark.tsx"
 import { OpenApiDialog } from "./OpenApiDialog.tsx"
 
@@ -156,7 +156,7 @@ function ProviderDialog(
           if (Exit.isFailure(exit)) return
           if (!exit.value) return saved()
 
-          rememberSetup("provider", requirement ? location.pathname + location.hash : "")
+          rememberReturn("provider", requirement ? currentPath() : undefined)
           location.assign(exit.value)
         })
       }

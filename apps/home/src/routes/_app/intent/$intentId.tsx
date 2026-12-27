@@ -38,7 +38,7 @@ function IntentRoute() {
 
   return (
     <Session
-      signedOut={<RouteMessage title="Sign in to continue" text="Sign in to Home, then open this link again." signIn />}
+      signedOut={<RouteMessage title="Sign in to continue" text="Sign in to Home to send this item." signIn />}
     >
       <Intent id={intentId} />
     </Session>

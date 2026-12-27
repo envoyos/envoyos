@@ -3,16 +3,15 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { currentPath, rememberReturn } from "@envoyos/client/ReturnPath"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { installation, origins } from "@envoyos/react/Branding"
 
-import { rememberSetup } from "./features/connections/model/setupReturn.ts"
-
 /**
- * The sign-in page. It carries a pending MCP consent request through the sign-in.
+ * The sign-in page. The owner comes back to the page this replaced, or to a pending MCP consent request.
  * @internal
  */
-export function SignIn({ preview, setupLink }: { preview: boolean; setupLink: boolean }) {
+export function SignIn({ preview }: { preview: boolean }) {
   const origin = origins("app").api
   const consoleName = installation?.apps.console?.name ?? "Console"
   const consent = location.pathname === "/mcp" && new URLSearchParams(location.search).get("authorize")
@@ -28,7 +27,7 @@ export function SignIn({ preview, setupLink }: { preview: boolean; setupLink: bo
         : location.hostname === "localhost"
         ? <a href="?preview">Preview Console</a>
         : (
-          <a href={login} onClick={() => rememberSetup("login", setupLink ? location.pathname + location.hash : "")}>
+          <a href={login} onClick={() => rememberReturn("login", consent ? undefined : currentPath())}>
             Sign in to {consoleName}
           </a>
         )}

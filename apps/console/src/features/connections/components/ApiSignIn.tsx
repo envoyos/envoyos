@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { currentPath, rememberReturn } from "@envoyos/client/ReturnPath"
 import type { ImportApi, Route } from "@envoyos/protocol/OpenApi"
 import { ApiSignIn as SignInRequest, Discovery, type ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Button } from "@envoyos/ui/button"
@@ -18,7 +19,6 @@ import { Choice } from "../../../components/Choice.tsx"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
 import { authorizeApi, discoverApi } from "../atoms/accounts.ts"
-import { rememberSetup } from "../model/setupReturn.ts"
 
 const decodeSignIn = Schema.decodeUnknownOption(SignInRequest)
 
@@ -58,7 +58,7 @@ export function useApiSignIn(setup = false) {
       void write.submit({ signIn: signIn.value, reviewed }).then((exit) => {
         if (Exit.isFailure(exit)) return
 
-        rememberSetup("provider", setup ? location.pathname + location.hash : "")
+        rememberReturn("provider", setup ? currentPath() : undefined)
         location.assign(exit.value.url)
       })
     }

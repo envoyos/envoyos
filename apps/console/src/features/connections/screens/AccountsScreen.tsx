@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { rememberReturn, returnPath } from "@envoyos/client/ReturnPath"
 import { Button } from "@envoyos/ui/button"
 import { useParams, useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
@@ -19,7 +20,6 @@ import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
 import { type Account, accountHealth } from "../model/account.ts"
 import { googleResult } from "../model/googleResult.ts"
 import { accountList } from "../model/listings.ts"
-import { rememberSetup, setupReturn } from "../model/setupReturn.ts"
 
 function search(state: { location: { searchStr: string } }, key: string) {
   return new URLSearchParams(state.location.searchStr).get(key)
@@ -41,7 +41,7 @@ function ConsentResult({ accounts }: { accounts: ReadonlyArray<Account> }) {
           : "Connection failed. Check provider settings and try again."
       }
       : undefined)
-  const back = result && !result.failed ? setupReturn("provider") : null
+  const back = result && !result.failed ? returnPath("provider") : null
 
   return (
     <>
@@ -57,7 +57,7 @@ function ConsentResult({ accounts }: { accounts: ReadonlyArray<Account> }) {
           className={"px-3 py-2 text-xs @min-[720px]:px-[22px] " + (result.failed ? "text-danger" : "text-fg-muted")}
         >
           {result.message} {back && (
-            <a href={back} className="underline" onClick={() => rememberSetup("provider", "")}>
+            <a href={back} className="underline" onClick={() => rememberReturn("provider")}>
               Continue setup
             </a>
           )} <a className="underline" href={href("accounts")}>Dismiss</a>

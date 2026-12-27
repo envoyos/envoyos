@@ -9,6 +9,7 @@ import { cn } from "./lib/cn.ts"
 
 const providerMarks = new Map([
   ["anthropic", new URL("./providers/anthropic.svg", import.meta.url).href],
+  ["axiom", new URL("./providers/axiom.svg", import.meta.url).href],
   ["claude", new URL("./providers/claude.svg", import.meta.url).href],
   ["cloudflare", new URL("./providers/cloudflare.svg", import.meta.url).href],
   ["github", new URL("./providers/github.svg", import.meta.url).href],
@@ -17,6 +18,7 @@ const providerMarks = new Map([
   ["openai", new URL("./providers/openai.svg", import.meta.url).href],
   ["openrouter", new URL("./providers/openrouter.svg", import.meta.url).href],
   ["posthog", new URL("./providers/posthog.svg", import.meta.url).href],
+  ["telegram", new URL("./providers/telegram.svg", import.meta.url).href],
   ["vercel", new URL("./providers/vercel.svg", import.meta.url).href]
 ])
 
@@ -45,7 +47,7 @@ export function ProviderMark({ provider }: { readonly provider: string }) {
 
   const tone = ["vercel", "anthropic"].includes(id)
     ? "invert dark:invert-0"
-    : ["github", "ollama", "openai", "openrouter"].includes(id)
+    : ["axiom", "github", "ollama", "openai", "openrouter"].includes(id)
     ? "dark:invert"
     : ""
 

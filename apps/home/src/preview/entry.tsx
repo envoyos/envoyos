@@ -11,6 +11,7 @@ import { Panel } from "@envoyos/preview/Panel"
 import * as Store from "@envoyos/preview/Store"
 import * as Transport from "@envoyos/preview/Transport"
 import { Preferences } from "@envoyos/react-host/Preferences"
+import { setupAppsAtom, setupAtom } from "@envoyos/react-host/setup/SetupAtoms"
 import { createRuntime, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { bindTheme } from "@envoyos/ui/theme"
 import { Cause, Effect, Layer, Option, Predicate, Scope, Stream } from "effect"
@@ -29,6 +30,7 @@ import { SessionEnded } from "../features/home/components/SessionEnded.tsx"
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { IntentScreen } from "../features/intents/screens/IntentScreen.tsx"
+import { SetupPage } from "../features/setup/screens/SetupPage.tsx"
 import { markSignedIn, wasSignedIn } from "../lib/sessionMarker.ts"
 import { HomeApi } from "./api.ts"
 import { install, preview } from "./install.ts"
@@ -66,10 +68,15 @@ const start = (scenario: Scenario, app: "home" | "auth") => {
 
     // Home has no live client of its own, so the preview refreshes its reads on every announced change.
     yield* Live.subscribe(store, { baseUrl: previewOrigin, app: previewApp }).pipe(
-      Stream.runForEach(() =>
+      Stream.runForEach((message) =>
         Effect.sync(() => {
           runtime.registry.refresh(homeAtom)
           runtime.registry.refresh(bootstrap)
+          // A step of the save or of an install comes from the setup's own reads, which would then never stop.
+          if ("resource" in message && message.resource === "report") return
+
+          runtime.registry.refresh(setupAtom)
+          runtime.registry.refresh(setupAppsAtom)
         })
       ),
       Effect.forkIn(scope)
@@ -104,6 +111,13 @@ function Unreachable({ retry }: { readonly retry: () => void }) {
   )
 }
 
+// The preview has no router of its own to send the owner to the setup.
+function OpenSetup() {
+  useEffect(() => location.replace("/setup"), [])
+
+  return null
+}
+
 function Desktop({ bootstrap }: { readonly bootstrap: Tab["bootstrap"] }) {
   const result = useAtomValue(bootstrap)
   const refresh = useAtomRefresh(bootstrap)
@@ -135,6 +149,7 @@ function Desktop({ bootstrap }: { readonly bootstrap: Tab["bootstrap"] }) {
   }
 
   if (!session) return <Unreachable retry={refresh} />
+  if (session.setup) return <OpenSetup />
 
   return session.actor.kind === "guest"
     ? <GuestHome launch={{ session, refresh, refreshing: result.waiting, offline: result._tag === "Failure" }} />
@@ -250,6 +265,29 @@ export function ActivityPreview({ scenario }: { readonly scenario: Scenario }) {
         <Preferences surface="home" preview theme={bindTheme}>
           <ClockFormat>
             <ActivityScreen desktop="/" />
+          </ClockFormat>
+        </Preferences>
+      </tab.runtime.Boundary>
+      <Panel preview={tab.panel} sections={sections} />
+    </>
+  )
+}
+
+/**
+ * The setup after the owner's account, beside the panel that jumps between its situations.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function SetupPreview({ scenario }: { readonly scenario: Scenario }) {
+  const tab = use(tabOf(scenario, "home"))
+
+  return (
+    <>
+      <tab.runtime.Boundary>
+        <Preferences surface="home" preview theme={bindTheme}>
+          <ClockFormat>
+            <SetupPage preview onDone={() => host.leave("/")} />
           </ClockFormat>
         </Preferences>
       </tab.runtime.Boundary>

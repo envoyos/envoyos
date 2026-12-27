@@ -5,7 +5,7 @@
  */
 import { useLaunch } from "@envoyos/react-host/Launch"
 import { useOwner } from "@envoyos/react-host/Owner"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Navigate } from "@tanstack/react-router"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 
 import { SessionEnded } from "../../features/home/components/SessionEnded.tsx"
@@ -34,6 +34,9 @@ function Desktop({ onShown }: { onShown: () => void }) {
   useEffect(() => {
     if (launch) markSignedIn()
   }, [launch])
+
+  // The owner has not finished the setup, so the desktop waits.
+  if (launch?.session.setup) return <Navigate to="/setup" replace />
 
   return launch?.session.actor.kind === "guest" ?
     (

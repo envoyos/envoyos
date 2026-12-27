@@ -34,3 +34,13 @@ export function resumeTarget(search: string, openHome: boolean) {
  * @since 0.0.1
  */
 export const continuesAuthorization = (search: string) => !!new URLSearchParams(search).get("continue")
+
+/**
+ * Whether sign-in ends on Home itself, not in Console or in an app that waits for it.
+ *
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
+export const opensHome = (search: string) =>
+  !continuesAuthorization(search) && new URLSearchParams(search).get("destination") !== "console"

@@ -7,7 +7,7 @@ import { unseal } from "@envoyos/applications/Envelope"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { vault } from "@envoyos/identity/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
-import type { SetupState } from "@envoyos/protocol/Setup"
+import type { SetupApp, SetupState } from "@envoyos/protocol/Setup"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
@@ -117,7 +117,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
         history: [{
           id: operation,
           owner: owner.id,
-          at: now,
+          at: now + 1,
           action: "configuration batch",
           phase: "complete",
           message: "Saved 1 of 2 settings.",
@@ -130,7 +130,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
 
       const saved = yield* get()
       assert.strictEqual(statusOf(saved.body, "files")?.status, "done")
-      assert.strictEqual(statusOf(saved.body, "backups")?.status, "staged")
+      assert.containsSubset(statusOf(saved.body, "backups"), { status: "staged", failure: "Refused." })
       assert.containsSubset(saved.body.apply, { id: operation, phase: "complete" })
       const sealed = db.select().from(vault).where(and(eq(vault.owner, owner.id), eq(vault.service, "setup")))
       assert.deepStrictEqual((yield* sealed).map((row) => row.purpose), ["backups"])
@@ -139,6 +139,52 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
       assert.strictEqual(statusOf(skipped.body, "backups")?.status, "skipped")
       assert.lengthOf(yield* sealed, 0)
       assert.isTrue((yield* post("/dismiss", { dismissed: true })).body.dismissed)
+    }))
+
+  it.effect("keeps Home on the setup until the owner leaves it", () =>
+    Effect.gen(function*() {
+      const { get, post } = yield* setupServer(() => new Response("{}", { status: 404 }))
+      assert.isFalse((yield* get()).body.open)
+      assert.isTrue((yield* post("/open", { open: true })).body.open)
+      assert.isTrue((yield* get()).body.open)
+      assert.isFalse((yield* post("/open", { open: false })).body.open)
+    }))
+
+  it.effect("lists installed and offered apps, and asks the host to install one at a time", () =>
+    Effect.gen(function*() {
+      const { get, post, report, context, owner, fs, root, key, now } = yield* setupServer(
+        () => new Response("{}", { status: 404 })
+      )
+      const digest = "c".repeat(64)
+      const offer = { version: "1.0.0", description: "Notes", publisher: "d".repeat(64) }
+      const { installation: { slug: installed } } = yield* seedDataApp("journal", owner).pipe(
+        Effect.provideContext(context)
+      )
+      const catalog = [
+        { ...offer, slug: installed, name: "Journal", install: { digest, required: ["jobs"], optional: [] } },
+        { ...offer, slug: "tide", name: "Tide", install: { digest, required: ["jobs"], optional: ["search"] } },
+        { ...offer, slug: "vault", name: "Vault" }
+      ]
+      yield* report({ catalog })
+
+      const listed: ReadonlyArray<typeof SetupApp.Type> = (yield* get("/apps")).body
+      assert.deepStrictEqual(listed.map(({ slug, origin, digest }) => [slug, origin !== null, digest !== undefined]), [
+        [installed, true, false],
+        ["tide", false, true],
+        ["vault", false, false]
+      ])
+      assert.deepStrictEqual(listed[1]?.permissions, ["jobs", "search"])
+
+      const { status, body } = yield* post("/apps", { slug: "tide", digest })
+      assert.strictEqual(status, 200)
+      assert.containsSubset(JSON.parse(unseal(key, yield* fs.readFileString(root + "/in/request"))), {
+        request: { action: "install", slug: "tide", digest }
+      })
+
+      const receipt = { id: body.id, phase: "running", message: "Downloading the app" }
+      yield* report({ catalog, history: [{ ...receipt, owner: owner.id, at: now, action: "install tide" }] })
+      assert.deepStrictEqual((yield* get("/apps")).body[1].install, receipt)
+      assert.strictEqual((yield* post("/apps", { slug: "tide", digest })).status, 409)
     }))
 
   it.effect("names the missing Cloudflare permission and shares the pasted token when it may not create others", () =>

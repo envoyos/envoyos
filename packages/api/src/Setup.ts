@@ -1,5 +1,5 @@
 /**
- * The first-run setup endpoints Home calls after the owner signed in for the first time.
+ * The setup endpoints Home calls after the owner signed in for the first time, and Console for the steps that are left.
  *
  * A screen reads `state`, runs any steps in any order, calls `apply` once for the staged ones and polls `state` until
  * `apply.phase` is no longer `running`. After that the Telegram bot runs and can be linked.
@@ -36,11 +36,16 @@ export const setup = HttpApiGroup.make("setup").add(
     error,
     success: Setup.SetupState
   }).annotate(OpenApi.Summary, "Skip a setup step or take the skip back"),
+  HttpApiEndpoint.post("open", "/system/setup/open", {
+    payload: Schema.Struct({ open: Schema.Boolean }),
+    error,
+    success: Setup.SetupState
+  }).annotate(OpenApi.Summary, "Keep Home on the setup, or leave it"),
   HttpApiEndpoint.post("dismiss", "/system/setup/dismiss", {
     payload: Schema.Struct({ dismissed: Schema.Boolean }),
     error,
     success: Setup.SetupState
-  }).annotate(OpenApi.Summary, "Close the setup or open it again"),
+  }).annotate(OpenApi.Summary, "Put away the reminder of open setup steps or bring it back"),
   HttpApiEndpoint.post("cloudflare", "/system/setup/cloudflare", {
     payload: Setup.ConnectCloudflare,
     error,
@@ -77,7 +82,16 @@ export const setup = HttpApiGroup.make("setup").add(
   HttpApiEndpoint.post("telegramTest", "/system/setup/telegram/test", {
     error,
     success: Schema.Struct({ sent: Schema.Literal(true) })
-  }).annotate(OpenApi.Summary, "Send one test message to the linked Telegram chat")
+  }).annotate(OpenApi.Summary, "Send one test message to the linked Telegram chat"),
+  HttpApiEndpoint.get("apps", "/system/setup/apps", { error, success: Schema.Array(Setup.SetupApp) }).annotate(
+    OpenApi.Summary,
+    "List the installed apps and those the owner can add"
+  ),
+  HttpApiEndpoint.post("install", "/system/setup/apps", {
+    payload: Setup.InstallApp,
+    error,
+    success: Schema.Struct({ id: Uuid })
+  }).annotate(OpenApi.Summary, "Install one catalog app in one step")
 ).middleware(OwnerSession).annotate(HomeOrigin, true).annotate(
   OpenApi.Description,
   "Send the __Host-system session cookie, and x-csrf on POST."

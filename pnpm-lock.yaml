@@ -1611,6 +1611,12 @@ importers:
       '@envoyos/client':
         specifier: workspace:*
         version: link:../client
+      '@envoyos/preview':
+        specifier: workspace:*
+        version: link:../preview
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       '@envoyos/react':
         specifier: workspace:*
         version: link:../react

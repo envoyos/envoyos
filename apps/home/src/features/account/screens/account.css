@@ -42,11 +42,11 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace, [data-slot="settings-row"] button) {
+  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, [data-slot="settings-row"] button) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, .remove-photo, .edit-workspace, [data-slot="settings-row"] button) svg {
+  & .access-panel button:not([role="checkbox"], .access-trigger, .access-options, .access-back, [data-slot="settings-row"] button) svg {
     @apply size-4;
   }
 
@@ -135,16 +135,6 @@
     @apply h-9 rounded-lg pointer-coarse:h-11;
   }
 
-  & .owner-photo:not(:hover, :has(:focus-visible)) .edit-photo {
-    @apply opacity-0;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    & .owner-photo:not(:hover, :focus-within) .remove-photo {
-      @apply pointer-events-none opacity-0;
-    }
-  }
-
   & #request:not(:empty) {
     @apply text-xs px-3;
   }
@@ -183,15 +173,6 @@
 
   & .access-panel:has(#backup:not([hidden])) {
     @apply w-[min(32rem,calc(100%_-_2rem))];
-  }
-
-  & #codes {
-    @apply my-2 min-w-0 overflow-x-auto rounded-xl border border-hairline bg-field px-3 sm:px-4;
-    @apply divide-y divide-hairline font-mono text-xs leading-5 tracking-normal sm:text-[13px];
-  }
-
-  & #codes li {
-    @apply py-2 break-all tabular-nums sm:whitespace-nowrap;
   }
 }
 

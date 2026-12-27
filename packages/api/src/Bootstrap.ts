@@ -34,6 +34,8 @@ export const SystemBootstrap = Schema.Struct({
     tester: Schema.Boolean,
     expires: Schema.NullOr(Schema.Int)
   }))),
+  // Present while the owner is in the first-run setup, so Home opens it instead of the desktop.
+  setup: Schema.optionalKey(Schema.Literal(true)),
   // The Console shell's first reads. The signed-in Console decodes them with `ConsoleShell` from `Dashboard.ts`,
   // which keeps the application and installation schemas out of this first download.
   shell: Schema.optionalKey(Schema.Unknown)

@@ -7,7 +7,7 @@
 import { Suspense } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
-import { AccountPreview, ActivityPreview, DesktopPreview, IntentPreview } from "./entry.tsx"
+import { AccountPreview, ActivityPreview, DesktopPreview, IntentPreview, SetupPreview } from "./entry.tsx"
 import type { Scenario } from "./scenarios.ts"
 
 /**
@@ -16,7 +16,7 @@ import type { Scenario } from "./scenarios.ts"
  * @category models
  * @since 0.0.1
  */
-export type Page = "home" | "auth" | "intent" | "activity"
+export type Page = "home" | "auth" | "intent" | "activity" | "setup"
 
 /**
  * Start the preview of `scenario` for `page` in `container`, and return its root. The build bundles this module on
@@ -36,6 +36,8 @@ export const start = (container: HTMLElement, scenario: Scenario, page: Page): R
         <IntentPreview scenario={scenario} id={location.pathname.split("/").pop() ?? ""} /> :
         page === "activity" ?
         <ActivityPreview scenario={scenario} /> :
+        page === "setup" ?
+        <SetupPreview scenario={scenario} /> :
         <DesktopPreview scenario={scenario} />}
     </Suspense>
   )

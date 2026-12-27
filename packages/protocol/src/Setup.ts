@@ -8,9 +8,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
+import { Receipt } from "./Agent.ts"
 import { ProviderChange, ProviderResult } from "./HostProviders.ts"
 
 /**
@@ -62,7 +63,7 @@ export const StepStatus = Schema.Literals(["notStarted", "staged", "done", "skip
 
 /**
  * One step for the screen. `summary` is a short public value such as a bucket name, `@bot` or model names. It is
- * missing when there is nothing to show.
+ * missing when there is nothing to show. `failure` says why the last apply could not save the staged values.
  *
  * @stability unstable
  * @category schemas
@@ -71,7 +72,8 @@ export const StepStatus = Schema.Literals(["notStarted", "staged", "done", "skip
 export const StepState = Schema.Struct({
   step: SetupStep,
   status: StepStatus,
-  summary: Schema.optionalKey(Schema.String)
+  summary: Schema.optionalKey(Schema.String),
+  failure: Schema.optionalKey(Schema.String)
 })
 
 /**
@@ -107,15 +109,17 @@ export const TelegramState = Schema.Struct({
 })
 
 /**
- * Everything the setup screens need. `dismissed` is true once the owner closed the setup. `host` says whether an apply
- * can run: `absent` means this server has no host agent, as in local development, and `offline` that the agent
- * stopped answering.
+ * Everything the setup screens need. `open` is true while the owner is in Home's setup: it starts right after the
+ * owner account exists, survives closed tabs and ends when the owner opens Home. `dismissed` is true once the owner
+ * put away Console's reminder of the steps that are still open. `host` says whether an apply can run: `absent` means
+ * this server has no host agent, as in local development, and `offline` that the agent stopped answering.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const SetupState = Schema.Struct({
+  open: Schema.Boolean,
   dismissed: Schema.Boolean,
   steps: Schema.Array(StepState),
   telegram: TelegramState,
@@ -124,14 +128,16 @@ export const SetupState = Schema.Struct({
 })
 
 /**
- * What the server remembers beyond the real settings: skipped steps, whether the setup was closed, and which vault
- * record holds the staged values of a step. It is an owner setting and holds no secret.
+ * What the server remembers beyond the real settings: skipped steps, whether Home's setup is open, whether Console's
+ * reminder was put away, and which vault record holds the staged values of a step. It is an owner setting and holds no
+ * secret.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const SetupRecord = Schema.Struct({
+  open: Schema.Boolean,
   dismissed: Schema.Boolean,
   skipped: Schema.Array(SetupStep),
   staged: Schema.Array(Schema.Struct({
@@ -323,3 +329,43 @@ export const ApplySetup = Schema.Struct({
  * @since 0.0.1
  */
 export const TelegramLink = Schema.Struct({ url: Schema.String, expires: Schema.Int })
+
+/**
+ * An app the owner can add in the setup, or already has.
+ *
+ * - `origin` is the app's address once it runs.
+ * - `digest` names the release a one-step install approves. It is missing for an installed app and for one that asks
+ *   something first, which Console's Apps page handles.
+ * - `permissions` lists what the install grants, so the screen can show it beside the button.
+ * - `install` is the host's latest install of this app: its progress, or why it failed.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SetupApp = Schema.Struct({
+  slug: applicationId,
+  name: Schema.String,
+  description: Schema.String,
+  origin: Schema.NullOr(Schema.String),
+  digest: Schema.optionalKey(Schema.String),
+  permissions: Schema.Array(Schema.String),
+  install: Schema.NullOr(Schema.Struct({
+    id: Receipt.fields.id,
+    phase: Receipt.fields.phase,
+    message: Receipt.fields.message
+  }))
+})
+
+/**
+ * Installs one catalog app at its suggested address. `digest` is the one the screen showed, and the host refuses any
+ * other release.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const InstallApp = Schema.Struct({
+  slug: applicationId,
+  digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
+})

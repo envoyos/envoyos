@@ -14,6 +14,7 @@ import type * as Testing from "@envoyos/preview/Testing"
 import { type InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
 
 import { ownerId } from "./cast.ts"
+import { setupApps, setupState } from "./world/setup.ts"
 import type { World } from "./world/World.ts"
 
 /**
@@ -88,6 +89,7 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
     display: { revision: 0, values: {} },
     format: { hourCycle: "h23" },
     origin: previewOrigin,
+    ...!guest && world.setup.state.open && { setup: true as const },
     ...guest && {
       guestApps: world.desktop.apps
         .filter((app) => guest.apps.includes(app.id) && app.state !== "failed")
@@ -95,19 +97,6 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
     }
   }
 }
-
-/**
- * The setup state. The first app counts as soon as the desktop shows one.
- * @stability unstable
- * @category fixtures
- * @since 0.0.1
- */
-export const setupState = ({ desktop, setup: { state } }: World) => ({
-  ...state,
-  steps: state.steps.map((item) =>
-    item.step === "app" && desktop.apps.length > 0 ? { ...item, status: "done" as const } : item
-  )
-})
 
 /**
  * Every read fixture, per group and endpoint.
@@ -120,7 +109,7 @@ export const fixtures = {
   dashboardBootstrap: { bootstrap: (world: World) => bootstrapFor(world, "owner") },
   notifications: { channels: (world: World) => world.notifications.channels },
   operations: { list: (world: World) => world.shell.operations },
-  setup: { state: setupState, telegram: (world: World) => world.setup.state.telegram },
+  setup: { state: setupState, apps: setupApps, telegram: (world: World) => world.setup.state.telegram },
   // Any key works: the simulated device never reaches a push service.
   "push:system": { key: (_: World) => ({ publicKey: "preview-vapid-public-key" }) }
 } satisfies Testing.Fixtures<

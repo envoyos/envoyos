@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { PageList } from "@envoyos/preview/Pages"
+import { setupPages } from "@envoyos/react-host/setup/SetupModel"
 
 import { expiredText, sharedText } from "../world/intents.ts"
 import type { World } from "../world/World.ts"
@@ -30,6 +31,15 @@ export const pages: PageList<World> = (world) => [
         []
     ]
   },
+  ...world.account.owner ?
+    [{
+      title: "Setup",
+      pages: [
+        ...setupPages.map((page) => ({ label: page.name, path: "/setup?step=" + page.id, session: "owner" as const })),
+        { label: "Finish", path: "/setup?step=finish", session: "owner", hint: "Pick a situation in Setup." }
+      ]
+    }] :
+    [],
   ...world.intents.items.length > 0 ?
     [{
       title: "Open and share",

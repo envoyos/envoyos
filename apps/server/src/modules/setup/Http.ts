@@ -18,6 +18,7 @@ import { quickStart } from "../ai/QuickStart.ts"
 import { ownerPrincipal } from "../integrations/Principal.ts"
 import { readHostStatus } from "../system/Agent.ts"
 import { applyStaged } from "./Apply.ts"
+import { installApp, readApps } from "./Apps.ts"
 import { prepareAxiom } from "./Axiom.ts"
 import { prepareBuckets } from "./Cloudflare.ts"
 import * as Failure from "./Failure.ts"
@@ -83,6 +84,11 @@ export const setupRoutes = (config: ServerConfig) => {
               })
             )
           ).pipe(Effect.andThen(state), Failure.setup),
+        open: ({ payload: { open } }) =>
+          transact(apps, editRecord((record) => Effect.succeed({ ...record, open }))).pipe(
+            Effect.andThen(state),
+            Failure.setup
+          ),
         dismiss: ({ payload: { dismissed } }) =>
           transact(apps, editRecord((record) => Effect.succeed({ ...record, dismissed }))).pipe(
             Effect.andThen(state),
@@ -142,7 +148,9 @@ export const setupRoutes = (config: ServerConfig) => {
           ),
         telegram: () => currentOwner.pipe(Effect.flatMap(({ id }) => readTelegram(id)), Failure.setup),
         telegramLink: () => currentOwner.pipe(Effect.flatMap(({ id }) => linkChat(id)), Failure.setup),
-        telegramTest: () => currentOwner.pipe(Effect.flatMap(({ id }) => sendTest(id)), Failure.setup)
+        telegramTest: () => currentOwner.pipe(Effect.flatMap(({ id }) => sendTest(id)), Failure.setup),
+        apps: () => transact(apps, readApps).pipe(Failure.setup),
+        install: ({ payload }) => transact(apps, installApp(payload)).pipe(Failure.setup)
       })
     })
   )

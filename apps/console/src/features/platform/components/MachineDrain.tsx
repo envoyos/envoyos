@@ -46,7 +46,7 @@ function Drain({ machine, id }: { machine: Machine; id: DeviceId }) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{action.label}</Button>
+      <Button variant="secondary" onClick={() => setOpen(true)}>{action.label}</Button>
       {open && (
         <Confirm
           title={action.label + "?"}
@@ -68,8 +68,8 @@ function Drain({ machine, id }: { machine: Machine; id: DeviceId }) {
         >
           <p>
             {draining
-              ? machine.label + " finishes its current jobs and takes no new ones until you resume it."
-              : machine.label + " takes new jobs again."}
+              ? machine.label + " finishes the jobs it has and takes no new ones until you turn it back on."
+              : machine.label + " starts new jobs as they come in."}
           </p>
         </Confirm>
       )}

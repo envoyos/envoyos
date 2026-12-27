@@ -152,14 +152,14 @@ previewTest("machine attempts link to the run and preserve preview on reload", a
 
   const properties = page.getByLabel("Properties", { exact: true })
   await expect(properties.getByRole("heading", { name: "Build worker" })).toBeVisible()
-  await expect(properties.getByText("Available", { exact: true }).locator("..")).toContainText("1 of 2")
+  await expect(properties.getByText("Runs at once", { exact: true }).locator("..")).toContainText("1 job of 2")
   // The machine works for Drive; its newest attempt is Drive's failed thumbnails run.
   await properties.getByRole("link", { name: /Drive thumbnails/ }).first().click()
   await expect(page).toHaveURL(/runs\/00000004-0000-4000-8000-000000000001\?.*preview/)
   await expect(properties.getByRole("link", { name: "View workflow" })).toBeVisible()
 
   await page.goBack()
-  await expect(properties.getByText("Recent attempts")).toBeVisible()
+  await expect(properties.getByText("Recent jobs")).toBeVisible()
 })
 
 previewTest("returns focus after retrying a run", async ({ page }) => {

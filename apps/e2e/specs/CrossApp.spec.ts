@@ -112,18 +112,17 @@ test("1. Console shows each use Linked Beta declares of Linked Alpha", async () 
   // `pnpm dev` registers local apps without an install review, so the owner reviews the uses on the app page.
   await alpha.goto(connections)
 
-  await expect(uses().getByText("Create a note (v1)")).toBeVisible()
-  await expect(uses().getByText("Read a note (v1)")).toBeVisible()
-  await expect(uses().getByText("Show titles of items")).toBeVisible()
+  await expect(uses().getByText("Create a note in Linked Alpha")).toBeVisible()
+  await expect(uses().getByText("Read a note in Linked Alpha")).toBeVisible()
+  await expect(uses().getByText("Show titles from Linked Alpha")).toBeVisible()
   await expect(uses().getByText("Create Linked Alpha notes, show them as links and follow their changes.").first())
     .toBeVisible()
-  await expect(alpha.getByRole("region", { name: "Subscriptions" }).getByText("note.updated (v1)")).toBeVisible()
+  await expect(uses().getByText("Hear about “note updated” from Linked Alpha")).toBeVisible()
 })
 
 test("2. each use is granted", async () => {
   // `--link-all` grants them, as the owner's review would. Console shows each grant and offers to revoke it.
-  await expect(uses().getByRole("listitem").filter({ hasText: "Allowed" })).toHaveCount(3)
-  await expect(alpha.getByRole("region", { name: "Subscriptions" }).getByText("Allowed")).toBeVisible()
+  await expect(uses().getByRole("listitem").filter({ hasText: "Allowed" })).toHaveCount(4)
 })
 
 test("3. Linked Beta creates a note in Linked Alpha and shows its chip", async () => {
@@ -186,14 +185,17 @@ test("8. Home's palette finds the renamed note", async () => {
 
 test("5a. a link revoked mid-call refuses the call", async () => {
   await Promise.all([open(beta, origins.linkedBeta + "/"), alpha.goto(connections)])
-  const revoke = uses().getByRole("button", { name: "Revoke Create a note (v1) from Linked Alpha" })
+  await uses().getByRole("button", { name: "Actions for Create a note in Linked Alpha" }).click()
+  const revoke = alpha.getByRole("menuitem", { name: "Revoke" })
   await expect(revoke).toBeEnabled()
 
   await create(held, true)
   await expect(beta.getByRole("status")).toHaveText("Creating the note in Linked Alpha…")
   await revoke.click()
   await alpha.getByRole("dialog", { name: "Revoke this connection?" }).getByRole("button", { name: "Revoke" }).click()
-  await expect(uses().getByRole("listitem").filter({ hasText: "Create a note (v1)" })).toContainText("Revoked")
+  await expect(uses().getByRole("listitem").filter({ hasText: "Create a note in Linked Alpha" })).toContainText(
+    "Revoked"
+  )
 
   // Linked Beta waits 15 seconds for Core's answer, and Linked Alpha holds the run for 10 of them.
   await expect(beta.getByRole("status")).toHaveText("No longer allowed. Check the connection in Console.", {

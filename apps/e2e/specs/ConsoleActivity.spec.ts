@@ -130,7 +130,7 @@ previewTest("Console keeps empty artwork bounded and filters inbox messages in p
 
 previewTest("Console scopes the usage breakdown to the selected application", async ({ page }) => {
   await page.goto(origins.console + "/applications/tide?preview=household")
-  await page.getByRole("article").getByRole("link", { name: "Intelligence", exact: true }).click()
+  await page.getByRole("article").getByRole("link", { name: "AI", exact: true }).click()
   await expect(page.getByRole("link", { name: "Manage access" })).toHaveAttribute(
     "href",
     // Model access names an installed app by its installation id.

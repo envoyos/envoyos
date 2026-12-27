@@ -9,7 +9,7 @@ import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { deploymentsAtom } from "../atoms/deployments.ts"
 import { DeploymentsSkeleton } from "../components/DeploymentsSkeleton.tsx"
-import { deploymentList, deploymentRecord } from "../model/listings.ts"
+import { deploymentList, deploymentRecord } from "../model/listings.tsx"
 
 /**
  * List releases, with the open one beside the list.

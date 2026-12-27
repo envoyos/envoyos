@@ -51,7 +51,7 @@ export const installApp = Store.defineAction(
  * @category actions
  * @since 0.0.1
  */
-export const updateApp = Store.defineAction("platform.update", update)
+export const updateApp = Store.defineAction("platform.update", (world: World, id: string) => update(world, id))
 
 /**
  * Roll an installation back to the version before its last update.
@@ -129,7 +129,7 @@ export const revokeCapability = Store.defineAction(
  * @category models
  * @since 0.0.1
  */
-export type AppState = "running" | "unhealthy" | "sleeping" | "paused" | "updating" | "failed"
+export type AppState = "running" | "unhealthy" | "sleeping" | "paused" | "disabled" | "updating" | "failed"
 
 /**
  * Put an installed app into `state` on the host and in the installation list.
@@ -141,10 +141,10 @@ export const setAppState = Store.defineAction(
   "platform.appState",
   (world: World, id: string, state: AppState) =>
     Result.map(findApp(world, id), (app) => {
-      const healthy = state !== "unhealthy" && state !== "failed"
+      const healthy = state === "running" || state === "sleeping" || state === "updating"
       const status = state === "failed"
         ? "failed" as const
-        : state === "paused"
+        : state === "disabled"
         ? "disabled" as const
         : "active" as const
       const listed = withPlatform(world, {
@@ -158,7 +158,7 @@ export const setAppState = Store.defineAction(
         running: state === "running" || state === "unhealthy" || state === "updating",
         paused: state === "paused",
         sleeping: state === "sleeping",
-        status: state === "running" ? "running" : state === "updating" ? "updating" : state
+        status
       }))
       // An updating app shows its update as a request the host is still running.
       const next = state !== "updating" ? hosted : withHost(hosted, (host) => ({

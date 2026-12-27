@@ -141,6 +141,7 @@
 @source "../../../packages/telemetry-browser/src/Histogram.ts";
 @source "../../../packages/telemetry-browser/src/Performance.ts";
 @source "../../../packages/telemetry-browser/src/Requests.ts";
+@source "../../../packages/ui/src/alert.tsx";
 @source "../../../packages/ui/src/badge.tsx";
 @source "../../../packages/ui/src/breadcrumb.tsx";
 @source "../../../packages/ui/src/button.tsx";

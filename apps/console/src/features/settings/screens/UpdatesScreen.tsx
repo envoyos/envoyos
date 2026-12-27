@@ -35,7 +35,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { display } from "../../../lib/displayValue.ts"
 import { failureMessage } from "../../../lib/failureMessage.ts"
-import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
+import { AppUpdates } from "../../platform/components/AppUpdates.tsx"
 import { installationAtom, requestRelease } from "../atoms/installation.ts"
 import { InstalledReleases } from "../components/InstalledReleases.tsx"
 import { UpdatesSkeleton } from "../components/SettingsSkeleton.tsx"
@@ -312,7 +312,7 @@ export function UpdatesScreen() {
   return (
     <>
       <PlatformUpdates />
-      <ApplicationHost updatesOnly />
+      <AppUpdates />
     </>
   )
 }

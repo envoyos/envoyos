@@ -81,6 +81,7 @@
 @source "../../../packages/protocol/src/ai/Embeddings.ts";
 @source "../../../packages/protocol/src/ai/Generation.ts";
 @source "../../../packages/protocol/src/ai/Profiles.ts";
+@source "../../../packages/react-host/src/AppArtwork.tsx";
 @source "../../../packages/react-host/src/AppLabel.tsx";
 @source "../../../packages/react-host/src/BrowserTelemetry.tsx";
 @source "../../../packages/react-host/src/HomeChanges.ts";

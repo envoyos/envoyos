@@ -17,6 +17,7 @@
   --color-hover: lch(13.058% 1.3 272);
   --color-pressed: lch(16.706% .979 272);
   --color-hairline: lch(16.706% .979 272);
+  --color-divider: lch(14.2% 1.1 272);
   --color-fg-muted: lch(63.304% 1.425 272);
   --color-fg: lch(90.826% 1.425 272);
   --color-field: var(--control-rest);
@@ -122,24 +123,25 @@
 .dark a[data-surface=card]:active {
   background-color: var(--color-selected);
 }
-.dark :is([data-slot=dialog-content], dialog, .panel-surface, [data-surface=card], .popup-surface) .field-surface:not([aria-invalid=true],[data-readonly],:has([aria-invalid=true])) {
-  background-color: var(--surface);
-  color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px var(--color-field-edge);
+/* Every field is the same filled well on the page, in a card and in a popover. Its edge answers hover and focus. */
+.field-surface:not([aria-invalid=true],[data-readonly],:has([aria-invalid=true])) {
   letter-spacing: normal;
+  &:not(:focus-visible,:has(:is(input,textarea):focus-visible)) {
+    box-shadow: inset 0 0 0 .5px var(--color-field-edge);
+  }
+  &:where(:hover):not(:focus-visible,:disabled,:has(:is(input,textarea):is(:focus-visible,:disabled))) {
+    box-shadow: inset 0 0 0 .5px var(--color-field-edge-hover);
+  }
+  &:is(:focus-visible,:has(:is(input,textarea):focus-visible)) {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--color-focus), 0 0 0 3px color-mix(in oklab, var(--color-focus) 22%, transparent);
+  }
 }
-.dark :is([data-slot=dialog-content], dialog, .panel-surface, [data-surface=card], .popup-surface) .field-surface:not([aria-invalid=true],[data-readonly],:has([aria-invalid=true])):focus-within {
-  box-shadow: inset 0 0 0 .5px lch(28.032% 6.93 272);
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
+.dark .field-surface:not([aria-invalid=true],[data-readonly],:has([aria-invalid=true])) {
+  background-color: var(--color-field);
 }
-.dark :is(.popup-surface, .panel-surface, [data-surface=card], dialog) .field-surface:where(:hover):not(:focus-within,[aria-invalid=true],[data-readonly],:disabled,:has(:is(input, textarea):disabled, [aria-invalid=true])) {
-  box-shadow: inset 0 0 0 .5px var(--color-icon-muted);
-}
-/* Fields and code slots keep a 3:1 edge on any surface. Dividers and cards keep the quieter hairline. */
-.dark .field-surface:not([aria-invalid=true],[data-readonly],:has([aria-invalid=true]),:focus-visible,:has(:is(input,textarea):focus-visible)),
 .dark .group\/otp:not([data-complete],:has([aria-invalid=true])) [data-slot=otp-input-slot]:not([data-active]) {
-  box-shadow: inset 0 0 0 1px var(--color-field-edge);
+  box-shadow: inset 0 0 0 .5px var(--color-field-edge);
 }
 .dark [data-surface=sidebar] {
   --color-hover: lch(8.445% 1.3 272);

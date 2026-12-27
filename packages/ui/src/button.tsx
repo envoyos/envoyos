@@ -54,8 +54,8 @@ export const buttonVariants = cva(
         sm: "h-(--control-sm) px-2 text-xs [&_svg]:size-3.5",
         md: "h-(--control-md) pointer-coarse:h-(--control-touch) px-2.5 text-xs [&_svg]:size-3.5",
         lg: "h-(--control-lg) pointer-coarse:h-(--control-touch) px-3 text-[13px] [&_svg]:size-4",
-        // lg's height with roomier text, for a lone form submit.
-        xl: "h-(--control-lg) pointer-coarse:h-(--control-touch) px-4 text-sm [&_svg]:size-4",
+        // The large field's height with roomier text, for a lone form submit.
+        xl: "h-(--control-field-lg) pointer-coarse:h-(--control-touch) px-4 text-sm [&_svg]:size-4",
         "icon-xs": "size-(--control-xs) [&_svg]:size-3",
         "icon-sm": "size-(--control-sm) [&_svg]:size-3.5",
         icon: "size-(--control-md) [&_svg]:size-4",

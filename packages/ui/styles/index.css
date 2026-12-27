@@ -48,6 +48,8 @@
   /* A timeline's rails and the lines between its rows: as quiet as a hairline can be and still read. */
   --color-divider: lch(95.24% 0 282);
   --color-border: lch(88.49% 0 282);
+  --color-field-edge: rgb(0 0 0 / .14);
+  --color-field-edge-hover: rgb(0 0 0 / .28);
   --color-border-strong: lch(84.44% 0 282);
   --color-overlay: #191a1f;
   --color-scrim: rgb(0 0 0 / .25);
@@ -127,12 +129,15 @@
 
   /*
    * Control heights. Every button, field, select, toggle and segmented control reads these, so an app
-   * sets its own density by redefining them. md and lg grow to the touch floor on coarse pointers.
+   * sets its own density by redefining them. md and larger grow to the touch floor on coarse pointers.
+   * A field is one step taller than the button beside its label, so a page's main button uses `lg` to match it.
    */
   --control-xs: 20px;
   --control-sm: 24px;
-  --control-md: 32px;
-  --control-lg: 40px;
+  --control-md: 28px;
+  --control-lg: 32px;
+  --control-field: 32px;
+  --control-field-lg: 40px;
   --control-touch: 44px;
 
   --radius-xs: 4px;
@@ -214,7 +219,6 @@
     color: var(--color-fg-subtle);
   }
 
-  /* 2px meets WCAG 2.4.13 focus appearance, so the ring reads for paler accents too. */
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;

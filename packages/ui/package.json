@@ -223,6 +223,11 @@
       "types": "./dist/illustration.d.ts",
       "default": "./dist/illustration.js"
     },
+    "./info-tip": {
+      "workspace-source": "./src/info-tip.tsx",
+      "types": "./dist/info-tip.d.ts",
+      "default": "./dist/info-tip.js"
+    },
     "./illustrations/catalog": {
       "workspace-source": "./src/illustrations/catalog.ts",
       "types": "./dist/illustrations/catalog.d.ts",
@@ -407,6 +412,11 @@
       "workspace-source": "./src/separator.tsx",
       "types": "./dist/separator.d.ts",
       "default": "./dist/separator.js"
+    },
+    "./settings-list": {
+      "workspace-source": "./src/settings-list.tsx",
+      "types": "./dist/settings-list.d.ts",
+      "default": "./dist/settings-list.js"
     },
     "./sheet": {
       "workspace-source": "./src/sheet.tsx",

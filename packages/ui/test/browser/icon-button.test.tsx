@@ -46,7 +46,7 @@ describe("IconButton", () => {
 
   it("is a control-md square that keeps its icon's size", async () => {
     const button = await render()
-    assert.strictEqual(button.getBoundingClientRect().height, 32)
+    assert.strictEqual(button.getBoundingClientRect().height, 28)
     assert.strictEqual(button.querySelector("svg")?.getBoundingClientRect().width, 15)
   })
 })

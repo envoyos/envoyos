@@ -17,7 +17,7 @@ afterEach(unmountAll)
 
 type Size = "sm" | "md" | "lg"
 
-// Each control, and the element whose box is the control's height.
+// Each control, and the element whose box is the control's height. Fields are a step taller than buttons.
 const controls: ReadonlyArray<readonly [string, (size: Size) => ReactNode, string]> = [
   ["Button", (size) => <Button size={size}>Save</Button>, "button"],
   ["Input", (size) => <Input size={size} aria-label="Name" />, "input"],
@@ -41,17 +41,22 @@ const controls: ReadonlyArray<readonly [string, (size: Size) => ReactNode, strin
   ["PasswordInput", (size) => <PasswordInput size={size} aria-label="Password" />, ":has(> input)"]
 ]
 
-const heights = { sm: 24, md: 32, lg: 40 } as const
+const heights = {
+  button: { sm: 24, md: 28, lg: 32 },
+  field: { sm: 24, md: 32, lg: 40 }
+} as const
+const buttons = ["Button", "SegmentedControl", "Toggle"]
 
 describe("control sizes", () => {
   for (const [name, render, selector] of controls) {
+    const expected = heights[buttons.includes(name) ? "button" : "field"]
     for (const size of ["sm", "md", "lg"] as const) {
-      it(`${name} ${size} is ${heights[size]}px tall`, async () => {
+      it(`${name} ${size} is ${expected[size]}px tall`, async () => {
         const host = document.createElement("div")
         await act(async () => mount(host).render(render(size)))
         const element = host.querySelector(selector)
         assert.isNotNull(element)
-        assert.strictEqual(element!.getBoundingClientRect().height, heights[size])
+        assert.strictEqual(element!.getBoundingClientRect().height, expected[size])
       })
     }
   }

@@ -44,8 +44,8 @@ export const fieldSurface = cva(
     variants: {
       size: {
         sm: "h-(--control-sm) rounded-sm text-xs",
-        md: "h-(--control-md) rounded-md text-[13px] pointer-coarse:h-(--control-touch) pointer-coarse:text-base",
-        lg: "h-(--control-lg) pointer-coarse:h-(--control-touch) rounded-lg text-base"
+        md: "h-(--control-field) rounded-md text-[13px] pointer-coarse:h-(--control-touch) pointer-coarse:text-base",
+        lg: "h-(--control-field-lg) pointer-coarse:h-(--control-touch) rounded-lg text-base"
       }
     },
     defaultVariants: { size: "md" }

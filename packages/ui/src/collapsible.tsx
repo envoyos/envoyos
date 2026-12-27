@@ -8,9 +8,9 @@ import {
   CollapsiblePanel as CollapsiblePanelPrimitive,
   CollapsibleTrigger as CollapsibleTriggerPrimitive
 } from "@ui-sdk/react/collapsible"
-import type { ComponentProps } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
-import { ChevronDownIcon } from "./icons.tsx"
+import { ChevronDownIcon, ChevronRightIcon } from "./icons.tsx"
 import { type ClassNameProp, cn, type WithNode } from "./lib/cn.ts"
 
 /**
@@ -97,5 +97,43 @@ export function CollapsiblePanel({
     >
       <div className={panelClassName}>{children}</div>
     </CollapsiblePanelPrimitive>
+  )
+}
+
+/**
+ * Props for `Disclosure`. `label` is the button's text, such as "More options".
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export type DisclosureProps = Omit<ClassNameProp<ComponentProps<typeof CollapsibleRoot>>, "children"> & {
+  readonly label: ReactNode
+  /** Stays at the end of the line, such as a count or the current value. */
+  readonly trailing?: ReactNode
+  readonly children: ReactNode
+}
+
+/**
+ * A quiet line that shows its content in place. Use it for settings and details most visits do not need, instead of a
+ * native `details` element.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Disclosure({ label, trailing, children, ...props }: DisclosureProps) {
+  return (
+    <Collapsible {...props}>
+      <div className="flex min-h-7 items-center gap-3">
+        <CollapsibleTrigger chevron={false} className="gap-1.5 text-[13px] leading-5">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="size-3.5 text-icon transition-[rotate] duration-200 ease-swift group-data-open/collapsible:rotate-90 motion-reduce:transition-none"
+          />
+          {label}
+        </CollapsibleTrigger>
+        {trailing ? <span className="ms-auto text-xs text-fg-muted tabular">{trailing}</span> : null}
+      </div>
+      <CollapsiblePanel panelClassName="grid gap-3 pt-2.5">{children}</CollapsiblePanel>
+    </Collapsible>
   )
 }

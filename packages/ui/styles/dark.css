@@ -36,8 +36,9 @@
   --color-divider: lch(9.84% 1.48 272);
   --color-border: lch(14.16% 1.48 272);
   --color-border-strong: lch(25.68% 1.93 272);
-  /* A field's edge: 3:1 against the page, cards and popovers (WCAG 1.4.11), where the border token is 1.2:1. */
-  --color-field-edge: lch(46% 1.93 272);
+  /* A field is a filled well, so its edge stays quiet. Someone who asks for more contrast gets a 3:1 edge below. */
+  --color-field-edge: lch(100% 0 0 / .09);
+  --color-field-edge-hover: lch(100% 0 0 / .18);
   --color-overlay: #141416;
   --color-scrim: rgb(0 0 0 / .4);
   --color-popover: lch(12.72% .85 272);
@@ -62,8 +63,7 @@
   --color-accent-800: #dee0ff;
   --color-accent-fg: #10111a;
   --color-accent-solid: lch(47.918% 59.303 288.421);
-  /* Hover darkens: a lighter fill at this hue drops the label under 4.5:1. */
-  --color-accent-solid-hover: lch(43% 59.303 288.421);
+  --color-accent-solid-hover: lch(51.5% 60.5 288.421);
 
   --color-valid: #32d15f;
   --color-valid-fg: #c2e4c3;
@@ -87,12 +87,21 @@
 
   --elevation-hairline: 0 0 0 1px var(--color-border);
   --elevation-control: 0 .5px 1px 1px #0000004d;
-  --elevation-card: 0 0 0 .5px var(--color-control-border), var(--elevation-control);
+  --elevation-card: 0 0 0 .5px lch(17% 1.5 272), var(--elevation-control);
   --elevation-raised: 0 0 0 1px var(--color-border), 0 4px 14px rgb(0 0 0 / 0.26);
   --elevation-popover: var(--elevation-menu);
   --elevation-overlay: 0 4px 40px #0000001a, 0 3px 20px #00000020, 0 3px 12px #00000020, 0 2px 8px #00000020, 0 1px 1px #00000020;
   --elevation-menu: 0 0 0 .5px var(--color-border-strong), 0 3px 8px #00000020, 0 2px 5px #00000020, 0 1px 1px #00000020;
   --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(0 0 0 / 0.3);
+}
+
+@media (prefers-contrast: more) {
+  .dark {
+    --color-field-edge: lch(46% 1.93 272);
+    --color-field-edge-hover: lch(60% 1.93 272);
+    --color-border: lch(32% 1.93 272);
+    --color-hairline: lch(32% 1.93 272);
+  }
 }
 
 .dark ::selection {

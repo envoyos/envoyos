@@ -8,6 +8,7 @@ import AdvancedSettings, {
   source as advancedSettingsSource
 } from "../../examples/collapsible/AdvancedSettings.tsx?example"
 import Disabled, { source as disabledSource } from "../../examples/collapsible/Disabled.tsx?example"
+import MoreOptions, { source as moreOptionsSource } from "../../examples/collapsible/MoreOptions.tsx?example"
 import ShowMore, { source as showMoreSource } from "../../examples/collapsible/ShowMore.tsx?example"
 import type { PageMeta } from "../../registry.ts"
 
@@ -43,6 +44,11 @@ const PROPS = [
     description: "CollapsibleTrigger: trailing chevron that flips."
   },
   {
+    name: "label / trailing",
+    type: "ReactNode",
+    description: "Disclosure: the line's text and what stays at its end."
+  },
+  {
     name: "keepMounted",
     type: "boolean",
     description: "CollapsiblePanel: keep content in the page while closed."
@@ -67,6 +73,12 @@ export default function CollapsiblePage() {
       <Section title="Show more">
         <Preview code={showMoreSource}>
           <ShowMore />
+        </Preview>
+      </Section>
+
+      <Section title="More options">
+        <Preview code={moreOptionsSource}>
+          <MoreOptions />
         </Preview>
       </Section>
 

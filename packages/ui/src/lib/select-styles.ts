@@ -127,8 +127,8 @@ export const fieldTrigger = cva(
       size: {
         sm: "h-(--control-sm) rounded-sm px-2 text-xs",
         md:
-          "h-(--control-md) rounded-md px-2.5 text-[13px] pointer-coarse:h-(--control-touch) pointer-coarse:text-base",
-        lg: "h-(--control-lg) pointer-coarse:h-(--control-touch) rounded-lg px-4 text-base"
+          "h-(--control-field) rounded-md px-2.5 text-[13px] pointer-coarse:h-(--control-touch) pointer-coarse:text-base",
+        lg: "h-(--control-field-lg) pointer-coarse:h-(--control-touch) rounded-lg px-4 text-base"
       }
     },
     defaultVariants: { size: "md" }

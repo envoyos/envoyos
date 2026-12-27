@@ -104,7 +104,7 @@ export function ColorPicker(
             <ColorPickerInput
               aria-label={labels.hexColor ?? "Hex color"}
               spellCheck={false}
-              className="field-surface h-(--control-md) w-24 rounded-md bg-panel px-3 font-mono text-[13px] text-fg shadow-hairline outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)]"
+              className="field-surface h-(--control-field) w-24 rounded-md bg-panel px-3 font-mono text-[13px] text-fg shadow-hairline outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)]"
             />
           </div>
           <ColorPickerSwatches aria-label={labels.colorPresets ?? "Presets"} className="grid grid-cols-5 gap-1.5">

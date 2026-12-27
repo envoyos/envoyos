@@ -1,5 +1,6 @@
-import { afterEach, assert, describe, it } from "@effect/vitest"
+import { afterEach, assert, beforeEach, describe, it } from "@effect/vitest"
 import { act } from "react"
+import { cdp } from "vitest/browser"
 
 import { Input } from "../../src/input.tsx"
 import { OTPInput } from "../../src/otp-input.tsx"
@@ -7,7 +8,11 @@ import { mount, unmountAll } from "./mount.ts"
 
 // React flushes renders inside `act` only when told it runs under a test
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-afterEach(unmountAll)
+beforeEach(() => cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-contrast", value: "more" }] }))
+afterEach(async () => {
+  unmountAll()
+  await cdp().send("Emulation.setEmulatedMedia", { features: [] })
+})
 
 // Any CSS colour as sRGB channels, through a canvas, so lch() and color-mix() resolve the way the page paints them.
 const channels = (color: string): [number, number, number, number] => {
@@ -70,7 +75,7 @@ const render = async (surface: string) => {
   }
 }
 
-describe("dark field boundaries", () => {
+describe("dark field boundaries with more contrast", () => {
   it("draws an input edge of at least 3:1 against the page", async () => {
     const { surface, input } = await render("bg-bg")
 

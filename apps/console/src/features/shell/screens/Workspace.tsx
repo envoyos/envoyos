@@ -237,7 +237,7 @@ export function Workspace(
                 page={page}
                 title={sectionTitle}
                 parent={parent}
-                heading={heading}
+                heading={heading && route?.title}
                 href={href}
               />
               <PageActions collapsed={collapsed} search={search} refresh={refresh} update={update} />

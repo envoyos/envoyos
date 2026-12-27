@@ -8,7 +8,7 @@ import { useParams } from "@tanstack/react-router"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { ListSkeleton } from "../../shell/components/PageSkeleton.tsx"
 import type { Page } from "../../shell/model/pages.ts"
-import { MetricCards, SignalCharts } from "./SignalSkeletons.tsx"
+import { MetricCards, SignalCharts, TraceSkeleton } from "./SignalSkeletons.tsx"
 
 // Metrics and Errors open on reading cards. Metrics adds its charts.
 const cards: Partial<Record<Page, { readonly metrics: boolean }>> = {
@@ -30,5 +30,7 @@ export function ObservabilitySkeleton() {
 
   if (card) return <MetricCards metrics={card.metrics} name={name} />
 
-  return <ListSkeleton above={!traceId && <SignalCharts />} />
+  if (traceId) return <TraceSkeleton />
+
+  return <ListSkeleton above={<SignalCharts />} />
 }

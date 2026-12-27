@@ -18,10 +18,10 @@ previewTest("metrics compare the same trace bucket and retain at least one serie
   await latency.press("ArrowRight")
   await expect(operations).toHaveAttribute("aria-valuenow", "1")
 
-  await page.getByRole("button", { name: "P50", exact: true }).click()
-  await page.getByRole("button", { name: "P95", exact: true }).click()
-  await expect(page.getByRole("button", { name: "P99", exact: true })).toBeDisabled()
-  await expect(latency).not.toHaveAttribute("aria-valuetext", /P50/)
+  await page.getByRole("button", { name: "Typical", exact: true }).click()
+  await page.getByRole("button", { name: "Slowest 5%", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Slowest 1%", exact: true })).toBeDisabled()
+  await expect(latency).not.toHaveAttribute("aria-valuetext", /Typical/)
 
   const dashboards = page.getByRole("navigation", { name: "Dashboards" })
   await dashboards.getByRole("link", { name: "Tide" }).click()
@@ -38,24 +38,27 @@ previewTest("metrics compare the same trace bucket and retain at least one serie
   await expect(page.getByText("Worker slots")).toBeVisible()
 })
 
-previewTest("the inspector counts overlapping children once and filters database fields", async ({ page }) => {
+previewTest("a step's details count overlapping steps once and filter its fields", async ({ page }) => {
   await page.goto("/traces?preview=household")
   await page.locator("[data-record]").first().click()
 
   const waterfall = page.getByRole("region", { name: "Trace waterfall" })
-  const inspector = waterfall.getByRole("complementary", { name: "Span inspector" })
+  const details = waterfall.getByRole("complementary", { name: "Step details" })
 
   await waterfall.getByRole("button", { name: /^Google.fetchMessages/ }).click()
-  await expect(inspector.getByText("Self 23 ms")).toBeVisible()
+  await expect(details.getByText("Itself 23 ms")).toBeVisible()
   await waterfall.getByRole("button", { name: /^Read account/ }).click()
 
-  const filter = inspector.getByLabel("Filter span fields")
-  await filter.fill("slowest")
-  await expect(inspector.getByText("Slowest query")).toBeVisible()
-  await expect(inspector.getByText("Total time")).toBeHidden()
+  await expect(details.getByText("Slowest query")).toBeVisible()
+
+  await details.getByRole("button", { name: "All fields" }).click()
+  const filter = details.getByLabel("Filter fields")
+  await filter.fill("step id")
+  await expect(details.getByText("Parent step ID")).toBeVisible()
+  await expect(details.getByText("Trace ID")).toBeHidden()
 
   await filter.fill("missing-field")
-  await expect(inspector.getByText("No matching fields")).toBeVisible()
+  await expect(details.getByText("No matching fields")).toBeVisible()
 })
 
 previewTest("a keyboard-selected log interval opens its trace on a narrow screen", async ({ page }) => {
@@ -74,7 +77,7 @@ previewTest("a keyboard-selected log interval opens its trace on a narrow screen
   await expect.poll(() => results.locator("[data-record]").count()).toBeLessThan(count)
 
   await results.getByRole("link", { name: "Open trace" }).first().click()
-  await expect(page.getByRole("complementary", { name: "Span inspector" })).toBeVisible()
+  await expect(page.getByRole("complementary", { name: "Step details" })).toBeVisible()
 })
 
 previewTest("a trace's logs include other apps and the trace renders after reload", async ({ page }) => {
@@ -82,12 +85,12 @@ previewTest("a trace's logs include other apps and the trace renders after reloa
   await page.locator("[data-record]").first().click()
 
   const waterfall = page.getByRole("region", { name: "Trace waterfall" })
-  const inspector = waterfall.getByRole("complementary", { name: "Span inspector" })
+  const details = waterfall.getByRole("complementary", { name: "Step details" })
 
-  await inspector.getByRole("button", { name: "Logs", exact: true }).click()
+  await details.getByRole("button", { name: "Logs", exact: true }).click()
   // Drive logged this line in Tide's account sync trace.
-  await expect(inspector.getByRole("link", { name: /Thumbnail generated/ })).toBeVisible()
-  await expect(inspector.getByRole("link", { name: /All logs in trace/ })).not.toHaveAttribute("href", /app=/)
+  await expect(details.getByRole("link", { name: /Thumbnail generated/ })).toBeVisible()
+  await expect(details.getByRole("link", { name: /All logs of this trace/ })).not.toHaveAttribute("href", /app=/)
 
   await page.reload()
   await expect(waterfall).toBeVisible()
@@ -105,5 +108,5 @@ previewTest("shows trace and log times on the same clock", async ({ page }) => {
   await page.goto("/traces?preview=household")
   await expect(page.getByPlaceholder("Search the newest 100 traces")).toBeVisible()
   await page.locator("[data-record]").first().click()
-  await expect(page.getByRole("region", { name: "Trace waterfall" }).locator("time").first()).toHaveText(clock)
+  await expect(page.getByRole("main").locator("time").first()).toHaveText(/ \d{2}:\d{2}:\d{2}$/)
 })

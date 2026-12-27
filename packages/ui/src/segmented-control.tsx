@@ -15,7 +15,7 @@ import { useHapticHandler } from "./haptics.tsx"
 import { type ClassNameProp, cn } from "./lib/cn.ts"
 
 const root = cva(
-  "relative inline-flex isolate items-stretch rounded-md bg-field p-[3px] [--seg-inner:5px] data-disabled:opacity-45 data-[orientation=vertical]:flex-col",
+  "relative inline-flex isolate items-stretch rounded-md bg-field-2 dark:bg-field p-[3px] [--seg-inner:5px] data-disabled:opacity-45 data-[orientation=vertical]:flex-col",
   {
     variants: {
       size: {

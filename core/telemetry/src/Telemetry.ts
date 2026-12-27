@@ -82,6 +82,7 @@ const messages: ReadonlyMap<string, string> = new Map([
   ["Model price catalog refresh failed, keeping the last prices", "AI.prices"],
   ["Brand asset failed", "Branding.asset"],
   ["Overview source unavailable", "Overview.read"],
+  ["Overview readings unavailable", "Overview.trends"],
   ["Reference resolution fell back", "References.resolve"],
   ["Shared document resolution fell back", "Documents.resolve"],
   ["Restore file check fell back", "Restore.check"],

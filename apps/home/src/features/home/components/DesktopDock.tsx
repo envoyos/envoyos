@@ -8,7 +8,7 @@ import { AppArtwork } from "@envoyos/react-host/AppArtwork"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 import { useState } from "react"
 
-import type { App } from "../model/desktop.ts"
+import { type App, tileOf } from "../model/desktop.ts"
 
 interface DockProps {
   apps: ReadonlyArray<App>
@@ -87,7 +87,8 @@ export function DesktopDock({ apps, show, active, autoHide, position, reorder }:
         >
           {control("launcher", "Applications")}
           {pinned.length > 0 && separator}
-          {pinned.map(({ id, name, href, src }, i) => {
+          {pinned.map((app, i) => {
+            const { id, name, href, src } = app
             const visibility = i === 3 ? "max-[346px]:hidden" : i === 4 ? "max-[390px]:hidden" : ""
             return (
               <Tooltip key={id} delay={320}>
@@ -125,7 +126,7 @@ export function DesktopDock({ apps, show, active, autoHide, position, reorder }:
                   }}
                 >
                   <span className={artwork + " pointer-events-none"}>
-                    <AppArtwork id={id} name={name} src={src} />
+                    <AppArtwork id={tileOf(app)} name={name} src={src} />
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side={tip}>{name}</TooltipContent>

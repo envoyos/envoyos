@@ -7,7 +7,7 @@
  */
 import "../palette.css"
 import type { HomeOperation } from "@envoyos/api/Operations"
-import { AppIdentities } from "@envoyos/react-host/AppLabel"
+import { AppIdentities, AppMark } from "@envoyos/react-host/AppLabel"
 import { usePreference } from "@envoyos/react-host/Preferences"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@envoyos/react/Runtime"
 import { acceptedParts, openUrl } from "@envoyos/sdk/Intents"
@@ -134,9 +134,9 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
   const openWith = results.flatMap((result) => {
     const reference = format(result)
 
-    return handlers.flatMap(({ app, name, origin, handler }) =>
+    return handlers.flatMap(({ app, origin, handler }) =>
       app !== result.app && handler.path && acceptedParts(handler, { reference }).length > 0
-        ? [{ result, label: handler.title, app: name, href: openUrl(origin, handler.path, reference) }]
+        ? [{ result, label: handler.title, app, href: openUrl(origin, handler.path, reference) }]
         : []
     )
   })
@@ -244,7 +244,7 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
               <Command onAction={act} query={query} onQueryChange={setQuery} filter={matches} autoHighlight loop>
                 <CommandInput
                   aria-label="Search apps, records and actions"
-                  placeholder="Search apps, records and actions…"
+                  placeholder="Search or run an action…"
                 />
                 {!searching && !failed && <CommandEmpty>Nothing matches “{query.trim()}”.</CommandEmpty>}
                 <CommandList>
@@ -266,6 +266,7 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
                           value={resultPrefix + index}
                           label={result.title}
                           keywords={[identities.get(result.app)?.name ?? result.app]}
+                          icon={<AppMark app={result.app} />}
                         >
                           <span className="min-w-0 truncate">{result.title}</span>
                           <span className="ms-auto shrink-0 ps-3 text-xs text-fg-subtle">
@@ -278,8 +279,14 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
                   {openWith.length > 0 && (
                     <CommandGroup>
                       <CommandGroupLabel>Open with</CommandGroupLabel>
-                      {openWith.map(({ result, label, href }, index) => (
-                        <CommandItem key={href} value={withPrefix + index} label={label} keywords={[result.title]}>
+                      {openWith.map(({ app, result, label, href }, index) => (
+                        <CommandItem
+                          key={href}
+                          value={withPrefix + index}
+                          label={label}
+                          keywords={[result.title]}
+                          icon={<AppMark app={app} />}
+                        >
                           <span className="min-w-0 truncate">{label}</span>
                           <span className="ms-auto min-w-0 shrink truncate ps-3 text-xs text-fg-subtle">
                             {result.title}
@@ -297,7 +304,7 @@ export function Palette({ open, onOpenChange, destinations, activity }: PaletteP
                           value={"open:" + entry.href}
                           label={entry.name}
                           keywords={entry.section ? [entry.section] : []}
-                          icon={<ArrowUpRight aria-hidden="true" />}
+                          icon={entry.id ? <AppMark app={entry.id} /> : <ArrowUpRight aria-hidden="true" />}
                         >
                           <span className="min-w-0 truncate">{entry.name}</span>
                           {entry.section && (

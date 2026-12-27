@@ -13,6 +13,8 @@ import type { HomeOperation, OperationRun } from "@envoyos/api/Operations"
  * @since 0.0.1
  */
 export interface Destination {
+  /** The app whose tile leads the row. */
+  readonly id?: string | undefined
   readonly name: string
   readonly href: string
   readonly section?: string | undefined

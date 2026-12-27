@@ -87,7 +87,10 @@ export function Home({ preview }: { readonly preview: boolean }) {
   useEffect(() => {
     if (refused) relaunch?.()
   }, [refused, relaunch])
-  const identities = useMemo(() => new Map(summary?.apps.map((app) => [app.id, app])), [summary])
+  const identities = useMemo(
+    () => new Map(summary?.apps.map((app) => [app.id, { ...app, slug: app.manifest ?? app.id }])),
+    [summary]
+  )
   const apps = useMemo(() => {
     const products = new Map(
       Object.values(scope === "local" ? {} : installation?.apps ?? {}).map((
@@ -145,7 +148,8 @@ export function Home({ preview }: { readonly preview: boolean }) {
         id,
         name,
         href,
-        src: registered || customMark(id) || (id === "auth" ? owner?.image : undefined) || undefined
+        slug: item?.slug ?? id,
+        src: registered || customMark(item?.slug ?? id) || (id === "auth" ? owner?.image : undefined) || undefined
       }
     })
   )
@@ -179,6 +183,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
   const unread = summary?.inbox.filter((n) => n.status.toLowerCase() === "unread").length ?? 0
   const links = [...identities.values()].flatMap((app) =>
     [...app.desktop?.shortcuts ?? [], ...app.desktop?.commands ?? []].map((link) => ({
+      id: app.id,
       section: app.name,
       name: link.name,
       href: new URL(link.path, app.origin ?? "https://" + app.host).href

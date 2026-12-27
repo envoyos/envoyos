@@ -37,7 +37,7 @@ import {
 import { Input } from "@envoyos/ui/input"
 import { useState } from "react"
 
-import { type Desktop, safeLink } from "../model/desktop.ts"
+import { type Desktop, safeLink, tileOf } from "../model/desktop.ts"
 import { Picture } from "./Picture.tsx"
 
 interface LibraryProps {
@@ -140,7 +140,7 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
           const identity = (
             <>
               <span className="size-9 shrink-0">
-                <AppArtwork id={app.folder ? "folder" : id} name={name} src={app.src} />
+                <AppArtwork id={tileOf(app)} name={name} src={app.src} />
               </span>
               <span className="grid gap-0.5 min-w-0">
                 <span className="truncate font-medium">{name}</span>

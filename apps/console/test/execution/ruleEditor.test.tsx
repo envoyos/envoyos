@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-/** The rule editor says which steps change data or ask the owner, and what a dry run checked. */
+/** The rule editor says which steps change data or ask the owner, and saves without a check first. */
 import { assert, it } from "@effect/vitest"
-import type { Inventory, Rule } from "@envoyos/protocol/Automation"
+import type { Change, Inventory, Rule } from "@envoyos/protocol/Automation"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 
@@ -36,7 +36,7 @@ const journal: App = {
 }
 
 const rule: typeof Rule.Type = {
-  name: "Publish new entries",
+  name: "",
   source: "journal",
   topic: "journal.entry.created",
   version: 1,
@@ -45,12 +45,21 @@ const rule: typeof Rule.Type = {
   steps: [
     { _tag: "operation", id: "find", app: "journal", operation: "find_entry", version: 1, mapping: {} },
     { _tag: "approval", id: "ask", minutes: 30 },
-    { _tag: "operation", id: "publish", app: "journal", operation: "publish_entry", version: 1, mapping: {} },
-    { _tag: "operation", id: "gone", app: "journal", operation: "archive_entry", version: 1, mapping: {} }
+    { _tag: "operation", id: "publish", app: "journal", operation: "publish_entry", version: 1, mapping: {} }
   ]
 }
 
-const render = (checked: boolean) => {
+const gone: typeof Rule.Type.steps[number] = {
+  _tag: "operation",
+  id: "gone",
+  app: "journal",
+  operation: "archive_entry",
+  version: 1,
+  mapping: {}
+}
+
+const render = (draft: typeof Rule.Type, checked = false) => {
+  const sent: Array<typeof Change.Type> = []
   const element = document.createElement("div")
   document.body.append(element)
   const root = createRoot(element)
@@ -59,37 +68,54 @@ const render = (checked: boolean) => {
     root.render(
       <RuleEditor
         apps={[journal]}
-        initial={{ id: crypto.randomUUID(), revision: 1, paused: false, definition: rule }}
+        draft={draft}
+        saved={undefined}
         cancel={() => {}}
         checked={checked
-          ? { rule, preview: { recipients: ["journal"], steps: ["operation", "approval", "operation"], maxCost: 0 } }
+          ? {
+            rule: draft,
+            preview: { recipients: ["journal"], steps: ["operation", "approval", "operation"], maxCost: 0 }
+          }
           : undefined}
-        act={() => {}}
+        act={(change) => sent.push(change)}
         error=""
         busy={false}
       />
     )
   )
 
-  const headings = [...element.querySelectorAll("h3")].map((heading) => heading.parentElement?.textContent ?? "")
+  const steps = [...element.querySelectorAll("li")].map((step) => step.textContent)
   const status = element.querySelector("[role=status]")?.textContent ?? ""
+  const save = [...element.querySelectorAll("button")].find((button) => button.textContent === "Save automation")
+  act(() => save?.click())
   act(() => root.unmount())
   element.remove()
 
-  return { headings, status }
+  return { sent, status, steps }
 }
 
 it("marks the steps that change data or ask each time, and names a step whose operation is gone", () => {
-  const { headings } = render(false)
+  const { sent, steps } = render({ ...rule, steps: [...rule.steps, gone] })
 
-  assert.strictEqual(headings[0], "1Find entry (Journal)")
-  assert.include(headings[2], "Asks you each time")
-  assert.include(headings[2], "Changes data")
-  assert.include(headings[3], "Operation no longer available")
+  assert.include(steps[0], "Find entry")
+  assert.include(steps[2], "Asks you each time")
+  assert.include(steps[2], "Changes data")
+  assert.include(steps[3], "This is no longer available.")
+  assert.deepStrictEqual(sent, [])
 })
 
-it("shows what a dry run of the current draft checked", () => {
-  const { status } = render(true)
+it("saves without a check first, under a name made from the rule", () => {
+  const { sent } = render(rule)
+
+  assert.deepStrictEqual(sent, [{
+    _tag: "save",
+    revision: 0,
+    definition: { ...rule, name: "Publish entry in Journal when an entry is created in Journal" }
+  }])
+})
+
+it("shows what a check of the current draft found", () => {
+  const { status } = render(rule, true)
 
   assert.include(status, "Pins the current release of Journal.")
   assert.include(status, "2 steps ask you before it runs.")

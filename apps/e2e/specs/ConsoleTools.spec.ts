@@ -213,29 +213,36 @@ previewTest("marks an invalid webhook URL", async ({ page }) => {
   await expect(destination).toHaveAccessibleDescription("Enter an address starting with https://.")
 })
 
-previewTest("automations validate without executing and pause the saved revision", async ({ page }) => {
+previewTest("an automation reads as a sentence, saves in one step and turns off from its row", async ({ page }) => {
   await page.goto(origins.console + "/automations?preview=household")
   await page.getByRole("button", { name: "New automation" }).click()
-  const trigger = page.getByRole("combobox", { name: "Trigger" })
-  await trigger.click()
-  await page.getByRole("option", { name: "Entry created in Journal" }).click()
-  await expect(trigger).toContainText("Entry created in Journal")
-  await expect(trigger).toHaveAttribute("aria-expanded", "false")
-  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  const event = page.getByRole("combobox", { name: "Event" })
+  await event.click()
+  await page.getByRole("option", { name: "an entry is created" }).click()
+  await expect(event).toHaveAttribute("aria-expanded", "false")
+  await expect(page.getByRole("combobox", { name: "Application" })).toContainText("Journal")
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("An entry is created in Journal")
+  await page.getByRole("button", { name: "Save automation" }).click()
+
+  const saved = page.getByRole("switch", { name: "Notify me when an entry is created in Journal" })
+  await expect(saved).toBeChecked()
+  await saved.click()
+  await expect(saved).not.toBeChecked()
+})
+
+previewTest("an automation run waits for the owner, and a check of its rule runs nothing", async ({ page }) => {
+  await page.goto(origins.console + "/automations?preview=household")
   await page.getByRole("button", { name: "Approve", exact: true }).click()
   await expect(page.getByText("Queued", { exact: true })).toHaveCount(0)
   await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click()
   await expect(page.getByText("Queued", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Edit rule" }).click()
+
+  await page.getByRole("button", { name: "Edit Import scanned documents" }).click()
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Import PDFs")
-  const save = page.getByRole("button", { name: "Save automation" })
-  await expect(save).toBeDisabled()
-  await page.getByRole("button", { name: "Dry run" }).click()
+  await page.getByRole("button", { name: "Check without running" }).click()
   await expect(page.getByText("Checked 5 steps. Nothing ran.")).toBeVisible()
-  await save.click()
+  await page.getByRole("button", { name: "Save automation" }).click()
   await expect(page.getByRole("heading", { name: "Import PDFs" })).toBeVisible()
-  await page.getByRole("button", { name: "Pause", exact: true }).click()
-  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
 })
 
 previewTest(

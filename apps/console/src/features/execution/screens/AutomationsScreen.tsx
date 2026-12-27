@@ -1,12 +1,15 @@
 /**
- * Review a rule and its recorded decisions without exposing event payloads.
+ * The owner's automations, what each last did, and ready examples when there are none.
  * @stability unstable
  * @since 0.0.1
  */
-import type { Change, Inventory } from "@envoyos/protocol/Automation"
+import type { Change, Inventory, Rule } from "@envoyos/protocol/Automation"
+import { AppMark } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
 import { Empty } from "@envoyos/ui/empty"
-import { HistoryIcon, PauseIcon, PlayIcon, PlusIcon, Workflow } from "@envoyos/ui/icons"
+import { HistoryIcon, PlusIcon, ZapIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
+import { Switch } from "@envoyos/ui/switch"
 import { type Cause, Exit } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
@@ -14,7 +17,6 @@ import { useState } from "react"
 import { ApplicationPanel } from "../../../components/ApplicationPanel.tsx"
 import { PageColumn, PageHeader } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
-import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
@@ -22,8 +24,17 @@ import { automationsAtom, changeRule } from "../atoms/automations.ts"
 import { AutomationRun } from "../components/AutomationRun.tsx"
 import { AutomationsSkeleton } from "../components/AutomationsSkeleton.tsx"
 import { type Checked, RuleEditor } from "../components/RuleEditor.tsx"
+import { type RuleApps, ruleSentence, ruleTriggers, suggestedName } from "../model/ruleCatalog.ts"
+import { newRule } from "../model/ruleDraft.ts"
+import { ruleExamples } from "../model/ruleExamples.ts"
 
 type Definition = typeof Inventory.Type.definitions[number]
+
+// What the editor starts from: a saved rule, or a new or example rule with nothing saved behind it.
+interface Editing {
+  readonly draft: typeof Rule.Type
+  readonly saved?: Definition
+}
 
 /**
  * Rules and their recent runs. A failed refresh keeps the last inventory, so an open editor keeps its draft.
@@ -44,52 +55,99 @@ function ruleFailure(cause: Cause.Cause<unknown>) {
   const result = AsyncResult.failure(cause)
 
   return failureTag(result) === "Invalid"
-    ? "Check each step’s fields and app permissions, then try again."
+    ? "An app in this automation is missing a permission. Open the app to allow it, or choose another step."
     : failureMessage(result) ?? "Couldn’t reach EnvoyOS. Check your connection and try again."
 }
 
-// Each rule pauses through its own write, so its pending state and failure stay on its row.
-function RuleRow({ rule, edit }: { rule: Definition; edit: () => void }) {
+// Each rule turns on and off through its own write, so its pending state and failure stay on its row.
+function RuleRow({ apps, rule, edit }: { apps: RuleApps; rule: Definition; edit: () => void }) {
   const { notify } = useScreen()
   const write = useWrite(changeRule(rule.id))
   const { id, definition, revision, paused } = rule
   const failed = AsyncResult.isFailure(write.result) && !write.pending
 
-  const pause = () =>
+  const toggle = () =>
     void write.submit({ _tag: "pause", id, revision, paused: !paused }).then((exit) => {
-      if (Exit.isSuccess(exit)) notify(paused ? "Automation resumed" : "Automation paused")
+      if (Exit.isSuccess(exit)) notify(paused ? "Automation on" : "Automation off")
     })
 
   return (
-    <li className="grid gap-2 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
-          <h4 className="font-medium wrap-anywhere">{definition.name}</h4>
-          <StatusValue name={paused ? "Paused" : "Active"} />
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" loading={write.pending} onClick={pause}>
-            {paused ? <PlayIcon /> : <PauseIcon />}
-            {paused ? "Resume" : "Pause"}
-          </Button>
-          <Button variant="secondary" disabled={write.pending} onClick={edit}>Edit rule</Button>
-        </div>
-      </div>
+    <li>
+      <SettingsRow
+        icon={<AppMark app={definition.source} />}
+        title={<h3 className="min-w-0 wrap-anywhere">{definition.name}</h3>}
+        hint={ruleSentence(apps, definition)}
+      >
+        <Button
+          size="sm"
+          variant="secondary"
+          aria-label={"Edit " + definition.name}
+          disabled={write.pending}
+          onClick={edit}
+        >
+          Edit
+        </Button>
+        <Switch aria-label={definition.name} checked={!paused} disabled={write.pending} onCheckedChange={toggle} />
+      </SettingsRow>
       {failed && (
-        <p role="alert" className="text-xs text-danger-fg">
-          {failureMessage(write.result) ?? "Couldn’t update this automation. Check your connection and try again."}
+        <p role="alert" className="px-4 pb-3 text-xs text-danger-fg">
+          {failureMessage(write.result) ?? "Couldn’t change this automation. Check your connection and try again."}
         </p>
       )}
     </li>
   )
 }
 
+// With nothing saved yet, the page offers rules made from the installed apps. Each opens the editor filled in.
+function Start({ apps, start }: { apps: RuleApps; start: (draft: typeof Rule.Type) => void }) {
+  const { href } = useScreen()
+  const examples = ruleExamples(apps)
+
+  if (!examples.length) {
+    return (
+      <Empty
+        icon={<ZapIcon />}
+        title="No automations yet"
+        description="Add an app that reports events, such as Drive, then choose what happens next."
+        actions={<Button variant="secondary" render={<a href={href("applications")}>View applications</a>} />}
+      />
+    )
+  }
+
+  return (
+    <div className="mx-auto grid w-full max-w-[720px] gap-6">
+      <Empty
+        icon={<ZapIcon />}
+        title="No automations yet"
+        description="When something happens in one app, an automation does the next thing for you."
+      />
+      <SettingsList title="Start with an example">
+        {examples.map((draft) => {
+          const name = suggestedName(apps, draft)
+
+          return (
+            <SettingsRow key={name} icon={<AppMark app={draft.source} />} title={name}>
+              <Button size="sm" variant="secondary" aria-label={"Use " + name} onClick={() => start(draft)}>Use</Button>
+            </SettingsRow>
+          )
+        })}
+      </SettingsList>
+    </div>
+  )
+}
+
 function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
   const { notify, href } = useScreen()
   const write = useWrite(changeRule("editor"))
-  const [editor, edit] = useState<Definition | "new">()
+  const [editing, edit] = useState<Editing>()
   const [error, setError] = useState("")
   const [checked, check] = useState<Checked>()
+
+  const open = (next: Editing | undefined) => {
+    setError("")
+    check(undefined)
+    edit(next)
+  }
 
   const act = (row: Extract<typeof Change.Type, { _tag: "save" | "preview" }>) => {
     setError("")
@@ -104,24 +162,22 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
         return
       }
 
-      edit(undefined)
-      check(undefined)
+      open(undefined)
       notify("Automation saved")
     })
   }
 
-  if (editor) {
+  const { apps, definitions, recent } = inventory
+
+  if (editing) {
     return (
       <PageColumn kind="form" className="grid gap-4 pb-16">
-        <PageHeader title={editor === "new" ? "New automation" : "Edit automation"} />
+        <PageHeader title={editing.saved ? "Edit automation" : "New automation"} />
         <RuleEditor
-          apps={inventory.apps}
-          initial={editor === "new" ? undefined : editor}
-          cancel={() => {
-            edit(undefined)
-            check(undefined)
-            setError("")
-          }}
+          apps={apps}
+          draft={editing.draft}
+          saved={editing.saved}
+          cancel={() => open(undefined)}
           checked={checked}
           act={(row) => void act(row)}
           error={error}
@@ -131,76 +187,53 @@ function Automations({ inventory }: { inventory: typeof Inventory.Type }) {
     )
   }
 
-  const { apps, definitions, recent } = inventory
-  const hasEvents = apps.some((app) => app.events.length > 0)
+  const first = ruleTriggers(apps)[0]
   const runs = [...recent].sort((a, b) => Number(b.state === "approval") - Number(a.state === "approval"))
-  const create = () => {
-    setError("")
-    edit("new")
-  }
 
   return (
-    <PageColumn kind="panels" className="grid gap-4 pb-16">
-      <PageHeader
-        actions={
-          <Button disabled={!hasEvents} onClick={create}>
-            <PlusIcon />New automation
-          </Button>
-        }
-      />
-      <ApplicationPanel icon={Workflow} title="Rules">
-        {!definitions.length && (
-          <p className="p-6 text-center text-fg-muted">
-            {hasEvents ?
-              "No automations yet" :
-              (
-                <a href={href("applications")} className="focus-ring text-accent-700 hover:underline">
-                  Allow an app to publish events
-                </a>
-              )}
-          </p>
-        )}
-        <ul className="divide-y divide-hairline">
-          {definitions.map((rule) => (
-            <RuleRow
-              key={rule.id}
-              rule={rule}
-              edit={() => {
-                setError("")
-                edit(rule)
-              }}
-            />
-          ))}
-        </ul>
-      </ApplicationPanel>
-      {!!definitions.length || !!runs.length ?
+    <PageColumn kind="panels" className="grid gap-6 pb-16">
+      {first && (
+        <PageHeader
+          actions={
+            <Button onClick={() => open({ draft: newRule(first) })}>
+              <PlusIcon />New automation
+            </Button>
+          }
+        />
+      )}
+      {definitions.length ?
         (
-          <ApplicationPanel icon={HistoryIcon} title="Recent runs">
-            {!runs.length && (
-              <Empty
-                icon={<HistoryIcon />}
-                title="No automation runs yet"
-                description="Runs appear when an event matches one of your rules."
-                actions={hasEvents && (
-                  <Button variant="secondary" onClick={create}>
-                    <PlusIcon />New automation
-                  </Button>
-                )}
-              />
-            )}
-            <ul className="divide-y divide-hairline">
-              {runs.map((run) => (
-                <AutomationRun
-                  key={run.id}
-                  run={run}
-                  rule={definitions.find((r) => r.id === run.rule)}
-                  trace={run.trace ? href("traces", run.trace) : undefined}
+          <SettingsList aria-label="Automations">
+            <ul className="divide-y divide-divider">
+              {definitions.map((rule) => (
+                <RuleRow
+                  key={rule.id}
+                  apps={apps}
+                  rule={rule}
+                  edit={() => open({ draft: rule.definition, saved: rule })}
                 />
               ))}
             </ul>
-          </ApplicationPanel>
+          </SettingsList>
         ) :
-        null}
+        <Start apps={apps} start={(draft) => open({ draft })} />}
+      {(definitions.length > 0 || runs.length > 0) && (
+        <ApplicationPanel icon={HistoryIcon} title="Recent runs">
+          {!runs.length && (
+            <p className="px-4 py-3 text-[13px] text-fg-muted">Nothing has run yet. Runs show here as events arrive.</p>
+          )}
+          <ul className="divide-y divide-divider">
+            {runs.map((run) => (
+              <AutomationRun
+                key={run.id}
+                run={run}
+                rule={definitions.find((rule) => rule.id === run.rule)}
+                trace={run.trace ? href("traces", run.trace) : undefined}
+              />
+            ))}
+          </ul>
+        </ApplicationPanel>
+      )}
     </PageColumn>
   )
 }

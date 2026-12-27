@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
 
@@ -13,12 +14,15 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import type { View } from "../../../lib/routeView.ts"
 import { measurementName, measurementScope, measurementValue } from "../../observability/model/measurements.ts"
 import { infrastructureAtom } from "../atoms/infrastructure.ts"
+import { HostHealth } from "../components/HostHealth.tsx"
+import { HostNotices } from "../components/HostNotices.tsx"
 import { InfrastructureSkeleton } from "../components/InfrastructureSkeleton.tsx"
+import { useHostRequests } from "../hooks/useHostRequests.ts"
 import type { ResourceReading } from "../model/resourceReading.ts"
 
 const metricLabels = new Map([
-  ["database_size_bytes", "PostgreSQL size"],
-  ["P95 (ms)", "API latency (p95)"],
+  ["database_size_bytes", "Database size"],
+  ["P95 (ms)", "Response time"],
   ["Used (GB)", "Memory used"],
   ["Waiting", "Queued jobs"],
   ["Requests", "Request errors"]
@@ -39,8 +43,30 @@ export function InfrastructureScreen() {
       name="resource readings"
       pending={<InfrastructureSkeleton />}
     >
-      {(rows) => <Readings rows={rows} since={view.since} />}
+      {(rows) => (
+        <>
+          <Readings rows={rows} since={view.since} />
+          <Server />
+        </>
+      )}
     </QueryState>
+  )
+}
+
+function Server() {
+  const requests = useHostRequests()
+  const { host, send, disabled } = requests
+  if (!host) return null
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-3 px-3 pb-16 @min-[720px]:px-[22px]">
+      <HostNotices requests={requests} />
+      {host.diagnostics && (
+        <Disclosure label="Server details and limits">
+          <HostHealth host={host} send={send} disabled={disabled} />
+        </Disclosure>
+      )}
+    </div>
   )
 }
 
@@ -50,9 +76,9 @@ function Readings({ rows, since }: { rows: ReadonlyArray<ResourceReading>; since
     return (
       <section className="grid min-h-[45vh] place-content-center justify-items-center gap-3">
         <IllustrationCompute />
-        <h2>No resource readings</h2>
+        <h2>No readings yet</h2>
         <p className="max-w-xs px-4 text-center text-xs text-fg-muted">
-          Check that the metrics collector is running, then refresh.
+          They arrive a minute or two after the server starts.
         </p>
       </section>
     )

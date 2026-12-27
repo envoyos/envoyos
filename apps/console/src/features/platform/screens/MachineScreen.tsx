@@ -1,5 +1,5 @@
 /**
- * Worker limits and execution history.
+ * One worker machine: what it can take and the jobs it ran.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,10 +9,9 @@ import { useParams } from "@tanstack/react-router"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { machineAtom } from "../atoms/machines.ts"
 import { MachineActivity } from "../components/MachineActivity.tsx"
-import { MachineDrain } from "../components/MachineDrain.tsx"
 
 /**
- * Compare the approved ceiling with the worker's reported capacity, and drain or resume the machine.
+ * The open machine's facts and latest jobs. Its heading holds the button that stops new jobs.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -26,14 +25,7 @@ export function MachineScreen() {
       name="this machine"
       pending={<SkeletonBox width="100%" height={180} />}
     >
-      {(machine) => (
-        <div className="grid min-w-0 gap-3">
-          <div className="flex justify-end empty:hidden">
-            <MachineDrain machine={machine} />
-          </div>
-          <MachineActivity machine={machine} />
-        </div>
-      )}
+      {(machine) => <MachineActivity machine={machine} />}
     </QueryState>
   )
 }

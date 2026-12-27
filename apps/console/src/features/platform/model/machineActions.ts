@@ -14,14 +14,14 @@ import type { Machine } from "./machine.ts"
  */
 export const machineActions = {
   drain: {
-    label: "Drain machine",
-    receipt: "Machine is draining",
+    label: "Stop new jobs",
+    receipt: "The machine finishes its jobs and takes no new ones",
     danger: false,
     available: (machine) => !machine.revoked && !machine.draining
   },
   enable: {
-    label: "Resume machine",
-    receipt: "Machine resumed",
+    label: "Take jobs again",
+    receipt: "The machine takes jobs again",
     danger: false,
     available: (machine) => !machine.revoked && machine.draining
   }

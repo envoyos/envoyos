@@ -6,8 +6,6 @@ source scripts/perf/local.sh
 test -f "$dir/session.json"
 chmod 644 "$dir/tls.crt"
 catalog=${PERF_CATALOG:-scripts/catalog/tide.json}
-extension=$(jq -r '.descriptor|fromjson|.manifest.settings[]?|select(.key=="TIDE_EXTENSION_ORIGIN")|.extensionId' "$catalog")
-[[ -z $extension || $extension =~ ^[a-p]{32}$ ]] || exit 2
 image=$(jq -r '.descriptor|fromjson|.image' "$catalog")
 image=${PERF_TIDE_IMAGE:-$image}
 limit=${PERF_CONNECTIONS:-12}
@@ -40,8 +38,6 @@ SQL
     docker run -d "${args[@]}" -e SAMPLE_CAPACITY="$capacity" -e SAMPLE_ID="$slug" -e SAMPLE_VERSION="$version" -v "$PWD/scripts/perf/worker.mjs:/app/server/worker.mjs:ro" "$image" node server/worker.mjs
     continue
   fi
-  if [[ -n $extension ]]; then args+=(-e "TIDE_EXTENSION_ORIGIN=chrome-extension://$extension"); fi
-  args+=(-e "TIDE_AUDIT_IP_SALT=$(openssl rand -hex 32)")
   db=app_${id//-/}
   migration=$(openssl rand -hex 24)
   password=$(openssl rand -hex 24)

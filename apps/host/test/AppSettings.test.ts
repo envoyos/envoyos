@@ -9,14 +9,14 @@ import { generateKeyPairSync } from "node:crypto"
 
 import { Deployment } from "../src/AppCompose.ts"
 import { previousVersion, retainVersion } from "../src/AppImages.ts"
-import { signRelease } from "../src/AppRelease.ts"
+import { readSigned, signRelease } from "../src/AppRelease.ts"
 import { environment, saved, tidePublisher } from "../src/AppSettings.ts"
-import { readTide } from "./fixtures/Tide.ts"
+import { tideCatalog } from "./fixtures/Tide.ts"
 
 layer(NodeServices.layer)("AppSettings", (it) => {
   it.effect("pins the Tide publisher and retains the signed extension and private salt on update", () =>
     Effect.gen(function*() {
-      const { release, publisher } = yield* readTide()
+      const { release, publisher } = yield* readSigned(tideCatalog)
       assert.strictEqual(publisher, tidePublisher)
       assert.strictEqual(release.manifest.id, "tide")
 

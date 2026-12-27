@@ -12,9 +12,9 @@ import process from "node:process"
 
 import type { Deployment } from "../src/AppCompose.ts"
 import { operatorHost } from "../src/AppOperator.ts"
-import { signRelease } from "../src/AppRelease.ts"
+import { readSigned, signRelease } from "../src/AppRelease.ts"
 import { settle, wakeSleeping } from "../src/AppSleep.ts"
-import { readTide, tideCatalog } from "./fixtures/Tide.ts"
+import { tideCatalog } from "./fixtures/Tide.ts"
 
 const project = "os-0123456789abcdef"
 const id = InstallationId.make("0c63f4d7-f189-4cb1-a25c-11d1e7cee90e")
@@ -66,7 +66,7 @@ const host = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const cwd = process.cwd()
-  const { release } = yield* readTide(path.resolve(tideCatalog))
+  const { release } = yield* readSigned(path.resolve(tideCatalog))
 
   yield* fs.makeDirectory("research/scratchpad", { recursive: true })
   const root = path.resolve(yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "sleep-" }))

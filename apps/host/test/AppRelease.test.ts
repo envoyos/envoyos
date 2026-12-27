@@ -88,11 +88,9 @@ it.effect("binds application authority and the image to the publisher before ins
     }
   }))
 
-// The bundled catalog holds Tide 0.1.0-beta.2, which this platform rejects.
-it.effect("starts the agent without a Tide offer while the bundled catalog does not verify", () =>
+it.effect("the Tide release in the agent image verifies and installs in one step", () =>
   Effect.gen(function*() {
-    assert.deepStrictEqual(
-      yield* catalog({ bundled: tideCatalog, newer: "unused.json", publisher: tidePublisher }),
-      []
-    )
+    const [app] = yield* catalog({ bundled: tideCatalog, newer: "unused.json", publisher: tidePublisher })
+
+    assert.isDefined(app?.install)
   }).pipe(Effect.provide(NodeServices.layer)))

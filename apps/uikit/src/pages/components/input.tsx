@@ -30,7 +30,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "24, 32 or 40px tall. md and lg grow to 44px on touch screens."
+    description: "24, 28 or 32px tall. md and lg grow to 44px on touch screens."
   },
   { name: "value", type: "string", description: "The value, for a controlled field." },
   {

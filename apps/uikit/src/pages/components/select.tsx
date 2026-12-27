@@ -58,7 +58,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "On SelectTrigger: 24, 32 or 40px tall. md and lg grow to 44px on touch screens."
+    description: "On SelectTrigger: 24, 28 or 32px tall. md and lg grow to 44px on touch screens."
   },
   { name: "icon", type: "ReactNode", description: "On SelectItem: a leading icon or logo." },
   { name: "disabled", type: "boolean", description: "On Select or a SelectItem." }

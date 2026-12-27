@@ -54,7 +54,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "Item height: 24, 32 or 40px on desktop, from the --control-* scale."
+    description: "Item height: 24, 28 or 32px on desktop, from the --control-* scale."
   },
   {
     name: "orientation",

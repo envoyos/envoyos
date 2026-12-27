@@ -35,7 +35,7 @@ export default function IconButtonsPage() {
           <Toolbar />
         </Preview>
         <Note tone="do">
-          Use IconButton for every icon-only action. It is a 32px Button size="icon" with a tooltip that repeats its
+          Use IconButton for every icon-only action. It is a 28px Button size="icon" with a tooltip that repeats its
           required aria-label, so it has the kit focus ring and haptics.
         </Note>
       </Section>

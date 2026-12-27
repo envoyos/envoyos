@@ -28,7 +28,7 @@ export function CredentialsScreen() {
           listing={credentialList}
           rows={page.items}
           next={page.next}
-          toolbar={page.items.length > 0 && (
+          action={page.items.length > 0 && (
             <a className={buttonVariants({ variant: "secondary" })} href={href("accounts")}>Connected accounts</a>
           )}
         />

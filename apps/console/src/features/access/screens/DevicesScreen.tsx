@@ -43,7 +43,7 @@ export function DevicesScreen() {
                 <a className="underline" href={href("devices", "", "")}>Go to the latest devices</a>
               </p>
             )}
-            toolbar={page.items.length > 0 && (
+            action={page.items.length > 0 && (
               <a className={buttonVariants({ variant: "secondary" })} href={href("machines")}>Machines</a>
             )}
           />

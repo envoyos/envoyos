@@ -22,7 +22,7 @@ export function GuestsScreen() {
 
   return (
     <QueryState atom={guestsAtom(view.before)} name="members" pending={<AccessSkeleton />}>
-      {(page) => <ResourceList listing={guestList} rows={page.items} next={page.next} toolbar={<InviteMember />} />}
+      {(page) => <ResourceList listing={guestList} rows={page.items} next={page.next} action={<InviteMember />} />}
     </QueryState>
   )
 }

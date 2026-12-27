@@ -4,11 +4,13 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { CheckIcon, PauseIcon, PlayIcon, StarIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { Label } from "@envoyos/ui/label"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
+import { Toggle } from "@envoyos/ui/toggle"
 import { Effect } from "effect"
 import { useState } from "react"
 
@@ -23,8 +25,6 @@ import { Properties } from "../web/Properties.tsx"
 import { Player } from "./Media.tsx"
 import { PackControls } from "./PackControls.tsx"
 import { Sharing } from "./Sharing.tsx"
-
-const row = "flex items-center justify-between gap-3 text-xs"
 
 /** @internal */
 export function Details({ card, prefs: p, apply, edit, favorite, toggle, collection, collect }: {
@@ -140,102 +140,97 @@ export function Details({ card, prefs: p, apply, edit, favorite, toggle, collect
               : "Set wallpaper"}
           </Button>
         )}
-      {animated && !locked ?
-        (
-          <div className="space-y-3 border-t border-hairline pt-4">
-            <div className={row}>
-              <span className="font-medium">Playback speed</span>
-              <span className="tabular-nums text-fg-muted">{motion.speed / 100}×</span>
-            </div>
-            <Slider
-              thumbLabels={["Playback speed"]}
-              min={25}
-              max={200}
-              step={25}
-              value={motion.speed}
-              onValueChange={(value) => motion.change({ speed: Number(value) })}
-            />
-            {original && (
-              <div className="flex flex-wrap gap-1.5">
-                {original.layers.map((layer) => (
-                  <Button
-                    key={layer}
-                    variant={motion.layers.includes(layer) ? "accent" : "soft"}
-                    shape="rounded"
-                    className="pointer-coarse:h-10"
-                    aria-pressed={motion.layers.includes(layer)}
-                    onClick={() =>
-                      motion.change({
-                        disabled: motion.layers.includes(layer)
-                          ? [...motion.disabled, layer]
-                          : motion.disabled.filter((value) => value !== layer)
-                      })}
-                  >
-                    {layer}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <p className="hidden motion-reduce:block text-xs text-fg-muted">Motion paused by your device.</p>
-          </div>
-        ) :
-        null}
-      {!missing && !locked && <SoundEditor card={card} prefs={p} />}
       {item?.scene && (
         <Button className="w-full" onClick={() => edit(item)}>{item.remote ? "Edit a copy" : "Edit scene"}</Button>
       )}
       {item?.trusted && <Properties item={item} library={p.library} />}
-      <div className="space-y-3 border-t border-hairline pt-4">
-        <Label className={row}>
-          Collection<Input
-            maxLength={40}
-            placeholder="Add to collection"
-            className="w-40"
-            defaultValue={collection}
-            onBlur={(event) => collect(event.target.value.trim())}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur()
-            }}
-          />
-        </Label>
-        {animated ?
-          (
-            <>
-              <Label className={row}>
-                Low power mode<Switch
-                  checked={p.power === "Low"}
-                  onCheckedChange={(low) => p.setPower(low ? "Low" : "Normal")}
-                />
-              </Label>
-              {p.power === "Low"
-                ? <p className="text-xs text-fg-muted">All animations are paused.</p>
-                : (
-                  <div className={row}>
-                    Animation target
-                    <Choice
-                      label="Frame rate"
-                      value={String(p.fps)}
-                      onValueChange={p.setRate}
-                      className="w-28"
-                      options={["15", "30", "60"].map((value) => ({ value, label: value + " FPS" }))}
-                    />
-                  </div>
-                )}
-            </>
-          ) :
-          null}
-        {item && (canSync
-          ? (
-            <Label className={row}>
-              Sync across devices<Switch
+      {item && !canSync && (
+        <p className="text-xs text-fg-muted">{item.remote ? "Synced copy" : "Stored on this device"}</p>
+      )}
+      <Disclosure label="More options">
+        <SettingsList>
+          {item && canSync && (
+            <SettingsRow title="Sync across devices">
+              <Switch
+                aria-label="Sync across devices"
                 disabled={busy}
                 checked={!!item.remote}
                 onCheckedChange={() => run(sync(item))}
               />
-            </Label>
-          )
-          : <p className="text-xs text-fg-muted">{item.remote ? "Synced copy" : "Stored on this device"}</p>)}
-      </div>
+            </SettingsRow>
+          )}
+          <SettingsRow title="Collection">
+            <Input
+              aria-label="Collection"
+              maxLength={40}
+              placeholder="None"
+              className="w-36"
+              defaultValue={collection}
+              onBlur={(event) => collect(event.target.value.trim())}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur()
+              }}
+            />
+          </SettingsRow>
+          {animated && !locked && (
+            <SettingsRow title="Speed" hint={<span className="tabular-nums">{motion.speed / 100}×</span>}>
+              <Slider
+                className="w-36"
+                thumbLabels={["Playback speed"]}
+                min={25}
+                max={200}
+                step={25}
+                value={motion.speed}
+                onValueChange={(value) => motion.change({ speed: Number(value) })}
+              />
+            </SettingsRow>
+          )}
+          {animated && !locked && original && (
+            <SettingsRow stacked title="Moving parts">
+              <p className="hidden text-xs text-fg-muted motion-reduce:block">Motion paused by your device.</p>
+              <div className="flex flex-wrap gap-1.5">
+                {original.layers.map((layer) => (
+                  <Toggle
+                    key={layer}
+                    variant="outline"
+                    size="sm"
+                    pressed={motion.layers.includes(layer)}
+                    onPressedChange={(enabled) =>
+                      motion.change({
+                        disabled: enabled
+                          ? motion.disabled.filter((value) => value !== layer)
+                          : [...motion.disabled, layer]
+                      })}
+                  >
+                    {layer}
+                  </Toggle>
+                ))}
+              </div>
+            </SettingsRow>
+          )}
+          {animated && (
+            <SettingsRow title="Low power" hint={p.power === "Low" ? "Every animation is paused." : undefined}>
+              <Switch
+                aria-label="Low power"
+                checked={p.power === "Low"}
+                onCheckedChange={(low) => p.setPower(low ? "Low" : "Normal")}
+              />
+            </SettingsRow>
+          )}
+          {animated && p.power !== "Low" && (
+            <SettingsRow title="Frame rate">
+              <Choice
+                label="Frame rate"
+                value={String(p.fps)}
+                onValueChange={p.setRate}
+                className="w-28"
+                options={["15", "30", "60"].map((value) => ({ value, label: value + " FPS" }))}
+              />
+            </SettingsRow>
+          )}
+        </SettingsList>
+        {!missing && !locked && <SoundEditor card={card} prefs={p} />}
+      </Disclosure>
       {!missing && (
         <div className="flex flex-wrap items-center gap-1 border-t border-hairline pt-3">
           <Sharing card={card} library={p.library} motion={motion} />

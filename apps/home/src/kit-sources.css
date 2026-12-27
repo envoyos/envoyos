@@ -169,7 +169,9 @@
 @source "../../../packages/ui/src/search-field.tsx";
 @source "../../../packages/ui/src/segmented-control.tsx";
 @source "../../../packages/ui/src/select.tsx";
+@source "../../../packages/ui/src/settings-list.tsx";
 @source "../../../packages/ui/src/sheet.tsx";
+@source "../../../packages/ui/src/skeleton.tsx";
 @source "../../../packages/ui/src/slider.tsx";
 @source "../../../packages/ui/src/sparkline.tsx";
 @source "../../../packages/ui/src/spinner.tsx";

@@ -32,10 +32,10 @@ export const decodePlacement = Schema.decodeOption(Schema.fromJsonString(placeme
 const defaults: Record<string, [number, number]> = {
   gallery: [1016, 704],
   wallpapers: [1000, 670],
-  settings: [720, 544],
-  launcher: [660, 448],
-  about: [410, 330],
-  shortcuts: [480, 408],
+  settings: [720, 660],
+  launcher: [660, 520],
+  about: [440, 456],
+  shortcuts: [440, 300],
   folder: [528, 380]
 }
 

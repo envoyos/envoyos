@@ -20,7 +20,7 @@ import {
   PlusIcon,
   SlidersHorizontalIcon
 } from "@envoyos/ui/icons"
-import { Label } from "@envoyos/ui/label"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Switch } from "@envoyos/ui/switch"
 
 import type { DesktopBoard } from "../../widgets/hooks/useBoard.ts"
@@ -59,9 +59,11 @@ function WidgetRow({ board, entry }: { board: DesktopBoard; entry: Tile | Widget
   const dimensions = tile?.width ? tile.width + " × " + tile.height : tile?.size.replace("x", " × ")
 
   return (
-    <div className="flex min-h-12 items-center gap-2 px-3 py-2 transition-colors hover:bg-hover focus-within:bg-hover">
-      <Icon size={16} className={tile ? "shrink-0 text-accent" : "shrink-0 text-icon"} />
-      <span className="mr-auto min-w-0 truncate font-medium" title={name}>{name}</span>
+    <SettingsRow
+      icon={<Icon className={tile ? "text-accent" : ""} />}
+      title={<span className="min-w-0 truncate" title={name}>{name}</span>}
+      className="min-h-11 py-1.5"
+    >
       {tile && (
         <>
           {tile.stack && <LayersIcon size={14} className="text-icon" aria-label="Stacked" />}
@@ -117,7 +119,7 @@ function WidgetRow({ board, entry }: { board: DesktopBoard; entry: Tile | Widget
           />
         </>
       )}
-    </div>
+    </SettingsRow>
   )
 }
 
@@ -127,59 +129,52 @@ export function WidgetSettings(
 ) {
   const { widgets, hidden } = board.classic
   const available = widgets.filter((item) => hidden.has(item.id))
-  const list = "divide-y divide-hairline overflow-hidden rounded-xl border border-hairline"
 
   return (
-    <div className="grid grid-cols-1 gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Label className="mr-auto flex items-center gap-3 py-1 font-medium">
-          <Switch checked={visible} onCheckedChange={toggleVisible} /> Show widgets
-        </Label>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={() => board.show("arrange")}>
-            <LayoutGridIcon size={14} /> Edit layout
-          </Button>
-          <Button onClick={() => board.show("gallery")}>
-            <PlusIcon size={14} />Add widgets
-          </Button>
-        </div>
-      </div>
-      <section>
-        <h3 className="mb-2 font-semibold">Quick add</h3>
-        <div className="grid grid-cols-2 gap-2 @min-[580px]:grid-cols-4">
+    <div className="grid grid-cols-1 gap-6">
+      <SettingsList>
+        <SettingsRow title="Show widgets">
+          <Switch aria-label="Show widgets" checked={visible} onCheckedChange={toggleVisible} />
+        </SettingsRow>
+      </SettingsList>
+      <SettingsList
+        title="On your desktop"
+        level={3}
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => board.show("arrange")}>
+              <LayoutGridIcon />Edit layout
+            </Button>
+            <Button variant="secondary" onClick={() => board.show("gallery")}>
+              <PlusIcon />Add widgets
+            </Button>
+          </>
+        }
+      >
+        {board.tiles.map((tile) => <WidgetRow key={tile.id} board={board} entry={tile} />)}
+        {!board.tiles.length && <p className="p-4 text-xs text-fg-muted">Add a widget to see it here.</p>}
+      </SettingsList>
+      <section className="grid gap-2.5">
+        <h3 className="px-1 font-medium text-ink">Make your own</h3>
+        <div className="grid grid-cols-2 gap-3 @min-[580px]:grid-cols-4">
           {Object.entries(templates).map(([kind, template]) => (
             <Button
               variant="unstyled"
               size="custom"
               key={kind}
-              className="group/template flex min-w-0 flex-col items-start gap-2 rounded-xl bg-field-2/60 px-3 py-3 text-xs font-medium transition-colors hover:bg-hover active:bg-pressed"
+              className="group/template panel-surface flex min-w-0 items-center gap-2.5 rounded-xl bg-panel px-3 py-2.5 text-left font-medium shadow-card transition-colors hover:bg-hover active:bg-pressed"
               onClick={() => board.edit(kind)}
             >
-              <span className="flex w-full items-center justify-between">
-                <template.icon size={20} className={template.color} />
-                <PlusIcon size={14} className="text-icon group-hover/template:text-accent" />
-              </span>
-              {template.name}
+              <template.icon size={16} className={"shrink-0 " + template.color} />
+              <span className="min-w-0 truncate">{template.name}</span>
             </Button>
           ))}
         </div>
       </section>
-      <section>
-        <h3 className="mb-2 font-semibold">
-          On desktop <span className="ml-1 text-xs font-normal text-fg-muted">{board.tiles.length}</span>
-        </h3>
-        <div className={list}>
-          {board.tiles.map((tile) => <WidgetRow key={tile.id} board={board} entry={tile} />)}
-          {!board.tiles.length && (
-            <p className="p-4 text-xs text-fg-muted">Choose a widget from the gallery to get started.</p>
-          )}
-        </div>
-      </section>
       {available.length > 0 && (
-        <section>
-          <h3 className="mb-2 font-semibold">Available widgets</h3>
-          <div className={list}>{available.map((item) => <WidgetRow key={item.id} board={board} entry={item} />)}</div>
-        </section>
+        <SettingsList title="More from your apps" level={3}>
+          {available.map((item) => <WidgetRow key={item.id} board={board} entry={item} />)}
+        </SettingsList>
       )}
     </div>
   )

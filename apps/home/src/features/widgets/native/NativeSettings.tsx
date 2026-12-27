@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { useFormat } from "@envoyos/ui/format-provider"
-import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
+import { NumberInput } from "@envoyos/ui/number-input"
 import { Switch } from "@envoyos/ui/switch"
 
 import { clockOf } from "./Almanac.tsx"
@@ -17,17 +17,16 @@ export function NativeSettings(props: NativeProps) {
   const { kind, settings, save } = props
   const format = useFormat()
   const field = (id: string, title: string, min: number, max: number) => (
-    <Label className="grid gap-1">
-      {title}
-      <Input
-        type="number"
+    <div className="grid gap-1">
+      <span aria-hidden="true">{title}</span>
+      <NumberInput
+        aria-label={title}
         min={min}
         max={max}
-        step="any"
-        value={settings[id] ?? ""}
-        onChange={(e) => save({ ...settings, [id]: e.target.value })}
+        value={settings[id] ? Number(settings[id]) : null}
+        onValueChange={(value) => save({ ...settings, [id]: value === null ? "" : String(value) })}
       />
-    </Label>
+    </div>
   )
 
   switch (kind) {

@@ -201,7 +201,7 @@ export function DesktopWindow({ id, title, active, children, position, preview, 
           </IconButton>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-auto overscroll-contain max-sm:pb-[env(safe-area-inset-bottom)] sm:rounded-b-xl">
+        <div className="min-h-0 flex-1 overflow-auto bg-bg [--surface:var(--color-bg)] overscroll-contain max-sm:pb-[env(safe-area-inset-bottom)] sm:rounded-b-xl">
           {children}
         </div>
         {layout === "free" &&

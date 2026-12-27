@@ -5,7 +5,7 @@
  */
 import { Button } from "@envoyos/ui/button"
 import { DownloadIcon } from "@envoyos/ui/icons"
-import { Label } from "@envoyos/ui/label"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Toggle } from "@envoyos/ui/toggle"
@@ -22,7 +22,7 @@ export function WallpaperPicker({ prefs: p, openLibrary }: {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 @min-[510px]:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @min-[510px]:grid-cols-5">
         {p.bundled.map((item) => (
           <Button
             variant="unstyled"
@@ -61,48 +61,54 @@ export function WallpaperPicker({ prefs: p, openLibrary }: {
         ))}
       </div>
       {scene.layers.length > 0 && (
-        <div className="my-3 rounded-xl border border-hairline px-3 py-2.5">
-          <Label className="flex w-full items-center justify-between font-medium">
-            {scene.name}{" "}
-            motion<Switch checked={!motion.paused} onCheckedChange={(on) => motion.change({ paused: !on })} />
-          </Label>
+        <SettingsList className="mt-3">
+          <SettingsRow title={scene.name + " motion"}>
+            <Switch
+              aria-label={scene.name + " motion"}
+              checked={!motion.paused}
+              onCheckedChange={(on) => motion.change({ paused: !on })}
+            />
+          </SettingsRow>
           {!motion.paused && (
             <>
-              <p className="hidden motion-reduce:block text-xs text-fg-muted mt-2">
-                Paused by your device’s reduced motion setting.
-              </p>
-              <div className="flex flex-wrap gap-1.5 my-3">
-                {scene.layers.map((layer) => (
-                  <Toggle
-                    key={layer}
-                    variant="outline"
-                    size="sm"
-                    pressed={motion.layers.includes(layer)}
-                    onPressedChange={(enabled) =>
-                      motion.change({
-                        disabled: enabled
-                          ? motion.disabled.filter((value) => value !== layer)
-                          : [...motion.disabled, layer]
-                      })}
-                  >
-                    {layer}
-                  </Toggle>
-                ))}
-              </div>
-              <div className="flex items-center gap-4 text-xs text-fg-muted">
-                Speed<Slider
+              <SettingsRow stacked title="Moving parts">
+                <p className="hidden text-xs text-fg-muted motion-reduce:block">
+                  Paused by your device’s reduced motion setting.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {scene.layers.map((layer) => (
+                    <Toggle
+                      key={layer}
+                      variant="outline"
+                      size="sm"
+                      pressed={motion.layers.includes(layer)}
+                      onPressedChange={(enabled) =>
+                        motion.change({
+                          disabled: enabled
+                            ? motion.disabled.filter((value) => value !== layer)
+                            : [...motion.disabled, layer]
+                        })}
+                    >
+                      {layer}
+                    </Toggle>
+                  ))}
+                </div>
+              </SettingsRow>
+              <SettingsRow title="Speed">
+                <Slider
+                  className="w-52"
                   thumbLabels={["Animation speed"]}
                   min={25}
                   max={200}
                   step={25}
                   value={motion.speed}
-                  onValueChange={(n) => motion.change({ speed: Number(n) })}
+                  onValueChange={(next) => motion.change({ speed: Number(next) })}
                 />
-                <span className="min-w-10 text-right tabular-nums">{motion.speed / 100}×</span>
-              </div>
+                <span className="w-9 text-right text-xs text-fg-muted tabular-nums">{motion.speed / 100}×</span>
+              </SettingsRow>
             </>
           )}
-        </div>
+        </SettingsList>
       )}
     </>
   )

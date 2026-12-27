@@ -8,6 +8,7 @@ import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowUpIcon, ChevronLeftIcon, PlusIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { NumberInput } from "@envoyos/ui/number-input"
 import { Textarea } from "@envoyos/ui/textarea"
 import { Option, Schema } from "effect"
 import { useState } from "react"
@@ -102,13 +103,13 @@ function Blocks({ layout, update }: { layout: Layout; update: (layout: Layout) =
               />
             )}
             {numeric && (
-              <Input
+              <NumberInput
                 aria-label={label + " percentage"}
-                type="number"
+                unit="%"
                 min={0}
                 max={100}
-                value={String(block.value ?? 0)}
-                onChange={(e) => change(i, { value: Math.max(0, Math.min(100, Number(e.target.value))) })}
+                value={block.value ?? 0}
+                onValueChange={(value) => change(i, { value: value ?? 0 })}
               />
             )}
             {block.kind === "chart" && (

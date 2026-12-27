@@ -54,7 +54,8 @@ export const buildKit = Effect.tryPromise(() => build({
 // split it across more files. No chunk grouping we tried made a landing smaller, so Home is locked at its measured size:
 // `/` 486,242 B in 24 files, `/auth` 309,547 B in 14 files (23 December 2026). The activity page shares the kit icons
 // and some API schemas with the landings, which now load them as two more chunks: `/` 486,550 B in 26 files, `/auth`
-// 309,524 B in 15 files (23 December 2026).
+// 309,524 B in 15 files (23 December 2026). The first-run setup frame and confirming a sign-in in place put `/auth` at
+// 318,949 B in 17 files (28 December 2026).
 const landings = {
   home: [
     {
@@ -68,8 +69,8 @@ const landings = {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 310272,
-      files: 15
+      bytes: 319488,
+      files: 17
     }
   ],
   console: [

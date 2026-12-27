@@ -13,6 +13,7 @@ import { PageColumn } from "../../../components/PageHeader.tsx"
 import { searchModels } from "../atoms/searchModels.ts"
 import { storageUses } from "../model/storageUse.ts"
 import type { Upload } from "../model/uploadActivity.ts"
+import { ApplicationDatabases } from "./ApplicationDatabases.tsx"
 import type { BackupHost } from "./ArchiveActions.tsx"
 import { BackupsLayout } from "./BackupsLayout.tsx"
 import { CacheReadings } from "./CacheReadings.tsx"
@@ -164,14 +165,27 @@ function Sample({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /**
- * The database page while it loads.
+ * The database server's readings while they load.
  * @internal
  */
-export function DatabaseSkeleton() {
+export function DatabaseReadingsSkeleton() {
   return (
     <Sample name="database">
       <DatabaseReadings summary={database} />
     </Sample>
+  )
+}
+
+/**
+ * The database page while it loads. The app databases load on their own.
+ * @internal
+ */
+export function DatabaseSkeleton() {
+  return (
+    <PageColumn kind="list" className="grid max-w-[860px] gap-6 pb-16">
+      <ApplicationDatabases />
+      <DatabaseReadingsSkeleton />
+    </PageColumn>
   )
 }
 
@@ -217,7 +231,7 @@ export function CacheSkeleton() {
 }
 
 /**
- * The search documents list while it loads.
+ * The search documents while it loads.
  * @internal
  */
 export function SearchDocumentsSkeleton() {
@@ -229,15 +243,13 @@ export function SearchDocumentsSkeleton() {
 }
 
 /**
- * The embedding models while they load. The sample is inert, so its actions cannot be used.
+ * Smart search while it loads. The sample is inert, so its actions cannot be used.
  * @internal
  */
 export function SearchModelsSkeleton() {
   return (
-    <Sample name="embedding models">
-      <div className="grid gap-5">
-        <SearchModelsLayout models={models} source={searchModels} />
-      </div>
+    <Sample name="smart search">
+      <SearchModelsLayout models={models} source={searchModels} />
     </Sample>
   )
 }
@@ -248,10 +260,10 @@ export function SearchModelsSkeleton() {
  */
 export function SearchSkeleton() {
   return (
-    <div className="grid gap-5 px-3 py-4 @min-[720px]:px-[22px]">
-      <SearchModelsSkeleton />
+    <PageColumn kind="list" className="grid max-w-[860px] gap-6 pb-16">
       <SearchDocumentsSkeleton />
-    </div>
+      <SearchModelsSkeleton />
+    </PageColumn>
   )
 }
 

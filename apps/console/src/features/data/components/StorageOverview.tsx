@@ -11,6 +11,7 @@ import type { ReactNode } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { otherColor, type StorageUse } from "../model/storageUse.ts"
+import { type Share, ShareBar } from "./ShareBar.tsx"
 
 function Amount({ label, tip, children }: { label: string; tip?: ReactNode; children: ReactNode }) {
   return (
@@ -38,8 +39,19 @@ export function StorageOverview({ uses, children }: { uses: ReadonlyArray<Storag
   const retained = total("retained")
   const files = total("objects")
   const storing = uses.filter((use) => use.used > 0)
-  const named = storing.filter(({ color }) => color !== otherColor)
-  const others = storing.filter(({ color }) => color === otherColor)
+  const parts = storing.map((use): Share => ({
+    key: use.allocation.id,
+    name: <AppLabel app={use.allocation.app} />,
+    value: format.bytes(use.used),
+    amount: use.used,
+    color: use.color
+  }))
+  const named = parts.filter(({ color }) => color !== otherColor)
+  const others = parts.filter(({ color }) => color === otherColor)
+  const amount = others.reduce((sum, part) => sum + part.amount, 0)
+  const rest: ReadonlyArray<Share> = others.length
+    ? [{ key: "rest", name: others.length + " more", value: format.bytes(amount), amount, color: otherColor }]
+    : []
 
   return (
     <SettingsList aria-label="Storage used">
@@ -73,37 +85,7 @@ export function StorageOverview({ uses, children }: { uses: ReadonlyArray<Storag
             )}
           </dl>
         </div>
-        <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-field-2">
-          {storing.map(({ allocation, color, used: bytes }) => (
-            <span
-              key={allocation.id}
-              className={"min-w-0.5 " + color}
-              style={{ width: 100 * bytes / used + "%" }}
-            />
-          ))}
-        </div>
-        {named.length > 0 && (
-          <ul aria-label="Largest apps" className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs leading-5">
-            {named.map(({ allocation, color, used: bytes }) => (
-              <li key={allocation.id} className="flex items-center gap-1.5">
-                <span aria-hidden="true" className={"size-2 rounded-full " + color} />
-                <span className="text-fg">
-                  <AppLabel app={allocation.app} />
-                </span>
-                <span className="text-fg-muted tabular-nums">{format.bytes(bytes)}</span>
-              </li>
-            ))}
-            {others.length > 0 && (
-              <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className={"size-2 rounded-full " + otherColor} />
-                <span className="text-fg">{others.length} more</span>
-                <span className="text-fg-muted tabular-nums">
-                  {format.bytes(others.reduce((sum, use) => sum + use.used, 0))}
-                </span>
-              </li>
-            )}
-          </ul>
-        )}
+        <ShareBar label="Largest apps" parts={parts} legend={[...named, ...rest]} />
       </div>
       {children}
     </SettingsList>

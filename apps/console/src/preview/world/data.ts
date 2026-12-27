@@ -284,7 +284,7 @@ export const data = (cast: Cast, now: number): DataSlice => {
       profile: apps.length > 1 ? "valkey" : "local",
       hits: apps.length * 4_872,
       misses: apps.length * 21,
-      evictions: apps.length > 5 ? 112 : 5,
+      evictions: apps.length > 5 ? 112 : apps.length,
       waits: 3,
       errors: 0,
       settingsTtlMs: minute,

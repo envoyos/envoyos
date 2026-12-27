@@ -26,23 +26,24 @@ previewTest("Console resumes one suspended service after the owner reviews it", 
   await expect(suspended).toContainText("Program keys")
 })
 
-previewTest("Console rebuilds search documents only after confirming", async ({ page }) => {
+previewTest("Console rebuilds search only after confirming", async ({ page }) => {
   await page.goto(consoleOrigin + "/cache?preview=household")
   // The recorder treats a document load of /search as Core search, so open the screen inside the app.
   await page.getByRole("navigation", { name: "Data pages" }).getByRole("link", { name: "Search index" }).click()
-  // One line per rebuild, each with its processed count.
-  const rebuilds = page.getByText(/^[\d,]+ processed$/)
-  await expect(rebuilds).toHaveCount(1)
-
-  await page.getByRole("button", { name: "Rebuild documents" }).click()
-  const dialog = page.getByRole("dialog", { name: "Rebuild documents?" })
-  await dialog.getByRole("button", { name: "Cancel" }).click()
-  await expect(rebuilds).toHaveCount(1)
-
-  await page.getByRole("button", { name: "Rebuild documents" }).click()
-  await dialog.getByRole("button", { name: "Rebuild documents" }).click()
-  await expect(dialog).toHaveCount(0)
+  await page.getByRole("button", { name: "Rebuild history" }).click()
+  // One row per rebuild under the header row.
+  const rebuilds = page.getByRole("table", { name: "Rebuilds" }).getByRole("row")
   await expect(rebuilds).toHaveCount(2)
+
+  await page.getByRole("button", { name: "Rebuild", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Rebuild search?" })
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(rebuilds).toHaveCount(2)
+
+  await page.getByRole("button", { name: "Rebuild", exact: true }).click()
+  await dialog.getByRole("button", { name: "Rebuild" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(rebuilds).toHaveCount(3)
 })
 
 policyTest(

@@ -13,6 +13,7 @@ import { intelligenceRoutes } from "./intelligence.ts"
 import { intentRoutes } from "./intents.ts"
 import { notificationRoutes } from "./notifications.ts"
 import { security } from "./security.ts"
+import { setupRoutes } from "./setup.ts"
 import { shellRoutes } from "./shell.ts"
 
 /**
@@ -29,7 +30,8 @@ export const server = (origin: string) =>
       intelligenceRoutes,
       ...intentRoutes,
       ...notificationRoutes,
-      ...shellRoutes
+      ...shellRoutes,
+      setupRoutes
     ]),
     Layer.provide(security)
   )

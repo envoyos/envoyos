@@ -8,11 +8,12 @@ import {
   type ConfigurationPlan,
   configurationPlan,
   type ConfigurationRequest,
+  type ProviderChange,
   type ProviderRequest,
   runtimeDefaults
 } from "@envoyos/protocol/HostProviders"
 import { dataset, domain } from "@envoyos/telemetry/TelemetryConfig"
-import { Clock, Config, Effect, Redacted, Schema } from "effect"
+import { Clock, Config, ConfigProvider, Context, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { probeAxiom } from "./AxiomProbe.ts"
@@ -173,6 +174,32 @@ export const prepareProvider = Effect.fnUntraced(
     return { fields, bucket, origin, status }
   }
 )
+
+/**
+ * The settings the container was started with. The running server reads its configuration through the overlay, so a
+ * test that compares both must not see the overlay's values as the deployment's.
+ * @internal
+ */
+export const DeploymentEnvironment = Context.Reference<ConfigProvider.ConfigProvider>(
+  "@envoyos/server/config/DeploymentEnvironment",
+  { defaultValue: () => ConfigProvider.fromEnv() }
+)
+
+/**
+ * Tests one provider change inside the running server and returns the settings it would produce. Saves nothing.
+ * @internal
+ */
+export const testChange = Effect.fnUntraced(function*(change: typeof ProviderChange.Type) {
+  const environment = yield* DeploymentEnvironment
+
+  return yield* Effect.gen(function*() {
+    const { previous: _previous, ...current } = Redacted.value(yield* readOverlay)
+    const request = { ...change, action: "provider", mode: "apply", revision: current.status.revision } as const
+    if (!configurationPlan(current.status, request)) return yield* new ProviderCheckError({ reason: "Invalid" })
+
+    return yield* prepareProvider(request, current)
+  }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, environment))
+})
 
 /**
  * Lets pending file moves settle before file storage leaves its current bucket.

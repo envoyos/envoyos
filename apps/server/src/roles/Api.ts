@@ -27,6 +27,7 @@ import { live, systemLiveRoutes } from "../modules/live/Http.ts"
 import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { recoveryRoutes } from "../modules/recovery/Http.ts"
+import { setupRoutes } from "../modules/setup/Http.ts"
 import { library, shareTransfers, transfers } from "../modules/storage/http.ts"
 import { localTransfers } from "../modules/storage/LocalTransfers.ts"
 import { wallpaperTransfers } from "../modules/storage/Wallpapers.ts"
@@ -86,6 +87,7 @@ const registry = (config: ServerConfig) => {
     deviceRoutes(config),
     shareRoutes(config),
     installationRoutes(ids),
+    setupRoutes(config),
     dashboardBootstrapRoutes(config),
     dashboardRoutes(config),
     overviewRoutes(config),

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { defaultRetention, RetentionPolicy } from "@envoyos/protocol/Retention"
+import { SetupRecord } from "@envoyos/protocol/Setup"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { DateTime, Option, Schema } from "effect"
 import { Buffer } from "node:buffer"
@@ -138,7 +139,8 @@ const searchFlags = {
 } as const
 
 /**
- * Built-in preferences, search flags, application credential references and the owner's retention policy.
+ * Built-in preferences, search flags, application credential references, the owner's retention policy and the progress
+ * of the first-run setup.
  *
  * @stability unstable
  * @category configuration
@@ -173,5 +175,14 @@ export const definitions = register([
     schema: RetentionPolicy,
     scopes: ["owner"],
     fallback: defaultRetention
+  },
+  {
+    key: "setup",
+    kind: "preference",
+    application: "system",
+    version: 1,
+    schema: SetupRecord,
+    scopes: ["owner"],
+    fallback: { dismissed: false, skipped: [], staged: [] }
   }
 ])

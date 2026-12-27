@@ -6,12 +6,12 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import { provideRequest } from "@envoyos/identity/Contract"
-import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { Effect, Schema } from "effect"
+import { Schema } from "effect"
 
 /**
- * Only the authenticated owner and trusted scheduled jobs may use these credentials.
+ * Only the authenticated owner and trusted scheduled jobs may use these credentials. `attended` marks a request the
+ * owner made in person. An agent, an MCP client, an automation or a scheduled job leaves it out.
  *
  * @stability unstable
  * @category models
@@ -21,6 +21,7 @@ export type Principal = {
   readonly owner: OwnerId
   readonly apps: ReadonlyArray<string>
   readonly fresh: boolean
+  readonly attended?: true
   readonly trace: string
 }
 
@@ -55,16 +56,6 @@ export class IntegrationError extends Schema.TaggedError<IntegrationError>()("In
  * @since 0.0.1
  */
 export const reject = (reason: IntegrationError["reason"]) => new IntegrationError({ reason })
-
-/**
- * Requires a recent owner verification before changing account authority. A stale one fails
- * `FreshSignInRequired`, which keeps the owner signed in.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const fresh = (principal: Principal) => principal.fresh ? Effect.void : Effect.fail(new FreshSignInRequired())
 
 /**
  * Provides the principal as the current owner, with the transaction and a request context timed at `now`, to the vault

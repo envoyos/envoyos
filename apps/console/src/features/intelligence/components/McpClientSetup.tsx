@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { installation, origins } from "@envoyos/react/Branding"
+import { installation } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
 import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
@@ -64,7 +64,6 @@ export function McpClientSetup({ request }: { request: string }) {
   }
 
   const client = pending.value
-  const login = origins("app").api + "/system/login?destination=console&authorize=" + request
 
   return (
     <form
@@ -83,10 +82,9 @@ export function McpClientSetup({ request }: { request: string }) {
 
           return (
             <>
-              {(!client.fresh || consent.message()) && (
+              {consent.message() && (
                 <p role="alert" className="px-4 pt-4 text-danger">
-                  {client.fresh ? "Couldn’t complete the request. " : "Verify your identity to allow access. "}
-                  <a href={login} className="underline">Sign in again</a>
+                  Couldn’t complete the request. Try again, or start a new connection from your client.
                 </p>
               )}
               <div className="grid min-w-0 gap-6 px-3 py-6 @min-[480px]:p-6">
@@ -195,7 +193,7 @@ export function McpClientSetup({ request }: { request: string }) {
                   <Button
                     type="submit"
                     loading={consent.pending}
-                    disabled={!client.fresh || consent.pending || unavailable || loading || !selected.size || !!limit}
+                    disabled={consent.pending || unavailable || loading || !selected.size || !!limit}
                   >
                     Allow access
                   </Button>

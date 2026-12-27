@@ -231,14 +231,13 @@ export function rejectedCategory(field: string | undefined) {
 }
 
 /**
- * Explain a refused save. `FreshSignInRequired` is answered with a sign-in link instead.
+ * Explain a refused save.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export function saveFailure(tag: string | undefined) {
   if (tag === "Conflict") return "Someone changed these settings. Reload to see the current values."
-  if (tag === "FreshSignInRequired") return "Sign in again before changing how long history is kept."
   if (tag === "Invalid") return "A value is outside its allowed range. Check the marked field."
 
   return "Couldn’t save retention. Check your connection and try again."

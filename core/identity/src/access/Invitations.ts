@@ -9,7 +9,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { Claim } from "@envoyos/protocol/Identity"
 import { Disable, InvitationTarget, Invite, ongoingAccess } from "@envoyos/protocol/IdentityInvitations"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { type GuestId, InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -143,7 +143,7 @@ export const demoAllowed = Effect.fnUntraced(function*(id: GuestId, app: string)
 })
 
 /**
- * Creates a time-limited invitation after recent owner verification.
+ * Creates a time-limited invitation for the signed-in owner.
  *
  * @stability unstable
  * @category mutations
@@ -156,7 +156,6 @@ export const invite = Effect.fn("Invitations.invite")(function*(input: unknown) 
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const owner = actor.id
   if (!Schema.is(Invite)(input) || "email" in input) return yield* new Invalid()
@@ -272,7 +271,6 @@ export const disableGuest = Effect.fnUntraced(function*(input: unknown) {
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(Disable)(input)) return yield* new Invalid()
 
   const [guest] = yield* tx.update(guests).set({ disabled: true }).where(eq(guests.id, input.guestId)).returning(
@@ -301,7 +299,6 @@ export const settleInvitation = Effect.fnUntraced(function*(operation: "confirm"
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(InvitationTarget)(input)) return yield* new Invalid()
 
   const match = and(eq(invitations.owner, actor.id), eq(invitations.id, input.id))
@@ -344,7 +341,6 @@ export const invitationAccess = Effect.fnUntraced(function*(operation: string, i
     case "narrow":
       if (!actor) return yield* new Unauthorized()
       if (actor.kind !== "owner") return yield* new Forbidden()
-      if (!actor.fresh) return yield* new FreshSignInRequired()
       return yield* narrow(actor.id, input)
     case "disable":
       return yield* disableGuest(input)

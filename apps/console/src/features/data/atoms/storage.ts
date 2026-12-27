@@ -43,8 +43,7 @@ export const storagePlacementAtom = EnvoyosApiClient.query("dashboard", "storage
 
 /**
  * Move new uploads and existing files to `destination`, or release the rollback copies, at the placement `revision`
- * the owner reviewed. A stale revision fails `Conflict`; an old session fails `FreshSignInRequired`. Only storage
- * reads refresh.
+ * the owner reviewed. A stale revision fails `Conflict`. Only storage reads refresh.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

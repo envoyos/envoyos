@@ -77,7 +77,7 @@ export const lock = Effect.fnUntraced(function*(tx: Transaction, principal: Prin
  * @since 0.0.1
  */
 export const configure = Effect.fn("AI.budget")(function*(principal: Principal, config: typeof Budgets.Budget.Type) {
-  if (!principal.fresh || config.app && !principal.apps.includes(config.app)) return yield* reject("Denied")
+  if (config.app && !principal.apps.includes(config.app)) return yield* reject("Denied")
 
   const db = yield* Database
   const scope = [config.period, config.app, config.agent, config.provider]
@@ -112,8 +112,6 @@ export const configure = Effect.fn("AI.budget")(function*(principal: Principal, 
  * @since 0.0.1
  */
 export const remove = Effect.fn("AI.removeBudget")(function*(principal: Principal, id: string) {
-  if (!principal.fresh) return yield* reject("Denied")
-
   const db = yield* Database
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -349,8 +347,6 @@ export const check = Effect.fnUntraced(
  */
 export const reconcile = Effect.fn("AI.reconcile")(
   function*(principal: Principal, input: typeof Budgets.Settlement.Type) {
-    if (!principal.fresh) return yield* reject("Denied")
-
     const db = yield* Database
 
     return yield* db.transaction((tx) => Effect.gen(function*() {

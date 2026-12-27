@@ -108,7 +108,7 @@ export const queue = Effect.fnUntraced(function*(request: typeof Request.Type) {
   const root = yield* directory
   const at = yield* Clock.currentTimeMillis
   const status = yield* readAgent
-  if (Option.isNone(root) || !status || at - status.at > hostSilence || !actor?.fresh || actor.kind !== "owner") {
+  if (Option.isNone(root) || !status || at - status.at > hostSilence || actor?.kind !== "owner") {
     return yield* new Conflict()
   }
   const fs = yield* FileSystem.FileSystem
@@ -136,7 +136,8 @@ export const queue = Effect.fnUntraced(function*(request: typeof Request.Type) {
  * @internal
  */
 export const download = Effect.fnUntraced(function*(id: string) {
-  yield* freshOwner()
+  const actor = yield* CurrentActor
+  if (actor?.kind !== "owner") return yield* new Forbidden()
 
   const root = yield* directory
   const status = yield* readAgent

@@ -10,7 +10,7 @@ import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { devices } from "@envoyos/identity/access/Schema"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import type { Capability } from "@envoyos/sdk/Capability"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import type { DeviceId } from "@envoyos/sdk/Identifiers"
 import { leaseMs } from "@envoyos/sdk/Jobs"
 import { and, desc, eq, gt } from "drizzle-orm"
@@ -26,7 +26,6 @@ const current = Effect.fnUntraced(function*(id: DeviceId) {
   const actor = yield* CurrentActor
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const [device] = yield* tx.select().from(devices).where(and(
     eq(devices.owner, actor.id),

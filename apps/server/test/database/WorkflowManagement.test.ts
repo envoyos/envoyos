@@ -60,7 +60,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) =>
           "x-csrf": proof(token, "system")
         }
       })
-      const stale = yield* makeCookie(now - 300000)
       const fresh = yield* makeCookie(now)
       yield* db.insert(runs).values({
         id,
@@ -97,17 +96,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Run management route", (it) =>
           )
         )
 
-      return { db, account, client, now, id, host, stale, fresh, path, decide }
+      return { db, account, client, now, id, host, fresh, path, decide }
     })
 
-    it.effect("requires a fresh sign-in, a session and a CSRF proof to resolve a run", () =>
+    it.effect("requires a session and a CSRF proof to resolve a run", () =>
       withServer(Effect.gen(function*() {
-        const { host, stale, fresh, decide } = yield* held
+        const { host, fresh, decide } = yield* held
 
-        const staleReply = yield* decide(stale)
-
-        assert.deepEqual(yield* staleReply.json, { _tag: "FreshSignInRequired" })
-        assert.strictEqual(staleReply.status, 403)
         assert.strictEqual((yield* decide({ host })).status, 401)
         assert.strictEqual((yield* decide({ ...fresh, "x-csrf": "invalid" })).status, 401)
       })))

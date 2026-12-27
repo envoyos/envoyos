@@ -38,10 +38,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable run authorization", (i
         traceId: randomUUID(),
         origin: "https://api.os.localhost"
       }
-      const toggle = (blocked: boolean, fresh = true) =>
+      const toggle = (blocked: boolean) =>
         db.transaction((tx) =>
           changeCapability({ app, capability: "storage", blocked }).pipe(
-            asRequest({ ...operator, tx, actor: { ...operator.actor, fresh } })
+            asRequest({ ...operator, tx })
           )
         )
       const item = { app, owner: account, key: "example" }
@@ -49,16 +49,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable run authorization", (i
 
       return { db, operator, toggle, item, write }
     })
-
-    it.effect("require a fresh sign-in to block storage", () =>
-      Effect.gen(function*() {
-        const { runtime } = yield* Postgres
-        yield* Effect.gen(function*() {
-          const { toggle } = yield* controls
-
-          yield* toggle(true, false).pipe(expectFailure({ _tag: "FreshSignInRequired" }))
-        }).pipe(Effect.provide(runtime))
-      }))
 
     it.effect("roll back a charge whose write fails", () =>
       Effect.gen(function*() {

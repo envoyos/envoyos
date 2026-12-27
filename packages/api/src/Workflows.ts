@@ -10,7 +10,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
-import { FreshSignIn, MemberSession, OwnerSession, Surface } from "./Security.ts"
+import { MemberSession, OwnerSession, Surface } from "./Security.ts"
 
 const params = { id: Uuid }
 const runParams = { id: RunId }
@@ -201,7 +201,7 @@ export const execution = HttpApiGroup.make("execution").add(
     payload: JournalResolution,
     error,
     success: Schema.Void
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Resolve a run's journal conflict"),
+  }).annotate(OpenApi.Summary, "Resolve a run's journal conflict"),
   HttpApiEndpoint.get("attempts", "/system/runs/:id/attempts", {
     params: runParams,
     error,

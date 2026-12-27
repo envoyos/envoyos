@@ -7,7 +7,7 @@
 import { contract } from "@envoyos/ai/generation/Structured"
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { Instruction } from "@envoyos/protocol/Library"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -26,8 +26,6 @@ const scope = (actor: Principal, environment: typeof instructions.$inferSelect.e
  * @since 0.0.1
  */
 export const publish = Effect.fn("Instructions.publish")(function*(actor: Principal, input: typeof Instruction.Type) {
-  yield* fresh(actor)
-
   if (input.apps.some((app) => !actor.apps.includes(app))) return yield* reject("Denied")
   if (["run", "agent"].includes(input.scope) !== Boolean(input.target)) return yield* reject("Invalid")
 

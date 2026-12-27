@@ -11,7 +11,7 @@ import { selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { and, eq, gt, lt } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { fresh, type Principal, reject } from "../Authority.ts"
+import { type Principal, reject } from "../Authority.ts"
 import { authorizations, connections } from "../Schema.ts"
 import { exchange, load, resolveClient } from "./ApiClients.ts"
 
@@ -72,7 +72,6 @@ const begin = Effect.fnUntraced(
  */
 export const start = Effect.fn("OpenApi.signIn")(
   function*(principal: Principal, api: string, args: Consent) {
-    yield* fresh(principal)
     const db = yield* Database
 
     if ("reconnect" in args) {
@@ -111,7 +110,7 @@ export const start = Effect.fn("OpenApi.signIn")(
 
 /**
  * Consumes the one-use state and exchanges the code. The stored flow names the owner, so the callback needs no
- * session: the owner verified recently when the flow started, and the state expires after five minutes.
+ * session: the owner was signed in when the flow started, and the state expires after five minutes.
  *
  * @internal
  */

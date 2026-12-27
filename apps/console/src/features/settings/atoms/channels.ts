@@ -39,7 +39,7 @@ export const checkTelegram = EnvoyosApiClient.runtime.fn<void>()(() =>
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Create a private link that pairs a Telegram chat. Needs a fresh sign-in.
+ * Create a private link that pairs a Telegram chat.
  * @stability unstable
  * @category mutations
  * @since 0.0.1
@@ -68,8 +68,8 @@ export const testNotification = EnvoyosApiClient.runtime.fn<void>()(() =>
 
 /**
  * Add a channel, or restart verification for one with the same destination. The server sends the code after the
- * channel commits and answers the send's outcome: `accepted`, `pending`, `unknown`, `rejected` or `failed`. Needs a
- * fresh sign-in, and the same destination again within a minute fails `RateLimited`.
+ * channel commits and answers the send's outcome: `accepted`, `pending`, `unknown`, `rejected` or `failed`. The
+ * same destination again within a minute fails `RateLimited`.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

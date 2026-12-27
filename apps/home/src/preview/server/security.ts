@@ -22,7 +22,7 @@ import type { World } from "../world/World.ts"
  */
 export const sessions: ReadonlyArray<{ readonly value: Session; readonly label: string }> = [
   { value: "owner", label: "Owner" },
-  { value: "ownerStale", label: "Owner, verify again" },
+  { value: "ownerStale", label: "Stale owner" },
   { value: "guest", label: "Guest" },
   { value: "signedOut", label: "Signed out" }
 ]

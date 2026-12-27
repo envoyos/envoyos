@@ -3,7 +3,7 @@
  * pending ones, and the owner revokes or narrows them on the app page.
  */
 import { assert, describe, layer } from "@effect/vitest"
-import { confirm, current, forCaller, revoke, setMode } from "@envoyos/applications/Links"
+import { current, forCaller, revoke, setMode } from "@envoyos/applications/Links"
 import { history } from "@envoyos/applications/Schema"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { CurrentActor } from "@envoyos/identity/Contract"
@@ -336,23 +336,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("App links", (it) => {
         assert.deepStrictEqual(yield* transaction(forCaller(caller.id)), [])
       })))
 
-    it.effect("need an owner with a fresh sign-in to widen a grant, and only an owner to narrow one", () =>
+    it.effect("change only for an owner", () =>
       inRuntime(Effect.gen(function*() {
-        const { transaction, actor, caller, link } = yield* linked
-        const asStale = Effect.provideService(CurrentActor, { ...actor, fresh: false })
+        const { transaction, caller, link } = yield* linked
         const asAnonymous = Effect.provideService(CurrentActor, undefined)
 
-        const asked = yield* transaction(asStale(setMode(caller.id, link.id, "ask", link.revision)))
-        yield* transaction(asStale(setMode(caller.id, link.id, "allow", asked.revision))).pipe(
-          expectFailure({ _tag: "FreshSignInRequired" })
-        )
-        yield* transaction(asAnonymous(setMode(caller.id, link.id, "ask", asked.revision))).pipe(
+        yield* transaction(asAnonymous(setMode(caller.id, link.id, "ask", link.revision))).pipe(
           expectFailure({ _tag: "Forbidden" })
-        )
-
-        const revoked = yield* transaction(asStale(revoke(caller.id, link.id, asked.revision)))
-        yield* transaction(asStale(confirm(caller.id, link.id, revoked.revision))).pipe(
-          expectFailure({ _tag: "FreshSignInRequired" })
         )
       })))
   })

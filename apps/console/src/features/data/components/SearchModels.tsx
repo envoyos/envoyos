@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import type { SearchModel } from "@envoyos/api/Workspace"
-import { origins } from "@envoyos/react/Branding"
 import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import type { Format } from "@envoyos/ui/format"
@@ -39,13 +38,6 @@ export function coverage(model: Model, format: Format) {
 
 function addFailure(tag: string | undefined, href: (page: "ai-access" | "budgets") => string) {
   switch (tag) {
-    case "FreshSignInRequired":
-      return (
-        <>
-          Adding a model sends your content to its provider, so it needs a recent sign-in.{" "}
-          <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again</a>
-        </>
-      )
     case "Conflict":
       return "Another model is still building. Switch to it or wait for it to finish first."
     case "Invalid":

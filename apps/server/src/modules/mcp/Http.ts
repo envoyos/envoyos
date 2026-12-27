@@ -42,7 +42,7 @@ export const endpoint = (config: ServerConfig) => {
 }
 
 /**
- * Only a recently verified owner can approve a client.
+ * Serves the MCP client approvals and the tool catalogue to the owner.
  *
  * @stability unstable
  * @category operations
@@ -85,12 +85,12 @@ export const mcpRoutes = (config: ServerConfig) => {
         )
       ),
     clients: () => owner((actor) => Clients.list(actor.owner)),
-    request: ({ params }) => owner(({ fresh }) => Effect.gen(function*() {
+    request: ({ params }) => owner(() => Effect.gen(function*() {
       const db = yield* Database
       const { clientId, name, redirect } = yield* db.transaction((tx) =>
         pending(tx, audience(config), params.request, false)
       )
-      return { fresh, clientId, name, redirect }
+      return { clientId, name, redirect }
     })),
     approve: ({ payload }) => owner((actor) => Clients.approve(actor, audience(config), payload)),
     deny: ({ payload }) => owner(() => Effect.gen(function*() {

@@ -6,15 +6,15 @@
  */
 import { BindingGrant } from "@envoyos/protocol/Agents"
 import { Activity, Client, McpRegistration, Session } from "@envoyos/protocol/Mcp"
-import { FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { cursorPage, operationErrors } from "./Contract.ts"
-import { FreshSignIn, OwnerSession } from "./Security.ts"
+import { OwnerSession } from "./Security.ts"
 
-const error = [...operationErrors, FreshSignInRequired, Reauthorize, Malformed]
+const error = [...operationErrors, Reauthorize, Malformed]
 
 const params = { id: Uuid }
 
@@ -44,7 +44,6 @@ export const CatalogueItem = Schema.Struct({
  * @since 0.0.1
  */
 export const ConsentRequest = Schema.Struct({
-  fresh: Schema.Boolean,
   clientId: Schema.String,
   name: Schema.String,
   redirect: Schema.String
@@ -84,7 +83,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
     error,
     payload: McpRegistration,
     success: Schema.Struct({ redirect: Schema.String })
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Approve an MCP client authorization request"),
+  }).annotate(OpenApi.Summary, "Approve an MCP client authorization request"),
   HttpApiEndpoint.post("deny", "/system/mcp/deny", {
     error,
     payload: Schema.Struct({ request: McpRegistration.fields.request }),

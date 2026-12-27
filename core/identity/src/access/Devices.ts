@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { DeviceTarget, Pair, PairingCode, Poll } from "@envoyos/protocol/IdentityDevices"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, RateLimited, Unauthorized } from "@envoyos/sdk/Errors"
 import { DeviceId } from "@envoyos/sdk/Identifiers"
 import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -196,7 +196,7 @@ export const listDevices = Effect.fnUntraced(function*() {
 })
 
 /**
- * Shows a pending pairing to the fresh owner and, with `approve`, binds it to them so the client's next poll
+ * Shows a pending pairing to the owner and, with `approve`, binds it to them so the client's next poll
  * receives a token within the pairing window or two minutes after approval, whichever ends later. An installed app's
  * request carries the app's name and the labels of the scopes it asks for.
  * Fails with `Missing` for an unknown, expired or foreign code, and for an app that no longer offers those scopes.
@@ -213,7 +213,6 @@ export const reviewPairing = Effect.fnUntraced(function*(input: unknown, approve
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(PairingCode)(input)) return yield* new Invalid()
 
   const [request] = yield* tx.select(details).from(devices).where(and(
@@ -298,7 +297,6 @@ export const rotateDevice = Effect.fnUntraced(function*(input: unknown) {
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(DeviceTarget)(input)) return yield* new Invalid()
 
   const token = opaqueToken()
@@ -330,7 +328,6 @@ export const revokeDevice = Effect.fnUntraced(function*(input: unknown) {
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(DeviceTarget)(input)) return yield* new Invalid()
 
   const owned = and(eq(devices.owner, actor.id), eq(devices.id, input.id))

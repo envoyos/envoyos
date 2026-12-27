@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
@@ -201,21 +200,15 @@ function KitForm({ title, action, disabled, write, close, submit, children }: {
       <DialogBody>
         <div className="grid gap-3 text-sm">
           {children}
-          {failure?._tag === "FreshSignInRequired" ?
-            (
-              <a className="underline" href={origins("app").account + "?destination=console"}>
-                Sign in again to continue
-              </a>
-            ) :
-            failure && (
-              <p role="alert">
-                {failure._tag === "RecoveryKitError"
-                  ? failure.reason === "Invalid"
-                    ? "Could not open the kit. Check the file and passphrase."
-                    : "Could not prepare the recovery key. Try again in this browser."
-                  : failureMessage(write.result) ?? "Could not submit the request. Check the host and try again."}
-              </p>
-            )}
+          {failure && (
+            <p role="alert">
+              {failure._tag === "RecoveryKitError"
+                ? failure.reason === "Invalid"
+                  ? "Could not open the kit. Check the file and passphrase."
+                  : "Could not prepare the recovery key. Try again in this browser."
+                : failureMessage(write.result) ?? "Could not submit the request. Check the host and try again."}
+            </p>
+          )}
         </div>
       </DialogBody>
       <DialogFooter>

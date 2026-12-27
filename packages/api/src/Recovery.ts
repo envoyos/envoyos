@@ -9,7 +9,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors as error } from "./Contract.ts"
-import { FreshSignIn, OwnerSession } from "./Security.ts"
+import { OwnerSession } from "./Security.ts"
 
 /**
  * Read backup reports without opening a restore surface on the network. After a restore, list the services whose
@@ -33,5 +33,5 @@ export const recovery = HttpApiGroup.make("recovery").add(
     payload: Recovery.ServiceResume,
     success: Recovery.ServiceResumed,
     error
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Resume the reviewed suspended credentials of one service")
+  }).annotate(OpenApi.Summary, "Resume the reviewed suspended credentials of one service")
 ).middleware(OwnerSession)

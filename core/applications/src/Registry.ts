@@ -6,7 +6,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { displayName, InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, asc, eq, getTableColumns, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -296,7 +296,7 @@ export function validGrants(
 }
 
 /**
- * Applies an owner change at the expected revision and records it. Fails with `Conflict` on a stale revision or an invalid transition, and asks for a fresh sign-in before anything but disable, reset or rename.
+ * Applies an owner change at the expected revision and records it. Fails with `Conflict` on a stale revision or an invalid transition.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -307,9 +307,6 @@ export const change = Effect.fn("Registry.change")(function*(id: InstallationId,
   const { origin } = yield* RequestContext
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh && !["disable", "reset", "rename"].includes(input.action)) {
-    return yield* new FreshSignInRequired()
-  }
 
   const [row] = yield* tx.select().from(installations).where(eq(installations.id, id)).for("update")
   if (!row || row.restoring || row.revision !== input.revision || row.status === "removed") return yield* new Conflict()

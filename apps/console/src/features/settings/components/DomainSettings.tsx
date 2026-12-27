@@ -12,7 +12,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { failureMessage } from "../../../lib/failureMessage.ts"
 import { hostPickupMillis } from "../../platform/atoms/host.ts"
 import { HostRequestPolling } from "../../platform/components/HostRequestPolling.tsx"
 import { domainLink, submitDomainStep } from "../atoms/host.ts"
@@ -54,8 +54,6 @@ export function DomainSettings(
     (host.checkedAt ?? 0) - queued.checkedAt < hostPickupMillis
   const busy = offline || sending || waiting || host.history[0]?.phase === "running"
   const failure = receipt?.phase === "failed" ? receipt.message : error
-  const verify = failureTag(change.result) === "FreshSignInRequired" ||
-    failureTag(link.result) === "FreshSignInRequired"
 
   function submit(payload: DomainRequest): Promise<boolean> {
     send(true)
@@ -176,13 +174,7 @@ export function DomainSettings(
               )}
             </>
           )}
-        {verify ?
-          (
-            <a className="underline" href={origins("app").account + "?destination=console"}>
-              Sign in again to continue
-            </a>
-          ) :
-          failure && <p role="alert" className="text-warning-fg">{failure}</p>}
+        {failure && <p role="alert" className="text-warning-fg">{failure}</p>}
         {waiting && <p role="status">Waiting for the installation agent…</p>}
       </div>
       <DomainAddresses

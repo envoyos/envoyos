@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
-import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
+import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import type { IntegrationsConfig } from "@envoyos/integrations/IntegrationsConfig"
 import type * as Generation from "@envoyos/protocol/ai/Generation"
 import type * as Profiles from "@envoyos/protocol/ai/Profiles"
@@ -90,7 +90,6 @@ const score = (text: string, expected: ReadonlyArray<string>) =>
  * @since 0.0.1
  */
 export const run = Effect.fn("Evaluations.run")(function*(actor: Principal, input: typeof EvaluationRequest.Type) {
-  yield* fresh(actor)
   if (!input.consent) return yield* reject("Denied")
 
   const db = yield* Database

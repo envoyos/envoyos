@@ -8,7 +8,6 @@ import {
   Budget,
   Conflict,
   Forbidden,
-  FreshSignInRequired,
   Invalid,
   Malformed,
   Missing,
@@ -55,7 +54,6 @@ export type IssuerFailure =
   | Refusal
   | Unauthorized
   | Forbidden
-  | FreshSignInRequired
   | Reauthorize
   | RateLimited
   | Malformed
@@ -65,7 +63,6 @@ const failures = [
   Invalid,
   Unauthorized,
   Forbidden,
-  FreshSignInRequired,
   Reauthorize,
   Missing,
   Conflict,
@@ -136,7 +133,7 @@ export const readFailure = (response: HttpClientResponse.HttpClientResponse): Ef
  */
 export const sessionFailure = (failure: IssuerFailure): AccessDenied | IssuerUnavailable | Refusal => {
   if (
-    failure instanceof Unauthorized || failure instanceof Forbidden || failure instanceof FreshSignInRequired ||
+    failure instanceof Unauthorized || failure instanceof Forbidden ||
     failure instanceof Reauthorize
   ) return new AccessDenied()
 

@@ -10,15 +10,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { guestActive } from "@envoyos/identity/access/index"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { ShareOptions, ShareTarget } from "@envoyos/protocol/Sharing"
-import {
-  Conflict,
-  Forbidden,
-  FreshSignInRequired,
-  Invalid,
-  Malformed,
-  Missing,
-  Unauthorized
-} from "@envoyos/sdk/Errors"
+import { Conflict, Forbidden, Invalid, Malformed, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { ShareId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -58,7 +50,6 @@ export const createShare = Effect.fnUntraced(
         if (expiresAt <= now) return yield* new Invalid({ field: "expiresAt" })
         if (new Set(actions).size !== actions.length) return yield* new Invalid({ field: "actions" })
         if (audience === "public" && !input.confirm) return yield* new Invalid({ field: "confirm" })
-        if (audience === "public" && !actor.fresh) return yield* new FreshSignInRequired()
         if (audience !== "link" && passphrase !== undefined) return yield* new Invalid({ field: "passphrase" })
         if ((audience === "guest") !== (guestId !== undefined)) return yield* new Invalid({ field: "guestId" })
         if (guestId && !(yield* guestActive(guestId))) return yield* new Missing()

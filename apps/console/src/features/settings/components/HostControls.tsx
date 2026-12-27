@@ -12,7 +12,6 @@ import {
   runtimeDefaults,
   runtimeKeys
 } from "@envoyos/protocol/HostProviders"
-import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError } from "@envoyos/ui/field"
@@ -44,7 +43,6 @@ type Props = {
   host?: typeof Agent.Type
   offline?: boolean
   refresh?: () => void
-  verify?: boolean
   plan: (edit: Edit, receive: (plan?: Plan) => void) => void
   submit: (request: Request, complete: (accepted: boolean) => void) => void
 }
@@ -57,7 +55,7 @@ type Drafts = { readonly runtime?: number | undefined; readonly services?: numbe
  * Edits the host's runtime settings as drafts, reviews them against the applied revision and tracks the host receipt.
  * @internal
  */
-export function HostControls({ status, services, checks, host, offline, refresh, verify, plan, submit }: Props) {
+export function HostControls({ status, services, checks, host, offline, refresh, plan, submit }: Props) {
   const { revision, history = [] } = status
   const format = useFormat()
 
@@ -347,19 +345,6 @@ export function HostControls({ status, services, checks, host, offline, refresh,
                 </Skeleton>
               )}
               {busy && proposal && <p role="status" className="sr-only">Applying settings…</p>}
-              {verify && (
-                <p role="alert">
-                  <a
-                    className="underline"
-                    href={origins("app").account + "?destination=console"}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Sign in again
-                  </a>{" "}
-                  in another tab, then retry.
-                </p>
-              )}
               {error && <p role="alert">{error}</p>}
               {offline && <p role="alert">Waiting for the host to reconnect.</p>}
               {changed && <p role="alert">Revision {revision} is now active. Review your changes again.</p>}

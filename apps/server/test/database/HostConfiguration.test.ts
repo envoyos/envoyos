@@ -35,7 +35,7 @@ const host = Effect.fnUntraced(function*(fs: FileSystem.FileSystem, root: string
     subject: randomUUID(),
     digest: randomUUID(),
     kind: "owner",
-    verified: now - 300000,
+    verified: now - 900000,
     expires: now + 600000
   }).returning()
   yield* db.insert(sessions).values({ host: address, app: "system", digest: sha256Base64Url(token), family: family.id })
@@ -66,7 +66,7 @@ type Host = Effect.Success<ReturnType<typeof host>>
 
 /**
  * Runs `test` against the host routes, with an agent directory whose status reports `example.test` and an owner
- * session verified five minutes ago, which is too old for a change.
+ * session verified 15 minutes ago, which is too old for a sensitive request.
  */
 const withHost = Effect.fnUntraced(
   function*<A, E, R>(test: (context: Host) => Effect.Effect<A, E, R>) {
@@ -147,13 +147,20 @@ const domainChange = Effect.fnUntraced(function*({ fs, root, now, family }: Host
 const DomainLink = Schema.Struct({ host: Schema.String, proof: Schema.String })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application host configuration", (it) => {
-  it.effect("asks an owner who signed in five minutes ago to sign in again before a change", () =>
+  it.effect("asks an owner who signed in 15 minutes ago to confirm an erase but not a settings change", () =>
     withHost(({ post, request }) =>
       Effect.gen(function*() {
-        const stale = yield* post("", request)
+        const erase = yield* post("", {
+          action: "purge",
+          id: randomUUID(),
+          slug: "tide",
+          revision: 1,
+          confirm: "tide"
+        })
 
-        assert.strictEqual(stale.status, 403)
-        assert.deepStrictEqual(yield* stale.json, { _tag: "FreshSignInRequired" })
+        assert.strictEqual(erase.status, 403)
+        assert.deepStrictEqual(yield* erase.json, { _tag: "FreshSignInRequired" })
+        assert.strictEqual((yield* post("", request)).status, 200)
       })
     ))
 

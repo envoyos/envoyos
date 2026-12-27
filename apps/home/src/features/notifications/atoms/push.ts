@@ -44,7 +44,7 @@ export const devicePushAtom = Connection.runtime.atom((get) =>
 
 /**
  * Subscribe this browser and register it with Core. Run it from a click: the permission prompt needs the gesture.
- * A stale owner session fails `FreshSignInRequired`, and a workspace without web push fails `Unavailable`.
+ * A workspace without web push fails `Unavailable`.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

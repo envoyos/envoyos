@@ -10,7 +10,7 @@ import { and, desc, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { authority, fresh, type Principal, reject } from "../Authority.ts"
+import { authority, type Principal, reject } from "../Authority.ts"
 import { ConfiguredApiClient, IntegrationsConfig } from "../IntegrationsConfig.ts"
 import { apiClients } from "../Schema.ts"
 import { clientDocument, request, settings } from "./ApiDiscovery.ts"
@@ -44,7 +44,6 @@ const saved = Effect.fnUntraced(function*(principal: Principal, callback: string
  */
 export const setup = Effect.fn("OpenApi.setup")(
   function*(principal: Principal, api: string, input: typeof Discovery.Type) {
-    yield* fresh(principal)
     const config = yield* settings(api, input)
 
     return { ...config, saved: !!((yield* saved(principal, config.callback)) || (yield* configured(config.callback))) }

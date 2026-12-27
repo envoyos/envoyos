@@ -12,6 +12,7 @@ import { history, installations } from "@envoyos/applications/Schema"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { invite } from "@envoyos/identity/access/Invitations"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
+import type { Request } from "@envoyos/protocol/Agent"
 import { FreshSignInRequired, Missing } from "@envoyos/sdk/Errors"
 import { desc, eq } from "drizzle-orm"
 import { Effect } from "effect"
@@ -28,9 +29,14 @@ import { downloadKit } from "./KitDownload.ts"
 
 const failure = Failure.declare(SystemFailure.registry)
 
-const requireFresh = Effect.gen(function*() {
-  if (!(yield* SessionActor).fresh) return yield* new FreshSignInRequired()
-})
+// Making a recovery kit, erasing or overwriting an app's data and moving the domain each need a recent sign-in.
+const sensitive: ReadonlySet<typeof Request.Type["action"]> = new Set([
+  "kit",
+  "purge",
+  "restore",
+  "repairRestore",
+  "domain"
+])
 
 /**
  * The installation administration routes and their handlers.
@@ -56,22 +62,18 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
       transact(
         apps,
         Effect.gen(function*() {
-          if (payload.action === "archive" || payload.action === "kit" || payload.action === "confirmKit") {
-            yield* requireFresh
+          if (sensitive.has(payload.action) && !(yield* SessionActor).fresh) return yield* new FreshSignInRequired()
 
+          if (payload.action === "archive" || payload.action === "kit" || payload.action === "confirmKit") {
             const ticket = yield* queue(payload)
             yield* audit("recovery." + (payload.action === "archive" ? payload.step : payload.action), ticket.id)
 
             return ticket
           }
 
-          if (payload.action === "domain") {
-            yield* requireFresh
-            yield* authorizeDomain(payload)
-          }
+          if (payload.action === "domain") yield* authorizeDomain(payload)
 
           if (payload.action === "configuration") {
-            yield* requireFresh
             yield* audit("configuration." + payload.edit.action, payload.operation)
           }
 
@@ -99,8 +101,6 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
       transact(
         apps,
         Effect.gen(function*() {
-          if (!["disable", "reset", "rename"].includes(payload.action)) yield* requireFresh
-
           const row = yield* change(params.id, payload)
 
           return visible(row)

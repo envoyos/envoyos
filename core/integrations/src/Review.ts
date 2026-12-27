@@ -12,7 +12,7 @@ import { type BindingId, ReceiptId } from "@envoyos/sdk/Identifiers"
 import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
-import { authority, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, type Principal, reject } from "./Authority.ts"
 import { executions, type executionSources } from "./Schema.ts"
 
 /**
@@ -23,7 +23,6 @@ import { executions, type executionSources } from "./Schema.ts"
  * @since 0.0.1
  */
 export const review = Effect.fn("Integrations.review")(function*(principal: Principal, id: string) {
-  yield* fresh(principal)
   return yield* stored(principal, id)
 })
 

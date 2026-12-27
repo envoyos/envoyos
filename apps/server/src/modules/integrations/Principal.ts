@@ -29,6 +29,7 @@ export const ownerPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<st
       return yield* Effect.map(availableApps(apps), (available): Principal => ({
         owner: id,
         fresh,
+        attended: true,
         apps: available,
         trace: traceId
       }))
@@ -47,5 +48,5 @@ export const scopedPrincipal = Effect.fnUntraced(function*(apps: ReadonlyArray<s
   const { id, fresh } = yield* currentOwner
   const trace = yield* currentTraceId
 
-  return { owner: id, fresh, apps, trace } satisfies Principal
+  return { owner: id, fresh, attended: true, apps, trace } satisfies Principal
 })

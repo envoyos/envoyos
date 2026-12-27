@@ -427,7 +427,7 @@ function Host(
       if (exit._tag === "Failure") {
         setError(
           failureMessage(AsyncResult.fromExit(exit)) ??
-            "Couldn’t queue this request. Refresh, check the host and sign in again if needed."
+            "Couldn’t queue this request. Refresh, check the host and try again."
         )
 
         return

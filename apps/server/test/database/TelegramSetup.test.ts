@@ -1,25 +1,15 @@
-import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
-import { Credentials } from "@envoyos/identity/Credentials"
-import { families, sessions } from "@envoyos/identity/Schema"
-import { appCookie, proof as csrfProof } from "@envoyos/identity/Sessions"
 import * as Channels from "@envoyos/notifications/Channels"
 import { TelegramConfig } from "@envoyos/notifications/telegram/TelegramConfig"
 import { verifyBot } from "@envoyos/notifications/telegram/Verification"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
-import { ConfigProvider, Deferred, Effect, FileSystem, Layer } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
-import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { ConfigProvider, Deferred, Effect } from "effect"
+import { FetchHttpClient } from "effect/http"
 import * as Redacted from "effect/Redacted"
-import { TestClock } from "effect/testing"
-import { randomUUID } from "node:crypto"
 
-import { notifications } from "../../src/modules/notifications/Http.ts"
-import { freshSignIn, ownerSession } from "../../src/platform/http/security/Sessions.ts"
 import { now, origin, owned, telegramCode, withReceiver } from "../fixtures/NotificationOwner.ts"
 import { receiver, webhook } from "../fixtures/NotificationReceiver.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -125,53 +115,4 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Telegram setup", (it) => {
         const switched = yield* Channels.list(owner).pipe(withBot("321:other"))
         assert.isNull(switched.find((channel) => channel.kind === "telegram")?.verified)
       })))
-
-  it.effect("asks a stale owner to sign in again before inviting a Telegram chat", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      const routes = notifications([])
-      const server = HttpRouter.serve(
-        HttpApiBuilder.layer(HttpApi.make("workspace").add(routes.group)).pipe(
-          Layer.provide(routes.layer),
-          Layer.provide([ownerSession([]), freshSignIn])
-        ),
-        { disableListenLog: true, disableLogger: true }
-      ).pipe(
-        Layer.provide([
-          TelegramConfig.layer,
-          Credentials.optionalLayer.pipe(Layer.provide([FileSystem.layerNoop({}), FetchHttpClient.layer]))
-        ]),
-        Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provideMerge(runtime)
-      )
-
-      yield* TestClock.setTime(now)
-
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        const client = yield* HttpClient.HttpClient
-        const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
-        const token = randomUUID()
-        const [family] = yield* db.insert(families).values({
-          subject: randomUUID(),
-          digest: randomUUID(),
-          kind: "owner",
-          verified: now - 3600000,
-          expires: now + 600000
-        }).returning()
-        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
-
-        const response = yield* client.execute(HttpClientRequest.post("/system/notifications/telegram", {
-          headers: {
-            host,
-            origin: "https://console.example.test",
-            cookie: appCookie("system") + "=" + token,
-            "x-csrf": csrfProof(token, "system")
-          }
-        }))
-
-        assert.strictEqual(response.status, 403)
-        assert.deepStrictEqual(yield* response.json, { _tag: "FreshSignInRequired" })
-      }).pipe(Effect.provide(server))
-    }).pipe(Effect.scoped))
 })

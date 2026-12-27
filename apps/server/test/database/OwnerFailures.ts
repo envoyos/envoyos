@@ -57,19 +57,9 @@ export const exerciseOwnerFailures = Effect.gen(function*() {
       cookie: appCookie("system") + "=" + token,
       "x-csrf": proof(token, "system")
     }
-    const post = (path: string, body: object) =>
-      client.execute(HttpClientRequest.post(path, { headers }).pipe(HttpClientRequest.bodyJsonUnsafe(body)))
 
     const unknown = yield* client.execute(HttpClientRequest.get("/system/applications/unknown", { headers }))
     assert.strictEqual(unknown.status, 404)
     assert.deepStrictEqual(yield* unknown.json, { _tag: "Missing" })
-
-    for (const refused of [
-      yield* post("/system/access/" + randomUUID(), { action: "reset" }),
-      yield* post("/system/installations/" + randomUUID() + "/invite", {})
-    ]) {
-      assert.strictEqual(refused.status, 403)
-      assert.deepStrictEqual(yield* refused.json, { _tag: "FreshSignInRequired" })
-    }
   }).pipe(Effect.provide(server))
 }).pipe(Effect.scoped)

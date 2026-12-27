@@ -14,7 +14,7 @@ import type { BindingId } from "@envoyos/sdk/Identifiers"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { authority, deployment, fresh, type Principal, reject } from "./Authority.ts"
+import { authority, deployment, type Principal, reject } from "./Authority.ts"
 import { addressed, allowedOperations, authorized, available } from "./Policy.ts"
 import { bindings, connections, grants, targets } from "./Schema.ts"
 import { authorizeSlot } from "./Setup.ts"
@@ -31,8 +31,6 @@ const currentInstallation = sql<
  * @since 0.0.1
  */
 export const assign = Effect.fn("Bindings.assign")(function*(principal: Principal, input: typeof Bind.Type) {
-  yield* fresh(principal)
-
   const db = yield* Database
   const { owner, apps } = principal
   const { app, slot, environment, kind, target, connection } = input
@@ -262,8 +260,6 @@ export const list = Effect.fn("Bindings.list")(
  */
 export const revoke = Effect.fn("Bindings.revoke")(
   function*(principal: Principal, id: BindingId, revision: number, operation?: string) {
-    yield* fresh(principal)
-
     const db = yield* Database
 
     return yield* db.transaction((tx) => Effect.gen(function*() {

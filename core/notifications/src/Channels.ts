@@ -10,7 +10,7 @@ import { audit, CurrentActor, provideRequest, RequestContext } from "@envoyos/id
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { Destination, DestinationRegistration, type PushRenewal } from "@envoyos/protocol/Notifications"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, RateLimited } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
@@ -56,8 +56,7 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: OwnerId
 })
 
 /**
- * Adds a destination or restarts verification. Only a fresh owner session can change delivery targets: a stale one
- * fails `FreshSignInRequired`. Registering the same destination again within a minute fails `RateLimited`. Run it in a
+ * Adds a destination or restarts verification. Only an owner session can change delivery targets. Registering the same destination again within a minute fails `RateLimited`. Run it in a
  * transaction and run the effect it returns after that transaction commits: the effect sends the verification code,
  * so a rolled-back registration sends nothing. When the send fails, register the destination again after the minute.
  *
@@ -72,7 +71,6 @@ export const register = Effect.fn("Notifications.register")(
     const { now } = yield* RequestContext
 
     if (actor?.kind !== "owner") return yield* new Forbidden()
-    if (!actor.fresh) return yield* new FreshSignInRequired()
     if (!Schema.is(DestinationRegistration)(input)) return yield* new Invalid()
 
     const owner = actor.id
@@ -167,13 +165,13 @@ export const renew = Effect.fn("Notifications.renew")(function*(input: typeof Pu
   )).for("update")
 
   for (const row of rows) {
-    // The possession proof stands in for the fresh sign-in a new destination needs. The only write is this
+    // The possession proof stands in for the owner session a new destination needs. The only write is this
     // channel's own destination.
-    const owner = { kind: "owner", id: row.owner, fresh: true } as const
+    const owner = { kind: "owner", id: row.owner, fresh: false } as const
     const renewed = yield* replaceProven(row, input).pipe(
       provideRequest(tx, owner, request),
-      // The actor is a fresh owner, so the vault cannot refuse it.
-      Effect.catchTag(["Unauthorized", "Forbidden", "FreshSignInRequired"], Effect.die)
+      // The actor is the owner, so the vault cannot refuse it.
+      Effect.catchTag(["Unauthorized", "Forbidden"], Effect.die)
     )
 
     if (renewed) return { id: row.id }
@@ -233,7 +231,6 @@ export const verify = Effect.fn("Notifications.verify")(function*(id: string, pr
   const { now } = yield* RequestContext
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const [row] = yield* tx.select().from(channels).where(
     and(
@@ -271,7 +268,6 @@ export const disable = Effect.fn("Notifications.disable")(function*(id: string) 
   const { now } = yield* RequestContext
 
   if (actor?.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
 
   const [row] = yield* tx.update(channels).set({ disabled: now, code: null }).where(
     and(eq(channels.owner, actor.id), eq(channels.id, id), isNull(channels.disabled))

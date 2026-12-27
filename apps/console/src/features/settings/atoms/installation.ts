@@ -32,8 +32,8 @@ export const installationAtom = live.pipe(refreshWhileVisible((result) => {
 }))
 
 /**
- * Check, apply, schedule, cancel or roll back a release. Needs a fresh sign-in. The host picks the request up on its
- * next check, so the screen follows `installationAtom` while it is pending.
+ * Check, apply, schedule, cancel or roll back a release. The host picks the request up on its next check, so the
+ * screen follows `installationAtom` while it is pending.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

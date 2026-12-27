@@ -66,7 +66,7 @@ export const inspectJournal = Effect.fn("Journal.inspect")(function*(owner: stri
 })
 
 /**
- * Require a fresh owner at the HTTP boundary. Recheck generation, current actor and grants
+ * Require the owner at the HTTP boundary. Recheck generation, current actor and grants
  * under lock. The next claim verifies any schedule or tool proof again.
  * @stability unstable
  * @category operations

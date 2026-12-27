@@ -90,7 +90,7 @@ export const setSchedule = Atom.family((app: string) =>
 )
 
 /**
- * Block or allow one capability of an app. A declared endpoint failure, such as `FreshSignInRequired`, stays typed.
+ * Block or allow one capability of an app. A declared endpoint failure, such as `Conflict`, stays typed.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

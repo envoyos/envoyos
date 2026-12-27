@@ -7,13 +7,13 @@
 import { EmbeddingDimension, Privacy } from "@envoyos/protocol/ai/Profiles"
 import { Installation, ReleaseAction } from "@envoyos/protocol/Installation"
 import { retentionCategories, RetentionPolicy } from "@envoyos/protocol/Retention"
-import { Budget, FreshSignInRequired, Malformed } from "@envoyos/sdk/Errors"
+import { Budget, Malformed } from "@envoyos/sdk/Errors"
 import { JobStatus } from "@envoyos/sdk/Jobs"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { operationErrors } from "./Contract.ts"
-import { FreshSignIn, OwnerSession } from "./Security.ts"
+import { OwnerSession } from "./Security.ts"
 
 const error = operationErrors
 
@@ -170,7 +170,7 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     "Read the current installation"
   ),
   HttpApiEndpoint.post("requestChange", "/system/installation", {
-    error: [...error, FreshSignInRequired],
+    error,
     payload: ReleaseAction,
     success: Installation
   }).annotate(OpenApi.Summary, "Request a release change for the installation"),
@@ -216,17 +216,17 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     error,
     payload: CapabilityControl,
     success: CapabilityControl
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Block or allow a capability for an application"),
+  }).annotate(OpenApi.Summary, "Block or allow a capability for an application"),
   HttpApiEndpoint.post("schedule", "/system/workloads/schedule", {
     error,
     payload: scheduleControl,
     success: scheduleControl
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Pause or resume an application's schedule"),
+  }).annotate(OpenApi.Summary, "Pause or resume an application's schedule"),
   HttpApiEndpoint.post("quota", "/system/storage/quota", {
     error,
     payload: Schema.Struct({ app: Schema.NonEmptyString, limit: bytes, previous: bytes }),
     success: storageQuota
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Set an application's storage quota"),
+  }).annotate(OpenApi.Summary, "Set an application's storage quota"),
   HttpApiEndpoint.get("cache", "/system/cache", {
     error,
     success: CacheStatistics
@@ -252,7 +252,7 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     error: [...error, Budget, Malformed],
     payload: Schema.Struct({ privacy: Privacy }),
     success: Schema.Array(SearchModel)
-  }).middleware(FreshSignIn).annotate(
+  }).annotate(
     OpenApi.Summary,
     "Start building the model assigned to search embeddings, and embed every semantic document with it"
   ),
@@ -275,5 +275,5 @@ export const workspaceMaintenance = HttpApiGroup.make("workspaceMaintenance").ad
     error,
     payload: RetentionChange,
     success: Schema.Struct({ revision: Schema.Int })
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Change how long history is kept")
+  }).annotate(OpenApi.Summary, "Change how long history is kept")
 ).middleware(OwnerSession)

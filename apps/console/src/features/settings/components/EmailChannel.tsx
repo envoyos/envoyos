@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import type { DestinationRegistration } from "@envoyos/protocol/Notifications"
-import { origins } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -44,13 +43,8 @@ interface Sent {
 // The server committed the channel but the provider refused the code or was never reached.
 const undelivered = (outcome: string) => outcome === "failed" || outcome === "rejected"
 
-function SignInAgain() {
-  return <a className="underline" href={origins("app").account + "?destination=console"}>Sign in again to continue</a>
-}
-
 function Failure({ result, fallback }: { result: AsyncResult.AsyncResult<unknown, unknown>; fallback: string }) {
   if (result._tag !== "Failure" || result.waiting) return null
-  if (failureTag(result) === "FreshSignInRequired") return <SignInAgain />
 
   return <p role="alert">{failureMessage(result) ?? fallback}</p>
 }

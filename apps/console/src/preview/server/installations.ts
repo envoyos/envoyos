@@ -27,6 +27,9 @@ import { written } from "./written.ts"
 
 const world = Store.read<World>()
 
+// As production: these erase data, move the workspace or hold its recovery key.
+const sensitive = new Set(["kit", "purge", "restore", "repairRestore", "domain"])
+
 const auditFor = (world: World, id: string | undefined) =>
   (id && world.platform.audits[id]) || { retentionDays: 90, events: [] }
 
@@ -66,7 +69,6 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       return exported("the recovery kit")
     }),
     download: Effect.fnUntraced(function*({ params }) {
-      yield* requireFresh
       const app = (yield* world).platform.host?.managed.find((item) => item.id === params.id)
       if (!app || app.exportUntil <= (yield* world).now) return yield* new Conflict({})
 
@@ -88,7 +90,7 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       return plan
     }),
     submit: Effect.fnUntraced(function*({ payload }) {
-      yield* requireFresh
+      if (sensitive.has(payload.action)) yield* requireFresh
       const host = (yield* world).platform.host
       if (!host) return yield* new Conflict({})
 
@@ -116,7 +118,6 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
     }),
     list: () => Effect.map(world, installationsFixtures.installations.list),
     change: Effect.fnUntraced(function*({ params, payload }) {
-      if (payload.action !== "disable" && payload.action !== "reset" && payload.action !== "rename") yield* requireFresh
       const next = yield* Store.act(changeApp, params.id, payload)
 
       return yield* written(next.platform.installed.find((app) => app.id === params.id))
@@ -140,8 +141,6 @@ export const installationsGroup = HttpApiBuilder.group(EnvoyosApi, "installation
       }
     }),
     changeAppLink: Effect.fnUntraced(function*({ params, payload }) {
-      // Confirming and switching to allow widen access, so they need a recent sign-in.
-      if (payload.action === "confirm" || (payload.action === "mode" && payload.mode === "allow")) yield* requireFresh
       const next = yield* Store.act(changeAppLink, params.id, params.link, payload)
       const link = next.platform.links.find((row) => row.id === params.link)
 

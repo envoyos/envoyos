@@ -15,7 +15,7 @@ import { FilterRequest, FilterResult } from "@envoyos/protocol/Filters"
 import * as Knowledge from "@envoyos/protocol/Knowledge"
 import * as Library from "@envoyos/protocol/Library"
 import { DesignRequest, DesignResult } from "@envoyos/protocol/WidgetDesign"
-import { Budget, FreshSignInRequired, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
+import { Budget, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
@@ -23,7 +23,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/ht
 import { operationErrors } from "./Contract.ts"
 import { HomeOrigin, OwnerSession, Surface } from "./Security.ts"
 
-const error = [...operationErrors, FreshSignInRequired, Reauthorize, Budget, Malformed]
+const error = [...operationErrors, Reauthorize, Budget, Malformed]
 
 const id = { id: Uuid }
 

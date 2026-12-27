@@ -5,11 +5,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { SessionActor } from "@envoyos/api/Security"
 import { previewOrigin } from "@envoyos/client/Connection"
 import * as Store from "@envoyos/preview/Store"
 import { unsimulated } from "@envoyos/preview/Transport"
-import { FreshSignInRequired } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -53,8 +51,6 @@ const push = HttpApiBuilder.group(HomeApi, "push:system", (handlers) =>
   handlers.handleAll({
     key: () => Effect.map(world, fixtures["push:system"].key),
     subscribe: Effect.fnUntraced(function*({ payload }) {
-      if (!(yield* SessionActor).fresh) return yield* new FreshSignInRequired()
-
       const { destination, label } = payload
       const next = yield* Store.act(registerPush, previewOrigin, destination.device, label)
       const channel = next.notifications.channels.find((row) => row.device === destination.device)!

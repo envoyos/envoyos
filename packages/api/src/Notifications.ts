@@ -13,17 +13,14 @@ import {
   PushRenewal,
   VerificationCode
 } from "@envoyos/protocol/Notifications"
-import { Forbidden, FreshSignInRequired } from "@envoyos/sdk/Errors"
+import { Forbidden } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { cursorPage, operationErrors as error, Uuid } from "./Contract.ts"
-import { FreshSignIn, HomeOrigin, OwnerSession, Public, Surface } from "./Security.ts"
+import { HomeOrigin, OwnerSession, Public, Surface } from "./Security.ts"
 
 const params = { id: Uuid }
-
-// Changing a delivery target requires a recent sign-in, which the channel registry checks.
-const destinationErrors = [...error, FreshSignInRequired]
 
 const id = Schema.Struct(params)
 
@@ -138,21 +135,21 @@ export const notifications = HttpApiGroup.make("notifications").add(
   HttpApiEndpoint.post("telegramInvite", "/system/notifications/telegram", {
     error,
     success: Schema.Struct({ url: Schema.String, expires: Schema.Int })
-  }).middleware(FreshSignIn).annotate(OpenApi.Summary, "Create a Telegram link invite"),
+  }).annotate(OpenApi.Summary, "Create a Telegram link invite"),
   HttpApiEndpoint.post("register", "/system/notifications/channels", {
     payload: DestinationRegistration,
-    error: destinationErrors,
+    error,
     success: registered
   }).annotate(OpenApi.Summary, "Register a delivery channel"),
   HttpApiEndpoint.post("verify", "/system/notifications/channels/:id/verify", {
     params,
     payload: Schema.Struct({ code: VerificationCode }),
-    error: destinationErrors,
+    error,
     success: Schema.Struct({ verified: Schema.Boolean })
   }).annotate(OpenApi.Summary, "Verify a delivery channel with its code"),
   HttpApiEndpoint.post("disable", "/system/notifications/channels/:id/disable", {
     params,
-    error: destinationErrors,
+    error,
     success: id
   }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Disable a delivery channel"),
   HttpApiEndpoint.get("inspect", "/system/notifications/:id", { params, error, success: detail }).annotate(
@@ -182,7 +179,7 @@ export const pushGroup = <const App extends string>(app: App) =>
     }).annotate(OpenApi.Summary, "Read the web push public key"),
     HttpApiEndpoint.post("subscribe", "/notifications/push", {
       payload: Schema.Struct({ label: DestinationRegistration.fields.label, destination: PushDestination }),
-      error: destinationErrors,
+      error,
       success: registered
     }).annotate(OpenApi.Summary, "Register this device for push notifications")
   ).middleware(OwnerSession).add(

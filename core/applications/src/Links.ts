@@ -11,7 +11,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import type { Link } from "@envoyos/protocol/Agent"
-import { Forbidden, FreshSignInRequired, Invalid } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid } from "@envoyos/sdk/Errors"
 import { type InstallationId, Uuid } from "@envoyos/sdk/Identifiers"
 import type { Provided } from "@envoyos/sdk/Operations"
 import { and, asc, eq, inArray, or, type SQL } from "drizzle-orm"
@@ -316,7 +316,7 @@ const shown = Effect.fnUntraced(function*(link: AppLink, caller: Installation) {
 })
 
 /**
- * Revokes a link at the revision the owner saw, from either side's app page. Narrowing access needs no fresh sign-in.
+ * Revokes a link at the revision the owner saw, from either side's app page.
  * The revision grows, so a call checked against the old revision fails its next check. Fails with `Conflict` on a
  * stale revision or a link that is already revoked.
  * @stability unstable
@@ -342,7 +342,7 @@ export const revoke = Effect.fn("Links.revoke")(function*(
 
 /**
  * Switches a link to an operation between running each call at once and asking the owner every time, and an event
- * subscription between delivering and paused. Switching to `allow` widens access, so it needs a fresh sign-in. Every
+ * subscription between delivering and paused. Every
  * switch bumps the revision, so a delivery queued before a pause is refused when a worker claims it. Fails with
  * `Invalid` for a mode the link's kind does not have, and with `Conflict` on a stale revision, a revoked link or an
  * unchanged mode.
@@ -356,8 +356,7 @@ export const setMode = Effect.fn("Links.setMode")(function*(
   mode: AppLink["mode"],
   revision: number
 ) {
-  const actor = yield* owner()
-  if (mode === "allow" && !actor.fresh) return yield* new FreshSignInRequired()
+  yield* owner()
 
   const { link, caller } = yield* owned(installation, id, revision)
   const modes: ReadonlyArray<AppLink["mode"]> = link.kind === "operation"
@@ -376,7 +375,7 @@ export const setMode = Effect.fn("Links.setMode")(function*(
 
 /**
  * Grants a pending link once its provider is installed and offers it, pinning the provider's publisher and contract.
- * Needs a fresh sign-in. Fails with `Conflict` on a stale revision, a link that is not pending, or a provider that is
+ * Fails with `Conflict` on a stale revision, a link that is not pending, or a provider that is
  * missing or does not offer the link.
  * @stability unstable
  * @category operations
@@ -387,8 +386,7 @@ export const confirm = Effect.fn("Links.confirm")(function*(
   id: string,
   revision: number
 ) {
-  const actor = yield* owner()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
+  yield* owner()
 
   const { link, caller } = yield* owned(installation, id, revision)
   const provider = (yield* providers([link.provider])).get(link.provider)

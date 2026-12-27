@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { authority, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { authority, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { Action, Memory } from "@envoyos/protocol/Library"
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
@@ -57,8 +57,6 @@ export const purge = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: typeof Memory.Type) {
-  yield* fresh(actor)
-
   const db = yield* Database
   const credentials = yield* Credentials
   const environment = yield* deployment
@@ -118,8 +116,6 @@ export const save = Effect.fn("Memory.save")(function*(actor: Principal, input: 
  * @since 0.0.1
  */
 export const change = Effect.fn("Memory.change")(function*(actor: Principal, id: string, input: typeof Action.Type) {
-  yield* fresh(actor)
-
   const db = yield* Database
   const environment = yield* deployment
 
@@ -150,7 +146,7 @@ export const change = Effect.fn("Memory.change")(function*(actor: Principal, id:
 })
 
 /**
- * Select only live, confirmed context for the current target. Exports require fresh owner verification.
+ * Select only live, confirmed context for the current target.
  *
  * @stability unstable
  * @category operations
@@ -163,7 +159,6 @@ export const read = Effect.fn("Memory.read")(function*(actor: Principal, scope?:
   project?: string
   conversation?: string
 }) {
-  if (!scope) yield* fresh(actor)
   if (scope && !actor.apps.includes(scope.app)) return yield* reject("Denied")
 
   const db = yield* Database
@@ -220,8 +215,6 @@ export const read = Effect.fn("Memory.read")(function*(actor: Principal, scope?:
  * @since 0.0.1
  */
 export const inventory = Effect.fn("Memory.inventory")(function*(actor: Principal) {
-  yield* fresh(actor)
-
   const db = yield* Database
   const environment = yield* deployment
   const now = yield* Clock.currentTimeMillis

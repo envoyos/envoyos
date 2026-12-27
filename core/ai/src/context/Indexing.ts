@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
+import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import type { Index } from "@envoyos/protocol/Knowledge"
 import { digest, fingerprint, type Provider, type Resolved, type Viewer } from "@envoyos/search/Providers"
 import { documents, embeddings, models } from "@envoyos/search/Schema"
@@ -77,8 +77,6 @@ const missing = (actor: Principal, app: string, model: string, kinds: Array<stri
  */
 export const build = Effect.fn("Knowledge.build")(
   function*(actor: Principal, app: string, sources: ReadonlyArray<Provider>, config: Profile) {
-    yield* fresh(actor)
-
     const db = yield* Database
     const environment = yield* deployment
     const { profile, revision, privacy, dimension, batch } = config

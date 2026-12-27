@@ -286,7 +286,6 @@ export const requestMcpConsent = Store.defineAction(
       : Store.change(mcp(world, {
         requests: [...world.intelligence.mcp.requests, {
           request,
-          fresh: true,
           clientId: name.toLowerCase().replaceAll(" ", "-"),
           name,
           redirect: "http://127.0.0.1:33418/callback"

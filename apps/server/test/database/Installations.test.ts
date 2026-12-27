@@ -11,13 +11,9 @@ import { installedContext } from "../fixtures/Installation.ts"
 import { asRequest } from "../fixtures/Request.ts"
 import { inRuntime, Postgres } from "../setup/Postgres.ts"
 import { exerciseOwnerFailures } from "./OwnerFailures.ts"
-import { exerciseReleaseFreshness } from "./ReleaseChanges.ts"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) => {
-  it.effect("requires a fresh sign-in to change the release but not to cancel one", () => exerciseReleaseFreshness)
-
-  it.effect("answers an unknown application as missing and asks a stale owner to sign in again", () =>
-    exerciseOwnerFailures)
+  it.effect("answers an unknown application as missing", () => exerciseOwnerFailures)
 
   describe("workload controls", () => {
     // An installed app with a daily schedule, and its row in the owner's workload controls.

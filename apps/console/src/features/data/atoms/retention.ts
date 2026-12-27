@@ -23,8 +23,8 @@ export const retentionAtom = EnvoyosApiClient.query("workspaceMaintenance", "ret
 })
 
 /**
- * Save the whole policy with the revision it was read at. A stale revision fails `Conflict`, and a session older than
- * the fresh sign-in window fails `FreshSignInRequired`. Only retention reads refresh.
+ * Save the whole policy with the revision it was read at. A stale revision fails `Conflict`. Only
+ * retention reads refresh.
  * @stability unstable
  * @category mutations
  * @since 0.0.1

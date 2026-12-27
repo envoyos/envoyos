@@ -85,7 +85,7 @@ export function dashboardBootstrapRoutes(config: ServerConfig) {
 }
 
 /**
- * Owner views. `OwnerSession` admits the request and `FreshSignIn` guards access and storage changes.
+ * Owner views. `OwnerSession` admits the request.
  * @stability unstable
  * @category layers
  * @since 0.0.1

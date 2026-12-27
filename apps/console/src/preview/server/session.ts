@@ -22,7 +22,7 @@ import type { World } from "../world/World.ts"
  */
 export const sessions = [
   { value: "owner", label: "Owner" },
-  { value: "ownerStale", label: "Owner, verify again" },
+  { value: "ownerStale", label: "Stale owner" },
   { value: "guest", label: "Guest" },
   { value: "signedOut", label: "Signed out" },
   { value: "expired", label: "Session expired" }
@@ -56,7 +56,7 @@ const actorOf = Effect.fnUntraced(function*(store: Store.Store["Service"]) {
 
 /**
  * Fail `FreshSignInRequired` unless the owner signed in recently. `FreshSignIn` runs it, and so do the handlers whose
- * production check depends on the request, such as an installation change that only renames.
+ * production check depends on the request, such as a host request that erases an app’s data.
  * @stability unstable
  * @category middleware
  * @since 0.0.1

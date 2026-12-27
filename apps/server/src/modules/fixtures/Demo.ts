@@ -10,7 +10,7 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { Demo } from "@envoyos/protocol/Identity"
 import { InvitationTarget } from "@envoyos/protocol/IdentityInvitations"
-import { Forbidden, FreshSignInRequired, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
+import { Forbidden, Invalid, Missing, Unauthorized } from "@envoyos/sdk/Errors"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -77,7 +77,6 @@ export const resetDemo = Effect.fnUntraced(function*(input: unknown) {
 
   if (!actor) return yield* new Unauthorized()
   if (actor.kind !== "owner") return yield* new Forbidden()
-  if (!actor.fresh) return yield* new FreshSignInRequired()
   if (!Schema.is(InvitationTarget)(input)) return yield* new Invalid()
 
   const [grant] = yield* tx.select({ id: invitations.id, app: invitations.app }).from(invitations)

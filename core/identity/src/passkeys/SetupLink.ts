@@ -43,7 +43,7 @@ const block = (link: string) =>
  */
 export const announceSetup = Effect.fnUntraced(function*(home: string) {
   const db = yield* Database
-  let announced = false
+  let started = false
 
   const check = Effect.gen(function*() {
     const [setup] = yield* db.select({
@@ -56,11 +56,12 @@ export const announceSetup = Effect.fnUntraced(function*(home: string) {
     if (!setup?.bootstrap || setup.setupMode === "recovery") return true
 
     const open = (setup.expiresAt ?? 0) > (yield* Clock.currentTimeMillis)
-    if (open && (announced || setup.setupMode === "browser")) return false
+    const first = !started
+    started = true
+    if (open && (!first || setup.setupMode === "browser")) return false
 
     const secret = yield* issueBootstrap(lifetime)
     yield* Console.log(block(home + "/auth?setup#setup=" + Redacted.value(secret)))
-    announced = true
 
     return false
   }).pipe(

@@ -191,7 +191,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
         const db = yield* Database
         const proof = Effect.map(db.select().from(owner), ([row]) => row.bootstrap)
 
+        const tick = TestClock.adjust("30 seconds").pipe(
+          Effect.andThen(TestClock.withLive(Effect.sleep("50 millis")))
+        )
+
+        // An open browser window needs no link, and a proof issued from the terminal meanwhile keeps its full time.
         yield* initializeSetup
+        yield* db.update(owner).set({ setupMode: "browser", expiresAt: now + 10 * 60_000 })
+        const early = yield* Effect.forkChild(announceSetup("https://home.example"))
+        yield* tick
+        const typed = sha256Base64Url(Redacted.value(yield* issueBootstrap()))
+        yield* tick
+        yield* tick
+        assert.strictEqual(yield* proof, typed)
+        assert.strictEqual(yield* Queue.size(printed), 0)
+        yield* Fiber.interrupt(early)
+
+        // A new start prints a link of its own, because the log of the previous process may be gone.
         const loop = yield* Effect.forkChild(announceSetup("https://home.example"))
 
         const first = yield* link

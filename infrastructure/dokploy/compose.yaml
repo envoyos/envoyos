@@ -203,11 +203,11 @@ services:
     environment:
       GOMEMLIMIT: 100MiB
       GOMAXPROCS: "1"
+      AXIOM_TOKEN:
       AXIOM_DOMAIN:
       AXIOM_LOGS:
       AXIOM_TRACES:
       AXIOM_METRICS:
-    secrets: [axiom_token]
     read_only: true
     cap_drop: [ALL]
     tmpfs: ["/tmp:nosuid,nodev,noexec,size=128m"]
@@ -335,9 +335,6 @@ volumes:
   staging: {}
   archive: {}
   reports: {}
-secrets:
-  axiom_token:
-    environment: AXIOM_TOKEN
 networks:
   private:
     internal: true

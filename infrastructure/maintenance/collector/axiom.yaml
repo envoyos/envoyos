@@ -1,6 +1,6 @@
 extensions:
   bearertokenauth:
-    filename: /run/secrets/axiom_token
+    token: ${env:AXIOM_TOKEN}
 
 exporters:
   otlp_http/logs:

@@ -600,9 +600,9 @@ const collector: LongService = {
     environment: {
       GOMEMLIMIT: "100MiB",
       GOMAXPROCS: "1",
-      ...passed(["AXIOM_DOMAIN", "AXIOM_LOGS", "AXIOM_TRACES", "AXIOM_METRICS"])
-    },
-    secrets: ["axiom_token"]
+      // Compose cannot write a secret from the environment into a read-only container.
+      ...passed(["AXIOM_TOKEN", "AXIOM_DOMAIN", "AXIOM_LOGS", "AXIOM_TRACES", "AXIOM_METRICS"])
+    }
   })
 }
 
@@ -705,7 +705,6 @@ export const stacks: ReadonlyArray<Stack> = [
     target: "dokploy",
     note: "Dokploy routes the public hosts to edge:8080. Only edge joins the proxy network.",
     services: [keys, postgres, provision, migrate, server, edge, collector, agent, backup],
-    secrets: { axiom_token: { environment: "AXIOM_TOKEN" } },
     networks: { private: { internal: true }, application: { internal: true }, providers: {}, archive: {} },
     volumes: Object.fromEntries(
       [

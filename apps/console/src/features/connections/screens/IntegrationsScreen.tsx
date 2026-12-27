@@ -14,6 +14,7 @@ import { useMemo, useState } from "react"
 import { Collection } from "../../../components/Collection.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { RowMenu } from "../../../components/RowMenu.tsx"
+import { accountsAtom } from "../atoms/accounts.ts"
 import { operationsAtom, toolPackagesAtom } from "../atoms/tools.ts"
 import { ConnectDialog } from "../components/ConnectDialog.tsx"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
@@ -22,10 +23,23 @@ import { ToolReleases } from "../components/ToolReleases.tsx"
 import { operationList, type OperationRow } from "../model/listings.tsx"
 import { operationRow, type ToolOperation } from "../model/toolOperation.ts"
 
-function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation> }) {
+function Integrations({ operations, providers }: {
+  operations: ReadonlyArray<ToolOperation>
+  /** The services with an account. The others' tools would bury these. */
+  providers: ReadonlySet<string>
+}) {
   const [open, setOpen] = useState<"api" | "try" | "releases" | OperationRow>()
   const packages = useAtomValue(toolPackagesAtom)
-  const rows = useMemo(() => operations.map(operationRow), [operations])
+  const rows = useMemo(
+    () => {
+      const offered = operations.filter((operation) => providers.has(operation.provider))
+      const own = offered.filter((operation) => operation.provider === "openapi")
+
+      // The APIs the owner added come first. One service can fill the first page by itself.
+      return [...own, ...offered.filter((operation) => operation.provider !== "openapi")].map(operationRow)
+    },
+    [operations, providers]
+  )
   const listing = useMemo(() => ({
     ...operationList,
     Label: ({ row }: { row: OperationRow }) => (
@@ -86,7 +100,16 @@ function Integrations({ operations }: { operations: ReadonlyArray<ToolOperation>
 export function IntegrationsScreen() {
   return (
     <QueryState atom={operationsAtom} name="tools" pending={<ConnectionsSkeleton />}>
-      {(operations) => <Integrations operations={operations} />}
+      {(operations) => (
+        <QueryState atom={accountsAtom} name="tools" pending={<ConnectionsSkeleton />}>
+          {(accounts) => (
+            <Integrations
+              operations={operations}
+              providers={new Set(accounts.map((account) => account.provider))}
+            />
+          )}
+        </QueryState>
+      )}
     </QueryState>
   )
 }

@@ -21,7 +21,7 @@ const params = { id: Uuid }
 const success = Schema.Struct(params)
 
 /**
- * A tool, prompt, resource, skill or setup step an app exposes over MCP.
+ * A tool, prompt, resource, skill or setup step an app exposes over MCP. EnvoyOS's own tools carry the app `system`.
  *
  * @stability unstable
  * @category schemas
@@ -90,6 +90,12 @@ export const mcp = HttpApiGroup.make("mcp").add(
     payload: Schema.Struct({ request: McpRegistration.fields.request }),
     success: Schema.Struct({ redirect: Schema.String })
   }).annotate(OpenApi.Summary, "Deny an MCP client authorization request"),
+  HttpApiEndpoint.post("changes", "/system/mcp/clients/:id/changes", {
+    error,
+    params,
+    payload: Schema.Struct({ changes: McpRegistration.fields.changes }),
+    success
+  }).annotate(OpenApi.Summary, "Let an MCP client make changes on its own, or make it ask first"),
   HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }).annotate(
     OpenApi.Summary,
     "Revoke an MCP client"

@@ -30,6 +30,8 @@ export class Current extends Context.Service<Current, {
   readonly id: string
   readonly content: ReadonlySet<string>
   readonly scopes: typeof clients.$inferSelect.scopes
+  readonly system: typeof clients.$inferSelect.system
+  readonly changes: typeof clients.$inferSelect.changes
   readonly discovery: typeof clients.$inferSelect.discovery
   readonly principal: Principal
   readonly session?: string
@@ -107,19 +109,20 @@ const ownsSession = (client: string, session: string, now: number) =>
   )
 
 /**
- * Check again before dispatch and before returning data after a long operation.
+ * Check again before dispatch and before returning data after a long operation. A request that waited for the owner
+ * may outlive the access token it came with, so with `waited` a renewed token does not end it. A revoked client, a
+ * closed session and a lost scope still do.
  *
  * @stability unstable
  * @category guards
  * @since 0.0.1
  */
-export const recheck = Effect.fnUntraced(function*(client: Current["Service"]) {
+export const recheck = Effect.fnUntraced(function*(client: Current["Service"], waited = false) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const [active] = yield* db.select({ id: clients.id }).from(clients).where(and(
     eq(clients.id, client.id),
-    eq(clients.digest, client.digest),
-    gt(clients.accessExpires, now),
+    waited ? undefined : and(eq(clients.digest, client.digest), gt(clients.accessExpires, now)),
     eq(clients.revoked, false),
     gt(clients.expires, now)
   ))
@@ -230,9 +233,10 @@ export const authorization = <E>(
           const configured = client.scopes.filter((s) => s.revision !== undefined || apps.includes(s.app))
           const { scopes, approved } = yield* currentScopes(tx, configured)
 
-          // No scope can work again: a 401 makes the client refresh, fail and ask the owner to approve again.
-          if (!approved) return yield* reject(401)
-          if (!scopes.length) return yield* reject(403)
+          // No scope can work again: a 401 makes the client refresh, fail and ask the owner to approve again. EnvoyOS's
+          // own tools never lapse, so a client that holds one stays admitted.
+          if (!approved && !client.system.length) return yield* reject(401)
+          if (!scopes.length && !client.system.length) return yield* reject(403)
 
           const reset = now >= client.window + 60000
 
@@ -271,6 +275,8 @@ export const authorization = <E>(
           id: client.id,
           digest: sha256Base64Url(bearer),
           scopes,
+          system: client.system,
+          changes: client.changes,
           discovery: client.discovery,
           principal: { owner: client.owner, apps: scopes.map((scope) => scope.app), fresh: false, trace },
           ...session ? { session } : {}

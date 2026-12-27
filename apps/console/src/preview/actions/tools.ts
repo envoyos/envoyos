@@ -76,7 +76,7 @@ const setReceipt = (world: World, id: string, change: (receipt: Execution) => Ex
   )
 
 /**
- * Decide a request as production does. `approve` and `reject` apply to a pending request within 15 minutes of its
+ * Decide a request as production does. `approve` and `reject` apply to a pending request within an hour of its
  * start; `confirmed` and `absent` settle an unknown outcome. `confirmed` completes it, and `absent` approves it again,
  * so the write is sent once more from its sealed request. An unknown request or a digest the owner did not review fails
  * `Forbidden`, and any other state `Conflict`.
@@ -97,7 +97,7 @@ export const decideTool = Store.defineAction(
 
     const reconcile = action === "confirmed" || action === "absent"
     if (receipt.state !== (reconcile ? "unknown" : "pending")) return Result.fail(new Conflict({}))
-    if (!reconcile && receipt.started + 15 * 60_000 <= world.now) return Result.fail(new Conflict({}))
+    if (!reconcile && receipt.started + 60 * 60_000 <= world.now) return Result.fail(new Conflict({}))
 
     const state = action === "confirmed" ? "completed" : action === "reject" ? "rejected" : "approved"
 

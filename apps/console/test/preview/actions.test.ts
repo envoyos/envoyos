@@ -204,9 +204,12 @@ const entries: ReadonlyArray<Store.Entry> = [
     request: consentId(2),
     ongoing: true,
     scopes: [{ app: "tide", resources: true, prompts: true }],
+    system: ["system.apps"],
+    changes: "allow",
     discovery: "dynamic",
     grants: []
   }),
+  agents.setMcpChanges(previewId("mcpClient", 1000), "ask"),
   agents.denyMcpConsent(consentId(1)),
   agents.closeMcpSession(previewId("mcpSession", 1)),
   agents.removeMcpClient(previewId("mcpClient", 1)),

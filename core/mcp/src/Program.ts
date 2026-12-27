@@ -165,13 +165,20 @@ export const runProgram = Effect.fn("Mcp.program")(
       for (const link of item.links ?? []) input[link.field] = get(values[link.step], link.path)
       if (!sized(input, 65536)) return yield* reject("Limited")
 
-      const result = yield* Tools.invoke(actor, entry.app, [entry], {
-        input,
-        binding: item.binding,
-        revision: entry.revision,
-        operation: entry.operation,
-        key: "program." + purpose
-      }, "program").pipe(
+      const result = yield* Tools.invoke(
+        actor,
+        entry.app,
+        [entry],
+        {
+          input,
+          binding: item.binding,
+          revision: entry.revision,
+          operation: entry.operation,
+          key: "program." + purpose
+        },
+        "program",
+        client.changes
+      ).pipe(
         // Only a refusal proves nothing was sent. Any other failure may have happened after dispatch.
         Effect.mapError((error) =>
           error._tag === "IntegrationError" && refusals.has(error.reason) ? reject("Denied") : reject("Unknown")

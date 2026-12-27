@@ -12,6 +12,7 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Executions from "@envoyos/integrations/executions/Invoke"
 import type { BindingGrant, Grant as AgentGrant } from "@envoyos/protocol/Agents"
 import type { Invocation } from "@envoyos/protocol/Integrations"
+import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { InstallationId } from "@envoyos/sdk/Identifiers"
 import { and, eq, isNotNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -157,7 +158,8 @@ export const list = Effect.fn("Tools.list")(
 )
 
 /**
- * Approval and reconciliation use the same execution ledger as direct application actions.
+ * Approval and reconciliation use the same execution ledger as direct application actions. `changes` is the mode the
+ * owner gave an MCP client. An agent always asks.
  *
  * @stability unstable
  * @category operations
@@ -168,7 +170,8 @@ export const invoke = Effect.fn("Tools.invoke")(function*(
   app: string,
   grants: ReadonlyArray<Binding | Operations.Operation>,
   request: typeof Invocation.Type,
-  source: "mcp" | "agent" | "program" = "mcp"
+  source: "mcp" | "agent" | "program" = "mcp",
+  changes: typeof McpRegistration.Type["changes"] = "ask"
 ) {
   const grant = bindings(grants).find((item) =>
     item.binding === request.binding && item.revision === request.revision && item.operation === request.operation
@@ -180,5 +183,5 @@ export const invoke = Effect.fn("Tools.invoke")(function*(
 
   yield* db.transaction((tx) => authorize(tx, principal, app, [grant], source))
 
-  return yield* Executions.invoke(principal, app, request, source)
+  return yield* Executions.invoke(principal, app, request, source, undefined, changes)
 })

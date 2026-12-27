@@ -12,7 +12,7 @@ import { Confirm } from "../../../components/Confirm.tsx"
 import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { closeSession, revokeClient } from "../atoms/mcp.ts"
+import { closeSession, revokeClient, setClientChanges } from "../atoms/mcp.ts"
 
 type Client = typeof clientSchema.Type
 
@@ -44,19 +44,38 @@ function RevokeClient({ client, close }: { client: Client; close: () => void }) 
 }
 
 /**
- * Revoke a client that still has access.
+ * Switch whether a client's changes run at once, and revoke a client that still has access.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ClientActions({ client }: { client: Client }) {
+  const { notify } = useScreen()
   const [open, setOpen] = useState(false)
+  const mode = useWrite(setClientChanges(client.id))
 
   if (client.revoked) return null
+
+  const next = client.changes === "allow" ? "ask" : "allow"
+  const switchMode = () =>
+    void mode.submit(next).then((exit) =>
+      notify(
+        Exit.isFailure(exit)
+          ? "Couldn’t update " + client.name + ". Try again."
+          : next === "allow"
+          ? client.name + " can now make changes"
+          : client.name + " now asks before each change"
+      )
+    )
 
   return (
     <>
       <RowMenu label={client.name}>
+        {client.writes && client.expires > Date.now() && (
+          <DropdownMenuItem onSelect={switchMode}>
+            {next === "allow" ? "Allow changes" : "Ask before changes"}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => setOpen(true)}>Revoke client</DropdownMenuItem>
       </RowMenu>
       {open && <RevokeClient client={client} close={() => setOpen(false)} />}

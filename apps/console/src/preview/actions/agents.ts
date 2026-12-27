@@ -8,12 +8,13 @@
  */
 import * as Store from "@envoyos/preview/Store"
 import type { Configure } from "@envoyos/protocol/Agents"
-import type { McpRegistration } from "@envoyos/protocol/Mcp"
+import type { Changes, McpRegistration } from "@envoyos/protocol/Mcp"
 import { Budget, Conflict, Missing } from "@envoyos/sdk/Errors"
 import { AgentId } from "@envoyos/sdk/Identifiers"
 import { Result } from "effect"
 
 import { type AgentRun, type AgentsSlice, makeClient, makeRun, type McpSlice } from "../world/agents.ts"
+import { operations } from "../world/operations.ts"
 import { budgetStatus } from "../world/spend.ts"
 import type { World } from "../world/World.ts"
 
@@ -310,7 +311,19 @@ export const addMcpClient = Store.defineAction(
 
     const base = makeClient(id, pending?.name ?? name, registration?.scopes[0]?.app ?? "tide", world.now)
     const added = registration && pending
-      ? { ...base, clientId: pending.clientId, scopes: registration.scopes, discovery: registration.discovery }
+      ? {
+        ...base,
+        clientId: pending.clientId,
+        scopes: registration.scopes,
+        system: registration.system,
+        changes: registration.changes,
+        writes: registration.scopes.some((scope) => scope.native === "write") ||
+          registration.grants.some((grant) =>
+            [...world.connections.imported, ...operations].find((item) => item.name === grant.operation)?.risk !==
+            "read"
+          ),
+        discovery: registration.discovery
+      }
       : base
 
     return Store.change(mcp(world, {
@@ -338,6 +351,25 @@ export const denyMcpConsent = Store.defineAction(
         mcp(world, { requests: world.intelligence.mcp.requests.filter((item) => item.request !== request) })
       )
       : Result.fail(new Missing({}))
+)
+
+/**
+ * Let an MCP client make changes on its own, or make it ask first. A revoked or expired client fails `Conflict`.
+ * @stability unstable
+ * @category actions
+ * @since 0.0.1
+ */
+export const setMcpChanges = Store.defineAction(
+  "intelligence.setMcpChanges",
+  (world: World, id: string, changes: typeof Changes.Type): Outcome<Missing | Conflict> => {
+    const client = world.intelligence.mcp.clients.find((item) => item.id === id)
+    if (!client) return Result.fail(new Missing({}))
+    if (client.revoked || client.expires <= world.now) return Result.fail(new Conflict({}))
+
+    return Store.change(mcp(world, {
+      clients: world.intelligence.mcp.clients.map((item) => item.id === id ? { ...item, changes } : item)
+    }))
+  }
 )
 
 /**
@@ -395,6 +427,7 @@ export const agentActions: ReadonlyArray<Store.AnyAction<World>> = [
   requestMcpConsent,
   addMcpClient,
   denyMcpConsent,
+  setMcpChanges,
   removeMcpClient,
   closeMcpSession
 ]

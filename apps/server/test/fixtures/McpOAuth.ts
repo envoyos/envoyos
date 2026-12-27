@@ -6,6 +6,9 @@ import * as Clients from "@envoyos/mcp/Clients"
 import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import { Effect, Schema } from "effect"
 
+// What a case may leave out of a registration.
+type Defaulted = "system" | "changes"
+
 /** @internal */
 export const oauthClient = Effect.fnUntraced(function*(url: string, audience: string, owner: Principal, app: string) {
   const base = new URL(url).origin
@@ -24,7 +27,12 @@ export const oauthClient = Effect.fnUntraced(function*(url: string, audience: st
       Schema.Struct({ access_token: Schema.String, refresh_token: Schema.String, expires_in: Schema.Int })
     )(yield* Effect.tryPromise(() => response.json()))
   })
-  const connect = Effect.fnUntraced(function*(input: Omit<typeof McpRegistration.Type, "request">) {
+  // A case that says nothing about EnvoyOS's own tools or the mode for changes gets none and must ask.
+  const connect = Effect.fnUntraced(function*(
+    input:
+      & Omit<typeof McpRegistration.Type, "request" | Defaulted>
+      & Partial<Pick<typeof McpRegistration.Type, Defaulted>>
+  ) {
     const verifier = opaqueToken()
     const query = new URLSearchParams({
       response_type: "code",
@@ -46,6 +54,8 @@ export const oauthClient = Effect.fnUntraced(function*(url: string, audience: st
     const request = new URL(response.headers.get("location")!).searchParams.get("authorize")!
     const existing = new Set((yield* Clients.list(owner.owner)).map((c) => c.id))
     const result = yield* Clients.approve({ ...owner, apps: [...owner.apps, app] }, audience, {
+      system: [],
+      changes: "ask",
       ...input,
       request
     })

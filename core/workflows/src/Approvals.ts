@@ -34,6 +34,16 @@ export const recoveryHold = "RecoveryHold"
  */
 export const cancelRequested = "CancelRequested"
 
+/**
+ * How long the owner has to answer an installed app's run, and how long an approved one may then wait for its worker.
+ * The job's own timeout starts when the run starts.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const approvalWindow = 3600000
+
 const action = (row: Run) =>
   sha256Base64Url(
     JSON.stringify([
@@ -68,7 +78,7 @@ export const request = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
     generation: row.generation,
     digest: action(row),
     approver: row.principal,
-    expires: Math.min(now + 900000, row.deadline)
+    expires: Math.min(now + (row.installationRevision === null ? 900000 : approvalWindow), row.deadline)
   })
 })
 
@@ -92,6 +102,20 @@ export const released = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
     latest.approver === row.principal &&
     latest.digest === action(row) &&
     latest.generation < row.generation
+})
+
+/**
+ * Whether `row` is the generation the owner's approval released, so it starts for the first time after its wait.
+ *
+ * @internal
+ */
+export const justReleased = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
+  if (row.generation === 1) return false
+
+  const [approval] = yield* tx.select({ decision: approvals.decision }).from(approvals)
+    .where(and(eq(approvals.run, row.id), eq(approvals.generation, row.generation - 1)))
+
+  return approval?.decision === "approve"
 })
 
 /**
@@ -164,7 +188,8 @@ export const decide = Effect.fn("Approvals.decide")(
             status: row.installationRevision === null ? "queued" : "waiting_capacity",
             generation: row.generation + 1,
             dispatched: null,
-            due: now
+            due: now,
+            ...(row.installationRevision !== null && { deadline: now + approvalWindow })
           } :
           { status: "cancelled", failure: "Rejected" }
       )

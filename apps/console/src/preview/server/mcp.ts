@@ -13,7 +13,7 @@ import { Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { addMcpClient, closeMcpSession, denyMcpConsent, removeMcpClient } from "../actions/agents.ts"
+import { addMcpClient, closeMcpSession, denyMcpConsent, removeMcpClient, setMcpChanges } from "../actions/agents.ts"
 import { nextId } from "../actions/intelligence.ts"
 import type { World } from "../world/World.ts"
 import { cursorPage } from "./cursorPage.ts"
@@ -82,6 +82,11 @@ export const mcpGroup = HttpApiBuilder.group(EnvoyosApi, "mcp", (handlers) =>
       yield* Store.act(denyMcpConsent, payload.request)
 
       return { redirect: backToClients(yield* world) }
+    }),
+    changes: Effect.fnUntraced(function*({ params, payload }) {
+      yield* Store.act(setMcpChanges, params.id, payload.changes)
+
+      return { id: params.id }
     }),
     revoke: Effect.fnUntraced(function*({ params }) {
       yield* Store.act(removeMcpClient, params.id)

@@ -16,7 +16,7 @@ import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
-import { audience } from "../fixtures/McpReports.ts"
+import { audience, systemReads } from "../fixtures/McpReports.ts"
 import { configs } from "../fixtures/ServerServices.ts"
 import { withoutTable } from "../fixtures/TableOutage.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -77,7 +77,7 @@ const withClientDocument = Effect.fnUntraced(function*<A, E, R>(
     { disableListenLog: true, disableLogger: true }
   ).pipe(
     Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
-    Layer.provideMerge([runtime, services])
+    Layer.provideMerge([runtime, services, systemReads])
   )
 
   return yield* Effect.gen(function*() {
@@ -193,7 +193,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP authorization", (it) => {
         { disableListenLog: true, disableLogger: true }
       ).pipe(
         Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
-        Layer.provideMerge([runtime, services, Logger.layer([capture])])
+        Layer.provideMerge([runtime, services, systemReads, Logger.layer([capture])])
       )
 
       yield* Effect.gen(function*() {

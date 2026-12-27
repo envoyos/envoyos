@@ -26,7 +26,8 @@ const toolClient = Effect.gen(function*() {
     client: randomUUID(),
     tool: seeded.installation.slug + ".create",
     operation: { name: "create", version: 1 },
-    write: true
+    write: true,
+    changes: "ask"
   })
 
   yield* seeded.db.insert(clients).values({
@@ -73,14 +74,18 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed tools", (it) => {
       assert.isNull(yield* claim)
     })))
 
-  it.effect("runs an approved write past the decision window until the run deadline", () =>
+  it.effect("gives the owner an hour to decide and the job its full timeout from its start", () =>
     inRuntime(Effect.gen(function*() {
-      const { claim, poll, approve } = yield* toolClient
-      const run = yield* approve
+      const { account, claim, poll, request } = yield* toolClient
+      const run = yield* request
 
-      // The decision window closes 15 minutes after the request.
-      yield* TestClock.adjust("14 minutes")
-      assert.containsSubset(yield* claim, { id: run.id, generation: 2 })
+      yield* TestClock.adjust("59 minutes")
+      const approval = (yield* Approvals.list(account)).find((item) => item.run === run.id)!
+      yield* Approvals.decide(approval.id, account, approval.digest, "approve")
+
+      yield* TestClock.adjust("59 minutes")
+      const now = yield* Clock.currentTimeMillis
+      assert.containsSubset(yield* claim, { id: run.id, generation: 2, deadline: now + 3600000 })
 
       for (let step = 0; step < 4; step++) {
         yield* TestClock.adjust("30 seconds")

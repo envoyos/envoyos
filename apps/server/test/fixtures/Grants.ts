@@ -82,7 +82,7 @@ export const runtimeGrants: Readonly<Record<string, RuntimeGrant>> = {
   "library.memories": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "mcp.clients": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "mcp.grants": ["SELECT", "INSERT"],
-  "mcp.invocations": { table: ["SELECT", "INSERT", "DELETE"], columns: { state: ["UPDATE"] } },
+  "mcp.invocations": { table: ["SELECT", "INSERT", "DELETE"], columns: { run: ["UPDATE"], state: ["UPDATE"] } },
   "mcp.programs": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "mcp.refresh_tokens": ["SELECT", "INSERT", "UPDATE", "DELETE"],
   "mcp.requests": ["SELECT", "INSERT", "UPDATE", "DELETE"],

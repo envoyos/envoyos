@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { McpRegistration } from "@envoyos/protocol/Mcp"
+import type { Changes, McpRegistration } from "@envoyos/protocol/Mcp"
 import type { Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
@@ -116,6 +116,24 @@ export const consentMcp = EnvoyosApiClient.runtime.fn<Consent>()(
       )
   })
 ).pipe(Atom.setIdleTTL(0))
+
+/**
+ * Let one client make changes on its own, or make it ask first.
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const setClientChanges = Atom.family((id: typeof Uuid.Type) =>
+  EnvoyosApiClient.runtime.fn<typeof Changes.Type>()(
+    Effect.fnUntraced(function*(changes) {
+      const client = yield* EnvoyosApiClient
+
+      return yield* client.mcp.changes({ params: { id }, payload: { changes } }).pipe(
+        endpointWrite(changed("clients"))
+      )
+    })
+  ).pipe(Atom.setIdleTTL(0))
+)
 
 /**
  * Revoke one client. Its sessions close with it.

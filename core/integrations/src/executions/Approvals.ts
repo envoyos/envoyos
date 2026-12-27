@@ -14,7 +14,7 @@ import { Clock, Effect, Schema } from "effect"
 
 import { authority, fresh, type Principal, reject } from "../Authority.ts"
 import { resolve } from "../Bindings.ts"
-import { stored } from "../Review.ts"
+import { approvalWindow, stored } from "../Review.ts"
 import { executions } from "../Schema.ts"
 import { invoke } from "./Invoke.ts"
 
@@ -45,7 +45,7 @@ export const decide = Effect.fn("Integrations.decide")(
       const reconcile = action === "confirmed" || action === "absent"
 
       if (row.state !== (reconcile ? "unknown" : "pending")) return yield* reject("Conflict")
-      if (!reconcile && row.started + 900000 <= now) return yield* reject("Conflict")
+      if (!reconcile && row.started + approvalWindow <= now) return yield* reject("Conflict")
 
       if (action === "approve" || action === "absent") {
         yield* resolve(tx, principal, row.app, row.binding, row.revision, row.operation)

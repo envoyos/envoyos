@@ -13,7 +13,7 @@ import { requestSetup } from "@envoyos/integrations/Setup"
 import * as Packages from "@envoyos/integrations/ToolPackages"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Forbidden, Invalid, Missing } from "@envoyos/sdk/Errors"
-import { Uuid } from "@envoyos/sdk/Identifiers"
+import { type ReceiptId, RunId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer } from "effect/ai"
 
@@ -21,9 +21,13 @@ import { authorization, Current, recheck } from "./Access.ts"
 import * as Catalogue from "./Catalogue.ts"
 import { listTools } from "./Clients.ts"
 import { contentRegistry } from "./Content.ts"
+import * as HeldReceipts from "./HeldReceipts.ts"
+import * as HeldRuns from "./HeldRuns.ts"
 import * as Installed from "./Installed.ts"
 import { auditInvocation, toolFailure, unavailable } from "./Invocation.ts"
+import { progressOf } from "./OwnerWait.ts"
 import { runProgram } from "./Program.ts"
+import * as System from "./System.ts"
 
 const validate = { onExcessProperty: "error" } as const
 
@@ -44,16 +48,34 @@ const expand = Effect.fnUntraced(function*(entries: ReadonlyArray<Catalogue.Entr
   )
 })
 
+// Waits for the owner, then sends the approved call. A receipt the owner did not approve comes back without data.
+const collect = Effect.fnUntraced(
+  function*(entry: Catalogue.Entry, id: ReceiptId, { audit, progress }: HeldRuns.Request) {
+    const client = yield* Current
+    const receipt = yield* HeldReceipts.decision(id, progress)
+
+    audit.settle(receipt.state)
+    if (receipt.state !== "approved") return { receipt, data: null, next: null }
+
+    yield* recheck(client, true)
+    const result = yield* resume(client.principal, entry.app, entry.binding, id, "mcp")
+
+    audit.settle(result.receipt.state)
+
+    return result
+  }
+)
+
 const execute = Effect.fnUntraced(
   function*(
     name: string,
     payload: Readonly<Record<string, unknown>>,
-    registry: McpServer.McpServer["Service"],
     entries: ReadonlyArray<Catalogue.Entry>,
-    settle: (state: string) => void,
-    consoleOrigin: string
+    tools: ReadonlyArray<Installed.Tool>,
+    context: HeldRuns.Request
   ) {
     const client = yield* Current
+    const { audit, progress, consoleOrigin } = context
     const { helpers } = Catalogue
 
     switch (name) {
@@ -88,15 +110,17 @@ const execute = Effect.fnUntraced(
       }
       case "workspace.resume": {
         const { receipt } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
-        const row = (yield* Catalogue.approvals(entries)).find((r) => r.id === receipt && r.state === "approved")
+        const row = (yield* Catalogue.approvals(entries)).find((item) => item.id === receipt)
+        // Runs of installed apps and receipts of connected accounts have separate IDs.
+        if (!row) return yield* HeldRuns.resume(RunId.make(receipt), tools, context)
+
         const entry = entries.find((item) =>
-          item.binding === row?.binding && item.operation === row.operation && item.revision === row.revision
+          item.binding === row.binding && item.operation === row.operation && item.revision === row.revision
         )
-        if (!entry) return yield* new Missing()
-        const result = yield* resume(client.principal, entry.app, entry.binding, receipt, "mcp")
-        yield* recheck(client)
-        const { id, state, reason } = result.receipt
-        return { receipt: { id, state, reason }, data: result.data, next: result.next }
+        if (!entry || row.resume !== "receipt") return yield* new Missing()
+        const result = yield* collect(entry, row.id, context)
+        yield* recheck(client, true)
+        return HeldReceipts.answer(result, consoleOrigin)
       }
       case "workspace.search": {
         const { query, offset = 0 } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
@@ -111,7 +135,7 @@ const execute = Effect.fnUntraced(
       case "workspace.approvals":
         yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
 
-        return { receipts: yield* Catalogue.approvals(entries) }
+        return { receipts: [...yield* HeldRuns.list(tools), ...yield* Catalogue.approvals(entries)] }
 
       case "workspace.resources":
         yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
@@ -145,40 +169,36 @@ const execute = Effect.fnUntraced(
 
     if (!entry) return yield* new Missing()
 
-    const metadata = (yield* McpSchema.McpRequestContext).requestMetadata
-    const progressToken = metadata?.progressToken
+    yield* progress.send("Checking grants")
 
-    const progress = (step: number, message: string) =>
-      typeof progressToken === "string" || typeof progressToken === "number"
-        ? registry.notifications["notifications/progress"]({ progressToken, progress: step, total: 2, message })
-        : Effect.void
+    const sent = yield* Tools.invoke(
+      client.principal,
+      entry.app,
+      [entry],
+      {
+        ...request,
+        operation: entry.operation,
+        revision: entry.revision,
+        key: "mcp." + sha256Base64Url(JSON.stringify([client.id, request.key]))
+      },
+      "mcp",
+      client.changes
+    )
 
-    yield* progress(1, "Checking grants")
+    audit.settle(sent.receipt.state)
 
-    const result = yield* Tools.invoke(client.principal, entry.app, [entry], {
-      ...request,
-      operation: entry.operation,
-      revision: entry.revision,
-      key: "mcp." + sha256Base64Url(JSON.stringify([client.id, request.key]))
-    })
+    const waited = sent.receipt.state === "pending"
+    const result = waited ? yield* collect(entry, sent.receipt.id, context) : sent
 
-    settle(result.receipt.state)
-
-    yield* recheck(client)
+    yield* recheck(client, waited)
 
     const db = yield* Database
 
     yield* db.transaction((tx) => Tools.authorize(tx, client.principal, entry.app, [entry], "mcp"))
 
-    yield* progress(2, "Receipt recorded")
+    yield* progress.send("Receipt recorded")
 
-    const { id, state, reason } = result.receipt
-
-    return {
-      receipt: { id, state, reason, ...state === "pending" && { approve: consoleOrigin + "/executions" } },
-      data: result.data,
-      next: result.next
-    }
+    return HeldReceipts.answer(result, consoleOrigin)
   }
 )
 
@@ -197,7 +217,9 @@ const invoke = Effect.fn("Mcp.invoke")(
     yield* recheck(client)
 
     const entries = yield* listTools(client.principal, client.id)
-    const installed = (yield* Installed.visibleTo(client)).find((entry) => entry.name === name)
+    const tools = yield* Installed.visibleTo(client)
+    const installed = tools.find((entry) => entry.name === name)
+    const system = client.system.find((tool) => tool === name)
     const grant = entries.find((entry) => entry.binding === payload.binding && entry.operation === operation)
 
     const result = yield* auditInvocation(
@@ -205,18 +227,24 @@ const invoke = Effect.fn("Mcp.invoke")(
       client,
       {
         operation: installed
-          ? installed.name + "@" + installed.job.version
-          : grant?.operation ?? (Object.hasOwn(Catalogue.helpers, name) ? name : "ungranted"),
+          ? HeldRuns.label(installed)
+          : system ?? grant?.operation ?? (Object.hasOwn(Catalogue.helpers, name) ? name : "ungranted"),
         binding: grant?.binding ?? null
       },
-      (settle) =>
+      (audit) =>
         Effect.gen(function*() {
-          if (installed) return yield* Installed.invoke(installed, payload, settle, consoleOrigin)
-          if (!entries.length && name !== "workspace.connect") return yield* new Forbidden()
-          return yield* execute(name, payload, registry, entries, settle, consoleOrigin)
+          const context = { audit, consoleOrigin, progress: yield* progressOf(registry) }
+
+          if (system) return yield* System.invoke(system, payload)
+          if (installed) return yield* Installed.invoke(installed, payload, context)
+          if (!entries.length && name !== "workspace.connect" && !(tools.length && Catalogue.collects(name))) {
+            return yield* new Forbidden()
+          }
+
+          return yield* execute(name, payload, entries, tools, context)
         }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
       (value) =>
-        !installed && Schema.is(Schema.Struct({ receipt: Schema.Struct({ state: Schema.String }) }))(value)
+        !installed && !system && Schema.is(Schema.Struct({ receipt: Schema.Struct({ state: Schema.String }) }))(value)
           ? value.receipt.state
           : "returned"
     )
@@ -232,7 +260,7 @@ const reportId = Uuid.annotate({ identifier: "id" })
 
 /**
  * Exposes authenticated tool, resource and prompt handlers with native cancellation. Replies that wait for the owner
- * link the approval in Console at `consoleOrigin`.
+ * link the approval in Console at `consoleOrigin`. `SystemReads` answers EnvoyOS's own tools.
  *
  * @stability unstable
  * @category layers
@@ -240,7 +268,7 @@ const reportId = Uuid.annotate({ identifier: "id" })
  */
 export const server = (audience: string, apps: ReadonlyArray<string>, consoleOrigin: string) =>
   Layer.unwrap(Effect.gen(function*() {
-    const services = yield* Effect.context<Database | Credentials>()
+    const services = yield* Effect.context<Database | Credentials | System.SystemReads>()
 
     const content = yield* contentRegistry
     const capability = (kind: "resources" | "prompts") => McpServer.visibility(() => Effect.gen(function*() {

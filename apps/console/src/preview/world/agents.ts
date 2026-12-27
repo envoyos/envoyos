@@ -7,7 +7,7 @@
 import type { AgentRunDetail, AgentSummary } from "@envoyos/api/Agents"
 import type { CatalogueItem, ConsentRequest, McpGrant } from "@envoyos/api/Mcp"
 import type { Definition } from "@envoyos/protocol/Agents"
-import type { Activity, Client, Session } from "@envoyos/protocol/Mcp"
+import { type Activity, type Client, type Session, systemApp, systemTools } from "@envoyos/protocol/Mcp"
 import { AgentId, AgentRunId, BindingId } from "@envoyos/sdk/Identifiers"
 
 import type { Cast, CastAgent } from "../cast.ts"
@@ -196,8 +196,17 @@ export const agentsSlice = (cast: Cast, now: number): AgentsSlice => {
   return { paused: false, stopped: [], list, runs }
 }
 
-const catalogueOf = (cast: Cast): ReadonlyArray<typeof CatalogueItem.Type> =>
-  cast.platform.apps.some((app) => app.slug === "tide")
+const systemItems = systemTools.map((tool) => ({
+  ...tool,
+  app: systemApp,
+  revision: 0,
+  kind: "Tool" as const,
+  access: "read" as const
+}))
+
+const catalogueOf = (cast: Cast): ReadonlyArray<typeof CatalogueItem.Type> => [
+  ...systemItems,
+  ...cast.platform.apps.some((app) => app.slug === "tide")
     ? [...tideTools, ...tideContent].map(({ app, name, revision, kind, access, description }) => ({
       app,
       name,
@@ -207,11 +216,12 @@ const catalogueOf = (cast: Cast): ReadonlyArray<typeof CatalogueItem.Type> =>
       description
     }))
     : []
+]
 
 const clientCounts = { fresh: 0, setup: 0, household: 2, heavy: 20 } as const
 
 /**
- * A client the owner approved, with read access to `app`.
+ * A client the owner approved, which may use `app` and make changes there on its own.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
@@ -221,7 +231,10 @@ export const makeClient = (id: string, name: string, app: string, now: number): 
   name,
   clientId: name.toLowerCase().replaceAll(" ", "-"),
   lastUsed: null,
-  scopes: [{ app, native: "read", resources: true, prompts: true }],
+  scopes: [{ app, native: "write", tools: tideTools.map((tool) => tool.name), resources: true, prompts: true }],
+  system: ["system.apps", "system.runs"],
+  changes: "allow",
+  writes: true,
   discovery: "dynamic",
   audience: "https://mcp.example.invalid/mcp",
   created: now,
@@ -237,7 +250,7 @@ export const makeClient = (id: string, name: string, app: string, now: number): 
  */
 export const mcpSlice = (cast: Cast, now: number): McpSlice => {
   const catalogue = catalogueOf(cast)
-  const count = catalogue.length ? clientCounts[cast.scenario] : 0
+  const count = catalogue.length > systemItems.length ? clientCounts[cast.scenario] : 0
   const clients = Array.from({ length: count }, (_, index) => ({
     ...makeClient(
       previewId("mcpClient", index + 1),
@@ -279,7 +292,7 @@ export const mcpSlice = (cast: Cast, now: number): McpSlice => {
       state: index % 11 === 3 ? "failed" : "completed"
     }))
     : []
-  const requests = catalogue.length && cast.scenario !== "setup"
+  const requests = count && cast.scenario !== "setup"
     ? [{
       request: consentId(1),
       fresh: true,

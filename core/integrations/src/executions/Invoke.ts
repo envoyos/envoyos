@@ -10,6 +10,7 @@ import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { Invocation } from "@envoyos/protocol/Integrations"
+import type { McpRegistration } from "@envoyos/protocol/Mcp"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { and, eq, gt, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Random, Redacted } from "effect"
@@ -21,6 +22,7 @@ import { classify, connectionPatch } from "../Failures.ts"
 import { dailyRemaining, permittedInput, project } from "../Policy.ts"
 import { execute, validate } from "../providers/Operations.ts"
 import { LocalTools } from "../providers/workspace/Provider.ts"
+import { approvalWindow } from "../Review.ts"
 import { connections, executions, type executionSources } from "../Schema.ts"
 
 type Receipt = typeof executions.$inferSelect
@@ -96,6 +98,8 @@ export const preview = Effect.fn("Integrations.preview")(
   }
 )
 
+type Changes = typeof McpRegistration.Type["changes"]
+
 type Gate = (tx: Transaction) => Effect.Effect<void, IntegrationError>
 
 const reserve = Effect.fnUntraced(
@@ -104,7 +108,8 @@ const reserve = Effect.fnUntraced(
     app: string,
     request: Invocation,
     source: typeof executionSources[number],
-    gate?: Gate
+    gate?: Gate,
+    changes: Changes = "ask"
   ) {
     const db = yield* Database
     const key = sha256Base64Url(JSON.stringify([source, request.key]))
@@ -146,9 +151,13 @@ const reserve = Effect.fnUntraced(
         return { row: previous, start: false, connectionRevision: account.revision }
       }
 
-      const pending = !previous && operation.risk !== "read"
+      // A `publish` or `delete` reaches people or removes data outside the workspace, so it asks under either mode.
+      const asks = changes === "allow"
+        ? operation.risk === "publish" || operation.risk === "delete"
+        : operation.risk !== "read"
+      const pending = !previous && asks
 
-      if (previous && previous.updated + 900000 <= now) return yield* reject("Denied")
+      if (previous && previous.updated + approvalWindow <= now) return yield* reject("Denied")
       if (!pending) {
         yield* admit(tx, account, app, operation.name, now)
         yield* dailyRemaining(tx, binding, now, true)
@@ -246,7 +255,8 @@ const send = Effect.fnUntraced(
  * Resubmitting the same key returns its receipt. Only an approved pending request can resume.
  * A late result updates the receipt but cannot change a replacement connection's health.
  * `replayed` is true when this call did not reach the provider: the stored receipt answers it, or it waits for
- * approval. Results stay out of history, so a replayed completed receipt carries no data.
+ * approval. Results stay out of history, so a replayed completed receipt carries no data. With `changes: "allow"` a
+ * reversible write runs without the owner's approval. A `publish` or `delete` still asks.
  *
  * @stability unstable
  * @category operations
@@ -258,9 +268,10 @@ export const invoke = Effect.fn("Integrations.invoke")(
     app: string,
     request: Invocation,
     source: typeof executionSources[number] = "app",
-    gate?: Gate
+    gate?: Gate,
+    changes: Changes = "ask"
   ) {
-    const { row, start, connectionRevision } = yield* reserve(principal, app, request, source, gate)
+    const { row, start, connectionRevision } = yield* reserve(principal, app, request, source, gate, changes)
 
     if (!start) return { receipt: row, data: null, next: null, replayed: true }
 

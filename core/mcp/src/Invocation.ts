@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Database } from "@envoyos/database/Database"
+import { RunId } from "@envoyos/sdk/Identifiers"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Predicate, Schema } from "effect"
 import { McpSchema } from "effect/ai"
@@ -34,14 +35,16 @@ export function unavailable() {
 export class ToolFailed extends Schema.TaggedError<ToolFailed>()("ToolFailed", { message: Schema.String }) {}
 
 /**
- * An installed tool's run waits for the owner's approval. `approve` links the approval in Console.
+ * An installed tool's run outlasts this request. `approve` links the owner's decision in Console and is null once the
+ * owner approved. The client collects the result of `run` with `workspace.resume`.
  *
  * @category errors
  * @stability unstable
  * @since 0.0.1
  */
 export class ApprovalPending extends Schema.TaggedError<ApprovalPending>()("ApprovalPending", {
-  approve: Schema.String
+  run: RunId,
+  approve: Schema.NullOr(Schema.String)
 }) {}
 
 const reasonOf = (error: object) => "reason" in error ? String(error.reason) : undefined
@@ -56,7 +59,10 @@ const actionable = (error: unknown): { readonly tag: string; readonly text: stri
   if (error instanceof ApprovalPending) {
     return {
       tag: "ApprovalPending",
-      text: "The owner must approve this call at " + error.approve + ". The tool runs once approved."
+      text: (error.approve
+        ? "The owner has not approved this call yet. They can approve it at " + error.approve + " within an hour."
+        : "The owner approved this call and it is still running.") +
+        " To get its result, call workspace.resume with {\"receipt\":\"" + error.run + "\"}. Do not repeat this call."
     }
   }
 
@@ -145,6 +151,18 @@ const refused = (error: unknown) => {
 }
 
 /**
+ * What an audited operation reports about itself. `settle` names the outcome that is recorded when the operation ends.
+ * `hold` records at once that the call waits for the owner's decision on a run, so the result can still be collected
+ * after this request is gone.
+ *
+ * @internal
+ */
+export interface Audit {
+  readonly settle: (state: string) => void
+  readonly hold: (run: RunId) => Effect.Effect<void, McpSchema.InvalidParams>
+}
+
+/**
  * Record only registered names and binding IDs. Keep arguments and results out of the audit.
  *
  * The operation calls `settle` once a receipt or job outcome exists, so a later failure, such as a revocation
@@ -159,7 +177,7 @@ export function auditInvocation<A, E, R>(
   db: Database["Service"],
   client: Current["Service"],
   entry: Pick<typeof invocations.$inferInsert, "operation" | "binding">,
-  operation: (settle: (state: string) => void) => Effect.Effect<A, E, R>,
+  operation: (audit: Audit) => Effect.Effect<A, E, R>,
   outcome: (value: A) => string
 ) {
   return Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
@@ -177,9 +195,21 @@ export function auditInvocation<A, E, R>(
     const complete = (state: string) =>
       db.update(invocations).set({ state }).where(eq(invocations.id, audit.id)).pipe(Effect.mapError(unavailable))
 
-    const result = yield* restore(operation((state) => {
+    const hold = (run: RunId) => {
+      settled = "pending"
+
+      return Effect.asVoid(
+        db.update(invocations).set({ run, state: "pending" }).where(eq(invocations.id, audit.id)).pipe(
+          Effect.mapError(unavailable)
+        )
+      )
+    }
+
+    const settle = (state: string) => {
       settled = state
-    })).pipe(
+    }
+
+    const result = yield* restore(operation({ settle, hold })).pipe(
       Effect.onInterrupt(() =>
         complete(settled ?? "cancelled").pipe(
           Effect.catchCause((cause) => Effect.logWarning("Could not record the cancelled invocation", cause))

@@ -18,6 +18,7 @@ import {
   finishAgentRun,
   removeMcpClient,
   requestMcpConsent,
+  setMcpChanges,
   startAgentRun,
   stopAgents
 } from "../actions/agents.ts"
@@ -181,6 +182,7 @@ function Mcp({ world }: { readonly world: World }) {
   const [chosen, pick] = useState<string>()
   const live = clients.filter((item) => !item.revoked)
   const picked = pickOf(live, (item) => item.id, chosen)
+  const client = live.find((item) => item.id === picked)
   const open = sessions.find((item) => item.client === picked && !item.closed)
 
   return (
@@ -210,6 +212,11 @@ function Mcp({ world }: { readonly world: World }) {
       {picked && (
         <Row label="Client">
           {open && <Act entry={closeMcpSession(open.id)}>Close its session</Act>}
+          {client && (
+            <Act entry={setMcpChanges(client.id, client.changes === "allow" ? "ask" : "allow")}>
+              {client.changes === "allow" ? "Make it ask first" : "Let it make changes"}
+            </Act>
+          )}
           <Act entry={removeMcpClient(picked)} tone="danger">Remove it</Act>
         </Row>
       )}

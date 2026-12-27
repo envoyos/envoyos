@@ -193,7 +193,7 @@ export const exchange = Effect.fn("Mcp.exchange")(function*(audience: string, pa
     }
 
     // A blocked or briefly unavailable app keeps the grant alive. Each request drops it until it is usable again.
-    if (!(yield* currentScopes(tx, grant.scopes)).approved) return
+    if (!grant.system.length && !(yield* currentScopes(tx, grant.scopes)).approved) return
 
     const access = opaqueToken()
     const refresh = grant.ongoing ? opaqueToken() : undefined

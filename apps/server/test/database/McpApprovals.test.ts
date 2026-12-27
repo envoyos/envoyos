@@ -6,6 +6,7 @@ import * as Clients from "@envoyos/mcp/Clients"
 import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect, Predicate, Schema } from "effect"
 import { McpClient } from "effect/ai"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { asEditor, listedTool, mutation, withReports } from "../fixtures/McpReports.ts"
@@ -38,6 +39,21 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP approvals", (it) => {
           assert.strictEqual(receipt.state, "pending")
           assert.strictEqual(receipt.approve, "https://console.os.localhost/executions")
         }))
+    ).pipe(TestClock.withLive))
+
+  it.effect("sends a granted write at once for a client that may change things", () =>
+    withReports((scenario) =>
+      asEditor(scenario, () =>
+        Effect.gen(function*() {
+          const client = yield* McpClient.McpClient
+          const result = yield* client.callTool({
+            tool: yield* listedTool(mutation),
+            arguments: { binding: scenario.first.id, key: randomUUID(), input: { name: "Review" } }
+          })
+
+          assert.containsSubset(result.structuredContent, { receipt: { state: "completed" } })
+          assert.lengthOf(scenario.writes, 1)
+        }), "allow")
     ))
 
   it.effect("resumes a program once its write is approved and writes once", () =>
@@ -106,5 +122,5 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP approvals", (it) => {
           assert.containsSubset(revokedCall.reason, { _tag: "HttpError", status: 401 })
           assert.strictEqual((yield* history(owner.owner, receipt.id))[0]?.attempts, 0)
         }))
-    ))
+    ).pipe(TestClock.withLive))
 })

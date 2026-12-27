@@ -27,7 +27,7 @@ const proofs: ReadonlyArray<Proof> = [
   ScheduleProof.make({ schedule: randomUUID(), revision: 1, scheduledAt: null }),
   TelegramProof.make({ link: randomUUID() }),
   AutomationProof.make({ automation: randomUUID(), step: 0, operation }),
-  ToolProof.make({ client: randomUUID(), tool: "notes.save", operation, write: false }),
+  ToolProof.make({ client: randomUUID(), tool: "notes.save", operation, write: false, changes: "allow" }),
   AppCallProof.make({ caller, link: randomUUID(), linkRevision: 1, operation, write: false, chain: [caller] }),
   EventProof.make({ link: randomUUID(), linkRevision: 1, event: randomUUID(), chain: [] }),
   IntentProof.make({ intent: randomUUID() }),
@@ -74,11 +74,18 @@ describe("Run proofs", () => {
     }
   })
 
-  it("asks for an `ask` link, an agent's write and an MCP write", () => {
+  it("asks for an `ask` link, an agent's write and the write of an MCP client that must ask", () => {
     assert.isTrue(approvalRequired(tagged("AppCallProof"), "ask", read))
     assert.isTrue(approvalRequired(tagged("AppCallProof"), undefined, read))
     assert.isTrue(approvalRequired({ ...tagged("AgentProof"), write: true } as Proof, "allow", read))
-    assert.isTrue(approvalRequired({ ...tagged("ToolProof"), write: true } as Proof, undefined, read))
+    assert.isTrue(approvalRequired({ ...tagged("ToolProof"), write: true, changes: "ask" } as Proof, undefined, read))
+  })
+
+  it("lets the write of an MCP client run when its owner allowed changes, unless the operation always asks", () => {
+    const write = { ...tagged("ToolProof"), write: true, changes: "allow" } as Proof
+
+    assert.isFalse(approvalRequired(write, undefined, read))
+    assert.isTrue(approvalRequired(write, undefined, always))
   })
 
   it("never asks for the app's own work or the owner's own action", () => {

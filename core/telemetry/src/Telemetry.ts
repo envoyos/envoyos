@@ -46,6 +46,7 @@ const messages: ReadonlyMap<string, string> = new Map([
   ["Event acknowledgement failed", "Events.acknowledge"],
   ["Automation step failed", "Automations.step"],
   ["Operational panel read failed", "Operations.panel"],
+  ["A system read failed", "Mcp.system"],
   ["installed-service-failure", "installed-service-failure"],
   ["kit-claim-release-failed", "kit-claim-release-failed"],
   ["Notification delivery failed", "Notifications.deliver"],

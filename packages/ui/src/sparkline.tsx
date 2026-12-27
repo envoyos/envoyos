@@ -46,7 +46,8 @@ export function Sparkline({ values, color, label, className }: SparklineProps) {
   const min = Math.min(...values)
   const range = Math.max(...values) - min
   const path = values.map((value, index) =>
-    (index ? "L" : "M") + index * 240 / (values.length - 1) + " " + (range ? 36 - 32 * (value - min) / range : 20)
+    (index ? "L" : "M") + index * 240 / (values.length - 1) + " " +
+    (range ? 36 - 32 * (value - min) / range : min ? 20 : 36)
   ).join(" ")
 
   return (

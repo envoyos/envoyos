@@ -183,7 +183,7 @@ export function Status(
     <span
       data-tone={tone}
       data-status={kind}
-      className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted"
+      className="inline-flex items-center gap-1.5 align-top text-xs leading-5 whitespace-nowrap text-fg-muted"
     >
       {mark}
       {children}

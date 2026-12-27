@@ -101,7 +101,7 @@ export const SELECTABLE_ROW = "@max-[640px]/grid:pl-13"
  * @since 0.0.1
  */
 export const CELL =
-  "h-11 px-3 whitespace-nowrap @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 text-fg [tr+tr>&]:shadow-[inset_0_1px_0_var(--color-hairline)] @max-[640px]/grid:h-auto @max-[640px]/grid:px-0 @max-[640px]/grid:[tr+tr>&]:shadow-none"
+  "h-11 px-3 whitespace-nowrap [&_[data-status]]:text-[length:inherit] @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 text-fg [tr+tr>&]:shadow-[inset_0_1px_0_var(--color-hairline)] @max-[640px]/grid:h-auto @max-[640px]/grid:px-0 @max-[640px]/grid:[tr+tr>&]:shadow-none"
 
 const SKELETON_WIDTHS = ["62%", "48%", "70%", "40%", "56%", "66%"] as const
 

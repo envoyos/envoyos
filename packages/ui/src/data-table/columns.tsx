@@ -298,9 +298,9 @@ export function HeaderCell<TData extends RowData>({ header }: { readonly header:
       scope="col"
       aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
       className={cn(
-        "h-9 bg-panel/90 px-3 text-xs @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 font-medium tracking-normal whitespace-nowrap text-fg-muted shadow-[inset_0_-1px_0_var(--color-border)] backdrop-blur-md",
+        "h-9 bg-panel px-3 text-xs @min-[640px]/grid:first:pl-4 @min-[640px]/grid:last:pr-4 font-medium tracking-normal whitespace-nowrap text-fg-muted shadow-[inset_0_-1px_0_var(--color-border)]",
         // On phones the header row is a sort bar: the select-all box, then the sortable columns.
-        "@max-[640px]/grid:flex @max-[640px]/grid:h-8 @max-[640px]/grid:shrink-0 @max-[640px]/grid:items-center @max-[640px]/grid:bg-transparent @max-[640px]/grid:px-0 @max-[640px]/grid:shadow-none @max-[640px]/grid:backdrop-blur-none",
+        "@max-[640px]/grid:flex @max-[640px]/grid:h-8 @max-[640px]/grid:shrink-0 @max-[640px]/grid:items-center @max-[640px]/grid:bg-transparent @max-[640px]/grid:px-0 @max-[640px]/grid:shadow-none",
         header.column.id === "select" && "w-12 pr-0 @max-[640px]/grid:w-auto @max-[640px]/grid:pr-1",
         header.column.id !== "select" && !header.column.getCanSort() && "@max-[640px]/grid:hidden"
       )}

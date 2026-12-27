@@ -13,6 +13,7 @@ A streamable HTTP Model Context Protocol server for clients the owner approves. 
 - [Installed.ts](src/Installed.ts): installed app tools. A call runs only on the owning release's worker, and client scopes are checked again on each lease.
 - [Content.ts](src/Content.ts): adds an installation's signed resources, prompts and skills on first use, with per-request visibility checks.
 - [Program.ts](src/Program.ts): `workspace.program`, a bounded sequence of up to eight delegated calls. Each finished step is sealed, so a retry with the same key resumes after the last sealed step.
+- [HeldRuns.ts](src/HeldRuns.ts): calls that wait for the owner, so a client gets the result of an approved call without asking again.
 - [Invocation.ts](src/Invocation.ts): redacted audit records and tool errors.
 - [Retention.ts](src/Retention.ts) and [Schema.ts](src/Schema.ts): retention targets and the `mcp` PostgreSQL schema. Tokens are stored as digests.
 

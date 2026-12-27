@@ -22,7 +22,7 @@ export declare const installation: {
     readonly passkeys: boolean;
     readonly defaultApp?: string;
     readonly defaults?: {
-        readonly wallpaper?: "garden" | "horizon" | "orbit" | "still";
+        readonly wallpaper?: "garden" | "horizon" | "lake" | "orbit" | "still";
         readonly wallpaperMode?: "adaptive" | "daily" | "fixed";
         readonly wallpaperMotion?: boolean;
         readonly dockPosition?: "bottom" | "left" | "right";

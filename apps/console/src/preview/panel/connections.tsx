@@ -41,11 +41,11 @@ function Accounts({ world }: { readonly world: World }) {
   return (
     <Group
       title="Accounts"
-      hint="Sign-in leaves for the provider in live. Here the provider's answer comes from these buttons."
+      hint="Sign-in leaves for the provider in live. Here it succeeds at once."
     >
       <span className="flex flex-wrap gap-2">
-        <Act entry={connectAccount("google", "Personal", "", true)}>Finish Google sign-in</Act>
-        <Act entry={connectAccount("github", "GitHub", "", true)}>Finish GitHub sign-in</Act>
+        <Act entry={connectAccount("google", "Personal", "", true)}>Add a Google account</Act>
+        <Act entry={connectAccount("github", "GitHub", "", true)}>Add a GitHub account</Act>
         <Act entry={connectAccount("posthog", "PostHog", "https://eu.posthog.com", false)}>Add PostHog key</Act>
       </span>
       <RecordPicker

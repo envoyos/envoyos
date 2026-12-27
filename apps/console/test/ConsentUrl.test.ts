@@ -14,6 +14,16 @@ describe("consentUrl", () => {
       assert.strictEqual(url, "https://auth.example.com/oauth/authorize?state=abc")
     }))
 
+  it.effect("accepts Console's own address, where a preview sign-in lands", () =>
+    Effect.gen(function*() {
+      const landing = "http://localhost:4004/accounts?oauth=connected"
+
+      assert.strictEqual(yield* consentUrl(landing, reviewed, "http://localhost:4004"), landing)
+      yield* consentUrl(landing, reviewed, "https://console.example.com").pipe(
+        expectFailure({ _tag: "UntrustedConsentUrl" })
+      )
+    }))
+
   it.effect.each([
     ["another HTTPS host", "https://evil.example.net/oauth/authorize", reviewed],
     ["plain HTTP", "http://auth.example.com/oauth/authorize", reviewed],

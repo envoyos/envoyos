@@ -1,7 +1,7 @@
 /**
  * The `integrations` group: accounts, bindings, tools, flows and integrations. Reads answer from the world through
  * `integrationsFixtures`, so the encode test checks what is served. Writes run the connections actions, so they
- * replay after a reload. Sign-in answers with the provider's consent URL, as live does; the panel finishes it.
+ * replay after a reload. Sign-in succeeds at once and comes back to Console, where the callback would land.
  * @stability unstable
  * @since 0.0.1
  */
@@ -9,7 +9,6 @@ import type { integrations } from "@envoyos/api/Integrations"
 import { EnvoyosApi } from "@envoyos/client/Atoms"
 import * as Store from "@envoyos/preview/Store"
 import type * as Testing from "@envoyos/preview/Testing"
-import { consentOrigins } from "@envoyos/protocol/Integrations"
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Effect, Result } from "effect"
@@ -21,6 +20,7 @@ import {
   denySetup,
   disconnectAccount,
   importApi,
+  reauthorizeAccount,
   removeBinding,
   renameAccount,
   requestSetup,
@@ -87,6 +87,10 @@ const executionById = (current: World, id: string) =>
 
 // The account a write just created is the newest one.
 const newest = (current: World) => current.connections.accounts[0]
+
+// Where the callback of a finished sign-in lands. The provider's own page is outside the preview.
+const signedIn = ({ cast }: World, account: string) =>
+  location.origin + "/accounts?" + new URLSearchParams({ preview: cast.scenario, oauth: "connected", account })
 
 // A fixed 43-character key, the shape the imported API's client document and callback use.
 const clientKey = "previewPreviewPreviewPreviewPreviewPreviewP"
@@ -219,8 +223,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       }),
     authorizeApi: Effect.fnUntraced(function*({ payload }) {
       if ("reconnect" in payload) {
-        const account = yield* accountById(yield* world, payload.reconnect)
-        return { url: (account.origin || "https://auth.example.com") + "/authorize?state=preview" }
+        return { url: signedIn(yield* Store.act(reauthorizeAccount, payload.reconnect), payload.reconnect) }
       }
 
       // The owner signs in at once: the account is imported and Console opens where the callback would land.
@@ -229,13 +232,8 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
 
       const { origin, routes } = selected.success
       const next = yield* Store.act(importApi, payload.source.label, origin, routes, true)
-      const query = new URLSearchParams({
-        preview: next.cast.scenario,
-        oauth: "connected",
-        account: newest(next).id
-      })
 
-      return { url: location.origin + "/accounts?" + query }
+      return { url: signedIn(next, newest(next).id) }
     }),
     importOpenApi: Effect.fnUntraced(function*({ payload }) {
       // The server resolves the selection against the document; the account's target is the API's origin.
@@ -254,9 +252,13 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     registrations: () => Effect.map(world, read.registrations),
     oauth: Effect.fnUntraced(function*({ payload }) {
       const provider = payload.provider ?? "google"
-      if (payload.reconnect) yield* accountById(yield* world, payload.reconnect)
+      if (payload.reconnect) {
+        return { url: signedIn(yield* Store.act(reauthorizeAccount, payload.reconnect), payload.reconnect) }
+      }
 
-      return { url: consentOrigins[provider] + "/oauth/authorize?client_id=envoyos&state=preview" }
+      const next = yield* Store.act(connectAccount, provider, payload.label, "", true)
+
+      return { url: signedIn(next, newest(next).id) }
     }),
     workspace: Effect.fnUntraced(function*() {
       const next = yield* Store.act(connectAccount, "workspace", "Workspace", "", false)

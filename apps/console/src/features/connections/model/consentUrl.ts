@@ -16,13 +16,20 @@ export class UntrustedConsentUrl extends Schema.TaggedError<UntrustedConsentUrl>
 /**
  * Accept `url` only over HTTPS, without credentials and on the origin of `reviewed`. A `reviewed` value that is not a
  * URL fails too, so a missing review never widens the check. Without `reviewed`, any HTTPS origin passes: a
- * reconnection reuses the stored provider, which the owner reviewed when they first connected.
+ * reconnection reuses the stored provider, which the owner reviewed when they first connected. Console's own origin,
+ * `own`, always passes: the preview signs in at once and comes straight back.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const consentUrl = (url: string, reviewed?: string): Effect.Effect<string, UntrustedConsentUrl> => {
+export const consentUrl = (
+  url: string,
+  reviewed?: string,
+  own: string | undefined = globalThis.location?.origin
+): Effect.Effect<string, UntrustedConsentUrl> => {
   const consent = URL.parse(url)
+  if (consent && !consent.username && !consent.password && consent.origin === own) return Effect.succeed(consent.href)
+
   const trusted = reviewed === undefined || URL.parse(reviewed)?.origin === consent?.origin
 
   if (!consent || consent.protocol !== "https:" || consent.username || consent.password || !trusted) {

@@ -71,7 +71,7 @@ export function Choice(
 
   return (
     <Field className="grid min-w-0 gap-1.5" invalid={!!error}>
-      <span>{label}</span>
+      <span className="text-[13px] leading-5 font-medium text-fg-muted">{label}</span>
       {select}
       {error && <FieldError role="alert">{error}</FieldError>}
     </Field>

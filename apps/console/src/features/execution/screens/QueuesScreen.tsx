@@ -15,8 +15,8 @@ import { WorkerPolicies } from "../components/WorkerPolicies.tsx"
 import { queueList } from "../model/listings.ts"
 
 /**
- * Show waiting and active runs one server page at a time, each with its own actions, and the worker policy of each
- * app.
+ * Show waiting and active runs one server page at a time, each with its own actions, and how each
+ * app's background jobs run.
  * @stability unstable
  * @category components
  * @since 0.0.1

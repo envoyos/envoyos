@@ -13,6 +13,7 @@ import { Invalid, Missing } from "@envoyos/sdk/Errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { undelivered } from "../../features/execution/model/eventActions.ts"
 import { changeRule, configureSubscriber, replayEvent, ruleResult } from "../actions/execution.ts"
 import { type Event, subscribersOf } from "../world/execution.ts"
 import type { World } from "../world/World.ts"
@@ -126,12 +127,12 @@ export const eventsGroup = HttpApiBuilder.group(EnvoyosApi, "events", (handlers)
           error: delivery.error
         }))),
     replay: Effect.fnUntraced(function*({ params, payload }) {
-      const deliveries = yield* deliveriesOf(params.id)
-      const names = deliveries.flatMap((delivery) =>
-        payload.subscriber === undefined || delivery.subscriber === payload.subscriber ? [delivery.subscriber] : []
+      const names = undelivered(yield* deliveriesOf(params.id)).filter((subscriber) =>
+        payload.subscriber === undefined || subscriber === payload.subscriber
       )
-      if (names.length === 0) return yield* new Missing({})
-      if (!payload.preview) yield* Store.act(replayEvent, params.id, payload.reason, payload.subscriber ?? null)
+      if (names.length > 0 && !payload.preview) {
+        yield* Store.act(replayEvent, params.id, payload.reason, payload.subscriber ?? null)
+      }
 
       return names
     })

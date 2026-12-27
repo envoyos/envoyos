@@ -38,7 +38,7 @@ previewTest("Console reaches older audit records and events after local expansio
   await expect(next).toBeHidden()
 })
 
-previewTest("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
+previewTest("an event with a failed delivery is sent again only after confirming", async ({ page }) => {
   // An older page of the household's activity, after its tenth event.
   const before = "00000020-0000-4000-8000-000000000009"
   await page.goto(origins.console + "/activity?preview=household&before=" + before)
@@ -48,17 +48,19 @@ previewTest("reviewing event deliveries does not replay the event until confirme
   await page.getByRole("button", { name: /^Storage upload completed, /, expanded: false }).first().click()
   await page.getByRole("link", { name: "00000020-0000-4000-8000-00000000000b", exact: true }).click()
   await expect(page).toHaveURL(new RegExp("before=" + before))
-  await page.getByRole("button", { name: "Replay event" }).click()
+  await expect(page.getByRole("heading", { name: "Storage upload completed" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Send again" })).toHaveCount(0)
+
+  await page.goto(origins.console + "/events?preview=household&id=00000020-0000-4000-8000-000000000000")
+  await page.getByRole("button", { name: "Send again" }).click()
 
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("Reason for retry").fill("Review the upload's deliveries")
-  await dialog.getByRole("button", { name: "Review deliveries" }).click()
+  await expect(dialog).toContainText("goes to Inbox again")
+  await expect(page.getByText("Event sent again")).toHaveCount(0)
 
-  await expect(dialog.getByText("Retry deliveries for search, webhooks")).toBeVisible()
-  await expect(page.getByText("Replay requested")).toHaveCount(0)
-
-  await dialog.getByRole("button", { name: "Replay event" }).click()
-  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Replay requested")
+  await dialog.getByRole("button", { name: "Send again" }).click()
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Event sent again")
+  await expect(page.getByRole("button", { name: "Send again" })).toHaveCount(0)
 })
 
 previewTest("Console keeps empty artwork bounded and filters inbox messages in place", async ({ page }) => {

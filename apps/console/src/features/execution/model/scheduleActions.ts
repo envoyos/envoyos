@@ -15,20 +15,20 @@ import type { Schedule } from "./schedule.ts"
  */
 export const scheduleActions = {
   pause: {
-    label: "Pause schedule",
+    label: "Pause",
     receipt: "Schedule paused",
     danger: false,
     available: (schedule) => !schedule.deleted && !schedule.paused && schedule.nextAt !== null
   },
   resume: {
-    label: "Resume schedule",
+    label: "Resume",
     receipt: "Schedule resumed",
     danger: false,
     available: (schedule) => !schedule.deleted && schedule.paused
   },
   trigger: {
     label: "Run now",
-    receipt: "Run requested",
+    receipt: "Run started",
     danger: false,
     available: (schedule) => !schedule.deleted && !schedule.paused && schedule.retrySafe === true
   }

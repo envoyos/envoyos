@@ -45,7 +45,7 @@ export function SignalRows({ rows, kind }: { rows: ReadonlyArray<Signal>; kind: 
         <TableRow>
           <TableHead>Operation</TableHead>
           <TableHead>{traces ? "Result" : "Level"}</TableHead>
-          <TableHead>App</TableHead>
+          <TableHead>Application</TableHead>
           <TableHead>Time</TableHead>
           {!reports && <TableHead>{traces ? "Duration" : "Trace"}</TableHead>}
         </TableRow>

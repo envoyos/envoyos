@@ -10,19 +10,38 @@ import { IllustrationQueue } from "@envoyos/ui/illustrations/infrastructure"
 import { IllustrationEvents, IllustrationSchedules } from "@envoyos/ui/illustrations/operations"
 import { IllustrationWorkflows } from "@envoyos/ui/illustrations/workspace"
 
-import { eventColumns, sharedColumns } from "../../../components/columns.tsx"
+import { field, standardColumns } from "../../../components/columns.tsx"
+import { statusLabel } from "../../../components/Status.tsx"
 import type { Column } from "../../../lib/collection.ts"
-import { title } from "../../../lib/displayRecord.ts"
+import { type DisplayRecord, title } from "../../../lib/displayRecord.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { type Listing, opens, type RecordView } from "../../../lib/listing.ts"
+import { ApprovalDetails, ApprovalFacts } from "../components/ApprovalRecord.tsx"
+import { EventDeliveries, EventDetails, EventFacts } from "../components/EventRecord.tsx"
 import { RunHistory, ScheduledRuns } from "../components/RunHistory.tsx"
+import { RunDetails, RunFacts } from "../components/RunRecord.tsx"
+import { ScheduleDetails, ScheduleFacts } from "../components/ScheduleRecord.tsx"
+import { WorkflowDetails, WorkflowFacts } from "../components/WorkflowRecord.tsx"
 import type { Approval } from "./approval.ts"
 import type { Event } from "./event.ts"
-import { executionName, scheduleRule } from "./recordName.ts"
+import { executionName } from "./recordName.ts"
+import { recurrence } from "./recurrence.ts"
 import type { Run } from "./run.ts"
 import { runFailure } from "./runFailure.ts"
+import { unfinished } from "./runStatus.ts"
 import type { Schedule } from "./schedule.ts"
 import { workflowKey } from "./workflow.ts"
+
+// Every list on these pages starts with the status, then the app, so the same fact sits in the same place.
+const leading: ReadonlyArray<Column<DisplayRecord>> = standardColumns<DisplayRecord>(["status", "app"])
+
+const took: Column<Run> = {
+  id: "took",
+  label: "Took",
+  group: false,
+  value: (run) => unfinished(run.status) ? "" : run.updated - run.created,
+  format: (value, format) => typeof value === "number" ? format.duration(value) : value
+}
 
 /**
  * The run list.
@@ -31,10 +50,20 @@ import { workflowKey } from "./workflow.ts"
  * @since 0.0.1
  */
 export const runList: Listing<Run> = {
-  columns: sharedColumns,
+  columns: [
+    ...leading,
+    field("created", "Started"),
+    took,
+    ...standardColumns<DisplayRecord>(["progress", "version", "updated"])
+  ],
   name: executionName,
+  hidden: ["version", "updated"],
+  keywords: (run) => [statusLabel(run.status)],
   link: opens("runs"),
-  empty: { artwork: IllustrationWorkflows, guidance: "Runs appear when an app starts a workflow." }
+  empty: {
+    artwork: IllustrationWorkflows,
+    guidance: "Every time an app does work in the background, it shows here."
+  }
 }
 
 /**
@@ -45,11 +74,10 @@ export const runList: Listing<Run> = {
  */
 export const queueList: Listing<Run> = {
   ...runList,
-  hidden: ["version", "updated"],
   empty: {
     artwork: IllustrationQueue,
-    title: "The queue is empty",
-    guidance: "No jobs are running or waiting for a worker."
+    title: "Nothing is waiting",
+    guidance: "Work that is running or waiting for its turn shows here."
   }
 }
 
@@ -68,15 +96,20 @@ export const eventTitle = (row: Event) => humanize(title(row))
  * @since 0.0.1
  */
 export const eventList: Listing<Event> = {
-  columns: [...sharedColumns, ...eventColumns],
+  columns: [
+    ...standardColumns<DisplayRecord>(["app"]),
+    field("resource", "About", { format: (value) => humanize(String(value)) }),
+    field("occurred", "Happened"),
+    ...standardColumns<DisplayRecord>(["version", "revision", "trace", "resourceId", "correlation", "causation"])
+  ],
   title: eventTitle,
   heading: "Event",
-  hidden: ["causation", "correlation"],
+  hidden: ["version", "revision", "resourceId", "correlation", "causation"],
   link: opens("events"),
   empty: {
     artwork: IllustrationEvents,
-    title: "No events recorded",
-    guidance: "Apps publish events when something changes."
+    title: "No events yet",
+    guidance: "Apps send an event when something changes, such as a new file or entry."
   }
 }
 
@@ -87,22 +120,19 @@ export const eventList: Listing<Event> = {
  * @since 0.0.1
  */
 export const approvalList: Listing<Approval> = {
-  columns: sharedColumns,
+  columns: [...leading, field("expires", "Answer by")],
+  name: executionName,
+  heading: "Request",
   link: opens("approvals"),
   empty: {
     artwork: IllustrationPermissions,
-    title: "Nothing needs approval",
-    guidance: "When an app needs your permission, you can review the request here."
+    title: "Nothing needs your approval",
+    guidance: "When an app has to ask you first, the request shows here."
   }
 }
 
-// Filters and groups compare this text. A recurrence is a duration, which the owner's clock setting doesn't change.
-const recurrence = makeFormat(defaultFormatSettings)
-const scheduleColumn: Column<Schedule> = {
-  id: "schedule",
-  label: "Schedule",
-  value: (row) => scheduleRule(row, recurrence)
-}
+// Filters and groups compare this text, so it stays the same on either clock. The cell uses the owner's clock.
+const recurrenceText = makeFormat(defaultFormatSettings)
 
 /**
  * The schedule list.
@@ -111,13 +141,21 @@ const scheduleColumn: Column<Schedule> = {
  * @since 0.0.1
  */
 export const scheduleList: Listing<Schedule> = {
-  // The recurrence sits where the shared columns list it, after the modes.
-  columns: sharedColumns.flatMap((column) => column.id === "checked" ? [scheduleColumn, column] : [column]),
+  columns: [
+    ...leading,
+    {
+      id: "schedule",
+      label: "Repeats",
+      value: (row) => recurrence(row, recurrenceText),
+      format: (_, format, row) => recurrence(row, format)
+    },
+    { ...field("nextAt", "Next run"), value: (row) => row.paused || row.nextAt === null ? "" : Number(row.nextAt) }
+  ],
   name: executionName,
   link: opens("schedules"),
   empty: {
     artwork: IllustrationSchedules,
-    guidance: "Recurring and one-time jobs appear when an app registers a schedule."
+    guidance: "Apps add the jobs they repeat, such as a nightly backup."
   }
 }
 
@@ -128,12 +166,22 @@ export const scheduleList: Listing<Schedule> = {
  * @since 0.0.1
  */
 export const workflowList: Listing<typeof Job.Type> = {
-  columns: sharedColumns,
+  columns: [
+    ...standardColumns<DisplayRecord>(["app"]),
+    field("concurrency", "Runs at once"),
+    field("attempts", "Tries"),
+    field("timeout", "Time limit", {
+      group: false,
+      format: (value, format) => format.duration(Number(value))
+    }),
+    ...standardColumns<DisplayRecord>(["version", "scope", "group"])
+  ],
   name: executionName,
+  hidden: ["version", "scope", "group"],
   link: (job, href) => href("workflows", workflowKey(job)),
   empty: {
     artwork: IllustrationWorkflows,
-    guidance: "Installed apps register workflows when they start.",
+    guidance: "Each app brings the jobs it can do in the background.",
     action: { label: "Add an app", page: "applications" }
   }
 }
@@ -146,7 +194,8 @@ export const workflowList: Listing<typeof Job.Type> = {
  */
 export const runRecord: RecordView<Run> = {
   name: executionName,
-  layout: "execution",
+  Facts: RunFacts,
+  Details: RunDetails,
   alert: true,
   failure: runFailure,
   properties: false,
@@ -161,7 +210,8 @@ export const runRecord: RecordView<Run> = {
  */
 export const scheduleRecord: RecordView<Schedule> = {
   name: executionName,
-  layout: "execution",
+  Facts: ScheduleFacts,
+  Details: ScheduleDetails,
   properties: false,
   History: ScheduledRuns
 }
@@ -174,7 +224,8 @@ export const scheduleRecord: RecordView<Schedule> = {
  */
 export const workflowRecord: RecordView<typeof Job.Type> = {
   name: executionName,
-  layout: "execution",
+  Facts: WorkflowFacts,
+  Details: WorkflowDetails,
   properties: false
 }
 
@@ -184,4 +235,23 @@ export const workflowRecord: RecordView<typeof Job.Type> = {
  * @category models
  * @since 0.0.1
  */
-export const eventRecord: RecordView<Event> = { name: executionName }
+export const eventRecord: RecordView<Event> = {
+  name: executionName,
+  Facts: EventFacts,
+  Details: EventDetails,
+  properties: false,
+  History: EventDeliveries
+}
+
+/**
+ * The approval record view.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const approvalRecord: RecordView<Approval> = {
+  name: executionName,
+  Facts: ApprovalFacts,
+  Details: ApprovalDetails,
+  properties: false
+}

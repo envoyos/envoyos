@@ -55,21 +55,23 @@ export const buildKit = Effect.tryPromise(() => build({
 // `/` 486,242 B in 24 files, `/auth` 309,547 B in 14 files (23 December 2026). The activity page shares the kit icons
 // and some API schemas with the landings, which now load them as two more chunks: `/` 486,550 B in 26 files, `/auth`
 // 309,524 B in 15 files (23 December 2026). The first-run setup frame and confirming a sign-in in place put `/auth` at
-// 318,949 B in 17 files (28 December 2026).
+// 318,949 B in 17 files (28 December 2026). The redesigned widgets add their styles to the one stylesheet both landings
+// load, which puts `/auth` at 320,060 B. Their renderers load per family, and `/` is down to 433,702 B in 21 files
+// (28 December 2026).
 const landings = {
   home: [
     {
       route: "/",
       document: "index.html",
       modules: ["src/routes/__root.tsx", "src/routes/_app.tsx", "src/routes/_app/index.tsx"],
-      bytes: 487424,
-      files: 26
+      bytes: 435200,
+      files: 21
     },
     {
       route: "/auth",
       document: "auth.html",
       modules: ["src/routes/__root.tsx", "src/routes/auth.tsx"],
-      bytes: 319488,
+      bytes: 320512,
       files: 17
     }
   ],
@@ -116,11 +118,12 @@ const layoutRules: Partial<Record<WebApp, ReadonlyArray<LayoutRule>>> = {
       name: "native widget renderers",
       leaks: /^src\/features\/widgets\/native\/(?!catalog\.tsx$|types\.ts$)/,
       known: [
-        "src/features/widgets/native/Clock.tsx",
-        "src/features/widgets/native/Feed.tsx",
+        "src/features/widgets/native/FeedSettings.tsx",
         "src/features/widgets/native/Media.tsx",
         "src/features/widgets/native/NativeCard.tsx",
-        "src/features/widgets/native/NativeSettings.tsx"
+        "src/features/widgets/native/NativeSettings.tsx",
+        "src/features/widgets/native/feeds.ts",
+        "src/features/widgets/native/location.ts"
       ]
     }
   ]

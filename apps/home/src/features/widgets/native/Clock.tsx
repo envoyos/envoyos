@@ -10,7 +10,7 @@ import { useMemo } from "react"
 
 import { Dial } from "../components/Dial.tsx"
 import { column, Figure, TimeText, WidgetHead } from "../components/WidgetParts.tsx"
-import { type NativeProps, useClock } from "./types.ts"
+import { clockOf, type NativeProps, useClock } from "./types.ts"
 
 const thoughts = [
   "Leave a little room in the day for a change of plans.",
@@ -24,12 +24,6 @@ const thoughts = [
   "Do one small favor for tomorrow morning.",
   "Notice one thing that has changed since yesterday."
 ]
-
-/**
- * The digital clock's own choice, "24" or "12". Without one it follows the owner's clock.
- * @internal
- */
-export const clockOf = (choice: string | undefined) => choice === "24" ? "h23" : choice === "12" ? "h12" : undefined
 
 function Thought({ now }: { now: Date }) {
   const date = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())

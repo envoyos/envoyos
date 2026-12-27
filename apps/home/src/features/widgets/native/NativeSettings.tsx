@@ -8,9 +8,8 @@ import { NumberInput } from "@envoyos/ui/number-input"
 import { SettingsRow } from "@envoyos/ui/settings-list"
 import { Switch } from "@envoyos/ui/switch"
 
-import { clockOf } from "./Clock.tsx"
 import { FeedSettings } from "./FeedSettings.tsx"
-import type { NativeProps } from "./types.ts"
+import { clockOf, type NativeProps } from "./types.ts"
 
 /** @internal */
 export function NativeSettings(props: NativeProps) {

@@ -51,3 +51,9 @@ export function bounded(value: string, min: number, max: number, initial: number
 
   return value?.trim() && Number.isFinite(n) && n >= min && n <= max ? n : initial
 }
+
+/**
+ * The digital clock's own choice, "24" or "12". Without one it follows the owner's clock.
+ * @internal
+ */
+export const clockOf = (choice: string | undefined) => choice === "24" ? "h23" : choice === "12" ? "h12" : undefined

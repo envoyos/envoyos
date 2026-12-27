@@ -398,7 +398,7 @@ previewTest.describe("Home's palette", () => {
     await capture.getByLabel("Capture").fill("Call the plumber")
     await capture.getByRole("button", { name: "Send to Tide" }).click()
 
-    await expect(page.getByText("Sent to Tide.")).toBeVisible()
+    await expect(page.getByText("Sent to Tide.", { exact: true })).toBeVisible()
   })
 
   previewTest.describe("on a phone", () => {

@@ -50,12 +50,13 @@ export function DomainsSkeleton() {
 }
 
 /**
- * The provider and limit forms of the Services page.
+ * The services and the server, while the host has not reported yet.
  * @internal
  */
-export function ServiceSettingsSkeleton() {
+export function ServiceRowsSkeleton() {
   return (
-    <div role="status" aria-label="Loading service settings">
+    <div role="status" aria-label="Loading services" className="grid gap-6">
+      <Rows count={5} title={false} />
       <Rows count={3} />
     </div>
   )
@@ -101,21 +102,16 @@ export function SettingsSkeleton() {
 }
 
 /**
- * The shared services page.
+ * The Services page.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function ServicesSkeleton() {
   return (
-    <Page label="services" kind="panels">
-      <div className="flex items-center justify-between">
-        <SkeletonBox width={140} height={16} />
-        <SkeletonBox width={110} height={28} />
-      </div>
-      <div className="grid gap-3 @min-[810px]:grid-cols-2">
-        {Array.from({ length: 6 }, (_, index) => <SkeletonBox key={index} width="100%" height={92} radius={12} />)}
-      </div>
+    <Page label="services">
+      <Rows count={5} title={false} />
+      <Rows count={3} />
     </Page>
   )
 }

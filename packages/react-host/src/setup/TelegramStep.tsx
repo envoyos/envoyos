@@ -69,7 +69,7 @@ export function TelegramStep({ state }: { readonly state: typeof SetupState.Type
             <SettingsRow
               icon={<ProviderMark provider="telegram" />}
               title={summary ?? "Telegram bot"}
-              hint="You link your chat at the end."
+              hint="You link your chat once it is saved."
             />
           )}
       </StepResult>

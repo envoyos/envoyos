@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./*": "./src/*.tsx",
+    "./Permissions": "./src/Permissions.ts",
     "./setup/SetupAtoms": "./src/setup/SetupAtoms.ts",
     "./setup/SetupModel": "./src/setup/SetupModel.ts",
     "./setup/SetupRequests": "./src/setup/SetupRequests.ts",

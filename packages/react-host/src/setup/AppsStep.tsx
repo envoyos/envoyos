@@ -13,6 +13,7 @@ import { Exit } from "effect"
 import { useState } from "react"
 
 import { AppArtwork } from "../AppArtwork.tsx"
+import { permissionsOf } from "../Permissions.ts"
 import { installApp, setupAppsAtom } from "./SetupAtoms.ts"
 import { useRepeatedRead, useSetupWrite } from "./SetupRequests.ts"
 import { StepBody, stepList } from "./StepParts.tsx"
@@ -55,7 +56,9 @@ function AppRow({ app, phase, busy, refusal, onInstall }: {
               {app.name}
               {app.permissions.length > 0 && phase !== "installed" && (
                 <InfoTip label={"What " + app.name + " can do"}>
-                  <ul className="grid gap-1">{app.permissions.map((item) => <li key={item}>{item}</li>)}</ul>
+                  <ul className="grid gap-1">
+                    {permissionsOf(app.permissions).map(({ label }) => <li key={label}>{label}</li>)}
+                  </ul>
                 </InfoTip>
               )}
             </span>

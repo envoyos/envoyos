@@ -127,7 +127,7 @@ it.effect("replays every action to the same world", () =>
       Setup.stageStep("files", "photos", false),
       Setup.stageStep("backups", "archive", true),
       Setup.stageStep("telegram", "@preview_home_bot", false),
-      Setup.startApply("00000000-0000-4000-8000-000000000501"),
+      Setup.startApply("00000000-0000-4000-8000-000000000501", null),
       Setup.advanceApply(),
       Setup.advanceApply(),
       Setup.advanceApply(),

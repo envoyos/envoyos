@@ -167,21 +167,12 @@ previewTest("Console isolates incomplete provider checks and opens failed traces
   const origin = origins.console
 
   await page.goto(origin + "/services?preview=household")
-  const search = page.getByPlaceholder("Search services")
+  await expect(page.getByText("Add a Sentry DSN to send error reports")).toBeVisible()
+  await expect(page.getByText("Resend")).toBeHidden()
 
-  await search.fill("Cloudflare")
+  await page.getByRole("button", { name: "Other services" }).click()
 
-  await expect(page.getByText("Bucket reachable")).toBeVisible()
-  await expect(page.getByText("Add a Sentry DSN to send error reports.")).toBeHidden()
-
-  await page.getByRole("button", { name: /Needs attention/ }).click()
-
-  await expect(page.getByText("No matching services.")).toBeVisible()
-
-  await search.clear()
-
-  await expect(page.getByText("Bucket reachable")).toBeHidden()
-  await expect(page.getByText("Add a Sentry DSN to send error reports.")).toBeVisible()
+  await expect(page.getByText("Resend")).toBeVisible()
 
   await page.goto(origin + "/errors?preview=household")
   await page.locator("[data-record]").first().click()

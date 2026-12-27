@@ -1,5 +1,5 @@
 /**
- * Console host operations: first setup, uploads, restore, domains and host settings.
+ * Console host operations: open setup steps, uploads, restore, domains and host settings.
  */
 import { expect } from "@playwright/test"
 
@@ -12,33 +12,26 @@ import { policyTest } from "../fixtures/Policy.ts"
 // file's tests run across workers instead of one after another.
 previewTest.describe.configure({ mode: "parallel" })
 
-previewTest(
-  "Console guides a fresh owner through the selected installation without contacting a host in preview",
-  async ({ page }) => {
-    await page.goto(origins.console + "/?preview=fresh")
-    const checklist = page.getByRole("button", { name: "Setup checklist" })
-    await expect(checklist).toBeVisible()
-    if (await checklist.getAttribute("aria-expanded") === "false") await checklist.click()
-    await page.getByRole("button", { name: "Open setup guide" }).click()
+previewTest("Console sets up an open step from Overview and puts the rest away", async ({ page }) => {
+  await page.goto(origins.console + "/?preview=fresh")
+  const card = page.getByRole("region", { name: "Finish setting up" })
+  await card.getByRole("button", { name: "Set up AI" }).click()
 
-    const guide = page.getByRole("region", { name: "Installation guide" })
-    const next = guide.getByRole("button", { name: "Next" })
-    await expect(guide).toContainText("envoyos setup")
-    await guide.getByLabel("I installed through Dokploy").check()
-    await expect(guide).toContainText("/opt/agent.mjs setup")
-    await next.click()
-    await expect(guide.getByRole("link", { name: "Open Backups" })).toHaveAttribute("href", /\/backups/)
-    await expect(guide).toContainText("Verify saved kit")
-    await next.click()
-    await expect(guide).toContainText("Test recovery")
-    await next.click()
-    await expect(guide).toContainText("optional")
-    await next.click()
-    await expect(guide.getByRole("link", { name: "Apps" })).toBeVisible()
-    await guide.getByRole("button", { name: "Finish" }).click()
-    await expect(guide).toBeHidden()
-  }
-)
+  const dialog = page.getByRole("dialog", { name: "Give your apps AI" })
+  const connect = dialog.getByRole("button", { name: "Set up AI" })
+  await dialog.getByLabel("Anthropic key").fill("read-only")
+  await connect.click()
+  await expect(dialog.getByRole("alert")).toContainText("does not accept this key")
+  await dialog.getByLabel("Anthropic key").fill("a-working-key")
+  await connect.click()
+  await expect(dialog).toContainText("AI is ready")
+  await dialog.getByRole("button", { name: "Done" }).click()
+
+  await expect(card.getByRole("button", { name: "Set up Telegram" })).toBeVisible()
+  await expect(card.getByRole("button", { name: "Set up AI" })).toBeHidden()
+  await card.getByRole("button", { name: "Not now" }).click()
+  await expect(card).toBeHidden()
+})
 
 previewTest("Console shows a focus ring on its icon buttons", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

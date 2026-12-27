@@ -101,12 +101,13 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
 // The state each page is best reviewed in, and where the panel sets it.
 const hints: Partial<Record<Page, string>> = {
   // Domain A: platform, settings and overview
-  overview: "Fresh install shows the setup checklist. Typical household shows every card.",
+  overview: "Setup opens every state of the setup reminder. Typical household shows every card.",
   applications: "Typical household lists Tide and four workers. Heavy lists 30.",
   machines: "Typical household has one online and one offline machine. Platform pairs, drains and revokes them.",
   settings: "Platform moves the domain through each stage. The stale owner session asks you to confirm.",
   notifications:
     "Add email opens the address and code steps. Settings sets the Telegram link and makes verification codes wrong.",
+  services: "Setup opens every state of the services. Platform takes the host offline or away.",
   updates: "Platform sets the release and arms the update failure. Typical household has a Drive update waiting.",
 
   // Domain B: execution, activity, access and data

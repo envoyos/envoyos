@@ -34,6 +34,7 @@ export const setupInputs = {
  *
  * - `failing` lists staged steps the next apply fails.
  * - `applying` counts down the reads until a running apply finishes. An apply that runs without a count never ends.
+ * - `saving` names the steps the running apply saves, or is null for all of them.
  * - `linking` counts down the reads until the owner seems to press Start in Telegram, and is null without an open link.
  * - `install` is the latest app install and `installing` the reads it still takes. `refuses` makes the next one fail.
  * @stability unstable
@@ -44,6 +45,7 @@ export interface Setup {
   readonly state: State
   readonly failing: ReadonlyArray<Staged>
   readonly applying: number | null
+  readonly saving: ReadonlyArray<Staged> | null
   readonly linking: number | null
   readonly install: { readonly id: string; readonly slug: string; readonly failed: boolean } | null
   readonly installing: number
@@ -93,6 +95,7 @@ export const untouched: Setup = {
   },
   failing: [],
   applying: null,
+  saving: null,
   linking: null,
   install: null,
   installing: 0,
@@ -141,7 +144,7 @@ export const resultsOf = (steps: ReadonlyArray<Staged>, failing: ReadonlyArray<S
         provider,
         status: "failed" as const,
         reason: "Rejected" as const,
-        message: label + " refused the credentials. Check them and apply again."
+        message: label + " refused the credentials. Check them and save again."
       }
       : { provider, status: "applied" as const, message: label + " is saved." }
   })

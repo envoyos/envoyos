@@ -15,6 +15,7 @@ import { mcpFixtures } from "./mcp.ts"
 import { notificationsFixtures } from "./notifications.ts"
 import { recoveryFixtures } from "./recovery.ts"
 import { schedulesFixtures } from "./schedules.ts"
+import { setupFixtures } from "./setup.ts"
 import { systemFixtures } from "./system.ts"
 import { telemetryFixtures } from "./telemetry.ts"
 import { webhooksFixtures } from "./webhooks.ts"
@@ -42,5 +43,6 @@ export const fixtures = {
   ...workspaceMaintenanceFixtures,
   ...recoveryFixtures,
   ...webhooksFixtures,
-  ...telemetryFixtures
+  ...telemetryFixtures,
+  ...setupFixtures
 }

@@ -4,11 +4,9 @@
  * @since 0.0.1
  */
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
-import { Button } from "@envoyos/ui/button"
-import { CaretRightIcon } from "@envoyos/ui/icons"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { lazy, Suspense, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect } from "react"
 
 import { StillConnecting } from "../../../components/LoadFailure.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -18,19 +16,16 @@ import { RecentRuns } from "../components/RecentRuns.tsx"
 import { WorkspaceSummary } from "../components/WorkspaceSummary.tsx"
 import { cards } from "../model/cards.ts"
 
-// The checklist opens from a click and pulls in setup, recovery and service reads, so it stays off the landing chunk.
-const SetupChecklist = lazy(() =>
-  import("../components/SetupChecklist.tsx").then(({ SetupChecklist }) => ({ default: SetupChecklist }))
-)
+// The card shows only while a step is open and brings the setup's forms with it, so it stays off the landing chunk.
+const SetupCard = lazy(() => import("../components/SetupCard.tsx").then(({ SetupCard }) => ({ default: SetupCard })))
 
 /**
- * How the server is doing, then what the workspace holds, then what ran last.
+ * What is left to set up, how the server is doing, then what the workspace holds, then what ran last.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function OverviewScreen() {
-  const [setup, show] = useState(false)
   const { view } = useScreen()
   const atom = trendsAtom(view.since)
   const result = useAtomValue(atom)
@@ -49,23 +44,13 @@ export function OverviewScreen() {
 
   return (
     <StillConnecting loading={opening} retry={refresh}>
-      <div className="flex justify-end px-3 py-3 @min-[720px]:px-[22px]">
-        <Button size="sm" variant="secondary" aria-expanded={setup} onClick={() => show(!setup)}>
-          Setup checklist
-          <CaretRightIcon className={"motion-safe:transition-transform" + (setup ? " rotate-90" : "")} />
-        </Button>
-      </div>
-      {setup && (
-        <Suspense
-          fallback={<p role="status" className="px-3 text-xs text-fg-muted @min-[720px]:px-[22px]">Loading…</p>}
-        >
-          <SetupChecklist />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <SetupCard />
+      </Suspense>
       <section
         aria-label="Server"
         aria-busy={opening || undefined}
-        className="grid grid-cols-2 gap-3 px-3 pb-3 @min-[720px]:px-[22px] @min-[980px]:grid-cols-3"
+        className="grid grid-cols-2 gap-3 px-3 py-3 @min-[720px]:px-[22px] @min-[720px]:pt-5 @min-[980px]:grid-cols-3"
       >
         {opening && <span role="status" className="sr-only">Loading readings</span>}
         {cards.map((card) =>

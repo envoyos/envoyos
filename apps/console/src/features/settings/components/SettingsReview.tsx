@@ -21,10 +21,19 @@ type Edit = typeof ConfigurationEdit.Type
 type Plan = typeof ConfigurationPlan.Type
 
 /**
+ * What the screen that asked says about its change: the question, and what the owner should know before they agree.
+ * @internal
+ */
+export interface ReviewWords {
+  readonly title?: string
+  readonly note?: string
+}
+
+/**
  * An edit under review. The host has not answered while `proposal` is missing.
  * @internal
  */
-export type Reviewing = { readonly edit: Edit; readonly operation: string; readonly proposal?: Plan }
+export type Reviewing = ReviewWords & { readonly edit: Edit; readonly operation: string; readonly proposal?: Plan }
 
 function headingOf(edit: Edit) {
   if (edit.action === "rollback") return "Undo the last change?"
@@ -90,7 +99,7 @@ export function SettingsReview({ reviewing, status, busy, disabled, offline, err
     >
       <DialogContent className="sm:w-[440px]" showClose={!busy}>
         <DialogHeader>
-          <DialogTitle>{headingOf(edit)}</DialogTitle>
+          <DialogTitle>{reviewing.title ?? headingOf(edit)}</DialogTitle>
           <DialogDescription>
             {!proposal
               ? "Checking what this changes."
@@ -101,6 +110,7 @@ export function SettingsReview({ reviewing, status, busy, disabled, offline, err
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-3 text-[13px]">
+          {reviewing.note && <p>{reviewing.note}</p>}
           {proposal && <Changes edit={edit} proposal={proposal} status={status} />}
           {busy && !proposal && (
             <div role="status" aria-label="Checking the change">

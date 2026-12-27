@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { humanize } from "../../../lib/humanize.ts"
 
 type Words = readonly [label: string, area: string]
 
@@ -43,6 +42,13 @@ const words: Readonly<Record<string, Words>> = {
   "mcp.skills": ["Offer skills to AI clients", "AI clients"]
 }
 
+// A permission this list does not know yet still reads as words.
+const spelled = (name: string) => {
+  const text = name.replaceAll(/[._-]+/g, " ")
+
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 const sentenceList = new Intl.ListFormat("en", { type: "conjunction" })
 
 /**
@@ -62,13 +68,13 @@ export interface Permission {
  * @category formatting
  * @since 0.0.1
  */
-export const permissionLabel = (name: string) => words[name]?.[0] ?? humanize(name)
+export const permissionLabel = (name: string) => words[name]?.[0] ?? spelled(name)
 
 /**
  * `names` as the owner reads them, in order. Linking an account takes two operations and is one choice.
  *
  * ```ts
- * import { permissionsOf } from "./features/platform/model/permissions.ts"
+ * import { permissionsOf } from "@envoyos/react-host/Permissions"
  *
  * permissionsOf(["connections.list", "connections.execute"])
  * // [{ label: "Use accounts you link to it", names: ["connections.list", "connections.execute"] }]
@@ -94,7 +100,7 @@ export function permissionsOf(names: ReadonlyArray<string>): ReadonlyArray<Permi
  * @since 0.0.1
  */
 export function permissionSummary(names: ReadonlyArray<string>) {
-  const areas = [...new Set(names.map((name) => words[name]?.[1] ?? humanize(name).toLowerCase()))]
+  const areas = [...new Set(names.map((name) => words[name]?.[1] ?? spelled(name).toLowerCase()))]
 
   return areas.length ? "Can use " + sentenceList.format(areas) + "." : ""
 }

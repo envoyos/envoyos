@@ -5,7 +5,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { EnvoyosApi } from "@envoyos/client/Atoms"
 import { CeremonyCancelled, credentialsAtom, PasskeyRequired } from "@envoyos/client/Passkeys"
 import * as Activation from "@envoyos/preview/Activation"
 import * as Live from "@envoyos/preview/Live"
@@ -20,6 +19,7 @@ import { KeyValueStore } from "effect/persistence"
 
 import { bind } from "../lib/atomRegistry.ts"
 import { actions } from "./actions/Actions.ts"
+import { ConsoleApi } from "./api.ts"
 import { castOf } from "./cast.ts"
 import { type Scenario, scenarios } from "./scenarios.ts"
 import { installationsFixtures } from "./server/installations.ts"
@@ -55,7 +55,8 @@ export const areaLabels = {
   workspaceMaintenance: "Workspace settings and search",
   recovery: "Recovery",
   webhooks: "Webhooks",
-  telemetry: "Telemetry"
+  telemetry: "Telemetry",
+  setup: "Setup"
 } as const
 
 /**
@@ -82,7 +83,7 @@ export const storeLayer = (scenario: Scenario, now?: number) =>
  * @since 0.0.1
  */
 export const serverLayer = (scenario: Scenario, now?: number) =>
-  Transport.layer(EnvoyosApi, server).pipe(Layer.provideMerge(storeLayer(scenario, now)))
+  Transport.layer(ConsoleApi, server).pipe(Layer.provideMerge(storeLayer(scenario, now)))
 
 /**
  * A Console registry over the preview transport and live stream, signed in as the cast's owner. Like the live
@@ -130,7 +131,7 @@ export const operator = Effect.gen(function*() {
  */
 export const start = Effect.fnUntraced(function*(scenario: Scenario) {
   const layer = Layer.mergeAll(
-    Transport.layer(EnvoyosApi, server),
+    Transport.layer(ConsoleApi, server),
     Passkeys.layer({ origin: location.origin }),
     Activation.layer({ app: "console", scenario, scenarios })
   ).pipe(
@@ -142,7 +143,7 @@ export const start = Effect.fnUntraced(function*(scenario: Scenario) {
 
   return yield* Effect.gen(function*() {
     const console = yield* operator
-    const preview = yield* PanelAtoms.connect({ areas: Network.areas(EnvoyosApi, areaLabels), sessions })
+    const preview = yield* PanelAtoms.connect({ areas: Network.areas(ConsoleApi, areaLabels), sessions })
 
     return { operator: console, preview }
   }).pipe(Effect.provideContext(context))

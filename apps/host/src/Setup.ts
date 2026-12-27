@@ -119,6 +119,6 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reope
     "Open https://" + hosts[0] + "/ to choose a username and password. Save the recovery codes offline.",
     "Keep the encrypted kit off this host. Save the passphrase separately.",
     dokploy ? "docker compose run --rm --no-deps keys kit" : "envoyos kit",
-    "Open Console > Overview > Review setup > Setup checklist > Open setup guide. Verify the first backup and restore before relying on it."
+    "Setup then asks for storage, AI, Telegram and monitoring. In Console > Backups, back up once and test the recovery before you rely on it."
   ].join("\n"))
 })

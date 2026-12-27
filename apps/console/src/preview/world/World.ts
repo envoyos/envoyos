@@ -4,7 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Setup } from "@envoyos/react-host/setup/preview/World"
 import type { Cast } from "../cast.ts"
+
 import { access, type AccessSlice } from "./access.ts"
 import { activity, type ActivitySlice } from "./activity.ts"
 import { connections, type ConnectionsSlice } from "./connections.ts"
@@ -14,6 +16,7 @@ import { intelligence, type IntelligenceSlice } from "./intelligence.ts"
 import { observability, type ObservabilitySlice } from "./observability.ts"
 import { platform, type PlatformSlice } from "./platform.ts"
 import { settings, type SettingsSlice } from "./settings.ts"
+import { setup } from "./setup.ts"
 
 /**
  * The world.
@@ -32,6 +35,7 @@ export interface World {
   readonly connections: ConnectionsSlice
   readonly observability: ObservabilitySlice
   readonly settings: SettingsSlice
+  readonly setup: Setup
   readonly activity: ActivitySlice
 }
 
@@ -52,5 +56,6 @@ export const makeWorld = (cast: Cast, now: number): World => ({
   connections: connections(cast, now),
   observability: observability(cast, now),
   settings: settings(cast, now),
+  setup: setup(cast, now),
   activity: activity(cast, now)
 })

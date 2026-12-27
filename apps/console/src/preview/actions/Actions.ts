@@ -15,6 +15,7 @@ import { intelligenceActions } from "./intelligence.ts"
 import { observabilityActions } from "./observability.ts"
 import { platformActions } from "./platform.ts"
 import { settingsActions } from "./settings.ts"
+import { setupActions } from "./setup.ts"
 
 /**
  * Every action, by domain.
@@ -25,6 +26,7 @@ import { settingsActions } from "./settings.ts"
 export const actions: ReadonlyArray<Store.AnyAction<World>> = [
   ...platformActions,
   ...settingsActions,
+  ...setupActions,
   ...executionActions,
   ...activityActions,
   ...accessActions,

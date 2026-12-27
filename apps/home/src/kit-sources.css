@@ -83,6 +83,7 @@
 @source "../../../packages/react-host/src/IdentityMark.tsx";
 @source "../../../packages/react-host/src/Launch.tsx";
 @source "../../../packages/react-host/src/Owner.tsx";
+@source "../../../packages/react-host/src/Permissions.ts";
 @source "../../../packages/react-host/src/Preferences.tsx";
 @source "../../../packages/react-host/src/Preview.tsx";
 @source "../../../packages/react-host/src/setup/AiStep.tsx";

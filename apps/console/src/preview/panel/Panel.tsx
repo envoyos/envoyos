@@ -24,6 +24,7 @@ import { ObservabilitySection } from "./observability.tsx"
 import { pages } from "./pages.ts"
 import { PlatformSection } from "./platform.tsx"
 import { SettingsSection } from "./settings.tsx"
+import { SetupSection } from "./setup.tsx"
 
 function GoTo() {
   return <Pages pages={pages} />
@@ -32,6 +33,7 @@ function GoTo() {
 const sections: ReadonlyArray<Section> = [
   { id: "scenario", label: "Scenario", Component: ScenarioSection },
   { id: "pages", label: "Go to", Component: GoTo },
+  { id: "setup", label: "Setup", Component: SetupSection },
   { id: "platform", label: "Platform", Component: PlatformSection },
   { id: "settings", label: "Settings", Component: SettingsSection },
   { id: "execution", label: "Execution", Component: ExecutionSection },

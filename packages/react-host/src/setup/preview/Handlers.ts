@@ -8,6 +8,7 @@
 import * as Store from "@envoyos/preview/Store"
 import { defaultMonthlyLimit, type QuickStart } from "@envoyos/protocol/ai/QuickStart"
 import {
+  type ApplySetup,
   axiomPermissions,
   cloudflarePermissions,
   type ConnectAxiom,
@@ -152,8 +153,8 @@ export const setupHandlers = <World extends SetupWorld>(actions: SetupActions<Wo
 
       return yield* state
     }),
-    apply: ({ payload: { operation } }: { readonly payload: { readonly operation: string } }) =>
-      Effect.as(Store.act(actions.startApply, operation), { id: operation }),
+    apply: ({ payload: { operation, steps } }: Payload<typeof ApplySetup>) =>
+      Effect.as(Store.act(actions.startApply, operation, steps ?? null), { id: operation }),
     ai: Effect.fnUntraced(function*({ payload }: Payload<typeof QuickStart>) {
       const { baseUrl, key, provider } = payload
       if (provider !== "ollama" && (!key || Redacted.value(key).includes(setupInputs.limited))) {

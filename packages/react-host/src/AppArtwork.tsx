@@ -1,5 +1,5 @@
 /**
- * Application artwork for Home shortcuts and the dock.
+ * The coloured tile an app shows when it supplies no icon, so Home, Console and search draw the same mark.
  * @stability unstable
  * @since 0.0.1
  */
@@ -148,6 +148,37 @@ function Illustration({ id, name }: { id: string; name: string }) {
           </g>
         </Tile>
       )
+    case "system":
+      return (
+        <Tile colors={["#515868", "#252734", "#14141e"]}>
+          <rect x="16" y="16" width="14" height="32" rx="3.5" />
+          <rect x="34" y="16" width="14" height="14" rx="3.5" fill="#b0baff" />
+          <rect x="34" y="34" width="14" height="14" rx="3.5" />
+        </Tile>
+      )
+    case "photos":
+      return (
+        <Tile colors={["#ff9ec4", "#ef5a94", "#bb2f6b"]}>
+          <circle cx="42" cy="22" r="5.5" opacity=".8" />
+          <path d="M10 48 24 28q2-2.6 4 0l8 11 4-5q2-2.4 4 0l10 14q-2 4-6 4H16q-5 0-6-4Z" />
+        </Tile>
+      )
+    case "library":
+      return (
+        <Tile colors={["#6fdcb0", "#1ba87a", "#0b7152"]}>
+          <rect x="14" y="14" width="10" height="36" rx="3" />
+          <rect x="27" y="14" width="10" height="36" rx="3" opacity=".7" />
+          <rect x="41" y="14" width="10" height="36" rx="3" transform="rotate(-9 46 32)" opacity=".9" />
+        </Tile>
+      )
+    case "analytics":
+      return (
+        <Tile colors={["#8fe3d6", "#22a99a", "#0b6d69"]}>
+          <rect x="15" y="34" width="9" height="16" rx="3" opacity=".75" />
+          <rect x="27.5" y="25" width="9" height="25" rx="3" opacity=".9" />
+          <rect x="40" y="14" width="9" height="36" rx="3" />
+        </Tile>
+      )
     default: {
       const colors = [
         ["#b594ff", "#745de4", "#5335ad"],
@@ -165,21 +196,38 @@ function Illustration({ id, name }: { id: string; name: string }) {
     }
   }
 }
-/** @internal */
-export function DesktopIcon({ id, name, src }: { id: string; name: string; src?: string | undefined }) {
+
+/**
+ * An app's icon, or its coloured tile when `src` is missing or fails to load. It fills its box.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function AppArtwork(
+  { id, name, src, size = 180 }: {
+    /** The application slug, which picks the tile. */
+    id: string
+    name: string
+    src?: string | undefined
+    /** The smallest raster width that stays sharp at the drawn size. */
+    size?: 32 | 180
+  }
+) {
   const [failed, setFailed] = useState("")
+
   if (src && failed !== src) {
     return (
       <img
         draggable={false}
         alt=""
-        src={brandImageAt(src, 180)}
+        src={brandImageAt(src, size)}
         referrerPolicy="no-referrer"
         className="size-full object-contain"
         onError={() => setFailed(src)}
       />
     )
   }
+
   return (
     <svg className="size-full" fill="white" viewBox="0 0 64 64" aria-hidden="true">
       <Illustration id={id} name={name} />

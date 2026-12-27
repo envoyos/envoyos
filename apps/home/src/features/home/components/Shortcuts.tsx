@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppArtwork } from "@envoyos/react-host/AppArtwork"
 import { Button } from "@envoyos/ui/button"
 import {
   ContextMenu,
@@ -15,7 +16,6 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import { intersects, type Rect } from "../../widgets/model/board.ts"
 import type { App, Desktop } from "../model/desktop.ts"
-import { DesktopIcon } from "./DesktopIcon.tsx"
 
 /** @internal */
 export function Shortcuts(
@@ -265,7 +265,7 @@ export function Shortcuts(
                     className="pointer-events-none block max-w-full drop-shadow-md"
                     style={{ width: size, height: size }}
                   >
-                    <DesktopIcon id={app.folder ? "folder" : app.id} name={app.name} src={app.src} />
+                    <AppArtwork id={app.folder ? "folder" : app.id} name={app.name} src={app.src} />
                   </span>
                   <span
                     className="max-w-full truncate rounded px-1.5 py-0.5 text-xs font-semibold [text-shadow:0_1px_3px_#000,0_0_8px_#0009] data-[selected=true]:bg-accent-solid"

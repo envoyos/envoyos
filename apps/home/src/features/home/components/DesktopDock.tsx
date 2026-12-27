@@ -4,11 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppArtwork } from "@envoyos/react-host/AppArtwork"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 import { useState } from "react"
 
 import type { App } from "../model/desktop.ts"
-import { DesktopIcon } from "./DesktopIcon.tsx"
 
 interface DockProps {
   apps: ReadonlyArray<App>
@@ -56,7 +56,7 @@ export function DesktopDock({ apps, show, active, autoHide, position, reorder }:
           onClick={() => show(id)}
         >
           <span className={artwork}>
-            <DesktopIcon id={id} name={name} />
+            <AppArtwork id={id} name={name} />
           </span>
           {active.includes(id) && (
             <span
@@ -125,7 +125,7 @@ export function DesktopDock({ apps, show, active, autoHide, position, reorder }:
                   }}
                 >
                   <span className={artwork + " pointer-events-none"}>
-                    <DesktopIcon id={id} name={name} src={src} />
+                    <AppArtwork id={id} name={name} src={src} />
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side={tip}>{name}</TooltipContent>

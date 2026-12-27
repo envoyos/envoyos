@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppArtwork } from "@envoyos/react-host/AppArtwork"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { Button } from "@envoyos/ui/button"
 import {
@@ -37,7 +38,6 @@ import { Input } from "@envoyos/ui/input"
 import { useState } from "react"
 
 import { type Desktop, safeLink } from "../model/desktop.ts"
-import { DesktopIcon } from "./DesktopIcon.tsx"
 import { Picture } from "./Picture.tsx"
 
 interface LibraryProps {
@@ -140,7 +140,7 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
           const identity = (
             <>
               <span className="size-9 shrink-0">
-                <DesktopIcon id={app.folder ? "folder" : id} name={name} src={app.src} />
+                <AppArtwork id={app.folder ? "folder" : id} name={name} src={app.src} />
               </span>
               <span className="grid gap-0.5 min-w-0">
                 <span className="truncate font-medium">{name}</span>

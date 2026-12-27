@@ -20,10 +20,9 @@ it("renders the icon an installation supplies", () => {
   assert.include(html, "Notes")
 })
 
-it("renders the generic mark, not a product mark, for an app without an icon", () => {
-  const html = render("tide", { name: "Tide" })
+it("renders a tile with the app's initial when it has no icon", () => {
+  const html = render("recipes", { name: "Recipes" })
 
   assert.notInclude(html, "<img")
-  assert.include(html, "<svg")
-  assert.notInclude(html, "bg-white")
+  assert.match(html, />R<\/text>/)
 })

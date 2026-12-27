@@ -3,10 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { brandImageAt } from "@envoyos/react/Branding"
-import { LayoutGridIcon } from "@envoyos/ui/icons"
-import { createContext, use, useState } from "react"
+import { createContext, use } from "react"
 
+import { AppArtwork } from "./AppArtwork.tsx"
 import { identity } from "./IdentityMark.tsx"
 
 /**
@@ -31,42 +30,32 @@ export function appName(app: string) {
 }
 
 /**
- * The app's own icon: its manifest icon from a trusted origin, then the installation's branding, then one generic
- * mark. Apps own their appearance, so this package holds no app's mark.
+ * The app's own icon: its manifest icon from a trusted origin, then the installation's branding, then the coloured
+ * tile Home draws for it.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function AppMark({ app, large = false }: { app: string; large?: boolean }) {
   const registered = use(AppIdentities).get(app)
-  const [failed, setFailed] = useState("")
   const slug = registered?.slug ?? app
   const brand = identity?.apps[slug]
   const manifestIcon =
     registered?.origin && registered.icon && /^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/.test(registered.icon)
       ? new URL(registered.icon, registered.origin).href
       : undefined
-  const src = manifestIcon ?? brand?.icon ?? brand?.logo
-
-  const tile = large ? "size-10 rounded-[11px]" : "size-4 rounded-sm"
-  if (src && failed !== src) {
-    return (
-      <img
-        src={brandImageAt(src, large ? 180 : 32)}
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(src)}
-        alt=""
-        className={tile + " object-contain"}
-      />
-    )
-  }
 
   return (
     <span
       aria-hidden="true"
-      className={"grid shrink-0 place-items-center text-icon " + tile + (large ? " bg-accent-solid/15" : "")}
+      className={"grid shrink-0 overflow-hidden " + (large ? "size-10 rounded-[11px]" : "size-4 rounded-sm")}
     >
-      <LayoutGridIcon size={large ? 22 : 15} />
+      <AppArtwork
+        id={slug}
+        name={registered?.name ?? appName(app)}
+        src={manifestIcon ?? brand?.icon ?? brand?.logo}
+        size={large ? 180 : 32}
+      />
     </span>
   )
 }

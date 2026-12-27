@@ -28,6 +28,21 @@ export const FlowSchedule = Schema.Literals([
 ])
 
 /**
+ * Each schedule in the owner's words.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const flowSchedules: ReadonlyArray<{ readonly id: typeof FlowSchedule.Type; readonly name: string }> = [
+  { id: "manual", name: "When I run it" },
+  { id: "hourly", name: "Every hour" },
+  { id: "daily", name: "Every day" },
+  { id: "webhook.received", name: "When a webhook arrives" },
+  { id: "storage.upload.completed", name: "When the app finishes an upload" },
+  { id: "sync.updated", name: "When the app finishes a sync" }
+]
+
+/**
  * What the dialog's inputs hold. `app` is the app of the first step, and every step must belong to it.
  * @stability unstable
  * @category schemas
@@ -38,8 +53,7 @@ export const FlowFormValues = Schema.Struct({
   app: Schema.String,
   receipts: Schema.Array(Schema.String),
   schedule: FlowSchedule,
-  onFailure: SaveFlow.fields.onFailure,
-  background: Schema.Boolean
+  onFailure: SaveFlow.fields.onFailure
 })
 
 /**
@@ -78,16 +92,14 @@ export const flowForm = (id: string) =>
       return new Set(receipts).size === receipts.length || "Each call can be one step only."
     })),
     schedule: FlowSchedule,
-    onFailure: SaveFlow.fields.onFailure,
-    background: Schema.Boolean.check(
-      Schema.makeFilter((allowed) => allowed || "Allow these calls to run in the background to save the request.")
-    )
+    onFailure: SaveFlow.fields.onFailure
   }).pipe(
     Schema.decodeTo(SaveFlow, {
       decode: SchemaGetter.transform((values) => ({
         id,
         name: values.name.trim(),
         receipts: values.receipts,
+        // Saving is the owner's consent: the dialog says the calls run in the background.
         background: true as const,
         onFailure: values.onFailure,
         trigger: values.schedule === "manual" || values.schedule === "hourly" || values.schedule === "daily"
@@ -109,8 +121,7 @@ export const flowForm = (id: string) =>
           : flow.trigger.kind === "interval" && flow.trigger.everyMs === triggers.hourly.everyMs
           ? "hourly" as const
           : "daily" as const,
-        onFailure: flow.onFailure,
-        background: flow.background
+        onFailure: flow.onFailure
       }))
     })
   )

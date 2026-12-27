@@ -36,7 +36,7 @@ import {
   runTool,
   scheduleSync
 } from "../actions/tools.ts"
-import type { Account, Execution } from "../world/connections.ts"
+import { type Account, type Execution, targetLabelOf } from "../world/connections.ts"
 import { builtIn, operations as catalogue } from "../world/operations.ts"
 import { verifyPublisher } from "../world/publisher.ts"
 import type { World } from "../world/World.ts"
@@ -232,7 +232,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
       const query = new URLSearchParams({
         preview: next.cast.scenario,
         oauth: "connected",
-        imported: newest(next).id
+        account: newest(next).id
       })
 
       return { url: location.origin + "/accounts?" + query }
@@ -298,15 +298,15 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         if (payload.kind !== "server" || !account.origin) return yield* new Invalid({ field: "kind" })
         return { targets: [{ kind: payload.kind, id: account.origin, label: account.origin }], next: null }
       }
-      const label = account.provider === "github" ? "alex/" : account.label + " "
+      if (payload.kind === "account") {
+        return { targets: [{ kind: payload.kind, id: "me", label: account.subject }], next: null }
+      }
 
       return {
         targets: Array.from({ length: 3 }, (_, index) => ({
           kind: payload.kind,
-          id: payload.kind === "account" && index === 0 ? "me" : String(12_345_678 + index),
-          label: payload.kind === "account" && index === 0
-            ? account.subject
-            : label + ["notes", "site", "tools"][index],
+          id: String(12_345_678 + index),
+          label: targetLabelOf(account, payload.kind, index),
           // With the per-file Drive scope, only the file the app opened may be changed; the others stay read-only.
           ...account.provider === "google" && payload.kind === "file" && {
             allowedOperations: index === 0
@@ -353,7 +353,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
         ...payload.revision === undefined ? {} : { revision: payload.revision },
         ...payload.setup ? { setup: payload.setup } : {}
       })
-      const { provider: _provider, operations: _operations, ...binding } = yield* written(
+      const { provider: _provider, operations: _operations, targetLabel: _label, ...binding } = yield* written(
         next.connections.bindings.find((item) => item.app === payload.app && item.slot === payload.slot && item.active)
       )
 
@@ -361,7 +361,7 @@ export const integrationsGroup = HttpApiBuilder.group(EnvoyosApi, "integrations"
     }),
     revoke: Effect.fnUntraced(function*({ params, payload }) {
       const next = yield* Store.act(removeBinding, params.id, payload.revision, payload.operation ?? null)
-      const { provider: _provider, operations: _operations, ...binding } = yield* written(
+      const { provider: _provider, operations: _operations, targetLabel: _label, ...binding } = yield* written(
         next.connections.bindings.find((item) => item.id === params.id)
       )
 

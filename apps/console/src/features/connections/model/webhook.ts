@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { appName } from "@envoyos/react-host/AppLabel"
 import { Schema } from "effect"
 
 /**
@@ -22,7 +23,8 @@ export const Webhook = Schema.Struct({
   enabled: Schema.Boolean,
   version: Schema.Int,
   rejected: Schema.optionalKey(Schema.Int),
-  lastFailure: Schema.optionalKey(Schema.NullOr(Schema.String))
+  lastFailure: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  lastRejected: Schema.optionalKey(Schema.NullOr(Schema.Number))
 })
 
 /**
@@ -32,6 +34,44 @@ export const Webhook = Schema.Struct({
  * @since 0.0.1
  */
 export type Webhook = typeof Webhook.Type
+
+const day = 86_400_000
+
+/**
+ * Whether the webhook refused a call in the last day. The server keeps the last refusal forever, so an old one says
+ * nothing about today.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const refusedLately = (webhook: Webhook, now: number) =>
+  webhook.lastRejected != null && now - webhook.lastRejected < day
+
+/**
+ * Why the webhook last refused a call, and what to do about it.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const refusalReason = (webhook: Webhook) =>
+  webhook.lastFailure === "SignatureOrTime"
+    ? "The signature didn’t match. Check that both sides use the same signing key."
+    : webhook.lastFailure === "InvalidKey"
+    ? "The signing key can’t be read. Replace it on both sides."
+    : "Check that the other side sends the events this webhook expects."
+
+/**
+ * One webhook with the columns its list shows. `account` names the account an incoming one listens to.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const webhookRow = (webhook: Webhook, account: string, now: number) => ({
+  ...webhook,
+  status: !webhook.enabled ? "Off" : refusedLately(webhook, now) ? "Having trouble" : "On",
+  direction: webhook.destination ? "Sends" : "Receives",
+  party: webhook.app ? appName(webhook.app) : account
+})
 
 /**
  * One incoming or outgoing delivery, newest first in a history.

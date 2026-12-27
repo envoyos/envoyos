@@ -5,7 +5,13 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { type Authorize, consentOrigins, type PostHog, type TokenConnection } from "@envoyos/protocol/Integrations"
+import {
+  type Authorize,
+  consentOrigins,
+  type PostHog,
+  type Rename,
+  type TokenConnection
+} from "@envoyos/protocol/Integrations"
 import type { ImportApi } from "@envoyos/protocol/OpenApi"
 import type { ApiSignIn, Discovery } from "@envoyos/protocol/OpenApiOAuth"
 import { Effect } from "effect"
@@ -58,7 +64,7 @@ export const oauthConsent = EnvoyosApiClient.runtime.fn<typeof Authorize.Type>()
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Save an account that signs in with a personal API key.
+ * Save an account that signs in with a personal API key. Succeeds with the account's ID.
  * @stability unstable
  * @category writes
  * @since 0.0.1
@@ -69,13 +75,13 @@ export const saveToken = EnvoyosApiClient.runtime.fn<typeof TokenConnection.Type
 
     return yield* client.integrations.token({ payload }).pipe(
       endpointWrite(queryKeys.connections.list),
-      Effect.asVoid
+      Effect.map(({ id }): string => id)
     )
   })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Save a PostHog account for its regional or private origin.
+ * Save a PostHog account for its regional or private origin. Succeeds with the account's ID.
  * @stability unstable
  * @category writes
  * @since 0.0.1
@@ -86,13 +92,13 @@ export const connectPosthog = EnvoyosApiClient.runtime.fn<typeof PostHog.Type>()
 
     return yield* client.integrations.posthog({ payload }).pipe(
       endpointWrite(queryKeys.connections.list),
-      Effect.asVoid
+      Effect.map(({ id }): string => id)
     )
   })
 ).pipe(Atom.setIdleTTL(0))
 
 /**
- * Connect the EnvoyOS workspace as an account.
+ * Connect the EnvoyOS workspace as an account. Succeeds with the account's ID.
  * @stability unstable
  * @category writes
  * @since 0.0.1
@@ -101,9 +107,31 @@ export const connectWorkspace = EnvoyosApiClient.runtime.fn<void>()(
   Effect.fnUntraced(function*() {
     const client = yield* EnvoyosApiClient
 
-    return yield* client.integrations.workspace().pipe(endpointWrite(queryKeys.connections.list), Effect.asVoid)
+    return yield* client.integrations.workspace().pipe(
+      endpointWrite(queryKeys.connections.list),
+      Effect.map(({ id }): string => id)
+    )
   })
 ).pipe(Atom.setIdleTTL(0))
+
+/**
+ * Rename one account. Its description stays as it is.
+ * @stability unstable
+ * @category writes
+ * @since 0.0.1
+ */
+export const renameAccount = Atom.family((id: string) =>
+  EnvoyosApiClient.runtime.fn<typeof Rename.Type>()(
+    Effect.fnUntraced(function*(payload) {
+      const client = yield* EnvoyosApiClient
+
+      return yield* client.integrations.label({ params: { id }, payload }).pipe(
+        endpointWrite(queryKeys.connections.changed(id)),
+        Effect.asVoid
+      )
+    })
+  ).pipe(Atom.setIdleTTL(0))
+)
 
 /**
  * Check one account's access without sending anything to the provider's users.

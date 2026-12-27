@@ -58,7 +58,7 @@ export const failureMessages = {
   Unauthorized: "Your session ended. Sign in again to continue.",
   Forbidden: "Access is turned off for this action. Check the app’s grants and kill switches.",
   FreshSignInRequired: "Nothing changed. This needs you to confirm it’s you. Try again when you’re ready.",
-  Reauthorize: "This account needs to be reconnected. Reconnect it from Connected accounts, then try again.",
+  Reauthorize: "This account needs to be reconnected. Reconnect it on the Accounts page, then try again.",
   Missing: "This item no longer exists, or you can’t see it. Go back to the list and reload it.",
   Conflict: "This changed since you opened it. Reload to see the latest version, then try again.",
   UploadRejected: "The upload didn’t complete. Check the file and upload it again.",

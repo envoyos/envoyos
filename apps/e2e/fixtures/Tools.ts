@@ -8,11 +8,12 @@ import { randomUUID } from "node:crypto"
 
 /** @internal */
 export async function toolsJourney(page: Page, origin: string, preview: boolean) {
+  const app = preview ? "Analytics" : "Alpha"
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(origin + (preview ? "/integrations?preview=household" : "/integrations"))
-  await page.getByRole("button", { name: "Import OpenAPI" }).click()
+  await page.getByRole("button", { name: "Add an API" }).click()
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
+  await dialog.getByLabel("Or paste it here").fill(JSON.stringify({
     openapi: "3.1.0",
     info: { title: "Library", version: "1" },
     servers: [{ url: "https://library.example.com/v1" }],
@@ -40,59 +41,44 @@ export async function toolsJourney(page: Page, origin: string, preview: boolean)
       }
     }
   }))
-  await dialog.getByLabel("Server URL").fill("http://localhost")
-  await dialog.getByRole("button", { name: "Review operations" }).click()
+  await dialog.getByRole("button", { name: "More options" }).click()
+  await dialog.getByLabel("Server address").fill("http://localhost")
+  await dialog.getByRole("button", { name: "Continue" }).click()
   await expect(dialog.getByRole("alert")).toContainText("public HTTPS")
-  await dialog.getByLabel("Server URL").fill("")
-  await dialog.getByRole("button", { name: "Review operations" }).click()
-  await dialog.getByRole("button", { name: "Reads only" }).click()
-  await expect(dialog).toContainText("1 of 2 selected")
-  await dialog.getByRole("button", { name: "Select all" }).click()
-  await dialog.getByLabel(/API key for X-Library-Key/).fill(randomUUID())
-  await dialog.getByRole("button", { name: "Import tools" }).click()
-  await dialog.getByRole("button", { name: "Grant app access" }).click()
-  await dialog.getByRole("combobox", { name: "Application" }).click()
-  if (preview) await page.getByRole("option").first().click()
-  else await page.getByRole("option", { name: /alpha/i }).first().click()
-  await dialog.getByLabel("Slot").fill("books")
-  await dialog.getByRole("button", { name: "Discover", exact: true }).click()
-  await dialog.getByRole("combobox", { name: "Target", exact: true }).click()
-  await page.getByRole("option", { name: "https://library.example.com" }).click()
-  await dialog.getByRole("checkbox", { name: /Search books/ }).click()
-  await dialog.getByRole("checkbox", { name: /Add a book/ }).click()
-  await dialog.getByRole("button", { name: "Save access" }).click()
+  await dialog.getByLabel("Server address").fill("")
+  await dialog.getByRole("button", { name: "Continue" }).click()
+  await expect(dialog).toContainText("1 of 2")
+  await dialog.getByRole("button", { name: "All", exact: true }).click()
+  await expect(dialog).toContainText("2 of 2")
+  await dialog.getByLabel("Key", { exact: true }).fill(randomUUID())
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click()
+  await dialog.getByRole("switch", { name: app }).click()
+  const level = dialog.getByRole("radiogroup", { name: "What " + app + " can do" })
+  await level.getByRole("radio", { name: "Read and change" }).click()
+  await expect(level.getByRole("radio", { name: "Read and change" })).toBeChecked()
+  await dialog.getByRole("button", { name: "Done", exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.getByRole("combobox", { name: "Run a connected tool" }).click()
-  await page.getByRole("option", { name: /books/ }).click()
-  await page.getByText("Preview request", { exact: true }).click()
-  await page.getByRole("combobox", { name: "Operation", exact: true }).click()
-  await page.getByRole("option", { name: /search.?books/i }).click()
-  const check = page.getByRole("button", { name: "Check request" })
-  await check.click()
-  await expect(page.getByRole("alert").filter({ hasText: /fields|invalid|input|permissions|request/i }).first())
+  await page.getByRole("button", { name: "Search books" }).click()
+  await dialog.getByRole("button", { name: "Check", exact: true }).click()
+  await expect(dialog.getByRole("alert").filter({ hasText: /fields|invalid|input|permissions|request/i }).first())
     .toBeVisible()
-  await page.getByLabel("Query", { exact: true }).fill("ocean")
-  await check.click()
-  await page.getByRole("button", { name: "Run tool", exact: true }).click()
-  await expect(page.locator("pre").filter({ hasText: "\"completed\"" })).toBeVisible()
-  await page.getByRole("combobox", { name: "Operation", exact: true }).click()
-  await page.getByRole("option", { name: /add.?book/i }).click()
-  await page.getByLabel("Example input (JSON)").fill(JSON.stringify({ body: { title: "Ocean" } }))
-  await check.click()
-  await page.getByRole("button", { name: "Request approval" }).click()
-  await expect(page.locator("pre").filter({ hasText: "\"pending\"" })).toBeVisible()
-  await page.getByText("Open history and approvals").click()
-  // The old screen stays mounted until the history route loads, and it also shows "addBook". Rows exist only in the
-  // history, so this waits for the new screen.
-  const pending = page.getByRole("row").filter({ hasText: "Pending" }).filter({ hasText: /add.?book/i })
-  await pending.getByRole("link", { name: /add.?book/i }).click()
-  await page.getByRole("button", { name: "Inspect request" }).click()
-  await expect(page.locator("pre").filter({ hasText: "Ocean" })).toBeVisible()
+  await dialog.getByLabel("Query", { exact: true }).fill("ocean")
+  await dialog.getByRole("button", { name: "Check", exact: true }).click()
+  await expect(dialog).toContainText("This is allowed")
+  await dialog.getByRole("button", { name: "Run", exact: true }).click()
+  await expect(dialog).toContainText("Done.")
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Add a book" }).click()
+  await dialog.getByLabel("Input as JSON").fill(JSON.stringify({ body: { title: "Ocean" } }))
+  await dialog.getByRole("button", { name: "Ask to run" }).click()
+  await expect(dialog).toContainText("Waiting for your OK.")
+  await dialog.getByRole("link", { name: "Review it" }).click()
+  await expect(page.getByText("Ocean")).toBeVisible()
   await page.getByRole("button", { name: "Approve", exact: true }).click()
-  await page.getByRole("button", { name: "Run approved request" }).click()
-  await expect(page.getByRole("button", { name: "Run approved request" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Run it" }).click()
+  await expect(page.getByRole("button", { name: "Run it" })).toHaveCount(0)
 }
 
 /** @internal */
@@ -122,9 +108,9 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(origin + (preview ? "/integrations?preview=household" : "/integrations"))
-  await page.getByRole("button", { name: "Import OpenAPI" }).click()
+  await page.getByRole("button", { name: "Add an API" }).click()
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
+  await dialog.getByLabel("Or paste it here").fill(JSON.stringify({
     openapi: "3.1.0",
     info: { title: "Reading", version: "1" },
     servers: [{ url: host }],
@@ -145,26 +131,26 @@ export async function apiOAuthJourney(page: Page, origin: string, preview: boole
     security: [{ books: ["books.read"] }],
     paths: { "/books": { get: { operationId: "listBooks" } } }
   }))
-  await dialog.getByRole("button", { name: "Review operations" }).click()
-  await dialog.getByRole("button", { name: "Reads only" }).click()
-  await dialog.getByRole("button", { name: "Set up OAuth" }).click()
-  await dialog.getByRole("button", { name: "Check OAuth settings" }).click()
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click()
+  // The first step reviews what apps can use, the second checks how the API signs people in.
+  await expect(dialog).toContainText("1 of 1")
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(dialog).toContainText("how this API signs people in")
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click()
   await expect(dialog.getByRole("checkbox", { name: /books.read/ })).toBeDisabled()
   await dialog.getByRole("checkbox", { name: "offline_access" }).click()
-  await expect(dialog.getByRole("combobox", { name: "OAuth client" })).toContainText("metadata")
   const firstSignIn = preview ? undefined : nextSignIn()
-  await dialog.getByRole("button", { name: "Continue to sign in" }).click()
+  await dialog.getByRole("button", { name: "Continue to Reading" }).click()
   if (firstSignIn) await expectSignIn(await firstSignIn)
-  await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
-  if (preview) {
-    await page.getByRole("button", { name: "Grant app access" }).click()
-    await expect(dialog.getByRole("combobox", { name: "Account", exact: true })).toContainText("Reading")
-    return
-  }
-  await page.getByRole("link", { name: "Reading", exact: true }).click()
+  // Signing in comes back to the step that asks which apps may use the account.
+  await expect(dialog.getByRole("heading", { name: "Which apps can use Reading?" })).toBeVisible()
+  if (preview) return
+
+  await dialog.getByRole("button", { name: "Done", exact: true }).click()
+  await page.getByRole("button", { name: "Actions for Reading" }).click()
   const secondSignIn = nextSignIn()
-  await page.getByRole("button", { name: "Reconnect account" }).click()
+  await page.getByRole("menuitem", { name: "Reconnect" }).click()
   await expectSignIn(await secondSignIn)
-  await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
+  await expect(dialog.getByRole("heading", { name: "Which apps can use Reading?" })).toBeVisible()
   expect(signIns).toBe(2)
 }

@@ -45,7 +45,7 @@ function Property<Row>({ row, column }: { row: Row; column: Column<Row> }) {
   if (value === "—") return <span>—</span>
 
   return (
-    <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate" title={value}>
+    <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate align-middle" title={value}>
       <FilterValue field={column} value={value} />
     </span>
   )

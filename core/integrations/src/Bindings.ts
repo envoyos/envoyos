@@ -200,7 +200,8 @@ export const list = Effect.fn("Bindings.list")(
       bindings,
       connections,
       suspended: vault.suspended,
-      appAuthorized: targets.appAuthorized
+      appAuthorized: targets.appAuthorized,
+      targetLabel: targets.label
     }).from(bindings).innerJoin(
       connections,
       eq(bindings.connection, connections.id)
@@ -226,7 +227,7 @@ export const list = Effect.fn("Bindings.list")(
       and(eq(grants.principal, principal.owner), eq(grants.active, true))
     )
 
-    return rows.flatMap(({ bindings: row, connections: account, suspended, appAuthorized, current }) => {
+    return rows.flatMap(({ bindings: row, connections: account, suspended, appAuthorized, targetLabel, current }) => {
       const names = permissions.filter((grant) =>
         grant.binding === row.id && appAuthorized !== null &&
         available(account, row.kind, grant.operation, appAuthorized)
@@ -242,6 +243,7 @@ export const list = Effect.fn("Bindings.list")(
         ...row,
         active,
         provider: account.provider,
+        targetLabel,
         operations: active ? names : [],
         ...(!app && account.provider === "google" && {
           allowedOperations: appAuthorized === null ? [] : allowedOperations(account, row.kind, appAuthorized)

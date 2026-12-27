@@ -54,7 +54,7 @@ export const webhookDeliveriesAtom = Atom.family((id: string) =>
 )
 
 /**
- * Register an incoming relay for an account or an outgoing subscription for an app.
+ * Register an incoming relay for an account or an outgoing subscription for an app, and resolve with its id.
  * @stability unstable
  * @category writes
  * @since 0.0.1
@@ -63,7 +63,10 @@ export const addWebhook = EnvoyosApiClient.runtime.fn<typeof WebhookRegistration
   Effect.fnUntraced(function*(payload) {
     const client = yield* EnvoyosApiClient
 
-    return yield* client.webhooks.create({ payload }).pipe(endpointWrite(queryKeys.webhooks.list), Effect.asVoid)
+    return yield* client.webhooks.create({ payload }).pipe(
+      endpointWrite(queryKeys.webhooks.list),
+      Effect.map(({ id }) => id)
+    )
   })
 ).pipe(Atom.setIdleTTL(0))
 

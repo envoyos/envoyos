@@ -3,12 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppIdentities, appName } from "@envoyos/react-host/AppLabel"
 import { Exit } from "effect"
+import { use } from "react"
 
 import { Confirm } from "../../../components/Confirm.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage } from "../../../lib/failureMessage.ts"
 import { revokeBinding } from "../atoms/bindings.ts"
 import type { Binding } from "../model/binding.ts"
 import { bindingActions } from "../model/bindingActions.ts"
@@ -23,6 +24,7 @@ export function RevokeBinding({ binding, close }: { binding: Binding; close: () 
   const { notify } = useScreen()
   const revoke = useWrite(revokeBinding(binding.id))
 
+  const app = use(AppIdentities).get(binding.app)?.name ?? appName(binding.app)
   const { label, receipt, danger } = bindingActions.revoke
 
   return (
@@ -31,9 +33,7 @@ export function RevokeBinding({ binding, close }: { binding: Binding; close: () 
       action={label}
       danger={danger}
       pending={revoke.pending}
-      failure={revoke.result._tag === "Failure"
-        ? failureMessage(revoke.result) ?? "Couldn’t remove this access. Refresh and try again."
-        : undefined}
+      failure={revoke.message()}
       onCancel={close}
       onConfirm={() =>
         void revoke.submit({ revision: binding.revision }).then((exit) => {
@@ -43,11 +43,7 @@ export function RevokeBinding({ binding, close }: { binding: Binding; close: () 
           close()
         })}
     >
-      <p>{binding.slot}</p>
-      <p>
-        Agents using this access will pause at their next automatic run. Review and save each affected agent to resume
-        it.
-      </p>
+      <p>{app} stops using this account right away. Agents that need it pause until you review them.</p>
     </Confirm>
   )
 }

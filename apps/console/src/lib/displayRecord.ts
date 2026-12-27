@@ -83,7 +83,7 @@ export function state(row: DisplayRecord) {
   if (row.confirmed === false) return row.guest ? "Awaiting approval" : "Pending"
   if (row.state === "disconnected") return "Disconnected"
   if (row.state === "reauthorize") return "Needs reconnecting"
-  if (row.state === "active" && row.health === "degraded") return "Degraded"
+  if (row.state === "active" && row.health === "degraded") return "Having trouble"
   if (row.online === false) return "Offline"
 
   return String(

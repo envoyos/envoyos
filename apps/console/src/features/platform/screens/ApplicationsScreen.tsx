@@ -65,8 +65,8 @@ function Applications({ rows }: { rows: ReadonlyArray<ApplicationRow> }) {
               )
             }}
             rows={rows.map((row) => listedApplication(row, host, last))}
-            toolbar={host && (
-              <Button onClick={() => setAdding(true)}>
+            action={host && (
+              <Button size="sm" onClick={() => setAdding(true)}>
                 <PlusIcon /> Add app
               </Button>
             )}

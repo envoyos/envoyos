@@ -65,12 +65,8 @@ export function AgentsScreen() {
 
           return (
             <Collection
-              toolbar={
-                <>
-                  <PauseAgents paused={paused} />
-                  {add}
-                </>
-              }
+              toolbar={<PauseAgents paused={paused} />}
+              action={add}
               listing={{
                 ...agentList,
                 name: (row) => humanize(row.name),

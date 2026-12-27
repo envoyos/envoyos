@@ -6,14 +6,23 @@
 import { CommaList } from "@envoyos/protocol/CommaList"
 import { RedactedSigningKey, SigningKey, WebhookRegistration } from "@envoyos/protocol/Webhooks"
 import { Option, Redacted, Schema, SchemaGetter } from "effect"
+import { Base64 } from "effect/encoding"
 
 const readKey = Schema.decodeUnknownOption(SigningKey)
 
 const key = Schema.String.check(
   Schema.makeFilter((text) =>
-    Option.isSome(readKey(text.trim())) || "Use a whsec_ key containing 32 base64-encoded bytes."
+    Option.isSome(readKey(text.trim())) || "Enter a key that starts with whsec_, or create one."
   )
 )
+
+/**
+ * A new random signing key, for a webhook whose other side has none yet.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const newSigningKey = () => "whsec_" + Base64.encode(crypto.getRandomValues(new Uint8Array(32)))
 
 const eventName = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/
 
@@ -52,13 +61,13 @@ export const WebhookForm = Schema.Struct({
     Schema.makeFilter((text) => /^[^\r\n]{1,80}$/.test(text.trim()) || "Enter a name of up to 80 characters.")
   ),
   direction: WebhookFormValues.fields.direction,
-  scope: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose where events come from or go.")),
+  scope: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose one.")),
   destination: Schema.String,
   events: Schema.String.check(Schema.makeFilter((text) => {
     const names = Schema.decodeSync(CommaList)(text)
 
     return names.length > 0 && names.length <= 100 && names.every((name) => eventName.test(name)) ||
-      "Separate event names with commas, such as issue.created, issue.updated."
+      "Separate event names with commas, such as push, issues."
   })),
   key
 }).check(

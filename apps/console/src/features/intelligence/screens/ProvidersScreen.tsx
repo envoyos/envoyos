@@ -45,7 +45,7 @@ export function ProvidersScreen() {
 
         return (
           <Collection
-            toolbar={<AddProvider taken={connections.map(({ name }) => name)} />}
+            action={<AddProvider taken={connections.map(({ name }) => name)} />}
             listing={{
               ...providerList,
               actions: (row) => {

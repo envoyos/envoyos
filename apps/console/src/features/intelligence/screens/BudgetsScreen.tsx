@@ -84,7 +84,7 @@ export function BudgetsScreen() {
                 </p>
               )}
               <Collection
-                toolbar={add}
+                action={add}
                 listing={{
                   ...budgetList,
                   actions: (row) => {

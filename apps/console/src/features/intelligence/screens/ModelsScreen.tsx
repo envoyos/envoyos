@@ -78,7 +78,7 @@ export function ModelsScreen() {
             </PageColumn>
             {rows.length > 0 && (
               <Collection
-                toolbar={<ModelSetup />}
+                action={<ModelSetup />}
                 listing={{ ...profileList, actions: (row) => <ModelSetup profile={byName.get(row.name)} /> }}
                 rows={rows}
               />

@@ -11,7 +11,7 @@ import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
-import type { ToolOperation } from "../model/toolOperation.ts"
+import { type ToolOperation, toolTitle } from "../model/toolOperation.ts"
 
 /**
  * Every operation the connected providers offer.
@@ -25,7 +25,8 @@ export const operationsAtom = Atom.mapResult(
     reactivityKeys: queryKeys.tools.list,
     timeToLive: "5 minutes"
   }),
-  (operations): ReadonlyArray<ToolOperation> => operations
+  (operations): ReadonlyArray<ToolOperation> =>
+    operations.map((operation) => ({ ...operation, description: toolTitle(operation.description) }))
 )
 
 /**
@@ -111,12 +112,13 @@ export const previewOperation = Atom.family((binding: string) =>
 )
 
 /**
- * The outcome of one call: its receipt state and the data the operation projects.
+ * The outcome of one call: its receipt and the data the operation projects.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface ToolCall {
+  readonly id: string
   readonly state: string
   readonly data: unknown
 }
@@ -139,7 +141,7 @@ export const runTool = Atom.family((binding: string) =>
         // A write waits for approval, so it joins the approval queue.
         endpointWrite([...queryKeys.executions.list, ...queryKeys.approvals.list])
       )
-      const result: ToolCall = { state: receipt.state, data }
+      const result: ToolCall = { id: receipt.id, state: receipt.state, data }
 
       return result
     })

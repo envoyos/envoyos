@@ -37,6 +37,14 @@ export interface AccessSlice {
 const minute = 60_000
 const day = 86_400_000
 
+// Where the owner is signed in, and how long ago they last used each one.
+const browsers = [
+  ["Chrome on Mac", 0],
+  ["Safari on iPhone", 40 * minute],
+  ["Safari on iPad", 3 * day],
+  [null, 19 * day]
+] as const
+
 const deviceKinds = [
   ["MacBook", "terminal", ["inspect"]],
   ["Phone", "browser", ["notifications.receive"]],
@@ -116,17 +124,14 @@ export const access = (cast: Cast, now: number): AccessSlice => {
   const { guests } = cast.access
 
   return {
-    sessions: cast.platform.setupComplete
-      ? [
-        { id: previewId("session", 0), kind: "owner", verified: now - minute, expires: now + day },
-        ...guests.slice(0, 2).map((_, index) => ({
-          id: previewId("session", index + 1),
-          kind: "guest" as const,
-          verified: now - (index + 2) * 3_600_000,
-          expires: now + 6 * day
-        }))
-      ]
-      : [],
+    sessions: browsers.slice(0, cast.access.devices ? browsers.length : 1).map(([browser, idle], index) => ({
+      id: previewId("session", index),
+      browser,
+      current: index === 0,
+      verified: now - idle - (index ? 2 * day : minute),
+      lastUse: now - idle,
+      expires: now - idle + 90 * day
+    })),
     devices: Array.from({ length: cast.access.devices }, (_, index) => {
       const [name, kind, actions] = deviceKinds[index % deviceKinds.length]
 
@@ -224,7 +229,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
       // Each share was created once; the remaining slots record sign-ins.
       const share = (index - 1) / 3
       if (index % 3 !== 1 || share >= cast.access.shares) {
-        return { ...base, action: index % 3 === 0 ? "device.approve" : "session.create" }
+        return { ...base, action: index % 3 === 0 ? "device.approve" : "login" }
       }
 
       return {
@@ -235,6 +240,7 @@ export const access = (cast: Cast, now: number): AccessSlice => {
         audience: "link" as const,
         resource: "document" as const,
         resourceId: previewId("resource", 100_000),
+        resourceName: shareKinds[share % shareKinds.length].name,
         actions: ["preview" as const, "comment" as const],
         grantExpires: now + day
       }

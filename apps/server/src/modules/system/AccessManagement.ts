@@ -15,6 +15,7 @@ import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { families } from "@envoyos/identity/Schema"
+import { endSession } from "@envoyos/identity/SessionActivity"
 import { invite as emailInvite } from "@envoyos/notifications/Invitations"
 import {
   Conflict,
@@ -31,7 +32,7 @@ import type { OwnerId } from "@envoyos/sdk/Identifiers"
 import { shareUploads } from "@envoyos/sharing/Schema"
 import { createShare } from "@envoyos/sharing/shares/Issue"
 import type { Transact } from "@envoyos/sharing/shares/Resolution"
-import { and, eq, isNotNull } from "drizzle-orm"
+import { eq, isNotNull } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect } from "effect"
 import type { HttpClient, HttpServerRequest } from "effect/http"
@@ -130,18 +131,7 @@ export const accessManagementRoutes = (config: ServerConfig) => {
               yield* audit("passkey-remove", id)
             })
           ).pipe(Effect.as(done), declared),
-        endSession: ({ payload }) =>
-          owned((id) =>
-            Effect.gen(function*() {
-              const tx = yield* CurrentTransaction
-              const [ended] = yield* tx.delete(families).where(
-                and(eq(families.id, payload.id), eq(families.subject, id))
-              ).returning({ id: families.id })
-              if (!ended) return yield* new Missing()
-
-              yield* audit("terminate", payload.id)
-            })
-          ).pipe(Effect.as(done), declared),
+        endSession: ({ payload }) => owned((id) => endSession(id, payload.id)).pipe(Effect.as(done), declared),
         rotateDevice: ({ payload }) => transact(apps, rotateDevice(payload)).pipe(declared),
         rotateCredentials: Effect.fnUntraced(
           function*() {

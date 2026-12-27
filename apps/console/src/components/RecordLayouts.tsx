@@ -183,7 +183,9 @@ export function RecordLayouts<Row extends DisplayRecord>(
                       </TableCell>
                       {properties.map((column) => (
                         <TableCell label={column.label} className="text-fg-muted" key={column.id}>
-                          <Property row={row} column={column} />
+                          <div className="flex min-w-0 items-center">
+                            <Property row={row} column={column} />
+                          </div>
                         </TableCell>
                       ))}
                       {actions && (

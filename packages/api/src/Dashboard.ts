@@ -23,13 +23,13 @@ import { operationErrors, Uuid } from "./Contract.ts"
 import { HomeOrigin, OwnerSession } from "./Security.ts"
 
 /**
- * An owner change to a share or guest access, checked against the current revision where it narrows access.
+ * An owner change to a session, device, share or guest access, checked against the current revision where it narrows access.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const AccessChange = Schema.Union([
-  Schema.Struct({ action: Schema.Literals(["reset", "cancel", "revoke", "unpublish"]) }),
+  Schema.Struct({ action: Schema.Literals(["reset", "cancel", "revoke", "signOut", "unpublish"]) }),
   Schema.Struct({ action: Schema.Literals(["confirm", "disable"]), guestId: GuestId }),
   Schema.Struct({ action: Schema.Literal("narrow"), revision: Schema.Int, actions: Schema.Array(capability) })
 ])

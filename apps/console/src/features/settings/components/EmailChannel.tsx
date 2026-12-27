@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { DestinationRegistration } from "@envoyos/protocol/Notifications"
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -14,12 +15,10 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
-import { MailIcon } from "@envoyos/ui/icons"
+import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
 import { OTPInput } from "@envoyos/ui/otp-input"
 import { useForm } from "@tanstack/react-form"
-import { useRouterState } from "@tanstack/react-router"
 import { Exit, Schema } from "effect"
 import type { AsyncResult } from "effect/reactivity"
 import { type ReactNode, useState } from "react"
@@ -46,7 +45,7 @@ const undelivered = (outcome: string) => outcome === "failed" || outcome === "re
 function Failure({ result, fallback }: { result: AsyncResult.AsyncResult<unknown, unknown>; fallback: string }) {
   if (result._tag !== "Failure" || result.waiting) return null
 
-  return <p role="alert">{failureMessage(result) ?? fallback}</p>
+  return <Alert announce tone="danger">{failureMessage(result) ?? fallback}</Alert>
 }
 
 function AddressStep({ sent, close }: { sent: (channel: Sent) => void; close: () => void }) {
@@ -83,13 +82,13 @@ function AddressStep({ sent, close }: { sent: (channel: Sent) => void; close: ()
       }}
     >
       <DialogHeader>
-        <DialogTitle>Add an email channel</DialogTitle>
+        <DialogTitle>Add an email address</DialogTitle>
         <DialogDescription>
-          We’ll send an 8-digit code to this address. Enter it here to start sending alerts and digests there.
+          You get a code there, to make sure it is yours.
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <div className="grid gap-3 text-sm">
+        <div className="grid grid-cols-1 gap-3 text-sm">
           <form.Field name="address">
             {(field) => (
               <Field invalid={!!fieldError(field.state.meta)}>
@@ -110,28 +109,26 @@ function AddressStep({ sent, close }: { sent: (channel: Sent) => void; close: ()
           <form.Field name="label">
             {(field) => (
               <Field invalid={!!fieldError(field.state.meta)}>
-                <FieldLabel>Label (optional)</FieldLabel>
+                <FieldLabel>Name (optional)</FieldLabel>
                 <Input
                   name={field.name}
                   autoComplete="off"
                   maxLength={80}
-                  placeholder="Personal email"
+                  placeholder="Work"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.currentTarget.value)}
                 />
-                <FieldDescription>Shown in channel lists. Leave it blank to show the address.</FieldDescription>
                 {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
               </Field>
             )}
           </form.Field>
           {refused && !register.pending && (
-            <p role="alert">
-              The channel was added, but the code couldn’t be sent. Check the email provider in Services, then send the
-              code again in a minute.
-            </p>
+            <Alert announce tone="danger">
+              Couldn’t send the code. Check the email service in Services, then try again in a minute.
+            </Alert>
           )}
-          <Failure result={register.result} fallback="Couldn’t add the channel. Check your connection and try again." />
+          <Failure result={register.result} fallback="Couldn’t add the address. Check your connection and try again." />
         </div>
       </DialogBody>
       <DialogFooter>
@@ -177,13 +174,13 @@ function CodeStep({ id, label, note, resend, close }: {
       }}
     >
       <DialogHeader>
-        <DialogTitle>Enter the verification code</DialogTitle>
+        <DialogTitle>Enter the code</DialogTitle>
         <DialogDescription className="wrap-anywhere">
-          Enter the 8-digit code sent to {label}. It expires 10 minutes after it was sent.
+          We sent it to {label}. It works for 10 minutes.
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <div className="grid gap-3 text-sm">
+        <div className="grid grid-cols-1 gap-3 text-sm">
           {note}
           <form.Field name="code">
             {(field) => {
@@ -193,8 +190,8 @@ function CodeStep({ id, label, note, resend, close }: {
                 : fieldError({ isTouched: true, errors: field.state.meta.errors })
 
               return (
-                <Field invalid={!!error}>
-                  <FieldLabel>Verification code</FieldLabel>
+                <Field className="min-w-0" invalid={!!error}>
+                  <FieldLabel>Code</FieldLabel>
                   <OTPInput
                     groups={[4, 4]}
                     value={field.state.value}
@@ -212,10 +209,10 @@ function CodeStep({ id, label, note, resend, close }: {
           </form.Field>
           {expired && !verify.pending
             ? (
-              <p role="alert">
-                This code expired or was tried too many times.{" "}
-                {resend ? "Send a new code." : "Add the address again to get a new code."}
-              </p>
+              <Alert announce tone="danger">
+                This code expired or was tried too often.{" "}
+                {resend ? "Send a new code." : "Add the address again to get a new one."}
+              </Alert>
             )
             : (
               <Failure
@@ -269,10 +266,14 @@ function EmailSteps({ close }: { close: () => void }) {
 
   const { id, registration, outcome, attempt } = current
   const note = undelivered(outcome)
-    ? <p role="alert">The code couldn’t be sent. Check the email provider in Services, then send a new code.</p>
+    ? (
+      <Alert announce tone="danger">
+        Couldn’t send the code. Check the email service in Services, then send a new one.
+      </Alert>
+    )
     : outcome === "accepted"
     ? undefined
-    : <p>The email provider didn’t confirm the send. If no code arrives, send a new one in a minute.</p>
+    : <Alert tone="warning">The email may be slow. If no code arrives in a minute, send a new one.</Alert>
 
   return (
     <CodeStep
@@ -288,30 +289,21 @@ function EmailSteps({ close }: { close: () => void }) {
 }
 
 /**
- * The Add email button and its dialog: the address, then the code sent to it. `?add=email` opens it on load.
- * @stability unstable
- * @category components
- * @since 0.0.1
+ * The dialog that adds an email address: the address first, then the code sent to it.
+ * @internal
  */
-export function AddEmailChannel() {
-  const requested = useRouterState({
-    select: (state) => new URLSearchParams(state.location.searchStr).get("add") === "email"
-  })
-  const [open, setOpen] = useState(requested)
-
+export function AddEmailChannel({ close }: { close: () => void }) {
   return (
-    <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        <MailIcon size={15} />Add email
-      </Button>
-      {open && (
-        <Dialog open onOpenChange={setOpen}>
-          <DialogContent>
-            <EmailSteps close={() => setOpen(false)} />
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <DialogContent className="sm:w-[440px]">
+        <EmailSteps close={close} />
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -330,7 +322,7 @@ export function VerifyChannel({ channel, close }: { channel: Channel; close: () 
         if (!open) close()
       }}
     >
-      <DialogContent>
+      <DialogContent className="sm:w-[440px]">
         <CodeStep id={channel.id} label={channel.label} close={close} />
       </DialogContent>
     </Dialog>

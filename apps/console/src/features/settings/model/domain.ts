@@ -29,19 +29,18 @@ export type WorkspaceAddress = {
 const services = { api: "API", console: "Console", share: "Sharing", mcp: "MCP" } as const
 
 /**
- * Name a workspace hostname by its first label. Home is the root domain or `home.`, so anything else is Home.
- *
- * ```ts
- * import { workspaceAddress } from "./features/settings/model/domain.ts"
- *
- * workspaceAddress("mcp.example.com") // { label: "MCP", host: "mcp.example.com" }
- * ```
+ * The hosts of the workspace itself, named by what they serve. The host reports app hosts in the same list, so those
+ * are left out.
  * @stability unstable
- * @category constructors
+ * @category getters
  * @since 0.0.1
  */
-export function workspaceAddress(host: string): WorkspaceAddress {
-  const first = host.split(".")[0] ?? ""
+export function workspaceAddresses(host: DomainHost): ReadonlyArray<WorkspaceAddress> {
+  const apps = new Set(host.managed.map((app) => new URL(app.origin).hostname))
 
-  return { label: Object.hasOwn(services, first) ? services[first as keyof typeof services] : "Home", host }
+  return (host.setup?.hosts ?? []).filter((name) => !apps.has(name)).map((name) => {
+    const first = name.split(".")[0] ?? ""
+
+    return { label: Object.hasOwn(services, first) ? services[first as keyof typeof services] : "Home", host: name }
+  })
 }

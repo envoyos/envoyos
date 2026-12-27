@@ -14,7 +14,7 @@ import type { Preference } from "./deliveryRuleForm.ts"
  * @since 0.0.1
  */
 export const ruleActions = {
-  clear: { label: "Restore defaults", receipt: "Delivery rule removed", danger: true, available: () => true }
+  clear: { label: "Remove", receipt: "Rule removed", danger: true, available: () => true }
 } satisfies Record<string, RecordAction<Preference>>
 
 /**
@@ -26,14 +26,14 @@ export const ruleActions = {
 export const channelActions = {
   verify: {
     label: "Enter code",
-    receipt: "Channel verified",
+    receipt: "Channel connected",
     danger: false,
     available: (channel) =>
       channel.verified === null && channel.disabled === null && (channel.kind === "email" || channel.kind === "sms")
   },
   disable: {
-    label: "Disable channel",
-    receipt: "Channel disabled",
+    label: "Turn off",
+    receipt: "Channel turned off",
     danger: true,
     available: (channel) => channel.disabled === null
   }

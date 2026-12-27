@@ -7,7 +7,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
 import { sessionsAtom } from "../../features/access/atoms/access.ts"
-import { AccessSkeleton } from "../../features/access/components/AccessSkeleton.tsx"
+import { SessionsSkeleton } from "../../features/access/components/AccessSkeleton.tsx"
 import { SessionsScreen } from "../../features/access/screens/SessionsScreen.tsx"
 import { preload } from "../../lib/preload.ts"
 
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_app/sessions")({
   staticData: { page: "sessions", detailPage: true },
   loaderDeps: ({ search }) => ({ before: String(Reflect.get(search, "before") ?? "") }),
   loader: ({ context, deps }) => preload(context.registry, sessionsAtom(deps.before)),
-  pendingComponent: AccessSkeleton,
+  pendingComponent: SessionsSkeleton,
   errorComponent: RouteFailure,
   component: SessionsScreen
 })

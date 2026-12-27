@@ -1,71 +1,101 @@
 /**
- * Pending states of the settings pages. Route `pendingComponent`s are not code-split, so this module draws boxes and
+ * Pending states of the settings screens. Route `pendingComponent`s are not code-split, so this module draws boxes and
  * imports no screen.
  * @stability unstable
  * @since 0.0.1
  */
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { useSearch } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
-import { PageColumn } from "../../../components/PageHeader.tsx"
+import { PageColumn, type PageKind } from "../../../components/PageHeader.tsx"
 
-function Rows({ count, height }: { count: number; height: number }) {
+function Rows({ count, title = true, control = 90 }: { count: number; title?: boolean; control?: number }) {
   return (
-    <div className="grid divide-y divide-hairline rounded-xl border border-hairline">
+    <SettingsList title={title && <SkeletonBox width={110} height={13} />}>
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="flex items-center gap-3 p-4">
-          <SkeletonBox width={36} height={36} radius={10} />
-          <div className="mr-auto grid gap-2">
-            <SkeletonBox width={120} height={13} />
-            <SkeletonBox width={88} height={11} />
-          </div>
-          <SkeletonBox width="30%" height={height} />
-        </div>
+        <SettingsRow
+          key={index}
+          icon={<SkeletonBox width={16} height={16} radius={5} />}
+          title={<SkeletonBox width={120} height={13} />}
+          hint={<SkeletonBox width={170} height={11} />}
+        >
+          <SkeletonBox width={control} height={28} radius={14} />
+        </SettingsRow>
       ))}
-    </div>
+    </SettingsList>
   )
 }
 
-function Page({ label, children }: { label: string; children: ReactNode }) {
+function Page({ label, kind = "form", children }: { label: string; kind?: PageKind; children: ReactNode }) {
   return (
-    <PageColumn kind="panels" role="status" aria-label={"Loading " + label} className="grid gap-5 pb-16">
+    <PageColumn kind={kind} role="status" aria-label={"Loading " + label} className="grid gap-6 pb-16">
       {children}
     </PageColumn>
   )
 }
 
 /**
- * The workspace settings page.
+ * The workspace's domain and its addresses.
+ * @internal
+ */
+export function DomainsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading domains" className="grid gap-6">
+      <Rows count={1} title={false} control={120} />
+      <Rows count={5} control={200} />
+    </div>
+  )
+}
+
+/**
+ * The provider and limit forms of the Services page.
+ * @internal
+ */
+export function ServiceSettingsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading service settings">
+      <Rows count={3} />
+    </div>
+  )
+}
+
+/**
+ * The notifications page.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function SettingsSkeleton() {
+export function NotificationsSkeleton() {
   return (
-    <Page label="settings">
-      <div className="grid items-start gap-6 @min-[860px]:grid-cols-[minmax(0,1fr)_17rem]">
-        <Rows count={4} height={28} />
-        <SkeletonBox width="100%" height={260} radius={12} />
-      </div>
+    <Page label="notifications">
+      <Rows count={4} />
+      <Rows count={3} control={28} />
+      <Rows count={1} />
     </Page>
   )
 }
 
 /**
- * The delivery rules list.
+ * The settings page the URL's `area` names.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function DeliveryRulesSkeleton() {
+export function SettingsSkeleton() {
+  const { area } = useSearch({ strict: false })
+
+  if (area === "delivery") return <NotificationsSkeleton />
+
   return (
-    <Page label="delivery rules">
-      <div className="flex items-center justify-between">
-        <SkeletonBox width={140} height={16} />
-        <SkeletonBox width={180} height={28} />
-      </div>
-      <SkeletonBox width="100%" height={132} radius={8} />
-      <SkeletonBox width="100%" height={132} radius={8} />
+    <Page label="settings">
+      {area === "domains" ? <DomainsSkeleton /> : (
+        <>
+          <Rows count={2} title={false} />
+          <Rows count={2} />
+        </>
+      )}
     </Page>
   )
 }
@@ -78,7 +108,7 @@ export function DeliveryRulesSkeleton() {
  */
 export function ServicesSkeleton() {
   return (
-    <Page label="services">
+    <Page label="services" kind="panels">
       <div className="flex items-center justify-between">
         <SkeletonBox width={140} height={16} />
         <SkeletonBox width={110} height={28} />
@@ -86,22 +116,6 @@ export function ServicesSkeleton() {
       <div className="grid gap-3 @min-[810px]:grid-cols-2">
         {Array.from({ length: 6 }, (_, index) => <SkeletonBox key={index} width="100%" height={92} radius={12} />)}
       </div>
-    </Page>
-  )
-}
-
-/**
- * The delivery channels page.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export function NotificationsSkeleton() {
-  return (
-    <Page label="notifications">
-      <SkeletonBox width={140} height={16} />
-      <Rows count={2} height={22} />
-      <SkeletonBox width="100%" height={120} radius={12} />
     </Page>
   )
 }
@@ -115,12 +129,8 @@ export function NotificationsSkeleton() {
 export function UpdatesSkeleton() {
   return (
     <Page label="updates">
-      <div className="flex items-center justify-between">
-        <SkeletonBox width={140} height={16} />
-        <SkeletonBox width={150} height={28} />
-      </div>
-      <SkeletonBox width="100%" height={180} radius={12} />
-      <Rows count={2} height={22} />
+      <Rows count={2} title={false} />
+      <Rows count={3} />
     </Page>
   )
 }

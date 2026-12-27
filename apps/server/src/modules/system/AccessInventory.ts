@@ -9,6 +9,7 @@ import { CurrentTransaction } from "@envoyos/database/Database"
 import { devices, guests, invitations } from "@envoyos/identity/access/Schema"
 import { CurrentActor, RequestContext } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
+import { currentSession } from "@envoyos/identity/SessionActivity"
 import type { Scope } from "@envoyos/sdk/Devices"
 import { Forbidden, Invalid } from "@envoyos/sdk/Errors"
 import { shares } from "@envoyos/sharing/Schema"
@@ -71,29 +72,33 @@ function toPage<Row extends { readonly id: string }>(rows: ReadonlyArray<Row>) {
 }
 
 /**
- * The owner's live session families, newest verification first.
+ * The owner's live sessions, last used first. `token` is the request's own app session, which marks its row.
  *
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const accessSessions = Effect.fn("Access.sessions")(function*(before: string | undefined) {
+export const accessSessions = Effect.fn("Access.sessions")(function*(before: string | undefined, token?: string) {
   const { tx, owner, now } = yield* ownerScope
+  const current = yield* currentSession(token)
+  // A session that has not opened Home or Console yet was last used when it signed in.
+  const lastUse = sql<number>`coalesce(${families.used}, ${families.verified})`.mapWith(Number)
   const { where, order, limit } = yield* page(
     families,
-    families.verified,
+    lastUse,
     before,
     and(eq(families.subject, owner), gt(families.expires, now))
   )
 
-  return toPage(
-    yield* tx.select({
-      id: families.id,
-      kind: families.kind,
-      verified: families.verified,
-      expires: families.expires
-    }).from(families).where(where).orderBy(...order).limit(limit)
-  )
+  const rows = yield* tx.select({
+    id: families.id,
+    browser: families.browser,
+    verified: families.verified,
+    lastUse,
+    expires: families.expires
+  }).from(families).where(where).orderBy(...order).limit(limit)
+
+  return toPage(rows.map((row) => ({ ...row, current: row.id === current })))
 })
 
 /**

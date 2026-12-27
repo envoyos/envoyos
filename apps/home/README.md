@@ -24,7 +24,7 @@ Guides for the desktop's content: [wallpapers](WALLPAPERS.md), [scenes](SCENES.m
 
 ## Sign-in
 
-`/auth?setup` claims a fresh installation. It needs the private link that `envoyos bootstrap` issues, unless `envoyos setup --reopen` (or `pnpm dev setup` in a checkout) lets the first visitor claim it for the next 10 minutes. The owner chooses a username and password and saves the recovery codes. Passkeys are optional. More options leads to invitations, account recovery, passkeys and Pair a device, where the owner approves the code a CLI login or worker prints.
+`/auth?setup` claims a fresh installation. It needs the private link from the server log, or one that `envoyos bootstrap` issues, unless `envoyos setup --reopen` (or `pnpm dev setup` in a checkout) lets the first visitor claim it for the next 10 minutes. The owner chooses a username and password and saves the recovery codes. The setup then offers files and backups, AI, Telegram, Axiom and the first apps, one page each. Every page has "Maybe later", and one save at the end restarts the server once. Console, Settings, Services has the same forms. Passkeys are optional. More options leads to invitations, account recovery, passkeys and Pair a device, where the owner approves the code a CLI login or worker prints.
 
 The edge serves `/auth` from its own `auth.html` with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). The rules are in the [portable Caddyfile](../../infrastructure/portable/Caddyfile).
 

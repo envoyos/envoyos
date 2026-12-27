@@ -40,7 +40,7 @@ There are two deployment paths:
 ## Enroll and verify
 
 1. Before starting a public install, use protected setup or restrict traffic to the owner. Check `https://api.<domain>/health/ready`.
-2. In browser mode the first visitor can claim a fresh installation for 10 minutes. The owner chooses the workspace name, creates their username and password and saves the recovery codes offline.
+2. In browser mode the first visitor can claim a fresh installation for 10 minutes. The owner chooses the workspace name, creates their username and password and saves the recovery codes offline. The setup then asks for file storage, backups, AI, Telegram, Axiom and apps. The owner enters those keys there and can leave any of them for later.
 3. Test a fresh sign-in, Console, enabled apps and a denied request without a session. Exercise a sample share and revoke it. Check persistence across an approved restart.
 4. Verify an isolated restore of the database and files. Leave the owner a secret-free record of URLs, versions, health results, backup location and restore evidence.
 

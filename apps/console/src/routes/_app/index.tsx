@@ -6,7 +6,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { RouteFailure } from "../../components/RouteFailure.tsx"
-import { overviewAtom } from "../../features/home/atoms/overview.ts"
+import { trendsAtom } from "../../features/home/atoms/overview.ts"
 import { OverviewScreen } from "../../features/home/screens/OverviewScreen.tsx"
 import { preload } from "../../lib/preload.ts"
 import { windowOf } from "../../lib/routeView.ts"
@@ -20,7 +20,7 @@ import { windowOf } from "../../lib/routeView.ts"
 export const Route = createFileRoute("/_app/")({
   staticData: { page: "overview" },
   loaderDeps: ({ search }) => ({ since: windowOf(Reflect.get(search, "since")) }),
-  loader: ({ context, deps }) => preload(context.registry, overviewAtom(deps.since)),
+  loader: ({ context, deps }) => preload(context.registry, trendsAtom(deps.since)),
   errorComponent: RouteFailure,
   component: OverviewScreen
 })

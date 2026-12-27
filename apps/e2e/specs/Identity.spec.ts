@@ -586,14 +586,15 @@ test("the Console overview reads each source once", async () => {
     }
   })
   await page.goto(origins.console + "/")
-  await expect(page.getByRole("region", { name: "System health" }).getByRole("link")).toHaveCount(2)
+  await expect(page.getByRole("region", { name: "Server" }).getByRole("link")).toHaveCount(6)
   // Every card and summary has settled once no skeleton is left.
   await expect(page.getByText(/^Loading /)).toHaveCount(0)
 
-  // Three reads: the bootstrap, which answers the shell's reads, the readings and the workspace summary. A path read
-  // twice means a duplicate atom or an invalidation on load, such as the live stream's registration refresh.
+  // Four reads: the bootstrap, which answers the shell's reads, the readings, the workspace summary and recent runs.
+  // A path read twice means a duplicate atom or an invalidation on load, such as the live stream's registration
+  // refresh.
   expect(reads.filter((path, index) => reads.indexOf(path) !== index), reads.join(", ")).toEqual([])
-  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(3)
+  expect(reads.length, reads.join(", ")).toBeLessThanOrEqual(4)
   await page.close()
 })
 
@@ -602,7 +603,7 @@ test("an overview reading that answers 401 signs the owner out", async () => {
   const page = await owner.context().newPage()
 
   await page.route(
-    origins.api + "/system/telemetry/readings?**",
+    origins.api + "/system/overview/trends?**",
     (route) => route.fulfill({ status: 401, json: { _tag: "Unauthorized" } })
   )
   await page.goto(origins.console + "/")

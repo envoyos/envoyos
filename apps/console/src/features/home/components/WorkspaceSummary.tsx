@@ -17,7 +17,7 @@ import { lastBackup } from "../model/lastBackup.ts"
 
 function backup(summary: Readonly<Record<string, number>> | null, format: Format) {
   const last = summary ? lastBackup(summary) : undefined
-  if (!last) return "Unavailable"
+  if (!last) return "None yet"
 
   const failed = last.failed ? ". The latest attempt failed" : ""
   if (!(last.at > 0)) return last.failed ? "Failed" : "None yet"
@@ -43,7 +43,7 @@ function Summary<A>({ page, label, result, describe }: {
   return (
     <a
       href={href(page)}
-      className="grid min-w-0 gap-2 rounded-lg border border-hairline bg-panel/50 p-3 hover:bg-hover motion-safe:transition-colors @min-[720px]:p-4"
+      className="panel-surface grid min-w-0 gap-1 rounded-xl bg-panel px-4 py-3 shadow-card outline-none hover:bg-hover focus-ring motion-safe:transition-colors [--surface:var(--color-panel)]"
     >
       <span className="flex items-center gap-2 text-xs text-fg-muted">
         <Icon size={14} className="shrink-0" />
@@ -66,7 +66,7 @@ function Summary<A>({ page, label, result, describe }: {
 }
 
 /**
- * The workspace totals: registered apps, AI spend over 30 days and the last backup.
+ * The workspace totals: apps, AI spend over 30 days and the last backup.
  * @internal
  */
 export function WorkspaceSummary() {
@@ -75,16 +75,16 @@ export function WorkspaceSummary() {
   const summary = useAtomValue(overviewSummaryAtom)
 
   return (
-    <div className="grid grid-cols-2 gap-3 px-3 pb-4 @min-[720px]:px-[22px] @min-[920px]:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 px-3 pb-3 @min-[560px]:grid-cols-3 @min-[720px]:px-[22px]">
       <Summary
         page="applications"
-        label="Registered apps"
+        label="Apps"
         result={apps}
         describe={(rows) => format.number(rows.length)}
       />
       <Summary
         page="usage"
-        label="AI spend (30 days)"
+        label="AI spend, 30 days"
         result={summary}
         describe={({ spend }) => spend === null ? "Unavailable" : format.money(spend)}
       />

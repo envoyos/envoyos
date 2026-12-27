@@ -7,6 +7,7 @@
 import { Connection } from "@envoyos/protocol/ai/Connections"
 import { Application } from "@envoyos/protocol/Application"
 import { RecoverySummary } from "@envoyos/protocol/Recovery"
+import { TimeWindow, Trends } from "@envoyos/protocol/Telemetry"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
@@ -68,7 +69,7 @@ export const dashboardBootstrap = HttpApiGroup.make("dashboardBootstrap").add(
 ).middleware(MemberSession)
 
 /**
- * The Console overview's AI spend and backup readings in one owner read.
+ * The Console overview's reads: AI spend with the backup readings, and the server's recent history.
  * @stability unstable
  * @category groups
  * @since 0.0.1
@@ -77,5 +78,10 @@ export const overview = HttpApiGroup.make("overview").add(
   HttpApiEndpoint.get("summary", "/system/overview/summary", {
     success: OverviewSummary,
     error: operationErrors
-  }).annotate(OpenApi.Summary, "Read the Console overview's AI spend and backup readings")
+  }).annotate(OpenApi.Summary, "Read the Console overview's AI spend and backup readings"),
+  HttpApiEndpoint.get("trends", "/system/overview/trends", {
+    query: { since: Schema.optionalKey(TimeWindow) },
+    success: Trends,
+    error: operationErrors
+  }).annotate(OpenApi.Summary, "Read recent server readings for the Console overview")
 ).middleware(OwnerSession)

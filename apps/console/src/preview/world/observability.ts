@@ -1,5 +1,5 @@
 /**
- * The observability slice: telemetry readings, panel summaries, logs, traces with their spans, and the delivery of
+ * The observability slice: panel summaries, logs, traces with their spans, and the delivery of
  * telemetry to its destination. Logs, spans and tool requests that share a `previewTraceId` index name one trace.
  * @stability unstable
  * @since 0.0.1
@@ -34,14 +34,12 @@ export type Freshness = "current" | "stale" | "empty"
 export type Delivery = "healthy" | "degraded" | "failing"
 
 /**
- * The observability slice. `readings` holds the overview cards' summaries; `summaries` one summary per panel the
- * metrics, errors and app pages read. Logs and spans are newest first.
+ * The observability slice. `summaries` holds one summary per panel the metrics, errors and app pages read. Logs and spans are newest first.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface ObservabilitySlice {
-  readonly readings: ReadonlyArray<typeof PanelSummary.Type>
   readonly summaries: ReadonlyArray<typeof PanelSummary.Type>
   readonly logs: ReadonlyArray<Row>
   readonly spans: ReadonlyArray<Row>
@@ -55,16 +53,6 @@ export interface ObservabilitySlice {
 const second = 1000
 const minute = 60 * second
 const hour = 60 * minute
-
-// The overview cards' headline values in a household that has run for a while, under the server's gauge names.
-const overview = [
-  ["health", { p95_ms: 84 }],
-  ["infrastructure", { resident_memory_bytes: 3_972_844_748 }],
-  ["database", { database_size_bytes: 13_228_575, database_connections: 8, database_connection_limit: 100 }],
-  ["workflows", { waiting: 1 }],
-  ["storage", { storage_bytes: 13_314_398_618 }],
-  ["errors", { requests: 3 }]
-] as const
 
 // What each panel's endpoint reports, using the value names the server's gauges and process counters emit.
 const panelValues = (scale: number): Record<typeof Panel.Type, Record<string, number>> => ({
@@ -296,16 +284,6 @@ export const observability = (cast: Cast, now: number): ObservabilitySlice => {
   })
 
   return {
-    // A fresh install still reports its own host, database and workers, so every scenario has readings.
-    readings: overview.map(([panel, values]) => ({
-      panel,
-      scope: "installation",
-      from: now - hour,
-      to: now,
-      freshness: "current",
-      collectedAt: now - 15 * second,
-      values
-    })),
     summaries: Object.entries(panelValues(scale)).map(([panel, values]) => ({
       panel: panel as typeof Panel.Type,
       scope: "installation",

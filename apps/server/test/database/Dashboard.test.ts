@@ -25,7 +25,7 @@ import { Postgres } from "../setup/Postgres.ts"
 const day = 86_400_000
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) => {
-  it.effect("answers the shell's reads in the Console bootstrap and the overview summary in one read", () =>
+  it.effect("answers the shell's reads in the Console bootstrap and the overview's in two", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const config = yield* serverConfig.pipe(
@@ -113,6 +113,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) =>
         assert.notProperty(yield* read("/system/bootstrap/home"), "shell")
         // No backup repository is configured, so the backup service has no readings yet.
         assert.deepStrictEqual(yield* read("/system/overview/summary"), { spend: 12, backups: {} })
+        // The first sample is taken at startup, so a chart needs no open page to fill it.
+        const trends = (yield* read("/system/overview/trends?since=5m")) as { latest: Record<string, number> }
+        assert.isAbove(trends.latest.database_bytes, 0)
+        assert.strictEqual(trends.latest.storage_bytes, 0)
       }).pipe(Effect.provide(server))
     }).pipe(Effect.scoped))
 

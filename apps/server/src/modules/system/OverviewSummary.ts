@@ -5,8 +5,9 @@
  */
 import * as Reports from "@envoyos/ai/Reports"
 import { overview, type OverviewSummary } from "@envoyos/api/Overview"
+import { Trends } from "@envoyos/operations/Trends"
 import { externalReports } from "@envoyos/recovery/External"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -48,7 +49,7 @@ export const overviewSummary = Effect.fn("Overview.summary")(function*(apps: Rea
 })
 
 /**
- * The Console overview's summary read. `OwnerSession` admits the request.
+ * The Console overview's reads. `OwnerSession` admits the request. The layer samples the server while it runs.
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -59,8 +60,15 @@ export function overviewRoutes(config: ServerConfig) {
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(overview),
     "overview",
-    (handlers) => handlers.handle("summary", () => overviewSummary(apps))
-  )
+    Effect.fnUntraced(function*(handlers) {
+      const trends = yield* Trends
+
+      return handlers.handleAll({
+        summary: () => overviewSummary(apps),
+        trends: ({ query }) => trends.read(query.since)
+      })
+    })
+  ).pipe(Layer.provide(Trends.layer))
 
   return { group: overview, layer }
 }

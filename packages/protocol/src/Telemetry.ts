@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { Uuid } from "@envoyos/sdk/Identifiers"
-import { Schema, SchemaGetter } from "effect"
+import { Schema } from "effect"
 
 import { TraceId } from "./BrowserTelemetry.ts"
 
@@ -63,35 +63,39 @@ export const PanelSummary = Schema.Struct({
 })
 
 /**
- * Up to eight distinct panels, written as a comma list in the query string.
+ * The readings the server keeps a day of. Latency is the 95th percentile, memory and CPU are the host's.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const Panels = Schema.String.pipe(
-  Schema.decodeTo(Schema.Array(Schema.String), {
-    decode: SchemaGetter.split(),
-    encode: SchemaGetter.transform((list) => list.join(","))
-  }),
-  Schema.decodeTo(
-    Schema.NonEmptyArray(Panel).check(Schema.isUnique(), Schema.isMaxLength(8)),
-    { decode: SchemaGetter.passthrough({ strict: false }), encode: SchemaGetter.passthrough({ strict: false }) }
-  )
-)
+export const TrendName = Schema.Literals([
+  "requests",
+  "errors",
+  "latency_ms",
+  "cpu_percent",
+  "memory_bytes",
+  "database_bytes",
+  "jobs_waiting",
+  "storage_bytes"
+])
 
 /**
- * Summaries keyed by the requested panel. A panel whose read failed or ran out of time is only `unavailable`, so
- * one slow source never fails the whole response.
+ * Recent readings in equal steps from `from` to `to`, oldest first. A step the server was not running for is `null`.
+ * `latest` holds the newest level, or the window's total for requests and errors. `memoryTotal` is the host's memory
+ * in bytes.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const Readings = Schema.Record(
-  Panel,
-  Schema.optionalKey(Schema.Union([PanelSummary, Schema.Struct({ freshness: Schema.Literal("unavailable") })]))
-)
+export const Trends = Schema.Struct({
+  from: time,
+  to: time,
+  memoryTotal: Schema.Number,
+  series: Schema.Record(TrendName, Schema.optionalKey(Schema.Array(Schema.NullOr(Schema.Number)))),
+  latest: Schema.Record(TrendName, Schema.optionalKey(Schema.Number))
+})
 
 /**
  * Bounded selectors shared by server and operator commands.

@@ -4,100 +4,61 @@
  * @since 0.0.1
  */
 import { useFormat } from "@envoyos/ui/format-provider"
-import { SkeletonBox } from "@envoyos/ui/skeleton"
-import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
 import { measurementName, measurementValue } from "../features/observability/model/measurements.ts"
 import type { DisplayRecord } from "../lib/displayRecord.ts"
+import { Trend } from "./Trend.tsx"
 
 /**
- * A sparkline of a record's first measurement since `since`. It keeps the space empty while the value is not a number.
+ * A sparkline of a record's first measurement since `since`. It draws once the page has two readings, and until then
+ * says so in the same space.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function MetricTrend({ row, since }: { row: DisplayRecord; since?: string }) {
   const [name, value] = Object.entries(row.values ?? {})[0] ?? [String(row.name), row.value]
+
   if (row.freshness === "unavailable" || typeof value !== "number") {
-    return <span className="block mt-3 h-10" aria-hidden="true" />
+    return <span className="mt-3 block h-12" aria-hidden="true" />
   }
 
   const source = row.scope === "process" ? row.from : since
 
-  return (
-    <Trend
-      key={[row.scope, source, name].join("/")}
-      row={row}
-      name={name}
-      value={value}
-    />
-  )
+  return <History key={[row.scope, source, name].join("/")} row={row} name={name} value={value} />
 }
 
-function Trend({ row, name, value }: { row: DisplayRecord; name: string; value: number }) {
+function History({ row, name, value }: { row: DisplayRecord; name: string; value: number }) {
   const format = useFormat()
   const [history, setHistory] = useState<ReadonlyArray<{ at: number; value: number }>>([])
-  const [hover, setHover] = useState<number>()
-  const preview = Array.isArray(row.readings)
+  const fixed = Array.isArray(row.readings)
     ? row.readings.filter((point): point is number => typeof point === "number")
     : undefined
 
-  if (!preview && typeof row.collectedAt === "number" && row.collectedAt > (history.at(-1)?.at ?? -1)) {
+  if (!fixed && typeof row.collectedAt === "number" && row.collectedAt > (history.at(-1)?.at ?? -1)) {
     setHistory([...history.slice(-31), { at: row.collectedAt, value }])
   }
 
-  const points = preview ?? history.map((point) => point.value)
-  if (points.length < 2) {
-    if (preview || typeof row.collectedAt !== "number") {
-      return <span aria-hidden="true" className="block mt-3 h-10" />
-    }
+  const points = fixed ?? history.map((point) => point.value)
 
-    return (
-      <span role="status" aria-label="Waiting for the next reading" className="mt-3 grid">
-        <SkeletonBox width="100%" height={40} />
-      </span>
-    )
+  if (points.length < 2) {
+    return <span className="mt-3 flex h-12 items-end text-xs text-fg-subtle">Draws after the next reading</span>
   }
 
-  const time = (index: number) =>
-    history[index] ? format.time(history[index].at, { seconds: true }) : "Sample " + (index + 1)
-  const range = preview ? points.length + " readings" : time(0) + " – " + time(points.length - 1)
-  const label = measurementName(name)
-
   return (
-    <span
-      className="relative block mt-3 w-full"
-      onPointerMove={(event) => {
-        const { left, width } = event.currentTarget.getBoundingClientRect()
-        setHover(Math.round(Math.max(0, Math.min(1, (event.clientX - left) / width)) * (points.length - 1)))
-      }}
-      onPointerLeave={() => setHover(undefined)}
-    >
-      <span className="sr-only">
-        {label} over {range}, ranging from {measurementValue(name, Math.min(...points), format)} to{" "}
-        {measurementValue(name, Math.max(...points), format)}
-      </span>
-      <span aria-hidden="true">
-        <Sparkline
-          values={points}
-          className={"h-10 w-full " +
-            (row.id === "errors" ? "text-ember" : row.id === "storage" ? "text-sky" : "text-accent")}
-        />
-      </span>
-      {hover !== undefined && hover < points.length && (
-        <span
-          className="absolute top-0 h-10 border-l border-icon-muted pointer-events-none"
-          style={{ left: hover / (points.length - 1) * 100 + "%" }}
-        >
-          <span
-            className={"absolute bottom-full z-10 rounded-md border border-hairline bg-panel shadow-lg px-2 py-1 text-xs text-fg whitespace-nowrap " +
-              (hover < points.length / 2 ? "left-0" : "right-0")}
-          >
-            {measurementValue(name, points[hover], format)} at {time(hover)}
-          </span>
-        </span>
-      )}
+    <span className="mt-3 block">
+      <Trend
+        label={measurementName(name)}
+        values={points}
+        tone={row.id === "errors" ? "ember" : row.id === "storage" ? "sky" : "accent"}
+        describe={(point) => measurementValue(name, point, format)}
+        when={(index) => {
+          const at = history[index]?.at
+
+          return at === undefined ? "reading " + (index + 1) : format.time(at, { seconds: true })
+        }}
+      />
     </span>
   )
 }

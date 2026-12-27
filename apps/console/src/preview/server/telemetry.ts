@@ -190,20 +190,6 @@ export const deliveryOf = (current: World, since: typeof TimeWindow.Type = "15m"
   }
 }
 
-// The overview cards' readings, aged like the panel summaries when the sources stop reporting.
-const readingsOf = (current: World) => {
-  const { freshness, readings } = current.observability
-  // With no data yet the server still answers each panel, with no values in the window.
-  return Object.fromEntries(readings.map((reading) => [
-    reading.panel,
-    freshness === "empty"
-      ? { ...reading, values: {} }
-      : freshness === "stale"
-      ? { ...reading, freshness, collectedAt: current.now - 45 * minute }
-      : reading
-  ]))
-}
-
 const summary = (name: typeof Panel.Type) => (current: World) => summaryOf(current, name)
 
 /**
@@ -216,7 +202,6 @@ export const telemetryFixtures = {
   telemetry: {
     // Domain C: observability, intelligence and connections
     delivery: (current) => deliveryOf(current),
-    readings: readingsOf,
     overview: summary("overview"),
     health: summary("health"),
     applications: summary("applications"),
@@ -254,15 +239,6 @@ export const telemetryGroup = HttpApiBuilder.group(EnvoyosApi, "telemetry", (han
   handlers.handleAll({
     // Domain C: observability, intelligence and connections
     delivery: ({ query }) => Effect.map(world, (current) => deliveryOf(current, query.since)),
-    readings: ({ query }) =>
-      Effect.map(world, (current) => {
-        const served = readingsOf(current)
-
-        // A panel the world has no reading for answers as one the server could not read.
-        return Object.fromEntries(
-          query.panels.map((name) => [name, served[name] ?? { freshness: "unavailable" as const }])
-        )
-      }),
     overview: panelRead("overview"),
     health: panelRead("health"),
     applications: panelRead("applications"),

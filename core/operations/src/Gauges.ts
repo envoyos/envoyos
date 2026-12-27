@@ -268,6 +268,19 @@ export const panels: Record<
   ) => Effect.Effect<Record<string, number>, Effect.Error<ReturnType<Reader>>, Database>
 > = readers
 
+/**
+ * The slug of each active installation, by its ID. Records an installed app owns carry the ID.
+ *
+ * @internal
+ */
+export const activeSlugs = Effect.gen(function*() {
+  const db = yield* Database
+  const rows = yield* db.select({ id: installations.id, slug: installations.slug }).from(installations)
+    .where(eq(installations.status, "active"))
+
+  return new Map<string, string>(rows.map(({ id, slug }) => [id, slug]))
+})
+
 // Storage and AI totals scan many rows and change slowly, so they refresh less often than the other panels.
 const slowPanels: ReadonlyArray<string> = ["storage", "ai"]
 const slowEveryMs = 10 * 60_000
@@ -286,13 +299,7 @@ export const collect = (apps: ReadonlyArray<string>) => {
 
   return Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
-    const db = yield* Database
-    const installed = yield* db.select({ id: installations.id, slug: installations.slug }).from(installations)
-      .where(eq(installations.status, "active"))
-    const labels = new Map<string, string>([
-      ...apps.map((app) => [app, app] as const),
-      ...installed.map(({ id, slug }) => [id, slug] as const)
-    ])
+    const labels = new Map<string, string>([...apps.map((app) => [app, app] as const), ...yield* activeSlugs])
     const counted = [...labels.keys()]
     const slow = now - slowAt >= slowEveryMs
     if (slow) slowAt = now

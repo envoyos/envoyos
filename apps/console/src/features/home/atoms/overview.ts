@@ -1,5 +1,5 @@
 /**
- * The overview's readings and its workspace summary, each read in one request.
+ * The overview's reads: the server's recent history and the workspace summary.
  * @stability unstable
  * @since 0.0.1
  */
@@ -8,24 +8,20 @@ import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Atom } from "effect/reactivity"
 
 import type { View } from "../../../lib/routeView.ts"
-import { overviewPanels, type Readings } from "../model/readings.ts"
 
 /**
- * Every overview card for one time window. A panel the server could not read is `unavailable` on its own, so one
- * slow source never fails the page. Only the server's Unauthorized handler signs the owner out.
+ * The server's readings over one time window, for every chart card. The server keeps a day of them, so the charts
+ * draw at once.
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
-export const overviewAtom = Atom.family((since: View["since"]) =>
-  Atom.mapResult(
-    EnvoyosApiClient.query("telemetry", "readings", {
-      query: { panels: overviewPanels, since },
-      reactivityKeys: [...queryKeys.telemetry.list, ...queryKeys.home.list],
-      timeToLive: "1 minute"
-    }),
-    (readings): Readings => readings
-  )
+export const trendsAtom = Atom.family((since: View["since"]) =>
+  EnvoyosApiClient.query("overview", "trends", {
+    query: { since },
+    reactivityKeys: [...queryKeys.telemetry.list, ...queryKeys.home.list],
+    timeToLive: "1 minute"
+  })
 )
 
 /**

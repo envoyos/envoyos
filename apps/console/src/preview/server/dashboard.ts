@@ -21,6 +21,7 @@ import { moveStorage } from "../actions/data.ts"
 import { listedUploads } from "../world/data.ts"
 import type { World } from "../world/World.ts"
 import { cursorPage, knownCursor } from "./cursorPage.ts"
+import { trendsOf } from "./trends.ts"
 
 const world = Store.read<World>()
 
@@ -95,7 +96,8 @@ export const dashboardFixtures = {
     summary: (world) => ({
       spend: thirtyDayUsage(world.intelligence.costs).spend,
       backups: world.data.recovery
-    })
+    }),
+    trends: (world) => trendsOf(world)
   }
 } satisfies Testing.Fixtures<typeof dashboard | typeof overview, World>
 
@@ -156,5 +158,9 @@ export const dashboardGroup = HttpApiBuilder.group(EnvoyosApi, "dashboard", (han
 export const overviewGroup = HttpApiBuilder.group(
   EnvoyosApi,
   "overview",
-  (handlers) => handlers.handle("summary", () => Effect.map(world, dashboardFixtures.overview.summary))
+  (handlers) =>
+    handlers.handleAll({
+      summary: () => Effect.map(world, dashboardFixtures.overview.summary),
+      trends: ({ query }) => Effect.map(world, (current) => trendsOf(current, query.since))
+    })
 )

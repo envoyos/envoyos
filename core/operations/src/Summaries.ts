@@ -11,7 +11,7 @@ import { TelemetryConfig } from "@envoyos/telemetry/TelemetryConfig"
 import { Effect } from "effect"
 
 import * as Axiom from "./Axiom.ts"
-import { panels } from "./Gauges.ts"
+import { activeSlugs, panels } from "./Gauges.ts"
 import { snapshot } from "./Process.ts"
 import { interval } from "./Query.ts"
 
@@ -38,9 +38,17 @@ export const read = Effect.fn("Summaries.read")(function*(
   const scope = source ? "installation" : hosted ? "axiom" : "process"
   const query = Effect.gen(function*() {
     if (source) {
-      const values = yield* source(apps, to, from)
+      const slugs = yield* activeSlugs
+      const values = yield* source([...apps, ...slugs.keys()], to, from)
+      // Panels name an installed app by its slug, as metrics and Console do.
+      const named = Object.entries(values).map(([key, value]) => {
+        const dot = key.lastIndexOf(".")
+        const slug = slugs.get(key.slice(0, dot))
 
-      return { values, collectedAt: to, from }
+        return [slug === undefined ? key : slug + key.slice(dot), value] as const
+      })
+
+      return { values: Object.fromEntries(named), collectedAt: to, from }
     }
 
     if (scope === "axiom") return { ...yield* Axiom.requests(panel, apps, from, to), from }

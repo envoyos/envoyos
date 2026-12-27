@@ -13,10 +13,9 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { currentOwner, transact } from "../../platform/http/Request.ts"
-import { catalogPrices } from "../ai/Catalog.ts"
-import { quickStart } from "../ai/QuickStart.ts"
 import { ownerPrincipal } from "../integrations/Principal.ts"
 import { readHostStatus } from "../system/Agent.ts"
+import { connectAi } from "./Ai.ts"
 import { applyStaged } from "./Apply.ts"
 import { installApp, readApps } from "./Apps.ts"
 import { prepareAxiom } from "./Axiom.ts"
@@ -65,13 +64,8 @@ export const setupRoutes = (config: ServerConfig) => {
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(group),
     "setup",
-    (handlers) => Effect.gen(function*() {
-      const prices = yield* Effect.cachedWithTTL(
-        catalogPrices,
-        (exit) => exit._tag === "Success" ? "6 hours" : "30 seconds"
-      )
-
-      return handlers.handleAll({
+    (handlers) =>
+      handlers.handleAll({
         state: () => state.pipe(Failure.setup),
         skip: ({ payload: { step, skipped } }) =>
           transact(
@@ -143,7 +137,7 @@ export const setupRoutes = (config: ServerConfig) => {
         apply: ({ payload }) => transact(apps, applyStaged(payload)).pipe(Failure.setup),
         ai: ({ payload }) =>
           ownerPrincipal(apps).pipe(
-            Effect.flatMap((owner) => quickStart(apps, owner, payload, prices)),
+            Effect.flatMap((owner) => connectAi(apps, owner, payload)),
             Failure.intelligence
           ),
         telegram: () => currentOwner.pipe(Effect.flatMap(({ id }) => readTelegram(id)), Failure.setup),
@@ -152,7 +146,6 @@ export const setupRoutes = (config: ServerConfig) => {
         apps: () => transact(apps, readApps).pipe(Failure.setup),
         install: ({ payload }) => transact(apps, installApp(payload)).pipe(Failure.setup)
       })
-    })
   )
 
   return { group, layer }

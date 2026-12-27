@@ -18,13 +18,13 @@ previewTest("Console sets up an open step from Overview and puts the rest away",
   await card.getByRole("button", { name: "Set up AI" }).click()
 
   const dialog = page.getByRole("dialog", { name: "Give your apps AI" })
-  const connect = dialog.getByRole("button", { name: "Set up AI" })
+  const connect = dialog.getByRole("button", { name: "Add provider" })
   await dialog.getByLabel("Anthropic key").fill("read-only")
   await connect.click()
   await expect(dialog.getByRole("alert")).toContainText("does not accept this key")
   await dialog.getByLabel("Anthropic key").fill("a-working-key")
   await connect.click()
-  await expect(dialog).toContainText("AI is ready")
+  await expect(dialog).toContainText("Provider added")
   await dialog.getByRole("button", { name: "Done" }).click()
 
   await expect(card.getByRole("button", { name: "Set up Telegram" })).toBeVisible()

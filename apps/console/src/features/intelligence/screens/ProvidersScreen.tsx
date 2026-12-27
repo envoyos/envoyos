@@ -25,7 +25,7 @@ import { providerList } from "../model/modelListings.tsx"
 
 const aiStep = stepTarget("ai")
 
-// The first provider goes through the setup's AI step, which also picks its models, so one key is enough to use AI.
+// The first provider goes through the setup's AI step, which checks the key and sets a monthly limit.
 function FirstProviderDialog({ close }: { close: () => void }) {
   return <StepDialog setup={useSetup()} target={aiStep} close={close} />
 }

@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as Connections from "@envoyos/ai/Connections"
 import { currentProfiles } from "@envoyos/ai/Models"
 import { listActive, visible } from "@envoyos/applications/Registry"
 import { CurrentTransaction } from "@envoyos/database/Database"
@@ -75,6 +76,8 @@ export const readState = Effect.gen(function*() {
 
   const telegram = yield* readTelegram(owner)
   const configured = yield* configuredProviders(providers)
+  const keys = (yield* Connections.list({ owner })).filter((key) => key.enabled)
+  // A model on the owner's own server needs no key.
   const models = (yield* currentProfiles(tx, owner)).filter((profile) => profile.enabled)
   const apps = (yield* listActive()).map((row) => visible(row).name)
   // The operator can also send backups away through the deployment environment, which only the backup job reads.
@@ -85,14 +88,16 @@ export const readState = Effect.gen(function*() {
     backups: configured("backups") || remote,
     telegram: configured("telegram"),
     axiom: configured("axiom"),
-    ai: models.length > 0,
+    ai: keys.length > 0 || models.length > 0,
     app: apps.length > 0
   }
   const summaries: Partial<Record<typeof SetupStep.Type, string | undefined>> = {
     files: providers?.files?.bucket,
     backups: providers?.archive?.bucket,
     telegram: telegram.username ? "@" + telegram.username : undefined,
-    ai: listed([...new Set(models.map((profile) => profile.model))], "models"),
+    ai: keys.length
+      ? listed(keys.map((key) => key.name), "providers")
+      : listed([...new Set(models.map((profile) => profile.model))], "models"),
     app: listed(apps, "apps")
   }
 

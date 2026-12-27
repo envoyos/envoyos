@@ -6,13 +6,14 @@
  * @since 0.0.1
  */
 import * as Store from "@envoyos/preview/Store"
-import { defaultMonthlyLimit, type QuickStart } from "@envoyos/protocol/ai/QuickStart"
 import {
   type ApplySetup,
   axiomPermissions,
   cloudflarePermissions,
+  type ConnectAi,
   type ConnectAxiom,
   type ConnectCloudflare,
+  defaultMonthlyLimit,
   type InstallApp,
   type SetupApp,
   type SetupState,
@@ -24,18 +25,11 @@ import {
 import { Invalid, Unavailable } from "@envoyos/sdk/Errors"
 import { Effect, Redacted } from "effect"
 
+import { aiChoices } from "../SetupModel.ts"
 import type { SetupActions } from "./Actions.ts"
 import { setupInputs, type SetupWorld, summaries } from "./World.ts"
 
 const accounts = [{ id: "a".repeat(32), name: "Morgan household" }, { id: "b".repeat(32), name: "Side project" }]
-const models: Record<string, readonly [smart: string, fast: string]> = {
-  anthropic: ["claude-opus-5-5", "claude-haiku-5-5"],
-  openai: ["gpt-6.2-sol", "gpt-6-luna"],
-  google: ["gemini-4-hydrogen", "gemini-3.5-flash-lite"],
-  openrouter: ["anthropic/claude-opus-5.5", "anthropic/claude-haiku-5.5"],
-  cloudflare: ["@cf/qwen/qwen3.8-27b", "@cf/google/gemma-4-26b-a4b-it"]
-}
-const local = ["sample-large", "sample-small"] as const
 
 const refuse = (field: string, detail: string) => new Invalid({ field, detail })
 
@@ -155,34 +149,17 @@ export const setupHandlers = <World extends SetupWorld>(actions: SetupActions<Wo
     }),
     apply: ({ payload: { operation, steps } }: Payload<typeof ApplySetup>) =>
       Effect.as(Store.act(actions.startApply, operation, steps ?? null), { id: operation }),
-    ai: Effect.fnUntraced(function*({ payload }: Payload<typeof QuickStart>) {
-      const { baseUrl, key, provider } = payload
-      if (provider !== "ollama" && (!key || Redacted.value(key).includes(setupInputs.limited))) {
+    ai: Effect.fnUntraced(function*({ payload }: Payload<typeof ConnectAi>) {
+      const { key, monthlyLimit = defaultMonthlyLimit, provider } = payload
+      if (Redacted.value(key).includes(setupInputs.limited)) {
         return yield* refuse(
           "key",
           "The provider does not accept this key. Copy all of it and check that it is active."
         )
       }
-      if ((provider === "ollama" || provider === "compatible") && !baseUrl) {
-        return yield* refuse("baseUrl", "Enter the address of your server.")
-      }
+      yield* Store.act(actions.addAiProvider, aiChoices.find((item) => item.provider === provider)?.name ?? provider)
 
-      const [suggested, brief] = models[provider] ?? local
-      const smart = payload.models?.smart ?? suggested
-      const fast = payload.models?.fast ?? brief
-      yield* Store.act(actions.setUpModels, smart + ", " + fast)
-
-      const priced = provider !== "compatible"
-
-      return {
-        provider,
-        models: [
-          { tier: "smart" as const, profile: "smart", model: smart, priced },
-          { tier: "fast" as const, profile: "fast", model: fast, priced }
-        ],
-        monthlyLimit: payload.monthlyLimit ?? defaultMonthlyLimit,
-        unserved: []
-      }
+      return { provider, monthlyLimit }
     }),
     telegram: Effect.fnUntraced(function*() {
       const next = yield* Store.act(actions.awaitTelegram)

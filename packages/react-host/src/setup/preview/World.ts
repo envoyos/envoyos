@@ -72,7 +72,7 @@ export interface SetupWorld {
 export const summaries: Record<Step, string> = {
   files: "envoyos-example-com-files",
   backups: "envoyos-example-com-backups",
-  ai: "claude-opus-5-5, claude-haiku-5-5",
+  ai: "Anthropic",
   telegram: "@preview_home_bot",
   axiom: "us-east-1.aws.edge.axiom.co",
   app: "Tide"

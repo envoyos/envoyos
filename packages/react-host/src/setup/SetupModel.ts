@@ -4,8 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Provider } from "@envoyos/protocol/ai/Profiles"
-import type { SetupState, SetupStep, StepState } from "@envoyos/protocol/Setup"
+import type { SetupAiProvider, SetupState, SetupStep, StepState } from "@envoyos/protocol/Setup"
 
 type State = typeof SetupState.Type
 type Step = typeof SetupStep.Type
@@ -55,7 +54,7 @@ export const setupPages: ReadonlyArray<SetupPage> = [
     steps: ["ai"],
     name: "AI",
     title: "Give your apps AI",
-    help: "One key sets up every app you install."
+    help: "Add a provider with its key."
   },
   {
     id: "telegram",
@@ -68,7 +67,7 @@ export const setupPages: ReadonlyArray<SetupPage> = [
   {
     id: "axiom",
     steps: ["axiom"],
-    name: "Axiom",
+    name: "Telemetry",
     title: "Keep an eye on your server",
     help: "Optional. Axiom stores logs, so a problem is easier to find.",
     mark: "axiom"
@@ -144,17 +143,15 @@ export const providerLinks = {
 } as const
 
 /**
- * How the setup asks for one AI provider. A provider without `keys` runs on the owner's own server and is asked for
- * its `address`.
+ * One AI provider the setup offers, and the page that creates its keys.
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export interface AiChoice {
-  readonly provider: typeof Provider.Type
+  readonly provider: typeof SetupAiProvider.Type
   readonly name: string
-  readonly keys?: string
-  readonly address?: string
+  readonly keys: string
 }
 
 /**
@@ -168,7 +165,5 @@ export const aiChoices: ReadonlyArray<AiChoice> = [
   { provider: "openai", name: "OpenAI", keys: "https://platform.openai.com/api-keys" },
   { provider: "google", name: "Google", keys: "https://aistudio.google.com/apikey" },
   { provider: "openrouter", name: "OpenRouter", keys: "https://openrouter.ai/settings/keys" },
-  { provider: "cloudflare", name: "Cloudflare", keys: "https://dash.cloudflare.com/profile/api-tokens" },
-  { provider: "ollama", name: "Ollama", address: "http://192.168.1.20:11434" },
-  { provider: "compatible", name: "Another server", address: "https://ai.example.com/v1" }
+  { provider: "cloudflare", name: "Cloudflare", keys: "https://dash.cloudflare.com/profile/api-tokens" }
 ]

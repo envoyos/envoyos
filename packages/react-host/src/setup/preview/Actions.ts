@@ -162,11 +162,11 @@ export const makeSetupActions = <World extends SetupWorld>(effects: SetupEffects
       }, "setup.applying")
     }),
 
-    /** Save the default models of an AI quick start. */
-    setUpModels: Store.defineAction(
+    /** Add an AI provider. */
+    addAiProvider: Store.defineAction(
       "setup.ai",
-      (world: World, models: string) =>
-        changed(world, withStep(world.setup, { step: "ai", status: "done", summary: models }), "setup.models")
+      (world: World, provider: string) =>
+        changed(world, withStep(world.setup, { step: "ai", status: "done", summary: provider }), "setup.ai")
     ),
 
     /** Open a Telegram link. The owner seems to press Start two reads later. */

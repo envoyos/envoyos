@@ -99,7 +99,7 @@ const entries: ReadonlyArray<Store.Entry> = [
   setup.advanceApply(),
   setup.advanceApply(),
   setup.skipStep("axiom", true),
-  setup.setUpModels("claude-opus-5-5, claude-haiku-5-5"),
+  setup.addAiProvider("Anthropic"),
   setup.refuseInstall(true),
   setup.startInstall("00000000-0000-4000-8000-000000000502", "library"),
   setup.advanceInstall(),

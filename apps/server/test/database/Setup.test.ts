@@ -2,6 +2,7 @@
  * The first-run setup through its routes, with fakes for Cloudflare, Axiom, Telegram and the model providers.
  */
 import { assert, layer } from "@effect/vitest"
+import * as Connections from "@envoyos/ai/Connections"
 import { list } from "@envoyos/ai/Models"
 import { unseal } from "@envoyos/applications/Envelope"
 import { sha256Hex } from "@envoyos/crypto/Digest"
@@ -282,30 +283,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
       assert.containsSubset(yield* Effect.promise(() => sent[0].json()), { chat_id: "617" })
     }))
 
-  it.effect("sets up default models from one key that also serve an app installed later", () =>
+  it.effect("adds one AI provider key and a limit, and picks no models", () =>
     Effect.gen(function*() {
-      const price = (id: string, output: number) => ({
-        id,
-        modalities: { input: ["text", "image"], output: ["text"] },
-        cost: { input: 1, output },
-        limit: { context: 1000000, output: 64000 },
-        tool_call: true,
-        structured_output: true
-      })
-      const catalog = {
-        anthropic: {
-          models: {
-            "claude-opus-5-5": price("claude-opus-5-5", 25),
-            "claude-haiku-5-5": price("claude-haiku-5-5", 5)
-          }
-        }
-      }
-      const { post, get, context, owner } = yield* setupServer((request) => {
-        if (request.url === "https://models.dev/api.json") return Response.json(catalog)
-        if (request.headers.get("x-api-key") !== "good") return new Response("{}", { status: 401 })
-
-        return Response.json({ data: [{ id: "claude-opus-5-5" }, { id: "claude-haiku-5-5-20261001" }] })
-      })
+      const { post, get, context, owner } = yield* setupServer((request) =>
+        request.headers.get("x-api-key") === "good"
+          ? Response.json({ data: [{ id: "claude-opus-5-5" }] })
+          : new Response("{}", { status: 401 })
+      )
 
       const wrong = yield* post("/ai", { provider: "anthropic", key: "bad" })
       assert.containsSubset(wrong, { status: 400, body: { _tag: "Invalid", field: "key" } })
@@ -313,67 +297,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
 
       assert.deepStrictEqual(yield* post("/ai", { provider: "anthropic", key: "good" }), {
         status: 200,
-        body: {
-          provider: "anthropic",
-          models: [
-            { tier: "smart", profile: "smart", model: "claude-opus-5-5", priced: true },
-            { tier: "fast", profile: "fast", model: "claude-haiku-5-5", priced: true }
-          ],
-          monthlyLimit: 20000000,
-          unserved: []
-        }
+        body: { provider: "anthropic", monthlyLimit: 20000000 }
       })
-      assert.strictEqual(statusOf((yield* get()).body, "ai")?.status, "done")
-
-      const { installation } = yield* seedDataApp("journal", owner).pipe(Effect.provideContext(context))
-      const principal = { owner: owner.id, apps: [installation.id], trace: randomUUID(), fresh: true }
-      const profiles = yield* list(principal).pipe(Effect.provideContext(context))
-      const serving = profiles.filter((item) => item.roles.some((role) => role.app === installation.id))
-      assert.deepStrictEqual(serving.map((item) => item.name), ["smart"])
+      assert.containsSubset(statusOf((yield* get()).body, "ai"), { status: "done", summary: "Anthropic" })
 
       // Running it again keeps the limit the owner chose and adds no second key.
       yield* post("/ai", { provider: "anthropic", key: "good", monthlyLimit: 5000000 })
       const again = yield* post("/ai", { provider: "anthropic", key: "good" })
       assert.strictEqual(again.body.monthlyLimit, 5000000)
-      const kept = yield* list(principal).pipe(Effect.provideContext(context))
-      assert.strictEqual(new Set([...profiles, ...kept].map((item) => item.connection)).size, 1)
-    }))
 
-  it.effect("picks installed Ollama models by their abilities and keeps cloud models out", () =>
-    Effect.gen(function*() {
-      const abilities: Record<string, object> = {
-        "big:latest": {
-          capabilities: ["completion", "tools"],
-          model_info: { "general.architecture": "big", "big.context_length": 131072 }
-        },
-        "small:latest": { capabilities: ["completion"], model_info: {} },
-        "vectors:latest": {
-          capabilities: ["embedding"],
-          model_info: { "general.architecture": "bert", "bert.context_length": 2048, "bert.embedding_length": 768 }
-        }
-      }
-      const { post } = yield* setupServer(async (request) => {
-        if (request.url.endsWith("/api/tags")) {
-          return Response.json({
-            models: [
-              { name: "huge-cloud", size: 1, remote_host: "https://ollama.com" },
-              { name: "big:latest", size: 9000 },
-              { name: "small:latest", size: 1000 },
-              { name: "vectors:latest", size: 200 }
-            ]
-          })
-        }
-
-        return Response.json(abilities[(await request.json()).model])
-      })
-
-      const result = yield* post("/ai", { provider: "ollama", baseUrl: "http://172.17.0.1:11434" })
-      assert.deepStrictEqual(
-        result.body.models.map(({ tier, model }: { tier: string; model: string }) => [tier, model]),
-        [["smart", "big:latest"], ["fast", "small:latest"], ["embedding", "vectors:latest"]]
-      )
-
-      const named = yield* post("/ai", { provider: "ollama", baseUrl: "http://ollama.local:11434" })
-      assert.containsSubset(named, { status: 400, body: { field: "baseUrl" } })
+      const principal = { owner: owner.id, apps: [], trace: randomUUID(), fresh: true }
+      assert.lengthOf(yield* Connections.list(principal).pipe(Effect.provideContext(context)), 1)
+      assert.lengthOf(yield* list(principal).pipe(Effect.provideContext(context)), 0)
     }))
 })

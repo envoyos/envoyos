@@ -7,9 +7,9 @@ import { setup } from "@envoyos/api/Setup"
 import * as Connection from "@envoyos/client/Connection"
 import * as Endpoint from "@envoyos/client/Endpoint"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import type { QuickStart } from "@envoyos/protocol/ai/QuickStart"
 import type {
   ApplySetup,
+  ConnectAi,
   ConnectAxiom,
   ConnectCloudflare,
   InstallApp,
@@ -138,17 +138,16 @@ export const applySetup = Connection.runtime.fn<typeof ApplySetup.Type>()(
 )
 
 /**
- * Sets up AI for every app from one provider.
+ * Adds an AI provider and its key.
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
-export const quickStart = Connection.runtime.fn<typeof QuickStart.Type>()(
+export const connectAi = Connection.runtime.fn<typeof ConnectAi.Type>()(
   (payload) => Endpoint.declared(api.ai({ payload })),
   {
     reactivityKeys: [
       ...queryKeys.setup.invalidate,
-      ...queryKeys.profiles.invalidate,
       ...queryKeys.providers.invalidate,
       ...queryKeys.budgets.invalidate
     ]

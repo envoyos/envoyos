@@ -10,7 +10,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as AI from "@envoyos/protocol/ai/QuickStart"
 import * as Setup from "@envoyos/protocol/Setup"
 import { Budget, Malformed, Reauthorize } from "@envoyos/sdk/Errors"
 import { Schema } from "effect"
@@ -67,10 +66,10 @@ export const setup = HttpApiGroup.make("setup").add(
     success: Schema.Struct({ id: Uuid })
   }).annotate(OpenApi.Summary, "Save the staged steps with one server restart"),
   HttpApiEndpoint.post("ai", "/system/setup/ai", {
-    payload: AI.QuickStart,
+    payload: Setup.ConnectAi,
     error: [...error, Budget, Malformed, Reauthorize],
-    success: AI.QuickStartResult
-  }).annotate(OpenApi.Summary, "Set up AI for every app from one provider"),
+    success: Setup.AiResult
+  }).annotate(OpenApi.Summary, "Add an AI provider and its key"),
   HttpApiEndpoint.get("telegram", "/system/setup/telegram", { error, success: Setup.TelegramState }).annotate(
     OpenApi.Summary,
     "Read whether the owner's Telegram chat is linked"

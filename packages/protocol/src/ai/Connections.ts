@@ -1,5 +1,5 @@
 /**
- * Wire contracts for provider keys: sealed secrets, owner-visible key metadata and one-step model setup.
+ * Wire contracts for provider keys: sealed secrets and owner-visible key metadata.
  *
  * @stability unstable
  * @since 0.0.1

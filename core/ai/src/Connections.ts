@@ -25,7 +25,7 @@ import { connections } from "./Schema.ts"
  * @category queries
  * @since 0.0.1
  */
-export const list = Effect.fn("AI.connections")(function*(principal: Principal) {
+export const list = Effect.fn("AI.connections")(function*(principal: Pick<Principal, "owner">) {
   const db = yield* Database
   const environment = yield* deployment
   const prefix = environment + ":"

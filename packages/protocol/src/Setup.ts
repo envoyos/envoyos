@@ -12,6 +12,7 @@ import { applicationId, Uuid } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { Receipt } from "./Agent.ts"
+import { Count } from "./ai/Profiles.ts"
 import { ProviderChange, ProviderResult } from "./HostProviders.ts"
 
 /**
@@ -306,6 +307,47 @@ export const AxiomResult = Schema.Struct({
     created: Schema.Boolean
   }))
 })
+
+/**
+ * The monthly spending limit the AI step sets when there is none, in microdollars: 20 USD.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const defaultMonthlyLimit = 20_000_000
+
+/**
+ * The AI providers the setup offers: those that need nothing but a key. Console adds the others.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SetupAiProvider = Schema.Literals(["anthropic", "openai", "google", "openrouter", "cloudflare"])
+
+/**
+ * One AI provider and its key, which goes to the vault and is never returned. `monthlyLimit` is in microdollars.
+ * Without it, an existing limit stays and a first setup gets {@link defaultMonthlyLimit}.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ConnectAi = Schema.Struct({
+  provider: SetupAiProvider,
+  key: Schema.Redacted(Schema.NonEmptyString.check(Schema.isMaxLength(4096))),
+  monthlyLimit: Schema.optionalKey(Count)
+})
+
+/**
+ * The provider the AI step added and the limit that now applies.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const AiResult = Schema.Struct({ provider: SetupAiProvider, monthlyLimit: Count })
 
 /**
  * Saves the staged steps with one restart. `operation` is a new UUID the browser makes, so a repeated request is the

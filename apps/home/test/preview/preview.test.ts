@@ -132,7 +132,7 @@ it.effect("replays every action to the same world", () =>
       Setup.advanceApply(),
       Setup.advanceApply(),
       Setup.skipStep("backups", true),
-      Setup.setUpModels("claude-opus-5-5, claude-haiku-5-5"),
+      Setup.addAiProvider("Anthropic"),
       Setup.openTelegramLink(),
       Setup.awaitTelegram(),
       Setup.awaitTelegram(),

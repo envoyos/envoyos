@@ -12,12 +12,15 @@ import { StillConnecting } from "../../../components/LoadFailure.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { trendsAtom } from "../atoms/overview.ts"
 import { ReadingCard, ReadingSkeleton } from "../components/ReadingCard.tsx"
-import { RecentRuns } from "../components/RecentRuns.tsx"
 import { WorkspaceSummary } from "../components/WorkspaceSummary.tsx"
 import { cards } from "../model/cards.ts"
 
 // The card shows only while a step is open and brings the setup's forms with it, so it stays off the landing chunk.
 const SetupCard = lazy(() => import("../components/SetupCard.tsx").then(({ SetupCard }) => ({ default: SetupCard })))
+// The list shows nothing until runs arrive and brings the record table with it, so it can load after the readings.
+const RecentRuns = lazy(() =>
+  import("../components/RecentRuns.tsx").then(({ RecentRuns }) => ({ default: RecentRuns }))
+)
 
 /**
  * What is left to set up, how the server is doing, then what the workspace holds, then what ran last.
@@ -60,7 +63,9 @@ export function OverviewScreen() {
         )}
       </section>
       <WorkspaceSummary />
-      <RecentRuns />
+      <Suspense fallback={null}>
+        <RecentRuns />
+      </Suspense>
     </StillConnecting>
   )
 }

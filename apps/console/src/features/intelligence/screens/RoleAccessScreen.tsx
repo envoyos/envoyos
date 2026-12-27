@@ -1,192 +1,134 @@
 /**
- * Map application tasks to compatible model revisions.
+ * Which model does each AI task of each app.
  * @stability unstable
  * @since 0.0.1
  */
-import type { Budget } from "@envoyos/protocol/ai/Budgets"
-import { type Profile, workloads } from "@envoyos/protocol/ai/Profiles"
-import { AppLabel } from "@envoyos/react-host/AppLabel"
+import type { Profile } from "@envoyos/protocol/ai/Profiles"
+import { AppIdentities, AppLabel, appName } from "@envoyos/react-host/AppLabel"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { PlusIcon } from "@envoyos/ui/icons"
+import { IllustrationCompute } from "@envoyos/ui/illustrations/infrastructure"
+import { SettingsList } from "@envoyos/ui/settings-list"
 import { useRouter, useRouterState } from "@tanstack/react-router"
-import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { useState } from "react"
+import { use } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { EmptyState } from "../../../components/EmptyState.tsx"
+import { PageColumn } from "../../../components/PageHeader.tsx"
 import { QueryState } from "../../../components/QueryState.tsx"
 import { useInstalledApps } from "../../../hooks/useInstalledApps.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { serviceApp } from "../../platform/model/serviceApp.ts"
 import { budgetsAtom } from "../atoms/budgets.ts"
 import { profilesAtom } from "../atoms/profiles.ts"
 import { rolesAtom } from "../atoms/roles.ts"
-import { Assignment } from "../components/Assignment.tsx"
-import { AssignmentSkeleton, RoleAccessSkeleton } from "../components/RoleAccessSkeleton.tsx"
-import { RoleSetup } from "../components/RoleSetup.tsx"
+import { NewTask } from "../components/NewTask.tsx"
+import { RoleAccessSkeleton } from "../components/RoleAccessSkeleton.tsx"
+import { TaskRow } from "../components/TaskRow.tsx"
+import { type AppTasks, appTasks } from "../model/appTasks.ts"
 
-const roleNames = Schema.decodeUnknownOption(Schema.Array(Schema.String))
+const all = "all"
 
 /**
- * Map application tasks to compatible model revisions.
+ * One card per app with a row for each of its AI tasks. Picking a model saves it.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function RoleAccessScreen() {
   return (
-    <QueryState atom={profilesAtom} name="model profiles" pending={<RoleAccessSkeleton />}>
-      {(profiles) => <RoleAccess profiles={profiles} />}
+    <QueryState atom={profilesAtom} name="models" pending={<RoleAccessSkeleton />}>
+      {(models) => <AppTaskLists models={models} />}
     </QueryState>
   )
 }
 
-function RoleAccess({ profiles }: { profiles: ReadonlyArray<typeof Profile.Type> }) {
+function AppTaskLists({ models }: { models: ReadonlyArray<typeof Profile.Type> }) {
   const { href } = useScreen()
   const router = useRouter()
-  const { applications: result, refresh } = useInstalledApps()
   const requested = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("app") })
-  const discovered = useAtomValue(rolesAtom)
+  const { applications: result, refresh } = useInstalledApps()
+  const declared = useAtomValue(rolesAtom)
   const refreshRoles = useAtomRefresh(rolesAtom)
-  const budgets = useAtomValue(budgetsAtom)
+  const policies = useAtomValue(budgetsAtom)
+  const identities = use(AppIdentities)
 
-  const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
-  const apps = [...new Set([...applications.map((item) => item.id), "system"])]
-  const app = applications.find((item) => item.id === requested || item.slug === requested)?.id ?? requested ??
-    apps[0] ?? "system"
-  const selectedApp = applications.find((item) => item.id === app)
-
-  if (result._tag === "Initial") return <RoleAccessSkeleton />
-  if (result._tag === "Failure") {
+  if (AsyncResult.isFailure(result)) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 p-5">
-        Couldn’t load applications.
-        <Button onClick={refresh}>Retry</Button>
-      </div>
+      <PageColumn kind="form">
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          Couldn’t load your apps.
+          <Button size="sm" variant="secondary" onClick={refresh}>Retry</Button>
+        </div>
+      </PageColumn>
     )
   }
-  if (!apps.includes(app)) {
-    return (
-      <section className="mx-auto grid max-w-md justify-items-start gap-3 p-5">
-        <h2 className="font-medium">Application unavailable</h2>
-        <p className="text-fg-muted">Check that the app is installed before assigning model access.</p>
-        <Button variant="secondary" onClick={() => router.history.push(href("ai-access"))}>
-          Choose another application
-        </Button>
-      </section>
-    )
+  if (!AsyncResult.isSuccess(result) || AsyncResult.isInitial(declared) || AsyncResult.isInitial(policies)) {
+    return <RoleAccessSkeleton />
   }
 
-  const loadingRoles = AsyncResult.isInitial(discovered) || AsyncResult.isInitial(budgets)
-  const declarations = AsyncResult.isSuccess(discovered) ? discovered.value.filter((item) => item.app === app) : []
-  const policies = Option.getOrUndefined(
-    Option.map(AsyncResult.value(budgets), (items) => items.map(({ config }) => config))
-  )
-  const assignments = new Map(
-    profiles.flatMap((item) =>
-      (item.roles ?? []).filter((grant) => grant.app === app).map((grant) => [grant.role, item.name] as const)
-    )
-  )
+  const lists = appTasks({
+    applications: result.value,
+    declared: AsyncResult.isSuccess(declared) ? declared.value : [],
+    models
+  })
+  const budgets = AsyncResult.isSuccess(policies) ? policies.value.map(({ config }) => config) : undefined
+  const chosen = lists.find(({ app, slug }) => app === requested || slug === requested)
+  // An app without AI tasks shows only when it is asked for.
+  const shown = chosen ? [chosen] : lists.filter(({ tasks }) => tasks.length)
 
-  const declared = result.value.find((item) => serviceApp(item).id === app)?.modelRoles
-  const roles = new Set([
-    ...Option.getOrElse(roleNames(declared), () => []),
-    ...workloads.filter((item) => item.app === app).map((item) => item.role),
-    ...declarations.map((item) => item.role),
-    ...assignments.keys()
-  ])
+  if (!models.length) {
+    return (
+      <EmptyState
+        illustration={<IllustrationCompute />}
+        title="Choose your models first"
+        body="Then pick which one each app uses."
+        action={{ label: "Choose models", href: href("models") }}
+      />
+    )
+  }
 
   return (
-    <section
-      aria-label="Model access"
-      className="grid w-full grid-cols-1 gap-3 px-3 pt-4 pb-16 @min-[720px]:px-[22px]"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto min-w-36 max-w-56 flex-1">
+    <PageColumn kind="form" className="grid gap-6 pb-16">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="w-full @min-[560px]:w-56">
           <Choice
             labelHidden
-            label="Application"
-            options={apps}
-            value={app}
-            render={(id) => {
-              const item = applications.find((application) => application.id === id)
-
-              return item?.installation ? item.name : <AppLabel app={id} />
-            }}
-            change={(value) => router.history.push(href("ai-access") + "&app=" + encodeURIComponent(value))}
+            label="App"
+            options={[all, ...lists.map(({ app }) => app)]}
+            value={chosen?.app ?? all}
+            render={(app) => app === all ? "All apps" : <AppLabel app={app} />}
+            change={(app) =>
+              router.history.push(href("ai-access") + (app === all ? "" : "&app=" + encodeURIComponent(app)))}
           />
         </div>
-        <RoleSetup app={app} profiles={profiles} />
+        {chosen && !chosen.installed && <AddTask list={chosen} models={models} />}
       </div>
-      {AsyncResult.isFailure(discovered) && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
-          Couldn’t load the app’s roles.
-          <Button size="sm" onClick={refreshRoles}>Retry</Button>
+      {requested && !chosen && <p role="status" className="text-fg-muted">This app isn’t installed.</p>}
+      {AsyncResult.isFailure(declared) && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          Couldn’t load what your apps use AI for.
+          <Button size="sm" variant="secondary" onClick={refreshRoles}>Retry</Button>
         </div>
       )}
-      {loadingRoles && <AssignmentSkeleton count={roles.size || 1} />}
-      {!loadingRoles && selectedApp?.installation && !roles.size && AsyncResult.isSuccess(discovered) && (
-        <p className="text-fg-muted">No roles available. Check that the app is active and has Intelligence access.</p>
-      )}
-      {!loadingRoles && (!!roles.size || selectedApp && !selectedApp.installation) && (
-        <div className="divide-y divide-hairline rounded-xl border border-hairline">
-          <div className="hidden grid-cols-[minmax(0,1fr)_44%_9rem] gap-4 rounded-t-xl bg-panel/50 px-4 py-2 text-xs font-medium text-fg-muted @min-[680px]:grid">
-            <span>Role</span>
-            <span>Model profile</span>
-          </div>
-          {[...roles].map((role) => (
-            <Assignment
-              key={JSON.stringify([app, role, profiles.find((item) => item.name === assignments.get(role))?.roles])}
-              declaration={declarations.find((item) => item.role === role)}
-              budgets={policies}
-              app={app}
-              role={role}
-              profiles={profiles}
-            />
-          ))}
-          {selectedApp && !selectedApp.installation && (
-            <NewRole
-              key={JSON.stringify([app, ...roles])}
-              app={app}
-              profiles={profiles}
-              roles={roles}
-              budgets={policies}
-            />
-          )}
-        </div>
-      )}
-    </section>
+      {shown.map(({ app, installed, tasks }) => (
+        <SettingsList
+          key={app}
+          aria-label={identities.get(app)?.name ?? appName(app)}
+          title={!chosen && <AppLabel app={app} />}
+          actions={!chosen && !installed && <AddTask list={{ app, tasks }} models={models} />}
+        >
+          {tasks.map((task) => <TaskRow key={task.role} task={task} models={models} budgets={budgets} />)}
+          {!tasks.length && <p className="px-4 py-3.5 text-[13px] text-fg-muted">This app doesn’t use AI.</p>}
+        </SettingsList>
+      ))}
+    </PageColumn>
   )
 }
 
-function NewRole(
-  { app, profiles, roles, budgets }: {
-    budgets: ReadonlyArray<typeof Budget.Type> | undefined
-    app: string
-    profiles: ReadonlyArray<typeof Profile.Type>
-    roles: ReadonlySet<string>
-  }
-) {
-  const [adding, setAdding] = useState(false)
-
-  if (!adding) {
-    return (
-      <div className="px-2 py-2">
-        <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-          <PlusIcon />Add a role
-        </Button>
-      </div>
-    )
-  }
-
-  return (
-    <Assignment
-      app={app}
-      role=""
-      budgets={budgets}
-      profiles={profiles}
-      draft={{ taken: roles, cancel: () => setAdding(false) }}
-    />
-  )
+function AddTask({ list, models }: {
+  list: Pick<AppTasks, "app" | "tasks">
+  models: ReadonlyArray<typeof Profile.Type>
+}) {
+  return <NewTask app={list.app} models={models} taken={new Set(list.tasks.map(({ role }) => role))} />
 }

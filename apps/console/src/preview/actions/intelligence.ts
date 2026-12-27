@@ -169,11 +169,15 @@ export const saveProfile = Store.defineAction(
       return Result.fail(new Conflict({}))
     }
     const saved = { ...profile, revision: (current?.revision ?? 0) + 1 }
+    // One profile holds each default.
+    const others = world.intelligence.profiles.map((item) =>
+      profile.default && item.default === profile.default ? { ...item, default: null } : item
+    )
 
     return Store.change(update(world, {
       profiles: current
-        ? world.intelligence.profiles.map((item) => item.name === profile.name ? saved : item)
-        : [...world.intelligence.profiles, saved]
+        ? others.map((item) => item.name === profile.name ? saved : item)
+        : [...others, saved]
     }))
   }
 )

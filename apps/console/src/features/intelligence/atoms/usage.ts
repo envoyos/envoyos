@@ -10,6 +10,7 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
+import { monthStart } from "../model/usage.ts"
 
 const day = 86_400_000
 
@@ -53,6 +54,17 @@ export const usageRanges = [7, 30, 90] as const
  * @since 0.0.1
  */
 export type UsageRange = typeof usageRanges[number]
+
+/**
+ * Where the usage page starts reading: the first day of the range, or of the month when that is earlier, so the
+ * month's spend is always whole.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export function usageFrom(days: UsageRange, now = Date.now()) {
+  return Math.min(rangeStart(days, now), monthStart(now))
+}
 
 /**
  * The most requests the server lists, newest first.

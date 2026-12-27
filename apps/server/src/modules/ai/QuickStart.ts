@@ -41,10 +41,11 @@ const labels: Record<typeof Provider.Type, string> = {
   compatible: "The AI service"
 }
 
+// Console's Smart and Fast rows save under these names, so both ways of choosing a model change the same profile.
 const profileNames: Record<typeof Tier.Type, string> = {
-  smart: "default-smart",
-  fast: "default-fast",
-  embedding: "default-embedding"
+  smart: "smart",
+  fast: "fast",
+  embedding: "search"
 }
 
 /** The address of a provider that has no fixed one, checked against the provider's own rules. */

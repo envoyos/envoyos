@@ -7,8 +7,9 @@ import { NewConnection, Secret } from "@envoyos/protocol/ai/Connections"
 import { Provider } from "@envoyos/protocol/ai/Profiles"
 import { Redacted, Schema, SchemaGetter } from "effect"
 
+import { providerLabel } from "../../../lib/providers.ts"
+
 const name = Schema.String.check(
-  Schema.makeFilter((text) => text.trim() !== "" || "Enter a connection name."),
   Schema.makeFilter((text) => text.trim().length <= 80 || "Use 80 characters or fewer.")
 )
 
@@ -32,32 +33,42 @@ const key = Schema.String.check(
 export const ProviderFormValues = Schema.Struct({ provider, name, key })
 
 /**
- * Decode a new connection: a provider, a unique display name and its API key.
+ * Decode a new provider and its API key. `taken` lists the names in use: without a name of its own, the key gets its
+ * provider's, numbered when that is taken.
  *
  * ```ts
  * import { Schema } from "effect"
  * import { addProviderForm } from "./features/intelligence/model/providerForm.ts"
  *
- * Schema.decodeSync(addProviderForm)({ provider: "openai", name: " Research ", key: "sk-1" }).name // "Research"
+ * const form = addProviderForm(["OpenAI"])
+ * Schema.decodeSync(form)({ provider: "openai", name: "", key: "sk-1" }).name // "OpenAI 2"
  * ```
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
-export const addProviderForm = ProviderFormValues.pipe(
-  Schema.decodeTo(NewConnection, {
-    decode: SchemaGetter.transform((values) => ({
-      provider: values.provider,
-      name: values.name.trim(),
-      key: Redacted.make(values.key.trim())
-    })),
-    encode: SchemaGetter.transform((connection) => ({
-      provider: connection.provider,
-      name: connection.name,
-      key: ""
-    }))
-  })
-)
+export const addProviderForm = (taken: ReadonlyArray<string>) =>
+  ProviderFormValues.pipe(
+    Schema.decodeTo(NewConnection, {
+      decode: SchemaGetter.transform((values) => ({
+        provider: values.provider,
+        name: values.name.trim() || freeName(providerLabel("model", values.provider), taken),
+        key: Redacted.make(values.key.trim())
+      })),
+      encode: SchemaGetter.transform((connection) => ({
+        provider: connection.provider,
+        name: connection.name,
+        key: ""
+      }))
+    })
+  )
+
+function freeName(base: string, taken: ReadonlyArray<string>) {
+  let name = base
+  for (let next = 2; taken.includes(name); next++) name = base + " " + next
+
+  return name
+}
 
 /**
  * Decode a key rotation. The name stays as it is, so only the key is checked.

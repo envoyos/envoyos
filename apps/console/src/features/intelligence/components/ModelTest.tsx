@@ -1,35 +1,27 @@
 /**
- * Exercise one saved role with a public example and a per-request ceiling.
+ * Try the model of one task with an example prompt, up to a cost the owner sees first.
  * @stability unstable
  * @since 0.0.1
  */
 import type { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Button } from "@envoyos/ui/button"
-import { Checkbox } from "@envoyos/ui/checkbox"
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@envoyos/ui/dialog"
+import { Disclosure } from "@envoyos/ui/collapsible"
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import type { Format } from "@envoyos/ui/format"
 import { useFormat } from "@envoyos/ui/format-provider"
+import { CheckIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Option, Schema } from "effect"
 import { useMemo, useState } from "react"
 
-import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
 import { failureDetail, failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { providerLabel } from "../../../lib/providers.ts"
 import { testModel } from "../atoms/roles.ts"
-import { examplePrompts, modelTestForm, type TestMode } from "../model/modelTestForm.ts"
+import { examplePrompts, modelTestForm, testCeiling, type TestMode } from "../model/modelTestForm.ts"
+import { ProviderName } from "./ProviderName.tsx"
 
 const testModes: ReadonlyArray<TestMode> = ["text", "structured", "embedding"]
 
@@ -37,63 +29,67 @@ function failure(reason: string | undefined, size: number | undefined, format: F
   switch (reason) {
     case "Malformed":
       return size === undefined
-        ? "The model returned an answer the gateway couldn’t read. Check the model ID and capabilities."
+        ? "The answer was unreadable. Check the model’s ID and what it can do."
         : "The model didn’t return " + format.number(size) +
           "-dimension vectors. Change the vector size to the one the model returns, or choose another model."
     case "Invalid":
-      return "The provider refused the request. Check the model ID and capabilities."
+      return "The provider refused the prompt. Check the model’s ID and what it can do."
     case "Budget":
-      return "The request exceeds your ceiling or a spending limit. Review budgets before trying again."
+      return "This could cost more than you allow. Raise the amount under More options, or your budget."
     case "Unpriced":
-      return "Refresh the pricing on this profile first."
+      return "This model has no price yet. Set one in its options first."
     case "Denied":
-      return "Check the app’s grant, model permissions and provider key."
+      return "The provider or the app isn’t allowed. Check the app’s access and the provider key."
     case "Limited":
       return "The model is busy. Try again later."
     case "Unavailable":
-      return "The model is unavailable. Check the provider connection and try again."
+      return "The model is unavailable. Test the provider key, then try again."
     default:
-      return "The test did not finish. Check usage for a possible charge before trying again."
+      return "The test did not finish. It may still cost something, so check Usage before you try again."
   }
 }
 
 /**
- * Tests one saved role with a public example request under a per-request spend ceiling.
+ * The button that tests the model of one task, and its dialog. A hosted model needs a limit that blocks first.
  * @internal
  */
-export function ModelTest({ app, role, model, modes, capped }: {
+export function ModelTest({ app, role, title, model, modes, capped }: {
   app: string
   role: string
+  title: string
   model: typeof Profile.Type
   modes: ReadonlyArray<string>
   capped: boolean
 }) {
-  const { href } = useScreen()
   const [open, setOpen] = useState(false)
 
-  const remote = model.provider !== "ollama"
   const mode = testModes.find((candidate) =>
     modes.includes(candidate) && model.modes.some((value) => value === candidate)
   )
-  if (!mode) return null
+  if (!mode) return <span>Not possible for this kind of model</span>
+  if (model.provider !== "ollama" && !capped) return <span>Set a limit first</span>
 
   return (
-    <div className="min-w-0 text-right text-xs text-fg-muted">
-      {remote && !capped
-        ? (
-          <a className="underline" href={href("budgets") + "&app=" + encodeURIComponent(app)}>
-            Set a test budget
-          </a>
-        )
-        : <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Test model</Button>}
-      {open && <ModelTestDialog app={app} role={role} model={model} mode={mode} close={() => setOpen(false)} />}
-    </div>
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Test model</Button>
+      {open && (
+        <ModelTestDialog
+          app={app}
+          role={role}
+          title={title}
+          model={model}
+          mode={mode}
+          close={() => setOpen(false)}
+        />
+      )}
+    </>
   )
 }
 
-function ModelTestDialog({ app, role, model, mode, close }: {
+function ModelTestDialog({ app, role, title, model, mode, close }: {
   app: string
   role: string
+  title: string
   model: typeof Profile.Type
   mode: TestMode
   close: () => void
@@ -105,12 +101,11 @@ function ModelTestDialog({ app, role, model, mode, close }: {
   const [key, renew] = useState(() => crypto.randomUUID())
   const schema = useMemo(() => modelTestForm({ app, role, model, mode, key }), [app, role, model, mode, key])
   const form = useForm({
-    defaultValues: { prompt: examplePrompts[mode], amount: "", consent: false },
+    defaultValues: { prompt: examplePrompts[mode], amount: testCeiling(model) },
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
-    onSubmit: ({ value, formApi }) =>
+    onSubmit: ({ value }) =>
       test.submit(Schema.decodeSync(schema)(value)).then((exit) => {
-        // Each paid test needs its own authorization, and only a test that completed gets a new key.
-        formApi.setFieldValue("consent", false)
+        // A retry after a lost answer keeps its key, so it is not charged twice.
         if (Exit.isSuccess(exit)) renew(crypto.randomUUID())
       })
   })
@@ -125,14 +120,9 @@ function ModelTestDialog({ app, role, model, mode, close }: {
         if (!next && !test.pending) close()
       }}
     >
-      <DialogContent showClose={!test.pending}>
+      <DialogContent className="sm:w-[440px]" showClose={!test.pending}>
         <DialogHeader>
-          <DialogTitle>Test {role}</DialogTitle>
-          <DialogDescription>
-            {mode === "embedding" ? "Embed" : "Send"} a prompt once to {providerLabel("model", model.provider)}, model
-            {" "}
-            {model.model}. No app data or fallback models are used.
-          </DialogDescription>
+          <DialogTitle>Test {title.charAt(0).toLowerCase() + title.slice(1)}</DialogTitle>
         </DialogHeader>
         <form
           noValidate
@@ -142,11 +132,12 @@ function ModelTestDialog({ app, role, model, mode, close }: {
             void form.handleSubmit()
           }}
         >
-          <DialogBody className="grid gap-3">
+          <DialogBody className="grid grid-cols-1 gap-4">
+            <ProviderName provider={model.provider}>{model.model}</ProviderName>
             <form.Field name="prompt">
               {(field) => (
                 <Field invalid={!!fieldError(field.state.meta)}>
-                  <FieldLabel>Prompt</FieldLabel>
+                  <FieldLabel>{mode === "embedding" ? "Text" : "Prompt"}</FieldLabel>
                   <Input
                     value={field.state.value}
                     disabled={test.pending}
@@ -157,20 +148,16 @@ function ModelTestDialog({ app, role, model, mode, close }: {
               )}
             </form.Field>
             {remote && (
-              <>
+              <Disclosure label="More options">
                 <form.Field name="amount">
                   {(field) => (
                     <Field invalid={!!fieldError(field.state.meta)}>
-                      <FieldLabel>Maximum charge (USD)</FieldLabel>
+                      <FieldLabel>Most it may cost (USD)</FieldLabel>
                       <Input
                         value={field.state.value}
                         disabled={test.pending}
                         inputMode="decimal"
-                        placeholder="0.50"
-                        onChange={(event) => {
-                          field.handleChange(event.target.value)
-                          form.setFieldValue("consent", false)
-                        }}
+                        onChange={(event) => field.handleChange(event.target.value)}
                       />
                       {fieldError(field.state.meta) && (
                         <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>
@@ -178,56 +165,52 @@ function ModelTestDialog({ app, role, model, mode, close }: {
                     </Field>
                   )}
                 </form.Field>
-                <p className="text-xs text-fg-muted">
-                  The gateway reserves the full context window at the profile’s rates. Actual usage is settled after the
-                  response.
-                </p>
-                <form.Field name="consent">
-                  {(field) => (
-                    <label className="flex items-start gap-2">
-                      <Checkbox
-                        checked={field.state.value}
-                        disabled={test.pending}
-                        onCheckedChange={(value) => field.handleChange(value === true)}
-                      />I authorize one paid test within this limit.
-                    </label>
-                  )}
-                </form.Field>
-              </>
+              </Disclosure>
             )}
             {!test.pending && outcome?.success && (
-              <p role="status" className="flex flex-wrap justify-between gap-2">
-                <span>
-                  Model responded
-                  {outcome.dimension !== undefined &&
-                    " with " + format.number(outcome.dimension) + "-dimension vectors"}
+              <p
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-field px-3 py-2.5"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckIcon size={16} className="text-valid" />
+                  {"It works" + (outcome.dimension === undefined
+                    ? ""
+                    : ", with vectors of " + format.number(outcome.dimension) + " numbers")}
                 </span>
-                <span className="tabular-nums">{format.money(outcome.cost ?? 0, { exact: true })}</span>
+                <span className="text-fg-muted tabular-nums">{format.money(outcome.cost ?? 0, { exact: true })}</span>
               </p>
             )}
             {failed && (
-              <p role="alert">
+              <p role="alert" className="text-danger-fg">
                 {failure(
                   outcome && !outcome.success ? outcome.reason : failureTag(test.result),
                   mode === "embedding" ? model.dimension : undefined,
                   format
                 )}
                 {detail && (
-                  <span className="mt-1 block break-words text-xs text-fg-muted">Provider response: {detail}</span>
+                  <span className="mt-1 block text-xs break-words text-fg-muted">The provider said: {detail}</span>
                 )}
               </p>
             )}
           </DialogBody>
-          <DialogFooter>
+          <DialogFooter className="items-center">
             <form.Subscribe selector={(state) => state.values}>
               {(values) => (
-                <Button
-                  type="submit"
-                  loading={test.pending}
-                  disabled={test.pending || !Schema.decodeUnknownOption(schema)(values).pipe(Option.isSome)}
-                >
-                  Run test
-                </Button>
+                <>
+                  <p className="mr-auto text-xs text-fg-muted">
+                    {remote
+                      ? "Sends one prompt. Costs " + format.money(Number(values.amount) * 1_000_000 || 0) + " at most."
+                      : "Runs on your server for free."}
+                  </p>
+                  <Button
+                    type="submit"
+                    loading={test.pending}
+                    disabled={test.pending || !Schema.decodeUnknownOption(schema)(values).pipe(Option.isSome)}
+                  >
+                    Run test
+                  </Button>
+                </>
               )}
             </form.Subscribe>
           </DialogFooter>

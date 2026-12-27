@@ -270,8 +270,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
         body: {
           provider: "anthropic",
           models: [
-            { tier: "smart", profile: "default-smart", model: "claude-opus-5-5", priced: true },
-            { tier: "fast", profile: "default-fast", model: "claude-haiku-5-5", priced: true }
+            { tier: "smart", profile: "smart", model: "claude-opus-5-5", priced: true },
+            { tier: "fast", profile: "fast", model: "claude-haiku-5-5", priced: true }
           ],
           monthlyLimit: 20000000,
           unserved: []
@@ -283,7 +283,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("First-run setup", (it) => {
       const principal = { owner: owner.id, apps: [installation.id], trace: randomUUID(), fresh: true }
       const profiles = yield* list(principal).pipe(Effect.provideContext(context))
       const serving = profiles.filter((item) => item.roles.some((role) => role.app === installation.id))
-      assert.deepStrictEqual(serving.map((item) => item.name), ["default-smart"])
+      assert.deepStrictEqual(serving.map((item) => item.name), ["smart"])
 
       // Running it again keeps the limit the owner chose and adds no second key.
       yield* post("/ai", { provider: "anthropic", key: "good", monthlyLimit: 5000000 })

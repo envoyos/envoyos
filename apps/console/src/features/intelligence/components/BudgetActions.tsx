@@ -17,13 +17,13 @@ import { BudgetDialog } from "./BudgetDialog.tsx"
 
 type Budget = typeof BudgetStatus.Type
 
-function RemoveBudget({ budget, close }: { budget: Budget; close: () => void }) {
+function RemoveBudget({ budget, label, close }: { budget: Budget; label: string; close: () => void }) {
   const { notify } = useScreen()
   const remove = useWrite(removeBudget(budget.id))
 
   return (
     <Confirm
-      title="Remove budget?"
+      title={"Remove the budget for " + label + "?"}
       action="Remove budget"
       danger
       pending={remove.pending}
@@ -37,7 +37,7 @@ function RemoveBudget({ budget, close }: { budget: Budget; close: () => void }) 
           close()
         })}
     >
-      <p>Removing this {budget.config.period} limit allows spending up to any other applicable limits.</p>
+      <p>Spending is then limited only by your other budgets, if they cover it.</p>
     </Confirm>
   )
 }
@@ -59,8 +59,8 @@ export function BudgetActions({ budget, label }: { budget: Budget; label: string
         <DropdownMenuItem onSelect={() => setOpen("edit")}>Edit budget</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setOpen("remove")}>Remove budget</DropdownMenuItem>
       </RowMenu>
-      {open === "edit" && <BudgetDialog initial={budget.config} close={close} />}
-      {open === "remove" && <RemoveBudget budget={budget} close={close} />}
+      {open === "edit" && <BudgetDialog initial={budget.config} name={label} close={close} />}
+      {open === "remove" && <RemoveBudget budget={budget} label={label} close={close} />}
     </>
   )
 }

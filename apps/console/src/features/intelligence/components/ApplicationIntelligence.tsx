@@ -1,5 +1,5 @@
 /**
- * An application's AI spend and model access, on its application page.
+ * An app's AI spend and the models it uses, on its page.
  * @stability unstable
  * @since 0.0.1
  */
@@ -93,12 +93,12 @@ export function ApplicationIntelligence({ app }: { app: string }) {
             className="focus-ring inline-flex items-center gap-1 justify-self-start text-xs text-fg-muted hover:text-fg"
             href={href("budgets") + query}
           >
-            Manage budgets <ArrowUpRight size={11} />
+            Manage budgets <ArrowUpRight size={14} />
           </a>
         </div>
       </ApplicationPanel>
       <ApplicationPanel
-        title="Model access"
+        title="Models"
         icon={SparklesIcon}
         action={
           <a className={action} href={href("ai-access") + query}>
@@ -116,7 +116,7 @@ export function ApplicationIntelligence({ app }: { app: string }) {
           AsyncResult.isInitial(models) ?
           (
             <div role="status" className="divide-y divide-hairline">
-              <span className="sr-only">Loading model access</span>
+              <span className="sr-only">Loading models</span>
               {[0, 1].map((index) => (
                 <div key={index} className="flex h-[61px] items-center gap-3 px-4">
                   <SkeletonBox width={20} height={20} />

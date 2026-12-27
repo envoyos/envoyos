@@ -13,6 +13,9 @@ import { isMoney, microdollars } from "./spend.ts"
 // Validation messages are built once, before any provider is mounted, so they use the default settings.
 const format = makeFormat(defaultFormatSettings)
 
+// The server names an agent without spaces, and Console shows hyphens as spaces.
+const agentName = (text: string) => text.trim().replace(/\s+/g, "-")
+
 const whole = (label: string, minimum: number, maximum: number) =>
   Schema.String.check(
     Schema.makeFilter((text) =>
@@ -30,16 +33,16 @@ const whole = (label: string, minimum: number, maximum: number) =>
 export const AgentFormValues = Schema.Struct({
   name: Schema.String.check(
     Schema.makeFilter((text) =>
-      /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(text.trim()) ||
-      "Use up to 128 letters, numbers, dots, underscores or hyphens. Start with a letter or number."
+      /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(agentName(text)) ||
+      (text.trim() ? "Use only letters, numbers, spaces and hyphens." : "Give it a name.")
     )
   ),
   instructions: Schema.String.check(
-    Schema.makeFilter((text) => text.trim() !== "" || "Enter instructions for the agent.")
+    Schema.makeFilter((text) => text.trim() !== "" || "Say what it should do.")
   ),
-  profile: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose a model role.")),
+  profile: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose a model.")),
   // The picker's value arrives as a string. Decoding checks it is a privacy level.
-  privacy: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose the input privacy.")).pipe(
+  privacy: Schema.String.check(Schema.makeFilter((text) => text !== "" || "Choose what it may see.")).pipe(
     Schema.decodeTo(Definition.fields.privacy, {
       decode: SchemaGetter.passthrough({ strict: false }),
       encode: SchemaGetter.passthrough({ strict: false })
@@ -47,12 +50,12 @@ export const AgentFormValues = Schema.Struct({
   ),
   setup: Schema.Array(Schema.String),
   grants: Schema.Array(Schema.toEncoded(Grant)).check(
-    Schema.makeFilter((grants) => grants.length <= 32 || "Select up to 32 tools.")
+    Schema.makeFilter((grants) => grants.length <= 32 || "Choose up to 32.")
   ),
   spend: Schema.String.check(
     Schema.makeFilter((text) =>
       isMoney(text) && microdollars(text) <= 1_000_000_000 ||
-      "Enter a spend limit up to $1,000 with up to six decimal places."
+      "Enter an amount up to $1,000."
     )
   ),
   turns: whole("turns", 1, 64),
@@ -61,7 +64,7 @@ export const AgentFormValues = Schema.Struct({
   seconds: Schema.String.check(
     Schema.makeFilter((text) =>
       /^[0-9]+(?:\.[0-9]{1,3})?$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 86400 ||
-      "Enter a timeout from 1 to 86,400 seconds."
+      "Enter 1 to 86,400 seconds."
     )
   )
 })
@@ -109,7 +112,7 @@ export const agentForm = ({ app, previous, initial }: AgentFormContext) =>
   AgentFormValues.check(
     Schema.makeFilter((values) =>
       !initial?.memory || values.privacy === "private" ||
-      { path: ["privacy"], issue: "This agent uses memory and requires private input." }
+      { path: ["privacy"], issue: "This agent remembers past runs, so it needs private data." }
     )
   ).pipe(
     Schema.decodeTo(Configure, {
@@ -120,7 +123,7 @@ export const agentForm = ({ app, previous, initial }: AgentFormContext) =>
           skills: [],
           retention: 86400000,
           ...initial,
-          name: values.name.trim(),
+          name: agentName(values.name),
           instructions: values.instructions,
           profile: values.profile,
           privacy: values.privacy,

@@ -20,15 +20,15 @@ export const intelligencePages = {
     icon: ChartLineIcon,
     section: "AI",
     description:
-      "Review AI usage and model costs across applications and compare recorded consumption with your spending limits.",
+      "Review AI usage and model costs across apps and compare recorded consumption with your spending limits.",
     records: false,
     apps: "intelligence"
   },
   models: {
-    label: "Profiles",
+    label: "Models",
     icon: Boxes,
     section: "AI",
-    description: "Create reusable model profiles and check provider pricing availability.",
+    description: "Choose your smart and fast models and see what each one costs.",
     records: false
   },
   providers: {
@@ -39,10 +39,10 @@ export const intelligencePages = {
     records: false
   },
   "ai-access": {
-    label: "Model access",
+    label: "App tasks",
     icon: LinkIcon,
     section: "AI",
-    description: "Choose which model each application can use for a task.",
+    description: "Choose which model each app uses for a task.",
     records: false,
     tab: "models"
   },
@@ -67,8 +67,7 @@ export const intelligencePages = {
     label: "Budgets",
     icon: WalletIcon,
     section: "AI",
-    description:
-      "Set spending limits for AI workloads and check how much of each application's budget remains available.",
+    description: "Set spending limits for AI workloads and check how much of each app’s budget remains available.",
     records: false,
     apps: "intelligence"
   },

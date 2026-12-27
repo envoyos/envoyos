@@ -84,7 +84,7 @@ function Profiles({ world }: { readonly world: World }) {
   const picked = profiles.find((item) => item.name === pickOf(profiles, (item) => item.name, chosen))
 
   return (
-    <Group title="Profiles">
+    <Group title="Models">
       <RecordPicker
         label="Profile"
         records={profiles}

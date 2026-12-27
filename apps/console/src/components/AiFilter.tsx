@@ -61,7 +61,7 @@ function aiFilterFailure(result: Parameters<typeof failureTag>[0]) {
     case "Malformed":
       return "The model returned unusable filters. Try a different description."
     case "Forbidden":
-      return "Couldn’t generate filters. Assign the Console filter role in Model access, then try again."
+      return "Couldn’t generate filters. Choose a model for Console filter under AI, App tasks, then try again."
     case "Budget":
       return "Couldn’t generate filters. An AI budget blocked the Console filter. Review its limit in Budgets."
     default:

@@ -138,8 +138,8 @@ export const setupRoutes = HttpApiBuilder.group(HomeApi, "setup", (handlers) =>
       return {
         provider,
         models: [
-          { tier: "smart" as const, profile: "default-smart", model: smart, priced },
-          { tier: "fast" as const, profile: "default-fast", model: fast, priced }
+          { tier: "smart" as const, profile: "smart", model: smart, priced },
+          { tier: "fast" as const, profile: "fast", model: fast, priced }
         ],
         monthlyLimit: payload.monthlyLimit ?? defaultMonthlyLimit,
         unserved: []

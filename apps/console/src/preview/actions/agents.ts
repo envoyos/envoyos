@@ -181,13 +181,12 @@ export const advanceAgentRun = Store.defineAction(
 
     const generation = run.steps.length
     const tool = generation % 2 === 1
-    const operation = tool
-      ? world.intelligence.agents.list.find((item) => item.id === run.agent)?.definition?.grants[0]?.operation ?? null
-      : "Summarize results"
+    const operation = world.intelligence.agents.list.find((item) => item.id === run.agent)?.definition?.grants[0]
+      ?.operation ?? null
     const step = {
       run: run.id,
       generation,
-      kind: tool ? "tool_call" : "generation",
+      kind: tool ? "tool" : "model",
       operation,
       reference: null,
       created: world.now
@@ -195,7 +194,7 @@ export const advanceAgentRun = Store.defineAction(
     const advanced: AgentRun = {
       ...run,
       status: "running",
-      turn: run.turn + 1,
+      turn: run.turn + (tool ? 0 : 1),
       calls: run.calls + (tool ? 1 : 0),
       cost: Math.min(run.budget, run.cost + Math.round(run.budget / 12)),
       updated: world.now,
@@ -230,12 +229,12 @@ export const finishAgentRun = Store.defineAction(
       ...run,
       status,
       updated: world.now,
-      reason: status === "failed" ? "Provider refused the request" : status === "timed_out" ? "Deadline passed" : null,
+      reason: status === "failed" ? "Unavailable" : null,
       answer: status === "completed" ? "Done: the summary is ready for review." : null,
       steps: [...run.steps, {
         run: run.id,
         generation: run.steps.length,
-        kind: status === "completed" ? "answer" : status,
+        kind: status === "completed" ? "model" : status === "waiting_approval" ? "approval" : "failure",
         operation: null,
         reference: null,
         created: world.now

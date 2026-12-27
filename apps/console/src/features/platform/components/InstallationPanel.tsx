@@ -30,6 +30,7 @@ import { useWrite } from "../../../hooks/useWrite.ts"
 import { humanize } from "../../../lib/humanize.ts"
 import { changeInstallation, simulateAccess } from "../atoms/installations.ts"
 import { appLinksAtom } from "../atoms/links.ts"
+import { readsRecords } from "../model/guestInviteForm.ts"
 import { stoppedLinks } from "../model/links.ts"
 import { linkLabel } from "./AppLinks.tsx"
 import { GuestInvite } from "./GuestInvite.tsx"
@@ -376,8 +377,8 @@ export function InstallationPanel({ app }: { app: App }) {
             <h3 className="font-medium">Installation</h3>
             <p className="break-all font-mono text-xs text-fg-muted">{app.id}</p>
           </div>
-          {active && app.healthy && app.guestAccess && (
-            <GuestInvite key={app.revision} app={app} access={app.guestAccess} />
+          {active && app.healthy && app.guestAccess?.actions.some(readsRecords) && (
+            <GuestInvite key={app.revision} apps={[{ ...app, guestAccess: app.guestAccess }]} />
           )}
           {status === "disabled" && !app.canEnable && (
             <p className="text-xs text-fg-muted">Verify health and credentials on the host before enabling.</p>

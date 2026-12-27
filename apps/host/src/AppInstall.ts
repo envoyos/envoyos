@@ -6,9 +6,9 @@
 import type { DeploymentRequest, Review } from "@envoyos/protocol/Agent"
 import { Effect, FileSystem } from "effect"
 
+import { catalogApp, type CatalogSource, offeredRelease } from "./AppCatalog.ts"
 import type { OperatorHost } from "./AppOperator.ts"
-import { bundledCatalog, catalog, review } from "./AppReview.ts"
-import { tidePublisher } from "./AppSettings.ts"
+import { review } from "./AppReview.ts"
 import { HostStateInvalid, ReviewChanged } from "./HostError.ts"
 import { applyPlan } from "./ManagedApps.ts"
 
@@ -33,7 +33,7 @@ export const install = Effect.fn("Agent.install")(function*<E, R>(
   request: Extract<typeof DeploymentRequest.Type, { action: "install" }>,
   kept: Plan | null,
   keep: (plan: Plan) => Effect.Effect<void, E, R>,
-  source: { readonly file: string; readonly publisher: string } = { file: bundledCatalog, publisher: tidePublisher }
+  source?: CatalogSource
 ) {
   // The agent may also stop while it hands a plan to the owner. That one is still waiting for approval.
   if (kept?.digest === request.digest && !needsReview(kept)) {
@@ -43,15 +43,16 @@ export const install = Effect.fn("Agent.install")(function*<E, R>(
   }
 
   const fs = yield* FileSystem.FileSystem
-  const offer = (yield* catalog(source.file, source.publisher)).find((item) => item.slug === request.slug)?.install
-  if (offer?.digest !== request.digest) {
+  const offered = yield* offeredRelease(source)
+  const { slug, install: offer } = catalogApp(offered)
+  if (slug !== request.slug || offer?.digest !== request.digest) {
     return yield* new ReviewChanged({ message: "The offered release changed. Refresh and check it again." })
   }
 
   const plan = yield* review(host, {
     action: "review",
-    source: yield* fs.readFileString(source.file).pipe(
-      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the bundled release.", file: source.file }))
+    source: yield* fs.readFileString(offered.file).pipe(
+      Effect.mapError(() => new HostStateInvalid({ message: "Cannot read the offered release.", file: offered.file }))
     ),
     grants: offer.optional,
     label: request.label

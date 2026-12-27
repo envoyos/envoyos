@@ -86,7 +86,7 @@ export function AppCatalog({ host, send, disabled, fail }: {
         </label>
         {others.map((app) => (
           <Button key={app.slug} disabled={disabled || recovering(app)} onClick={() => review(app.slug)}>
-            {app.refresh ? "Find signed " + app.name + " release" : "Review " + app.name + " " + app.version}
+            Review {app.name} {app.version}
           </Button>
         ))}
         <label className="grid gap-1">

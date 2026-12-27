@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Release } from "@envoyos/applications/Release"
 import type { DeploymentRequest, Review } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
+import { offeredRelease } from "./AppCatalog.ts"
 import { deployApplication } from "./AppLifecycle.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
@@ -14,8 +14,7 @@ import { tidePublisher } from "./AppSettings.ts"
 import { active } from "./AppState.ts"
 import { capacityCheck } from "./DiagnosticsHost.ts"
 import { checkDns } from "./DomainDns.ts"
-import { latest } from "./Feed.ts"
-import { HostPrecondition, HostStateInvalid, HostUsage, ReleaseRejected } from "./HostError.ts"
+import { HostPrecondition, HostStateInvalid, HostUsage } from "./HostError.ts"
 import { directory } from "./PointRecords.ts"
 import { proveApp } from "./RouteProof.ts"
 import { currentAddress } from "./Setup.ts"
@@ -53,60 +52,6 @@ export const defaults = {
 }
 
 /**
- * Where the agent image keeps the bundled Tide release.
- * @internal
- */
-export const bundledCatalog = "/opt/tide.json"
-
-// The host makes generated secrets and extension origins itself. Any other required setting, and any link to another
-// app, needs an answer only the owner has.
-const needsAnswer = ({ settings = [], uses = [] }: Release["manifest"]) =>
-  uses.length > 0 ||
-  settings.some((field) => field.required && !field.generated && field.kind !== "extension-origin")
-
-/**
- * The bundled Tide release, checked against its publisher.
- * @internal
- */
-export const catalog = Effect.fn("Applications.catalog")(function*(
-  file: string = bundledCatalog,
-  trusted: string = tidePublisher
-) {
-  const { release, publisher, digest } = yield* readSigned(file)
-  const { id: slug, name, description, version, capabilities, database } = release.manifest
-  if (slug !== "tide" || publisher !== trusted) {
-    return yield* new ReleaseRejected({
-      message: "The bundled Tide catalog is not signed by the Tide publisher.",
-      reason: "Catalog"
-    })
-  }
-
-  return [{
-    slug,
-    name,
-    description,
-    version,
-    publisher,
-    refresh: !database,
-    ...database && !needsAnswer(release.manifest) && { install: { digest, ...capabilities } }
-  }]
-})
-
-/**
- * The catalog the agent offers. A bundled release this platform rejects is logged and left out, so the agent still
- * starts and only the Tide offer is missing.
- * @internal
- */
-export const offered = (file: string = bundledCatalog) =>
-  catalog(file).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning("The bundled Tide catalog was rejected, so Tide is not offered.", error).pipe(
-        Effect.as([])
-      )
-    )
-  )
-
-/**
  * Review a release request and store the plan the owner approves.
  * @internal
  */
@@ -115,25 +60,7 @@ export const review = Effect.fnUntraced(
     const fs = yield* FileSystem.FileSystem
     const file = "review.json"
     if (request.source === "tide") {
-      const [item] = yield* catalog()
-      if (!item.refresh) yield* copy(bundledCatalog, file)
-      else {
-        const next = yield* latest("envoyos/tide", "tide", tidePublisher, item.version, "manual").pipe(
-          Effect.mapError(() =>
-            new ReleaseRejected({
-              message: "Could not verify a newer Tide release. Import a signed release.json with a database profile.",
-              reason: "Catalog"
-            })
-          )
-        )
-        if (!next?.release.manifest.database) {
-          return yield* new ReleaseRejected({
-            message: "The bundled Tide version lacks database requirements. Import a newer signed release.json.",
-            reason: "Catalog"
-          })
-        }
-        yield* writeText(file, next.source)
-      }
+      yield* copy((yield* offeredRelease()).file, file)
     } else if (/^review:[a-f0-9]{64}$/.test(request.source)) {
       yield* copy(request.source.slice(7) + ".json", file)
     } else if (/^update:[a-f0-9]{64}$/.test(request.source)) {

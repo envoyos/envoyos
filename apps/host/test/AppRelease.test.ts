@@ -9,8 +9,9 @@ import { expectFailure } from "@envoyos/testing/Failures"
 import { Effect } from "effect"
 import { generateKeyPairSync } from "node:crypto"
 
+import { catalog } from "../src/AppCatalog.ts"
 import { signRelease } from "../src/AppRelease.ts"
-import { catalog, offered } from "../src/AppReview.ts"
+import { tidePublisher } from "../src/AppSettings.ts"
 import { tideCatalog } from "./fixtures/Tide.ts"
 
 it.effect("binds application authority and the image to the publisher before installation", () =>
@@ -87,11 +88,11 @@ it.effect("binds application authority and the image to the publisher before ins
     }
   }))
 
-// The bundled catalog holds Tide 0.1.0-beta.2, which still declares `tools`. When a re-signed Tide release replaces
-// it, expect `catalog` to succeed and `offered` to list Tide.
+// The bundled catalog holds Tide 0.1.0-beta.2, which this platform rejects.
 it.effect("starts the agent without a Tide offer while the bundled catalog does not verify", () =>
   Effect.gen(function*() {
-    yield* catalog(tideCatalog).pipe(expectFailure({ _tag: "ReleaseRejected", reason: "Version" }))
-
-    assert.deepStrictEqual(yield* offered(tideCatalog), [])
+    assert.deepStrictEqual(
+      yield* catalog({ bundled: tideCatalog, newer: "unused.json", publisher: tidePublisher }),
+      []
+    )
   }).pipe(Effect.provide(NodeServices.layer)))

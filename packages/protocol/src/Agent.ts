@@ -265,9 +265,8 @@ export const Setup = Schema.Struct({
 })
 
 /**
- * A release the host offers. `refresh` means the host looks for a newer signed one first. `install` is present when
- * the owner has nothing to fill in or choose: it names the exact release and every permission a one-step install
- * grants.
+ * A release the host offers. `install` is present when the owner has nothing to fill in or choose: it names the exact
+ * release and every permission a one-step install grants.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -278,7 +277,6 @@ export const CatalogApp = Schema.Struct({
   version: Schema.String,
   description: Schema.String,
   publisher: digest,
-  refresh: Schema.optionalKey(Schema.Boolean),
   install: Schema.optionalKey(Schema.Struct({ digest, required: names, optional: names }))
 })
 

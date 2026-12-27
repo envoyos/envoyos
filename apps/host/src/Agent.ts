@@ -24,10 +24,10 @@ import {
   Semaphore
 } from "effect"
 
+import { catalog, refreshCatalog } from "./AppCatalog.ts"
 import { install } from "./AppInstall.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
-import { offered } from "./AppReview.ts"
 import { wakeSleeping } from "./AppSleep.ts"
 import { expireKit, runKit } from "./BrowserKit.ts"
 import { containerUsage, diagnostics, setResources } from "./DiagnosticsHost.ts"
@@ -58,6 +58,9 @@ const inbox = "/exchange/in/request"
 const out = "/exchange/out/"
 const keyFile = out + "key"
 const status = out + "status.json"
+// Milliseconds between looks for a newer catalog release, and after a look that failed.
+const catalogEvery = 6 * 3600000
+const catalogRetry = 15 * 60000
 const initial = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const project = yield* Config.NonEmptyString("PROJECT")
@@ -70,7 +73,7 @@ const initial = Effect.gen(function*() {
   yield* fs.remove("agent-busy", { force: true })
   if (!(yield* fs.exists(keyFile))) yield* fs.writeFileString(keyFile, secretHex(), { flag: "wx", mode: 0o644 })
   const key = yield* fs.readFileString(keyFile)
-  const apps = yield* offered()
+  let apps = yield* catalog()
   let state: typeof Agent.Type = (yield* fs.exists(status))
     ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(status))
     : { at: 0, domain, catalog: apps, review: null, managed: [], capacity: 0, history: [] }
@@ -110,6 +113,7 @@ const initial = Effect.gen(function*() {
     state = { ...state, diagnostics: yield* diagnostics(host, info.managed, usage) }
   })
   let next = 0
+  let nextCatalog = 0
   let coldRetries = 0
   const tick = Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
@@ -144,6 +148,16 @@ const initial = Effect.gen(function*() {
           })
         )
         yield* publish()
+        if (now >= nextCatalog) {
+          // The bundled release stands in while the feed can't be read, so a failure only waits for the next look.
+          const looked = yield* Effect.result(refreshCatalog())
+          nextCatalog = now + (looked._tag === "Success" ? catalogEvery : catalogRetry)
+          if (looked._tag === "Failure") {
+            yield* Effect.logWarning("Could not look for a newer Tide release.", looked.failure)
+          }
+          apps = yield* catalog()
+          yield* publish()
+        }
       }
       return
     }

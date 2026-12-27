@@ -8,6 +8,7 @@ import type { Command } from "effect/cli"
 
 import type * as Agent from "../src/Agent.ts"
 import type * as AppArchive from "../src/AppArchive.ts"
+import type * as AppCatalog from "../src/AppCatalog.ts"
 import type * as AppCompose from "../src/AppCompose.ts"
 import type * as AppDatabase from "../src/AppDatabase.ts"
 import type * as AppDiagnostics from "../src/AppDiagnostics.ts"
@@ -108,6 +109,7 @@ type Modules = {
   AppReconcile: typeof AppReconcile
   AppRecovery: typeof AppRecovery
   AppRelease: typeof AppRelease
+  AppCatalog: typeof AppCatalog
   AppReview: typeof AppReview
   AppRoutes: typeof AppRoutes
   AppSettings: typeof AppSettings

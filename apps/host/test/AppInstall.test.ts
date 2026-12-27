@@ -12,10 +12,10 @@ import { HttpClient, HttpClientResponse } from "effect/http"
 import { generateKeyPairSync } from "node:crypto"
 import process from "node:process"
 
+import { catalog } from "../src/AppCatalog.ts"
 import { install, needsReview } from "../src/AppInstall.ts"
 import type { OperatorHost } from "../src/AppOperator.ts"
 import { signRelease } from "../src/AppRelease.ts"
-import { catalog } from "../src/AppReview.ts"
 import { OperatorRefused } from "../src/HostError.ts"
 import { dockerScript, fakeDocker } from "./fixtures/Docker.ts"
 
@@ -47,13 +47,13 @@ const bundled = Effect.fnUntraced(function*(changes: Partial<Manifest> = {}) {
   const file = (yield* fs.makeTempDirectoryScoped()) + "/tide.json"
   yield* fs.writeFileString(file, JSON.stringify(signed))
 
-  return { file, publisher, digest }
+  return { source: { bundled: file, newer: file + ".newer", publisher }, digest }
 })
 
 const offer = Effect.fnUntraced(function*(changes?: Partial<Manifest>) {
-  const { file, publisher } = yield* bundled(changes)
+  const { source } = yield* bundled(changes)
 
-  return (yield* catalog(file, publisher))[0]?.install
+  return (yield* catalog(source))[0]?.install
 })
 
 // A host whose public route answers with the proof its edge was given. Core's operator plans the install and then
@@ -123,8 +123,8 @@ const services = Layer.mergeAll(NodeServices.layer, Path.layer)
 
 it.effect("offers a one-step install only when the owner has nothing to fill in or choose", () =>
   Effect.gen(function*() {
-    const { file, publisher, digest } = yield* bundled()
-    assert.deepStrictEqual((yield* catalog(file, publisher))[0]?.install, { digest, ...manifest.capabilities })
+    const { source, digest } = yield* bundled()
+    assert.deepStrictEqual((yield* catalog(source))[0]?.install, { digest, ...manifest.capabilities })
 
     const settings = manifest.settings ?? []
     const extension = {
@@ -146,14 +146,14 @@ it.effect("offers a one-step install only when the owner has nothing to fill in 
 
 it.effect("installs the release the owner saw with its permissions, and continues after an interruption", () =>
   Effect.gen(function*() {
-    const { file, publisher, digest } = yield* bundled()
+    const { source, digest } = yield* bundled()
     const { host, layer, actions } = yield* makeHost
     const request = { action: "install", slug: "tide", digest, label: "" } as const
     const run = <E>(
       changes: Partial<typeof request> | { digest: string },
       kept: typeof Review.Type | null,
       keep: (plan: typeof Review.Type) => Effect.Effect<void, E>
-    ) => install(host, { ...request, ...changes }, kept, keep, { file, publisher }).pipe(Effect.provide(layer))
+    ) => install(host, { ...request, ...changes }, kept, keep, source).pipe(Effect.provide(layer))
 
     yield* run({ digest: "b".repeat(64) }, null, () => Effect.void).pipe(expectFailure({ _tag: "ReviewChanged" }))
     assert.deepStrictEqual(yield* actions, [])

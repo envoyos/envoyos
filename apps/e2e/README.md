@@ -16,8 +16,10 @@ Start a fresh stack with the loopback model receiver in one terminal:
 
 ```sh
 node apps/e2e/fixtures/ModelReceiver.mjs &
-AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 PROVIDER_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey
+RATE_LIMIT_SECURITY_RPM=300 AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 PROVIDER_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey
 ```
+
+The higher sign-in limit is for the identity journeys, which sign in more than 30 times within a minute.
 
 When the stack prints that it is ready, run the suite in another terminal:
 

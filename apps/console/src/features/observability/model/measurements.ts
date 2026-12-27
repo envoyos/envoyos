@@ -86,7 +86,6 @@ export function measurementScope(
   if (row.scope === "process") {
     return row.panel === "infrastructure" && row.name !== "cpu_seconds" ? "API process" : "Since API startup"
   }
-  if (row.scope === "installation") return "Installation"
   if (row.scope === "axiom") return "Over " + windowLabel(since)
   return null
 }
@@ -96,11 +95,14 @@ const labels: Record<string, string> = {
   "Error ratio": "Error rate",
   Throughput: "Request rate",
   server_errors: "Server errors",
-  p95_seconds: "Request time, 95th percentile",
+  p95_seconds: "Slowest 5%",
   workflows_queued: "Ready to run",
   workflows_oldest_seconds: "Oldest queued",
-  machines_stale: "Stale workers",
-  machines_utilization_percent: "Worker utilization",
+  waiting_approval: "Needs approval",
+  waiting_capacity: "Waiting for a worker",
+  waiting_children: "Waiting for other runs",
+  machines_stale: "Workers not answering",
+  machines_utilization_percent: "Workers busy",
   machines_slots: "Worker slots"
 }
 
@@ -123,7 +125,7 @@ export function metricLabel(name: string) {
 export function measurement(name: string, value: number | null, format: Format) {
   if (value === null) return display("", value, format)
   if (name.endsWith("_seconds")) return format.duration(value * 1000)
-  if (name === "Throughput") return format.number(value) + "/s"
+  if (name === "Throughput") return format.number(value, { maximumFractionDigits: 1 }) + "/min"
   if (name === "Error ratio" || name.endsWith("_percent")) return format.percent(value / 100)
 
   return format.number(value)

@@ -10,7 +10,7 @@ import { previewTest } from "../fixtures/Isolation.ts"
 previewTest("metrics compare the same trace bucket and retain at least one series", async ({ page }) => {
   await page.goto("/metrics?preview=household")
 
-  const latency = page.getByRole("slider", { name: "Trace latency" })
+  const latency = page.getByRole("slider", { name: "Trace duration" })
   const operations = page.getByRole("slider", { name: "Traces by operation" })
 
   await latency.press("Home")

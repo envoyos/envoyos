@@ -80,7 +80,7 @@ export function Inspector<Row extends DisplayRecord>(
             </>
           )}
       </header>
-      {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
+      {typeof row.provider === "string" && !Mark && <ProviderMark provider={row.provider} />}
       <div
         className={compact
           ? "mt-1 mb-3 flex flex-wrap items-center justify-between gap-2"

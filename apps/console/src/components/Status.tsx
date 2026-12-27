@@ -35,7 +35,9 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "success",
         "current",
         "acknowledged",
-        "accepted"
+        "accepted",
+        "working",
+        "on"
       ]
     ],
     [
@@ -54,6 +56,8 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
         "retry",
         "reconnect",
         "needs_reconnecting",
+        "having_trouble",
+        "waiting_for_you",
         "finishing_up"
       ]
     ],
@@ -77,7 +81,7 @@ const consoleKinds: Readonly<Record<string, StatusKind>> = Object.fromEntries(
     ["waiting", ["waiting"]],
     ["planned", ["scheduled"]],
     ["backlog", ["queued"]],
-    ["paused", ["archived", "inactive"]]
+    ["paused", ["archived", "inactive", "off"]]
   ] as const).flatMap(([kind, names]) => names.map((name): readonly [string, StatusKind] => [name, kind])).concat(
     [runStatusKinds, stepStateKinds, workerStateKinds, backupOutcomeKinds].flatMap((kinds) =>
       Object.entries(kinds).map(([name, kind]): readonly [string, StatusKind] => [

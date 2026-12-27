@@ -30,6 +30,8 @@ export function ResourceList<Row extends DisplayRecord>(
     selected?: Row | undefined
     header?: ReactNode
     toolbar?: ReactNode
+    /** The page's main button, at the end of the toolbar and in the empty state. */
+    action?: ReactNode
     inspector?: ReactNode
     related?: ComponentProps<typeof Inspector>["related"]
     controls?: ReactNode
@@ -48,7 +50,7 @@ export function ResourceList<Row extends DisplayRecord>(
       >
         {props.header}
         {rows.length > 0 && props.children}
-        <Collection listing={props.listing} toolbar={props.toolbar} rows={rows} next={props.next}>
+        <Collection listing={props.listing} toolbar={props.toolbar} action={props.action} rows={rows} next={props.next}>
           {props.render}
         </Collection>
       </div>

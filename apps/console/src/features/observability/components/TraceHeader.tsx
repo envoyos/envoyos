@@ -43,7 +43,7 @@ export function TraceHeader({ rows }: { rows: ReadonlyArray<Signal> }) {
         <Fact label="Status">
           <StatusValue name={root.outcome || "Unknown"} kind={outcomeKind(root.outcome)} />
         </Fact>
-        <Fact label="Application">
+        <Fact label="App">
           {root.app ? <AppLink app={root.app} /> : display("app", root.app, format)}
         </Fact>
         <Fact label="Started">

@@ -19,7 +19,7 @@ function useSeriesName(chart: string) {
   const apps = use(AppIdentities)
 
   return (name: string) => {
-    if (chart.endsWith("by application")) return apps.get(name)?.name ?? appName(name)
+    if (chart.endsWith("by app")) return apps.get(name)?.name ?? appName(name)
     if (chart.endsWith("by operation")) return operationName(name)
 
     return name.toLowerCase() === "warn" ? "Warning" : chart.includes(" by ") ? humanize(name) : name

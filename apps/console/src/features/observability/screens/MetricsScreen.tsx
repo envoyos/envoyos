@@ -127,7 +127,7 @@ function Metrics({ metrics }: { metrics: MetricsPage }) {
         <MetricSection title="Requests" note={range ?? over}>
           {counted.map((row) => (
             <ReadingRow key={row.app}>
-              {counted.length > 1 && <MetricReading name="Application" value={<AppLabel app={row.app} />} />}
+              {counted.length > 1 && <MetricReading name="App" value={<AppLabel app={row.app} />} />}
               {row.requests === undefined ? <MetricReading name="Requests" value={<NotReported />} /> : (
                 <>
                   <MetricReading name="Requests" value={measurement("requests", row.requests, format)} />

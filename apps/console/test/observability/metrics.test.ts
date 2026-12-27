@@ -46,7 +46,7 @@ it("builds the workspace page from the sources that loaded", () => {
     [
       ["Trace duration", true],
       ["Traces by outcome", true],
-      ["Traces by application", true],
+      ["Traces by app", true],
       ["Traces by operation", true]
     ]
   )

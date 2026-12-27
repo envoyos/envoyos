@@ -11,7 +11,7 @@ import type { View } from "../../../lib/routeView.ts"
 
 const modes = { slow: "Slow", failures: "Failed" }
 const allApps = "All apps"
-const appField = { id: "app", label: "Application" }
+const appField = { id: "app", label: "App" }
 
 /**
  * Keep both filters in the URL for trace detail navigation.
@@ -34,7 +34,7 @@ export function TraceFilters({ view, traces, update }: {
     <>
       <FilterMenu
         renderOption={renderFilterOption(appField)}
-        label="Application"
+        label="App"
         all={allApps}
         value={selected}
         options={appOptions([...apps].sort())}

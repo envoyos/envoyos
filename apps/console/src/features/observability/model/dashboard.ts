@@ -164,7 +164,7 @@ export function appMetrics(
     custom,
     panels,
     charts: metricCharts(traces ?? empty, logs ?? empty, window).filter((chart) =>
-      apps.length > 1 || !chart.name.endsWith("by application")
+      apps.length > 1 || !chart.name.endsWith("by app")
     ),
     unavailable: [...traces ? [] : ["Traces"], ...logs ? [] : ["Logs"]],
     truncated: !!(traces?.truncated || logs?.truncated)

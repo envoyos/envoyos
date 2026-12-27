@@ -13,7 +13,7 @@ const labels: Readonly<Record<string, string>> = {
   at: "Started",
   durationMs: "Took",
   outcome: "Status",
-  app: "Application",
+  app: "App",
   trace: "Trace ID",
   span: "Step ID",
   parent: "Parent step ID"

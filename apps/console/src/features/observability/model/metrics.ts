@@ -96,7 +96,7 @@ function charts(signals: Signals, unit: "traces" | "logs", window: ChartWindow):
   if (unit === "logs") {
     return [
       { ...base, name: "Logs by severity", series: counts(buckets, "outcome") },
-      { ...base, name: "Logs by application", series: counts(buckets, "app") }
+      { ...base, name: "Logs by app", series: counts(buckets, "app") }
     ]
   }
 
@@ -116,7 +116,7 @@ function charts(signals: Signals, unit: "traces" | "logs", window: ChartWindow):
   return [
     ...timed ? [duration] : [],
     { ...base, name: "Traces by outcome", series: counts(buckets, "outcome") },
-    { ...base, name: "Traces by application", series: counts(buckets, "app") },
+    { ...base, name: "Traces by app", series: counts(buckets, "app") },
     { ...base, name: "Traces by operation", series: counts(buckets, "operation") }
   ]
 }

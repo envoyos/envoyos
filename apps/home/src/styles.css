@@ -11,6 +11,34 @@
 @source not "../../../packages/ui/src/command.tsx";
 @source not "../../../packages/ui/src/toast.tsx";
 
+/* A widget's own box picks its layout. Two cells are 254 px of content and one is 104 px, so 200 px tells them apart. */
+@custom-variant wide {
+  @container (min-width: 200px) {
+    @slot;
+  }
+}
+@custom-variant narrow {
+  @container (max-width: 199.98px) {
+    @slot;
+  }
+}
+@custom-variant tall {
+  @container (min-height: 200px) {
+    @slot;
+  }
+}
+/* A tall tile that is not much wider than high, so its parts stack instead of sitting side by side. */
+@custom-variant square {
+  @container (min-height: 200px) and (max-aspect-ratio: 5/4) {
+    @slot;
+  }
+}
+@custom-variant short {
+  @container (max-height: 199.98px) {
+    @slot;
+  }
+}
+
 @media (max-width: 800px) {
   #root:has([data-desktop], [data-setup]) button[aria-label^="Preview controls"] {
     bottom: 5rem;

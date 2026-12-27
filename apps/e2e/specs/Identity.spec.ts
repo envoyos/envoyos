@@ -118,7 +118,7 @@ test("owner enrollment publishes the workspace name and logo", async ({ browser 
   await page.getByLabel("Display name").fill("Casey")
   await page.getByLabel("Choose workspace logo").setInputFiles("../../packages/ui/brand/icon-180.png")
   await expect(page.locator("#owner-photo")).toHaveValue(/^[a-zA-Z0-9+/=]+$/)
-  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
+  await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page.locator("#codes")).not.toBeEmpty()
   const profile = await page.request.get(origins.console + "/public/owner.json")
   expect(await profile.json()).toEqual({
@@ -135,7 +135,6 @@ test("owner enrollment publishes the workspace name and logo", async ({ browser 
   })
   expect(revalidated.status()).toBe(304)
   recovery = (await page.locator("#codes").innerText()).split("\n")[0]
-  await page.getByLabel("I saved these codes").check()
   const kept = page.waitForResponse((response) =>
     response.url() === origins.api + "/system/setup/open" && response.request().method() === "POST"
   )
@@ -300,11 +299,14 @@ test("Console shows the workspace profile and refuses equal quiet hours", async 
   await operator.close()
 })
 
-test("Home shows the owner's widgets", async () => {
+test("Home shows a widget once the owner adds it", async () => {
   const operator = await owner.context().newPage()
   await operator.goto(origins.home)
 
   const widgets = operator.getByRole("region", { name: "Widgets" })
+  await expect(operator.getByRole("listbox", { name: "Desktop shortcuts" })).toBeVisible()
+  await operator.keyboard.press("ControlOrMeta+Shift+U")
+  await operator.getByRole("button", { name: "Add Summary", exact: true }).click()
   await expect(widgets.getByText("Unread", { exact: true })).toBeVisible()
   await expect(widgets.getByText("Approvals", { exact: true })).toBeVisible()
   await expect(widgets.getByText("Recent activity", { exact: true })).toBeVisible()
@@ -660,7 +662,6 @@ test("recovery invalidates previous sessions, grants and links", async ({ browse
     })).status()
   ).toBe(404)
 
-  await replacement.getByLabel("I saved these codes").check()
   await replacement.locator("#continue").click()
   await expect(replacement).toHaveURL(origins.home + "/")
   const restored = replacement.getByRole("listbox", { name: "Desktop shortcuts" }).getByText("Reading")

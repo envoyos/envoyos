@@ -231,7 +231,7 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
           <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,212px),1fr))] gap-x-4 gap-y-5">
             {filtered.map(({ key, name, description, tile }, i) => {
               const entry = filtered[i]
-              const personal = Object.entries(templates).find(([id]) => id === key)?.[1]
+              const personal = key in templates
               const starred = favorites.includes(key)
               const inspect = () => tile ? board.select(tile.id) : personal ? board.edit(key) : open(entry)
 
@@ -241,13 +241,9 @@ export default function Gallery({ board }: { board: DesktopBoard }) {
                     className={"group/preview relative grid h-48 w-full place-items-center overflow-hidden rounded-2xl transition-shadow duration-150 hover:ring-2 hover:ring-accent-solid/40 has-focus-visible:ring-2 has-focus-visible:ring-accent-solid " +
                       mat}
                   >
-                    {personal
-                      ? <personal.icon className={personal.color} size={44} />
-                      : (
-                        <NearView root={list}>
-                          <WidgetPreview tile={tile ?? board.defaults(key, key)} board={board} />
-                        </NearView>
-                      )}
+                    <NearView root={list}>
+                      <WidgetPreview tile={tile ?? board.defaults(key, key)} board={board} />
+                    </NearView>
                     <Button
                       size="custom"
                       variant="unstyled"

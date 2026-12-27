@@ -35,7 +35,24 @@ export function useBackdrop(src: string) {
   }
 }
 
+// The tint of each kind of widget, at the top right corner of its glass.
 const washes: Record<string, string> = {
+  "note": "#f2b632",
+  "clock": "#5b9bf8",
+  "countdown": "#a078f5",
+  "links": "#2cc4b2",
+  "calendar": "#ff6966",
+  "activity": "#4ab0f5",
+  "native/analog": "#f79a4b",
+  "native/checklist": "#5d95f7",
+  "native/device": "#7f86f5",
+  "native/storage": "#3fb2f2",
+  "native/inbox": "#3fb2f2",
+  "native/approvals": "#2bc496",
+  "native/runs": "#fb9045",
+  "native/health": "#a078f5",
+  "native/github": "#a078f5",
+  "native/deployments": "#2cc4b2",
   "native/day": "#ef9c39",
   "native/digital": "#8693fa",
   "native/sun": "#ffb433",
@@ -53,8 +70,10 @@ const washes: Record<string, string> = {
 
 /** @internal */
 export function Surface(
-  { tile, bright = false, stacked = false, children }: {
+  { tile, kind = tile.template, bright = false, stacked = false, children }: {
     tile: Tile
+    /** What the widget is, when its template is only an id, as for the owner's own cards. */
+    kind?: string
     bright?: boolean
     stacked?: boolean
     children: ReactNode
@@ -65,7 +84,7 @@ export function Surface(
   const color = tile.finish === "Tinted"
     ? "color-mix(in srgb,var(--color-accent-solid) 25%,var(--color-panel))"
     : "var(--color-panel)"
-  const wash = washes[tile.template]
+  const wash = washes[kind]
   const glow = wash && (tile.finish === "Glass" || tile.finish === "Original")
     ? "radial-gradient(ellipse at 90% 0%," + wash + (solid ? "55" : "29") + ",transparent 82%),"
     : ""
@@ -84,7 +103,7 @@ export function Surface(
     <div
       style={style}
       data-contrast={plain || (!solid && tile.opacity < 38) ? bright ? "dark" : "light" : undefined}
-      className={"home-widget @container relative size-full overflow-auto overscroll-contain rounded-[22px] text-[13px] text-ink [scrollbar-width:none] " +
+      className={"home-widget @container-size relative size-full overflow-auto overscroll-contain rounded-[22px] text-[13px] text-ink [scrollbar-width:none] " +
         (tile.template.startsWith("web-") ? "" : "px-4 py-3 ") +
         (stacked ? " pb-8! " : "") +
         (plain

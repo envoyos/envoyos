@@ -95,6 +95,11 @@ export function useBoard(
   const native = (key: string) => nativeTemplates.find((n) => "native/" + n.id === key)
   const original = (key: string) => classic.widgets.find((w) => w.id === key)
   const device = (key: string) => library.items.find((w) => w.id === key)
+  const kind = (key: string): string => {
+    const item = original(key)
+
+    return item?.source === "personal" ? item.widget.kind : key
+  }
   const title = (t: Tile) =>
     t.title || original(t.template)?.name || native(t.template)?.name || device(t.template)?.name || "Custom widget"
 
@@ -115,8 +120,8 @@ export function useBoard(
     const builtin = native(key)
     const live = item?.source === "app" && item.widget.kind === "live" ? item.widget : undefined
     const size = builtin?.size ?? live?.sizes?.[0] ??
-      (classic.small.has(key) || key === "activity" || key === "custom" ||
-          item?.source === "app" && item.widget.kind === "metric"
+      (classic.small.has(key) || ["activity", "custom", "clock", "countdown"].includes(kind(key)) ||
+          item?.source === "app" && (item.widget.kind === "metric" || item.widget.kind === "text")
         ? "2x1"
         : "2x2")
     const settings = builtin?.defaults ?? Object.fromEntries(live?.settings?.map((s) => [s.id, s.options[0]]) ?? [])
@@ -243,6 +248,7 @@ export function useBoard(
     native,
     device,
     title,
+    kind,
     defaults,
     allowed,
     options,

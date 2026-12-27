@@ -167,7 +167,7 @@ export function Stack({ board, tiles, rect, box, unit, row, columns, mobile, pau
               touch.current = null
             }}
           >
-            <Surface tile={tile} bright={bright} stacked={tiles.length > 1 && !edit}>
+            <Surface tile={tile} kind={board.kind(tile.template)} bright={bright} stacked={tiles.length > 1 && !edit}>
               <div className="size-full" inert={edit}>
                 <TileContent key={tile.id} board={board} tile={tile} active={active} />
               </div>

@@ -31,7 +31,7 @@ export function WidgetPreview(
       style={{ width: width * ratio, height: height * ratio }}
     >
       <div style={{ width, height, transform: "scale(" + ratio + ")", transformOrigin: "top left" }}>
-        <Surface tile={live ? tile : { ...tile, blur: 0 }}>
+        <Surface tile={live ? tile : { ...tile, blur: 0 }} kind={board.kind(tile.template)}>
           <TileContent board={board} tile={tile} sample />
         </Surface>
       </div>

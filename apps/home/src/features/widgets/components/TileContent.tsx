@@ -5,7 +5,8 @@
  */
 import { lazy, Suspense } from "react"
 
-import { ClassicCard } from "../../home/components/Widgets.tsx"
+import { BuiltInCard } from "../../home/components/BuiltInCard.tsx"
+import { sampleCard } from "../../home/model/templates.ts"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import type { Tile } from "../model/board.ts"
 import { NativeCard } from "../native/NativeCard.tsx"
@@ -24,7 +25,7 @@ interface Props {
 /** @internal */
 export function TileContent({ board, tile, sample = false, active = true }: Props) {
   const { id, template, size, settings } = tile
-  const item = board.original(template)
+  const item = board.original(template) ?? (sample ? sampleCard(template) : undefined)
   const native = board.native(template)
   const props = {
     instance: id,
@@ -58,5 +59,5 @@ export function TileContent({ board, tile, sample = false, active = true }: Prop
     )
   }
 
-  return <ClassicCard item={item} small={size.endsWith("x1")} show={board.show} edit={() => board.edit(item.id)} />
+  return <BuiltInCard item={item} show={board.show} edit={() => board.edit(item.id)} />
 }

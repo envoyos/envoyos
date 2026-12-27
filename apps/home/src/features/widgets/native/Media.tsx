@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react"
 
 import coast from "../../../wallpapers/thumb/kamakura.webp"
 import { loadMediaAtom, saveMediaAtom } from "../atoms/media.ts"
+import { column, Invite, WidgetHead } from "../components/WidgetParts.tsx"
 import { bounded, type NativeProps } from "./types.ts"
 
 // Device storage fails with the message to show.
@@ -145,10 +146,11 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
     select((index + amount + files.length) % files.length)
   }
 
-  if (sample && photo) return <img src={coast} alt="" className="size-full rounded-[10px] object-cover" />
+  if (sample && photo) return <img src={coast} alt="" className="absolute inset-0 size-full object-cover" />
 
   return (
-    <div className="group/media relative flex size-full flex-col justify-center-safe gap-2">
+    // A photo covers the whole tile, past the padding other widgets keep.
+    <div className={"group/media " + (photo && file ? "absolute inset-0" : column)}>
       {!sample && (
         <FileInput
           hidden
@@ -164,16 +166,22 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
       )}
       {!file && !sample ?
         (
-          <div className="grid justify-items-center gap-2">
-            {photo
-              ? <ImageIcon size={26} className="text-sky-500" />
-              : <MusicIcon size={22} className="text-pink-500" />}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-              <PlusIcon />
-              {photo ? "Add photos" : "Add music"}
-            </Button>
-            <p className="text-center text-[11px] opacity-75">Only on this device</p>
-          </div>
+          <>
+            <WidgetHead
+              icon={photo ? ImageIcon : MusicIcon}
+              tone={photo ? "text-sky-500" : "text-pink-500"}
+              title={photo ? "Photos" : "Music"}
+            />
+            <Invite
+              icon={photo ? ImageIcon : MusicIcon}
+              text={photo ? "Your photos stay on this device." : "Your music stays on this device."}
+            >
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+                <PlusIcon />
+                {photo ? "Add photos" : "Add music"}
+              </Button>
+            </Invite>
+          </>
         ) :
         (
           <>
@@ -182,22 +190,22 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
                 <img
                   src={url || undefined}
                   alt={file.name}
-                  className="size-full rounded-[10px] object-cover"
+                  className="size-full object-cover"
                   onError={() => fail("Can’t display this photo.")}
                 />
               ) :
               (
                 <>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-rose-400 via-pink-500 to-violet-600 text-white shadow-card">
-                      <MusicIcon size={18} />
+                  <div className="flex min-w-0 items-center gap-3 narrow:gap-2 tall:min-h-0 tall:flex-1 tall:flex-col tall:items-stretch">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-linear-to-br from-rose-400 via-pink-500 to-violet-600 text-white shadow-card narrow:size-9 tall:size-auto tall:min-h-0 tall:flex-1 tall:rounded-2xl">
+                      <MusicIcon className="size-5 tall:size-[20cqmin]" />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-[13px] font-medium" title={file?.name}>
-                        {file?.name ?? "Now playing"}
+                      <div className="truncate text-[13px] font-medium tall:text-[15px]" title={file?.name}>
+                        {file?.name.replace(/\.[^.]+$/, "") ?? "Now playing"}
                       </div>
-                      <div className="text-[11px] opacity-70">
-                        {sample ? "Local playlist" : (index + 1) + " of " + files.length}
+                      <div className="truncate text-xs opacity-75">
+                        {sample ? "Your playlist" : (index + 1) + " of " + files.length}
                       </div>
                     </div>
                   </div>
@@ -217,8 +225,8 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
               )}
             <div
               className={photo
-                ? "absolute inset-x-1 bottom-1 flex flex-wrap justify-center gap-0.5 rounded-lg bg-black/70 py-0.5 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover/media:opacity-100 [@media(hover:none)]:opacity-100 [&_button:hover]:bg-white/20 [&_button:hover]:text-white"
-                : "flex flex-wrap items-center justify-center gap-1"}
+                ? "absolute inset-x-2 bottom-2 flex flex-wrap justify-center gap-0.5 rounded-xl bg-black/70 py-0.5 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover/media:opacity-100 [@media(hover:none)]:opacity-100 [&_button:hover]:bg-white/20 [&_button:hover]:text-white"
+                : "flex items-center gap-1"}
             >
               {files.length > 1 && (
                 <IconButton className="text-current" aria-label="Previous item" onClick={() => step(-1)}>
@@ -252,7 +260,7 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
                 </IconButton>
               )}
               <IconButton
-                className="text-current"
+                className={"text-current " + (photo ? "" : "ms-auto narrow:hidden")}
                 aria-label="Replace local files"
                 disabled={busy}
                 onClick={() => input.current?.click()}
@@ -260,7 +268,7 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
                 <PlusIcon size={16} />
               </IconButton>
               <IconButton
-                className="text-current hover:bg-danger/10 hover:text-danger"
+                className={"text-current hover:bg-danger/10 hover:text-danger " + (photo ? "" : "narrow:hidden")}
                 aria-label="Clear local files"
                 disabled={busy}
                 onClick={() => replace([])}
@@ -270,7 +278,15 @@ function Playlist({ instance, settings, kind, active, sample, scope }: NativePro
             </div>
           </>
         )}
-      {error && <p role="alert" className="text-xs">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className={"text-xs " +
+            (photo && file ? "absolute inset-x-2 top-2 rounded-lg bg-black/70 p-2 text-white" : "")}
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

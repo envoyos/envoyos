@@ -116,7 +116,7 @@ const layoutRules: Partial<Record<WebApp, ReadonlyArray<LayoutRule>>> = {
       name: "native widget renderers",
       leaks: /^src\/features\/widgets\/native\/(?!catalog\.tsx$|types\.ts$)/,
       known: [
-        "src/features/widgets/native/Almanac.tsx",
+        "src/features/widgets/native/Clock.tsx",
         "src/features/widgets/native/Feed.tsx",
         "src/features/widgets/native/Media.tsx",
         "src/features/widgets/native/NativeCard.tsx",

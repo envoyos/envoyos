@@ -1,6 +1,7 @@
 /**
  * Owner preferences store personal cards and placement separately from the
- * publisher catalog. App widgets are opt-in and personal cards start visible.
+ * publisher catalog. The desktop starts empty: every widget from the catalog is opt-in, and a card the owner writes
+ * shows at once.
  * @stability unstable
  * @since 0.0.1
  */
@@ -10,14 +11,12 @@ import { decodeWidgets, type PersonalWidget, type Widget } from "../model/widget
 
 /** @internal */
 export function useWidgets(items: ReadonlyArray<Widget>) {
-  const [enabled, setEnabled] = usePreference("home.widgets.apps", "", "list")
-  const [hidden, setHidden] = usePreference("home.widgets.hidden", "", "list")
+  const [enabled, setEnabled] = usePreference("home.widgets.catalog", "", "list")
   const [small, setSmall] = usePreference("home.widgets.small", "", "list")
   const [saved, setOrder] = usePreference("home.widgets.order", "", "list")
   const [content, write] = usePreference("home.widgets.personal", "[]", "json")
   const personal = decodeWidgets(content)
   const order = saved.split(",").filter(Boolean)
-  const hiddenIds = new Set(hidden.split(","))
   const chosen = new Set(enabled.split(","))
   const widgets = [...items]
 
@@ -25,9 +24,7 @@ export function useWidgets(items: ReadonlyArray<Widget>) {
     widgets.push({ id: widget.id, name: widget.name, source: "personal", widget })
   }
 
-  for (const item of items) {
-    if (item.source === "app" && !chosen.has(item.id)) hiddenIds.add(item.id)
-  }
+  const hidden = new Set(items.filter((item) => !chosen.has(item.id)).map((item) => item.id))
 
   const rank = (item: Widget) => order.includes(item.id) ? order.indexOf(item.id) : order.length
   widgets.sort((a, b) => rank(a) - rank(b))
@@ -64,20 +61,16 @@ export function useWidgets(items: ReadonlyArray<Widget>) {
     write(JSON.stringify(personal.filter((item) => item.id !== id)))
     setOrder(order.filter((key) => key !== id).join(","))
     setSmall(small.split(",").filter((key) => key !== id).join(","))
-    setHidden(hidden.split(",").filter((key) => key !== id).join(","))
   }
 
   return {
     widgets,
-    hidden: hiddenIds,
+    hidden,
     small: new Set(small.split(",")),
     move,
     save,
     remove,
     resize: (id: string) => setSmall(toggle(small, id)),
-    toggle: (item: Widget) => {
-      if (item.source === "app") setEnabled(toggle(enabled, item.id))
-      else setHidden(toggle(hidden, item.id))
-    }
+    toggle: (item: Widget) => setEnabled(toggle(enabled, item.id))
   }
 }

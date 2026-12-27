@@ -135,10 +135,10 @@ export function Shortcuts(
           } else show(action)
         }}
       >
-        {/* The menu bar offers the same commands, so the background stays out of the tab order. */}
+        {/* The menu bar offers the same commands, so the background stays out of the tab order and draws no ring. */}
         <ContextMenuTrigger
           tabIndex={-1}
-          className="absolute inset-0 outline-none focus-visible:focus-ring"
+          className="absolute inset-0 outline-none! shadow-none!"
           data-desktop-background
           onClick={() => select([])}
         />

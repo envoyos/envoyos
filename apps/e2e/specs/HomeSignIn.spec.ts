@@ -78,10 +78,17 @@ previewTest("screen previews are linkable and cannot submit live operations", as
   // A fresh install has no owner yet, so Home sends the browser to first setup.
   await page.goto(origins.home + "/?preview=fresh")
   await expect(page).toHaveURL(origins.home + "/auth")
-  await expect(page.getByRole("button", { name: "Set up workspace", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeVisible()
 
   await page.goto(origins.home + "/?preview=owner")
   await expect(journal).toBeVisible()
+
+  // The desktop starts with no widgets. The owner adds the ones they want.
+  await expect(widgets.locator("[data-tile]")).toHaveCount(0)
+  await page.keyboard.press("ControlOrMeta+Shift+U")
+  await page.getByRole("button", { name: "Add Calendar", exact: true }).click()
+  await page.getByRole("button", { name: "Add Summary", exact: true }).click()
+  await page.getByRole("button", { name: "Close window", exact: true }).click()
   await expect(widgets).toContainText(/Unread\s*1\s*Approvals\s*0\s*Recent activity\s*1\b/, { useInnerText: true })
 
   // An offline dashboard keeps the calendar and holds the summary's place with no counts.
@@ -218,7 +225,7 @@ previewTest("shows setup errors under the field", async ({ page }) => {
   await page.goto(origins.home + "/auth?preview=fresh")
   const name = page.getByRole("textbox", { name: /workspace name/i })
   await name.fill("")
-  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
+  await page.getByRole("button", { name: "Next", exact: true }).click()
 
   await expect(name).toHaveAttribute("aria-invalid", "true")
   const described = await name.getAttribute("aria-describedby")
@@ -228,12 +235,12 @@ previewTest("shows setup errors under the field", async ({ page }) => {
 
 previewTest("an empty setup shows each field's error and stays on the form", async ({ page }) => {
   await page.goto(origins.home + "/auth?preview=fresh")
-  const submit = page.getByRole("button", { name: "Set up workspace", exact: true })
+  const submit = page.getByRole("button", { name: "Next", exact: true })
   await submit.click()
 
   const setup = page.locator("#setup-options")
   await expect(setup.getByRole("alert").filter({ hasText: "Enter your username." })).toBeVisible()
-  await expect(setup.getByRole("alert").filter({ hasText: "Use at least 12 characters" })).toBeVisible()
+  await expect(setup.getByRole("alert").filter({ hasText: "Use at least 8 characters" })).toBeVisible()
   await expect(submit).toBeVisible()
   await expect(page.locator("#backup")).toBeHidden()
 })

@@ -9,12 +9,14 @@ import { lazy, Suspense } from "react"
 import { Media } from "./Media.tsx"
 import type { NativeProps } from "./types.ts"
 
-const Almanac = lazy(() => import("./Almanac.tsx").then((module) => ({ default: module.Almanac })))
-const Focus = lazy(() => import("./Tasks.tsx").then((module) => ({ default: module.Focus })))
-const Organizer = lazy(() => import("./Tasks.tsx").then((module) => ({ default: module.Organizer })))
+const Clock = lazy(() => import("./Clock.tsx").then((module) => ({ default: module.Clock })))
+const Sky = lazy(() => import("./Sky.tsx").then((module) => ({ default: module.Sky })))
+const Focus = lazy(() => import("./Focus.tsx").then((module) => ({ default: module.Focus })))
+const Organizer = lazy(() => import("./Organizer.tsx").then((module) => ({ default: module.Organizer })))
+const Weather = lazy(() => import("./Weather.tsx").then((module) => ({ default: module.Weather })))
 const Feed = lazy(() => import("./Feed.tsx").then((module) => ({ default: module.Feed })))
-const Device = lazy(() => import("./System.tsx").then((module) => ({ default: module.Device })))
-const Workspace = lazy(() => import("./System.tsx").then((module) => ({ default: module.Workspace })))
+const Device = lazy(() => import("./Device.tsx").then((module) => ({ default: module.Device })))
+const Workspace = lazy(() => import("./Workspace.tsx").then((module) => ({ default: module.Workspace })))
 
 function Renderer(props: NativeProps) {
   switch (props.kind) {
@@ -22,9 +24,10 @@ function Renderer(props: NativeProps) {
     case "analog":
     case "day":
     case "quote":
+      return <Clock {...props} />
     case "sun":
     case "moon":
-      return <Almanac {...props} />
+      return <Sky {...props} />
     case "focus":
       return <Focus {...props} />
     case "capture":
@@ -36,6 +39,7 @@ function Renderer(props: NativeProps) {
     case "photos":
       return <Media {...props} />
     case "weather":
+      return <Weather {...props} />
     case "github":
     case "deployments":
       return <Feed {...props} />

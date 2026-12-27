@@ -40,7 +40,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@envoyos/ui/popover"
 import type { ReactNode } from "react"
 
-import { Calendar } from "./Widgets.tsx"
+import { Calendar } from "./Calendar.tsx"
 
 interface DesktopBarProps {
   calendar: boolean

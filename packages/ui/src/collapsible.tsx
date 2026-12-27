@@ -133,7 +133,10 @@ export function Disclosure({ label, trailing, children, ...props }: DisclosurePr
         </CollapsibleTrigger>
         {trailing ? <span className="ms-auto text-xs text-fg-muted tabular">{trailing}</span> : null}
       </div>
-      <CollapsiblePanel panelClassName="grid gap-3 pt-2.5">{children}</CollapsiblePanel>
+      {/* The panel clips while it grows, so it reaches past its content to leave room for a field's ring. */}
+      <CollapsiblePanel className="-mx-1.5 -mb-1.5" panelClassName="grid gap-3 px-1.5 pt-2.5 pb-1.5">
+        {children}
+      </CollapsiblePanel>
     </Collapsible>
   )
 }

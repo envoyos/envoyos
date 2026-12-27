@@ -9,7 +9,7 @@ import * as Store from "@envoyos/preview/Store"
 import * as Testing from "@envoyos/preview/Testing"
 import * as Transport from "@envoyos/preview/Transport"
 import type { InstallationId } from "@envoyos/sdk/Identifiers"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpApiClient } from "effect/http-api"
 import { KeyValueStore } from "effect/persistence"
 import { AtomRegistry } from "effect/reactivity"
@@ -24,6 +24,7 @@ import { notify, readAll, requestApproval, runOperation, settleApproval } from "
 import { recordGoal, setAppState } from "../../src/preview/actions/desktop.ts"
 import { captureText, sendIntent } from "../../src/preview/actions/intents.ts"
 import { disableChannel, registerPush } from "../../src/preview/actions/notifications.ts"
+import * as Setup from "../../src/preview/actions/setup.ts"
 import { HomeApi } from "../../src/preview/api.ts"
 import { castOf, guestId, ownerId } from "../../src/preview/cast.ts"
 import { fixtures } from "../../src/preview/fixtures.ts"
@@ -120,7 +121,19 @@ it.effect("replays every action to the same world", () =>
       Account.restore("alex", "a-restored-password"),
       registerPush(origin, "device-1", "Home on macOS"),
       registerPush(origin, "device-1", "Home on macOS"),
-      disableChannel(channelId(2))
+      disableChannel(channelId(2)),
+      Setup.restartSetup(),
+      Setup.stageStep("files", "photos", false),
+      Setup.stageStep("backups", "archive", true),
+      Setup.stageStep("telegram", "@preview_home_bot", false),
+      Setup.startApply("00000000-0000-4000-8000-000000000501"),
+      Setup.finishApply(),
+      Setup.skipStep("backups", true),
+      Setup.setUpModels("claude-opus-5-5, claude-haiku-5-5"),
+      Setup.openTelegramLink(),
+      Setup.awaitTelegram(),
+      Setup.awaitTelegram(),
+      Setup.dismissSetup(true)
     ]
   }))
 
@@ -148,6 +161,30 @@ it.effect("records a live widget action and serves the new values", () =>
     assert.strictEqual((yield* Store.read<World>()).desktop.goals.Travel, true)
   }).pipe(
     Effect.provide(preview("household", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
+  ))
+
+it.effect("runs the first-run setup from staging to a finished apply that failed one provider", () =>
+  Effect.gen(function*() {
+    const { fetch } = yield* Transport.Transport
+    const { setup } = yield* HttpApiClient.make(HomeApi, { baseUrl: previewOrigin }).pipe(
+      Effect.provide(Endpoint.layerFetch(fetch))
+    )
+    yield* Store.act(Setup.restartSetup)
+
+    yield* Effect.gen(function*() {
+      yield* setup.cloudflare({ payload: { token: Redacted.make("token"), buckets: { backups: "fail-later" } } })
+      yield* setup.apply({ payload: { operation: "00000000-0000-4000-8000-000000000501" } })
+      assert.strictEqual((yield* setup.state()).apply?.phase, "running")
+
+      const { apply, steps } = yield* setup.state()
+      assert.deepStrictEqual(apply?.results.map(({ provider, status }) => [provider, status]), [
+        ["r2", "applied"],
+        ["backup", "failed"]
+      ])
+      assert.deepStrictEqual(steps.slice(0, 2).map((item) => item.status), ["done", "staged"])
+    }).pipe(Effect.provide(Endpoint.layerFetch(fetch)))
+  }).pipe(
+    Effect.provide(preview("owner", { origin, now, delay: 0 }).pipe(Layer.provideMerge(KeyValueStore.layerMemory)))
   ))
 
 it.effect("designs a widget through the real builder atom", () =>

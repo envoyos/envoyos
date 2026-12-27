@@ -8,6 +8,7 @@ import type { dashboard } from "@envoyos/api/Dashboard"
 import type { notifications, systemPush } from "@envoyos/api/Notifications"
 import type { operations } from "@envoyos/api/Operations"
 import type { DashboardBootstrap, dashboardBootstrap } from "@envoyos/api/Overview"
+import type { setup } from "@envoyos/api/Setup"
 import { previewOrigin } from "@envoyos/client/Connection"
 import type * as Testing from "@envoyos/preview/Testing"
 import { type InstallationId, PrincipalId } from "@envoyos/sdk/Identifiers"
@@ -96,6 +97,19 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
 }
 
 /**
+ * The setup state. The first app counts as soon as the desktop shows one.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const setupState = ({ desktop, setup: { state } }: World) => ({
+  ...state,
+  steps: state.steps.map((item) =>
+    item.step === "app" && desktop.apps.length > 0 ? { ...item, status: "done" as const } : item
+  )
+})
+
+/**
  * Every read fixture, per group and endpoint.
  * @stability unstable
  * @category fixtures
@@ -106,9 +120,15 @@ export const fixtures = {
   dashboardBootstrap: { bootstrap: (world: World) => bootstrapFor(world, "owner") },
   notifications: { channels: (world: World) => world.notifications.channels },
   operations: { list: (world: World) => world.shell.operations },
+  setup: { state: setupState, telegram: (world: World) => world.setup.state.telegram },
   // Any key works: the simulated device never reaches a push service.
   "push:system": { key: (_: World) => ({ publicKey: "preview-vapid-public-key" }) }
 } satisfies Testing.Fixtures<
-  typeof dashboard | typeof dashboardBootstrap | typeof notifications | typeof operations | typeof systemPush,
+  | typeof dashboard
+  | typeof dashboardBootstrap
+  | typeof notifications
+  | typeof operations
+  | typeof setup
+  | typeof systemPush,
   World
 >

@@ -35,6 +35,7 @@ const restoredServices = {
   memory: true,
   notifications: true,
   program: true,
+  setup: true,
   sync: true,
   "tool-flow": true,
   "tool-input": true,

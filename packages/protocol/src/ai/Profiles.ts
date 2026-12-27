@@ -79,7 +79,39 @@ const binding = {
 }
 
 /**
+ * What a default profile is for. `smart` serves every role that streams, uses tools or reads images, `fast` serves the
+ * roles that only return structured output, and `embedding` serves search vectors.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Tier = Schema.Literals(["smart", "fast", "embedding"])
+
+/**
+ * An HTTPS base URL including the API prefix, or the origin of a private Ollama server. The gateway checks the address
+ * again before each call.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const BaseUrl = Schema.String.check(
+  Schema.isPattern(/^https?:\/\/[^\s?#@]+$/),
+  Schema.isMaxLength(512)
+)
+
+/**
  * A profile name has one active revision and may compete for several aliases.
+ *
+ * `default` makes the profile serve every role of its tier in every installed app, and in each app installed later,
+ * unless the owner assigned that role to another profile. At most one profile holds a tier. Such a role appears in
+ * `roles` with `derived: true` and is never stored. `declined` lists the roles the owner turned off, so no default
+ * serves them. A save that leaves out `default`, `declined` or `baseUrl` keeps the stored value, and `default: null`
+ * ends the default.
+ *
+ * `baseUrl` is the address of a `compatible`, `ollama` or `cloudflare` provider. Without it the deployment environment
+ * decides.
  *
  * @stability unstable
  * @category schemas
@@ -92,7 +124,12 @@ export const Profile = Schema.Struct({
   connection: Schema.optionalKey(Uuid),
   integration: Schema.optionalKey(Uuid),
   apps: Schema.Array(modelName),
-  roles: Schema.optionalKey(Schema.Array(Schema.Struct(binding))),
+  roles: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ ...binding, derived: Schema.optionalKey(Schema.Boolean) }))
+  ),
+  default: Schema.optionalKey(Schema.NullOr(Tier)),
+  declined: Schema.optionalKey(Schema.Array(Schema.Struct({ app: modelName, role: modelName }))),
+  baseUrl: Schema.optionalKey(BaseUrl),
   aliases: Schema.Array(modelName),
   modes: Schema.Array(Mode),
   enabled: Schema.Boolean,
@@ -153,6 +190,37 @@ export function supports(config: typeof Profile.Type, app: string, role: string)
 
   return (!required.streaming || config.streaming) && (!required.tools || config.tools) &&
     required.modes.every((mode) => config.modes.includes(mode))
+}
+
+/**
+ * A role an app or the platform declares, with what its model must be able to do.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Workload {
+  readonly app: string
+  readonly role: string
+  readonly modes: ReadonlyArray<typeof Mode.Type>
+  readonly streaming: boolean
+  readonly tools: boolean
+}
+
+/**
+ * The tier whose default profile serves a role. A role that only returns structured output, such as a classifier, runs
+ * often and briefly, so it gets the fast model.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export function tierOf(workload: Workload): typeof Tier.Type {
+  if (workload.modes.every((mode) => mode === "embedding")) return "embedding"
+
+  const brief = !workload.streaming && !workload.tools && workload.modes.every((mode) => mode === "structured")
+
+  return brief ? "fast" : "smart"
 }
 
 /**

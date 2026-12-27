@@ -22,6 +22,8 @@ import {
   configurationPlan,
   type ConfigurationRequest,
   type HostProviders,
+  type InstallationProvider,
+  providerLabels,
   runtimeDefaults,
   serviceDefaults
 } from "@envoyos/protocol/HostProviders"
@@ -262,6 +264,25 @@ const updates = (world: World, request: typeof UpdateRequest.Type, id: string): 
   }
 }
 
+const withProvider = (
+  providers: typeof HostProviders.Type,
+  provider: typeof InstallationProvider.Type,
+  mode: "managed" | "disabled" | "environment",
+  at: number
+): typeof HostProviders.Type => {
+  const credentials = providers.credentials ?? {
+    r2: { configured: false, changedAt: 0 },
+    telegram: { configured: false, changedAt: 0 },
+    axiom: { configured: false, changedAt: 0 }
+  }
+
+  return {
+    ...providers,
+    [provider]: mode,
+    credentials: { ...credentials, [provider]: { configured: mode === "managed", changedAt: at } }
+  }
+}
+
 const providersAfter = (
   providers: typeof HostProviders.Type,
   request: typeof ConfigurationRequest.Type,
@@ -269,7 +290,6 @@ const providersAfter = (
   at: number
 ): typeof HostProviders.Type => {
   const { edit } = request
-  const changed = { configured: true, changedAt: at }
   const next = { ...providers, revision, drift: false }
 
   switch (edit.action) {
@@ -280,24 +300,20 @@ const providersAfter = (
     case "reconcile":
     case "rollback":
       return next
+    case "batch":
+      return edit.changes.reduce<typeof HostProviders.Type>(
+        (current, change) => withProvider(current, change.provider, "managed", at),
+        next
+      )
     case "provider": {
       if (edit.mode === "test") return providers
 
-      const mode = edit.mode === "apply" ? "managed" : edit.mode === "disable" ? "disabled" : "environment"
-      const credentials = providers.credentials ?? {
-        r2: { configured: false, changedAt: 0 },
-        telegram: { configured: false, changedAt: 0 },
-        axiom: { configured: false, changedAt: 0 }
-      }
-
-      return {
-        ...next,
-        [edit.provider]: mode,
-        credentials: {
-          ...credentials,
-          [edit.provider]: mode === "managed" ? changed : { ...changed, configured: false }
-        }
-      }
+      return withProvider(
+        next,
+        edit.provider,
+        edit.mode === "apply" ? "managed" : edit.mode === "disable" ? "disabled" : "environment",
+        at
+      )
     }
   }
 }
@@ -336,7 +352,16 @@ const configuration = (world: World, request: typeof ConfigurationRequest.Type):
     ? request.edit.provider + " " + request.edit.mode
     : request.edit.action
 
-  return done(next, "configuration " + edit, plan.changes.join(". ") + ".", request.operation)
+  const results = request.edit.action === "batch"
+    ? request.edit.changes.map(({ provider }) => ({
+      provider,
+      status: "applied" as const,
+      message: providerLabels[provider] + " is ready."
+    }))
+    : undefined
+  const message = results ? "Completed" : plan.changes.join(". ") + "."
+
+  return Store.change(withReceipt(next, "configuration " + edit, message, "complete", request.operation, results))
 }
 
 const stageMessages: Record<DomainStage, string> = {

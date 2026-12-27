@@ -49,7 +49,7 @@ const choices: ReadonlyArray<
     id: "backup",
     name: "Backup destination",
     hint:
-      "Use another private bucket and separate keys for recovery/. EnvoyOS copies encrypted snapshots here and checks them after upload.",
+      "Use another private bucket for recovery/. EnvoyOS copies encrypted snapshots here and checks them after upload.",
     inputs: bucketFields
   },
   {

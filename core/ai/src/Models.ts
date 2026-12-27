@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { credential } from "@envoyos/integrations/Access"
 import { authority, deployment, type Principal } from "@envoyos/integrations/Authority"
@@ -13,13 +12,13 @@ import type * as Connections from "@envoyos/protocol/ai/Connections"
 import type * as Generation from "@envoyos/protocol/ai/Generation"
 import * as Profiles from "@envoyos/protocol/ai/Profiles"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { and, eq, sql } from "drizzle-orm"
-import { Clock, Effect, Schema } from "effect"
+import { Clock, Effect } from "effect"
 
 import { AIConfig } from "./AIConfig.ts"
+import { expand, settle, workloads } from "./Defaults.ts"
 import { reject } from "./Errors.ts"
-import { installed, validateRevision } from "./Grants.ts"
-import { profiles } from "./Schema.ts"
+import { installed } from "./Grants.ts"
+import { locked, save, stored } from "./Revisions.ts"
 
 /**
  * A specific immutable profile revision resolved before dispatch.
@@ -78,23 +77,21 @@ export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
 })
 
 /**
- * Lists the owner's current profile revisions in this deployment, by name, with an empty role list when none is
- * set.
+ * Lists the owner's current profile revisions in this deployment, by name. `roles` holds the stored assignments and
+ * the grants a default profile derives for every installed app.
  * @internal
  */
 export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Database["Service"], owner: OwnerId) {
-  const environment = yield* deployment
-  const rows = yield* db.select().from(profiles).where(and(
-    eq(profiles.owner, owner),
-    eq(profiles.environment, environment),
-    eq(profiles.current, true)
-  )).orderBy(profiles.name)
+  const rows = yield* stored(db, owner)
 
-  return rows.map(({ config, revision }) => ({ ...config, roles: config.roles ?? [], revision }))
+  return rows.some((row) => row.default)
+    ? expand(rows, yield* workloads(db))
+    : rows.map((row) => ({ ...row, roles: row.roles ?? [] }))
 })
 
 /**
- * Creates a revision only when the submitted previous revision is current.
+ * Creates a revision only when the submitted previous revision is current. A new default takes its tier from the
+ * profile that held it.
  *
  * @stability unstable
  * @category operations
@@ -102,72 +99,19 @@ export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Dat
  */
 export const configure = Effect.fn("AI.configure")(
   function*(principal: Principal, input: typeof Profiles.Profile.Type) {
-    const config = yield* Schema.decodeUnknownEffect(Profiles.Profile)(input).pipe(
-      Effect.mapError(() => reject("Invalid"))
-    )
-    const { provider, connection, integration, name, modes } = config
-
-    if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
-      return yield* reject("Invalid")
-    }
-
-    // Search and knowledge indexes store vectors of one declared length.
-    if (modes.includes("embedding") && config.dimension === undefined) return yield* reject("Invalid")
-
-    const localOnly = [name, ...config.aliases].some((alias) => alias === "private" || alias === "local") ||
-      config.privacy.some((value) => value === "private" || value === "restricted")
-
-    if (provider !== "ollama" && localOnly) {
-      return yield* reject("Denied")
-    }
-
-    if (provider === "anthropic" && modes.some((mode) => !["text", "structured", "vision", "rerank"].includes(mode))) {
-      return yield* reject("Invalid")
-    }
-
-    if (provider !== "openai" && modes.some((mode) => mode === "transcription" || mode === "image")) {
-      return yield* reject("Invalid")
-    }
-
     const db = yield* Database
-    const environment = yield* deployment
-    const { owner } = principal
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
-      const lock = JSON.stringify(["ai-profiles", owner, environment])
+      yield* locked(tx, principal)
 
-      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
+      const items = yield* currentProfiles(tx, principal.owner)
+      const config = settle(input, items.find((item) => item.name === input.name))
 
-      const [previous] = yield* tx.select().from(profiles).where(and(
-        eq(profiles.owner, owner),
-        eq(profiles.environment, environment),
-        eq(profiles.name, name),
-        eq(profiles.current, true)
-      )).for("update")
+      for (const { default: tier, ...holder } of yield* stored(tx, principal.owner)) {
+        if (tier && tier === config.default && holder.name !== config.name) yield* save(principal, holder)
+      }
 
-      if (previous?.revision !== input.revision) return yield* reject("Conflict")
-      if (previous?.config.roles && !config.roles) return yield* reject("Conflict")
-
-      yield* validateRevision(tx, principal.apps, config, previous?.config, yield* list(principal))
-
-      if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
-
-      const revision = (previous?.revision ?? 0) + 1
-      const now = yield* Clock.currentTimeMillis
-      const asPrincipal = authority(tx, principal, now)
-      const [stored] = yield* tx.insert(profiles).values({
-        owner,
-        environment,
-        name,
-        revision,
-        config: { ...config, revision },
-        current: true,
-        created: now
-      }).returning()
-
-      yield* asPrincipal(audit("ai.configure", stored.id))
-
-      return stored.config
+      return yield* save(principal, config)
     }))
   }
 )
@@ -215,7 +159,8 @@ export function assigned(items: ReadonlyArray<Profile>, app: string, role: strin
 }
 
 /**
- * Revoke the old grant and install the new one in a single transaction.
+ * Revoke the old grant and install the new one in a single transaction. Revoking a role that a default profile would
+ * serve again records it as declined.
  *
  * @stability unstable
  * @category operations
@@ -224,39 +169,53 @@ export function assigned(items: ReadonlyArray<Profile>, app: string, role: strin
 export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof Profiles.Assignment.Type) {
   const { previous, profile, ...grant } = input
   const { app, role } = grant
+  const held = (item: { readonly app: string; readonly role: string }) => item.app === app && item.role === role
 
   if (!principal.apps.includes(app)) return yield* reject("Denied")
 
   const db = yield* Database
-  const environment = yield* deployment
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const lock = JSON.stringify(["ai-profiles", principal.owner, environment])
+    yield* locked(tx, principal)
 
-    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
-
-    const items = yield* list(principal)
-    const old = items.find((row) => row.roles.some((item) => item.app === app && item.role === role))
+    const items = yield* currentProfiles(tx, principal.owner)
+    const old = items.find((row) => row.roles.some(held))
     const next = items.find((row) => row.name === profile)
 
     if ((old?.name ?? null) !== previous) return yield* reject("Conflict")
     if (profile && (!next?.enabled || !Profiles.supports(next, app, role))) return yield* reject("Invalid")
 
-    if (old && old !== next) {
-      yield* configure(principal, {
-        ...old,
-        apps: old.apps.filter((value) => value !== app),
-        roles: old.roles.filter((item) => item.app !== app || item.role !== role)
+    for (const row of yield* stored(tx, principal.owner)) {
+      const assigned = row.roles?.some(held)
+      const declined = row.declined?.some(held)
+      if (row.name === profile || (!assigned && !declined)) continue
+
+      yield* save(principal, {
+        ...row,
+        apps: assigned ? row.apps.filter((value) => value !== app) : row.apps,
+        ...row.roles && { roles: row.roles.filter((item) => !held(item)) },
+        ...row.declined && { declined: row.declined.filter((item) => !held(item)) }
       })
     }
 
     if (next) {
-      yield* configure(principal, {
-        ...next,
-        apps: next.apps.filter((value) => value !== app),
-        roles: [...next.roles.filter((item) => item.app !== app || item.role !== role), grant]
+      const row = (yield* stored(tx, principal.owner)).find((item) => item.name === next.name)
+      if (!row) return yield* reject("Conflict")
+
+      yield* save(principal, {
+        ...row,
+        apps: row.apps.filter((value) => value !== app),
+        roles: [...(row.roles ?? []).filter((item) => !held(item)), grant],
+        ...row.declined && { declined: row.declined.filter((item) => !held(item)) }
       })
+
+      return input
     }
+
+    // With the assignment gone, a default profile may serve the role again.
+    const heir = (yield* currentProfiles(tx, principal.owner)).find((row) => row.roles.some(held))
+    const row = (yield* stored(tx, principal.owner)).find((item) => item.name === heir?.name)
+    if (row) yield* save(principal, { ...row, declined: [...row.declined ?? [], { app, role }] })
 
     return input
   }))

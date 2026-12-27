@@ -74,7 +74,7 @@ export const replaceOwner = Effect.fnUntraced(function*(request: Redacted.Redact
 
   // An interrupted cutover must verify the same login before the private cluster can open.
   const enrolled = (yield* inspect()).ownerEnrolled
-  const secret = enrolled ? undefined : Redacted.value(yield* issueBootstrap)
+  const secret = enrolled ? undefined : Redacted.value(yield* issueBootstrap())
   // Each proof hashes outside its transaction. The login proof reads the hash that the restore step wrote.
   const enroll = (input: unknown) =>
     provePassword(input).pipe(Effect.flatMap((proof) =>

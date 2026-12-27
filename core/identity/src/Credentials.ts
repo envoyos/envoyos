@@ -52,6 +52,7 @@ export const VaultService = Schema.Literals([
   "memory",
   "notifications",
   "program",
+  "setup",
   "sync",
   "tool-flow",
   "tool-input",

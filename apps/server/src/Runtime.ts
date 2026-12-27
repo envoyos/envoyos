@@ -7,6 +7,7 @@
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { Wakeups } from "@envoyos/database/Wakeups"
 import { initializeSetup } from "@envoyos/identity/passkeys/Setup"
+import { announceSetup } from "@envoyos/identity/passkeys/SetupLink"
 import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import { admit } from "@envoyos/recovery/restore/Isolation"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -72,7 +73,11 @@ export const runtime = (config: ServerConfig, storage: StorageProvider["Service"
         )
       }))
 
-      return Layer.mergeAll(platform(config, webhook, workers), claims, AccessRevocations.listen)
+      const setupLink = Layer.effectDiscard(
+        announceSetup(config.branding.origins.home).pipe(Effect.forkScoped)
+      )
+
+      return Layer.mergeAll(platform(config, webhook, workers), claims, setupLink, AccessRevocations.listen)
     })
 
     if (config.role === "api") return Layer.mergeAll(yield* serving, poolMetrics).pipe(Layer.provide(wakeups))

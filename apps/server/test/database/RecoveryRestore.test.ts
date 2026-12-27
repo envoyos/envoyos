@@ -310,7 +310,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         const [quarantined] = yield* db.select().from(owner)
         assert.isNull(quarantined.passwordHash)
         assert.isNull(quarantined.username)
-        const secret = Redacted.value(yield* issueBootstrap)
+        const secret = Redacted.value(yield* issueBootstrap())
         yield* db.update(isolation).set({ phase: "restored" })
 
         yield* admit(true)

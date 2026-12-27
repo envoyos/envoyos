@@ -11,6 +11,7 @@ import { AccountSection } from "./AccountSection.tsx"
 import { ActivitySection } from "./ActivitySection.tsx"
 import { DesktopSection } from "./DesktopSection.tsx"
 import { pages } from "./pages.ts"
+import { SetupSection } from "./SetupSection.tsx"
 
 /**
  * Every section.
@@ -22,6 +23,7 @@ export const sections: ReadonlyArray<Section> = [
   { id: "scenario", label: "Scenario", Component: ScenarioSection },
   { id: "pages", label: "Go to", Component: () => <Pages pages={pages} /> },
   { id: "account", label: "Account", Component: AccountSection },
+  { id: "setup", label: "First-run setup", Component: SetupSection },
   { id: "desktop", label: "Desktop", Component: DesktopSection },
   { id: "activity", label: "Activity", Component: ActivitySection },
   { id: "session", label: "Session", Component: SessionSection },

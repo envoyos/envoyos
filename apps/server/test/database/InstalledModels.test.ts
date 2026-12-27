@@ -5,7 +5,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { save } from "@envoyos/agents/Definitions"
 import { worker } from "@envoyos/agents/Runner"
 import * as Budgets from "@envoyos/ai/Budgets"
-import { configure } from "@envoyos/ai/Models"
+import { assign, configure, list } from "@envoyos/ai/Models"
 import { Reply } from "@envoyos/api/Installed"
 import { Effect, Layer, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -13,7 +13,7 @@ import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 
 import { agentPass } from "../fixtures/AgentStages.ts"
-import { journalSession } from "../fixtures/InstalledSession.ts"
+import { journalSession, seedDataApp } from "../fixtures/InstalledSession.ts"
 import { inRuntime, Postgres } from "../setup/Postgres.ts"
 
 // A local model that serves Journal's summary role.
@@ -106,6 +106,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Installed models", (it) => {
       yield* configure(principal, { ...config, roles: [], revision: 1 }).pipe(Effect.provide(services))
 
       assert.containsSubset(yield* post(generate), { value: { failure: "NotConfigured" } })
+    })))
+
+  it.effect("serves every app from the default model, also one installed later, until the owner turns a role off", () =>
+    inRuntime(Effect.gen(function*() {
+      const { post, generate, query, principal, services, journal, actor } = yield* journalSession
+      const discover = { ...query, _tag: "Discover" }
+      const role = { app: journal.installation.id, role: "summary" }
+
+      yield* Effect.gen(function*() {
+        yield* configure(principal, { ...modelFor(role.app), roles: [], default: "smart" })
+        assert.containsSubset(yield* post(generate), { value: { text: "Done" } })
+
+        const later = yield* seedDataApp("tasks", { id: actor.id, actor })
+        const [served] = yield* list(principal)
+        assert.includeDeepMembers(served.roles.map(({ app, role }) => ({ app, role })), [
+          role,
+          { app: later.installation.id, role: "summary" }
+        ])
+
+        yield* assign(principal, { ...role, previous: "local", profile: null })
+        assert.containsSubset(yield* post(discover), { availability: { _tag: "NotConfigured" } })
+
+        // A later save of the profile must not bring the declined role back.
+        const [saved] = yield* list(principal)
+        yield* configure(principal, saved)
+        const [kept] = yield* list(principal)
+        assert.notDeepInclude(kept.roles.map(({ app, role }) => ({ app, role })), role)
+        assert.include(kept.roles.map(({ app }) => app), later.installation.id)
+      }).pipe(Effect.provide(services))
     })))
 
   describe("agents", () => {

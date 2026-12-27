@@ -109,7 +109,9 @@ const messages: ReadonlyMap<string, string> = new Map([
   ["Schedule failed to start", "Schedules.tick"],
   ["admission-unavailable", "admission-unavailable"],
   ["catalog-read-failure", "catalog-read-failure"],
-  ["deny-audit-failure", "deny-audit-failure"]
+  ["deny-audit-failure", "deny-audit-failure"],
+  ["Setup link unavailable", "Setup.link"],
+  ["Setup values could not be sealed", "Setup.stage"]
 ])
 
 /**

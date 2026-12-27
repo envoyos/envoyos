@@ -10,7 +10,7 @@ import { Schema } from "effect"
 import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
 import { DomainRequest, DomainStatus } from "./Domains.ts"
-import { ConfigurationRequest, HostProviders } from "./HostProviders.ts"
+import { ConfigurationRequest, HostProviders, ProviderResult } from "./HostProviders.ts"
 import { KitRequest } from "./RecoveryKit.ts"
 import { UpdateRequest, Updates } from "./Updates.ts"
 
@@ -228,7 +228,8 @@ export const Managed = Schema.Struct({
 })
 
 /**
- * The host record of one owner request and its progress.
+ * The host record of one owner request and its progress. `results` lists what a settings batch did per provider. It
+ * appears while the batch runs, and the entries stay when the request completes or fails.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -239,7 +240,8 @@ export const Receipt = Schema.Struct({
   at: Schema.Int,
   action: Schema.String,
   message: Schema.String,
-  phase: Schema.Literals(["running", "failed", "complete"])
+  phase: Schema.Literals(["running", "failed", "complete"]),
+  results: Schema.optionalKey(Schema.Array(ProviderResult))
 })
 
 /**

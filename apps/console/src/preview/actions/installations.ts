@@ -48,7 +48,7 @@ export const withHost = (world: World, update: (host: Host) => Host): World =>
 export const nextReceipt = (host: Host) => 10_000 + host.history.length
 
 /**
- * Record a host receipt, newest first, under `id` when the request named one.
+ * Record a host receipt, newest first, under `id` when the request named one. `results` are those of a settings batch.
  * @stability unstable
  * @category combinators
  * @since 0.0.1
@@ -58,12 +58,13 @@ export const withReceipt = (
   action: string,
   message: string,
   phase: typeof HostReceipt.Type["phase"] = "complete",
-  id?: string
+  id?: string,
+  results?: typeof HostReceipt.Type["results"]
 ): World =>
   withHost(world, (host) => {
     const receipt = receiptOf(world.cast, nextReceipt(host), world.now, action, message, phase)
 
-    return { ...host, history: [id ? { ...receipt, id } : receipt, ...host.history] }
+    return { ...host, history: [{ ...receipt, ...id && { id }, ...results && { results } }, ...host.history] }
   })
 
 /**

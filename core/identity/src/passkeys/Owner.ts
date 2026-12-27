@@ -10,7 +10,7 @@ import { CurrentTransaction, Database, type Transaction } from "@envoyos/databas
 import { Conflict, Unauthorized } from "@envoyos/sdk/Errors"
 import { OwnerId } from "@envoyos/sdk/Identifiers"
 import { eq, isNotNull, isNull, sql } from "drizzle-orm"
-import { Clock, Effect, Redacted } from "effect"
+import { Clock, Duration, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { audit } from "../Contract.ts"
@@ -32,18 +32,19 @@ export const ownerOf = Effect.fnUntraced(function*(tx: Transaction, principal: s
 })
 
 /**
- * Issues a redacted enrollment token valid for 15 minutes while the installation has no enrolled owner.
+ * Issues a redacted enrollment token, valid for 15 minutes unless `lifetime` says otherwise, while the installation has
+ * no enrolled owner. It replaces the previous token.
  *
  * @stability unstable
  * @category mutations
  * @since 0.0.1
  */
-export const issueBootstrap = Effect.gen(function*() {
+export const issueBootstrap = Effect.fnUntraced(function*(lifetime: Duration.Input = "15 minutes") {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const token = Redacted.make(opaqueToken())
   const bootstrap = sha256Base64Url(Redacted.value(token))
-  const expiresAt = now + 15 * 60_000
+  const expiresAt = now + Duration.toMillis(lifetime)
 
   const [issued] = yield* db.insert(owner).values({ id: OwnerId.make(randomUUID()), bootstrap, expiresAt })
     .onConflictDoUpdate({

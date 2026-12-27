@@ -5,13 +5,15 @@
  */
 import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import {
+  type ConfigurationPlan,
   configurationPlan,
   type ConfigurationRequest,
+  type ProviderChange,
   type ProviderRequest,
   runtimeDefaults
 } from "@envoyos/protocol/HostProviders"
 import { dataset, domain } from "@envoyos/telemetry/TelemetryConfig"
-import { Clock, Config, Effect, Redacted, Schema } from "effect"
+import { Clock, Config, ConfigProvider, Context, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { probeAxiom } from "./AxiomProbe.ts"
@@ -93,7 +95,11 @@ const probe = Effect.fnUntraced(function*(request: typeof ProviderRequest.Type) 
 
 const value = (name: string) => Config.String(name).pipe(Config.withDefault(""))
 
-const prepareProvider = Effect.fnUntraced(
+/**
+ * Tests one provider edit with its real provider and returns the overlay it would produce. Writes nothing.
+ * @internal
+ */
+export const prepareProvider = Effect.fnUntraced(
   function*(request: typeof ProviderRequest.Type, current: typeof snapshot.Type) {
     const { provider, revision, mode } = request
     if (revision !== current.status.revision) return yield* new ProviderCheckError({ reason: "Stale" })
@@ -170,42 +176,56 @@ const prepareProvider = Effect.fnUntraced(
 )
 
 /**
- * Applies a reviewed provider, services, runtime or rollback edit and seals the next overlay revision.
+ * The settings the container was started with. The running server reads its configuration through the overlay, so a
+ * test that compares both must not see the overlay's values as the deployment's.
  * @internal
  */
-export const changeProvider = Effect.fnUntraced(function*(request: typeof ConfigurationRequest.Type) {
-  const { previous, ...current } = Redacted.value(yield* readOverlay)
-  const { edit, operation } = request
-  if (edit.revision !== current.status.revision) return yield* new ProviderCheckError({ reason: "Stale" })
+export const DeploymentEnvironment = Context.Reference<ConfigProvider.ConfigProvider>(
+  "@envoyos/server/config/DeploymentEnvironment",
+  { defaultValue: () => ConfigProvider.fromEnv() }
+)
 
-  const plan = configurationPlan(current.status, edit)
-  if (!plan || edit.action === "reconcile" || (plan.restart && !request.approveRestart)) {
-    return yield* new ProviderCheckError({ reason: "Invalid" })
-  }
+/**
+ * Tests one provider change inside the running server and returns the settings it would produce. Saves nothing.
+ * @internal
+ */
+export const testChange = Effect.fnUntraced(function*(change: typeof ProviderChange.Type) {
+  const environment = yield* DeploymentEnvironment
 
-  const at = yield* Clock.currentTimeMillis
-  const fields = { ...current.fields }
-  if (edit.action === "services") {
-    if (edit.settings.cache === "managed") fields.VALKEY_PASSWORD ??= secretHex()
-    else delete fields.VALKEY_PASSWORD
-  }
-  const next = edit.action === "rollback" ? previous : edit.action === "services" ?
-    { ...current, status: { ...current.status, services: edit.settings }, fields } :
-    edit.action === "provider" ?
-    yield* prepareProvider(edit, current) :
-    { ...current, status: { ...current.status, runtime: edit.settings } }
+  return yield* Effect.gen(function*() {
+    const { previous: _previous, ...current } = Redacted.value(yield* readOverlay)
+    const request = { ...change, action: "provider", mode: "apply", revision: current.status.revision } as const
+    if (!configurationPlan(current.status, request)) return yield* new ProviderCheckError({ reason: "Invalid" })
 
-  if (!next) return yield* new ProviderCheckError({ reason: "Invalid" })
+    return yield* prepareProvider(request, current)
+  }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, environment))
+})
+
+/**
+ * Lets pending file moves settle before file storage leaves its current bucket.
+ * @internal
+ */
+export const guardStorage = Effect.fnUntraced(function*(current: typeof snapshot.Type, next: typeof snapshot.Type) {
   if (
-    plan.provider === "r2" && current.status.r2 === "managed" &&
-    (next.origin !== current.origin || next.bucket !== current.bucket)
-  ) {
-    yield* canDetachStorage
-  }
+    current.status.r2 === "managed" && (next.origin !== current.origin || next.bucket !== current.bucket)
+  ) yield* canDetachStorage
+})
 
+/**
+ * Seals `next` as the revision after `current`, records it in the history and keeps `current` for a rollback.
+ * `changed` names the providers whose credentials got a new date.
+ * @internal
+ */
+export const sealRevision = Effect.fnUntraced(function*(
+  current: typeof snapshot.Type,
+  next: typeof snapshot.Type,
+  plan: typeof ConfigurationPlan.Type,
+  changed: ReadonlyArray<typeof ProviderRequest.Type["provider"]>,
+  operation: string
+) {
+  const at = yield* Clock.currentTimeMillis
   const credentials = { ...next.status.credentials ?? (yield* defaults).credentials }
-  if (plan.provider) {
-    const provider = plan.provider
+  for (const provider of changed) {
     const configured = next.status[provider] === "environment" ?
       (yield* defaults).credentials[provider].configured :
       next.status[provider] === "managed"
@@ -225,4 +245,38 @@ export const changeProvider = Effect.fnUntraced(function*(request: typeof Config
     status,
     previous: { ...current, status: { ...current.status, history: [] } }
   })
+})
+
+/**
+ * Applies a reviewed provider, services, runtime or rollback edit and seals the next overlay revision.
+ * @internal
+ */
+export const changeProvider = Effect.fnUntraced(function*(request: typeof ConfigurationRequest.Type) {
+  const { previous, ...current } = Redacted.value(yield* readOverlay)
+  const { edit, operation } = request
+  if (edit.revision !== current.status.revision) return yield* new ProviderCheckError({ reason: "Stale" })
+
+  const plan = configurationPlan(current.status, edit)
+  if (
+    !plan || edit.action === "reconcile" || edit.action === "batch" || (plan.restart && !request.approveRestart)
+  ) {
+    return yield* new ProviderCheckError({ reason: "Invalid" })
+  }
+
+  const fields = { ...current.fields }
+  if (edit.action === "services") {
+    if (edit.settings.cache === "managed") fields.VALKEY_PASSWORD ??= secretHex()
+    else delete fields.VALKEY_PASSWORD
+  }
+  const next = edit.action === "rollback" ? previous : edit.action === "services" ?
+    { ...current, status: { ...current.status, services: edit.settings }, fields } :
+    edit.action === "provider" ?
+    yield* prepareProvider(edit, current) :
+    { ...current, status: { ...current.status, runtime: edit.settings } }
+
+  if (!next) return yield* new ProviderCheckError({ reason: "Invalid" })
+  // Rolling back a batch restores every provider at once, so its plan names none.
+  if (plan.provider === "r2" || (edit.action === "rollback" && plan.edge)) yield* guardStorage(current, next)
+
+  return yield* sealRevision(current, next, plan, plan.provider ? [plan.provider] : [], operation)
 })

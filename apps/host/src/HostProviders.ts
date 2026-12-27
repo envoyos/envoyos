@@ -8,7 +8,8 @@ import {
   configurationPlan,
   type ConfigurationRequest,
   HostProviders,
-  ProviderFile
+  ProviderFile,
+  type ProviderResult
 } from "@envoyos/protocol/HostProviders"
 import { Effect, FileSystem, Schedule, Schema } from "effect"
 
@@ -17,6 +18,7 @@ import { reload } from "./AppRoutes.ts"
 import { composeService, docker } from "./Docker.ts"
 import { HostPrecondition, HostStateInvalid, HostUsage, RecoveryRefused, ReviewChanged } from "./HostError.ts"
 import { provisionCache, removeCache, verifyCache } from "./ManagedCache.ts"
+import { checkProviders, restored, summarize, testBatch } from "./ProviderBatch.ts"
 import { proveRoutes } from "./RouteProof.ts"
 import { writeText } from "./StateFile.ts"
 
@@ -185,14 +187,18 @@ export const providers = Effect.fnUntraced(function*(host: OperatorHost) {
 })
 
 /**
- * Apply a provider configuration request and report progress.
+ * Apply a provider configuration request and report progress. A batch also reports one result per provider, and
+ * returns a summary when only some were saved.
  * @internal
  */
 export const runConfiguration = Effect.fnUntraced(
   function*<E>(
     host: OperatorHost,
     request: typeof ConfigurationRequest.Type,
-    progress: (message: string) => Effect.Effect<void, E, FileSystem.FileSystem>,
+    progress: (
+      message: string,
+      results?: ReadonlyArray<typeof ProviderResult.Type>
+    ) => Effect.Effect<void, E, FileSystem.FileSystem>,
     resumed: boolean
   ) {
     const current = yield* providers(host)
@@ -248,17 +254,19 @@ export const runConfiguration = Effect.fnUntraced(
     }
 
     yield* progress("Validating settings")
-    const ciphertext = yield* docker(
-      ["exec", "-i", host.server, "node", "apps/server/bundle/ProviderProbe.js"],
-      { input: JSON.stringify(request), timeout: "2 minutes" }
-    ).pipe(
-      Effect.mapError(() =>
-        new HostUsage({ message: "Validation failed. Check the settings, credentials and provider permissions." })
+    const batch = edit.action === "batch" ? yield* testBatch(host, request, edit) : undefined
+    if (batch) {
+      yield* progress("Tested the settings", batch.results)
+      if (!batch.file) return yield* new HostUsage({ message: "No setting passed its test. Nothing was changed." })
+    }
+
+    const next = batch?.file ?? (yield* checkProviders(host.server, request).pipe(
+      Effect.flatMap((text) =>
+        Schema.decodeUnknownEffect(file)(text).pipe(
+          Effect.mapError(() => new HostStateInvalid({ message: "The server returned unreadable provider settings." }))
+        )
       )
-    )
-    const next = yield* Schema.decodeUnknownEffect(file)(ciphertext).pipe(
-      Effect.mapError(() => new HostStateInvalid({ message: "The server returned unreadable provider settings." }))
-    )
+    ))
     if (edit.action === "provider" && edit.mode === "test") return
     if (
       next.status.revision !== plan.revision || next.status.history?.[0]?.operation !== request.operation ||
@@ -301,6 +309,7 @@ export const runConfiguration = Effect.fnUntraced(
     if (result._tag === "Failure") {
       yield* progress("Restoring the last working revision")
       yield* recoverProviders(host.project)
+      if (batch) yield* progress("Restored the last working revision", restored(batch.results))
       return yield* new HostStateInvalid({
         message: "Configuration failed. The previous settings were restored.",
         file: active
@@ -308,5 +317,6 @@ export const runConfiguration = Effect.fnUntraced(
     }
 
     yield* write(pending, null)
+    return batch && summarize(batch.results)
   }
 )

@@ -32,6 +32,7 @@ import { activityActions } from "./actions/activity.ts"
 import { desktopActions } from "./actions/desktop.ts"
 import { intentActions } from "./actions/intents.ts"
 import { notificationActions } from "./actions/notifications.ts"
+import { setupActions } from "./actions/setup.ts"
 import { areaLabels, HomeApi } from "./api.ts"
 import { castOf } from "./cast.ts"
 import { previewPush } from "./device.ts"
@@ -52,7 +53,8 @@ export const actions = [
   ...desktopActions,
   ...intentActions,
   ...activityActions,
-  ...notificationActions
+  ...notificationActions,
+  ...setupActions
 ]
 
 /**

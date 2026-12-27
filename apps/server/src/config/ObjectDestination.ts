@@ -1,5 +1,6 @@
 /**
- * Private bucket checks for file storage and independent off-host backup credentials.
+ * Private bucket checks for file storage and the off-host backup. The two buckets must differ. Their credentials may
+ * be the same, because one Cloudflare token can open both.
  * @stability unstable
  * @since 0.0.1
  */
@@ -25,7 +26,6 @@ const destination = Schema.Union([
 ])
 
 const value = (key: string) => Config.String(key).pipe(Config.withDefault(""))
-const redacted = (key: string) => Config.Redacted(key).pipe(Config.withDefault(Redacted.make("")))
 
 /**
  * Writes, verifies and removes a random probe object in the bucket, then checks that it is gone.
@@ -77,19 +77,13 @@ export const checkDestination = Effect.fnUntraced(function*(
   const endpoint = "account" in target ?
     "https://" + target.account + ".r2.cloudflarestorage.com" :
     "https://s3." + region + ".amazonaws.com"
-  const other = backup ? "STORAGE_" : "ARCHIVE_"
   const remote = current.status.archive
   const active = backup ? remote : current.status.files
   if (
     (active && (endpoint !== active.endpoint || bucket !== active.bucket)) ||
     (backup ?
       bucket === current.bucket || bucket === (yield* value("STORAGE_BUCKET")) :
-      bucket === remote?.bucket || bucket === (yield* value("BACKUP_BUCKET"))) ||
-    access === current.fields[other + "ACCESS_KEY_ID"] ||
-    secret === current.fields[other + "SECRET_ACCESS_KEY"] ||
-    (backup &&
-      (access === (yield* value("STORAGE_ACCESS_KEY_ID")) ||
-        secret === Redacted.value(yield* redacted("STORAGE_SECRET_ACCESS_KEY"))))
+      bucket === remote?.bucket || bucket === (yield* value("BACKUP_BUCKET")))
   ) return yield* new ProviderCheckError({ reason: "Bucket" })
   if (
     !backup && (yield* value("STORAGE_PROVIDER")) &&

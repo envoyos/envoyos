@@ -15,6 +15,7 @@
 @source "../../../packages/api/src/References.ts";
 @source "../../../packages/api/src/Security.ts";
 @source "../../../packages/api/src/Settings.ts";
+@source "../../../packages/api/src/Setup.ts";
 @source "../../../packages/client/src/Client.ts";
 @source "../../../packages/client/src/ConfirmAtoms.ts";
 @source "../../../packages/client/src/Confirmation.ts";
@@ -56,6 +57,7 @@
 @source "../../../packages/protocol/src/Notifications.ts";
 @source "../../../packages/protocol/src/Recovery.ts";
 @source "../../../packages/protocol/src/RecoveryKit.ts";
+@source "../../../packages/protocol/src/Setup.ts";
 @source "../../../packages/protocol/src/Sharing.ts";
 @source "../../../packages/protocol/src/Telemetry.ts";
 @source "../../../packages/protocol/src/Updates.ts";
@@ -70,6 +72,7 @@
 @source "../../../packages/protocol/src/ai/Embeddings.ts";
 @source "../../../packages/protocol/src/ai/Generation.ts";
 @source "../../../packages/protocol/src/ai/Profiles.ts";
+@source "../../../packages/protocol/src/ai/QuickStart.ts";
 @source "../../../packages/react-host/src/AccessPanel.tsx";
 @source "../../../packages/react-host/src/AppArtwork.tsx";
 @source "../../../packages/react-host/src/AppLabel.tsx";

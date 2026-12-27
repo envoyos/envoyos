@@ -36,6 +36,19 @@ export const ApplicationRow = Schema.Struct({
 export type ApplicationRow = typeof ApplicationRow.Type
 
 /**
+ * An app as the Applications list shows it: with its state in words, when it was last opened and the version it can
+ * update to.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type ListedApplication = ApplicationRow & {
+  readonly state: string
+  readonly lastUsed?: number | null | undefined
+  readonly update?: string | undefined
+}
+
+/**
  * Registered apps first, then installed apps. A registered app that is also installed shows once, as installed.
  * @stability unstable
  * @category models

@@ -13,7 +13,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { machinesAtom } from "../atoms/machines.ts"
 import { MachinesSkeleton } from "../components/MachinesSkeleton.tsx"
 import { useMachineRows } from "../hooks/useMachineRows.ts"
-import { machineList, machineRecord } from "../model/listings.ts"
+import { machineList, machineRecord } from "../model/listings.tsx"
 import type { Machine } from "../model/machine.ts"
 
 /**

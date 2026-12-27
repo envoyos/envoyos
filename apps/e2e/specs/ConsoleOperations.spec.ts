@@ -166,9 +166,9 @@ policyTest("Console repairs the exact blocked restore even when the app inventor
   })
 
   await page.goto(origin + "/applications?preview=off")
-  await page.getByRole("button", { name: "Repair recovery" }).click()
+  await page.getByRole("button", { name: "Repair", exact: true }).click()
   const dialog = page.getByRole("dialog")
-  const repair = dialog.getByRole("button", { name: "Retry recovery" })
+  const repair = dialog.getByRole("button", { name: "Try again" })
   await dialog.getByRole("textbox").fill("wrong")
   await repair.click()
   await expect(dialog).toBeVisible()

@@ -35,7 +35,7 @@ export function ApplicationIdentity({ app, detail }: { app: ApplicationRow; deta
             )
             : app.name}
         </h2>
-        <p className="truncate text-xs text-fg-muted">
+        <p className="truncate text-xs leading-6 text-fg-muted">
           {installed && (!installed.web || installed.status !== "active" || !installed.healthy) ? host : host
             ? (
               <a

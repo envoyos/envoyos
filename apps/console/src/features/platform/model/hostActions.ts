@@ -1,9 +1,20 @@
 /**
- * The runtime actions an owner takes on one managed app, with their names and what each one does.
+ * The runtime actions an owner takes on one managed app, with their names, what each one does and what it leaves.
  * @stability unstable
  * @since 0.0.1
  */
-import type { DeploymentRequest, Managed } from "@envoyos/protocol/Agent"
+import type { DeploymentRequest, HostStatus, Managed, Request } from "@envoyos/protocol/Agent"
+
+type App = typeof Managed.Type
+
+/**
+ * The next request of a chain, read from the latest report. `undefined` while the report does not show the finished
+ * step yet: the host writes its receipt before its inventory.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type NextRequest = (host: typeof HostStatus.Type) => typeof Request.Type | undefined
 
 /**
  * A request on one installed app, as opposed to installing one.
@@ -24,12 +35,31 @@ export const hostActionLabels: Record<HostAction, string> = {
   stop: "Pause",
   restart: "Restart",
   repair: "Repair",
-  enable: "Enable",
-  disable: "Disable",
+  enable: "Turn on",
+  disable: "Turn off",
   remove: "Uninstall",
-  purge: "Delete permanently",
+  purge: "Delete data",
   configure: "Save settings",
-  export: "Export database"
+  export: "Prepare download"
+}
+
+/**
+ * What the owner reads while an action runs.
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.1
+ */
+export const hostActionProgress: Record<HostAction, string> = {
+  start: "Starting",
+  stop: "Pausing",
+  restart: "Restarting",
+  repair: "Repairing",
+  enable: "Turning on",
+  disable: "Turning off",
+  remove: "Uninstalling",
+  purge: "Deleting data",
+  configure: "Saving settings",
+  export: "Preparing the download"
 }
 
 /**
@@ -41,24 +71,79 @@ export const hostActionLabels: Record<HostAction, string> = {
  */
 export const hostActionDescriptions: Record<
   Exclude<HostAction, "configure">,
-  (app: Pick<typeof Managed.Type, "static">) => string
+  (app: Pick<App, "static">) => string
 > = {
-  start: () => "Start the app with its saved settings and reopen its address.",
-  stop: () => "Pause this workload and close its route. Keep the installation and its permissions.",
-  restart: () => "Restart the current version with its saved settings. No update or migration will run.",
-  repair: () => "Pull the approved image again and check the route and health.",
-  enable: () => "Restore the app’s address and access with its current permissions.",
-  disable: (app) =>
-    app.static
-      ? "Stop serving the static site."
-      : "Revoke access, stop the app and remove its route. The database stays in place.",
+  start: () => "The app opens again with its saved settings.",
+  stop: () => "The app and its background jobs stop until you start it again. Your data stays.",
+  restart: () => "The app closes for a moment and starts again. Your data stays.",
+  repair: () => "Downloads the installed version again and checks that it opens. Your data stays.",
+  enable: () => "The app opens again with the permissions it has now.",
+  disable: () => "The app stops and loses its access until you turn it on again. Your data stays.",
   remove: (app) =>
     app.static
-      ? "Remove the static site from the edge."
-      : "Remove the container and revoke grants. Keep the database and stored files for reinstall.",
+      ? "The site goes offline. You can install it again later."
+      : "The app stops and leaves your home screen. Its data stays on this server, so you can install it again later.",
   purge: (app) =>
     app.static
-      ? "This permanently deletes the host files."
-      : "This permanently deletes the database, app recovery points and host files. Core retires this app’s files and cancels pending uploads. Backups remain.",
-  export: () => "Create a private database download for 15 minutes. Stored files are separate."
+      ? "This deletes the site’s files from this server. You can’t undo it."
+      : "This deletes the app’s database, restore points and files from this server. Backups stay. You can’t undo it.",
+  export: () => "Makes a copy of the app’s database that you can download for 15 minutes. Files are not included."
 }
+
+/**
+ * The actions that run at once. The rest stop the app or lose something, so they ask first.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const runsAtOnce = (action: HostAction) => action === "start" || action === "enable" || action === "export"
+
+/**
+ * The actions an app offers in the state it is in now.
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
+export function hostActionsOf(app: App): ReadonlyArray<HostAction> {
+  const data = app.static ? [] : ["export"] as const
+  if (app.status === "removed") return [...data, "purge"]
+  if (app.status === "disabled") return [...data, "enable", "remove"]
+  if (app.status !== "active") return []
+  if (app.paused) return ["start", ...data, "disable", "remove"]
+
+  return [
+    app.running ? "restart" : "start",
+    "stop",
+    "repair",
+    ...app.fields.length ? ["configure"] as const : [],
+    ...data,
+    "disable",
+    "remove"
+  ]
+}
+
+/**
+ * The requests that uninstall an app. The host removes only an app that is off, so a running one is turned off first.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export function uninstallRequests(
+  { id, slug, revision, status }: App
+): readonly [request: typeof Request.Type, next?: NextRequest] {
+  if (status === "disabled") return [{ action: "remove", id, slug, revision }]
+
+  return [{ action: "disable", id, slug, revision }, (host) => {
+    const app = host.managed.find((item) => item.id === id)
+
+    return app?.status === "disabled" ? { action: "remove", id, slug, revision: app.revision } : undefined
+  }]
+}
+
+/**
+ * Whether a host request acts on one installed app.
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const isHostAction = (action: string): action is HostAction => Object.hasOwn(hostActionLabels, action)

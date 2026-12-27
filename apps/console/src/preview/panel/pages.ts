@@ -20,7 +20,7 @@ const records: Partial<Record<Page, (world: World) => ReadonlyArray<PreviewPage>
   // Domain A: platform, settings and overview
   applications: (world) =>
     world.platform.installed.slice(0, 1).flatMap((app) =>
-      ["", "/deployments", "/intelligence", "/resources", "/settings"].map((tab) => ({
+      ["", "/deployments", "/intelligence", "/connections", "/settings"].map((tab) => ({
         label: app.name + (tab ? ": " + tab.slice(1) : ""),
         path: "/applications/" + app.slug + tab
       }))

@@ -1,100 +1,132 @@
 /**
- * Keep recovery progress visible even while the app is missing from host inventory.
+ * Keep restore progress visible even while the app is missing from the host's inventory.
  * @stability unstable
  * @since 0.0.1
  */
+import type { HostStatus } from "@envoyos/protocol/Agent"
 import { restoreActive, type RestoreReceipt } from "@envoyos/protocol/AppPoints"
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { useFormat } from "@envoyos/ui/format-provider"
+import { Identifier } from "@envoyos/ui/identifier"
+import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { humanize } from "../../../lib/humanize.ts"
+import type { HostRequests } from "../hooks/useHostRequests.ts"
+import { RestorePointDialog } from "./RestorePointDialog.tsx"
 
 type Receipt = typeof RestoreReceipt.Type
 
 const stages = {
-  checking: "Checking the recovery point",
+  checking: "Checking the restore point",
   frozen: "Pausing background work",
   copying: "Saving a safety copy",
-  swapping: "Replacing the database",
-  migrating: "Applying migrations",
-  reconciling: "Checking timers and previous deliveries",
-  verifying: "Checking app readiness",
-  activating: "Activating the restored app",
-  complete: "Restore complete",
-  recovering: "Recovering from the safety copy",
-  recovered: "Restore failed. Recovered from the safety copy.",
-  blocked: "Recovery blocked"
+  swapping: "Replacing the data",
+  migrating: "Preparing the data for this version",
+  reconciling: "Checking schedules and messages already sent",
+  verifying: "Checking that the app opens",
+  activating: "Opening the app",
+  complete: "Restored",
+  recovering: "Going back to the safety copy",
+  recovered: "The restore failed. Recovered from the safety copy.",
+  blocked: "The restore stopped"
 } satisfies Record<Receipt["stage"], string>
 
-/**
- * Shows a restore's stage and outcome, and offers `repair` when the restore needs it.
- * @internal
- */
-export function RestoreStatus({ receipt, disabled, repair }: {
-  receipt: Receipt
-  disabled: boolean
-  repair: () => void
-}) {
+const count = (amount: number, one: string, many: string) => amount + " " + (amount === 1 ? one : many)
+
+function RestoreStatus({ receipt, disabled, repair }: { receipt: Receipt; disabled: boolean; repair: () => void }) {
   const format = useFormat()
   const { href } = useScreen()
-
   const { slug, stage, scheduled, removed, suppressed, uncertain, quarantined } = receipt
-  const active = restoreActive(stage)
   const blocked = stage === "blocked"
+  const failed = blocked || stage === "recovered"
 
   return (
-    <section className="grid min-w-0 gap-2 rounded-lg border border-hairline p-3 text-sm">
-      <h3 role={blocked ? "alert" : "status"} className="font-medium">
-        <span className="block text-xs text-fg-muted">{humanize(slug)}</span>
-        {stages[stage]}
-      </h3>
-      <p className="text-xs text-fg-muted">
-        <time className="block">{format.when(receipt.at, Date.now())}</time>
-        {active
-          ? "Target generation " + receipt.candidate
-          : "Generation " + receipt.generation + " → " + receipt.candidate}
-        {receipt.requiredBytes > 0 && (
-          <span className="block">Allow {format.bytes(receipt.requiredBytes)} of free space.</span>
-        )}
-      </p>
-      {(!active || scheduled + removed + suppressed > 0) && (
-        <div className="flex flex-wrap gap-3 text-xs">
-          <span>{scheduled} scheduled</span>
-          <span>{removed} timers removed</span>
-          <span>{suppressed} duplicate operations skipped</span>
-        </div>
-      )}
-      {uncertain > 0 && (
-        <p className="text-warning-fg">
-          {uncertain} {uncertain === 1 ? "delivery is" : "deliveries are"}{" "}
-          unconfirmed. Check the provider before retrying any action in{" "}
-          <a className="underline" href={href("runs")}>Runs</a>.
-        </p>
-      )}
-      {quarantined > 0 && (
-        <p className="text-warning-fg">
-          {quarantined} {quarantined === 1 ? "item" : "items"} on hold. Review{" "}
-          <a className="underline" href={href("schedules")}>Schedules</a>, app permissions and missing files before
-          scheduling new work.
-        </p>
-      )}
-      {blocked && (
-        <>
+    <Alert
+      announce
+      tone={blocked ? "danger" : failed || uncertain + quarantined > 0 ? "warning" : "info"}
+      title={humanize(slug) + ": " + stages[stage]}
+      action={blocked && <Button size="sm" variant="secondary" disabled={disabled} onClick={repair}>Repair</Button>}
+    >
+      <div className="grid gap-1.5">
+        {blocked && <p>Check that your server has free space, then repair it. Your data and its copy are kept.</p>}
+        {uncertain > 0 && (
           <p>
-            Check the host logs and available disk space. Keep the database and any safety copy. After fixing the
-            problem, retry this operation.
+            {count(uncertain, "message", "messages")} may or may not have been sent. Check before you retry in{" "}
+            <a className="underline" href={href("runs")}>Runs</a>.
           </p>
-          <Button className="justify-self-start" variant="secondary" size="sm" disabled={disabled} onClick={repair}>
-            Repair recovery
-          </Button>
-        </>
+        )}
+        {quarantined > 0 && (
+          <p>
+            {count(quarantined, "job is", "jobs are")} on hold. Look at{" "}
+            <a className="underline" href={href("schedules")}>Schedules</a> before you start new work.
+          </p>
+        )}
+        <Disclosure label="Details">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
+            <dt>Last change</dt>
+            <dd>{format.when(receipt.at, Date.now())}</dd>
+            {receipt.requiredBytes > 0 && (
+              <>
+                <dt>Free space needed</dt>
+                <dd>{format.bytes(receipt.requiredBytes)}</dd>
+              </>
+            )}
+            <dt>Background work</dt>
+            <dd>
+              {scheduled} scheduled, {removed} timers removed, {suppressed} repeats skipped
+            </dd>
+            <dt>Restore</dt>
+            <dd>
+              <Identifier value={receipt.ticket} />
+            </dd>
+            <dt>Restore point</dt>
+            <dd>
+              <Identifier value={receipt.point} />
+            </dd>
+          </dl>
+        </Disclosure>
+      </div>
+    </Alert>
+  )
+}
+
+/**
+ * The restores that are running or need the owner. `app` keeps to one app, whose page also shows a finished one.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function RestoreNotices({ host, requests, app }: {
+  host: typeof HostStatus.Type
+  requests: HostRequests
+  app?: string | undefined
+}) {
+  const [repairing, repair] = useState<Receipt>()
+  const shown = host.restores?.filter((row) =>
+    app ? row.id === app : restoreActive(row.stage) || row.stage !== "complete" || row.uncertain + row.quarantined > 0
+  )
+
+  return (
+    <>
+      {shown?.map((receipt) => (
+        <RestoreStatus
+          key={receipt.ticket}
+          receipt={receipt}
+          disabled={requests.disabled}
+          repair={() => repair(receipt)}
+        />
+      ))}
+      {repairing && (
+        <RestorePointDialog
+          host={host}
+          choice={{ action: "repairRestore", app: repairing }}
+          requests={requests}
+          close={() => repair(undefined)}
+        />
       )}
-      <details className="text-xs text-fg-muted">
-        <summary>Recovery details</summary>
-        <p className="break-all">Operation {receipt.ticket}</p>
-        <p className="break-all">Recovery point {receipt.point}</p>
-      </details>
-    </section>
+    </>
   )
 }

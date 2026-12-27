@@ -8,8 +8,15 @@ import { IllustrationDeployments, IllustrationProjects } from "@envoyos/ui/illus
 
 import { standardColumns } from "../../../components/columns.tsx"
 import { type Listing, opens, type RecordView } from "../../../lib/listing.ts"
-import { ApplicationLabel, MachineLabel, MachineMark, MachineName } from "../components/RecordLabels.tsx"
-import type { ApplicationRow } from "./application.ts"
+import {
+  ApplicationLabel,
+  ApplicationState,
+  ApplicationVersion,
+  MachineLabel,
+  MachineMark,
+  MachineName
+} from "../components/RecordLabels.tsx"
+import type { ListedApplication } from "./application.ts"
 import type { Deployment } from "./deployment.ts"
 import type { NamedMachine } from "./machine.ts"
 
@@ -20,16 +27,14 @@ import type { NamedMachine } from "./machine.ts"
  * @since 0.0.1
  */
 export const machineList: Listing<NamedMachine> = {
-  columns: standardColumns<NamedMachine>([
-    "status",
-    "app",
-    "expires",
-    "heartbeat",
-    "capacity"
-  ]),
+  columns: [
+    ...standardColumns<NamedMachine>(["status", "app"]),
+    { id: "heartbeat", label: "Last seen", value: (row) => row.heartbeat ?? "", group: false },
+    { id: "capacity", label: "Jobs at once", value: (row) => row.capacity }
+  ],
   link: opens("machines"),
   Label: MachineLabel,
-  empty: { artwork: IllustrationServers, guidance: "Start a worker and check that it can reach the server." }
+  empty: { artwork: IllustrationServers, guidance: "A machine shows here once its worker connects to this server." }
 }
 
 /**
@@ -52,19 +57,21 @@ export const machineRecord: RecordView<NamedMachine> = {
  * @category models
  * @since 0.0.1
  */
-export const applicationList: Listing<ApplicationRow> = {
-  columns: standardColumns<ApplicationRow>([
-    "status",
-    "version",
-    "host"
-  ]).filter(({ id }) => id !== "host"),
+export const applicationList: Listing<ListedApplication> = {
+  columns: [
+    { id: "status", label: "Status", value: (row) => row.state, render: (row) => <ApplicationState row={row} /> },
+    {
+      id: "version",
+      label: "Version",
+      value: (row) => row.version ?? "",
+      render: (row) => <ApplicationVersion row={row} />
+    },
+    { id: "lastUsed", label: "Last used", value: (row) => row.lastUsed ?? "", group: false }
+  ],
   link: opens("applications"),
   inline: true,
   Label: ApplicationLabel,
-  empty: {
-    artwork: IllustrationProjects,
-    guidance: "Install an app from the catalog below, or import a signed release."
-  }
+  empty: { artwork: IllustrationProjects }
 }
 
 /**
@@ -77,11 +84,10 @@ export const deploymentList: Listing<Deployment> = {
   columns: standardColumns<Deployment>([
     "status",
     "version",
-    "updated",
-    "revision"
+    "updated"
   ]),
   link: opens("deployments"),
-  empty: { artwork: IllustrationDeployments, guidance: "Check that the server has reported its release and readiness." }
+  empty: { artwork: IllustrationDeployments, guidance: "The version shows here once the server reports it." }
 }
 
 /**

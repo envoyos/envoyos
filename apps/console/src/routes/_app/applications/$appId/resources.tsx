@@ -1,24 +1,19 @@
 /**
- * The Resources tab of one app.
+ * The former Resources tab. Storage moved to the app's settings and its jobs to the overview.
  * @stability unstable
  * @since 0.0.1
  */
-import { createFileRoute } from "@tanstack/react-router"
-
-import { RouteFailure } from "../../../../components/RouteFailure.tsx"
-import { applicationsAtom } from "../../../../features/platform/atoms/applications.ts"
-import { ApplicationResourcesTab } from "../../../../features/platform/screens/ApplicationTabs.tsx"
-import { preload } from "../../../../lib/preload.ts"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 /**
- * The layout route renders the pending state, so this one adds none.
+ * Links to `/resources` open the app's settings.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/applications/$appId/resources")({
   staticData: { page: "applications", detailPage: true },
-  loader: ({ context }) => preload(context.registry, applicationsAtom),
-  errorComponent: RouteFailure,
-  component: ApplicationResourcesTab
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/applications/$appId/settings", params, search: true, replace: true })
+  }
 })

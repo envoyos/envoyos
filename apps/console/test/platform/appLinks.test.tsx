@@ -6,7 +6,9 @@ import { assert, it } from "@effect/vitest"
 import { Result } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { InstallOptions } from "../../src/features/platform/components/InstallOptions.tsx"
 import { TrustReview } from "../../src/features/platform/components/TrustReview.tsx"
+import { choiceRequest, holdsChoices, installChoices } from "../../src/features/platform/model/installChoices.ts"
 import { stoppedLinks } from "../../src/features/platform/model/links.ts"
 import { hostRequest } from "../../src/preview/actions/host.ts"
 import { castOf } from "../../src/preview/cast.ts"
@@ -89,10 +91,36 @@ it("the review names each provider's publisher, a publisher change, and what eac
     uses: review.uses.map((use) => use.provider === "tide" ? { ...use, previousPublisher: previous } : use)
   }
 
-  const text = renderToStaticMarkup(<TrustReview plan={plan} />)
+  const text = renderToStaticMarkup(
+    <>
+      <InstallOptions plan={plan} choices={installChoices(plan)} change={() => {}} />
+      <TrustReview plan={plan} />
+    </>
+  )
 
   assert.include(text, "Publisher " + plan.uses.find((use) => use.provider === "tide")?.publisher)
   assert.include(text, "The publisher changed from " + previous)
   assert.include(text, "Reads data")
   assert.include(text, "Changes data. Asks you each time")
+})
+
+it("a plan holds the owner's choices only after the host reviews them again", () => {
+  const start = makeWorld(castOf("household"), now)
+  const review = (world: World, request: Parameters<typeof hostRequest>[2]) => {
+    const outcome = hostRequest(world, "receipt", request)
+    const next = Result.isSuccess(outcome) ? outcome.success.world : world
+    const plan = next.platform.host?.review
+    if (!plan) throw new Error("The host reviewed nothing")
+
+    return { world: next, plan }
+  }
+
+  const first = review(start, { action: "review", source: "recipes", grants: [], label: "" })
+  const [request] = first.plan.requests
+  const choices = { ...installChoices(first.plan), grants: ["intelligence.use"], confirm: request ? [request.id] : [] }
+  assert.isFalse(holdsChoices(first.plan, choices))
+
+  const second = review(first.world, choiceRequest(first.plan, choices))
+  assert.strictEqual(second.plan.digest, first.plan.digest)
+  assert.isTrue(holdsChoices(second.plan, choices))
 })

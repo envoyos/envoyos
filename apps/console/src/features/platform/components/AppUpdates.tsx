@@ -1,295 +1,280 @@
 /**
- * Review signed candidates and select when the host may install them.
+ * App updates: what is new, one button for all of them, and the way back to an earlier version.
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, Request } from "@envoyos/protocol/Agent"
-import { updateAttempts, type UpdatePolicy } from "@envoyos/protocol/Updates"
+import type { HostStatus } from "@envoyos/protocol/Agent"
+import { type Candidate, updateAttempts } from "@envoyos/protocol/Updates"
+import { AppMark } from "@envoyos/react-host/AppLabel"
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
-import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { Disclosure } from "@envoyos/ui/collapsible"
 import { useFormat } from "@envoyos/ui/format-provider"
-import { Input } from "@envoyos/ui/input"
-import { NativeSelect } from "@envoyos/ui/native-select"
-import { useForm } from "@tanstack/react-form"
-import { Schema } from "effect"
+import { RefreshCwIcon } from "@envoyos/ui/icons"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 
-import { TimeZoneSelect } from "../../../components/TimeZoneSelect.tsx"
-import { fieldError } from "../../../lib/fieldError.ts"
+import { PageColumn } from "../../../components/PageHeader.tsx"
 import { humanize } from "../../../lib/humanize.ts"
-import { AppUpdatesForm, type AppUpdatesValues, appUpdatesValues } from "../model/appUpdateOverrideForm.ts"
+import { applicationsAtom } from "../atoms/applications.ts"
+import { type HostRequests, useHostRequests } from "../hooks/useHostRequests.ts"
+import { useInstallReview } from "../hooks/useInstallReview.ts"
+import { hostActionProgress, isHostAction } from "../model/hostActions.ts"
 import { restoring } from "../model/installation.ts"
+import { permissionLabel } from "../model/permissions.ts"
+import { AppUpdatePolicy } from "./AppUpdatePolicy.tsx"
+import { HostNotices } from "./HostNotices.tsx"
+import { InstallReview, WaitingReview } from "./InstallReview.tsx"
 
-type Props = { host: typeof Agent.Type; send: (request: typeof Request.Type) => void; disabled: boolean }
+type Host = typeof HostStatus.Type
+type Updates = NonNullable<Host["updates"]>
+type Item = typeof Candidate.Type
 
-type Policy = typeof UpdatePolicy.Type
+interface Props {
+  readonly host: Host
+  readonly requests: HostRequests
+  readonly nameOf: (slug: string) => string
+}
 
-function Mode({ value, change, inherit }: { value: string; change: (value: string) => void; inherit: boolean }) {
+const labelOf = (origin: string) => new URL(origin).hostname.split(".")[0]
+
+function stateOf(item: Item, { failures }: Updates) {
+  if (item.blocked) return item.blocked.message
+
+  const failure = failures.find((row) => row.digest === item.digest)
+  if (!failure) return item.automatic ? "Installs on its own" : ""
+
+  return failure.attempts >= updateAttempts
+    ? "Failed " + failure.attempts + " times, so it waits for you. " + failure.message
+    : "The last try failed. " + failure.message + " It tries again at the next update time."
+}
+
+function UpdateRow({ item, updates, host, requests, nameOf, only }: Props & {
+  item: Item
+  updates: Updates
+  /** The one update that is ready, so its button installs it with no review. */
+  only: boolean
+}) {
+  const app = host.managed.find((row) => row.id === item.id)
+  const name = nameOf(item.slug)
+  const state = stateOf(item, updates)
+  const changes = [
+    ...item.required.length ? ["New: " + item.required.map(permissionLabel).join(", ")] : [],
+    ...item.removed.length ? ["No longer: " + item.removed.map(permissionLabel).join(", ")] : [],
+    ...item.blocked && item.minimum
+      ? ["Needs EnvoyOS " + item.minimum + (item.maximum ? " to " + item.maximum : " or later")]
+      : []
+  ]
+
   return (
-    <NativeSelect value={value} onChange={(event) => change(event.currentTarget.value)}>
-      {inherit && <option value="">Use default</option>}
-      <option value="manual">Ask first</option>
-      <option value="pinned">Keep current version</option>
-      <option value="patch">Automatic patches</option>
-      <option value="stable">Automatic stable releases</option>
-      <option value="beta">Include beta releases automatically</option>
-    </NativeSelect>
+    <SettingsRow
+      icon={<AppMark app={item.slug} />}
+      title={
+        <>
+          {name} <span className="font-normal text-fg-muted tabular-nums">{item.current} to {item.version}</span>
+        </>
+      }
+      hint={
+        <span className="grid gap-1 whitespace-pre-line wrap-anywhere">
+          {item.notes && <span>{item.notes}</span>}
+          {state && <span>{state}</span>}
+          {changes.map((change) => <span key={change}>{change}</span>)}
+        </span>
+      }
+    >
+      {app && (
+        <Button
+          variant={only ? "primary" : "secondary"}
+          aria-label={(item.blocked ? "Review " : "Update ") + name}
+          disabled={requests.disabled || updates.scheduled || restoring(host, item.id)}
+          onClick={() =>
+            requests.send(
+              only ? { action: "updates", approval: updates.approval, scheduled: false } : {
+                action: "review",
+                label: labelOf(app.origin),
+                source: "update:" + item.digest,
+                grants: item.grants
+              }
+            )}
+        >
+          {item.blocked ? "Review" : "Update"}
+        </Button>
+      )}
+    </SettingsRow>
   )
 }
 
-function PolicyForm({ policy, slugs, send, disabled }: {
-  policy: Policy
-  slugs: ReadonlyArray<string>
-  send: Props["send"]
-  disabled: boolean
-}) {
-  const format = useFormat()
-  const defaultValues: typeof AppUpdatesValues.Encoded = appUpdatesValues(policy, slugs)
-  const form = useForm({
-    defaultValues,
-    validators: { onChange: Schema.toStandardSchemaV1(AppUpdatesForm) },
-    onSubmit: ({ value }) => send({ action: "policy", policy: Schema.decodeSync(AppUpdatesForm)(value) })
-  })
+function EarlierVersions({ host, requests, nameOf }: Props) {
+  const apps = host.managed.flatMap((app) =>
+    app.rollback && app.status === "active" ? [{ app, prior: app.rollback }] : []
+  )
+  if (!apps.length) return null
 
   return (
-    <form
-      noValidate
-      className="grid gap-3 pt-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void form.handleSubmit()
-      }}
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <form.Field name="mode">
-          {(field) => (
-            <Field>
-              <FieldLabel>Default</FieldLabel>
-              <Mode value={field.state.value} change={field.handleChange} inherit={false} />
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="zone">
-          {(field) => {
-            const error = fieldError(field.state.meta)
+    <Disclosure label="Go back to an earlier version">
+      <SettingsList description="Your data stays. If the earlier version can’t read it, the newer one comes back.">
+        {apps.map(({ app, prior }) => (
+          <SettingsRow
+            key={app.id}
+            icon={<AppMark app={app.slug} />}
+            title={nameOf(app.slug)}
+            hint={"Now " + app.version}
+          >
+            <Button
+              variant="secondary"
+              aria-label={"Go back to " + nameOf(app.slug) + " " + prior.version}
+              disabled={requests.disabled || app.paused || restoring(host, app.id)}
+              onClick={() =>
+                requests.send({
+                  action: "review",
+                  source: "review:" + prior.digest,
+                  grants: prior.grants,
+                  label: labelOf(app.origin)
+                })}
+            >
+              Go back to {prior.version}
+            </Button>
+          </SettingsRow>
+        ))}
+      </SettingsList>
+    </Disclosure>
+  )
+}
 
-            return (
-              <Field invalid={!!error}>
-                <FieldLabel>Time zone</FieldLabel>
-                <TimeZoneSelect value={field.state.value} onBlur={field.handleBlur} change={field.handleChange} />
-                {error && <FieldError role="alert">{error}</FieldError>}
-              </Field>
-            )
-          }}
-        </form.Field>
-        <form.Field name="hour">
-          {(field) => {
-            const error = fieldError(field.state.meta)
+function UpdateList({ updates, ...props }: Props & { updates: Updates }) {
+  const format = useFormat()
+  const { host, requests, nameOf } = props
+  const { send, disabled, last } = requests
+  const { policy, scheduled, items, approval } = updates
 
-            return (
-              <Field invalid={!!error}>
-                <FieldLabel>Maintenance hour</FieldLabel>
-                <NativeSelect
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.currentTarget.value)}
-                >
-                  {Array.from({ length: 24 }, (_, hour) => (
-                    <option key={hour} value={String(hour)}>{format.clock(hour * 60)}</option>
-                  ))}
-                </NativeSelect>
-                {error && <FieldError role="alert">{error}</FieldError>}
-              </Field>
-            )
-          }}
-        </form.Field>
-        <form.Field name="frequency">
-          {(field) => (
-            <Field>
-              <FieldLabel>Check every</FieldLabel>
-              <NativeSelect
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.currentTarget.value)}
+  // An update that needs a review installs from its own row.
+  const ready = items.filter((item) => !item.blocked)
+  const held = ready.some((item) => restoring(host, item.id))
+  const time = format.clock(policy.hour * 60)
+  const running = last?.phase === "running" ? last.request.action : undefined
+
+  return (
+    <>
+      <SettingsList
+        title="App updates"
+        description={updates.at ? "Checked " + format.ago(updates.at, Date.now()) : "Not checked yet"}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              loading={running === "scan"}
+              disabled={disabled || scheduled}
+              onClick={() => send({ action: "scan" })}
+            >
+              <RefreshCwIcon /> Check for app updates
+            </Button>
+            {!scheduled && ready.length > 1 && (
+              <Button
+                loading={running === "updates"}
+                disabled={disabled || held}
+                onClick={() => send({ action: "updates", approval, scheduled: false })}
               >
-                {[1, 6, 12, 24].map((hours) => (
-                  <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
-        </form.Field>
-      </div>
-      {slugs.map((slug, index) => (
-        <div className="flex flex-wrap items-end gap-3" key={slug}>
-          <form.Field name={`overrides[${index}].mode`}>
-            {(field) => (
-              <Field>
-                <FieldLabel>{humanize(slug)}</FieldLabel>
-                <Mode value={field.state.value} change={field.handleChange} inherit />
-              </Field>
+                Update all {ready.length}
+              </Button>
             )}
-          </form.Field>
-          <form.Field name={`overrides[${index}].repository`}>
-            {(field) => {
-              const error = fieldError(field.state.meta)
-
-              return (
-                <Field invalid={!!error}>
-                  <FieldLabel>Public GitHub repository</FieldLabel>
-                  <Input
-                    value={field.state.value}
-                    placeholder={slug === "tide" ? "envoyos/tide" : "owner/repository"}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.currentTarget.value)}
-                  />
-                  {error && <FieldError role="alert">{error}</FieldError>}
-                </Field>
-              )
-            }}
-          </form.Field>
-        </div>
-      ))}
-      <p>
-        Automatic updates run one at a time. Permission or configuration changes need review. Saving clears the current
-        schedule and requests a new check.
-      </p>
-      <Button className="justify-self-start" type="submit" disabled={disabled}>
-        Save update policy
-      </Button>
-    </form>
+          </>
+        }
+      >
+        {items.length
+          ? items.map((item) => (
+            <UpdateRow
+              key={item.id}
+              item={item}
+              updates={updates}
+              only={ready.length === 1 && ready[0] === item}
+              {...props}
+            />
+          ))
+          : <SettingsRow title="Your apps are up to date" />}
+      </SettingsList>
+      {updates.errors.map((message) => <Alert key={message} announce tone="danger">{message}</Alert>)}
+      {held && <Alert tone="warning">Finish bringing back the data of these apps before you update them.</Alert>}
+      {scheduled ?
+        (
+          <Alert
+            tone="info"
+            action={
+              <Button size="sm" variant="secondary" disabled={disabled} onClick={() => send({ action: "unschedule" })}>
+                Cancel
+              </Button>
+            }
+          >
+            Updates install at {time}, {policy.zone.replaceAll("_", " ")} time.
+          </Alert>
+        ) :
+        ready.length > 0 && (
+          <p className="text-xs text-fg-muted">
+            Each app closes for a moment while it updates.{" "}
+            <Button
+              variant="link"
+              size="sm"
+              disabled={disabled || held}
+              onClick={() => send({ action: "updates", approval, scheduled: true })}
+            >
+              Wait until {time}
+            </Button>
+          </p>
+        )}
+      <Disclosure label="Automatic updates">
+        <AppUpdatePolicy
+          key={JSON.stringify(policy)}
+          policy={policy}
+          apps={host.managed.filter(({ status }) => status !== "removed")
+            .map(({ slug }) => ({ slug, name: nameOf(slug) }))}
+          send={send}
+          disabled={disabled}
+        />
+      </Disclosure>
+      <EarlierVersions {...props} />
+    </>
   )
 }
 
 /**
- * Update candidates, rollbacks and the update policy of the managed apps.
+ * The app updates of the server, with the reviews they need. A server without an app host shows nothing.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function AppUpdates({ host, send, disabled }: Props) {
-  const format = useFormat()
+export function AppUpdates() {
+  const requests = useHostRequests()
+  const review = useInstallReview(requests)
+  const applications = Option.getOrUndefined(AsyncResult.value(useAtomValue(applicationsAtom)))
+  const { host, last, failed } = requests
+  if (host === null) return null
 
-  const updates = host.updates
-  if (!updates) return <p>Waiting for the first host inventory.</p>
-
-  const { policy, scheduled, items, approval } = updates
-  const eligible = items.filter((item) => !item.blocked)
-  const count = eligible.length
-  const held = eligible.some((item) => restoring(host, item.id))
+  const nameOf = (slug: string) => applications?.find((row) => row.installation?.slug === slug)?.name ?? humanize(slug)
+  const progress = last?.phase === "running" && (last.message || (isHostAction(last.request.action)
+    ? hostActionProgress[last.request.action]
+    : ""))
 
   return (
-    <>
-      <p>
-        <span className="block font-medium">EnvoyOS {updates.platform}</span>
-        {updates.at ? "Last checked " + format.when(updates.at, Date.now()) : "Waiting for a check"}{" "}
-        <br />Maintenance starts at {format.clock(policy.hour * 60)} {policy.zone} and lasts one hour.
-      </p>
-      {host.managed.map((app) => {
-        const prior = app.rollback
-        if (!prior || app.status !== "active") return null
-        return (
-          <div key={app.id} className="grid gap-2 rounded-lg border border-hairline p-3">
-            <strong>{humanize(app.slug)} {app.version}</strong>
-            <p>
-              Rolling back keeps current data. If the previous version can’t read it, EnvoyOS restores this release.
-            </p>
-            <Button
-              className="justify-self-start"
-              disabled={disabled || app.paused || restoring(host, app.id)}
-              onClick={() => send({
-                action: "review",
-                source: "review:" + prior.digest,
-                grants: prior.grants,
-                label: new URL(app.origin).hostname.split(".")[0]
-              })}
-            >
-              Review rollback to {prior.version}
-            </Button>
-          </div>
-        )
-      })}
-      <details>
-        <summary>Schedule and automatic updates</summary>
-        <PolicyForm
-          key={JSON.stringify(policy)}
-          policy={policy}
-          slugs={host.managed.map(({ slug }) => slug)}
-          send={send}
-          disabled={disabled}
-        />
-      </details>
-      {updates.errors.map((message) => <p role="alert" key={message}>{message}</p>)}
-      {items.map((item) => {
-        const app = host.managed.find((row) => row.id === item.id)
-        const failure = updates.failures.find((row) => row.digest === item.digest)
-
-        return (
-          <div className="grid gap-1 border-t pt-3" key={item.id}>
-            <strong>{humanize(item.slug)} {item.current} → {item.version}</strong>
-            <span>
-              <span className="block text-xs text-fg-muted wrap-anywhere">{item.source}</span>
-              {item.blocked?.message ?? (failure
-                ? failure.attempts >= updateAttempts
-                  ? "Paused after " + failure.attempts + " failed attempts. " + failure.message
-                  : "Failed at the last attempt. " + failure.message + " Retrying at the next window."
-                : item.automatic
-                ? "Automatic"
-                : "Ready for approval")}
-            </span>
-            {item.minimum && (
-              <p>Requires EnvoyOS {item.minimum}{item.maximum ? " through " + item.maximum : " or later"}</p>
-            )}
-            {!!item.required.length && (
-              <p>
-                <span className="font-medium">New permissions</span> {item.required.join(", ")}
-              </p>
-            )}
-            {!!item.removed.length && (
-              <p>
-                <span className="font-medium">Removed permissions</span> {item.removed.join(", ")}
-              </p>
-            )}
-            {item.notes && <p className="whitespace-pre-wrap break-words">{item.notes}</p>}
-            {app && (
-              <Button
-                className="justify-self-start"
-                variant="ghost"
-                disabled={disabled || scheduled || restoring(host, item.id)}
-                onClick={() =>
-                  send({
-                    action: "review",
-                    label: new URL(app.origin).hostname.split(".")[0],
-                    source: "update:" + item.digest,
-                    grants: item.grants
-                  })}
-              >
-                Review {item.slug}
-              </Button>
-            )}
-          </div>
-        )
-      })}
-      {held && <p role="status">Finish application recovery in Applications before updating these apps.</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={disabled || scheduled} onClick={() => send({ action: "scan" })}>Check app updates</Button>
-        {scheduled ?
-          <Button disabled={disabled} onClick={() => send({ action: "unschedule" })}>Cancel scheduled updates</Button> :
-          count > 0 && (
-            <>
-              <Button
-                disabled={disabled || held}
-                onClick={() => send({ action: "updates", approval, scheduled: false })}
-              >
-                Install {count} eligible now
-              </Button>
-              <Button
-                disabled={disabled || held}
-                onClick={() => send({ action: "updates", approval, scheduled: true })}
-              >
-                Schedule {count} for maintenance
-              </Button>
-            </>
-          )}
-      </div>
-    </>
+    <PageColumn kind="panels" className="grid gap-3 pb-16">
+      <HostNotices requests={requests} quiet={!!review.shown} />
+      {review.waiting && <WaitingReview plan={review.waiting} open={review.open} />}
+      {host?.updates && <UpdateList updates={host.updates} host={host} requests={requests} nameOf={nameOf} />}
+      {host && !host.updates && (
+        <SettingsList title="App updates">
+          <SettingsRow title="The first check has not finished" hint="It runs shortly after the server starts." />
+        </SettingsList>
+      )}
+      {!host && !failed && (
+        <SettingsList title="App updates" aria-busy>
+          <SettingsRow title={<SkeletonBox width={180} height={14} />} />
+        </SettingsList>
+      )}
+      {progress && !review.shown && <p role="status" className="text-xs text-fg-muted">{progress}</p>}
+      {host && review.shown && (
+        <InstallReview plan={review.shown} host={host} requests={requests} close={review.close} />
+      )}
+    </PageColumn>
   )
 }
